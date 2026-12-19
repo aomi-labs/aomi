@@ -78,10 +78,8 @@ function turnDelegations(
     represented.has(id) || represented.has(id.replace(/:\d+$/, ""));
   const belongs = (id: string) =>
     id === turnId || continuationTurnIds.includes(id);
-  const delegations = Object.values(taskRuns).filter(
-    (run) =>
-      run.toolName !== "run_program" &&
-      (run.turnId ? belongs(run.turnId) : hasCall(run.callId)),
+  const delegations = Object.values(taskRuns).filter((run) =>
+    run.turnId ? belongs(run.turnId) : hasCall(run.callId),
   );
   // The live selector keeps only the newest invocation of a child. Recover
   // earlier attempts from their own call's events, including batch members.

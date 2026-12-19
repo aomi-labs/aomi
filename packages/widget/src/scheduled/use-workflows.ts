@@ -90,13 +90,13 @@ export function useWorkflows(
   const found = !!receipt;
   const waiting =
     receipt?.status === "processing" || receipt?.status === "pending";
-  const [gaveUp, setGaveUp] = useState(false);
+  const [expired, setExpired] = useState<string>();
   useEffect(() => {
     if (!viewer || !runId || found) return;
-    const timer = setTimeout(() => setGaveUp(true), RECEIPT_WAIT);
+    const timer = setTimeout(() => setExpired(runId), RECEIPT_WAIT);
     return () => clearTimeout(timer);
   }, [viewer, runId, found]);
-  const watching = !!runId && (found ? waiting : !gaveUp);
+  const watching = !!runId && (found ? waiting : expired !== runId);
 
   useSharedPoll(
     viewer,
@@ -107,5 +107,5 @@ export function useWorkflows(
         ? SLOW
         : undefined,
   );
-  return { ...result, receipt };
+  return { ...result, receipt, watching };
 }

@@ -23,10 +23,10 @@ export type RunOptions = RequestOptions & {
   packages?: string[];
   replay?: BuildHandle;
 };
-export type RunInput = RunOptions &
-  (
-    | { program: string; plan?: never }
-    | { plan: { readonly stmts: readonly object[] }; program?: never }
+export type RunInput = RunOptions & { code: string } & (
+    | { mode?: "execute"; evidence?: never; build?: never }
+    | { mode: "analyze"; evidence?: Record<string, unknown>; build?: never }
+    | { mode: "build"; evidence?: Record<string, unknown>; build?: BuildHandle }
   );
 export class RunResult<T = unknown> {
   constructor(
@@ -59,6 +59,7 @@ function catalog(transport: BuildHttp) {
     return {
       tools: page.tools.tools,
       total: page.tools.total,
+      helpers: page.helpers,
       packages: page.packages.packages,
     };
   };
@@ -66,7 +67,7 @@ function catalog(transport: BuildHttp) {
     search,
     list: (opts?: SearchOptions) => search("", opts),
     async get(name: string, options: RequestOptions = {}) {
-      if (!/^[\w-]+$/.test(name) || name === "dsl")
+      if (!/^[\w-]+$/.test(name))
         throw new TypeError("Expected a catalog tool name");
       const entry = await transport.send<Wire["CatalogEntry"]>(
         "/v1/catalog/" + name,
@@ -75,13 +76,25 @@ function catalog(transport: BuildHttp) {
       if (!("tool" in entry)) throw new AomiError("invalid_tool");
       return entry.tool;
     },
-    async dsl(options: RequestOptions = {}) {
-      const entry = await transport.send<Wire["CatalogEntry"]>(
-        "/v1/catalog/dsl",
+    async helpers(
+      namespace: "evm" | "svm" | "bytes" | "units",
+      options: RequestOptions = {},
+    ) {
+      const page = await transport.send<Wire["CatalogHelpers"]>(
+        "/v1/catalog?" + new URLSearchParams({ namespace }),
         options,
       );
-      if (!("guide" in entry)) throw new AomiError("invalid_catalog");
-      return entry.guide;
+      return page.helpers;
+    },
+    async helper(id: string, options: RequestOptions = {}) {
+      if (!/^[a-z]+\.\w+$/.test(id))
+        throw new TypeError("Expected a helper identifier");
+      const entry = await transport.send<Wire["CatalogEntry"]>(
+        "/v1/catalog/" + id,
+        options,
+      );
+      if (!("signature" in entry)) throw new AomiError("invalid_catalog");
+      return entry;
     },
   };
 }
@@ -101,7 +114,30 @@ export class CodeMode {
     );
   }
   async run<T = unknown>(input: RunInput): Promise<RunResult<T>> {
-    const { program, plan, sender, agent, packages, agentWalletId } = input;
+    const {
+      code,
+      mode,
+      evidence,
+      build,
+      sender,
+      agent,
+      packages,
+      agentWalletId,
+    } = input;
+    if (!code.trim()) throw new TypeError("Supply a TypeScript body");
+    if (
+      build &&
+      (build.origin !== this.#transport.origin ||
+        sender ||
+        input.session ||
+        agentWalletId ||
+        input.intent ||
+        input.replay)
+    ) {
+      throw new TypeError(
+        "Extend a Build in its original environment with its original wallet and intent",
+      );
+    }
     if (
       agentWalletId !== undefined &&
       (!agentWalletId ||
@@ -112,13 +148,11 @@ export class CodeMode {
     )
       throw new AomiError("wallet_mismatch");
     if (this.#transport.project) {
-      if (!sender?.trim())
+      if (!build && !sender?.trim())
         throw new TypeError("Supply the customer sender for project runs");
       if (input.session || input.replay?.cap)
         throw new AomiError("project_forbidden");
     }
-    if ((program === undefined) === (plan === undefined))
-      throw new TypeError("Supply exactly one program or plan");
     if (
       input.replay &&
       (!input.idempotencyKey ||
@@ -134,8 +168,11 @@ export class CodeMode {
       "/v1/run",
       input,
       {
-        program,
-        plan,
+        revision: 1,
+        code,
+        mode,
+        evidence,
+        build: build?.id,
         sender,
         agent,
         packages,
@@ -143,7 +180,7 @@ export class CodeMode {
         intent: input.intent,
         agent_wallet_id: agentWalletId,
       },
-      input.replay?.cap,
+      build?.cap ?? input.replay?.cap,
     );
     if (!Array.isArray(result.builds))
       throw new AomiError("invalid_result", "Expected a Build list");
@@ -157,7 +194,12 @@ export class CodeMode {
         "replay_mismatch",
         "The replay did not return the original Build",
       );
-    if (this.#transport.authenticated && !input.replay?.cap && result.cap)
+    if (
+      this.#transport.authenticated &&
+      !input.replay?.cap &&
+      !build?.cap &&
+      result.cap
+    )
       throw new AomiError("owner_mismatch", "Expected an account-owned Build");
     return new RunResult(
       result.value as T,
@@ -184,7 +226,15 @@ export class CodeMode {
         : name.startsWith("svm_stage_")
           ? "svm"
           : undefined);
-    return this.run<T>({ ...options, plan: callPlan(name, args, family) });
+    const call = `await tools[${JSON.stringify(name)}](${jsonArgs(args)})`;
+    const code = family
+      ? [
+          `const result = ${call};`,
+          `await tools[${JSON.stringify(family + "_simulate")}]({steps:(result as {steps:string[]}).steps});`,
+          "return result",
+        ].join("\n")
+      : `return ${call}`;
+    return this.run<T>({ ...options, code });
   }
   tx(
     {
@@ -204,58 +254,23 @@ export class CodeMode {
   }
 }
 
-function literal(value: unknown): object {
-  if (value === null) return { expr: "null" };
-  if (typeof value === "boolean") return { expr: "bool", value };
-  if (typeof value === "string") return { expr: "str", value };
-  if (typeof value === "number" && Number.isSafeInteger(value))
-    return { expr: "number", value: String(value) };
-  if (Array.isArray(value))
-    return { expr: "array", items: value.map((item) => literal(item)) };
-  if (
-    typeof value === "object" &&
-    Object.getPrototypeOf(value) === Object.prototype
-  )
-    return {
-      expr: "object",
-      entries: Object.entries(value).map(([key, v]) => ({
-        key,
-        value: literal(v),
-      })),
-    };
-  throw new TypeError(
-    "Use JSON values and pass exact decimal amounts as strings",
-  );
-}
-
-function callPlan(
-  tool: string,
-  input: Record<string, unknown>,
-  simulate?: "evm" | "svm",
-) {
-  const args = Object.entries(input).map(([key, v]) => ({
-    key,
-    value: { arg: "expr", value: literal(v) },
-  }));
-  const stmts: object[] = [
-    { kind: "run", bind: "result", pipeline: [{ tool, args }] },
-  ];
-  if (simulate) {
-    const value = {
-      arg: "ref",
-      root: "result",
-      path: [{ seg: "field", of: "steps" }],
-    };
-    stmts.push(
-      {
-        kind: "run",
-        bind: "simulation",
-        pipeline: [
-          { tool: simulate + "_simulate", args: [{ key: "steps", value }] },
-        ],
-      },
-      { kind: "return", value: { root: "result", path: [] } },
+// A JSON literal keeps user text out of executable syntax. Reject values
+// that JSON or an object literal would silently drop, round or reinterpret.
+function jsonArgs(input: Record<string, unknown>) {
+  return JSON.stringify(input, (key, value: unknown) => {
+    if (
+      key !== "__proto__" &&
+      (value === null ||
+        typeof value === "string" ||
+        typeof value === "boolean" ||
+        Number.isSafeInteger(value) ||
+        Array.isArray(value) ||
+        (typeof value === "object" &&
+          Object.getPrototypeOf(value) === Object.prototype))
+    )
+      return value;
+    throw new TypeError(
+      "Use JSON values and pass exact decimal amounts as strings",
     );
-  }
-  return { stmts };
+  });
 }

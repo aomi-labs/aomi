@@ -47,7 +47,7 @@ import { ScheduledContext } from "./frame";
 
 export function ConditionProgram({ program }: { program: string }) {
   return (
-    <pre className="bg-aomi-surface-2 type-meta rounded-control max-h-52 overflow-auto whitespace-pre-wrap break-words p-3 font-mono">
+    <pre className="bg-aomi-surface-2 type-meta rounded-control max-h-52 overflow-auto p-3 font-mono break-words whitespace-pre-wrap">
       {program}
     </pre>
   );
@@ -128,7 +128,7 @@ export function Dialog({
         actions={menu}
         onClose={close}
       />
-      <div className="type-row flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">
+      <div className="type-row flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">
         {children}
       </div>
       {actions && (
@@ -370,7 +370,7 @@ export function Saved({
   return (
     <>
       <h3 className="type-row font-medium">Start with a template</h3>
-      <div className="@2xl:grid-cols-3 grid gap-3">
+      <div className="grid gap-3 @2xl:grid-cols-3">
         {examples.map(([name, desc, kind, prompt]) => (
           <button
             type="button"
@@ -418,7 +418,7 @@ export function Saved({
                   (w.kind === "script" ? "Runs without an agent" : w.body)}
               </span>
             </span>
-            <span className="text-aomi-muted @2xl:flex hidden w-28 items-center gap-2">
+            <span className="text-aomi-muted hidden w-28 items-center gap-2 @2xl:flex">
               {w.kind === "script" ? (
                 <>
                   <CodeIcon size={16} />
@@ -431,11 +431,11 @@ export function Saved({
                 </>
               )}
             </span>
-            <span className="text-aomi-muted @3xl:flex hidden w-24 items-center gap-2">
+            <span className="text-aomi-muted hidden w-24 items-center gap-2 @3xl:flex">
               <LockSimpleIcon size={15} />
               Private
             </span>
-            <span className="text-aomi-muted @lg:block hidden w-32 text-right">
+            <span className="text-aomi-muted hidden w-32 text-right @lg:block">
               {scheduleHint(
                 tasks.filter(
                   (t) => t.workflow_id === w.id && !t.retired && !t.paused,
@@ -512,7 +512,12 @@ export function Write({
       inputs: inputs.map((i) => ({ ...i, name: i.name.trim() })),
     };
     const draft: WorkflowDraft = initial
-      ? { ...fields, id: initial.id, version: initial.version }
+      ? {
+          ...fields,
+          id: initial.id,
+          version: initial.version,
+          packages: initial.packages,
+        }
       : fields;
     try {
       done(await account.saveWorkflow(draft));

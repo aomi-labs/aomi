@@ -31,10 +31,10 @@ import {
   wallet,
 } from "@/test/trace-fixtures";
 
-it("uses the code glyph for pending and previously recorded inline programs", () => {
-  expect(stepView("run_program", undefined, false).icon).toBe("glyph:code");
-  const display = { ...step("Checked", "balance"), icon: "glyph:agent" };
-  expect(stepView("run_program", display, true)).toMatchObject({
+it("uses the code glyph for pending code and the host title for a completed calculation", () => {
+  expect(stepView("run_code", undefined, false).icon).toBe("glyph:code");
+  const display = { ...step("Checked", "balance"), icon: "glyph:code" };
+  expect(stepView("run_code", display, true)).toMatchObject({
     icon: "glyph:code",
     title: display.title.done,
   });

@@ -18,7 +18,7 @@ export async function signedIn(
   initial: AomiOAuthGrant[],
   onCode: (prompt: { url: string; code: string }) => void,
   walletId: string,
-  program: string,
+  code: string,
 ) {
   const client = new Aomi({
     baseUrl,
@@ -30,17 +30,17 @@ export async function signedIn(
   const trader = client.withWallet(wallet);
   const thread = trader.thread();
   const answer = await thread.send("Which chains do you support?");
-  const result = await thread.run({ program });
+  const result = await thread.run({ code });
   return { answer, builds: result.builds };
 }
 
 export async function customer(
   key: string,
   sender: string,
-  program: string,
+  code: string,
   orderId: string,
 ) {
   const client = new Aomi({ baseUrl, auth: projectKey(key) });
-  const result = await client.run({ program, sender, idempotencyKey: orderId });
+  const result = await client.run({ code, sender, idempotencyKey: orderId });
   return result.singleBuild();
 }

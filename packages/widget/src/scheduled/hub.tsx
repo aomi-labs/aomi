@@ -98,6 +98,7 @@ function Receipt({
       depth={2}
       title={run.name}
       description={
+        (run.test ? "Test run · " : "") +
         localTime(run.started_at) +
         (duration(run) === "—" ? "" : " · " + duration(run))
       }
@@ -126,6 +127,13 @@ function Receipt({
           <AomiMark size={16} />
           Running {run.name}…
         </div>
+      )}
+      {run.test_result && run.test_result.outcome !== "simulation_passed" && (
+        <p className="type-meta text-aomi-muted">
+          {run.test_result.outcome === "completed_without_staging"
+            ? "No transactions were prepared for these inputs."
+            : "This test created no live drafts."}
+        </p>
       )}
       {run.summary && (
         <div className="type-row min-w-0 break-words">
@@ -220,13 +228,13 @@ function Receipt({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="break-words font-medium">{s.label}</span>
+                    <span className="font-medium break-words">{s.label}</span>
                     <span className="type-meta text-aomi-muted">
                       {s.status.replaceAll("_", " ")}
                     </span>
                   </div>
                   {s.detail && (
-                    <div className="type-meta text-aomi-muted whitespace-pre-wrap break-words">
+                    <div className="type-meta text-aomi-muted break-words whitespace-pre-wrap">
                       {s.detail}
                     </div>
                   )}
@@ -331,6 +339,17 @@ function Detail({
         <>
           {item.description && <p>{item.description}</p>}
           <ConditionProgram program={item.body} />
+          {!!item.packages?.length && (
+            <Disclosure title="Packages">
+              {item.packages.map((id) => (
+                <Pair
+                  key={id}
+                  name={id}
+                  value={item.digests?.[id]?.slice(0, 12) ?? ""}
+                />
+              ))}
+            </Disclosure>
+          )}
         </>
       ) : (
         <Instructions body={item.body} inputs={item.inputs} />
@@ -368,6 +387,9 @@ function Detail({
                   ? "Paused"
                   : t.permission && permissionLabel(t.permission)}{" "}
                 · v{t.workflow_version}
+                {t.workflow_version && t.workflow_version < item.version
+                  ? " (earlier)"
+                  : ""}
               </span>
               <CaretRightIcon size={14} />
             </button>
@@ -390,7 +412,7 @@ export function Hub({
 }: {
   page: ScheduledViewProps;
   schedules: React.ReactNode;
-  scheduleDetail: React.ReactNode;
+  scheduleDetail: ((items: Workflow[]) => React.ReactNode) | null;
   runThread: (id: string) => React.ReactNode;
 }) {
   const { open, refresh, count, unread } = useContext(ScheduledContext)!;
@@ -467,7 +489,7 @@ export function Hub({
       />
     </TraceAttributionProvider>
   ) : tab === "Scheduled" && scheduleDetail ? (
-    scheduleDetail
+    scheduleDetail(data?.workflows ?? [])
   ) : panel?.step === "write" ? (
     <Write
       initial={panel.item}
@@ -580,7 +602,7 @@ export function Hub({
               id: r.thread_id,
               name: r.name,
               description: localTime(r.started_at),
-              source: sources[r.source],
+              source: r.test ? "Test run" : sources[r.source],
               icon: <Icon size={16} />,
               time: duration(r),
               status,

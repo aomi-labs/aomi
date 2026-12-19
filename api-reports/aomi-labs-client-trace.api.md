@@ -596,6 +596,8 @@ export type TraceTextPart = {
 export type TraceToolPart = {
     type: "tool-call";
     toolCallId: string;
+    codeCallId?: string;
+    codeTopic?: string;
     toolName: string;
     args?: unknown;
     argsText?: string;

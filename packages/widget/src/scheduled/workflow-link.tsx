@@ -35,6 +35,7 @@ function OwnedLink({
   const {
     data,
     receipt: run,
+    watching,
     isLoading,
   } = useWorkflows(kind === "schedule" ? undefined : viewer, {
     runId: kind === "run" ? id : undefined,
@@ -54,7 +55,7 @@ function OwnedLink({
       <span className="text-aomi-muted">
         {pending
           ? "Loading…"
-          : kind === "run"
+          : kind === "run" && watching
             ? "Waiting for run details…"
             : "Reference unavailable"}
       </span>

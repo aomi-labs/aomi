@@ -47,12 +47,15 @@ const build = result.singleBuild();
 console.log(build.effects, build.price, build.actions);
 ```
 
-Use `aomi.tools.search("swap")`, `get(name)` and `dsl()` to discover tools.
+Use `aomi.tools.search("swap")` and `aomi.tools.get(name)` to discover tools.
+Use `aomi.tools.helpers("svm")` or `aomi.tools.helper("evm.decode")` for local functions.
 Pass a descriptor to `aomi.call(tool, args)` for schema validation.
 Core stage calls simulate automatically. For a package tool returning staged
 steps, supply `{ simulate: "evm" }` or `{ simulate: "svm" }`. With
-`aomi.run({ program, sender })` or `aomi.run({ plan, sender })`, include
-simulation in the program or JSON plan. For a custom deployment configure
+`aomi.run({ code, sender })`, supply a TypeScript body and simulate all
+returned `steps` together in order. For example, after staging `a` and `b`,
+use `return await tools.evm_simulate({ steps: [...a.steps, ...b.steps] })`.
+For a custom deployment configure
 the Portal `baseUrl` and public Build service `apiBaseUrl` together.
 
 Store `build.exportHandle()` in secret storage. An anonymous capability
@@ -172,7 +175,7 @@ The public MCP resource is `https://mcp.aomi.dev/`. Each of `aomi:read`,
 without an MCP host serves them at `https://<portal>/v1/mcp` and
 `https://<portal>/v1/mcp/<publisher>/<name>`.
 The retired `/v1/agents/<agent>/mcp`, `/api/mcp` and `/api/mcp/direct` paths are not aliases. On the public MCP, discovery (`initialize`, `tools/list`), the public
-tools (`aomi_search`, `aomi_run`) and the cap tools (`aomi_read`,
+tools (`aomi_search`, `run_code`) and the cap tools (`aomi_read`,
 `aomi_retrieve` with a Build `cap` argument) need no token; an agent-locked MCP needs a
 token for every call, including discovery. Other tools use Better Auth OAuth with
 PKCE and an exact resource audience, and a token without the tool's scope gets

@@ -28,6 +28,11 @@ describe("answer references", () => {
     const part = { type: "tool-call", display };
     expect(replyFacts([part]).get(id)).toEqual({ entity: "asset:ETH" });
     expect(replyFacts([part, part]).get(id)).toBeUndefined();
+    const activity = { ...part, codeCallId: "read" };
+    expect(replyFacts([activity, part]).get(id)).toEqual({
+      entity: "asset:ETH",
+    });
+    expect(replyFacts([activity]).size).toBe(0);
     expect(replyFacts([{ type: "tool-call", result: display }]).size).toBe(0);
   });
   it("preserves unclosed chart source after an interrupted stream", () => {

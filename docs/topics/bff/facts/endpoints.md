@@ -61,7 +61,7 @@ and reuse before prompting reconnection. A 5xx warrants server investigation.
 On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), a request without a
 token is forwarded when it is `initialize`, `ping`, `tools/list`,
 `server/discover` or a notification, a public tool (`aomi_search`,
-`aomi_run`) or a cap tool (`aomi_read`, `aomi_retrieve`, whose `cap` argument
+`run_code`) or a cap tool (`aomi_read`, `aomi_retrieve`, whose `cap` argument
 api-server checks). Every other call needs an exact-resource OAuth token with
 the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
 `x-aomi-operations` (`pnpm generate:contracts`): `aomi_read` and `aomi_wallet` need
@@ -113,7 +113,7 @@ beside the run's own `x-aomi-run-budget-microusd`. Clients cannot send these
 headers; they are not on the forwarding allowlist.
 
 On the api host, the Edge forwards the One Aomi HTTP mirror to api-server:
-`GET /v1/catalog`, `/v1/catalog/dsl` and `/v1/catalog/{publisher}/{name}`,
+`GET /v1/catalog`, `/v1/catalog/{id}` and `/v1/catalog/{publisher}/{name}`,
 `POST /v1/run`, `GET /v1/builds/{bld_id}` and
 `POST /v1/builds/{bld_id}/retrieve` and `/commit`. It checks no credential
 there; `Authorization` (an account token, `Bearer cap_…` or `Bearer rcap_…`),
@@ -125,7 +125,7 @@ writes it, `MCP_TOOL_SCOPES`, the SDK's `ROUTE_SCOPES` and the tool tables in
 `skill.md` and `llms.txt` from `x-aomi-operations`; CI fails on drift. There are no Task
 routes, Task discovery documents or `/openapi.json` on the api host.
 
-The Edge rate-limits `POST /v1/run` and MCP `aomi_run` per Cloudflare
+The Edge rate-limits `POST /v1/run` and MCP `run_code` per Cloudflare
 location, approximately, before api-server sees them; the keys, limits and
 refusal shapes are in
 [`apps/edge/src/kernel/run-limit.ts`](../../../../apps/edge/src/kernel/run-limit.ts).

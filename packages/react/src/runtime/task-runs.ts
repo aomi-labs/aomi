@@ -19,6 +19,10 @@ export type TaskRunStep =
       toolName: string;
       args: unknown;
       resultPreview: string;
+      /** Code emits a pending and a settled event with one shared index. */
+      codeStep?: number;
+      running?: boolean;
+      failed?: boolean;
       /** The child's own trace display, when the host made one. */
       display?: Display;
       childSeq: number;
@@ -67,7 +71,8 @@ type TaskEvent =
 const isTaskEvent = (event: Event): event is TaskEvent =>
   event.type === "task_started" ||
   event.type === "task_phase" ||
-  event.type === "task_activity" ||
+  (event.type === "task_activity" &&
+    !(event.kind === "code" && event.parent_tool === "run_code")) ||
   event.type === "task_completed";
 
 const emptyRun = (event: TaskEvent): TaskRunState => ({
@@ -94,6 +99,32 @@ const insertStep = (
   event: TaskActivityEvent,
 ): TaskRunStep[] => {
   if (steps.some((step) => step.childSeq === event.child_seq)) return steps;
+  if (event.kind === "code") {
+    const prior = steps.find(
+      (step) => step.kind === "tool_call" && step.codeStep === event.step_index,
+    );
+    if (
+      prior?.kind === "tool_call" &&
+      (!prior.running || event.ok === undefined)
+    )
+      return steps;
+    const step: TaskRunStep = {
+      kind: "tool_call",
+      toolName: event.tool_name,
+      args: undefined,
+      resultPreview: "",
+      codeStep: event.step_index,
+      running: event.ok === undefined,
+      failed: event.ok === false,
+      display:
+        event.display ??
+        (prior?.kind === "tool_call" ? prior.display : undefined),
+      childSeq: prior?.childSeq ?? event.child_seq,
+    };
+    return [...steps.filter((s) => s !== prior), step].sort(
+      (a, b) => a.childSeq - b.childSeq,
+    );
+  }
   const step: TaskRunStep =
     event.kind === "note"
       ? { kind: "note", text: event.text, childSeq: event.child_seq }
@@ -171,6 +202,7 @@ export function selectTaskRuns(
         case "task_activity":
           runs[event.agent_id] = {
             ...current,
+            ...(event.kind === "code" && { toolName: event.parent_tool }),
             steps: insertStep(current.steps, event),
             lastActivityAt: Math.max(
               current.lastActivityAt ?? 0,

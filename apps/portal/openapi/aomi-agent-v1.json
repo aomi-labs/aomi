@@ -134,7 +134,7 @@
       "cap": false,
       "price": "free",
       "summary": "Search or describe the catalog",
-      "description": "Public. With `q`, search the agent's packages and tools. With `id`, describe one: a tool name for its exact input schema, a package (publisher/name) for its skills and tools, or `dsl` for the aomi-dsl grammar and examples.",
+      "description": "Public. With `q`, search the agent's packages and tools. With `id`, describe one: a tool name for its exact input schema, a package (publisher/name) for its skills and tools, or a code helper such as `svm.decode`. Use `namespace` to list helpers.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -144,7 +144,11 @@
           },
           "id": {
             "type": "string",
-            "description": "Tool name, package publisher/name, or `dsl`."
+            "description": "Tool name, package publisher/name, or a helper like `evm.decode`."
+          },
+          "namespace": {
+            "type": "string",
+            "enum": ["tools", "svm", "evm", "bytes", "units"]
           },
           "kind": {
             "type": "string",
@@ -157,7 +161,7 @@
           },
           "agent": {
             "type": "string",
-            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which DSL tools exist."
+            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which TypeScript tools exist."
           },
           "limit": {
             "type": "integer",
@@ -182,7 +186,7 @@
     },
     {
       "name": "run",
-      "tool": "aomi_run",
+      "tool": "run_code",
       "http": {
         "method": "POST",
         "path": "/v1/run"
@@ -190,22 +194,43 @@
       "scope": "public",
       "cap": false,
       "price": "rate_limited",
-      "summary": "Run a program in simulation",
-      "description": "Public and free. Execute an aomi-dsl `program` (or JSON `plan`, never both) in simulation. Returns `value` and `builds`: one preview per Build (bld_ id, chain, digest, every transaction's summary, effects and fees, `price`, `policy` verdict, `review_url`), never transaction bytes. Without a token the reply carries `cap`: keep it private and pass it to aomi_read and aomi_retrieve. Finish a Build with aomi_retrieve, aomi_commit, or its review_url.",
+      "summary": "Run TypeScript",
+      "description": "Public and free. Use revision 1 and a TypeScript function body, e.g. `return await tools.evm_get_context({})`. Look up fields using aomi_search. Use decimal strings for atomic units. In analyze mode, inspect inputs offline. In build mode, return approved intents. A standalone Build may be staged only. For effects, fees and policy, simulate the returned steps in order, e.g. `await tools.evm_simulate({steps:x.steps})`. Returns `value` and `builds`: one preview per Build (bld_ id, chain, digest, summary, `price`, `review_url`), never transaction bytes. Without a token the reply carries `cap`: keep it private and pass it to aomi_read and aomi_retrieve. Finish a Build with aomi_retrieve, aomi_commit, or its review_url.",
       "inputSchema": {
         "type": "object",
+        "required": ["revision", "code"],
+        "additionalProperties": false,
         "properties": {
-          "program": {
-            "type": "string",
-            "description": "aomi-dsl program text."
+          "revision": {
+            "type": "integer",
+            "const": 1
           },
-          "plan": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TypeScript body. Await tools and return the desired value."
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["execute", "analyze", "build"],
+            "default": "execute"
+          },
+          "evidence": {
             "type": "object",
-            "description": "aomi-dsl JSON Plan IR."
+            "description": "Untrusted inputs for offline analyze or build mode. Only the host supplies steps in build mode."
+          },
+          "build": {
+            "type": "string",
+            "pattern": "^bld_[a-f0-9]{32}$",
+            "description": "In build mode only, extend this uncommitted Solana Build. Return svm.include(inputs.steps) first and do not supply a different sender or session."
+          },
+          "cap": {
+            "type": "string",
+            "description": "For anonymous continuations or retries, use the cap of the originating run."
           },
           "agent": {
             "type": "string",
-            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which DSL tools exist."
+            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which TypeScript tools exist."
           },
           "packages": {
             "type": "array",
@@ -242,8 +267,7 @@
             "maxLength": 160,
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
-        },
-        "additionalProperties": false
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -263,7 +287,7 @@
       "cap": true,
       "price": "free",
       "summary": "Read a Build or a session",
-      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows source confirmation. For bridge delivery, use bridge_status in aomi_run. Or list yours: `kind: builds` or `sessions`, paged with `cursor`.",
+      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows source confirmation. For bridge delivery, use bridge_status in run_code. Or list yours: `kind: builds` or `sessions`, paged with `cursor`.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -277,7 +301,7 @@
           },
           "cap": {
             "type": "string",
-            "description": "The cap aomi_run returned, when you have no token."
+            "description": "The cap run_code returned, when you have no token."
           },
           "cursor": {
             "type": "string",
@@ -494,7 +518,7 @@
           },
           "agent": {
             "type": "string",
-            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which DSL tools exist."
+            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which TypeScript tools exist."
           },
           "packages": {
             "type": "array",
@@ -545,7 +569,7 @@
         "properties": {
           "build": {
             "type": "string",
-            "description": "bld_… from aomi_run."
+            "description": "bld_… from run_code."
           },
           "digest": {
             "type": "string",
@@ -554,7 +578,7 @@
           },
           "cap": {
             "type": "string",
-            "description": "The cap aomi_run returned, when you have no token."
+            "description": "The cap run_code returned, when you have no token."
           },
           "client_request_id": {
             "type": "string",
@@ -583,13 +607,13 @@
       "cap": false,
       "price": "build",
       "summary": "Pay once and have Aomi sign",
-      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in aomi_run. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet_set, then commit the same Build.",
+      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in run_code. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet_set, then commit the same Build.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "build": {
             "type": "string",
-            "description": "bld_… from aomi_run or aomi_chat."
+            "description": "bld_… from run_code or aomi_chat."
           },
           "digest": {
             "type": "string",
@@ -1006,7 +1030,7 @@
     "/v1/mcp/{publisher}/{name}": {
       "post": {
         "operationId": "agentMcp",
-        "description": "The unified MCP locked to one agent: every aomi_chat turn and aomi_run execution runs in that agent, and a different agent argument is a 400. An unknown agent is 404 agent_not_found. The OAuth resource is this agent's canonical MCP URL.",
+        "description": "The unified MCP locked to one agent: every aomi_chat turn and run_code execution runs in that agent, and a different agent argument is a 400. An unknown agent is 404 agent_not_found. The OAuth resource is this agent's canonical MCP URL.",
         "parameters": [
           {
             "name": "publisher",
@@ -3034,7 +3058,7 @@
     "/v1/run": {
       "post": {
         "operationId": "run",
-        "summary": "Run a program in simulation",
+        "summary": "Run TypeScript",
         "description": "Public. A server-side project bearer needs a sender and Idempotency-Key. It can only read and retrieve its own Builds. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
         "parameters": [
           {
@@ -3052,28 +3076,55 @@
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": ["revision", "code"],
+                "additionalProperties": false,
                 "properties": {
-                  "program": {
-                    "type": "string"
+                  "revision": {
+                    "type": "integer",
+                    "const": 1
                   },
-                  "plan": {
-                    "type": "object"
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "TypeScript body. Await tools and return the desired value."
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": ["execute", "analyze", "build"],
+                    "default": "execute"
+                  },
+                  "evidence": {
+                    "type": "object",
+                    "description": "Untrusted inputs for offline analyze or build mode. Only the host supplies steps in build mode."
+                  },
+                  "build": {
+                    "type": "string",
+                    "pattern": "^bld_[a-f0-9]{32}$",
+                    "description": "In build mode only, extend this uncommitted Solana Build. Return svm.include(inputs.steps) first and do not supply a different sender or session."
+                  },
+                  "cap": {
+                    "type": "string",
+                    "description": "For anonymous continuations or retries, use the cap of the originating run."
                   },
                   "agent": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which TypeScript tools exist."
                   },
                   "packages": {
                     "type": "array",
                     "items": {
                       "type": "string"
-                    }
-                  },
-                  "cap": {
-                    "type": "string",
-                    "description": "Anonymous retries only: the cap of the first reply."
+                    },
+                    "description": "Packages (publisher/name) to activate for their skills and guards."
                   },
                   "transactionSafetyMode": {
-                    "$ref": "#/components/schemas/TransactionSafetyMode"
+                    "type": "string",
+                    "enum": ["strict", "balanced", "yolo"]
+                  },
+                  "agent_wallet_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Require this active agent wallet throughout the operation. Conflicting wallet selections are rejected."
                   },
                   "sender": {
                     "type": "string",
@@ -3082,17 +3133,12 @@
                   "intent": {
                     "type": "string",
                     "maxLength": 500,
-                    "description": "Optional one-line summary of what the caller asked for; attested with the Build and shown as the opening user turn and title if committed."
+                    "description": "Optional one-line summary of what the user asked for. Attested with the Build and shown as the opening user turn and thread title if committed."
                   },
                   "session": {
                     "type": "string",
                     "maxLength": 128,
-                    "description": "Signed-in runs only: optional session id (ses_… or thread id) to group this run's commit with an existing session's runs and chats."
-                  },
-                  "agent_wallet_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "description": "Require this active agent wallet throughout the operation. Conflicting wallet selections are rejected."
+                    "description": "Signed-in runs only: optional session id (ses_… or thread id) from a prior aomi_chat or aomi_commit so related runs and chats share one thread."
                   }
                 }
               }
@@ -3245,17 +3291,17 @@
         "responses": {
           "200": {
             "description": "The unsigned transactions and receipt",
-            "headers": {
-              "Payment-Response": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BuildPurchase"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -3369,6 +3415,14 @@
         "parameters": [
           {
             "in": "query",
+            "name": "namespace",
+            "schema": {
+              "type": "string",
+              "enum": ["tools", "evm", "svm", "bytes", "units"]
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "schema": {
               "type": "string"
@@ -3422,6 +3476,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CatalogPackages"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CatalogHelpers"
                     }
                   ]
                 }
@@ -3438,7 +3495,7 @@
     "/v1/catalog/{id}": {
       "get": {
         "operationId": "describeCatalog",
-        "summary": "Describe a tool, a package (publisher/name), or dsl",
+        "summary": "Describe a tool, a package (publisher/name), or a code helper",
         "parameters": [
           {
             "in": "path",
@@ -4889,8 +4946,8 @@
         "operationId": "accountFunding",
         "parameters": [
           {
-            "in": "path",
             "name": "id",
+            "in": "path",
             "required": true,
             "schema": {
               "type": "string"
@@ -4955,8 +5012,8 @@
         "operationId": "accountCancelFunding",
         "parameters": [
           {
-            "in": "path",
             "name": "id",
+            "in": "path",
             "required": true,
             "schema": {
               "type": "string"
@@ -5021,20 +5078,20 @@
         "operationId": "accountLedger",
         "parameters": [
           {
-            "in": "query",
             "name": "limit",
+            "in": "query",
             "schema": {
-              "maximum": 100,
+              "type": "integer",
               "minimum": 1,
-              "type": "integer"
+              "maximum": 100
             }
           },
           {
-            "in": "query",
             "name": "before_id",
+            "in": "query",
             "schema": {
-              "minimum": 1,
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -5167,31 +5224,31 @@
         "operationId": "getAccountStatement",
         "parameters": [
           {
-            "in": "query",
             "name": "limit",
+            "in": "query",
             "schema": {
-              "maximum": 100,
+              "type": "integer",
               "minimum": 1,
-              "type": "integer"
+              "maximum": 100
             }
           },
           {
-            "in": "query",
             "name": "cursor",
+            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
-            "in": "query",
             "name": "from",
+            "in": "query",
             "schema": {
               "type": "integer"
             }
           },
           {
-            "in": "query",
             "name": "to",
+            "in": "query",
             "schema": {
               "type": "integer"
             }
@@ -5426,8 +5483,8 @@
         "operationId": "builderFunding",
         "parameters": [
           {
-            "in": "path",
             "name": "id",
+            "in": "path",
             "required": true,
             "schema": {
               "type": "string"
@@ -5492,8 +5549,8 @@
         "operationId": "builderCancelFunding",
         "parameters": [
           {
-            "in": "path",
             "name": "id",
+            "in": "path",
             "required": true,
             "schema": {
               "type": "string"
@@ -5558,20 +5615,20 @@
         "operationId": "builderLedger",
         "parameters": [
           {
-            "in": "query",
             "name": "limit",
+            "in": "query",
             "schema": {
-              "maximum": 100,
+              "type": "integer",
               "minimum": 1,
-              "type": "integer"
+              "maximum": 100
             }
           },
           {
-            "in": "query",
             "name": "before_id",
+            "in": "query",
             "schema": {
-              "minimum": 1,
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -7311,6 +7368,63 @@
       },
       "TaskActivityEvent": {
         "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EventMeta"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "call_id",
+                  "agent_id",
+                  "child_seq",
+                  "kind",
+                  "tool_name",
+                  "parent_tool",
+                  "step_index"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "task_activity"
+                  },
+                  "call_id": {
+                    "type": "string"
+                  },
+                  "agent_id": {
+                    "type": "string"
+                  },
+                  "child_seq": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "kind": {
+                    "const": "code"
+                  },
+                  "tool_name": {
+                    "type": "string"
+                  },
+                  "parent_tool": {
+                    "enum": ["run_code", "run_workflow"]
+                  },
+                  "topic": {
+                    "type": "string"
+                  },
+                  "step_index": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "display": {
+                    "$ref": "#/components/schemas/Display"
+                  }
+                }
+              }
+            ]
+          },
           {
             "allOf": [
               {
@@ -11618,13 +11732,19 @@
       },
       "CatalogSearch": {
         "type": "object",
-        "required": ["tools", "packages"],
+        "required": ["tools", "packages", "helpers"],
         "properties": {
           "query": {
             "type": "string"
           },
           "agent": {
             "type": ["string", "null"]
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogHelper"
+            }
           },
           "tools": {
             "$ref": "#/components/schemas/CatalogTools"
@@ -11661,16 +11781,7 @@
             }
           },
           {
-            "type": "object",
-            "required": ["id", "guide"],
-            "properties": {
-              "id": {
-                "const": "dsl"
-              },
-              "guide": {
-                "type": "string"
-              }
-            }
+            "$ref": "#/components/schemas/CatalogHelper"
           }
         ]
       },
@@ -11766,6 +11877,42 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CatalogPackage"
+            }
+          }
+        }
+      },
+      "CatalogHelper": {
+        "type": "object",
+        "required": ["id", "description", "signature", "effect"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogHelpers": {
+        "type": "object",
+        "required": ["helpers"],
+        "not": {
+          "required": ["tools"]
+        },
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogHelper"
             }
           }
         }
@@ -11937,27 +12084,27 @@
           "action": {
             "oneOf": [
               {
+                "type": "object",
+                "required": ["kind", "client_secret"],
                 "properties": {
-                  "client_secret": {
-                    "description": "Ephemeral confirmation secret; never log",
-                    "type": "string"
-                  },
                   "kind": {
                     "const": "confirm_card"
+                  },
+                  "client_secret": {
+                    "type": "string",
+                    "description": "Ephemeral confirmation secret; never log"
                   }
-                },
-                "required": ["kind", "client_secret"],
-                "type": "object"
+                }
               },
               {
+                "type": "object",
+                "required": ["kind"],
                 "properties": {
                   "kind": {
-                    "enum": ["wait", "done"],
-                    "type": "string"
+                    "type": "string",
+                    "enum": ["wait", "done"]
                   }
-                },
-                "required": ["kind"],
-                "type": "object"
+                }
               }
             ]
           },

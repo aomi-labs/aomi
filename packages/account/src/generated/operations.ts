@@ -2,7 +2,7 @@
 import type { Rung } from "../policy";
 
 /** The one rung each Aomi MCP tool needs; null is public, served without a token. */
-export const MCP_TOOL_SCOPES: Readonly<Record<string, Rung | null>> = {"aomi_search":null,"aomi_run":null,"aomi_read":"aomi:read","aomi_wallet":"aomi:read","aomi_wallet_set":"aomi:act","aomi_chat":"aomi:act","aomi_retrieve":"aomi:act","aomi_commit":"aomi:execute"};
+export const MCP_TOOL_SCOPES: Readonly<Record<string, Rung | null>> = {"aomi_search":null,"run_code":null,"aomi_read":"aomi:read","aomi_wallet":"aomi:read","aomi_wallet_set":"aomi:act","aomi_chat":"aomi:act","aomi_retrieve":"aomi:act","aomi_commit":"aomi:execute"};
 
 /** Tools a caller without a token may call with a Build `cap` argument instead; api-server checks it. */
 export const MCP_CAP_TOOLS: ReadonlySet<string> = new Set(["aomi_read","aomi_retrieve"]);

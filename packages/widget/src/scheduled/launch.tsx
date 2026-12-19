@@ -219,7 +219,7 @@ export function Launch({
   const [signer, setSigner] = useState("");
   function composeCondition() {
     ask(
-      "Compose a read-only condition program using live reads for workflow " +
+      "Compose a read-only condition in TypeScript using live reads for workflow " +
         workflow.id +
         " (version " +
         workflow.version +
@@ -291,6 +291,7 @@ export function Launch({
         ...binding,
         condition: {
           program: reuse.condition_program,
+          packages: reuse.condition_packages ?? [],
           recurring: repeat === "Recurring",
         },
       });
