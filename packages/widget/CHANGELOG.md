@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.48
+
+- Clarify fixed trade approvals and wallet signatures when connecting an app.
+
 ## 6.0.44
 
 - Keep Scheduled visible before sign-in and show it alongside Portfolio in the chat frame.
