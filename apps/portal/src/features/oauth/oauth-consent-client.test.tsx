@@ -245,7 +245,10 @@ describe("OAuthConsentClient", () => {
     ]);
     render(<ConsentSheet {...verified} name="Claude" />);
     expect(fetch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Review wallet approvals"));
+    fireEvent.click(screen.getByText("Agent wallet approvals"));
+    expect(
+      screen.getByText("Para manages the keys for Aomi agent wallets."),
+    ).toBeVisible();
     expect(
       (await screen.findByText("Trading")).parentElement,
     ).toHaveTextContent("Instant");
