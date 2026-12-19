@@ -346,3 +346,64 @@ it("picks an agent wallet with no connector, signs nothing locally and tells the
     }),
   );
 });
+
+it("saves the app the active wallet signs with, once, and never for an agent wallet", async () => {
+  const { props, address } = connectedSigner("evm");
+  const updateWallet = vi.fn(async (_input: unknown) => undefined);
+  const agent = `0x${"7a".repeat(20)}`;
+  const tree = (walletApp: string) => (
+    <WalletAuthPublisherContext.Provider value={() => undefined}>
+      <AomiWalletKitComposer
+        {...props}
+        account={{
+          status: "ready",
+          user: { id: "user-app" },
+          linkedAccounts: [],
+          wallets: [
+            {
+              id: "7",
+              family: "evm",
+              address,
+              linkedVia: "siwe",
+              label: "Hot",
+              walletApp,
+            },
+            {
+              id: "12",
+              family: "evm",
+              address: agent,
+              kind: "agent",
+              provider: "para",
+              linkedVia: "para",
+            },
+          ],
+          updateWallet,
+          refresh: async () => undefined,
+        }}
+        auth={{
+          provider: "privy",
+          sessionProvider: "privy",
+          status: "unauthenticated",
+          canOpenModal: false,
+          methods: [],
+        }}
+      >
+        connected chat
+      </AomiWalletKitComposer>
+    </WalletAuthPublisherContext.Provider>
+  );
+  // Hot was linked through Rainbow; it signs through Rabby now.
+  const view = render(tree("Rainbow"));
+  await act(async () => undefined);
+  expect(updateWallet).toHaveBeenCalledExactlyOnceWith({
+    walletId: "7",
+    walletApp: "Rabby",
+  });
+  view.rerender(tree("Rainbow"));
+  await act(async () => undefined);
+  expect(updateWallet).toHaveBeenCalledOnce();
+  updateWallet.mockClear();
+  view.rerender(tree("Rabby"));
+  await act(async () => undefined);
+  expect(updateWallet).not.toHaveBeenCalled();
+});

@@ -18,6 +18,11 @@ const actions = vi.hoisted(() => ({
   renameThread: vi.fn(),
   getThreadMetadata: vi.fn(),
 }));
+const walletKit = vi.hoisted(() => ({
+  accountUser: { id: "user-1" } as unknown,
+  accountGuest: false,
+}));
+vi.mock("@/wallet/context", () => ({ useAomiWalletKit: () => walletKit }));
 vi.mock("@aomi-labs/react", async () => ({
   ...(await vi.importActual("@aomi-labs/react")),
   useOptionalAomiRuntime: () => actions,
@@ -51,7 +56,23 @@ function Harness() {
   );
 }
 
-it("keeps Scheduled in guest navigation and leaves it when selecting a chat", () => {
+it("hides Scheduled and Portfolio from a guest", () => {
+  walletKit.accountGuest = true;
+  try {
+    render(
+      <ScheduledProvider>
+        <Harness />
+      </ScheduledProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Scheduled" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Portfolio" })).toBeNull();
+    expect(screen.getByText("Original title")).toBeTruthy();
+  } finally {
+    walletKit.accountGuest = false;
+  }
+});
+
+it("opens Scheduled for a signed-in viewer and leaves it when selecting a chat", () => {
   render(
     <ScheduledProvider>
       <Harness />

@@ -256,7 +256,7 @@ export class AccountGraphTransport {
 
   updateWallet(
     walletId: string,
-    body: { label?: string | null },
+    body: { label?: string | null; walletApp?: string },
   ): Promise<AccountGraphResponse> {
     return this.request<AccountGraphResponse>(
       `/v1/account/wallets/${encodeURIComponent(walletId)}`,
