@@ -30,7 +30,7 @@ import {
   positionState,
   positionTitle,
   positionAmount,
-  isControlled,
+  isAccountHolding,
   oldest,
   positionVerbs,
   verbPhrase,
@@ -189,7 +189,7 @@ type AskPosition = (
 ) => void;
 
 function positionActions(rows: PositionRow[], ask: AskPosition) {
-  const linked = rows.filter(isControlled);
+  const linked = rows.filter(isAccountHolding);
   if (!linked.length) return null;
   const verbs = new Set(linked.flatMap((row) => positionVerbs(row.position)));
   return [...verbs].map((verb) => {

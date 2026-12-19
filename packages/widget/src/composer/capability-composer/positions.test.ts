@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { holdings as response } from "@/test/holdings";
-import { portfolioView, positionGroups, tokenGroups } from "@/portfolio/model";
+import { portfolioView, tokenGroups } from "@/portfolio/model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
 import {
   dollarPickerGroups,
   expandPositions,
   heldTokenItem,
-  positionItemFromHint,
-  positionPickerItem,
 } from "./positions";
 import { tokenItemFromHint, tokenPickerItem } from "./tokens";
 
@@ -52,8 +50,8 @@ describe('"$" picker', () => {
   it("leads with your positions, then your tokens, then the registry", () => {
     const bare = groups("");
     expect(bare.map((group) => group.label)).toEqual([
-      "Your positions",
-      "Your tokens",
+      "Positions",
+      "Held tokens",
       "Tokens",
     ]);
     expect(bare[0]!.items).toHaveLength(4);
@@ -117,16 +115,6 @@ describe('"$" picker', () => {
     expect(keys([])).toEqual(keys(tags));
   });
 
-  it("preserves an old tag's missing ownership when restoring it", () => {
-    const item = positionPickerItem(positionGroups([view.positions[0]!])[0]!);
-    expect(item.ownership).toBe("controlled");
-    const { id } = item;
-    expect(positionItemFromHint({ id }).ownership).toBeUndefined();
-    expect(positionItemFromHint({ id, ownership: "watched" }).ownership).toBe(
-      "watched",
-    );
-  });
-
   it("shows one cross-chain balance while preserving each holder on the tag", () => {
     const { token } = view.tokens.find((item) => item.symbol === "USDC")!
       .rows[0]!;
@@ -180,7 +168,7 @@ describe('"$" picker', () => {
 
   it("carries only filtered holders and never reuses a holder in a registry tag", () => {
     const wallet = FIXTURE_WALLETS[1]!;
-    const scoped = portfolioView(response, [{ ...wallet, controlled: [] }], {
+    const scoped = portfolioView(response, [{ ...wallet, walletIds: [] }], {
       wallet: wallet.id,
       chain: "eip155:8453",
     });
@@ -191,25 +179,19 @@ describe('"$" picker', () => {
       {
         deployment: "eip155:8453/native",
         wallet: wallet.addresses[0],
-        ownership: "watched",
       },
     ]);
     expect(
       tokenItemFromHint({ id: eth.id, label: "ETH" }).holdings,
     ).toBeUndefined();
     expect(tokenItemFromHint(eth).holdings).toEqual(eth.holdings);
-    expect(
-      heldTokenItem(
-        view.tokens.find((item) => item.symbol === "ETH")!,
-      ).holdings?.every((row) => row.ownership === "controlled"),
-    ).toBe(true);
   });
 
   it("matches the query in all three groups", () => {
     const usdc = groups("usdc");
     expect(usdc.map((group) => group.label)).toEqual([
-      "Your positions",
-      "Your tokens",
+      "Positions",
+      "Held tokens",
       "Tokens",
     ]);
     // Positions match by title or by a leg's asset.
@@ -220,10 +202,10 @@ describe('"$" picker', () => {
   it("never offers unverified, spam, unpriced or dust tokens as yours", () => {
     // CAT is unverified, "Visit" names spam; neither is a held token.
     expect(
-      groups("cat").find((g) => g.label === "Your tokens"),
+      groups("cat").find((g) => g.label === "Held tokens"),
     ).toBeUndefined();
     expect(
-      groups("visit").find((g) => g.label === "Your tokens"),
+      groups("visit").find((g) => g.label === "Held tokens"),
     ).toBeUndefined();
     const unpriced = dollarPickerGroups({
       query: "",

@@ -1016,7 +1016,7 @@ function WalletSwitcher({
                 detail: wallet.name
                   ? (wallet.agent ? "Agent wallet · " : "") +
                     wallet.addresses.map((a) => shortAddress(a)).join(" · ")
-                  : "Watch only",
+                  : "Tracked address",
                 keywords: wallet.addresses.join(" "),
                 trailing: (
                   <span className="type-meta tabular-nums">
@@ -1092,7 +1092,7 @@ function WalletSwitcher({
                     Watch an address
                   </span>
                   <span className="text-aomi-muted type-label block font-normal">
-                    Any address, read only
+                    Track balances and positions
                   </span>
                 </span>
               </button>

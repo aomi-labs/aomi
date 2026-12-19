@@ -45,7 +45,6 @@ import {
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
 import {
-  isControlled,
   portfolioView,
   positionGroups,
   type PositionRow,
@@ -132,8 +131,6 @@ function accountGroups(wallets: readonly WalletRow[]): PortfolioWalletInfo[] {
         brand: walletName(rows[0]!),
         agent: rows[0]!.kind === "agent",
         addresses,
-        // Linked wallets can start a draft even when the signer is offline.
-        controlled: addresses,
       };
     },
   );
@@ -280,7 +277,7 @@ function WalletPortfolio({
       if (
         walletId &&
         walletId !== "all" &&
-        rows.every((row) => row.wallet.id === walletId && isControlled(row))
+        rows.every((row) => row.wallet.id === walletId)
       ) {
         const addresses = new Set(
           rows.map((row) => normalizeAddress(row.address)),
