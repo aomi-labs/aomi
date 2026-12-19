@@ -55,6 +55,18 @@ export type ProviderCredential = {
   keyId?: string;
 };
 
+/** Prefer Privy's signed identity token. Only fetch an access token as a fallback. */
+export async function privyCredential(
+  identityToken: string | null | undefined,
+  getAccessToken?: () => Promise<string | null>,
+): Promise<ProviderCredential | null> {
+  const identity = identityToken?.trim();
+  const providerToken = identity || (await getAccessToken?.())?.trim();
+  if (!providerToken) return null;
+  const tokenKind = identity ? "identity_token" : "access_token";
+  return { provider: "privy", providerToken, tokenKind };
+}
+
 export function createProviderCredentialAdapter(input: {
   provider: string;
   environment: string;

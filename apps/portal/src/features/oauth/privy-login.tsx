@@ -1,3 +1,4 @@
+import { privyCredential, type ProviderCredential } from "@aomi-labs/client";
 import { useEffect, useRef } from "react";
 import {
   PrivyProvider,
@@ -9,11 +10,7 @@ import {
 
 type LoginProps = {
   method: "google" | "email" | "return";
-  onCredential: (
-    subject: string,
-    token: string,
-    kind: "access_token" | "identity_token",
-  ) => void;
+  onCredential: (subject: string, credential: ProviderCredential) => void;
   onError: () => void;
 };
 
@@ -52,14 +49,12 @@ function Login({ method, onCredential, onError }: LoginProps) {
       if (completed.current || wasAlreadyAuthenticated) return;
       completed.current = true;
       try {
-        const identity = await getIdentityToken();
-        const token = identity || (await getAccessToken());
-        if (!token) return onError();
-        onCredential(
-          user.id,
-          token,
-          identity ? "identity_token" : "access_token",
+        const credential = await privyCredential(
+          await getIdentityToken(),
+          getAccessToken,
         );
+        if (!credential) return onError();
+        onCredential(user.id, credential);
       } catch {
         onError();
       }

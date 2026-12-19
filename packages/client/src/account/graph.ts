@@ -1,4 +1,5 @@
 import { AomiApiError, apiErrorFields } from "../api-error";
+import type { ProviderCredential } from "../widget-session";
 import type { AomiHttpMethod, AomiRequestOptions } from "../types";
 
 type RequestResponse = (
@@ -109,6 +110,46 @@ export type AccountGraphDeleteResponse = {
 export type ResolvedAccountLink =
   | { kind: "identity"; id: string; link: AccountGraphLinkedAccount }
   | { kind: "wallet"; id: string; link: AccountGraphWallet };
+
+/** Verify the browser session after a provider sign-in or an explicit link.
+ * A successful exchange alone does not prove that the browser kept its cookie. */
+export async function exchangeProviderSession(
+  client: Pick<
+    AccountGraphTransport,
+    "exchangeProviderCredential" | "getAccount"
+  >,
+  credential: ProviderCredential,
+  options: { subject?: string; linkAccountId?: string; current: () => boolean },
+): Promise<AccountGraphResponse | "changed" | "missing" | undefined> {
+  const { subject, linkAccountId, current } = options;
+  if (!current()) return;
+  const newSession = linkAccountId === undefined;
+  const privy = credential.provider === "privy";
+  if (privy && !subject) throw new Error("Missing Privy subject");
+  const result = await client.exchangeProviderCredential(
+    newSession && privy
+      ? { ...credential, expectedSubject: subject }
+      : credential,
+    { newSession },
+  );
+  if (!current()) return;
+  if (result.status !== "linked" || !result.account?.user)
+    throw new Error("Invalid provider session");
+  const account = await client.getAccount();
+  if (!current()) return;
+  if (account.guest || !account.user) return "missing";
+  if (
+    account.user.id !== result.account.user.id ||
+    (!newSession && account.user.id !== linkAccountId) ||
+    (privy &&
+      !account.linkedAccounts.some(
+        (link) =>
+          link.provider.toLowerCase() === "privy" && link.subject === subject,
+      ))
+  )
+    return "changed";
+  return account;
+}
 
 /** Account graph operations use the same authenticated transport as chat. */
 export class AccountGraphTransport {

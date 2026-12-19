@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  privyCredential,
   toViemSignTypedDataArgs,
   type WalletEip712Payload,
 } from "@aomi-labs/client";
@@ -27,7 +28,7 @@ import {
   useSvmWalletRuntime,
   type SafeSvmWalletState,
 } from "@/wallet/runtime/svm/wallet-runtime";
-import type { AomiAccount, AomiAccountCredential } from "@/wallet/types";
+import type { AomiAccount } from "@/wallet/types";
 import type { AccountConfig, ExecutionConfig } from "@/wallet/config/types";
 import {
   inferPrivyAuthMethod,
@@ -226,24 +227,7 @@ export function AomiPrivyAdapterProvider({
       logout: privy.logout,
       getCredential:
         identityToken || privy.getAccessToken
-          ? async (): Promise<AomiAccountCredential | null> => {
-              const signedIdentityToken = identityToken?.trim();
-              if (signedIdentityToken) {
-                return {
-                  provider: "privy",
-                  tokenKind: "identity_token",
-                  providerToken: signedIdentityToken,
-                };
-              }
-              const accessToken = (await privy.getAccessToken?.())?.trim();
-              return accessToken
-                ? {
-                    provider: "privy",
-                    tokenKind: "access_token",
-                    providerToken: accessToken,
-                  }
-                : null;
-            }
+          ? () => privyCredential(identityToken, privy.getAccessToken)
           : undefined,
     }),
     [

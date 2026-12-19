@@ -296,6 +296,7 @@ export type {
 } from "./types";
 export {
   createProviderCredentialAdapter,
+  privyCredential,
   createSiweAccountAuthAdapter,
   AccountChallengeBindingError,
   createSiwsAccountAuthAdapter,
@@ -457,7 +458,11 @@ export type {
   VerifiedCall,
 } from "./expected-calls";
 
-export { AccountGraphTransport, AccountGraphApiError } from "./account/graph";
+export {
+  AccountGraphTransport,
+  AccountGraphApiError,
+  exchangeProviderSession,
+} from "./account/graph";
 export {
   AomiWalletError,
   WALLET_ERROR_CODES,
