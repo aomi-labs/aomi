@@ -8,6 +8,7 @@ import {
   traceFromEvents,
 } from "./items";
 import { readOutputDetail } from "./read-output";
+import { traceSegments } from "./segments";
 import type { TraceToolPart } from "./types";
 
 type Run = {
@@ -480,5 +481,150 @@ describe("isFailedResult", () => {
     expect(isFailedResult('{"is_error": "no","data":"abc')).toBe(false);
     expect(isFailedResult('{"is_error": true,"data":"abc')).toBe(true);
     expect(isFailedResult('{"error": "rpc down","data":"abc')).toBe(true);
+  });
+});
+
+describe("code tool calls", () => {
+  const phase = (index: number, ok?: boolean): Event => ({
+    type: "task_activity",
+    kind: "code",
+    parent_tool: "run_code",
+    topic: "Checked balances",
+    tool_name: "evm_call",
+    call_id: "read",
+    agent_id: "code:read",
+    step_index: index,
+    child_seq: index + (ok === undefined ? 0 : 2),
+    display: {
+      icon: "glyph:read",
+      chips: [],
+      title: {
+        done: "Read reserve",
+        running: "Reading reserve",
+        source: "host",
+      },
+      phrase: { verb: "Read", noun: "reserve" },
+      tier: 2,
+    },
+    ok,
+    event_id: String(index),
+    turn_id: "turn",
+    sequence: index,
+    occurred_at: 100,
+  });
+  const result = (failed = false): Event =>
+    ({
+      type: "message",
+      sender: "agent",
+      tool_call_id: "read",
+      tool_name: "run_code",
+      content: "",
+      tool_result: [
+        "Checked balances",
+        JSON.stringify(
+          failed
+            ? { error: { code: "program_check_failed" } }
+            : { status: "completed" },
+        ),
+      ],
+      event_id: "reply",
+      sequence: 5,
+      turn_id: "turn",
+      occurred_at: 101,
+    }) as Event;
+
+  it("keeps the previous group stable as live prose is persisted before its code result", () => {
+    const previous = { ...phase(0, true), call_id: "previous" } as Event;
+    const intro = {
+      type: "message",
+      sender: "agent",
+      content: "I'll check the reserve.",
+      event_id: "intro",
+      sequence: 4,
+      turn_id: "turn",
+      occurred_at: 101,
+    } as Event;
+    const calls = [phase(0, true), phase(1, false)];
+    for (const events of [
+      [previous, intro, ...calls],
+      [previous, ...calls, intro],
+      [previous, ...calls, intro, result(true)],
+    ]) {
+      expect(traceSegments(traceFromEvents(events))).toMatchObject([
+        { items: [{ tool: { codeCallId: "previous" } }] },
+        { kind: "text", text: "I'll check the reserve." },
+        { items: [{ key: "code:read:0" }, { key: "code:read:1" }] },
+      ]);
+    }
+  });
+
+  it("groups direct and coded calls across invocations until the assistant speaks", () => {
+    const rows = traceFromEvents([phase(0, true), phase(1, true), result()]);
+    const segments = traceSegments([
+      {
+        kind: "tool" as const,
+        key: "first",
+        tool: {
+          type: "tool-call" as const,
+          toolName: "portfolio_read",
+          toolCallId: "before",
+        },
+      },
+      ...rows,
+      ...traceFromEvents([{ ...phase(0, true), call_id: "next" } as Event]),
+      { kind: "note", key: "message", text: "I'll prepare the deposit." },
+      ...traceFromEvents([{ ...phase(1, true), call_id: "next" } as Event]),
+    ]);
+    expect(segments).toMatchObject([
+      {
+        items: [
+          { key: "first" },
+          { tool: { codeTopic: "Checked balances" } },
+          { tool: { codeCallId: "read" } },
+          { tool: { codeCallId: "next" } },
+        ],
+      },
+      { kind: "text", key: "message" },
+      { items: [{ tool: { codeCallId: "next" } }] },
+    ]);
+  });
+
+  it("uses the ordinary tool rows live and on replay, without a second wrapper", () => {
+    const live = [phase(0), phase(1)];
+    expect(traceFromEvents(live)).toMatchObject([
+      { kind: "tool", tool: { running: true, toolName: "evm_call" } },
+      { kind: "tool", tool: { running: true, toolName: "evm_call" } },
+    ]);
+    const replay = [...live, phase(1, true), phase(0, true), ...live, result()];
+    expect(traceFromEvents(replay)).toMatchObject([
+      {
+        key: "code:read:0",
+        tool: { running: false, display: { icon: "glyph:read" } },
+      },
+      { key: "code:read:1", tool: { running: false } },
+    ]);
+  });
+
+  it("waits for the whole program before naming the group", () => {
+    const calls = [phase(0, true), phase(1, true)];
+    for (const tail of [[], [phase(2)], [result(true)]]) {
+      expect(traceFromEvents([...calls, ...tail])[0]).toMatchObject({
+        tool: { codeTopic: undefined },
+      });
+    }
+    expect(traceFromEvents([...calls, result()])[0]).toMatchObject({
+      tool: { codeTopic: "Checked balances" },
+    });
+  });
+
+  it("keeps arithmetic, compilation errors and failed checks, with one diagnostic per failure", () => {
+    expect(traceFromEvents([result()])).toMatchObject([
+      { tool: { toolName: "run_code" } },
+    ]);
+    expect(traceFromEvents([result(true)])).toHaveLength(1);
+    expect(traceFromEvents([phase(0, true), result(true)])).toHaveLength(2);
+    expect(traceFromEvents([phase(0, false), result(true)])).toMatchObject([
+      { tool: { toolName: "evm_call", result: { is_error: true } } },
+    ]);
   });
 });

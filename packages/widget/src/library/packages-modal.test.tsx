@@ -271,8 +271,8 @@ describe("packages modal", () => {
       {
         ...VERIFIED,
         package_id: 1,
-        id: "aomi/scheduling",
-        display_name: "Scheduling",
+        id: "aomi/workflows",
+        display_name: "Workflows",
         available: false,
         enabled: false,
       },
@@ -295,8 +295,8 @@ describe("packages modal", () => {
       "Open Polymarket details",
       "Connect Polymarket",
     ]);
-    expect(actions("Scheduling")).toEqual(["Open Scheduling details"]);
-    expect(rowOf("Scheduling").getByText("Not in this agent")).toBeTruthy();
+    expect(actions("Workflows")).toEqual(["Open Workflows details"]);
+    expect(rowOf("Workflows").getByText("Not in this agent")).toBeTruthy();
     expect(screen.queryByText("On", { selector: "article *" })).toBeNull();
 
     // A row's action works without opening its details.
@@ -1062,16 +1062,16 @@ describe("packages modal", () => {
     installBackend([
       {
         ...VERIFIED,
-        id: "aomi/scheduling",
-        display_name: "Scheduling",
+        id: "aomi/workflows",
+        display_name: "Workflows",
         live: { release: null, digest: "sha256:1a2b3c4d5e6f" },
         envelope: { hash: null, hosts: [], transactions: [], signatures: [] },
         slots: [],
       },
     ]);
     await renderModal();
-    fireEvent.click(screen.getByLabelText("Open Scheduling details"));
-    const panel = within(details("Scheduling"));
+    fireEvent.click(screen.getByLabelText("Open Workflows details"));
+    const panel = within(details("Workflows"));
     expect(panel.queryByText(/Release/)).toBeNull();
     expect(panel.queryByText(/1a2b/)).toBeNull();
     expect(panel.queryByText(/^Never/)).toBeNull();
@@ -1081,8 +1081,8 @@ describe("packages modal", () => {
     installBackend([
       {
         ...VERIFIED,
-        id: "aomi/scheduling",
-        display_name: "Scheduling",
+        id: "aomi/workflows",
+        display_name: "Workflows",
         available: false,
         enabled: false,
         reason: "off_by_default",
@@ -1091,8 +1091,8 @@ describe("packages modal", () => {
       },
     ]);
     await renderModal();
-    fireEvent.click(screen.getByLabelText("Open Scheduling details"));
-    const panel = within(details("Scheduling"));
+    fireEvent.click(screen.getByLabelText("Open Workflows details"));
+    const panel = within(details("Workflows"));
     expect(panel.getByText("Not in this agent")).toBeTruthy();
     expect(panel.queryByRole("button", { name: /Turn/ })).toBeNull();
   });

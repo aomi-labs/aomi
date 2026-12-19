@@ -2,6 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FlowArrowIcon } from "@/icons/ui-icons";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import { createChatViewStore } from "../../../react/src/state/chat-view-store";
 import type { TaskRunState } from "@aomi-labs/react";
@@ -10,7 +11,13 @@ vi.mock("./markdown-text", async () => {
   const { useMessagePartText } = await vi.importActual<
     typeof import("@assistant-ui/react")
   >("@assistant-ui/react");
-  return { MarkdownText: () => <span>{useMessagePartText().text}</span> };
+  return {
+    MarkdownText: ({ reply }: { reply?: boolean }) => (
+      <span data-reply={reply ? "true" : undefined}>
+        {useMessagePartText().text}
+      </span>
+    ),
+  };
 });
 
 import {
@@ -23,6 +30,7 @@ import {
 } from "@/test/trace-fixtures";
 import {
   agentStepCount,
+  transcriptAgent,
   visibleAgentSteps,
   WorkingAgent,
 } from "./working-agent";
@@ -117,6 +125,28 @@ describe("WorkingAgent", () => {
     expect(header).toHaveTextContent("Done");
     expect(header).not.toHaveTextContent("Failed");
   });
+
+  it.each(["aomi/main", "program"])(
+    "shows the workflow glyph before %s returns a result",
+    (agent) => {
+      const run = makeRun({ agent, label: "Brief", toolName: "run_workflow" });
+      const { container } = render(
+        <WorkingAgent
+          viewKey={run.callId}
+          agentId={run.agentId}
+          run={run}
+          active
+          animate={false}
+        />,
+      );
+      const arrow = render(<FlowArrowIcon />).container.querySelector("svg")!;
+      const row = rowOf(container);
+      expect(row).toHaveTextContent("Brief");
+      expect(row.querySelector(".aui-working-agent-bot")?.innerHTML).toBe(
+        arrow.innerHTML,
+      );
+    },
+  );
 
   it("starts collapsed while the run is live", () => {
     const { container } = render(
@@ -884,4 +914,98 @@ describe("WorkingAgent", () => {
       container.querySelector(".aui-working-agent-rail")?.children.length,
     ).toBe(0);
   });
+});
+
+it("restores script workflow steps from public results without echoing private arguments", () => {
+  const result = {
+    status: "failed",
+    agent_id: "program:call-1",
+    steps: [
+      { tool: "wallets", ok: true },
+      { tool: "swap", ok: false, error: "private details" },
+    ],
+    staged_count: 1,
+  };
+  const restored = transcriptAgent(result.agent_id, {
+    type: "tool-call",
+    toolName: "run_workflow",
+    toolCallId: "call-1",
+    args: { program: "private program" },
+    argsText: "{}",
+    result,
+  });
+  expect(restored).toMatchObject({
+    label: "Run workflow",
+    status: "failed",
+    stagedCount: 1,
+    steps: [
+      { toolName: "wallets", resultPreview: "Completed" },
+      { toolName: "swap", resultPreview: "Failed" },
+    ],
+  });
+  expect(JSON.stringify(restored)).not.toContain("private");
+});
+
+it("keeps a single child answer when completion repeats a truncated table", () => {
+  const text = "Rabby portfolio\n\n| Network | USD |\n|---|---|\n| Base | 5 |";
+  const steps = [{ kind: "note" as const, childSeq: 1, text }];
+  expect(
+    visibleAgentSteps(makeRun({ steps, message: text.slice(0, 30) + "…" })),
+  ).toEqual(steps);
+});
+
+it("keeps the saved name on a workflow with a nested task result", () => {
+  const result = {
+    workflow_name: "Brief",
+    status: "completed",
+    results: [{ agent_id: "child", status: "completed", staged_count: 0 }],
+  };
+  const restored = transcriptAgent("child", {
+    type: "tool-call",
+    toolName: "run_workflow",
+    toolCallId: "workflow-1",
+    args: {},
+    argsText: "{}",
+    result,
+  });
+  expect(restored).toMatchObject({
+    label: "Brief",
+    agent: "workflow",
+    status: "completed",
+  });
+});
+
+it("renders child notes as replies only inside program and workflow runs", () => {
+  const steps = [{ kind: "note" as const, text: "Checked {{x}}", childSeq: 1 }];
+  const replies = (run: TaskRunState, tool?: ToolCallMessagePart): number => {
+    const { container, unmount } = render(
+      <ChatViewContext.Provider
+        value={{ threadId: "chat", store: createChatViewStore() }}
+      >
+        <WorkingAgent
+          viewKey={run.callId}
+          agentId={run.agentId}
+          run={run}
+          tool={tool}
+          active={false}
+          animate={false}
+        />
+      </ChatViewContext.Provider>,
+    );
+    fireEvent.click(container.querySelector(".aui-working-agent-header")!);
+    const count = container.querySelectorAll("[data-reply]").length;
+    unmount();
+    return count;
+  };
+  expect(replies(makeRun({ status: "completed", steps }))).toBe(0);
+  expect(
+    replies(makeRun({ status: "completed", steps }), {
+      type: "tool-call",
+      toolName: "run_workflow",
+      toolCallId: "call-1",
+      args: {},
+      argsText: "{}",
+      result: { workflow_name: "Brief", status: "completed" },
+    } as ToolCallMessagePart),
+  ).toBe(1);
 });

@@ -53,10 +53,25 @@ React chat widget and for first-party host composition.
   guests see a sign-in prompt) redeems a private package code through
   `POST /api/account/packages/activate`; the code is never stored. The package
   then turns on, a not verified one after its notice.
-- Scheduled and Portfolio share the frame header and main content area.
-  Both keep the chat mounted so a draft survives navigation. Scheduled
+- Workflows and Portfolio share the frame header and main content area.
+  Both keep the chat mounted so a draft survives navigation. Workflows
   stays visible while the account loads and when signed out. Only signed-in
   users fetch tasks, run history, and reports. Guests can sign in from the page.
+- Saved workflows, schedules and runs use Portfolio’s tab and Ledger row
+  styles. Workflow details, editing, launch and review keep one backdrop.
+  Wallet connection and app connection steps use the same transitions.
+- Portfolio filters can search individual positions, protocols, wallets,
+  tokens and chains. Workflow token inputs group catalog results by asset
+  and require a specific deployment. Changing the network clears the token.
+- Run receipts keep approval requests visible and group the activity and
+  run details separately. Known wallet references display their wallet names.
+- Each workflow wallet input has its own picker. Read-only and Ask first
+  runs can also work without wallet inputs. Automatic script schedules
+  require a separate signing wallet with Instant access for Portal.
+- Chat runs show the workflow icon from the first progress event. Activity
+  groups them under Workflows, with a separate Subagents group for ordinary
+  tasks. Both groups keep their own count and running status. Inline programs
+  appear as ordinary code steps in the working trace only.
 - The Portal passes `portfolio="api"` to `AomiFrame.Root`. Omitting the prop
   removes the Portfolio row. Opening Portfolio leaves
   the chat mounted, and choosing a chat brings it back. The Portal owns

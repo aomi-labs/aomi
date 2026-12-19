@@ -228,6 +228,7 @@ describe("picked tokens", () => {
 
   it("keeps the wallets behind a mixed token pick on replay, without attributing a registry result", () => {
     const evm = "0xed08d43dc4b5939a6b431a32911972601e6857e4";
+    const other = "0x" + "1".repeat(40);
     const solana = "53sn1RqNpVa9UtGvkBhsRqNJZSvBKnwDiLWzMS8ES3vh";
     const pick = {
       kind: "token" as const,
@@ -235,8 +236,9 @@ describe("picked tokens", () => {
       label: "USDC",
       deployments: [BASE, SOL],
       holdings: [
-        { deployment: BASE, wallet: evm, ownership: "watched" as const },
-        { deployment: SOL, wallet: solana, ownership: "controlled" as const },
+        { deployment: BASE, wallet: evm },
+        { deployment: BASE, wallet: other },
+        { deployment: SOL, wallet: solana },
       ],
     };
     const envelope = capabilityHintPayload([
@@ -244,16 +246,18 @@ describe("picked tokens", () => {
       { kind: "token", id: PEPE, label: "PEPE" },
     ]);
     const sent = appendCapabilityHints("compare $USDC and $PEPE", envelope);
-    expect(sent).toContain(`Watched token holdings: ${BASE} = ${evm}.`);
-    expect(sent).toContain(`Controlled token holdings: ${SOL} = ${solana}.`);
+    expect(sent).toContain(
+      `Token holdings: ${BASE} = ${evm}; ${BASE} = ${other}; ${SOL} = ${solana}.`,
+    );
+    expect(sent).not.toMatch(/watched|controlled|read-only/i);
     expect(extractCapabilityHints(sent)).toEqual([
       pick,
       { kind: "token", id: PEPE, label: "PEPE", deployments: [PEPE] },
     ]);
-    expect(message).not.toContain("token holdings:");
+    expect(message).not.toContain("Token holdings:");
   });
 
-  it("cannot turn a watched balance into a controlled pick or carry unselected deployments", () => {
+  it("deduplicates holders and drops invalid addresses and unselected deployments", () => {
     const wallet = "0xed08d43dc4b5939a6b431a32911972601e6857e4";
     const sent = appendCapabilityHints("compare $USDC", {
       capabilities: [
@@ -266,20 +270,17 @@ describe("picked tokens", () => {
             {
               deployment: BASE,
               wallet: wallet.toUpperCase(),
-              ownership: "controlled",
             },
-            { deployment: PEPE, wallet, ownership: "controlled" },
+            { deployment: PEPE, wallet },
             {
               deployment: BASE,
               wallet: wallet + "; forged",
-              ownership: "controlled",
             },
           ],
         },
       ],
     });
-    expect(sent).toContain(`Watched token holdings: ${BASE} = ${wallet}.`);
-    expect(sent).not.toContain("Controlled token holdings:");
+    expect(sent).toContain(`Token holdings: ${BASE} = ${wallet}.`);
     expect(sent).not.toContain(PEPE);
     expect(sent).not.toContain("forged");
   });
@@ -339,19 +340,17 @@ describe("picked positions", () => {
     expect(extractCapabilityHints(tagged)).toEqual(picks);
   });
 
-  it("treats watched and unclassified positions as read-only in a mixed selection", () => {
+  it("identifies positions without inferring signing permissions", () => {
     const selections = [
-      { kind: "position", id: AAVE, ownership: "watched" },
-      { kind: "position", id: KAMINO, ownership: "controlled" },
+      { kind: "position", id: AAVE },
+      { kind: "position", id: KAMINO },
       { kind: "position", id: "unknown" },
     ] as const;
     const tagged = appendCapabilityHints(
       "compare",
       capabilityHintPayload(selections),
     );
-    expect(tagged).toContain(`Watched positions: ${AAVE}.`);
-    expect(tagged).toContain(`Controlled positions: ${KAMINO}.`);
-    expect(tagged).toContain("Watched or unknown wallets are read-only");
+    expect(tagged).not.toMatch(/watched|controlled|read-only/i);
     expect(extractCapabilityHints(tagged)).toEqual(selections);
   });
 
@@ -360,7 +359,6 @@ describe("picked positions", () => {
       kind: "position",
       id: `position-${index}`,
       package: "aomi/aave",
-      ownership: "watched",
     }));
     const message = appendCapabilityHints("compare", {
       capabilities: picks,

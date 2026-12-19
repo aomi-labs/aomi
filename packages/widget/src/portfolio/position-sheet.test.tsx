@@ -160,7 +160,7 @@ describe("position sheet", () => {
     expect(screen.getByText(/Excluded from net worth/)).toBeVisible();
   });
 
-  it("only offers read-only Ask on watched positions", () => {
+  it("offers Ask Aomi for tracked positions without a permission label", () => {
     const row = { ...aave, wallet: { id: "watch", addresses: [aave.address] } };
     render(
       <MarketSheet
@@ -175,7 +175,7 @@ describe("position sheet", () => {
     expect(
       within(actions).getByRole("button", { name: "Ask Aomi" }),
     ).toBeVisible();
-    expect(screen.getByText(/Watch only/)).toBeVisible();
+    expect(screen.queryByText(/Watch only/)).not.toBeInTheDocument();
   });
 
   it("omits a zero borrow from the supply-only card and sheet", () => {

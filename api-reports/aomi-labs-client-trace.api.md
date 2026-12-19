@@ -339,7 +339,7 @@ export function portfolioReadDisplay(display: Display, result: unknown, wallets?
 
 // @public (undocumented)
 export function portfolioReadScope(display: Display | undefined, args: unknown, wallets?: readonly PortfolioWalletInfo[]): {
-    icon: "glyph:contract-read" | "glyph:coins" | "glyph:search" | "glyph:quote" | "glyph:prepare" | "glyph:stage" | "glyph:simulate" | "glyph:sign" | "glyph:approve" | "glyph:package" | "glyph:globe" | "glyph:wallet" | "glyph:clock" | "glyph:agent" | "glyph:network" | "glyph:prohibit" | "glyph:tool" | "glyph:send" | "glyph:price" | "glyph:yield" | "glyph:protocol" | "glyph:chart" | "glyph:vault" | "glyph:market" | "glyph:order";
+    icon: "glyph:contract-read" | "glyph:coins" | "glyph:search" | "glyph:quote" | "glyph:prepare" | "glyph:stage" | "glyph:simulate" | "glyph:sign" | "glyph:approve" | "glyph:package" | "glyph:globe" | "glyph:wallet" | "glyph:clock" | "glyph:agent" | "glyph:workflow" | "glyph:code" | "glyph:network" | "glyph:prohibit" | "glyph:tool" | "glyph:send" | "glyph:price" | "glyph:yield" | "glyph:protocol" | "glyph:chart" | "glyph:vault" | "glyph:market" | "glyph:order";
     title: {
         running: string;
         done: string;
@@ -596,6 +596,8 @@ export type TraceTextPart = {
 export type TraceToolPart = {
     type: "tool-call";
     toolCallId: string;
+    codeCallId?: string;
+    codeTopic?: string;
     toolName: string;
     args?: unknown;
     argsText?: string;

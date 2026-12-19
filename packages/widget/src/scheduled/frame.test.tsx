@@ -8,28 +8,65 @@ import {
 } from "@testing-library/react";
 import type { Event, SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { projectAssistantMessages } from "@aomi-labs/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ScheduledContext, ScheduledProvider } from "./frame";
+import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
+import { PencilSimpleIcon } from "@/icons/ui-icons";
+import { RemoveWorkflow } from "./workflows";
+import { WorkflowLink } from "./workflow-link";
+import { nextTrigger } from "./launch";
 import { ScheduledView } from "./view";
 import { ReportCard, ScheduledCard } from "./cards";
 
 const runtime = vi.hoisted(() => ({
   currentThreadId: "chat",
+  createThread: vi.fn(async () => "new-chat"),
+  client: {},
+  walletRows: [] as unknown[],
   events: [] as Event[],
   refreshThread: vi.fn(async () => {}),
   account: {
+    wallets: { agentWallets: vi.fn() },
     listScheduled: vi.fn(),
+    listWorkflows: vi.fn(),
+    saveWorkflow: vi.fn(),
+    removeWorkflow: vi.fn(),
+    scheduleWorkflow: vi.fn(),
+    runWorkflow: vi.fn(),
     listScheduledRuns: vi.fn(),
     deleteScheduled: vi.fn(),
   },
 }));
 const poll = vi.hoisted(() => vi.fn());
+const searchTokens = vi.hoisted(() => vi.fn());
+const aomi = vi.hoisted(() => ({ raw: { agent: { poll }, searchTokens } }));
 vi.mock("@aomi-labs/react", async () => ({
   ...(await vi.importActual("@aomi-labs/react")),
   useAomiRuntime: () => runtime,
-  useAomiDisplayCache: () => ({ aomi: { raw: { agent: { poll } } } }),
+  useAomiDisplayCache: () => ({
+    client: runtime.client,
+    aomi,
+  }),
 }));
 
+vi.mock("@/composer/capability-composer/catalog", async () => ({
+  ...(await vi.importActual("@/composer/capability-composer/catalog")),
+  usePackagePickerItems: () => [],
+}));
+
+vi.mock("@/wallet/context", async () => ({
+  ...(await vi.importActual("@/wallet/context")),
+  useAomiWalletKit: () => ({
+    wallets: runtime.walletRows,
+    supportedNetworks: {
+      evm: [
+        { id: 8453, name: "Base" },
+        { id: 1, name: "Ethereum" },
+      ],
+      solana: [{ id: "mainnet", label: "Solana", cluster: "solana:mainnet" }],
+    },
+  }),
+}));
 const openPicker = vi.hoisted(() => vi.fn());
 vi.mock("@/wallet/picker/wallet-picker-context", () => ({
   useWalletPicker: () => ({ openPicker }),
@@ -42,6 +79,7 @@ function Nav() {
       <button onClick={() => scheduled.open()}>
         Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
       </button>
+      <button onClick={scheduled.close}>New chat</button>
       {scheduled.page && <ScheduledView {...scheduled.page} />}
     </>
   );
@@ -60,11 +98,16 @@ const job = {
   root_thread_id: "chat",
   last_run: run,
 };
+beforeEach(() => {
+  runtime.account.listWorkflows.mockResolvedValue({ workflows: [], runs: [] });
+});
+
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
   localStorage.clear();
   runtime.events = [];
+  runtime.walletRows = [];
   vi.clearAllMocks();
 });
 
@@ -82,11 +125,13 @@ it("keeps Scheduled available before sign-in and clears private data on sign-out
   expect(runtime.account.listScheduled).not.toHaveBeenCalled();
   expect(runtime.account.listScheduledRuns).not.toHaveBeenCalled();
   rerender(frame("alice"));
+  fireEvent.click(await screen.findByText("Scheduled"));
   expect(await screen.findByText("Track price")).toBeTruthy();
   rerender(frame());
   expect(screen.queryByText("Track price")).toBeNull();
   expect(screen.getByText("Tasks")).toBeTruthy();
-  fireEvent.click(screen.getByText("Back to chat"));
+  expect(screen.queryByText("Back to chat")).toBeNull();
+  fireEvent.click(screen.getByText("New chat"));
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });
 
@@ -96,6 +141,8 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
     {
       id: "watch",
       intent: "Alert on SOL",
+      action_kind: "notify",
+      inline_text: "Review your SOL position.",
       kind: "condition",
       condition_summary: "SOL.price <= 150",
       retired: null,
@@ -122,21 +169,28 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   );
   const { rerender } = render(frame("alice"));
   fireEvent.click(await screen.findByText("Tasks 2 unread"));
+  fireEvent.click(await screen.findByText("Scheduled"));
   expect(runtime.refreshThread).toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Watches"));
+  fireEvent.click(screen.getByLabelText("Filter schedules"));
+  fireEvent.click(await screen.findByRole("button", { name: "Condition" }));
   expect(screen.queryByText("Expired watch")).toBeNull();
   expect(screen.getByText("SOL.price <= 150")).toBeTruthy();
   fireEvent.click(screen.getByText("Alert on SOL"));
   expect(screen.getByText("Condition: SOL.price <= 150")).toBeTruthy();
-  fireEvent.click(screen.getByText("All tasks"));
-  fireEvent.click(screen.getByText("All"));
+  expect(screen.getByText("Review your SOL position.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Ask Aomi" })).toBeTruthy();
+  fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+  fireEvent.click(screen.getByLabelText("Filter schedules"));
+  fireEvent.click(await screen.findByText("All schedules"));
   fireEvent.click(screen.getByText("Track price"));
   expect(await screen.findByText("Price rose")).toBeTruthy();
-  fireEvent.click(screen.getByText("All tasks"));
-  fireEvent.click(screen.getByText("Back to chat"));
+  fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+  expect(screen.queryByText("Back to chat")).toBeNull();
+  fireEvent.click(screen.getByText("New chat"));
   expect(screen.queryByText(/unread/)).toBeNull();
   rerender(frame("bob"));
   fireEvent.click(await screen.findByText("Tasks 2 unread"));
+  fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(screen.getByText("Track price"));
   fireEvent.click(screen.getByText("Delete"));
   expect(runtime.account.deleteScheduled).not.toHaveBeenCalled();
@@ -203,7 +257,11 @@ it("opens the reported child read-only, including subsequent pages, even after d
 it("refreshes on card mount and waits for a new task before declaring it missing", async () => {
   const list = runtime.account.listScheduled;
   list.mockResolvedValue({ scheduled_threads: [] });
-  const result = { status: "armed", cron_job_id: "job", intent: "Watch armed" };
+  const result = {
+    status: "spawned",
+    cron_job_id: "job",
+    intent: "Review assets",
+  };
   const frame = (show: boolean) => (
     <ScheduledProvider viewer="alice">
       {show && <ScheduledCard result={result} />}
@@ -219,7 +277,7 @@ it("refreshes on card mount and waits for a new task before declaring it missing
   list.mockClear();
   rerender(frame(true));
   expect(list).toHaveBeenCalledOnce();
-  expect(screen.getByText("Watching")).toBeTruthy();
+  expect(screen.getByText("Run now")).toBeTruthy();
   fireEvent.click(screen.getByText("View in Scheduled"));
   expect(await screen.findByText("Loading task…")).toBeTruthy();
   pending.resolve({ scheduled_threads: [job] });
@@ -344,6 +402,34 @@ it("recovers a durable completed report on origin chat reload and opens its read
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
+it("refreshes after a schedule tool completes without a reference in the reply", async () => {
+  const list = runtime.account.listScheduled;
+  list.mockResolvedValue({ scheduled_threads: [] });
+  const frame = () => (
+    <ScheduledProvider viewer="alice">
+      <Nav />
+    </ScheduledProvider>
+  );
+  const { rerender } = render(frame());
+  await screen.findByText("Tasks 0");
+  list.mockResolvedValue({ scheduled_threads: [{ ...job, last_run: null }] });
+  runtime.events = [
+    {
+      type: "tool_complete",
+      event_id: "change",
+      sequence: 1,
+      occurred_at: 20,
+      turn_id: "turn",
+      id: "save",
+      call_id: "call",
+      tool_name: "save_schedule",
+      result: {},
+    },
+  ];
+  rerender(frame());
+  expect(await screen.findByText("Tasks 1")).toBeTruthy();
+});
+
 it("counts an in-flight final attempt as active, keeps polling, and does not treat it as dead-lettered", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const inFlightTask = {
@@ -377,7 +463,7 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   expect(runtime.refreshThread).not.toHaveBeenCalled();
 
   const callsBeforeTick = runtime.account.listScheduled.mock.calls.length;
-  vi.advanceTimersByTime(30_000);
+  vi.advanceTimersByTime(6_000);
   await waitFor(() =>
     expect(runtime.account.listScheduled.mock.calls.length).toBeGreaterThan(
       callsBeforeTick,
@@ -385,10 +471,624 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   );
 
   fireEvent.click(navButton);
+  fireEvent.click(await screen.findByText("Scheduled"));
   expect(screen.getByText("Run final attempt")).toBeTruthy();
   expect(screen.getByText("Running")).toBeTruthy();
   expect(screen.queryByText("Last run failed")).toBeNull();
 
-  fireEvent.click(screen.getByText("Finished"));
+  fireEvent.click(screen.getByLabelText("Filter schedules"));
+  fireEvent.click(await screen.findByText("Finished"));
   expect(screen.queryByText("Run final attempt")).toBeNull();
+});
+
+const workflow = {
+  name: "Morning brief",
+  kind: "instructions",
+  body: "Compare net worth",
+  inputs: [],
+  description: "Daily summary",
+  id: "wf_01",
+  version: 2,
+  updated_at: 20,
+};
+function openWorkflows(
+  item: Record<string, unknown> = workflow,
+  tasks: unknown[] = [],
+) {
+  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: tasks });
+  runtime.account.listWorkflows.mockResolvedValue({
+    workflows: [item],
+    runs: [],
+  });
+  render(
+    <ScheduledProvider viewer="alice">
+      <Nav />
+    </ScheduledProvider>,
+  );
+  fireEvent.click(screen.getByText("Tasks"));
+}
+
+it("creates private instructions manually from the Workflows menu", async () => {
+  openWorkflows();
+  runtime.account.saveWorkflow.mockResolvedValue({
+    ...workflow,
+    name: "Check debt",
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "New workflow" }));
+  fireEvent.click(await screen.findByText("Write manually"));
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Check debt" },
+  });
+  fireEvent.change(screen.getByLabelText("Instructions"), {
+    target: { value: "Summarize my debt" },
+  });
+  fireEvent.click(screen.getByText("Save"));
+  await waitFor(() =>
+    expect(runtime.account.saveWorkflow).toHaveBeenCalledWith({
+      name: "Check debt",
+      kind: "instructions",
+      body: "Summarize my debt",
+      description: "Summarize my debt",
+      inputs: [],
+    }),
+  );
+  expect(await screen.findByText("Check debt")).toBeTruthy();
+});
+
+it("reviews a pinned isolated run before submission and opens a receipt", async () => {
+  openWorkflows();
+  runtime.account.runWorkflow.mockImplementation(async () => {
+    runtime.account.listWorkflows.mockResolvedValue({
+      workflows: [workflow],
+      runs: [
+        {
+          ...run,
+          job_id: "job",
+          source: "manual",
+          name: workflow.name,
+          inputs: {},
+          permission: "read",
+          summary: JSON.stringify({
+            balance_raw: "9007199254740993",
+            rawUnits: "125000",
+            valueUSD: "0.125",
+            paused: false,
+          }),
+          steps: [{ status: "completed", label: "Checked portfolio" }],
+        },
+      ],
+    });
+    return { id: "job" };
+  });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Run now"));
+  fireEvent.click(await screen.findByText("Review"));
+  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByText("Run now"));
+  await waitFor(() =>
+    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
+      version: 2,
+      inputs: {},
+      permission: "read",
+    }),
+  );
+  expect(await screen.findByText("Checked portfolio")).toBeTruthy();
+  expect(screen.getByText("Balance raw")).toBeVisible();
+  expect(screen.getByText("Raw units")).toBeVisible();
+  expect(screen.getByText("Value USD")).toBeVisible();
+  expect(screen.getByText("9007199254740993")).toBeVisible();
+  expect(screen.getByText("Paused")).toBeVisible();
+  expect(screen.getByText("No")).toBeVisible();
+  expect(poll).not.toHaveBeenCalled();
+});
+
+it("asks Aomi in a tagged chat for a live condition on the exact workflow version", async () => {
+  const receive = vi.fn(() => true);
+  const stop = onCapabilityMentionRequest(runtime.client, receive);
+  try {
+    openWorkflows();
+    fireEvent.click(await screen.findByText(workflow.name));
+    fireEvent.click(await screen.findByText("Schedule"));
+    fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByText("Ask Aomi"));
+    await waitFor(() =>
+      expect(receive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          thread: "new-chat",
+          id: "aomi/workflows",
+          text: expect.stringMatching(
+            /read-only condition.*live reads.*wf_01.*version 2/,
+          ),
+        }),
+      ),
+    );
+    expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
+
+const conditionJob = {
+  ...job,
+  id: "watch",
+  intent: "Monitor lending",
+  kind: "condition",
+  workflow_id: workflow.id,
+  workflow_version: 2,
+  condition_program: "return units.compare(inputs.amount, '0') > 0",
+  condition_packages: ["aomi/aave"],
+  condition_recurring: true,
+  condition_summary: "Balance is positive",
+  created_at: 100,
+  inputs: { amount: "100" },
+  permission: "automatic",
+  last_run: null,
+};
+
+it("keeps the approved revision visible after editing a scheduled workflow", async () => {
+  openWorkflows(workflow, [{ ...conditionJob, workflow_version: 1 }]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText(conditionJob.intent));
+  expect(await screen.findByText(/This schedule uses v1/)).toBeTruthy();
+  fireEvent.click(screen.getByText("View latest workflow"));
+  expect(await screen.findByText(/Instructions · v2/)).toBeTruthy();
+});
+
+it("reuses just the program from the same version and requires fresh bindings at review", async () => {
+  openWorkflows({ ...workflow, inputs: [{ name: "amount", type: "amount" }] }, [
+    conditionJob,
+    { ...conditionJob, id: "old", workflow_version: 1 },
+  ]);
+  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "new-watch" });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Schedule"));
+  fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
+  fireEvent.click(await screen.findByText("Use condition"));
+  expect(screen.getByText(conditionJob.condition_program)).toBeTruthy();
+  expect(screen.getByLabelText("amount")).toHaveValue("");
+  fireEvent.change(screen.getByLabelText("amount"), {
+    target: { value: "42.50" },
+  });
+  fireEvent.click(screen.getByText("Review"));
+  expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+  expect(screen.getByText(conditionJob.condition_program)).toBeTruthy();
+  expect(screen.getByText("42.50")).toBeTruthy();
+  fireEvent.click(await screen.findByText("Save schedule"));
+  await waitFor(() =>
+    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(workflow.id, {
+      version: 2,
+      inputs: { amount: "42.50" },
+      permission: "read",
+      condition: {
+        program: conditionJob.condition_program,
+        packages: conditionJob.condition_packages,
+        recurring: true,
+      },
+    }),
+  );
+});
+
+it("shows the saved condition, recurrence and last error in schedule detail", async () => {
+  runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
+  openWorkflows(workflow, [{ ...conditionJob, last_error: "Read timed out" }]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText(conditionJob.intent));
+  expect(screen.getByText(conditionJob.condition_program)).toBeTruthy();
+  expect(screen.getByText(/Re-arms after/)).toBeTruthy();
+  expect(screen.getByText("Read timed out")).toBeTruthy();
+});
+
+it("keeps script source out of Saved rows", async () => {
+  openWorkflows({
+    ...workflow,
+    kind: "script",
+    description: "",
+    body: "return 100",
+  });
+  expect(await screen.findByText("Runs without an agent")).toBeTruthy();
+  expect(screen.queryByText("return 100")).toBeNull();
+});
+
+it("opens a new chat with Workflow tagged for agent composition", async () => {
+  const receive = vi.fn(() => true);
+  const stop = onCapabilityMentionRequest(runtime.client, receive);
+  try {
+    openWorkflows();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "New workflow" }),
+    );
+    fireEvent.click(await screen.findByText("Ask Aomi"));
+    await waitFor(() =>
+      expect(receive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          thread: "new-chat",
+          id: "aomi/workflows",
+          tags: [
+            expect.objectContaining({ kind: "package", label: "Workflows" }),
+          ],
+        }),
+      ),
+    );
+    expect(runtime.account.saveWorkflow).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
+
+it.each([
+  [{ chain_id: 8453, block: 123 }, "Base", "Block 123"],
+  [{ cluster: "mainnet-beta", slot: 456 }, "Solana", "Slot 456"],
+] as const)(
+  "shows where the sample was simulated for %j",
+  async (pin, chain, at) => {
+    runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
+    runtime.account.listWorkflows.mockResolvedValue({
+      workflows: [],
+      runs: [
+        {
+          ...run,
+          job_id: "sample-id",
+          source: "chat",
+          name: "Sample",
+          test: true,
+          test_result: { outcome: "simulation_passed", pinned: [pin] },
+          steps: [],
+        },
+      ],
+    });
+    render(
+      <ScheduledProvider viewer="alice">
+        <WorkflowLink kind="run" value="sample-id" />
+        <Nav />
+      </ScheduledProvider>,
+    );
+    fireEvent.click(await screen.findByText("Sample"));
+    fireEvent.click(await screen.findByText("Run details"));
+    expect(screen.getByText(chain)).toBeVisible();
+    expect(screen.getByText(at)).toBeVisible();
+  },
+);
+
+it("resolves a chat job id to the right receipt without switching threads", async () => {
+  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
+  runtime.account.listWorkflows.mockResolvedValue({
+    workflows: [],
+    runs: [
+      {
+        ...run,
+        job_id: "queue-id",
+        source: "chat",
+        name: "Job from chat",
+        test: true,
+        test_result: { outcome: "completed_without_staging" },
+        summary: "Checked {{wallet:w_100}}",
+        inputs: { wallet: "w_100" },
+        permission: "read",
+        steps: [{ status: "ok", label: "Read health factor" }],
+      },
+    ],
+  });
+  render(
+    <ScheduledProvider viewer="alice">
+      <WorkflowLink kind="run" value="queue-id" />
+      <Nav />
+    </ScheduledProvider>,
+  );
+  fireEvent.click(await screen.findByText("Job from chat"));
+  expect(
+    await screen.findByText("No transactions were prepared for these inputs."),
+  ).toBeVisible();
+  fireEvent.click(await screen.findByText("Activity"));
+  expect(await screen.findByText("Read health factor")).toBeVisible();
+  fireEvent.click(screen.getByText("Run details"));
+  expect(screen.getByText("Wallet")).toBeVisible();
+  expect(screen.getByText("Unavailable wallet")).toBeVisible();
+  expect(screen.queryByText("w_100")).toBeNull();
+  expect(screen.getByText("Reference unavailable")).toBeTruthy();
+  expect(runtime.createThread).not.toHaveBeenCalled();
+  expect(poll).not.toHaveBeenCalled();
+});
+
+it.each(["Time", "Condition"])(
+  "binds the selected agent wallet after checking Portal Instant access for %s",
+  async (trigger) => {
+    const address = "0x" + "ab".repeat(20);
+    const destination = "0x" + "cd".repeat(20);
+    runtime.walletRows = [
+      {
+        address: destination,
+        kind: "embedded",
+        linked: true,
+        linkedWalletId: 6,
+        label: "Savings",
+        capability: "read",
+        family: "evm",
+      },
+      {
+        address,
+        kind: "agent",
+        linked: true,
+        linkedWalletId: 5,
+        label: "Trading wallet",
+        capability: "read",
+        family: "evm",
+      },
+    ];
+    runtime.account.wallets.agentWallets.mockResolvedValue({
+      pause_all: false,
+      wallets: [
+        {
+          addresses: [{ family: "evm", address, wallet_id: "w_5" }],
+          connections: [{ key: "portal", ask_mode: "instant" }],
+        },
+      ],
+    });
+    runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
+    openWorkflows(
+      {
+        ...workflow,
+        kind: "script",
+        inputs: [{ name: "wallet", type: "wallet" }],
+      },
+      [conditionJob],
+    );
+    fireEvent.click(await screen.findByText(workflow.name));
+    fireEvent.click(await screen.findByText("Schedule"));
+    if (trigger === "Condition") {
+      fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
+      fireEvent.click(await screen.findByText("Use condition"));
+      fireEvent.click(screen.getByRole("radio", { name: "Once" }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "wallet" }));
+    fireEvent.click(await screen.findByText("Savings"));
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Automatic" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
+    fireEvent.click(screen.getByText("Review"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose an agent wallet",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Signing wallet" }));
+    fireEvent.click(await screen.findByText("Trading wallet"));
+    fireEvent.click(screen.getByText("Review"));
+    expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText("Enable and save"));
+    await waitFor(() =>
+      expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+        workflow.id,
+        expect.objectContaining({
+          version: 2,
+          inputs: { wallet: destination },
+          wallet: address,
+          permission: "automatic",
+          ...(trigger === "Condition"
+            ? {
+                condition: {
+                  program: conditionJob.condition_program,
+                  packages: conditionJob.condition_packages,
+                  recurring: false,
+                },
+              }
+            : { recurrence_seconds: 86400 }),
+        }),
+      ),
+    );
+  },
+);
+
+it("calculates future local schedules and rejects a past one-off", () => {
+  const now = new Date(2026, 1, 2, 9, 0);
+  expect(nextTrigger("Daily", "", "08:00", 1, now)).toBe(
+    new Date(2026, 1, 3, 8).getTime() / 1000,
+  );
+  expect(nextTrigger("Weekly", "", "08:00", 1, now)).toBe(
+    new Date(2026, 1, 9, 8).getTime() / 1000,
+  );
+  expect(() => nextTrigger("Once", "2026-02-02", "08:00", 1, now)).toThrow(
+    /future/,
+  );
+});
+
+it("confirms removal of the inspected version and explains what happens to schedules and receipts", async () => {
+  const onRemoved = vi.fn();
+  const item = { ...workflow, kind: "instructions" as const };
+  runtime.account.removeWorkflow.mockResolvedValue({ removed: true });
+  render(
+    <RemoveWorkflow
+      edit={{
+        label: "Edit workflow",
+        icon: PencilSimpleIcon,
+        onSelect: vi.fn(),
+      }}
+      workflow={item}
+      onRemoved={onRemoved}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+  );
+  expect(screen.getByRole("alertdialog")).toHaveTextContent(
+    /cancels its schedules.*Past runs stay/,
+  );
+  fireEvent.click(screen.getByText("Cancel"));
+  expect(runtime.account.removeWorkflow).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+  );
+  fireEvent.click(screen.getByText("Remove"));
+  await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
+  expect(runtime.account.removeWorkflow).toHaveBeenCalledWith(
+    workflow.id,
+    workflow.version,
+  );
+});
+
+it("allows approval without a wallet input on instruction workflows", async () => {
+  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "job" });
+  openWorkflows({ ...workflow, inputs: [] });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Schedule"));
+  expect(screen.queryByRole("radio", { name: "Automatic" })).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Ask first" }));
+  fireEvent.click(screen.getByText("Review"));
+  expect(runtime.account.wallets.agentWallets).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByText("Save schedule"));
+  await waitFor(() =>
+    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+      workflow.id,
+      expect.objectContaining({ inputs: {}, permission: "ask" }),
+    ),
+  );
+  expect(runtime.account.scheduleWorkflow.mock.calls[0][1]).not.toHaveProperty(
+    "wallet",
+  );
+});
+
+it("keeps source and destination independent when running from the button", async () => {
+  const source = "0x" + "cd".repeat(20);
+  const destination = "0x" + "de".repeat(20);
+  runtime.walletRows = [source, destination].map((address, i) => ({
+    address,
+    kind: "embedded",
+    linked: true,
+    linkedWalletId: i + 5,
+    label: i ? "Savings" : "Trading",
+    capability: i ? "read" : "write",
+    family: "evm",
+  }));
+  runtime.account.runWorkflow.mockResolvedValue({ id: "run" });
+  openWorkflows({
+    ...workflow,
+    inputs: [
+      { name: "source", type: "wallet" },
+      { name: "destination", type: "wallet" },
+    ],
+  });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Run now"));
+  for (const [name, label] of [
+    ["source", "Trading"],
+    ["destination", "Savings"],
+  ]) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(await screen.findByText(label));
+  }
+  fireEvent.click(screen.getByRole("radio", { name: "Ask first" }));
+  fireEvent.click(screen.getByText("Review"));
+  fireEvent.click(await screen.findByText("Run now"));
+  await waitFor(() =>
+    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
+      version: 2,
+      inputs: { source, destination },
+      permission: "ask",
+    }),
+  );
+});
+
+it("only binds registry deployments on the chosen network and clears the token when that changes", async () => {
+  const address = "0x" + "aB".repeat(20);
+  searchTokens.mockResolvedValue({
+    results: [
+      {
+        name: "USD Coin",
+        symbol: "USDC",
+        icon: null,
+        deployments: [
+          { chain: "eip155:1", address: "0x" + "da".repeat(20) },
+          { chain: "eip155:8453", address: "not-an-address" },
+          { chain: "eip155:8453", address },
+        ],
+      },
+    ],
+  });
+  runtime.account.runWorkflow.mockResolvedValue({ id: "job" });
+  openWorkflows({
+    ...workflow,
+    inputs: [
+      { name: "network", type: "chain" },
+      { name: "asset", type: "token" },
+    ],
+  });
+  fireEvent.click(await screen.findByText(workflow.name));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(await screen.findByText("Run now"));
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  expect(screen.getByRole("button", { name: "asset" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "network" }));
+  fireEvent.click(await screen.findByText("Base"));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "asset" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "asset" }));
+  expect(await screen.findByLabelText("Search tokens")).toBeTruthy();
+  await waitFor(() => expect(searchTokens).toHaveBeenCalled());
+  fireEvent.click(await screen.findByText("USDC"));
+  expect(searchTokens).toHaveBeenCalledWith(
+    expect.objectContaining({ chain: "eip155:8453" }),
+    expect.anything(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "network" }));
+  fireEvent.click(await screen.findByText("Ethereum"));
+  expect(screen.getByRole("button", { name: "asset" })).toHaveTextContent(
+    "Select token",
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "asset" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "asset" }));
+  expect(await screen.findByLabelText("Search tokens")).toBeTruthy();
+  await waitFor(() => expect(searchTokens).toHaveBeenCalled());
+  fireEvent.click(await screen.findByText("USDC"));
+  fireEvent.click(screen.getByText("Review"));
+  const key = "eip155:1/0x" + "da".repeat(20);
+  expect(screen.getByText("USDC · Ethereum")).toBeTruthy();
+  expect(screen.getByText(key)).toBeTruthy();
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  fireEvent.click(screen.getByText("Run now"));
+  await waitFor(() =>
+    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
+      version: 2,
+      inputs: { network: "eip155:1", asset: key },
+      permission: "read",
+    }),
+  );
+});
+
+it("groups token deployments, binds only the selected network and preserves it when editing a review", async () => {
+  const address = "0x" + "da".repeat(20);
+  searchTokens.mockResolvedValue({
+    results: [
+      {
+        name: "USD Coin",
+        symbol: "USDC",
+        icon: null,
+        deployments: [
+          { chain: "eip155:1", address },
+          { chain: "eip155:8453", address },
+        ],
+      },
+    ],
+  });
+  openWorkflows({ ...workflow, inputs: [{ name: "asset", type: "token" }] });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Run now"));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(screen.getByRole("button", { name: "asset" }));
+  const token = await screen.findByRole("button", { name: /^USDC/ });
+  expect(token).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(token);
+  fireEvent.click(await screen.findByText("Base"));
+  fireEvent.click(screen.getByText("Review"));
+  expect(screen.getByText("USDC · Base")).toBeTruthy();
+  expect(screen.getByText("eip155:8453/" + address)).toBeTruthy();
+  fireEvent.click(screen.getByText("Edit"));
+  expect(screen.getByRole("button", { name: "asset" })).toHaveTextContent(
+    "USDC on Base",
+  );
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
 });

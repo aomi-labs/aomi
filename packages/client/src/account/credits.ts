@@ -1,4 +1,12 @@
-import type { ScheduledRun, ScheduledThreadView } from "./scheduled";
+import type {
+  Workflow,
+  WorkflowDraft,
+  WorkflowBinding,
+  WorkflowRun,
+  WorkflowSchedule,
+  ScheduledRun,
+  ScheduledThreadView,
+} from "./scheduled";
 import type { components } from "../generated/agent-v1/types";
 import { AomiApiError } from "../api-error";
 import { AccountGraphTransport } from "./graph";
@@ -175,6 +183,48 @@ export class AccountCreditsTransport {
 }
 
 export class AccountTransport extends AccountGraphTransport {
+  listWorkflows(signal?: AbortSignal) {
+    return this.request<{ workflows: Workflow[]; runs: WorkflowRun[] }>(
+      "/api/account/workflows",
+      { signal },
+    );
+  }
+
+  saveWorkflow(draft: WorkflowDraft) {
+    return this.request<Workflow>("/api/account/workflows", {
+      method: "POST",
+      body: JSON.stringify(draft),
+    });
+  }
+
+  removeWorkflow(id: string, version: number) {
+    return this.request<{ removed: true }>(
+      `/api/account/workflows/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  runWorkflow(id: string, binding: WorkflowBinding) {
+    return this.request<{ id: string }>(
+      `/api/account/workflows/${encodeURIComponent(id)}/run`,
+      { method: "POST", body: JSON.stringify(binding) },
+    );
+  }
+
+  scheduleWorkflow(id: string, schedule: WorkflowSchedule) {
+    return this.request<{ id: string }>(
+      `/api/account/workflows/${encodeURIComponent(id)}/schedule`,
+      { method: "POST", body: JSON.stringify(schedule) },
+    );
+  }
+
+  pauseScheduled(id: string, paused: boolean) {
+    return this.request<{ paused: boolean }>(
+      `/api/account/scheduled-intents/${encodeURIComponent(id)}/pause`,
+      { method: "POST", body: JSON.stringify({ paused }) },
+    );
+  }
+
   listScheduled(signal?: AbortSignal) {
     return this.request<{ scheduled_threads: ScheduledThreadView[] }>(
       "/api/account/scheduled-intents",

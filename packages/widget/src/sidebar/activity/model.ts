@@ -679,9 +679,11 @@ export function selectActivity(
     return sources.every((source) => staged.includes(source));
   };
   for (const tx of transactions) tx.face = faceOf(tx, owns(tx));
+  const runs = Object.values(selectTaskRuns(ordered));
   return {
     turnId,
-    agents: Object.values(selectTaskRuns(ordered)),
+    agents: runs.filter((run) => run.toolName !== "run_workflow"),
+    workflows: runs.filter((run) => run.toolName === "run_workflow"),
     packages: [...packages],
     history: transactions.filter((tx) =>
       tx.action ? tx.action.state !== "pending" : tx.turnId !== turnId,

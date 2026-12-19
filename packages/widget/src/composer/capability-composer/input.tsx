@@ -90,21 +90,7 @@ function createMention(item: PickerItem) {
     });
   }
   const labelText = `${MENTION_NOUN[item.kind]} ${item.label}`;
-  const holdings = item.positionMembers ?? item.holdings;
-  if (
-    item.ownership === "watched" ||
-    holdings?.some((holding) => holding.ownership === "watched")
-  ) {
-    mention.title = holdings?.some(
-      (holding) => holding.ownership === "controlled",
-    )
-      ? "Includes watched balances"
-      : "Watch only";
-  }
-  mention.setAttribute(
-    "aria-label",
-    mention.title ? `${labelText} · ${mention.title}` : labelText,
-  );
+  mention.setAttribute("aria-label", labelText);
   return { mention, portals };
 }
 

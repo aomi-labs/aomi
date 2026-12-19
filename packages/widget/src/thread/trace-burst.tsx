@@ -31,7 +31,7 @@ import { Arrive, Fold, Grow, StepWindow } from "./trace-motion";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
-  Pick<TraceToolPart, "display" | "running">;
+  Pick<TraceToolPart, "display" | "running" | "codeCallId" | "codeTopic">;
 export type BurstItem = Exclude<
   TraceRowItem<DisplayToolPart, TaskRunState>,
   { kind: "agent" }
@@ -252,12 +252,27 @@ export const TraceBurst: FC<{
   const latest = leadOf(rows);
   const key = rowKey(latest);
   const view = burstView(rowView(latest), steps);
+  const first = items[0];
+  // A program title only describes a burst made entirely of that call.
+  // Mixed bursts use the same lead step as a sequence of direct tools.
+  const heading =
+    first?.kind === "tool" &&
+    first.tool.codeTopic &&
+    view.outcome !== "failed" &&
+    steps.every(
+      ({ item, view }) =>
+        view.done &&
+        item.kind === "tool" &&
+        item.tool.codeCallId === first.tool.codeCallId,
+    )
+      ? first.tool.codeTopic
+      : view.title;
   const chips = open ? [] : withoutRepeats(view.chips, said);
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
       <TraceLine
         lineId={key}
-        heading={view.title}
+        heading={heading}
         icon={view.icon}
         failed={view.outcome === "failed"}
         chips={chips}
@@ -270,7 +285,7 @@ export const TraceBurst: FC<{
         }}
       />
       <Fold open={open}>
-        <div className="pb-1 pt-1.5">
+        <div className="pt-1.5 pb-1">
           <StepWindow
             open={open}
             live={live}

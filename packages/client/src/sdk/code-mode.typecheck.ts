@@ -17,7 +17,7 @@ function check(
   void client.thread(commit.ref);
   // @ts-expect-error payment authorization requires a ceiling
   void build.retrieve({ payment: { method: "credits" } });
-  // @ts-expect-error code mode requires exactly one input
-  void client.run({ program: "test", plan: { stmts: [] } });
+  // @ts-expect-error execution has no ambient evidence input
+  void client.run({ code: "return 1", mode: "execute", evidence: {} });
 }
 void check;

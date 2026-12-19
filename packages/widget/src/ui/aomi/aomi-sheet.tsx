@@ -79,7 +79,7 @@ export function AomiSheet({
           {/* z-10: local stacking, the sheet above its backdrop. */}
           <div
             className={cn(
-              "border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal animate-in zoom-in-98 fade-in-0 duration-(--aomi-duration-base) ease-aomi pointer-events-auto relative z-10 flex max-h-[min(720px,92vh)] w-full max-w-[400px] flex-col overflow-hidden border text-left motion-reduce:animate-none",
+              "border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal animate-in zoom-in-98 fade-in-0 duration-(--aomi-duration-base) ease-aomi pointer-events-auto relative z-10 flex max-h-[min(720px,92vh)] w-full max-w-[422px] flex-col overflow-hidden border text-left motion-reduce:animate-none",
               className,
               fullMobile &&
                 "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:pt-[env(safe-area-inset-top)]",

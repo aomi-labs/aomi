@@ -1,5 +1,6 @@
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
+  placeMoves,
   stepOutcome,
   traceDetails,
   type StepView,
@@ -7,6 +8,17 @@ import {
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
 import type { TokenMark } from "./trace-icons";
+
+/** Match simulated movements within one run, keeping notes in their original slots. */
+export function activityViews<T>(
+  steps: readonly T[],
+  render: (step: T) => StepView | undefined,
+) {
+  const views = steps.map(render);
+  const tools = views.flatMap((view, index) => (view ? [{ index, view }] : []));
+  for (const { index, view } of placeMoves(tools)) views[index] = view;
+  return views;
+}
 
 /** A step's row: the host's display, else its tool name and status. */
 export function stepView(
@@ -19,8 +31,13 @@ export function stepView(
   const outcome = stepOutcome(display, done ? result : undefined);
   if (!display)
     return {
-      icon: "glyph:tool",
-      title: toolName,
+      icon: toolName === "run_code" ? "glyph:code" : "glyph:tool",
+      title:
+        toolName === "run_code"
+          ? done
+            ? "Ran code"
+            : "Running code"
+          : toolName,
       chips: [],
       quiet: false,
       done,

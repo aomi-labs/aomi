@@ -63,7 +63,7 @@ const result = {
 
 describe("portfolio read", () => {
   it("shows linked wallets while checking, excluding watches and respecting explicit scope", () => {
-    const known = wallets.map((w) => ({ ...w, controlled: w.addresses }));
+    const known = wallets.map((w) => ({ ...w, walletIds: ["w_" + w.id] }));
     const pending = { ...display, chips: [] };
     const scope = portfolioReadScope(pending, {}, [
       ...known,
@@ -87,9 +87,8 @@ describe("portfolio read", () => {
         name: "Savings",
         walletIds: ["w_1", "w_2"],
         addresses: [address, "SolWallet"],
-        controlled: [address, "SolWallet"],
       },
-      { id: "other", addresses: ["Other"], controlled: ["Other"] },
+      { id: "other", addresses: ["Other"], walletIds: ["w_3"] },
     ];
     const scope = (wallet_id: string) =>
       portfolioReadScope(pending, JSON.stringify({ wallet_id }), owners);

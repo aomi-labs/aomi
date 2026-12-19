@@ -13,8 +13,6 @@ export type PortfolioWalletInfo = {
   addresses: string[];
   /** Host wallet IDs in address order for a named read of one linked account. */
   walletIds?: readonly string[];
-  /** Account-linked addresses. Signer availability is checked independently at execution. */
-  controlled?: string[];
 };
 
 /** `aomi/morpho` → "Morpho" when the catalog has no name for it. */
@@ -125,7 +123,7 @@ function overview(value: unknown) {
   return row?.view == null || row.view === "overview" ? row : null;
 }
 
-// An omitted wallet scopes a running call to account wallets. Watch-only
+// An omitted wallet scopes a running call to account wallets. Tracked
 // addresses belong to the Portfolio page and aren't part of this tool.
 export function portfolioReadScope(
   display: Display | undefined,
@@ -144,7 +142,7 @@ export function portfolioReadScope(
   }
   const owners = address
     ? [{ ...walletOf(address, wallets), addresses: [address] }]
-    : wallets.filter((wallet) => wallet.controlled?.length);
+    : wallets.filter((wallet) => wallet.walletIds?.length);
   if (!owners.length) return display;
   return {
     ...display,

@@ -384,7 +384,30 @@ export class AccountTransport extends AccountGraphTransport {
     listScheduledRuns(id: string, signal?: AbortSignal): Promise<{
         runs: ScheduledRun[];
     }>;
+    // (undocumented)
+    listWorkflows(signal?: AbortSignal): Promise<{
+        workflows: Workflow[];
+        runs: WorkflowRun[];
+    }>;
+    // (undocumented)
+    pauseScheduled(id: string, paused: boolean): Promise<{
+        paused: boolean;
+    }>;
     readonly policy: AccountPolicyTransport;
+    // (undocumented)
+    removeWorkflow(id: string, version: number): Promise<{
+        removed: true;
+    }>;
+    // (undocumented)
+    runWorkflow(id: string, binding: WorkflowBinding): Promise<{
+        id: string;
+    }>;
+    // (undocumented)
+    saveWorkflow(draft: WorkflowDraft): Promise<Workflow>;
+    // (undocumented)
+    scheduleWorkflow(id: string, schedule: WorkflowSchedule): Promise<{
+        id: string;
+    }>;
     readonly wallets: AccountWalletsTransport;
 }
 
@@ -482,13 +505,13 @@ export type ActionHandlerEvents = {
 };
 
 // @public (undocumented)
-export type ActionRequest = Schemas$2["ActionRequest"];
+export type ActionRequest = Schemas$3["ActionRequest"];
 
 // @public (undocumented)
 export type ActionResponder = (action: SessionAction, result: ActionResult, idempotencyKey: string) => Promise<SessionAction>;
 
 // @public (undocumented)
-export type ActionResult = Schemas$2["ActionResult"];
+export type ActionResult = Schemas$3["ActionResult"];
 
 // @public (undocumented)
 export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Extract<ActionResult, {
@@ -592,7 +615,7 @@ export interface AgentRunResult extends SendResult {
 }
 
 // @public (undocumented)
-export type AgentSession = Schemas$2["Session"];
+export type AgentSession = Schemas$3["Session"];
 
 // @public
 export type AgentTarget = {
@@ -2070,7 +2093,7 @@ export interface AomiPublicPackage {
 
 // @public (undocumented)
 export type AomiReference = {
-    kind: "asset" | "wallet" | "position" | "package" | "chain" | "out" | "pnl";
+    kind: "asset" | "wallet" | "workflow" | "schedule" | "run" | "position" | "package" | "chain" | "out" | "pnl";
     value: string;
 } | {
     kind: "token" | "holding" | "contract" | "tx";
@@ -2511,12 +2534,12 @@ export class Build {
         approve_url?: string;
     } | undefined;
     // (undocumented)
-    get state(): "expired" | "ready" | "committed" | "purchased";
+    get state(): "ready" | "expired" | "committed" | "purchased";
     // (undocumented)
     toJSON(): {
         id: BuildId;
         digest: string;
-        state: "expired" | "ready" | "committed" | "purchased";
+        state: "ready" | "expired" | "committed" | "purchased";
         chain: string;
         sender: string | null | undefined;
         price: {
@@ -2941,10 +2964,10 @@ export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttempt
 export function conciseSkillDescription(description: string): string;
 
 // @public (undocumented)
-export type ContextCompactedEvent = Schemas$2["ContextCompactedEvent"];
+export type ContextCompactedEvent = Schemas$3["ContextCompactedEvent"];
 
 // @public (undocumented)
-export type ContextCompactingEvent = Schemas$2["ContextCompactingEvent"];
+export type ContextCompactingEvent = Schemas$3["ContextCompactingEvent"];
 
 // @public
 export function createAccountBearerProvider(input: AccountBearerProviderOptions): AccountBearerProvider;
@@ -3071,10 +3094,10 @@ export function discoverAomiAuthorizationServer(input: {
 }): Promise<AomiAuthorizationServerMetadata>;
 
 // @public
-export type Display = Schemas$2["Display"];
+export type Display = Schemas$3["Display"];
 
 // @public (undocumented)
-export type DisplayChip = Schemas$2["DisplayChip"];
+export type DisplayChip = Schemas$3["DisplayChip"];
 
 // @public
 export const enforcementKey: (entry: Pick<AomiPolicyEnforcement, "provider" | "network" | "rule">) => string;
@@ -3086,15 +3109,15 @@ export function ensureSvmWalletBound(client: AomiClient, wallet: string, signMes
 export function ensureSvmWalletBoundVia(post: AuthorizationPoster, wallet: string, signMessage: (message: Uint8Array) => Promise<Uint8Array>): Promise<AomiEnsureBoundResult>;
 
 // @public (undocumented)
-type ErrorEvent_2 = Schemas$2["ErrorEvent"];
+type ErrorEvent_2 = Schemas$3["ErrorEvent"];
 export { ErrorEvent_2 as ErrorEvent }
 
 // @public (undocumented)
-type Event_2 = Schemas$2["ConcreteEvent"] | SpawnedThreadCompletedEvent;
+type Event_2 = Schemas$3["ConcreteEvent"] | SpawnedThreadCompletedEvent;
 export { Event_2 as Event }
 
 // @public (undocumented)
-export type EventPage = Omit<Schemas$2["EventPage"], "events"> & {
+export type EventPage = Omit<Schemas$3["EventPage"], "events"> & {
     events: Event_2[];
 };
 
@@ -3304,7 +3327,7 @@ export function handlePaymentChallenges(request: Request, initialResponse: Respo
 export const hasPolicies: (rules: AomiPolicySet) => boolean;
 
 // @public (undocumented)
-export type InterruptIntent = Schemas$2["InterruptIntent"];
+export type InterruptIntent = Schemas$3["InterruptIntent"];
 
 // @public
 export function isAgentSlug(value: string): boolean;
@@ -3481,7 +3504,7 @@ export type MessageCommitReview = SignCommitReview & {
 };
 
 // @public (undocumented)
-type MessageEvent_2 = Schemas$2["MessageEvent"];
+type MessageEvent_2 = Schemas$3["MessageEvent"];
 export { MessageEvent_2 as MessageEvent }
 
 // @public
@@ -4115,7 +4138,7 @@ export type ResolvedAccountLink = {
 };
 
 // @public (undocumented)
-export type RespondToActionIntent = Schemas$2["RespondToActionIntent"];
+export type RespondToActionIntent = Schemas$3["RespondToActionIntent"];
 
 // @public
 export function reviewEligibility(request: ActionRequest | undefined): {
@@ -4180,14 +4203,20 @@ export const robinhood: {
 };
 
 // @public (undocumented)
-export type RunInput = RunOptions & ({
-    program: string;
-    plan?: never;
+export type RunInput = RunOptions & {
+    code: string;
+} & ({
+    mode?: "execute";
+    evidence?: never;
+    build?: never;
 } | {
-    plan: {
-        readonly stmts: readonly object[];
-    };
-    program?: never;
+    mode: "analyze";
+    evidence?: Record<string, unknown>;
+    build?: never;
+} | {
+    mode: "build";
+    evidence?: Record<string, unknown>;
+    build?: BuildHandle;
 });
 
 // @public (undocumented)
@@ -4230,6 +4259,13 @@ export type ScheduledRun = {
 
 // @public (undocumented)
 export type ScheduledThreadView = {
+    action_kind?: "instructions" | "script" | "notify" | null;
+    inline_text?: string | null;
+    workflow_id?: string | null;
+    workflow_version?: number | null;
+    inputs?: Record<string, string>;
+    permission?: string;
+    manual?: boolean;
     id: string;
     user_id: string;
     root_thread_id: string;
@@ -4246,6 +4282,10 @@ export type ScheduledThreadView = {
     last_run: ScheduledRun | null;
     kind: "cron" | "condition";
     condition_summary?: string | null;
+    condition_program?: string | null;
+    condition_packages?: string[];
+    condition_recurring?: boolean | null;
+    last_error?: string | null;
 };
 
 // @public (undocumented)
@@ -4319,7 +4359,7 @@ export class Session {
 }
 
 // @public (undocumented)
-export type SessionAction = Schemas$2["Action"];
+export type SessionAction = Schemas$3["Action"];
 
 // @public
 export type SessionApprovalFields = {
@@ -4344,7 +4384,7 @@ export type SessionOptions = {
 };
 
 // @public (undocumented)
-export type SessionPage = Schemas$2["SessionPage"];
+export type SessionPage = Schemas$3["SessionPage"];
 
 // @public (undocumented)
 export type SessionRuntimeOptions = {
@@ -4534,7 +4574,7 @@ export function skillLabel(skill: {
 }): string;
 
 // @public (undocumented)
-export type SpawnedThreadCompletedEvent = Schemas$2["EventMeta"] & {
+export type SpawnedThreadCompletedEvent = Schemas$3["EventMeta"] & {
     type: "spawned_thread_completed";
     child_thread_id: string;
     origin_thread_id: string;
@@ -4551,7 +4591,7 @@ export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {
 };
 
 // @public (undocumented)
-export type StartTurnIntent = Schemas$2["StartTurnIntent"];
+export type StartTurnIntent = Schemas$3["StartTurnIntent"];
 
 // @public
 export type StorageScope = {
@@ -4705,16 +4745,16 @@ export interface SvmWallet {
 }
 
 // @public (undocumented)
-export type TaskActivityEvent = Schemas$2["TaskActivityEvent"];
+export type TaskActivityEvent = Schemas$3["TaskActivityEvent"];
 
 // @public (undocumented)
-export type TaskCompletedEvent = Schemas$2["TaskCompletedEvent"];
+export type TaskCompletedEvent = Schemas$3["TaskCompletedEvent"];
 
 // @public (undocumented)
-export type TaskPhaseEvent = Schemas$2["TaskPhaseEvent"];
+export type TaskPhaseEvent = Schemas$3["TaskPhaseEvent"];
 
 // @public (undocumented)
-export type TaskStartedEvent = Schemas$2["TaskStartedEvent"];
+export type TaskStartedEvent = Schemas$3["TaskStartedEvent"];
 
 // @public
 export type TelegramLinkIdentity = {
@@ -4787,7 +4827,7 @@ export type ThreadOrigin = Schemas_2["ThreadOrigin"];
 export type ThreadSummary = AgentSession;
 
 // @public (undocumented)
-export type TitleEvent = Schemas$2["TitleEvent"];
+export type TitleEvent = Schemas$3["TitleEvent"];
 
 // @public (undocumented)
 export function toAAWalletCall(payload: WalletTxPayload, defaultChainId?: number): AAWalletCall;
@@ -4805,10 +4845,10 @@ export function tokenChainLabel(chain: string): string;
 export type Tool = Wire["CatalogTool"];
 
 // @public (undocumented)
-export type ToolCompleteEvent = Schemas$2["ToolCompleteEvent"];
+export type ToolCompleteEvent = Schemas$3["ToolCompleteEvent"];
 
 // @public (undocumented)
-export type ToolOutputTrimmedEvent = Schemas$2["ToolOutputTrimmedEvent"];
+export type ToolOutputTrimmedEvent = Schemas$3["ToolOutputTrimmedEvent"];
 
 // @public
 export type ToolStep = {
@@ -4820,7 +4860,7 @@ export type ToolStep = {
 };
 
 // @public (undocumented)
-export type ToolUpdateEvent = Schemas$2["ToolUpdateEvent"];
+export type ToolUpdateEvent = Schemas$3["ToolUpdateEvent"];
 
 // @public
 export function toViemSignMessageArgs(payload: WalletEip712Payload): ViemSignMessageArgs | null;
@@ -4897,7 +4937,7 @@ export type TurnResult = {
 export type TurnState = TurnStateChangedEvent["state"];
 
 // @public (undocumented)
-export type TurnStateChangedEvent = Schemas$2["TurnStateChangedEvent"];
+export type TurnStateChangedEvent = Schemas$3["TurnStateChangedEvent"];
 
 // @public (undocumented)
 export type TxInput = {
@@ -4942,16 +4982,16 @@ export type UserInputActionRequest = Extract<ActionRequest, {
 }>;
 
 // @public (undocumented)
-export type UserInputField = Schemas$2["UserInputField"];
+export type UserInputField = Schemas$3["UserInputField"];
 
 // @public (undocumented)
-export type UserInputOption = Schemas$2["UserInputOption"];
+export type UserInputOption = Schemas$3["UserInputOption"];
 
 // @public (undocumented)
-export type UserInputRequest = Schemas$2["UserInputRequest"];
+export type UserInputRequest = Schemas$3["UserInputRequest"];
 
 // @public (undocumented)
-export type UserState = Schemas$3["UserState"];
+export type UserState = Schemas$2["UserState"];
 
 // @public (undocumented)
 export namespace UserState {
@@ -5176,6 +5216,98 @@ export function withBrowserSessionTransition<T>(transition: () => Promise<T>): P
 
 // @public
 export const withoutPolicy: (policies: readonly AomiPolicy[], id: string) => AomiPolicy[];
+
+// @public (undocumented)
+export type Workflow = {
+    id: string;
+    version: number;
+    name: string;
+    description: string;
+    kind: "instructions" | "script";
+    body: string;
+    inputs: WorkflowInput[];
+    packages?: string[];
+    digests?: Record<string, string>;
+    updated_at: number;
+};
+
+// @public (undocumented)
+export type WorkflowBinding = {
+    version: number;
+    inputs: Record<string, string>;
+    wallet?: string;
+    permission: "ask" | "automatic" | "read";
+};
+
+// @public (undocumented)
+export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at" | "digests"> & ({
+    id?: never;
+    version?: never;
+} | Pick<Workflow, "id" | "version">);
+
+// @public (undocumented)
+export type WorkflowInput = {
+    name: string;
+    type: "wallet" | "token" | "amount" | "text" | "chain" | "number";
+};
+
+// @public (undocumented)
+export type WorkflowRun = ScheduledRun & {
+    job_id: string;
+    parent_thread_id?: string | null;
+    staged_count?: number;
+    test?: boolean;
+    test_result?: {
+        version: number;
+        runtime: "typescript-v1" | "instructions";
+        tested_at: number;
+        outcome: "completed_without_staging" | "simulation_passed" | "simulation_blocked" | "failed";
+        simulated_count: number;
+        pinned?: ({
+            chain_id: number;
+            block: number;
+        } | {
+            cluster: string;
+            slot: number;
+        })[];
+        authority: "none";
+        permission: "read" | "prepare";
+        digests: Record<string, string>;
+        tools: string[];
+    } | null;
+    workflow_id?: string | null;
+    workflow_version?: number | null;
+    name: string;
+    inputs: Record<string, string>;
+    permission?: string | null;
+    source: "chat" | "manual" | "schedule";
+    steps: {
+        label: string;
+        tool?: string;
+        display?: Display;
+        status: string;
+        at?: number | null;
+        detail?: string | null;
+    }[];
+    awaiting_approval?: string[];
+};
+
+// @public (undocumented)
+export type WorkflowSchedule = WorkflowBinding & ({
+    trigger_at: number;
+    recurrence_seconds?: number;
+    tz?: string;
+    condition?: never;
+} | {
+    condition: {
+        program: string;
+        packages?: string[];
+        recurring?: boolean;
+    };
+    trigger_at?: never;
+    recurrence_seconds?: never;
+    tz?: never;
+});
 
 // @public
 export function wrapFetchWithPaymentChallenges(fetchImpl: typeof globalThis.fetch, client: x402Client | x402HTTPClient, maxChallenges?: number): typeof globalThis.fetch;

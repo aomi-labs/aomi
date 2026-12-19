@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CaretRightIcon, PencilSimpleIcon, QrCodeIcon } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { ActionRow } from "@/ui/aomi/action-row";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
@@ -39,16 +39,18 @@ export function SignInWalletManage({
   const linked = wallet.rows.find((row) => row.linkedWalletId);
   if (receive)
     return (
-      <ReceiveStep
-        wallet={{ name: wallet.name, addresses }}
-        family={receive}
-        onFamily={setReceive}
-        onBack={() => setReceive(null)}
-        onClose={onClose}
-      />
+      <SheetStack depth={1} onClose={onClose}>
+        <ReceiveStep
+          wallet={{ name: wallet.name, addresses }}
+          family={receive}
+          onFamily={setReceive}
+          onBack={() => setReceive(null)}
+          onClose={onClose}
+        />
+      </SheetStack>
     );
   return (
-    <AomiSheet onClose={onClose}>
+    <SheetStack depth={0} onClose={onClose}>
       <SheetHeader
         leading={<BrandMark brand={wallet.brand} dot="on" />}
         title={wallet.name}
@@ -101,6 +103,6 @@ export function SignInWalletManage({
         </SheetFootnote>
       </div>
       {dialog}
-    </AomiSheet>
+    </SheetStack>
   );
 }

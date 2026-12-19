@@ -84,3 +84,71 @@ it("reads account schedules and sends CSRF intent when deleting an encoded job i
   expect(headers.get("Authorization")).toBe("Bearer session");
   expect(headers.get("X-Aomi-CSRF")).toBe("1");
 });
+
+it("posts reviewed workflows, read conditions and pause changes through the account transport", async () => {
+  const fetch = vi
+    .fn()
+    .mockImplementation(async () => Response.json({ id: "job" }));
+  const { account } = new AomiClient({
+    baseUrl: "https://aomi.chat",
+    fetch,
+    getAccountBearer: async () => "session",
+  });
+  const draft = {
+    name: "Brief",
+    kind: "instructions" as const,
+    body: "Check my holdings",
+    inputs: [],
+    description: "Daily summary",
+  };
+  const binding = { version: 2, inputs: {}, permission: "read" as const };
+  const watch = {
+    ...binding,
+    condition: { program: "return balance > 0", recurring: true },
+  };
+  await account.listWorkflows();
+  await account.saveWorkflow(draft);
+  await account.runWorkflow("wf/1", binding);
+  await account.scheduleWorkflow("wf/1", watch);
+  await account.pauseScheduled("job/1", true);
+  const path = "/api/account/workflows";
+  expect(
+    fetch.mock.calls.map(([url, init]) => [
+      new URL(url).pathname,
+      init.method,
+      init.body ? JSON.parse(init.body) : null,
+    ]),
+  ).toEqual([
+    [path, "GET", null],
+    [path, "POST", draft],
+    [path + "/wf%2F1/run", "POST", binding],
+    [path + "/wf%2F1/schedule", "POST", watch],
+    ["/api/account/scheduled-intents/job%2F1/pause", "POST", { paused: true }],
+  ]);
+  for (const [, init] of fetch.mock.calls.slice(1)) {
+    expect(new Headers(init.headers).get("Authorization")).toBe(
+      "Bearer session",
+    );
+    expect(new Headers(init.headers).get("X-Aomi-CSRF")).toBe("1");
+    expect(new Headers(init.headers).get("Content-Type")).toContain(
+      "application/json",
+    );
+  }
+});
+
+it("removes precisely the reviewed workflow version through authenticated account transport", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ removed: true }));
+  const { account } = new AomiClient({
+    baseUrl: "https://aomi.chat",
+    fetch,
+    getAccountBearer: async () => "session",
+  });
+  expect(await account.removeWorkflow("wf/1", 3)).toEqual({ removed: true });
+  const [url, init] = fetch.mock.calls[0];
+  expect(String(url)).toBe(
+    "https://aomi.chat/api/account/workflows/wf%2F1?version=3",
+  );
+  expect(init.method).toBe("DELETE");
+  expect(new Headers(init.headers).get("X-Aomi-CSRF")).toBe("1");
+  expect(new Headers(init.headers).get("Authorization")).toBe("Bearer session");
+});

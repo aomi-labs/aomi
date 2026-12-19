@@ -38,9 +38,9 @@ export async function readMcpCall(request: Request): Promise<McpCall | null> {
   };
 }
 
-/** An `aomi_run` call, which the edge admits against the run limit. */
+/** A `run_code` call, which the edge admits against the run limit. */
 export function isRunCall(call: McpCall | null): boolean {
-  return call?.method === "tools/call" && call.tool === "aomi_run";
+  return call?.method === "tools/call" && call.tool === "run_code";
 }
 
 export function mcpBadRequest(): Response {

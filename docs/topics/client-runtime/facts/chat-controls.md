@@ -179,10 +179,20 @@ as a UI specification.
 Wallet, token, position and package mentions supply context. A mention alone
 does not activate a package. The model can load it when needed.
 
-## Scheduled tasks
+## Workflows and scheduled tasks
 
-Signed-in viewers open Scheduled and Portfolio below New chat; a guest sees
-neither. The account transport reads
+Signed-in viewers open Workflows and Portfolio below New chat. Guests see
+neither entry. Workflows has Saved, Scheduled and Runs tabs. Signed-in viewers
+can write private instructions or ask Aomi in a new chat to create instructions
+or a script. The account transport uses `/api/account/workflows` for saved
+definitions and run receipts. Runs and schedules pin the version, inputs and
+wallet permission at review. Schedules run at a time or when a read-only
+condition first evaluates to true. A recurring condition re-arms after a false
+observation. Aomi composes the condition in chat. The schedule shows the exact
+program and lets users reuse it with a new binding for the same workflow version.
+Workflow runs are isolated from the chat.
+
+For existing scheduled tasks, the account transport reads
 `/api/account/scheduled-intents` and each task's `/runs` history. A run opens
 as a read-only transcript without switching the active conversation. The
 widget stores the latest seen completion time per viewer. A durable

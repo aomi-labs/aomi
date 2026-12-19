@@ -45,7 +45,11 @@ describe("selectTaskRuns", () => {
         result_preview: "ok",
         display: {
           icon: "glyph:search",
-          title: { running: "Getting a quote", done: "Got a quote", source: "host" },
+          title: {
+            running: "Getting a quote",
+            done: "Got a quote",
+            source: "host",
+          },
           phrase: { verb: "Got", noun: "a quote" },
           tier: 3,
           chips: [{ kind: "text", icon: "glyph:globe", label: "off-chain" }],
@@ -83,12 +87,58 @@ describe("selectTaskRuns", () => {
     });
   });
 
+  it("keeps the parent tool through child phases and recovers older workflows by call ID", () => {
+    const start = {
+      ...meta(1, "task_started"),
+      type: "task_started",
+      call_id: "call-1",
+      agent_id: "child",
+      label: "Brief",
+      agent: "aomi/main",
+      resumed: false,
+    } as const;
+    const runs = selectTaskRuns([
+      { ...start, tool_name: "run_workflow" },
+      {
+        ...meta(2, "task_phase"),
+        type: "task_phase",
+        call_id: start.call_id,
+        agent_id: start.agent_id,
+        agent: start.agent,
+        phase: "first_activity",
+        elapsed_ms: 10,
+        observed_at_ms: 20,
+      },
+    ]);
+    expect(runs.child).toMatchObject({
+      agent: "aomi/main",
+      toolName: "run_workflow",
+      status: "running",
+    });
+    const replay = selectTaskRuns([
+      start,
+      {
+        ...start,
+        ...meta(2, "task_started"),
+        type: "task_started",
+        agent_id: "other",
+        call_id: "call-2",
+      },
+      {
+        ...meta(3, "message"),
+        type: "message",
+        sender: "agent",
+        content: "",
+        tool_name: "run_workflow",
+        tool_call_id: "call-1",
+      },
+    ]);
+    expect(replay.child?.toolName).toBe("run_workflow");
+    expect(replay.other?.toolName).toBeUndefined();
+  });
+
   it("reads replayed production events that name the agent app", () => {
-    const started = (
-      sequence: number,
-      agent_id: string,
-      app: string,
-    ): Event =>
+    const started = (sequence: number, agent_id: string, app: string): Event =>
       ({
         ...meta(sequence, "task_started"),
         type: "task_started",
@@ -265,4 +315,62 @@ describe("selectTaskRuns", () => {
     expect(Object.keys(selectTaskRuns(visible))).toEqual(["new-child"]);
     expect(Object.keys(selectTaskRuns(visible, "turn"))).toEqual(["new-child"]);
   });
+});
+
+it("keeps ad hoc code out of the sidecar and updates each workflow step in place", () => {
+  const step = (idx: number, seq: number, ok?: boolean): Event => ({
+    ...meta(seq, "task_activity"),
+    type: "task_activity",
+    kind: "code",
+    parent_tool: "run_workflow",
+    agent_id: "workflow",
+    call_id: "run",
+    child_seq: seq,
+    tool_name: "evm_call",
+    step_index: idx,
+    ok,
+  });
+  const code = { ...step(0, 0), parent_tool: "run_code" } as Event;
+  expect(selectTaskRuns([code])).toEqual({});
+  const result = selectTaskRuns([
+    step(0, 1),
+    step(1, 2),
+    step(1, 3, true),
+    step(0, 4, false),
+    step(1, 2),
+  ]);
+  expect(result.workflow).toMatchObject({
+    toolName: "run_workflow",
+    steps: [
+      { childSeq: 1, running: false, failed: true },
+      { childSeq: 2, running: false, failed: false },
+    ],
+  });
+});
+
+it("keeps script status out of the workflow transcript", () => {
+  const ids = { call_id: "run", agent_id: "workflow" };
+  const result = selectTaskRuns([
+    {
+      ...meta(1, "task_started"),
+      ...ids,
+      type: "task_started",
+      agent: "program",
+      label: "Deposit",
+      tool_name: "run_workflow",
+      resumed: false,
+    },
+    {
+      ...meta(2, "task_completed"),
+      ...ids,
+      type: "task_completed",
+      status: "completed",
+      message: "Program complete",
+      staged_count: 0,
+      steps: 3,
+      duration_ms: 36,
+    },
+  ]);
+  expect(result.workflow.status).toBe("completed");
+  expect(result.workflow.message).toBeUndefined();
 });
