@@ -99,22 +99,30 @@ export const buildTraceItems = <
   const invocationKey = (callId: string, agentId: string) =>
     `agent-${JSON.stringify([callId, agentId])}`;
   let agentOrder = 0;
-  const inline = new Map<string, boolean>();
-  const completed = new Set<string>();
+  const inline = new Map<string, T[]>();
+  const programs = new Map<string, T>();
   for (const part of content) {
     if (part.type !== "tool-call") continue;
-    if (
-      part.toolName === "run_code" &&
-      isFinished(part) &&
-      !isFailedStep(part.display, part.result)
-    )
-      completed.add(part.toolCallId);
+    if (part.toolName === "run_code") programs.set(part.toolCallId, part);
     if (!part.codeCallId) continue;
-    if (!inline.get(part.codeCallId))
-      inline.set(part.codeCallId, !!isFailedStep(part.display, part.result));
+    const steps = inline.get(part.codeCallId) ?? [];
+    steps.push(part);
+    inline.set(part.codeCallId, steps);
   }
 
-  content.forEach((part, i) => {
+  // Code activity streams before the transcript persists the prose introducing
+  // it. Show steps immediately, then anchor them to the call on replay.
+  const ordered =
+    inline.size && programs.size
+      ? content.flatMap<(typeof content)[number]>((part) => {
+          if (part.type !== "tool-call") return [part];
+          if (part.codeCallId && programs.has(part.codeCallId)) return [];
+          const steps = inline.get(part.toolCallId);
+          return steps ? [...steps, part] : [part];
+        })
+      : content;
+
+  ordered.forEach((part, i) => {
     if (part.type === "tool-call") {
       if (part.toolName === CONTEXT_STEP_TOOL) {
         const step = part.args as unknown as ContextStep;
@@ -132,7 +140,9 @@ export const buildTraceItems = <
         // only if the program failed outside a tool (e.g. a later check).
         if (
           !isFailedStep(part.display, part.result) ||
-          inline.get(part.toolCallId)
+          inline
+            .get(part.toolCallId)
+            ?.some((step) => isFailedStep(step.display, step.result))
         )
           return;
       }
@@ -209,12 +219,17 @@ export const buildTraceItems = <
         return;
       }
 
+      // A program can pause between batches. Wait for its own successful
+      // return before using the past-tense topic as the group's title.
+      const parent = part.codeCallId && programs.get(part.codeCallId);
+      const completed =
+        parent &&
+        isFinished(parent) &&
+        !isFailedStep(parent.display, parent.result);
       items.push({
         kind: "tool",
-        // A program can pause between batches. Wait for its own successful
-        // return before using the past-tense topic as the group's title.
         tool:
-          part.codeCallId && part.codeTopic && !completed.has(part.codeCallId)
+          part.codeTopic && !completed
             ? { ...part, codeTopic: undefined }
             : part,
         key: part.toolCallId ?? `tool-${i}`,

@@ -253,12 +253,19 @@ export const TraceBurst: FC<{
   const key = rowKey(latest);
   const view = burstView(rowView(latest), steps);
   const first = items[0];
-  const topic = first?.kind === "tool" && first.tool.codeTopic;
-  // During execution show the live action. A past-tense heading belongs
-  // only on a finished group. Keep the actual failing step in view.
+  // A program title only describes a burst made entirely of that call.
+  // Mixed bursts use the same lead step as a sequence of direct tools.
   const heading =
-    topic && view.outcome !== "failed" && steps.every((s) => s.view.done)
-      ? topic
+    first?.kind === "tool" &&
+    first.tool.codeTopic &&
+    view.outcome !== "failed" &&
+    steps.every(
+      ({ item, view }) =>
+        view.done &&
+        item.kind === "tool" &&
+        item.tool.codeCallId === first.tool.codeCallId,
+    )
+      ? first.tool.codeTopic
       : view.title;
   const chips = open ? [] : withoutRepeats(view.chips, said);
   return (

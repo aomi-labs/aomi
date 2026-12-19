@@ -214,7 +214,8 @@ export function selectTaskRuns(
           runs[event.agent_id] = {
             ...current,
             status: event.status,
-            message: event.message,
+            // Script completion carries status. Only a child agent writes prose.
+            message: current.agent === "program" ? undefined : event.message,
             stagedCount: event.staged_count,
             stepCount: event.steps,
             durationMs: event.duration_ms,

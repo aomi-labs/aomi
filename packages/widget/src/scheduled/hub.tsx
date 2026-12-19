@@ -25,7 +25,7 @@ import {
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
 import { ToolStepRow } from "@/thread/working-trace-rows";
-import { stepView } from "@/thread/trace-display";
+import { activityViews, stepView } from "@/thread/trace-display";
 import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { cn } from "@/lib/cn";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
@@ -92,6 +92,16 @@ function Receipt({
   history: React.ReactNode;
 }) {
   const [show, setShow] = useState(false);
+  const views = activityViews(run.steps, (step) =>
+    step.display && step.tool
+      ? stepView(
+          step.tool,
+          step.display,
+          true,
+          step.status === "error" ? { is_error: true } : "Completed",
+        )
+      : undefined,
+  );
 
   return (
     <Dialog
@@ -182,19 +192,15 @@ function Receipt({
           }
         >
           {run.steps.map((s, i) => {
-            if (s.display && s.tool)
+            const view = views[i];
+            if (view)
               return (
                 <ToolStepRow
                   key={i}
                   viewKey={run.thread_id + ":" + i}
                   active={false}
                   animate={false}
-                  view={stepView(
-                    s.tool,
-                    s.display,
-                    true,
-                    s.status === "error" ? { is_error: true } : "Completed",
-                  )}
+                  view={view}
                   detailText={s.detail ?? undefined}
                 />
               );
