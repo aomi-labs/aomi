@@ -139,7 +139,7 @@ describe("OAuthConsentClient", () => {
     expect(
       screen.getByText("Review access to your Aomi account."),
     ).toBeInTheDocument();
-    expect(screen.getByText(/limit covers Aomi fees/)).toBeVisible();
+    expect(screen.getByText(/cap is for fees/)).toBeVisible();
     expect(screen.getByText(/midnight UTC/)).toBeVisible();
     expect(screen.queryByText(/Build|MCP|API/)).toBeNull();
     // One rung, the highest asked for: execute's lines include act's and read's, once each.
@@ -150,7 +150,7 @@ describe("OAuthConsentClient", () => {
     ).toHaveLength(1);
     expect(
       screen.getByText(
-        "Ask Aomi to sign and send transactions under your wallet rules.",
+        "Aomi can sign and send trades within your wallet rules.",
       ),
     ).toBeInTheDocument();
   });
@@ -182,9 +182,13 @@ describe("OAuthConsentClient", () => {
       );
       expect(screen.getByText("me@example.com")).toBeInTheDocument();
       expect(screen.getByText("https://host.test")).toBeInTheDocument();
-      expect(screen.getByText(/Existing wallet settings/)).toHaveTextContent(
-        "Instant",
-      );
+      expect(
+        screen.getByText(/ChatGPT can approve its own trades/),
+      ).toBeVisible();
+      expect(screen.getByText(/without approval/)).toBeVisible();
+      expect(
+        screen.getByText(/Change approvals or disconnect/),
+      ).toHaveTextContent("Connections → ChatGPT → ⋯ → Manage");
       expect(screen.getByText(/Stay connected/)).toBeInTheDocument();
       expect(fetch).not.toHaveBeenCalled();
       const button = screen.getByRole("button", { name: action });

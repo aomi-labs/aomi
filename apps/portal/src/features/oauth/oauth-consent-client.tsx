@@ -38,13 +38,11 @@ export function oauthConsentRedirect(body: unknown): string | null {
 const READ = "Read your chats, transaction plans, wallets and rules.";
 /** The budget a spending MCP grant carries; the server's copy is `mcpGrantBudget` (`@aomi-labs/account/policy`). */
 const BUDGET =
-  "Spend up to $20 in Aomi credits per day across this app’s requests. Resets at midnight UTC.";
-const SIGN = "Ask Aomi to sign and send transactions under your wallet rules.";
-const PURCHASE = "Use credits to get transaction details for you to sign.";
+  "Use up to $20 in Aomi credits per day to prepare transactions for signing. Resets at midnight UTC.";
+const SIGN = "Aomi can sign and send trades within your wallet rules.";
 const ACT = [
   READ,
   "Chat with Aomi, change wallet settings and request rule changes.",
-  PURCHASE,
   BUDGET,
 ];
 
@@ -320,9 +318,7 @@ export function ConsentSheet({
   }
 
   const lines = scopeLines(scopes);
-  const access = lines.filter(
-    (line) => line !== PURCHASE && line !== BUDGET && line !== SIGN,
-  );
+  const access = lines.filter((line) => line !== BUDGET && line !== SIGN);
   return (
     <AomiSheet
       backdrop={false}
@@ -413,9 +409,8 @@ export function ConsentSheet({
               Aomi credits
             </h3>
             <p>{BUDGET}</p>
-            <p className="mt-1">{PURCHASE}</p>
             <p className="mt-1 font-medium">
-              This limit covers Aomi fees only. Trades can exceed $20.
+              The $20 cap is for fees. Trades can be larger.
             </p>
           </section>
         )}
@@ -428,13 +423,21 @@ export function ConsentSheet({
             <p>{SIGN}</p>
             {!constrained && (
               <>
-                <p className="mt-1">
-                  By default, you approve each trade in Aomi. Existing wallet
-                  settings still apply.{" "}
-                  <strong>
-                    Wallets set to Instant can trade without asking you.
-                  </strong>
-                </p>
+                <p className="mt-1">Your wallet settings still apply.</p>
+                <ul className="mt-1">
+                  <li>
+                    <strong>Ask on Aomi</strong> · You approve each trade
+                    (default).
+                  </li>
+                  <li>
+                    <strong>Ask in {name}</strong> · {name} can approve its own
+                    trades.
+                  </li>
+                  <li>
+                    <strong>Instant</strong> · Trades go through without
+                    approval.
+                  </li>
+                </ul>
                 <WalletApprovals
                   client={client}
                   connectionKey={connectionKey}
@@ -471,7 +474,10 @@ export function ConsentSheet({
           <p className="pb-2">This connection can’t sign trades.</p>
         )}
         <p className="text-aomi-muted pb-3">
-          Disconnect anytime in Aomi Settings → Connections.
+          {lines.includes(SIGN) && !constrained
+            ? "Change approvals or disconnect"
+            : "Disconnect"}{" "}
+          in Aomi Settings → Connections → {name} → ⋯ → Manage.
         </p>
       </div>
       <div className="flex shrink-0 flex-col gap-2 px-5 pb-5 pt-1">
