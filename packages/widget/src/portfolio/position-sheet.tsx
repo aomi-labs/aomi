@@ -1,7 +1,7 @@
 "use client";
 
 import { AddressHint } from "./parts";
-import { useOptionalPortfolio } from "./portfolio-context";
+import { usePositionView } from "./position-panels";
 import { useState } from "react";
 import {
   shortAddress,
@@ -230,6 +230,7 @@ export function MarketSheet({
   const [tab, setTab] = useState<"Holdings" | "Assets">("Holdings");
   const [returnKey, setReturnKey] = useState<string>();
   const member = wallets.find((row) => row.position.key === selected?.key);
+  const { panels, prompt, fresh } = usePositionView(member?.position);
   const rows = member ? [member] : wallets;
   const ask: AskPosition = (targets, text) =>
     onAsk(targets, text, member ? selected?.walletId : undefined);
@@ -242,13 +243,15 @@ export function MarketSheet({
       title={positionTitle(first.position, names)}
       description={<PositionDescription position={first.position} />}
       wallet={!!member}
-      onAsk={selected && !member ? undefined : () => ask(rows)}
+      onAsk={selected && !member ? undefined : () => ask(rows, prompt)}
       actions={positionActions(rows, ask)}
       onClose={onClose}
     >
       {member ? (
         <PositionBody
           key={member.position.key}
+          panels={panels}
+          fresh={fresh}
           row={member}
           names={names}
           onBack={
@@ -299,17 +302,21 @@ export function MarketSheet({
 }
 
 function PositionBody({
+  fresh,
+  panels,
   onBack,
   row,
   names,
 }: {
+  fresh?: boolean;
+  panels?: ReadonlyMap<string, React.ReactNode>;
   row: PositionRow;
   onBack?: () => void;
   names: ReadonlyMap<string, string>;
 }) {
   const { position } = row;
   const [tab, setTab] = useState("Holdings");
-  const panels = useOptionalPortfolio()?.positionPanels?.(position.key);
+
   const { kind, health } = position;
   const hasHealth =
     kind === "lending" &&
@@ -317,7 +324,8 @@ function PositionBody({
     (health.factor != null || health.debt_to_supply != null);
   const items = [
     "Holdings",
-    ...(panels?.size ? panels.keys() : hasHealth ? ["Health"] : []),
+    ...(hasHealth && !panels?.has("Health") ? ["Health"] : []),
+    ...(panels?.keys() ?? []),
     "Details",
   ];
   const active = items.includes(tab) ? tab : "Holdings";
@@ -397,8 +405,10 @@ function PositionBody({
       {active === "Health" && onBack && (
         <WalletFact holder={row} onBack={onBack} />
       )}
-      {panels?.get(active) ??
-        (active === "Health" && health && <Health health={health} />)}
+      {panels?.get(active)}
+      {active === "Health" && health && (!fresh || !panels?.has(active)) && (
+        <Health health={health} />
+      )}
       {active === "Details" && (
         <div className="divide-aomi-border-soft divide-y pt-1">
           <WalletFact holder={row} onBack={onBack} />

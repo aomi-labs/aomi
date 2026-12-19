@@ -216,7 +216,48 @@ export type PortfolioInventory = {
   }[];
   total: number;
 };
-export type PortfolioPositionResponse = { position: PortfolioPosition };
+export type PositionSlider = {
+  type: "slider";
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  initial: number;
+  step: number;
+  unit: string;
+};
+export type PositionBlock =
+  | PositionSlider
+  | { type: "metric"; label: string; value: string; hint?: string }
+  | { type: "rows"; rows: [string, string][] }
+  | { type: "note"; text: string }
+  | {
+      type: "gauge";
+      label: string;
+      value: string | number;
+      limit: string | number;
+    }
+  | { type: "bars"; points: number[]; label: string }
+  | {
+      type: "range";
+      points: number[];
+      lower: number;
+      upper: number;
+      value: string;
+    };
+export type PositionLayout = {version:1;tabs:{label:string;blocks:PositionBlock[]}[]};
+export type PortfolioPositionResponse = {
+  position: PortfolioPosition;
+  analytics?: {
+    status: "fresh" | "stale" | "unavailable";
+    snapshot?: string;
+    view?: PositionLayout;
+    formats?: Record<string, string>;
+    metrics?: Record<string, string | number>;
+
+    digest?: string;
+  } | null;
+};
 
 /** What `GET /v1/portfolio` takes: up to ten wallet ids or addresses. */
 export type PortfolioQuery = {

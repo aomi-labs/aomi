@@ -12,6 +12,7 @@ import { AccountMergeOffer } from '@aomi-labs/client';
 import { AccountTransport } from '@aomi-labs/client';
 import { AomiAccountProfile } from '@aomi-labs/client';
 import type { AomiAskMode } from '@aomi-labs/client';
+import { AomiClient } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
 import { AomiPolicyChange } from '@aomi-labs/client';
@@ -656,7 +657,8 @@ export function PopoverTrigger(input: React_2.ComponentProps<typeof PopoverPrimi
 // @public (undocumented)
 export type PortfolioContextValue = {
     open: boolean;
-    positionPanels?: (key: string) => ReadonlyMap<string, ReactNode> | undefined;
+    positionTools?: (key: string) => ReactNode;
+    readPosition?: AomiClient["getPortfolioPosition"];
     openPage: () => void;
     closePage: () => void;
     wallets: PortfolioWalletInfo[];

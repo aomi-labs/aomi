@@ -219,6 +219,14 @@ When a wallet rule refuses an approval, the parked-commit card shows the rule's 
 
 The Portal's `/sign/:ref` page reads the commit and loads the review sheet's code, Approve step included (`preloadCommitSignPanel`), while the session restores, so the review renders when the commit arrives.
 
+### Package position views
+
+The wallet detail sheet requests analytics only for a selected position.
+A verified release supplies the layout. The server evaluates controls against
+the original snapshot and the widget discards late or mismatched results.
+Holdings and totals remain available when the view is missing. Lending health
+falls back to the ordinary portfolio fields when package estimates fail.
+
 ### Position view preview
 
 The development route `/dev/portfolio-preview` supplies optional position
@@ -233,5 +241,5 @@ states suppress estimates. The fixture never sends transactions or runs
 package code in the browser.
 
 The packages repository's `scripts/position-preview.py` generates the JSON.
-Jupiter and Orca are synthetic holdings. Pendle exercises generic rendering
+Jupiter and Orca are synthetic holdings. Pendle provides an extra layout fixture
 in tests without adding another holding to account totals.

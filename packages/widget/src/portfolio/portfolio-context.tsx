@@ -59,7 +59,8 @@ export type PortfolioContextValue = {
   /** Whether the frame's main area shows the Portfolio page. */
   open: boolean;
   /** Optional read-only panels supplied by the host for a specific position. */
-  positionPanels?: (key: string) => ReadonlyMap<string, ReactNode> | undefined;
+  positionTools?: (key: string) => ReactNode;
+  readPosition?: import("@aomi-labs/client").AomiClient["getPortfolioPosition"];
   openPage: () => void;
   closePage: () => void;
   /** The account's wallets, then watched
@@ -405,8 +406,13 @@ function WalletPortfolio({
     [forget, saveWatches, watched],
   );
 
+  const readPosition = useMemo(
+    () => aomi.raw.getPortfolioPosition?.bind(aomi.raw),
+    [aomi.raw],
+  );
   const value = useMemo<PortfolioContextValue>(
     () => ({
+      readPosition,
       open,
       openPage,
       closePage,
@@ -436,6 +442,7 @@ function WalletPortfolio({
       closePage,
       data,
       load,
+      readPosition,
       open,
       openPage,
       packageNames,

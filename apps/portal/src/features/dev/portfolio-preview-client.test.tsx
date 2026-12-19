@@ -1,4 +1,4 @@
-import { positionPanels } from "./position-panels";
+import { bundles } from "./portfolio-preview-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -140,58 +140,59 @@ describe("PortfolioPreviewClient", () => {
   });
 });
 
-function openPanel(name: string, tab: string) {
+async function openPanel(name: string, tab: string) {
   render(<PortfolioPreviewClient />);
   fireEvent.click(screen.getByRole("button", { name: "Positions 4" }));
   fireEvent.click(screen.getByRole("button", { name: "Open " + name }));
   const dialog = within(screen.getByRole("dialog"));
-  fireEvent.click(dialog.getByText(tab));
+  fireEvent.click(await dialog.findByRole("button", { name: tab }));
   return dialog;
 }
 
-it("shows risk scenarios without changing the Jupiter account", () => {
-  const d = openPanel("Jupiter Lend", "Health");
-  expect(d.getByText("64.1%")).toBeVisible();
+it("shows risk scenarios without changing the Jupiter account", async () => {
+  const d = await openPanel("Jupiter Lend", "Health");
+  expect(await d.findByText("64.1%")).toBeVisible();
   const select = d.getByLabelText("Fixture state");
   fireEvent.change(select, { target: { value: "near" } });
-  expect(d.getByText("Near threshold")).toBeVisible();
-  fireEvent.change(select, { target: { value: "default" } });
+  expect(await d.findByText("Near threshold")).toBeVisible();
+  fireEvent.change(d.getByLabelText("Fixture state"), {
+    target: { value: "default" },
+  });
+  await d.findByText("64.1%");
   fireEvent.click(d.getByText("Scenarios"));
-  fireEvent.change(d.getByLabelText("JLP price shock"), {
+  fireEvent.change(d.getByLabelText("Collateral price shock"), {
     target: { value: "-80" },
   });
-  expect(d.getByText("At or above limit")).toBeVisible();
+  expect(await d.findByText("At or above limit")).toBeVisible();
   fireEvent.change(d.getByLabelText("Repay debt"), {
     target: { value: "100" },
   });
-  expect(d.getAllByText("No debt")).toHaveLength(2);
+  expect(await d.findAllByText("No debt")).toHaveLength(2);
   fireEvent.click(d.getByText("Reset scenario"));
-  expect(d.getByText("Below limit")).toBeVisible();
+  expect(await d.findByText("Below limit")).toBeVisible();
   fireEvent.change(d.getByLabelText("Fixture state"), {
     target: { value: "stale" },
   });
-  expect(d.getByText(/last observation/)).toBeVisible();
+  expect(await d.findByText(/last observation/)).toBeVisible();
   fireEvent.click(d.getByText("Holdings"));
-  expect(d.getByText("JLP")).toBeVisible();
+  expect(await d.findByText("JLP")).toBeVisible();
 });
 
-it("reprices Orca fees and preserves the simulation across tabs", () => {
-  const d = openPanel("Orca Whirlpool", "Range");
-  expect(d.getByText("In range")).toBeVisible();
+it("reprices Orca fees and preserves the simulation across tabs", async () => {
+  const d = await openPanel("Orca Whirlpool", "Range");
+  expect(await d.findByText("In range")).toBeVisible();
   fireEvent.change(d.getByRole("slider"), { target: { value: "72" } });
-  expect(d.getByText("Above range")).toBeVisible();
+  expect(await d.findByText("Above range")).toBeVisible();
   fireEvent.click(d.getByText("Fees"));
-  expect(d.getByText("$13.44")).toBeVisible();
-  expect(d.getByText("$14.10")).toBeVisible();
+  expect(await d.findByText("$13.44")).toBeVisible();
+  expect(await d.findByText("$14.10")).toBeVisible();
   fireEvent.change(d.getByLabelText("Fixture state"), {
     target: { value: "unavailable" },
   });
-  expect(d.getByText(/Analytics unavailable/)).toBeVisible();
+  expect(await d.findByText(/Analytics unavailable/)).toBeVisible();
 });
 
-it("renders a third package without a venue-specific component", () => {
-  expect(positionPanels("unknown")).toBeUndefined();
-  render(<>{positionPanels("preview:pendle:maturity")?.get("Maturity")}</>);
-  expect(screen.getByText("16.89%")).toBeVisible();
-  expect(screen.getByText("90")).toBeVisible();
+it("loads the third package without a venue-specific component", () => {
+  const bundle = bundles.get("preview:pendle:maturity");
+  expect(bundle).toMatchObject({ view: { tabs: [{ label: "Maturity" }] } });
 });

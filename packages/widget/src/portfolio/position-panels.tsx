@@ -1,57 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type {
+  PortfolioPosition,
+  PortfolioPositionResponse,
+} from "@aomi-labs/client";
+import { useOptionalPortfolio } from "./portfolio-context";
 
-type Slider = {
-  type: "slider";
-  key: string;
-  label: string;
-  min: number;
-  max: number;
-  initial: number;
-  step: number;
-  unit: string;
-};
-type Block =
-  | Slider
-  | { type: "metric"; label: string; value: string; hint?: string }
-  | { type: "rows"; rows: [string, string][] }
-  | { type: "note"; text: string }
-  | {
-      type: "gauge";
-      label: string;
-      value: string | number;
-      limit: string | number;
-    }
-  | { type: "bars"; points: number[]; label: string }
-  | {
-      type: "range";
-      points: number[];
-      lower: number;
-      upper: number;
-      value: string;
-    };
-type Snapshot =
-  | { status: "ready"; keys: string[]; values: (string | number)[][] }
-  | { status: "stale" | "unavailable" };
-type Bundle = {
-  positionKey: string;
-  view: { version: 1; tabs: { label: string; blocks: Block[] }[] };
-  formats: Record<string, string>;
-  states: Record<string, Snapshot>;
-};
-// Only SDK-validated, locally compiled bundles are included in this dev route.
-const views = import.meta.glob<Bundle>("./views/*.json", {
-  eager: true,
-  import: "default",
-});
-const bundles = new Map(
-  Object.values(views).map((bundle) => [bundle.positionKey, bundle]),
-);
-const names: Record<string, string> = {
-  default: "Baseline",
-  near: "Near liquidation",
-  stale: "Stale data",
-  unavailable: "Unavailable",
-};
+import type {
+  PositionBlock as Block,
+  PositionSlider as Slider,
+} from "@aomi-labs/client";
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
 function Chart({
   points,
@@ -62,7 +19,7 @@ function Chart({
   band?: [number, number, number];
   label: string;
 }) {
-  const peak = Math.max(...points, 1);
+  const peak = Math.max(...points) || 1;
   return (
     <figure className="space-y-1">
       <figcaption className="type-meta text-aomi-muted">{label}</figcaption>
@@ -111,37 +68,149 @@ function Chart({
     </figure>
   );
 }
-function Panel({ bundle, blocks }: { bundle: Bundle; blocks: Block[] }) {
-  const [mode, setMode] = useState("default");
-  const [inputs, setInputs] = useState<Record<string, number>>({});
-  const snapshot = bundle.states[mode];
-  const sliders = bundle.view.tabs
+
+type Analytics = NonNullable<PortfolioPositionResponse["analytics"]>;
+type Inputs = Record<string, number>;
+
+export function usePositionView(position?: PortfolioPosition) {
+  const context = useOptionalPortfolio();
+  const read = context?.readPosition;
+  const key = position?.key;
+  const identity = JSON.stringify([key, position?.updated_at]);
+  const [selection, setSelection] = useState<{
+    identity: string;
+    inputs: Inputs;
+  }>();
+  const current = selection?.identity === identity ? selection : undefined;
+
+  const inputs = current?.inputs ?? {};
+  const [result, setResult] = useState<{
+    identity: string;
+    base: Analytics;
+    data: Analytics;
+    request?: typeof selection;
+    read: typeof read;
+  }>();
+  const live =
+    result?.identity === identity && result.read === read ? result : undefined;
+  const snapshot = live?.base.snapshot;
+  useEffect(() => {
+    if (!key || !read) return;
+    const abort = new AbortController();
+    const controls = current?.inputs;
+    const scenario = controls && Object.keys(controls).length > 0;
+    if (snapshot && !current) return;
+    const run = async () => {
+      try {
+        const response = await read(key, {
+          analytics: snapshot ? { snapshot, controls } : {},
+          signal: abort.signal,
+        });
+        if (abort.signal.aborted || response.position.key !== key) return;
+        const data = response.analytics;
+        if (!data) {
+          if (snapshot) throw new Error("View unavailable");
+          return;
+        }
+        if (!snapshot) {
+          if (!data.view || !data.snapshot) return;
+          setResult({ identity, read, base: data, data, request: undefined });
+        } else {
+          setResult((prev) =>
+            prev?.identity === identity
+              ? {
+                  ...prev,
+                  data:
+                    data.status !== "fresh" || data.snapshot === snapshot
+                      ? data
+                      : { status: "stale" },
+                  request: current,
+                }
+              : prev,
+          );
+        }
+      } catch {
+        if (!abort.signal.aborted && snapshot)
+          setResult((prev) =>
+            prev?.identity === identity
+              ? { ...prev, data: { status: "unavailable" }, request: current }
+              : prev,
+          );
+      }
+    };
+    const timer = setTimeout(run, scenario ? 160 : 0);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [identity, key, read, current, snapshot]);
+  const view = live?.base.view;
+  if (view?.version !== 1 || !Array.isArray(view.tabs) || !view.tabs.length)
+    return {};
+  const pending = !!live && live.request !== current;
+  const data = live?.data;
+  const sliders = view.tabs
     .flatMap((t) => t.blocks)
     .filter((b): b is Slider => b.type === "slider");
-  // The compiler enumerates axes in view order, last slider varying fastest.
-  const index = sliders.reduce(
-    (offset, s) =>
-      offset * (1 + Math.round((s.max - s.min) / s.step)) +
-      Math.round(((inputs[s.key] ?? s.initial) - s.min) / s.step),
-    0,
+  const metrics =
+    data?.status === "fresh" && !pending ? data.metrics : undefined;
+  const formats = live?.base.formats ?? {};
+  const setInputs = (next: Inputs) => setSelection({ identity, inputs: next });
+  const panels = new Map(
+    view.tabs.map((t) => [
+      t.label,
+      <div key={identity} className="space-y-3 pt-3">
+        <div className="type-label text-aomi-muted flex items-center justify-between">
+          {context?.positionTools?.(key!) ?? (
+            <span>
+              {pending
+                ? "Updating…"
+                : Object.keys(inputs).length
+                  ? "Simulation"
+                  : "Package estimates"}
+            </span>
+          )}
+          {sliders.length > 0 && (
+            <button
+              type="button"
+              className="text-aomi-accent-strong"
+              onClick={() => setInputs({})}
+            >
+              Reset scenario
+            </button>
+          )}
+        </div>
+        {t.blocks.map((b, i) => (
+          <div key={i}>{block(b)}</div>
+        ))}
+        {!metrics && !pending && (
+          <p role="status" className="type-meta text-aomi-muted">
+            {data?.status === "stale"
+              ? "The last observation is stale. Refresh holdings for current estimates."
+              : "Analytics unavailable. Your holdings are still shown."}
+          </p>
+        )}
+      </div>,
+    ]),
   );
-  const row = snapshot?.status === "ready" ? snapshot.values[index] : undefined;
+  const prompt =
+    metrics && snapshot && !pending
+      ? `Explain this position using portfolio_read with view="positions", key=${key}, snapshot ${snapshot} and controls ${JSON.stringify(inputs)}. Treat scenarios as estimates.`
+      : undefined;
+  return { panels, prompt, fresh: !!metrics };
   function raw(value: string | number) {
     if (typeof value === "number" || !value.startsWith("$")) return value;
     const key = value.slice(1);
-    const cell =
-      snapshot?.status === "ready"
-        ? row?.[snapshot.keys.indexOf(key)]
-        : undefined;
+    const cell = metrics?.[key];
     return typeof cell === "number"
-      ? cell / Number(bundle.formats[key]?.split(":")[1] ?? 1)
+      ? cell / Number(formats[key]?.split(":")[1] ?? 1)
       : (cell ?? "—");
   }
   function format(value: string | number) {
     const n = raw(value);
     const spec =
       typeof value === "string" && value.startsWith("$")
-        ? bundle.formats[value.slice(1)]
+        ? formats[value.slice(1)]
         : undefined;
     if (typeof n !== "number" || !spec) return n;
     const [unit, , precision] = spec.split(":");
@@ -154,6 +223,7 @@ function Panel({ bundle, blocks }: { bundle: Bundle; blocks: Block[] }) {
       : digits + (unit === "%" ? "%" : " " + unit);
   }
   function block(b: Block) {
+    if (!metrics && b.type !== "slider") return null;
     switch (b.type) {
       case "note":
         return <p className="type-meta text-aomi-muted">{b.text}</p>;
@@ -176,7 +246,9 @@ function Panel({ bundle, blocks }: { bundle: Bundle; blocks: Block[] }) {
                 className="type-meta flex justify-between gap-2 py-1.5"
               >
                 <dt className="text-aomi-muted">{k}</dt>
-                <dd className="text-right tabular-nums">{format(v)}</dd>
+                <dd className="break-all text-right tabular-nums">
+                  {format(v)}
+                </dd>
               </div>
             ))}
           </dl>
@@ -189,7 +261,7 @@ function Panel({ bundle, blocks }: { bundle: Bundle; blocks: Block[] }) {
             <div className="type-meta flex justify-between">
               <span>{b.label}</span>
               <span>
-                {format(b.value)} / {limit}%
+                {format(b.value)} / {format(b.limit)}
               </span>
             </div>
             <div className="bg-aomi-surface-2 relative mt-2 h-2 rounded-full">
@@ -238,7 +310,12 @@ function Panel({ bundle, blocks }: { bundle: Bundle; blocks: Block[] }) {
         );
       case "range": {
         const axis = sliders.find((s) => "$" + s.key === b.value);
-        if (!axis) return null;
+        if (!axis)
+          return (
+            <p>
+              {format(b.value)} · {b.lower} – {b.upper}
+            </p>
+          );
         const pos = (n: number) =>
           (100 * (n - axis.min)) / (axis.max - axis.min);
         return (
@@ -251,56 +328,4 @@ function Panel({ bundle, blocks }: { bundle: Bundle; blocks: Block[] }) {
       }
     }
   }
-  return (
-    <div className="space-y-3 pt-3">
-      <div className="type-label text-aomi-muted flex items-center justify-between">
-        <label>
-          Fixture{" "}
-          <select
-            className="bg-aomi-surface-2 text-aomi-fg rounded-control px-2 py-1"
-            aria-label="Fixture state"
-            value={mode}
-            onChange={(e) => {
-              setMode(e.target.value);
-              setInputs({});
-            }}
-          >
-            {Object.keys(bundle.states).map((key) => (
-              <option key={key} value={key}>
-                {names[key] ?? key}
-              </option>
-            ))}
-          </select>
-        </label>
-        {sliders.length > 0 && row && (
-          <button
-            type="button"
-            className="text-aomi-accent-strong"
-            onClick={() => setInputs({})}
-          >
-            Reset scenario
-          </button>
-        )}
-      </div>
-      {row ? (
-        blocks.map((b, i) => <div key={i}>{block(b)}</div>)
-      ) : (
-        <p role="status" className="type-meta text-aomi-muted">
-          {snapshot?.status === "stale"
-            ? "The last observation is 10 minutes old. Estimates are hidden until the data refreshes."
-            : "Analytics unavailable. Your holdings are still shown."}
-        </p>
-      )}
-    </div>
-  );
-}
-export function positionPanels(key: string) {
-  const bundle = bundles.get(key);
-  if (bundle?.view.version !== 1) return undefined;
-  return new Map(
-    bundle.view.tabs.map((t) => [
-      t.label,
-      <Panel key={key} bundle={bundle} blocks={t.blocks} />,
-    ]),
-  );
 }
