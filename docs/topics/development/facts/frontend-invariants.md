@@ -111,6 +111,15 @@ or running backend are needed.
 CI and browser checks use the same owner-reviewed release pin. A missing, invalid
 or unavailable pinned commit fails instead of falling back to candidate consumers.
 
+## Daytona runners
+
+The frontend runs the shared provisioner in `.github/daytona` from the default
+branch. Backend CI pins a reviewed revision. Each repository supplies its own
+base image, runner group and credentials. Only the recovery job has Actions
+write access. After a provisioning failure it checks for queued Daytona work
+and revalidates the original run attempt before requesting cancellation.
+Rerun frontend CI on GitHub-hosted runners after cancellation.
+
 ## Conditional CI selection
 
 Every PR builds the CLI and runs its release suite with the pinned public SDK
