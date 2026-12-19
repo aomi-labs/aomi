@@ -1,11 +1,11 @@
 "use client";
 
+import { AddressHint } from "./parts";
 import { formatChange } from "@/lib/format-change";
 import { useEffect, useMemo, useState } from "react";
 import {
   type PriceHistoryResponse,
   type PriceHistorySpan,
-  shortAddress,
 } from "@aomi-labs/client";
 import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
@@ -378,7 +378,7 @@ function TokenContracts({ group }: { group: TokenGroup }) {
         >
           <ChainLabel chain={token.chain} />
           <span className="type-address inline-flex items-center gap-1">
-            {shortAddress(token.address)}
+            <AddressHint address={token.address} />
             <CopyButton
               value={token.address}
               label="Copy token address"

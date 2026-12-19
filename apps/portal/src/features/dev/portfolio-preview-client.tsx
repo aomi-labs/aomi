@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   PortfolioPage,
   StaticPortfolioProvider,
@@ -9,9 +9,11 @@ import {
   PREVIEW_PORTFOLIO_RESPONSE,
   PREVIEW_WALLETS,
   previewInventory,
+  emptyPreviewWallet,
   previewPriceHistory,
 } from "@/features/dev/portfolio-preview-fixture";
 
+const storageKey = "aomi:portfolio-preview:watches:v1";
 const noopAsync = async () => {};
 
 /**
@@ -31,13 +33,58 @@ export function PortfolioPreviewClient() {
     };
   }, []);
 
+  const [wallets, setWallets] = useState(PREVIEW_WALLETS);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const watches: Record<string, string> = JSON.parse(raw);
+        setWallets([
+          ...PREVIEW_WALLETS.filter((w) => !w.id.startsWith("watch:")),
+          ...Object.entries(watches).map(([address, name]) => ({
+            id: "watch:" + address,
+            addresses: [address],
+            controlled: [],
+            name: name || undefined,
+          })),
+        ]);
+      }
+    } catch {
+      /* unavailable browser storage */
+    }
+  }, []);
+  function update(next: typeof PREVIEW_WALLETS) {
+    setWallets(next);
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(
+          Object.fromEntries(
+            next
+              .filter((w) => w.id.startsWith("watch:"))
+              .map((w) => [w.addresses[0], w.name ?? ""]),
+          ),
+        ),
+      );
+    } catch {
+      /* Session only. */
+    }
+  }
   const contextValue = useMemo<PortfolioContextValue>(
     () => ({
       open: true,
       openPage: () => {},
       closePage: () => {},
-      wallets: PREVIEW_WALLETS,
-      data: PREVIEW_PORTFOLIO_RESPONSE,
+      wallets,
+      data: {
+        wallets: wallets.flatMap((w) =>
+          w.addresses.map(
+            (a) =>
+              PREVIEW_PORTFOLIO_RESPONSE.wallets.find((r) => r.wallet === a) ??
+              emptyPreviewWallet(a),
+          ),
+        ),
+      },
       status: "ready",
       refreshing: false,
       updating: false,
@@ -48,18 +95,37 @@ export function PortfolioPreviewClient() {
       positions: [],
       tokens: [],
       packageNames: PREVIEW_PACKAGE_NAMES,
-      watch: () => "Watch-only changes are disabled in this fixture preview.",
-      unwatch: () => {},
+      watch: (input) => {
+        const value = input.trim();
+        const address = value.startsWith("0x") ? value.toLowerCase() : value;
+        if (!/^(0x[0-9a-f]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(address))
+          return "Enter an EVM or Solana address.";
+        if (wallets.some((w) => w.addresses.includes(address)))
+          return "Wallet already listed.";
+        update([
+          ...wallets,
+          { id: "watch:" + address, controlled: [], addresses: [address] },
+        ]);
+        return null;
+      },
+      unwatch: (address) =>
+        update(wallets.filter((w) => w.id !== "watch:" + address)),
+      renameWatch: (address, name) =>
+        update(
+          wallets.map((w) =>
+            w.id === "watch:" + address ? { ...w, name: name || undefined } : w,
+          ),
+        ),
       inventory: (query) => previewInventory(query),
       chooseToken: null,
       ask: noopAsync,
       history: (asset, span) => previewPriceHistory(asset, span),
     }),
-    [],
+    [wallets],
   );
 
   return (
-    <div className="dark bg-aomi-bg text-aomi-fg @container flex h-dvh w-full flex-col overflow-hidden">
+    <div className="bg-aomi-bg text-aomi-fg @container dark flex h-dvh w-full flex-col overflow-hidden">
       <StaticPortfolioProvider value={contextValue}>
         <PortfolioPage />
       </StaticPortfolioProvider>

@@ -17,11 +17,8 @@ import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
  * Deterministic synthetic portfolio fixture for the isolated dev preview at
  * /dev/portfolio-preview. No real wallet data, login, or network requests.
  *
- * Baseline:
- * - Known net worth: $1,182.76 ($1,167.02 tokens + $15.74 positions)
- * - Deposited: $15.74 (Aave V3 supplied WETH $10.73, Fluid Arbitrum USDC $5.01)
- * - 8 wallet groups: 3 user (including 1 dual EVM/Solana), 2 agents, 3 watch-only
- * - 11 tokens across 5 chains
+ * The example includes net Jupiter Lend equity, idle Hyperliquid funds,
+ * Robinhood USDG and Solana Token-2022 balances.
  */
 
 const UPDATED_AT = 1796734200;
@@ -29,6 +26,8 @@ const OBSERVED_AT = 1796733960;
 
 const ETHEREUM = "eip155:1";
 const ARBITRUM = "eip155:42161";
+const ROBINHOOD = "eip155:4663";
+const HYPER = "Hyperliquid";
 const BASE = "eip155:8453";
 const OPTIMISM = "eip155:10";
 const SOLANA = "solana:mainnet-beta";
@@ -38,7 +37,7 @@ const METAMASK_SOL = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
 const RABBY_EVM = "0x2222222222222222222222222222222222222222";
 const PHANTOM_SOL = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const YIELD_AGENT_EVM = "0x3333333333333333333333333333333333333333";
-const REBALANCE_AGENT_EVM = "0x4444444444444444444444444444444444444444";
+const DOTTIE_SOL = "7HXf7xqR5ZjJrW6ipUuAksdwKfMf6WxbUjWsnShL9z74";
 const WATCH_EVM_1 = "0x5555555555555555555555555555555555555555";
 const WATCH_EVM_2 = "0x6666666666666666666666666666666666666666";
 const WATCH_SOL_3 = "4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T";
@@ -46,6 +45,7 @@ const WATCH_SOL_3 = "4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T";
 export const PREVIEW_PACKAGE_NAMES: ReadonlyMap<string, string> = new Map([
   ["aave", "Aave V3"],
   ["fluid", "Fluid"],
+  ["jupiter-lend", "Jupiter Lend"],
 ]);
 
 export const PREVIEW_WALLETS: PortfolioWalletInfo[] = [
@@ -79,7 +79,7 @@ export const PREVIEW_WALLETS: PortfolioWalletInfo[] = [
   {
     id: "preview:yield-agent",
     walletIds: ["w_preview_yield_agent"],
-    name: "Yield agent",
+    name: "Hoodit",
     brand: "Agent wallet",
     agent: true,
     addresses: [YIELD_AGENT_EVM],
@@ -88,14 +88,15 @@ export const PREVIEW_WALLETS: PortfolioWalletInfo[] = [
   {
     id: "preview:rebalance-agent",
     walletIds: ["w_preview_rebalance_agent"],
-    name: "Rebalance agent",
+    name: "Sol Dottie",
     brand: "Agent wallet",
     agent: true,
-    addresses: [REBALANCE_AGENT_EVM],
-    controlled: [REBALANCE_AGENT_EVM],
+    addresses: [DOTTIE_SOL],
+    controlled: [DOTTIE_SOL],
   },
   {
     id: `watch:${WATCH_EVM_1}`,
+    name: "Banana",
     addresses: [WATCH_EVM_1],
     controlled: [],
   },
@@ -106,6 +107,7 @@ export const PREVIEW_WALLETS: PortfolioWalletInfo[] = [
   },
   {
     id: `watch:${WATCH_SOL_3}`,
+    name: "Apple",
     addresses: [WATCH_SOL_3],
     controlled: [],
   },
@@ -268,6 +270,59 @@ const FLUID_USDC_POSITION: PortfolioPosition = {
   ],
 };
 
+const JUPITER_POSITION: PortfolioPosition = {
+  ...FLUID_USDC_POSITION,
+  key: "preview:jupiter:8:9870",
+  name: "Jupiter Lend",
+  package: "jupiter-lend",
+  contract: "jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi",
+  chain: SOLANA,
+  reader: "jupiter-lend",
+  id: "9870",
+  usd: 150.92,
+  known_usd: 150.92,
+  health: { debt: true, debt_to_supply: 72.05 / 222.97, factor: null },
+  legs: [
+    makeLeg(
+      "supplied",
+      "JLP",
+      "27G8MtK7VtTcCHkpASEwReAvoP6rMGa9pYf6LZrFxgdT",
+      6,
+      "67088859",
+      222.97,
+      3.32351,
+    ),
+    makeLeg(
+      "borrowed",
+      "USDC",
+      "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      6,
+      "72050000",
+      72.05,
+      1,
+    ),
+  ],
+};
+function cash(
+  chain: string,
+  symbol: string,
+  name: string,
+  address: string,
+  raw: string,
+) {
+  return makeToken({
+    chain,
+    symbol,
+    name,
+    address,
+    raw,
+    decimals: 6,
+    usd: Math.round(Number(raw) / 10000) / 100,
+    quote: 1,
+    change: 0,
+  });
+}
+
 const SPAM_TOKEN: PortfolioToken = {
   chain: ETHEREUM,
   address: "0xdead000000000000000000000000000000000001",
@@ -406,8 +461,21 @@ export const PREVIEW_PORTFOLIO_RESPONSE: PortfolioResponse = {
     }),
     makeWallet({
       wallet: YIELD_AGENT_EVM,
-      chains: [makeChain(ETHEREUM), makeChain(ARBITRUM)],
+      chains: [
+        makeChain(ETHEREUM),
+        makeChain(ARBITRUM),
+        makeChain(ROBINHOOD),
+        makeChain(HYPER),
+      ],
       valued: [
+        cash(
+          ROBINHOOD,
+          "USDG",
+          "Global Dollar",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "50007292",
+        ),
+        cash(HYPER, "USDC", "Perps cash", "perps", "9855981"),
         makeToken({
           chain: ETHEREUM,
           symbol: "WBTC",
@@ -423,31 +491,34 @@ export const PREVIEW_PORTFOLIO_RESPONSE: PortfolioResponse = {
       positions: [FLUID_USDC_POSITION],
     }),
     makeWallet({
-      wallet: REBALANCE_AGENT_EVM,
-      chains: [makeChain(ARBITRUM)],
+      wallet: DOTTIE_SOL,
+      chains: [makeChain(SOLANA)],
+      positions: [JUPITER_POSITION],
       valued: [
         makeToken({
-          chain: ARBITRUM,
-          symbol: "USDT",
-          name: "Tether USD",
-          address: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
-          decimals: 6,
-          raw: "95000000",
-          usd: 95,
-          quote: 1,
-          change: 0.01,
+          chain: SOLANA,
+          name: "Solana",
+          symbol: "SOL",
+          address: "native",
+          decimals: 9,
+          raw: "5540166",
+          quote: 180.5,
+          usd: 1,
+          change: 4.32,
         }),
       ],
     }),
     makeWallet({
       wallet: WATCH_EVM_1,
       chains: [
+        makeChain(HYPER),
         makeChain(ARBITRUM),
         makeChain(OPTIMISM, {
           note: "Some smaller balances are still indexing",
         }),
       ],
       valued: [
+        cash(HYPER, "USDC", "Spot cash", "spot", "20000000"),
         makeToken({
           chain: ARBITRUM,
           symbol: "WETH",
@@ -476,6 +547,13 @@ export const PREVIEW_PORTFOLIO_RESPONSE: PortfolioResponse = {
       wallet: WATCH_EVM_2,
       chains: [makeChain(ARBITRUM)],
       valued: [
+        cash(
+          ARBITRUM,
+          "USDT",
+          "Tether USD",
+          "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
+          "94000000",
+        ),
         makeToken({
           chain: ARBITRUM,
           symbol: "ARB",
@@ -495,6 +573,24 @@ export const PREVIEW_PORTFOLIO_RESPONSE: PortfolioResponse = {
       valued: [
         makeToken({
           chain: SOLANA,
+          symbol: "PAXG",
+          name: "PAX Gold · Token-2022",
+          address: "5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW",
+          decimals: 6,
+          raw: "2595",
+          quote: 3633.39,
+          usd: 9.43,
+          change: 0.4,
+        }),
+        cash(
+          SOLANA,
+          "USDG",
+          "Global Dollar · Token-2022",
+          "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
+          "80514",
+        ),
+        makeToken({
+          chain: SOLANA,
           symbol: "BONK",
           name: "Bonk",
           address: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
@@ -508,6 +604,10 @@ export const PREVIEW_PORTFOLIO_RESPONSE: PortfolioResponse = {
     }),
   ],
 };
+
+export function emptyPreviewWallet(wallet: string) {
+  return makeWallet({ wallet, chains: [], valued: [] });
+}
 
 export function previewInventory(
   query: PortfolioInventoryQuery,

@@ -672,6 +672,7 @@ export type PortfolioContextValue = {
     packageNames: ReadonlyMap<string, string>;
     watch: (address: string) => string | null;
     unwatch: (address: string) => void;
+    renameWatch?: (address: string, name: string) => void;
     inventory: (query: PortfolioInventoryQuery, signal: AbortSignal) => Promise<PortfolioInventory>;
     chooseToken: ((token: PortfolioToken, choice: PortfolioTokenChoice) => Promise<void>) | null;
     ask: (selection: PositionRow[] | TokenGroup, text?: string, walletId?: string) => Promise<void>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { PortfolioAddressHints } from "./address-hints";
 import {
   createContext,
   useCallback,
@@ -81,6 +82,7 @@ export type PortfolioContextValue = {
   packageNames: ReadonlyMap<string, string>;
   watch: (address: string) => string | null;
   unwatch: (address: string) => void;
+  renameWatch?: (address: string, name: string) => void;
   inventory: (
     query: PortfolioInventoryQuery,
     signal: AbortSignal,
@@ -130,7 +132,9 @@ export function StaticPortfolioProvider({
 }) {
   return (
     <PortfolioContext.Provider value={value}>
-      {children}
+      <PortfolioAddressHints.Provider value={true}>
+        {children}
+      </PortfolioAddressHints.Provider>
     </PortfolioContext.Provider>
   );
 }

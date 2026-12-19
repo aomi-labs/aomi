@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressHint } from "./parts";
 import { useState } from "react";
 import {
   shortAddress,
@@ -404,7 +405,7 @@ function PositionBody({
           {held && <Fact label="Held as">{held}</Fact>}
           <Fact label="Contract">
             <span className="type-address">
-              {shortAddress(position.contract)}
+              <AddressHint address={position.contract} />
             </span>
             <CopyButton
               value={position.contract}

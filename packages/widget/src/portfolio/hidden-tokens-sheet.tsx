@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressHint } from "./parts";
 import { useEffect, useState } from "react";
 import {
   shortAddress,
@@ -281,7 +282,7 @@ export function HiddenTokensSheet({
               // Escaped plain text, never a link.
               token.symbol ?? (
                 <span className="type-address">
-                  {shortAddress(token.address)}
+                  <AddressHint address={token.address} />
                 </span>
               )
             }
@@ -305,7 +306,7 @@ export function HiddenTokensSheet({
               <span className="type-meta text-aomi-muted">Contract</span>
               <span className="flex min-w-0 items-center gap-1">
                 <span className="type-address truncate">
-                  {shortAddress(token.address)}
+                  <AddressHint address={token.address} />
                 </span>
                 <CopyButton
                   value={token.address}

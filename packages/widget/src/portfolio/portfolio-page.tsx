@@ -1,8 +1,9 @@
 "use client";
 
+import { AddressHint } from "./parts";
 import { MarkStack } from "@/icons/mark-stack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { tokenChainLabel, shortAddress } from "@aomi-labs/client";
+import { tokenChainLabel } from "@aomi-labs/client";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import {
@@ -17,6 +18,7 @@ import {
   CurrencyCircleDollarIcon,
   EyeIcon,
   EyeSlashIcon,
+  PencilSimpleIcon,
   ShieldWarningIcon,
   SlidersHorizontalIcon,
   InfoIcon,
@@ -936,6 +938,7 @@ function WalletSwitcher({
   onChange: (wallet: string) => void;
 }) {
   const portfolio = usePortfolio();
+  const [editing, setEditing] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
   const [address, setAddress] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -954,7 +957,13 @@ function WalletSwitcher({
           <span className="flex min-w-0 items-center gap-1.5">
             <BrandMark brand={current.brand ?? "Wallet"} size={14} box={16} />
             <span className={cn("truncate", !current.name && "type-address")}>
-              {walletTitle(current)}
+              {current.addresses.length === 1 ? (
+                <AddressHint address={current.addresses[0]}>
+                  {walletTitle(current)}
+                </AddressHint>
+              ) : (
+                walletTitle(current)
+              )}
             </span>
           </span>
         ) : (
@@ -1011,64 +1020,130 @@ function WalletSwitcher({
           </button>
           {wallets.map((wallet) => (
             <div key={wallet.id} className="flex min-w-0 items-center">
-              <button
-                type="button"
-                aria-pressed={value === wallet.id}
-                className={cn(row, "min-w-0 flex-1")}
-                onClick={() => select(wallet.id)}
-              >
-                <BrandMark
-                  brand={wallet.brand ?? "Wallet"}
-                  size={15}
-                  box={26}
-                />
-                {wallet.name ? (
-                  <span className="min-w-0 flex-1">
-                    <span className="type-meta block truncate font-medium">
-                      {wallet.name}
-                    </span>
-                    <span className="text-aomi-muted type-address block truncate">
-                      {wallet.agent ? (
-                        <span className="font-sans">Agent wallet · </span>
-                      ) : null}
-                      {wallet.addresses
-                        .map((address) => shortAddress(address))
-                        .join(" · ")}
-                    </span>
-                  </span>
-                ) : (
-                  <span className="min-w-0 flex-1">
-                    <span className="type-address block truncate">
-                      {walletTitle(wallet)}
-                    </span>
-                    <span className="text-aomi-muted type-label block font-normal">
-                      Watch only
-                    </span>
-                  </span>
-                )}
-                <span className="type-meta tabular-nums">
-                  {totals.has(wallet.id)
-                    ? formatUsd(totals.get(wallet.id)!, true)
-                    : "–"}
-                </span>
-                <CheckIcon
-                  size={14}
-                  className={cn("shrink-0", value !== wallet.id && "invisible")}
-                />
-              </button>
-              {wallet.id.startsWith("watch:") && (
-                <AomiButton
-                  variant="ghost"
-                  size="icon-sm"
-                  title="Stop watching"
-                  aria-label={`Stop watching ${walletTitle(wallet)}`}
-                  onClick={() => {
-                    if (value === wallet.id) onChange("all");
-                    portfolio.unwatch(wallet.addresses[0]);
+              {editing === wallet.id ? (
+                <form
+                  className="flex min-w-0 flex-1 items-center gap-2 p-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    portfolio.renameWatch?.(
+                      wallet.addresses[0],
+                      String(
+                        new FormData(e.currentTarget).get("label") ?? "",
+                      ).trim(),
+                    );
+                    setEditing(null);
                   }}
                 >
-                  <EyeSlashIcon aria-hidden className="size-4" />
-                </AomiButton>
+                  <input
+                    autoFocus
+                    name="label"
+                    aria-label="Wallet name"
+                    defaultValue={wallet.name ?? ""}
+                    maxLength={48}
+                    placeholder="Wallet name"
+                    className="border-aomi-border bg-aomi-surface rounded-control type-meta h-8 min-w-0 flex-1 border px-2"
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setEditing(null);
+                      }
+                    }}
+                  />
+                  <AomiButton type="submit" size="sm">
+                    Save
+                  </AomiButton>
+                  <AomiButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditing(null)}
+                  >
+                    Cancel
+                  </AomiButton>
+                </form>
+              ) : (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    aria-pressed={value === wallet.id}
+                    className={cn(row, "min-w-0 flex-1")}
+                    onClick={() => select(wallet.id)}
+                  >
+                    <BrandMark
+                      brand={wallet.brand ?? "Wallet"}
+                      size={15}
+                      box={26}
+                    />
+                    {wallet.name ? (
+                      <span className="min-w-0 flex-1">
+                        <span className="type-meta block truncate font-medium">
+                          {wallet.name}
+                        </span>
+                        <span className="text-aomi-muted type-address block truncate">
+                          {wallet.agent ? (
+                            <span className="font-sans">Agent wallet · </span>
+                          ) : null}
+                          {wallet.id.startsWith("watch:") && (
+                            <span className="font-sans">Watch only · </span>
+                          )}
+                          {wallet.addresses.map((address, i) => (
+                            <span key={address}>
+                              {i > 0 && " · "}
+                              <AddressHint address={address} />
+                            </span>
+                          ))}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="min-w-0 flex-1">
+                        <span className="type-address block truncate">
+                          <AddressHint address={wallet.addresses[0]} />
+                        </span>
+                        <span className="text-aomi-muted type-label block font-normal">
+                          Watch only
+                        </span>
+                      </span>
+                    )}
+                    <span className="type-meta tabular-nums">
+                      {totals.has(wallet.id)
+                        ? formatUsd(totals.get(wallet.id)!, true)
+                        : "–"}
+                    </span>
+                    <CheckIcon
+                      size={14}
+                      className={cn(
+                        "shrink-0",
+                        value !== wallet.id && "invisible",
+                      )}
+                    />
+                  </button>
+                  {portfolio.renameWatch && wallet.id.startsWith("watch:") && (
+                    <AomiButton
+                      variant="ghost"
+                      size="icon-sm"
+                      title="Rename wallet"
+                      aria-label={`Rename ${walletTitle(wallet)}`}
+                      onClick={() => setEditing(wallet.id)}
+                    >
+                      <PencilSimpleIcon aria-hidden className="size-4" />
+                    </AomiButton>
+                  )}
+                  {wallet.id.startsWith("watch:") && (
+                    <AomiButton
+                      variant="ghost"
+                      size="icon-sm"
+                      title="Stop watching"
+                      aria-label={`Stop watching ${walletTitle(wallet)}`}
+                      onClick={() => {
+                        if (value === wallet.id) onChange("all");
+                        portfolio.unwatch(wallet.addresses[0]);
+                      }}
+                    >
+                      <EyeSlashIcon aria-hidden className="size-4" />
+                    </AomiButton>
+                  )}
+                </>
               )}
             </div>
           ))}
