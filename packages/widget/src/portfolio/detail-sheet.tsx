@@ -193,9 +193,7 @@ export function DetailSheet({
           >
             <ChatCircleIcon className="size-4" /> Ask Aomi
           </AomiButton>
-          {actions ?? (
-            <span className="text-aomi-muted type-meta">Watch only</span>
-          )}
+          {actions}
         </div>
       )}
     </AomiSheet>

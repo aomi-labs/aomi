@@ -129,13 +129,9 @@ export type TokenRow = {
   address: string;
 };
 
-/** Solana addresses are case-sensitive. */
-export const isControlled = ({
-  wallet,
-  address,
-}: Pick<PositionRow, "wallet" | "address">) =>
-  wallet.controlled?.some((own) => addressKey(own) === addressKey(address)) ===
-  true;
+/** Keep separately tracked addresses out of account-wide action shortcuts. */
+export const isAccountHolding = ({ wallet }: Pick<PositionRow, "wallet">) =>
+  !!wallet.walletIds?.length;
 
 export function oldest(
   times: readonly (number | null | undefined)[],

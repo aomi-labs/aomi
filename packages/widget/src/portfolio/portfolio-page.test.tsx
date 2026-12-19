@@ -205,12 +205,12 @@ describe("one lending market in two wallets", () => {
     }
   });
 
-  it("targets only the wallet picked in Holdings and keeps a watched wallet read-only", async () => {
+  it("targets only the linked wallet picked in Holdings", async () => {
     const ask = vi.fn();
     api = {
       ask,
       wallets: FIXTURE_WALLETS.map((wallet, i) =>
-        i ? wallet : { ...wallet, controlled: [] },
+        i ? wallet : { ...wallet, walletIds: [] },
       ),
     };
     render(<PortfolioPage />);

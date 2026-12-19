@@ -180,7 +180,7 @@ describe("portfolio reads across wallet changes", () => {
       expect(row.wallet).toMatchObject({ addresses: [B], walletIds: ["w_2"] });
       await act(() => ctx.ask([row], "Withdraw from", row.wallet.id));
       expect(requests[0]!.tags).toMatchObject([
-        { kind: "position", ownership: "controlled" },
+        { kind: "position", id: row.position.key },
         {
           kind: "wallet",
           id: "w_2",
@@ -194,7 +194,7 @@ describe("portfolio reads across wallet changes", () => {
         {
           kind: "position",
           label: "Aave",
-          positionMembers: both.map((row) => ({ id: row.position.key })),
+          positionMembers: both.map((row) => row.position.key),
         },
       ]);
       const eth = ctx.tokens.find((group) => group.symbol === "ETH")!;

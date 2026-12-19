@@ -22,7 +22,7 @@ export type CapabilityMention = {
   /** Corresponding addresses for scoping a grouped holding to the tagged wallets. */
   walletAddresses?: string[];
   /** One market chip can refer to several exact portfolio keys. */
-  positionMembers?: Pick<CapabilityHint, "id" | "ownership">[];
+  positionMembers?: string[];
   chainTarget?:
     | { family: "evm"; chainId: number }
     | { family: "svm"; networkId: string };
@@ -32,7 +32,6 @@ export type CapabilityMention = {
   tagPositions?: CapabilityHint["tagPositions"];
   /** A position: the package that reads it. */
   package?: string;
-  ownership?: "controlled" | "watched";
 };
 
 /** A tag to insert. An agent's id is its `publisher/name`. `text` is

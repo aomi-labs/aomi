@@ -31,13 +31,10 @@ export type CapabilityHint = {
   holdings?: {
     deployment: string;
     wallet: string;
-    ownership: "controlled" | "watched";
   }[];
   /** A position: the package that reads it (`aomi/aave`), which the turn
    * switches on. */
   package?: string;
-  /** Display context only. Action permissions are checked by the server. */
-  ownership?: "controlled" | "watched";
 };
 
 type CapabilityHintEnvelope = {
@@ -72,7 +69,7 @@ function tokenHoldings(raw: unknown, deployments: readonly string[]) {
   >();
   for (const row of raw) {
     if (!row || typeof row !== "object") continue;
-    const { deployment, wallet, ownership } = row as Record<string, unknown>;
+    const { deployment, wallet } = row as Record<string, unknown>;
     if (
       typeof deployment !== "string" ||
       !deployments.includes(deployment) ||
@@ -88,12 +85,7 @@ function tokenHoldings(raw: unknown, deployments: readonly string[]) {
     )
       continue;
     const key = deployment + "/" + (evm ? wallet.toLowerCase() : wallet);
-    if (holdings.get(key)?.ownership === "watched") continue;
-    holdings.set(key, {
-      deployment,
-      wallet,
-      ownership: ownership === "controlled" ? "controlled" : "watched",
-    });
+    if (!holdings.has(key)) holdings.set(key, { deployment, wallet });
   }
   return [...holdings.values()].slice(0, deployments.length * 10);
 }
@@ -126,10 +118,6 @@ function parseHint(raw: unknown): CapabilityHint | null {
       ...tagPositions(candidate.tagPositions),
       ...(label ? { label } : {}),
       ...(pkg ? { package: pkg } : {}),
-      ...(candidate.ownership === "controlled" ||
-      candidate.ownership === "watched"
-        ? { ownership: candidate.ownership }
-        : {}),
     };
   }
   if (
@@ -280,15 +268,13 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
     lines.push(`${TOKENS_PREFIX}${tokens.map(tokenHintText).join("; ")}.`);
     const holdings = tokens.flatMap((token) => token.holdings ?? []);
     if (holdings.length) {
-      lines.push(
-        "Watched holdings are read-only. Verify control and current spendable balances before acting.",
+      const entries = holdings.map(
+        ({ deployment, wallet }) => `${deployment} = ${wallet}`,
       );
-      for (const [ownership, prefix] of holdingLines) {
-        const entries = holdings
-          .filter((holding) => holding.ownership === ownership)
-          .map(({ deployment, wallet }) => `${deployment} = ${wallet}`);
-        if (entries.length) lines.push(`${prefix}${entries.join("; ")}.`);
-      }
+      lines.push(
+        `${HOLDINGS_PREFIX}${entries.join("; ")}.`,
+        "Verify current spendable balances for the source wallet before acting.",
+      );
     }
   }
   const positions = envelope.capabilities.filter(
@@ -297,7 +283,7 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
   if (positions.length > 0) {
     lines.push(
       `${POSITIONS_PREFIX}${positions.map((hint) => `${hint.label || "?"} = ${hint.id}`).join("; ")}.`,
-      'To refresh a selected position, call portfolio_read with view="positions", its exact key and fresh=true. Watched or unknown wallets are read-only. Verify control and spendable balances before acting on a controlled wallet.',
+      'To refresh a selected position, call portfolio_read with view="positions", its exact key and fresh=true. Verify current spendable balances before acting.',
     );
     positions.forEach((hint, index) => {
       if (hint.package)
@@ -305,14 +291,7 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
           `Related package for position ${index + 1}: ${hint.package}.`,
         );
     });
-    for (const [ownership, prefix] of ownershipLines) {
-      const keys = positions
-        .filter((hint) => hint.ownership === ownership)
-        .map((hint) => hint.id);
-      if (keys.length) lines.push(`${prefix}${keys.join(", ")}.`);
-    }
   }
-  // Keep the unique asset records above, including their ownership information.
   // Only ambiguous repeated labels need a separate occurrence order.
   [...tokens, ...positions].forEach((hint, index) => {
     if (hint.tagPositions?.length)
@@ -326,14 +305,7 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
 
 const TOKENS_PREFIX = "Tokens picked: ";
 const POSITIONS_PREFIX = "Positions picked: ";
-const holdingLines = [
-  ["watched", "Watched token holdings: "],
-  ["controlled", "Controlled token holdings: "],
-] as const;
-const ownershipLines = [
-  ["watched", "Watched positions: "],
-  ["controlled", "Controlled positions: "],
-] as const;
+const HOLDINGS_PREFIX = "Token holdings: ";
 
 /** The positions a hint block's "Positions picked" line names. */
 function positionHints(lines: readonly string[]): CapabilityHint[] {
@@ -349,21 +321,12 @@ function positionHints(lines: readonly string[]): CapabilityHint[] {
       if (split < 0) return [];
       const label = entry.slice(0, split);
       const id = entry.slice(split + 3);
-      const ownership = ownershipLines.find(([, prefix]) =>
-        lines.some(
-          (line) =>
-            line.startsWith(prefix) &&
-            line.endsWith(".") &&
-            line.slice(prefix.length, -1).split(", ").includes(id),
-        ),
-      )?.[0];
       const prefix = `Related package for position ${index + 1}: `;
       const pkg = lines.find((line) => line.startsWith(prefix));
       const hint = parseHint({
         kind: "position",
         package: pkg?.slice(prefix.length, -1),
         id,
-        ownership,
         label: label === "?" ? undefined : label,
       });
       return hint ? [hint] : [];
@@ -380,17 +343,16 @@ function tokenHintText(hint: CapabilityHint): string {
 function tokenHints(lines: readonly string[]): CapabilityHint[] {
   const line = lines.find((candidate) => candidate.startsWith(TOKENS_PREFIX));
   if (!line?.endsWith(".")) return [];
-  const holdings = holdingLines.flatMap(([ownership, prefix]) => {
-    const entries = lines.find((entry) => entry.startsWith(prefix));
-    if (!entries?.endsWith(".")) return [];
-    return entries
-      .slice(prefix.length, -1)
-      .split("; ")
-      .map((entry) => {
-        const [deployment, wallet] = entry.split(" = ");
-        return { deployment, wallet, ownership };
-      });
-  });
+  const entries = lines.find((entry) => entry.startsWith(HOLDINGS_PREFIX));
+  const holdings = entries?.endsWith(".")
+    ? entries
+        .slice(HOLDINGS_PREFIX.length, -1)
+        .split("; ")
+        .map((entry) => {
+          const [deployment, wallet] = entry.split(" = ");
+          return { deployment, wallet };
+        })
+    : [];
   return line
     .slice(TOKENS_PREFIX.length, -1)
     .split("; ")
@@ -601,8 +563,6 @@ export type CapabilitySelection = {
   tagPositions?: CapabilityHint["tagPositions"];
   /** A position: the package that reads it. */
   package?: string;
-  /** Display context only. Action permissions are checked by the server. */
-  ownership?: "controlled" | "watched";
 };
 
 /** What a send's mentions become: the envelope `appendCapabilityHints` reads. */
@@ -634,7 +594,6 @@ export function capabilityHintPayload(
         holdings,
         tagPositions,
         package: pkg,
-        ownership,
       }) =>
         (kind === "wallet" && walletIds?.length ? walletIds : [id]).map(
           (hintId) => ({
@@ -654,7 +613,6 @@ export function capabilityHintPayload(
               : {}),
             ...(kind === "token" && holdings?.length ? { holdings } : {}),
             ...(kind === "position" && pkg ? { package: pkg } : {}),
-            ...(kind === "position" && ownership ? { ownership } : {}),
           }),
         ),
     ),

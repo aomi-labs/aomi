@@ -18,7 +18,7 @@ import { CopyButton } from "@/account/account-management/controls";
 import {
   deploymentKey,
   ago,
-  isControlled,
+  isAccountHolding,
   oldest,
   changeTone,
   formatAmount,
@@ -420,7 +420,7 @@ export function TokenSheet({
   const { symbol, price } = group;
   const observed =
     oldest(group.rows.map(({ token }) => token.updated_at)) ?? balancesAt;
-  const linked = group.rows.filter(isControlled);
+  const linked = group.rows.filter(isAccountHolding);
   const target =
     linked.length === group.rows.length ? group : tokenGroups(linked)[0];
   const priced = group.rows.find(({ token }) => token.price)?.token;

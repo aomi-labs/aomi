@@ -158,7 +158,6 @@ export class Assets {
             label: plain(p.name || pkg.name || p.kind),
             id: p.key,
             package: pkg.package,
-            ownership: "controlled",
             description: [
               "Position",
               pkg.name,
@@ -182,7 +181,6 @@ export class Assets {
           {
             deployment: id,
             wallet: w.wallet,
-            ownership: "controlled" as const,
           },
         ];
         tokens.set(t.group, {

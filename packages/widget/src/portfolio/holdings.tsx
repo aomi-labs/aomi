@@ -8,7 +8,6 @@ import { traceIcon } from "@/thread/trace-icons";
 import { BackToHoldings, Fact } from "./detail-sheet";
 import {
   formatAmount,
-  isControlled,
   positionState,
   type PositionGroup,
   type PositionRow,
@@ -185,14 +184,7 @@ export function WalletDistribution({
             </span>
           ),
           usd: "position" in held ? held.position.usd : held.usd,
-          subtitle: isControlled(held) ? (
-            description
-          ) : (
-            <>
-              {description}
-              {description && " · "}Watch only
-            </>
-          ),
+          subtitle: description,
           select: () => onSelect(key, wallet.id),
         };
       })}
