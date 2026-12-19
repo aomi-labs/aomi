@@ -58,7 +58,11 @@ export function PortfolioTabs<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn("flex items-center gap-5", counts && "max-sm:gap-3")}
+      className={cn(
+        "flex items-center gap-5",
+        counts && "max-sm:gap-3",
+        items.length > 3 && "gap-3 overflow-x-auto [&>button]:shrink-0",
+      )}
     >
       {items.map((item) => (
         <NavigationTab
@@ -222,7 +226,7 @@ export function DetailSheet({
       {onAsk && (
         <div
           data-testid="portfolio-sheet-actions"
-          className="border-aomi-border flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-sm:px-4 max-[350px]:gap-1 max-[350px]:px-3 [&>button]:h-[35px] max-sm:[&>button]:px-2.5 max-sm:[&>button]:type-meta max-[350px]:[&>button]:px-2"
+          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-sm:px-4 max-[350px]:gap-1 max-[350px]:px-3 [&>button]:h-[35px] max-sm:[&>button]:px-2.5 max-[350px]:[&>button]:px-2"
         >
           <AomiButton
             variant="primary"

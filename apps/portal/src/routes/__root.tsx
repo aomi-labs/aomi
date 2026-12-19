@@ -9,6 +9,7 @@ import { SettingsInitializer } from "@/components/providers/settings-initializer
 import { WalletProviders } from "@/components/providers/wallet-providers";
 import { GlobalError } from "@/features/errors/global-error";
 import { reportRenderError } from "@/lib/report-render-error";
+import { usePathname } from "@/lib/navigation";
 import "@/styles/globals.css";
 import "@aomi-labs/app-kit/fonts.css";
 import geistLatin from "@aomi-labs/app-kit/fonts/geist-latin.woff2?url";
@@ -80,7 +81,17 @@ export const Route = createRootRoute({
   ),
 });
 
+const PORTFOLIO_PREVIEW_PATH = "/dev/portfolio-preview";
+
 function RootLayout() {
+  const pathname = usePathname();
+  if (!import.meta.env.PROD && pathname === PORTFOLIO_PREVIEW_PATH) {
+    return (
+      <div className="portal-viewport dark relative h-dvh w-full overflow-hidden">
+        <Outlet />
+      </div>
+    );
+  }
   return (
     <>
       <ProductAnalytics />
@@ -97,8 +108,11 @@ function RootLayout() {
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isPortfolioPreview =
+    !import.meta.env.PROD && pathname === PORTFOLIO_PREVIEW_PATH;
   return (
-    <html lang="en">
+    <html lang="en" className={isPortfolioPreview ? "dark" : undefined}>
       <head>
         <HeadContent />
         {/* First paint follows the system; SettingsInitializer then tracks the

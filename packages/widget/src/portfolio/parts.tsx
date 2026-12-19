@@ -1,5 +1,8 @@
 "use client";
 
+import { useContext } from "react";
+import { PortfolioAddressHints } from "./address-hints";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/ui/tooltip";
 import { formatChange } from "@/lib/format-change";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -128,6 +131,27 @@ export function PositionMarkIcon({
   return <Mark aria-hidden className={className} />;
 }
 
+export function AddressHint({
+  address,
+  children,
+}: {
+  address: string;
+  children?: React.ReactNode;
+}) {
+  if (!useContext(PortfolioAddressHints))
+    return <>{children ?? shortAddress(address)}</>;
+  return (
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>
+        <span className="truncate">{children ?? shortAddress(address)}</span>
+      </TooltipTrigger>
+      <TooltipContent className="type-address max-w-[calc(100vw-2rem)] select-text break-all">
+        {address}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function ChainLabel({ chain }: { chain: string }) {
   const Mark = traceIcon(`chain:${chain}`);
   return (
@@ -160,15 +184,23 @@ export function WalletLabel({
       <BrandMark brand={wallet.brand ?? "Wallet"} size={mark} box={mark + 2} />
       {wallet.name ? (
         <>
-          <span className={cn("truncate", className)}>{wallet.name}</span>
+          <span className={cn("truncate", className)}>
+            {wallet.addresses.length === 1 && !address ? (
+              <AddressHint address={shown}>{wallet.name}</AddressHint>
+            ) : (
+              wallet.name
+            )}
+          </span>
           {address ? (
             <span className="text-aomi-muted type-address shrink-0">
-              {shortAddress(address)}
+              <AddressHint address={address} />
             </span>
           ) : null}
         </>
       ) : (
-        <span className="type-address truncate">{shortAddress(shown)}</span>
+        <span className="type-address truncate">
+          <AddressHint address={shown} />
+        </span>
       )}
     </span>
   );

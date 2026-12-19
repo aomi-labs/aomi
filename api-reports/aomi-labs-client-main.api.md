@@ -1136,6 +1136,10 @@ export class AomiClient {
     }): Promise<PortfolioResponse>;
     getPortfolioPosition(key: string, options?: {
         signal?: AbortSignal;
+        analytics?: {
+            snapshot?: string;
+            controls?: Record<string, number>;
+        };
     }): Promise<PortfolioPositionResponse>;
     getPortfolioTokens(query: PortfolioInventoryQuery, options?: {
         signal?: AbortSignal;
@@ -3937,6 +3941,14 @@ export type PortfolioPosition = {
 // @public (undocumented)
 export type PortfolioPositionResponse = {
     position: PortfolioPosition;
+    analytics?: {
+        status: "fresh" | "stale" | "unavailable";
+        snapshot?: string;
+        view?: PositionLayout;
+        formats?: Record<string, string>;
+        metrics?: Record<string, string | number>;
+        digest?: string;
+    } | null;
 };
 
 // @public
@@ -4008,6 +4020,56 @@ export type PortfolioWallet = {
     unpriced: number;
     unpriced_debt?: number;
     updated_at: number;
+};
+
+// @public (undocumented)
+export type PositionBlock = PositionSlider | {
+    type: "metric";
+    label: string;
+    value: string;
+    hint?: string;
+} | {
+    type: "rows";
+    rows: [string, string][];
+} | {
+    type: "note";
+    text: string;
+} | {
+    type: "gauge";
+    label: string;
+    value: string | number;
+    limit: string | number;
+} | {
+    type: "bars";
+    points: number[];
+    label: string;
+} | {
+    type: "range";
+    points: number[];
+    lower: number;
+    upper: number;
+    value: string;
+};
+
+// @public (undocumented)
+export type PositionLayout = {
+    version: 1;
+    tabs: {
+        label: string;
+        blocks: PositionBlock[];
+    }[];
+};
+
+// @public (undocumented)
+export type PositionSlider = {
+    type: "slider";
+    key: string;
+    label: string;
+    min: number;
+    max: number;
+    initial: number;
+    step: number;
+    unit: string;
 };
 
 // @public (undocumented)

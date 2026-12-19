@@ -12,6 +12,7 @@ import { AccountMergeOffer } from '@aomi-labs/client';
 import { AccountTransport } from '@aomi-labs/client';
 import { AomiAccountProfile } from '@aomi-labs/client';
 import type { AomiAskMode } from '@aomi-labs/client';
+import { AomiClient } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
 import { AomiPolicyChange } from '@aomi-labs/client';
@@ -33,6 +34,16 @@ import { GetAccountBearer } from '@aomi-labs/client';
 import { JSX } from 'react/jsx-runtime';
 import { PaymentTerms } from '@aomi-labs/client';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
+import type { PortfolioInventory } from '@aomi-labs/client';
+import type { PortfolioInventoryQuery } from '@aomi-labs/client';
+import { PortfolioPosition } from '@aomi-labs/client';
+import { PortfolioPrice } from '@aomi-labs/client';
+import type { PortfolioResponse } from '@aomi-labs/client';
+import { PortfolioToken } from '@aomi-labs/client';
+import { PortfolioTokenChoice } from '@aomi-labs/client';
+import { PortfolioWalletInfo } from '@aomi-labs/client/trace';
+import type { PriceHistoryResponse } from '@aomi-labs/client';
+import type { PriceHistorySpan } from '@aomi-labs/client';
 import { ProviderCredential } from '@aomi-labs/client';
 import * as React_2 from 'react';
 import { ReactNode } from 'react';
@@ -643,6 +654,37 @@ export function PopoverContent(input: React_2.ComponentProps<typeof PopoverPrimi
 // @public (undocumented)
 export function PopoverTrigger(input: React_2.ComponentProps<typeof PopoverPrimitive.Trigger>): JSX.Element;
 
+// @public (undocumented)
+export type PortfolioContextValue = {
+    open: boolean;
+    positionTools?: (key: string) => ReactNode;
+    readPosition?: AomiClient["getPortfolioPosition"];
+    openPage: () => void;
+    closePage: () => void;
+    wallets: PortfolioWalletInfo[];
+    data: PortfolioResponse | null;
+    status: PortfolioStatus;
+    refreshing: boolean;
+    updating: boolean;
+    refreshFailed: boolean;
+    load: () => void;
+    refresh: () => boolean;
+    canRefresh: boolean;
+    positions: PositionRow[];
+    tokens: TokenGroup[];
+    packageNames: ReadonlyMap<string, string>;
+    watch: (address: string) => string | null;
+    unwatch: (address: string) => void;
+    renameWatch?: (address: string, name: string) => void;
+    inventory: (query: PortfolioInventoryQuery, signal: AbortSignal) => Promise<PortfolioInventory>;
+    chooseToken: ((token: PortfolioToken, choice: PortfolioTokenChoice) => Promise<void>) | null;
+    ask: (selection: PositionRow[] | TokenGroup, text?: string, walletId?: string) => Promise<void>;
+    history: (asset: string, span: PriceHistorySpan) => Promise<PriceHistoryResponse>;
+};
+
+// @public (undocumented)
+export function PortfolioPage(): JSX.Element;
+
 // @public
 export function preloadCommitSignPanel(): void;
 
@@ -808,6 +850,12 @@ export function StatementSection(input: {
 
 // @public
 export function StatementView(): JSX.Element;
+
+// @public
+export function StaticPortfolioProvider(input: {
+    value: PortfolioContextValue;
+    children: ReactNode;
+}): JSX.Element;
 
 // @public
 export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {

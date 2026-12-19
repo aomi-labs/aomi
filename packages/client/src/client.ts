@@ -663,12 +663,29 @@ export class AomiClient {
   /** `GET /v1/portfolio/position`: one stored position by key, valued now. */
   async getPortfolioPosition(
     key: string,
-    options: { signal?: AbortSignal } = {},
+    options: {
+      signal?: AbortSignal;
+      analytics?: { snapshot?: string; controls?: Record<string, number> };
+    } = {},
   ): Promise<PortfolioPositionResponse> {
     return this.request<PortfolioPositionResponse>(
       "GET",
       "/v1/portfolio/position",
-      { query: { key }, signal: options.signal },
+      {
+        query: options.analytics
+          ? {
+              key,
+              analytics: "1",
+              ...(options.analytics.snapshot
+                ? { snapshot: options.analytics.snapshot }
+                : {}),
+              ...(options.analytics.controls
+                ? { controls: JSON.stringify(options.analytics.controls) }
+                : {}),
+            }
+          : { key },
+        signal: options.signal,
+      },
     );
   }
 

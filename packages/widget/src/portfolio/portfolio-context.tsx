@@ -1,5 +1,6 @@
 "use client";
 
+import { PortfolioAddressHints } from "./address-hints";
 import {
   createContext,
   useCallback,
@@ -57,6 +58,9 @@ import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 export type PortfolioContextValue = {
   /** Whether the frame's main area shows the Portfolio page. */
   open: boolean;
+  /** Optional read-only panels supplied by the host for a specific position. */
+  positionTools?: (key: string) => ReactNode;
+  readPosition?: import("@aomi-labs/client").AomiClient["getPortfolioPosition"];
   openPage: () => void;
   closePage: () => void;
   /** The account's wallets, then watched
@@ -81,6 +85,7 @@ export type PortfolioContextValue = {
   packageNames: ReadonlyMap<string, string>;
   watch: (address: string) => string | null;
   unwatch: (address: string) => void;
+  renameWatch?: (address: string, name: string) => void;
   inventory: (
     query: PortfolioInventoryQuery,
     signal: AbortSignal,
@@ -118,6 +123,23 @@ export function usePortfolio(): PortfolioContextValue {
   const value = useContext(PortfolioContext);
   if (!value) throw new Error("usePortfolio needs a PortfolioProvider");
   return value;
+}
+
+/** Provides a caller-owned portfolio value (for isolated previews and tests). */
+export function StaticPortfolioProvider({
+  value,
+  children,
+}: {
+  value: PortfolioContextValue;
+  children: ReactNode;
+}) {
+  return (
+    <PortfolioContext.Provider value={value}>
+      <PortfolioAddressHints.Provider value={true}>
+        {children}
+      </PortfolioAddressHints.Provider>
+    </PortfolioContext.Provider>
+  );
 }
 
 /** The account's wallets as the page names them, one per wallet group. */
@@ -384,8 +406,13 @@ function WalletPortfolio({
     [forget, saveWatches, watched],
   );
 
+  const readPosition = useMemo(
+    () => aomi.raw.getPortfolioPosition?.bind(aomi.raw),
+    [aomi.raw],
+  );
   const value = useMemo<PortfolioContextValue>(
     () => ({
+      readPosition,
       open,
       openPage,
       closePage,
@@ -415,6 +442,7 @@ function WalletPortfolio({
       closePage,
       data,
       load,
+      readPosition,
       open,
       openPage,
       packageNames,

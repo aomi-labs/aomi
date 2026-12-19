@@ -95,7 +95,12 @@ export {
   type PolicyFocus,
   type SettingsTab,
 } from "./account/settings-modal";
-export { usePortfolioNavigation } from "./portfolio/portfolio-context";
+export {
+  StaticPortfolioProvider,
+  usePortfolioNavigation,
+  type PortfolioContextValue,
+} from "./portfolio/portfolio-context";
+export { PortfolioPage } from "./portfolio/portfolio-page";
 export { HeaderControls } from "./frame/header-controls";
 export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";

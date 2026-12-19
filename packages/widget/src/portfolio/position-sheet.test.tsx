@@ -249,3 +249,82 @@ describe("a request for a new chat", () => {
     expect(later).not.toHaveBeenCalled();
   });
 });
+
+import {
+  StaticPortfolioProvider,
+  type PortfolioContextValue,
+} from "./portfolio-context";
+
+it("pins a scenario to the snapshot shared with Ask Aomi and rejects stale answers", async () => {
+  const snapshot = "a".repeat(64);
+  const onAsk = vi.fn();
+  const readPosition = vi.fn(
+    async (
+      _key: string,
+      opts?: {
+        analytics?: { snapshot?: string; controls?: Record<string, number> };
+      },
+    ) => {
+      const shift = opts?.analytics?.controls?.shift ?? 0;
+      return {
+        position: aave.position,
+        analytics: {
+          snapshot: shift === 2 ? "b".repeat(64) : snapshot,
+          status: "fresh",
+          metrics: { amount: 100 + shift },
+          view: {
+            version: 1,
+            tabs: [
+              {
+                label: "Scenario",
+                blocks: [
+                  {
+                    type: "slider",
+                    key: "shift",
+                    label: "Shift",
+                    step: 1,
+                    min: 0,
+                    max: 2,
+                    initial: 0,
+                    unit: "ticks",
+                  },
+                  { type: "metric", label: "Projected", value: "$amount" },
+                ],
+              },
+            ],
+          },
+        },
+      };
+    },
+  );
+  render(
+    <StaticPortfolioProvider
+      value={{ readPosition } as unknown as PortfolioContextValue}
+    >
+      <MarketSheet
+        group={positionGroups([aave])[0]!}
+        names={names}
+        onAsk={onAsk}
+        onClose={vi.fn()}
+      />
+    </StaticPortfolioProvider>,
+  );
+  fireEvent.click(await screen.findByText("Scenario"));
+  fireEvent.change(screen.getByLabelText("Shift"), { target: { value: "1" } });
+  expect(await screen.findByText("101")).toBeVisible();
+  expect(readPosition).toHaveBeenLastCalledWith(
+    aave.position.key,
+    expect.objectContaining({
+      analytics: { snapshot, controls: { shift: 1 } },
+    }),
+  );
+  fireEvent.click(screen.getByText("Ask Aomi"));
+  expect(onAsk.mock.calls[0][1]).toContain(snapshot);
+  expect(onAsk.mock.calls[0][1]).toContain('"shift":1');
+  fireEvent.change(screen.getByLabelText("Shift"), { target: { value: "2" } });
+  expect(await screen.findByText(/last observation/)).toBeVisible();
+  expect(screen.queryByText("102")).toBeNull();
+  expect(screen.getByLabelText("Shift")).toBeVisible();
+  fireEvent.click(screen.getByText("Reset scenario"));
+  expect(await screen.findByText("100")).toBeVisible();
+});
