@@ -204,6 +204,12 @@ export async function renameAccountWallet({
   const id = walletId(params.id);
   if (!id) return error(404, "wallet_not_found");
   if (
+    "label" in input &&
+    input.label !== null &&
+    typeof input.label !== "string"
+  )
+    return error(400, "label_required");
+  if (
     typeof input.label === "string" &&
     [...input.label.trim()].length > WALLET_LABEL_MAX
   )
