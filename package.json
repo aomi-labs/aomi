@@ -14,6 +14,7 @@
     "dev:auth-stack:status": "./scripts/dev-auth-stack.sh status",
     "dev:auth-stack:stop": "./scripts/dev-auth-stack.sh stop",
     "smoke:auth-stack": "node ./scripts/smoke-auth-stack.mjs",
+    "smoke:mcp": "node ./scripts/smoke-mcp.mjs",
     "example:agent:guest": "pnpm --filter @aomi-labs/example-headless-client agent:guest",
     "example:pipeline:guest": "pnpm --filter @aomi-labs/example-headless-client pipeline:guest",
     "example:oauth": "pnpm --filter @aomi-labs/example-headless-client oauth",
