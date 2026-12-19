@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "tabs": [
+    {
+      "label": "Health",
+      "blocks": [
+        {
+          "type": "gauge",
+          "label": "Loan-to-value vs. assumed 90% threshold",
+          "value": 32.31,
+          "limit": 90
+        },
+        {
+          "type": "metric",
+          "label": "Status",
+          "value": "$status",
+          "hint": "Evaluated against assumed 90% threshold"
+        },
+        {
+          "type": "metric",
+          "label": "Current LTV",
+          "value": "$ltv",
+          "hint": "72.05 USDC debt / $222.97 JLP collateral"
+        },
+        {
+          "type": "metric",
+          "label": "Liquidation buffer",
+          "value": "$buffer",
+          "hint": "Headroom below assumed 90% threshold"
+        },
+        {
+          "type": "metric",
+          "label": "JLP oracle price",
+          "value": "$oracle",
+          "hint": "Synthetic DeFiLlama quote (2026-12-08T12:46Z)"
+        },
+        {
+          "type": "metric",
+          "label": "Est. liquidation price",
+          "value": "$liquidation",
+          "hint": "At assumed 90% LTV (~64.1% drop from spot)"
+        },
+        {
+          "type": "rows",
+          "rows": [
+            ["Supplied collateral", "67.088859 JLP ($222.97)"],
+            ["Borrowed debt", "72.05 USDC ($72.05)"],
+            ["Net equity", "$150.92"],
+            ["Assumed threshold", "$threshold"],
+            ["Max borrow at 90%", "$200.67 ($128.62 headroom)"],
+            ["Min collateral at 90%", "$80.06"],
+            ["Position", "Vault #9870 · Solana · Synthetic"]
+          ]
+        },
+        {
+          "type": "note",
+          "text": "Synthetic fixture data matching portfolio-preview-fixture.ts (key preview:jupiter:8:9870, contract jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi, wallet Sol Dottie on solana:mainnet-beta, updated 2026-12-08T12:50:00Z). Quotes use synthetic DeFiLlama market basis observed 2026-12-08T12:46:00Z ($3.32351/JLP, $1.00/USDC). The 90% liquidation threshold is assumed because the fixture position reports health.factor: null; not live on-chain vault state."
+        }
+      ]
+    },
+    {
+      "label": "Scenarios",
+      "blocks": [
+        {
+          "type": "slider",
+          "key": "shock",
+          "label": "JLP price shock",
+          "min": -80,
+          "max": 20,
+          "step": 1,
+          "initial": 0,
+          "unit": "%"
+        },
+        {
+          "type": "slider",
+          "key": "repay",
+          "label": "Repay debt",
+          "min": 0,
+          "max": 72.05,
+          "step": 0.05,
+          "initial": 0,
+          "unit": "USDC"
+        },
+        {
+          "type": "slider",
+          "key": "withdraw",
+          "label": "Withdraw collateral",
+          "min": 0,
+          "max": 67.05,
+          "step": 0.05,
+          "initial": 0,
+          "unit": "JLP"
+        },
+        {
+          "type": "metric",
+          "label": "Projected LTV",
+          "value": "$projectedLtv",
+          "hint": "Debt / collateral after shock, repay, and withdraw"
+        },
+        {
+          "type": "metric",
+          "label": "Projected buffer",
+          "value": "$projectedBuffer",
+          "hint": "Headroom below assumed 90% threshold"
+        },
+        {
+          "type": "metric",
+          "label": "Projected equity",
+          "value": "$projectedEquity",
+          "hint": "Shocked JLP collateral minus remaining USDC debt"
+        },
+        {
+          "type": "rows",
+          "rows": [
+            ["Status", "$status"],
+            ["Assumed threshold", "$threshold"],
+            ["Spot oracle (JLP)", "$oracle"],
+            ["Liquidation price", "$liquidation"],
+            ["Baseline collateral", "67.088859 JLP ($222.97)"],
+            ["Baseline debt", "72.05 USDC ($72.05)"]
+          ]
+        },
+        {
+          "type": "note",
+          "text": "Scenario model adjusts remaining collateral by the JLP price shock: collateral = (67.088859 - withdraw) * oracle * (1 + shock/100), debt = max(0, 72.05 - repay). Projected LTV is debt / collateral against the assumed 90% threshold (liquidation occurs near a -64.1% JLP drop with no repay or withdraw). Synthetic estimate only; excludes interest accrual, liquidation penalties, slippage, and Solana transaction fees."
+        }
+      ]
+    }
+  ]
+}
