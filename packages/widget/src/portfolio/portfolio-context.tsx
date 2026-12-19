@@ -120,6 +120,21 @@ export function usePortfolio(): PortfolioContextValue {
   return value;
 }
 
+/** Provides a caller-owned portfolio value (for isolated previews and tests). */
+export function StaticPortfolioProvider({
+  value,
+  children,
+}: {
+  value: PortfolioContextValue;
+  children: ReactNode;
+}) {
+  return (
+    <PortfolioContext.Provider value={value}>
+      {children}
+    </PortfolioContext.Provider>
+  );
+}
+
 /** The account's wallets as the page names them, one per wallet group. */
 function accountGroups(wallets: readonly WalletRow[]): PortfolioWalletInfo[] {
   return walletGroups(wallets.filter((row) => row.linked).map(savedBrand)).map(
