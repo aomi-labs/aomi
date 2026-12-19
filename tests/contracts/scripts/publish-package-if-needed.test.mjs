@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { publishPackageIfNeeded } from "./publish-package-if-needed.mjs";
+import { publishPackageIfNeeded } from "../../../scripts/publish-package-if-needed.mjs";
 
 // Keep the default export: the module under test may be loaded through CJS interop.
 vi.mock("node:child_process", async (importOriginal) => {
