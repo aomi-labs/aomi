@@ -200,7 +200,8 @@ function classifyPath(selection, path) {
   if (
     path.startsWith("scripts/check-consumer-compatibility") ||
     path === "scripts/consumer-lockfile.mjs" ||
-    path.startsWith("tests/contracts/")
+    (path.startsWith("tests/contracts/") &&
+      !path.startsWith("tests/contracts/scripts/"))
   ) {
     select(selection, "consumer_compat");
     return selection;

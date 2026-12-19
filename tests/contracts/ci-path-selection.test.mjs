@@ -158,6 +158,13 @@ test("required widget guard workflow changes exercise their actual consumer gate
   }
 });
 
+test("script contract changes still run workspace Vitest", () => {
+  const selected = classifyPaths([
+    "tests/contracts/scripts/publish-policy.test.mjs",
+  ]);
+  assert.equal(selected.full, true);
+});
+
 test("release metadata and API reports select the widget guard", () => {
   for (const path of [
     ".changeset/release-note.md",

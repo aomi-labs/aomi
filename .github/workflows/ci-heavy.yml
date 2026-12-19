@@ -131,7 +131,7 @@ jobs:
       - uses: ./.github/actions/setup-workspace
 
       - name: Verify trusted-baseline isolation
-        run: node --test tests/contracts/*.test.mjs
+        run: pnpm run test:contracts:node
 
       - name: Check protected consumers against candidate packages
         run: pnpm run test:contracts

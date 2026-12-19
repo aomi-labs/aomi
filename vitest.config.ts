@@ -74,7 +74,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts", "./apps/build/vitest.setup.ts"],
     include: [
-      "scripts/**/*.{test,spec}.{ts,tsx,mjs,cjs,js}",
+      "tests/contracts/scripts/*.test.mjs",
       "packages/**/*.{test,spec}.{ts,tsx,mjs,cjs,js,jsx}",
       "apps/landing/src/**/*.{test,spec}.{ts,tsx}",
       "apps/build/src/**/*.{test,spec}.{ts,tsx}",
