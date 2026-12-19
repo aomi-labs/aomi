@@ -6,8 +6,10 @@ import { useThread } from "@assistant-ui/react";
 import { useFollow } from "./use-follow";
 
 /** Saved reader position owns initialization; native live/bottom following remains active. */
-export function useChatScroll(loading: boolean, paused = false) {
-  const view = useChatView();
+export function useChatScroll(loading: boolean, paused = false, paged = false) {
+  // A page offset belongs to one exchange, never to the full transcript.
+  const chatView = useChatView();
+  const view = paged ? undefined : chatView;
   const messageCount = useThread((thread) => thread.messages.length);
   const sentCount = useThread(
     (thread) =>
@@ -20,7 +22,7 @@ export function useChatScroll(loading: boolean, paused = false) {
     savedScroll.current && !savedScroll.current.atBottom,
   );
   useFollow(viewport, {
-    enabled: !restoring && !loading && !paused,
+    enabled: !paged && !restoring && !loading && !paused,
     startFollowing: !restoreReader,
     threadId: view?.threadId,
     sentCount,

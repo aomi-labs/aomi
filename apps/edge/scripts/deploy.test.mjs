@@ -30,6 +30,8 @@ describe("edge deploy script", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const id = "9b2f30980123456789abcdef01234567";
     const bound = deployConfig(source, id, "aomi-portal-staging");
+    expect(ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config.ai).toEqual({binding:"AI"});
+    expect(ts.parseConfigFileTextToJson("wrangler.jsonc", source).config.ai).toBeUndefined();
     expect(ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config.services).toEqual([
       { binding: "PORTAL_PAGES", service: "aomi-portal-staging" },
     ]);

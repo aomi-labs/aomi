@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
+import { usePortalOnboarding } from "./use-onboarding";
 import {
   DEFAULT_SIDEBAR_PRODUCTS,
   getBackendUrl,
@@ -424,6 +425,11 @@ export function PortalAomiFrame() {
     clearThreadUrl: false,
   }));
   const requestedAgent = useRequestedAgentConfig();
+  const guided = Boolean(requestedAgent.guided);
+  const onboarding = usePortalOnboarding(
+    guided && account !== undefined && account?.kind !== "user",
+    account?.kind === "user",
+  );
   const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
   const lockedTarget = useMemo(
     () => (lockedAgent ? { agent: lockedAgent } : undefined),
@@ -594,6 +600,7 @@ export function PortalAomiFrame() {
       )}
       <div data-testid="portal-frame-content" className="h-full w-full">
         <AomiFrame.Root
+          onboarding={onboarding}
           products={DEFAULT_SIDEBAR_PRODUCTS}
           portfolio="api"
           apiKeyPersistence="session"
@@ -641,10 +648,11 @@ export function PortalAomiFrame() {
             // Until the URL is read, or while its chat is confirmed, a reload
             // shows nothing instead of flashing the new-chat screen.
             opening={
-              urlNavigation.navigating &&
-              (!urlNavigation.target ||
-                urlNavigation.target.page === "portfolio" ||
-                !!urlNavigation.target.thread)
+              (guided && account === undefined) ||
+              (urlNavigation.navigating &&
+                (!urlNavigation.target ||
+                  urlNavigation.target.page === "portfolio" ||
+                  !!urlNavigation.target.thread))
             }
           />
           <SvmWalletBindingGate />

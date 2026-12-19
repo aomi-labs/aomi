@@ -104,6 +104,21 @@ export function remarkReply({ running = false } = {}) {
       if (i < node.value.length) parts.push(literal(node.value.slice(i)));
       return parts;
     }
+    const last = tree.children?.at(-1);
+    if (
+      last?.type === "paragraph" &&
+      last.position &&
+      source
+        .slice(last.position.start.offset, last.position.end.offset)
+        .trim() === "{{offer_sign_in}}"
+    ) {
+      tree.children!.pop();
+      if (!running)
+        tree.children!.push({
+          type: "offerSignIn",
+          data: { hName: "div", hProperties: { "data-offer-sign-in": "yes" } },
+        });
+    }
     const prompts = takeReplyPrompts(tree, source);
     visit(tree);
     if (prompts.length && !running)

@@ -31,6 +31,7 @@
   // Run admission (src/kernel/run-limit.ts, which owns the numbers). `env.dev`
   // binds none, so local runs are unlimited.
   "ratelimits": [
+    { "name": "OPENING_LIMIT", "namespace_id": "1103", "simple": { "limit": 2, "period": 60 } },
     { "name": "RUN_LIMIT_ANONYMOUS", "namespace_id": "1101", "simple": { "limit": 10, "period": 60 } },
     { "name": "RUN_LIMIT_SIGNED_IN", "namespace_id": "1102", "simple": { "limit": 20, "period": 60 } }
   ],

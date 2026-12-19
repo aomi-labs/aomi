@@ -24,9 +24,9 @@ try {
       JOURNEY_EMBED_URL: portal.origins.consumer,
       JOURNEY_NEXT_URL: portal.origins.next,
     },
-    // 18 journey tests and the performance gate on the Portal and mobile;
+    // 27 journeys (including nine onboarding scenarios) and the performance gate on Portal and mobile;
     // the 16 that are not Portal-only and the gate on each embed.
-    72,
+    90,
   );
   await hosts.run(
     "corepack",

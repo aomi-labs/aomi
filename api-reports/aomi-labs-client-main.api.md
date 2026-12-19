@@ -1142,7 +1142,7 @@ export class AomiClient {
     getPriceHistory(query: PriceHistoryQuery, options?: {
         signal?: AbortSignal;
     }): Promise<PriceHistoryResponse>;
-    getPublicCatalog<T = unknown>(kind: "models" | "packages", options?: {
+    getPublicCatalog<T = unknown>(kind: "models" | "packages" | "onboarding", options?: {
         signal?: AbortSignal;
     }): Promise<T>;
     guestIdentity(): string | null;

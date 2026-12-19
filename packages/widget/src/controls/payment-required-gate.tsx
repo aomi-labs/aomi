@@ -1,5 +1,6 @@
 "use client";
 
+import { Invite, useOnboarding } from "@/frame/onboarding";
 import { useState } from "react";
 import { useNotification } from "@aomi-labs/react";
 import { XIcon } from "@/icons/ui-icons";
@@ -42,8 +43,19 @@ export function CreditNotice({
   onPaid?: () => void;
   active?: boolean;
 }) {
+  const onboarding = useOnboarding();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paid, setPaid] = useState(false);
+  if (onboarding)
+    return (
+      <div
+        role="status"
+        className="type-control text-aomi-muted flex flex-wrap items-center gap-2"
+      >
+        Sign in to check your credits and continue.
+        {active && <Invite onInvite={onboarding.onInvite} />}
+      </div>
+    );
   return (
     <div
       className="type-control text-aomi-muted flex flex-wrap items-baseline gap-x-2 gap-y-1"
