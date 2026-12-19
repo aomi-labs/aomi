@@ -8,12 +8,17 @@ const issuer = "https://staging.aomi.chat/api/auth";
 // and relaxed requirements without pinning descriptions or display metadata.
 const baseline = {
   aomi_search: {
-    string: ["q", "id", "kind", "package", "agent"],
+    string: ["q", "id", "kind", "package", "agent", "namespace"],
     integer: ["limit", "offset"],
   },
-  aomi_run: {
+  run_code: {
+    required: ["revision", "code"],
+    integer: ["revision"],
     string: [
-      "program",
+      "code",
+      "mode",
+      "build",
+      "cap",
       "agent",
       "transactionSafetyMode",
       "agent_wallet_id",
@@ -22,7 +27,7 @@ const baseline = {
       "session",
       "client_request_id",
     ],
-    object: ["plan"],
+    object: ["evidence"],
     array: ["packages"],
   },
   aomi_read: {

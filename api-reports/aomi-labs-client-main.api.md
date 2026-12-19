@@ -228,6 +228,7 @@ export class AccountGraphTransport {
     // (undocumented)
     updateWallet(walletId: string, body: {
         label?: string | null;
+        walletApp?: string;
     }): Promise<AccountGraphResponse>;
     verifySiwe(body: {
         message: string;
@@ -317,7 +318,9 @@ export class AccountPolicyTransport {
     catalog(options?: {
         signal?: AbortSignal;
     }): Promise<AomiPolicyCatalog>;
-    change(agentWalletId: string, request: AomiPolicyChangeRequest): Promise<AomiPolicyChangeResult>;
+    change(agentWalletId: string, request: AomiPolicyChangeRequest, options?: {
+        signal?: AbortSignal;
+    }): Promise<AomiPolicyChangeResult>;
     confirmEnforcement(agentWalletId: string, provider: string, request: AomiPolicyConfirmRequest): Promise<AomiWalletPolicies>;
     declineChange(changeId: string): Promise<AomiWalletPolicies>;
     enforce(agentWalletId: string, entry: AomiPolicyEnforcement, signer: AomiPolicySigner, options: AomiPolicyEnforceOptions): Promise<{
@@ -4200,14 +4203,20 @@ export const robinhood: {
 };
 
 // @public (undocumented)
-export type RunInput = RunOptions & ({
-    program: string;
-    plan?: never;
+export type RunInput = RunOptions & {
+    code: string;
+} & ({
+    mode?: "execute";
+    evidence?: never;
+    build?: never;
 } | {
-    plan: {
-        readonly stmts: readonly object[];
-    };
-    program?: never;
+    mode: "analyze";
+    evidence?: Record<string, unknown>;
+    build?: never;
+} | {
+    mode: "build";
+    evidence?: Record<string, unknown>;
+    build?: BuildHandle;
 });
 
 // @public (undocumented)
@@ -4274,6 +4283,7 @@ export type ScheduledThreadView = {
     kind: "cron" | "condition";
     condition_summary?: string | null;
     condition_program?: string | null;
+    condition_packages?: string[];
     condition_recurring?: boolean | null;
     last_error?: string | null;
 };
@@ -5216,6 +5226,8 @@ export type Workflow = {
     kind: "instructions" | "script";
     body: string;
     inputs: WorkflowInput[];
+    packages?: string[];
+    digests?: Record<string, string>;
     updated_at: number;
 };
 
@@ -5228,7 +5240,7 @@ export type WorkflowBinding = {
 };
 
 // @public (undocumented)
-export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at"> & ({
+export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at" | "digests"> & ({
     id?: never;
     version?: never;
 } | Pick<Workflow, "id" | "version">);
@@ -5244,6 +5256,25 @@ export type WorkflowRun = ScheduledRun & {
     job_id: string;
     parent_thread_id?: string | null;
     staged_count?: number;
+    test?: boolean;
+    test_result?: {
+        version: number;
+        runtime: "typescript-v1" | "instructions";
+        tested_at: number;
+        outcome: "completed_without_staging" | "simulation_passed" | "simulation_blocked" | "failed";
+        simulated_count: number;
+        pinned?: ({
+            chain_id: number;
+            block: number;
+        } | {
+            cluster: string;
+            slot: number;
+        })[];
+        authority: "none";
+        permission: "read" | "prepare";
+        digests: Record<string, string>;
+        tools: string[];
+    } | null;
     workflow_id?: string | null;
     workflow_version?: number | null;
     name: string;
@@ -5270,6 +5301,7 @@ export type WorkflowSchedule = WorkflowBinding & ({
 } | {
     condition: {
         program: string;
+        packages?: string[];
         recurring?: boolean;
     };
     trigger_at?: never;

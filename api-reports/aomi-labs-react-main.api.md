@@ -315,6 +315,9 @@ export type TaskRunStep = {
     toolName: string;
     args: unknown;
     resultPreview: string;
+    codeStep?: number;
+    running?: boolean;
+    failed?: boolean;
     display?: Display;
     childSeq: number;
 } | {

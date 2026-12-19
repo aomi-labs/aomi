@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  type WorkflowRun,
   parseAomiReference,
   shortAddress,
   tokenChainLabel,
@@ -40,6 +41,7 @@ type Snapshot = {
   inputs?: Record<string, string>;
   permission?: string | null;
   workflow_version?: number | null;
+  test_result?: WorkflowRun["test_result"];
 };
 export function RunDetails({
   data,
@@ -86,6 +88,21 @@ export function RunDetails({
       {source && <Pair name="Source" value={source} />}
       {data.workflow_version != null && (
         <Pair name="Version" value={"v" + data.workflow_version} />
+      )}
+      {data.test_result?.pinned?.map((pin) =>
+        "chain_id" in pin ? (
+          <Pair
+            key={pin.chain_id}
+            name={tokenChainLabel("eip155:" + pin.chain_id)}
+            value={"Block " + pin.block.toLocaleString()}
+          />
+        ) : (
+          <Pair
+            key={pin.cluster}
+            name={tokenChainLabel("solana:" + pin.cluster)}
+            value={"Slot " + pin.slot.toLocaleString()}
+          />
+        ),
       )}
       {data.permission && (
         <Pair name="Permission" value={permissionLabel(data.permission)} />

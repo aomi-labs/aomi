@@ -17,13 +17,15 @@ export function stepView(
   wallets?: readonly PortfolioWalletInfo[],
 ): StepView {
   const outcome = stepOutcome(display, done ? result : undefined);
-  // Historical program events carried the agent glyph. Pending calls may
-  // have no host display yet.
-  const program = toolName === "run_program";
   if (!display)
     return {
-      icon: program ? "glyph:code" : "glyph:tool",
-      title: program ? (done ? "Ran program" : "Running program") : toolName,
+      icon: toolName === "run_code" ? "glyph:code" : "glyph:tool",
+      title:
+        toolName === "run_code"
+          ? done
+            ? "Ran code"
+            : "Running code"
+          : toolName,
       chips: [],
       quiet: false,
       done,
@@ -36,7 +38,7 @@ export function stepView(
   const details = traceDetails(display);
   return {
     ...(display !== original && { portfolio: true }),
-    icon: program ? "glyph:code" : display.icon,
+    icon: display.icon,
     title:
       done && outcome === "failed" && toolName === "portfolio_read"
         ? "Portfolio read failed"

@@ -224,6 +224,7 @@ export function transcriptAgent(
         toolName,
         args: {},
         resultPreview: step?.ok === false ? "Failed" : "Completed",
+        failed: step?.ok === false,
         childSeq: steps.length + 1,
       });
     }
@@ -467,8 +468,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     tool?.toolName === "run_workflow" ||
     run?.toolName === "run_workflow" ||
     run?.agent === "workflow";
-  // Only program and workflow runs render their notes as replies.
-  const program = workflow || fallback.agent !== "" || run?.agent === "program";
   const label =
     asText(asRecord(tool?.result)?.workflow_name) ||
     asText(run?.label) ||
@@ -486,10 +485,8 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         const view = stepView(
           step.toolName,
           step.display,
-          true,
-          attempt.agent === "program" && step.resultPreview === "Failed"
-            ? { is_error: true }
-            : step.resultPreview,
+          !step.running,
+          step.failed ? { is_error: true } : step.resultPreview,
           wallets,
         );
         return {
@@ -511,7 +508,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   }, [run, wallets, fallback]);
   const childTools = useMemo(
     () =>
-      program
+      workflow
         ? current.flatMap(({ step, key }) =>
             step.kind === "tool_call"
               ? [
@@ -525,7 +522,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
               : [],
           )
         : undefined,
-    [current, program],
+    [current, workflow],
   );
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
@@ -589,7 +586,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         }}
       />
       <Fold open={open}>
-        <div className="aui-working-agent-rail border-aomi-border mb-1.5 ml-[7px] mt-0.5 flex flex-col gap-0.5 border-l pl-[17px]">
+        <div className="aui-working-agent-rail border-aomi-border mt-0.5 mb-1.5 ml-[7px] flex flex-col gap-0.5 border-l pl-[17px]">
           {rows.map(({ step, key, view }, i) => {
             const newest =
               current.length > 0 && i === rows.length - 1 && !idleHint;

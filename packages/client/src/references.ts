@@ -125,7 +125,10 @@ export function replyFacts(parts: readonly unknown[]) {
       !part ||
       typeof part !== "object" ||
       !("type" in part) ||
-      part.type !== "tool-call"
+      part.type !== "tool-call" ||
+      // Code activity mirrors the parent tool's verified reply labels.
+      // It is a trace projection, so counting it twice makes a label ambiguous.
+      "codeCallId" in part
     )
       continue;
     const { display } = part as { display?: Display };

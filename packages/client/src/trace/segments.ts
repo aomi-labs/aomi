@@ -6,6 +6,9 @@ export type TraceSegment<T extends TraceItem = TraceItem> =
 export const isSignatureStep = (item: TraceItem | undefined) =>
   item?.kind === "tool" && item.tool.display?.icon === "glyph:sign";
 
+const codeGroup = (item: TraceItem | undefined) =>
+  item?.kind === "tool" ? item.tool.codeCallId : undefined;
+
 /** Only renderers with a neutral group heading can combine wallet requests. */
 export function traceSegments<T extends TraceItem>(
   items: readonly T[],
@@ -18,6 +21,7 @@ export function traceSegments<T extends TraceItem>(
       segments.push({ kind: "text", key: item.key, text: item.text });
     else if (
       last?.kind === "burst" &&
+      codeGroup(item) === codeGroup(last.items.at(-1)) &&
       (groupWalletRequests || !isSignatureStep(item)) &&
       isSignatureStep(item) === isSignatureStep(last.items.at(-1))
     )

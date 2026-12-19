@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import type { Event, SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { projectAssistantMessages } from "@aomi-labs/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ScheduledContext, ScheduledProvider } from "./frame";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
 import { PencilSimpleIcon } from "@/icons/ui-icons";
@@ -28,7 +28,7 @@ const runtime = vi.hoisted(() => ({
   account: {
     wallets: { agentWallets: vi.fn() },
     listScheduled: vi.fn(),
-    listWorkflows: vi.fn().mockResolvedValue({ workflows: [], runs: [] }),
+    listWorkflows: vi.fn(),
     saveWorkflow: vi.fn(),
     removeWorkflow: vi.fn(),
     scheduleWorkflow: vi.fn(),
@@ -98,6 +98,10 @@ const job = {
   root_thread_id: "chat",
   last_run: run,
 };
+beforeEach(() => {
+  runtime.account.listWorkflows.mockResolvedValue({ workflows: [], runs: [] });
+});
+
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -600,7 +604,8 @@ const conditionJob = {
   kind: "condition",
   workflow_id: workflow.id,
   workflow_version: 2,
-  condition_program: "return balance > 0",
+  condition_program: "return units.compare(inputs.amount, '0') > 0",
+  condition_packages: ["aomi/aave"],
   condition_recurring: true,
   condition_summary: "Balance is positive",
   created_at: 100,
@@ -608,6 +613,15 @@ const conditionJob = {
   permission: "automatic",
   last_run: null,
 };
+
+it("keeps the approved revision visible after editing a scheduled workflow", async () => {
+  openWorkflows(workflow, [{ ...conditionJob, workflow_version: 1 }]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText(conditionJob.intent));
+  expect(await screen.findByText(/This schedule uses v1/)).toBeTruthy();
+  fireEvent.click(screen.getByText("View latest workflow"));
+  expect(await screen.findByText(/Instructions · v2/)).toBeTruthy();
+});
 
 it("reuses just the program from the same version and requires fresh bindings at review", async () => {
   openWorkflows({ ...workflow, inputs: [{ name: "amount", type: "amount" }] }, [
@@ -634,7 +648,11 @@ it("reuses just the program from the same version and requires fresh bindings at
       version: 2,
       inputs: { amount: "42.50" },
       permission: "read",
-      condition: { program: conditionJob.condition_program, recurring: true },
+      condition: {
+        program: conditionJob.condition_program,
+        packages: conditionJob.condition_packages,
+        recurring: true,
+      },
     }),
   );
 });
@@ -686,6 +704,40 @@ it("opens a new chat with Workflow tagged for agent composition", async () => {
   }
 });
 
+it.each([
+  [{ chain_id: 8453, block: 123 }, "Base", "Block 123"],
+  [{ cluster: "mainnet-beta", slot: 456 }, "Solana", "Slot 456"],
+] as const)(
+  "shows where the sample was simulated for %j",
+  async (pin, chain, at) => {
+    runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
+    runtime.account.listWorkflows.mockResolvedValue({
+      workflows: [],
+      runs: [
+        {
+          ...run,
+          job_id: "sample-id",
+          source: "chat",
+          name: "Sample",
+          test: true,
+          test_result: { outcome: "simulation_passed", pinned: [pin] },
+          steps: [],
+        },
+      ],
+    });
+    render(
+      <ScheduledProvider viewer="alice">
+        <WorkflowLink kind="run" value="sample-id" />
+        <Nav />
+      </ScheduledProvider>,
+    );
+    fireEvent.click(await screen.findByText("Sample"));
+    fireEvent.click(await screen.findByText("Run details"));
+    expect(screen.getByText(chain)).toBeVisible();
+    expect(screen.getByText(at)).toBeVisible();
+  },
+);
+
 it("resolves a chat job id to the right receipt without switching threads", async () => {
   runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
   runtime.account.listWorkflows.mockResolvedValue({
@@ -696,6 +748,8 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
         job_id: "queue-id",
         source: "chat",
         name: "Job from chat",
+        test: true,
+        test_result: { outcome: "completed_without_staging" },
         summary: "Checked {{wallet:w_100}}",
         inputs: { wallet: "w_100" },
         permission: "read",
@@ -710,6 +764,9 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
     </ScheduledProvider>,
   );
   fireEvent.click(await screen.findByText("Job from chat"));
+  expect(
+    await screen.findByText("No transactions were prepared for these inputs."),
+  ).toBeVisible();
   fireEvent.click(await screen.findByText("Activity"));
   expect(await screen.findByText("Read health factor")).toBeVisible();
   fireEvent.click(screen.getByText("Run details"));
@@ -798,6 +855,7 @@ it.each(["Time", "Condition"])(
             ? {
                 condition: {
                   program: conditionJob.condition_program,
+                  packages: conditionJob.condition_packages,
                   recurring: false,
                 },
               }

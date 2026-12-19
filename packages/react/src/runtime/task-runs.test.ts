@@ -316,3 +316,34 @@ describe("selectTaskRuns", () => {
     expect(Object.keys(selectTaskRuns(visible, "turn"))).toEqual(["new-child"]);
   });
 });
+
+it("keeps ad hoc code out of the sidecar and updates each workflow step in place", () => {
+  const step = (idx: number, seq: number, ok?: boolean): Event => ({
+    ...meta(seq, "task_activity"),
+    type: "task_activity",
+    kind: "code",
+    parent_tool: "run_workflow",
+    agent_id: "workflow",
+    call_id: "run",
+    child_seq: seq,
+    tool_name: "evm_call",
+    step_index: idx,
+    ok,
+  });
+  const code = { ...step(0, 0), parent_tool: "run_code" } as Event;
+  expect(selectTaskRuns([code])).toEqual({});
+  const result = selectTaskRuns([
+    step(0, 1),
+    step(1, 2),
+    step(1, 3, true),
+    step(0, 4, false),
+    step(1, 2),
+  ]);
+  expect(result.workflow).toMatchObject({
+    toolName: "run_workflow",
+    steps: [
+      { childSeq: 1, running: false, failed: true },
+      { childSeq: 2, running: false, failed: false },
+    ],
+  });
+});

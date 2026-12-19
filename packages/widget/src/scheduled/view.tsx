@@ -80,7 +80,7 @@ export function ScheduledView({
   const task = tasks?.find((t) => t.id === id);
   return (
     <div className="text-aomi-fg @container min-h-0 flex-1 overflow-y-auto">
-      <div className="@lg:p-8 mx-auto flex max-w-[920px] flex-col gap-5 p-4">
+      <div className="mx-auto flex max-w-[920px] flex-col gap-5 p-4 @lg:p-8">
         {!signedIn ? (
           <>
             <h2 className="type-title-page">Workflows</h2>
@@ -101,21 +101,29 @@ export function ScheduledView({
             }}
             runThread={(id) => <RunThread id={id} />}
             scheduleDetail={
-              !error && id && task ? (
-                <Dialog
-                  depth={1}
-                  leading={<Mark name={task.intent} />}
-                  title={task.intent || "Schedule"}
-                  description={
-                    task.kind === "condition"
-                      ? "Condition schedule"
-                      : "Time schedule"
-                  }
-                  close={() => open()}
-                >
-                  <TaskDetail key={task.id} task={task} />
-                </Dialog>
-              ) : null
+              !error && id && task
+                ? (items) => (
+                    <Dialog
+                      depth={1}
+                      leading={<Mark name={task.intent} />}
+                      title={task.intent || "Schedule"}
+                      description={
+                        task.kind === "condition"
+                          ? "Condition schedule"
+                          : "Time schedule"
+                      }
+                      close={() => open()}
+                    >
+                      <TaskDetail
+                        key={task.id}
+                        task={task}
+                        currentVersion={
+                          items.find((w) => w.id === task.workflow_id)?.version
+                        }
+                      />
+                    </Dialog>
+                  )
+                : null
             }
             schedules={
               error ? (
@@ -187,7 +195,17 @@ function Retry({ retry }: { retry: () => void }) {
   );
 }
 
-function TaskDetail({ task }: { task: ScheduledThreadView }) {
+function TaskDetail({
+  task,
+  currentVersion,
+}: {
+  task: ScheduledThreadView;
+  currentVersion?: number;
+}) {
+  const outdated =
+    !!currentVersion &&
+    !!task.workflow_version &&
+    task.workflow_version < currentVersion;
   const { open, refresh } = useContext(ScheduledContext)!;
   const { account } = useAomiRuntime();
   const { ask, failure } = useAskWorkflow();
@@ -260,11 +278,17 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
           {task.last_error}
         </p>
       )}
+      {outdated && (
+        <p className="text-aomi-muted type-row">
+          This schedule uses v{task.workflow_version}. Saving v{currentVersion}{" "}
+          kept the existing schedule on its reviewed version.
+        </p>
+      )}
       {task.workflow_id && <RunDetails data={task} />}
       {latest && (
         <ListGroup>
           {runRow(latest, "Latest report")}
-          <p className="type-row whitespace-pre-wrap break-words px-5 py-4">
+          <p className="type-row px-5 py-4 break-words whitespace-pre-wrap">
             {latest.summary || "No summary available."}
           </p>
         </ListGroup>
@@ -287,11 +311,13 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
             open(
               undefined,
               undefined,
-              task.workflow_id + "@" + task.workflow_version,
+              task.workflow_id +
+                "@" +
+                (currentVersion ?? task.workflow_version),
             )
           }
         >
-          View workflow
+          {outdated ? "View latest workflow" : "View workflow"}
         </AomiButton>
       ) : (
         <>
@@ -300,7 +326,7 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
               ? "Notification"
               : "Original instructions"}
           </h3>
-          <p className="type-row whitespace-pre-wrap break-words">
+          <p className="type-row break-words whitespace-pre-wrap">
             {task.inline_text ?? task.intent}
           </p>
         </>
@@ -410,7 +436,7 @@ function RunThread({ id }: { id: string }) {
           <h3 className="text-aomi-muted type-meta">
             {message.role === "user" ? "Instructions" : "Aomi"}
           </h3>
-          <div className="type-body whitespace-pre-wrap break-words">
+          <div className="type-body break-words whitespace-pre-wrap">
             {typeof message.content === "string"
               ? message.content
               : message.content.map((part, index) =>

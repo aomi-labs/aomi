@@ -682,10 +682,7 @@ export function selectActivity(
   const runs = Object.values(selectTaskRuns(ordered));
   return {
     turnId,
-    agents: runs.filter(
-      (run) =>
-        run.toolName !== "run_workflow" && run.toolName !== "run_program",
-    ),
+    agents: runs.filter((run) => run.toolName !== "run_workflow"),
     workflows: runs.filter((run) => run.toolName === "run_workflow"),
     packages: [...packages],
     history: transactions.filter((tx) =>

@@ -688,17 +688,19 @@ describe("active transaction presentation", () => {
       start,
       {
         ...start,
-        tool_name: "run_program",
-        agent: "program",
-        agent_id: "program:old",
+        type: "task_activity",
+        kind: "code",
+        parent_tool: "run_code",
+        tool_name: "evm_call",
+        child_seq: 0,
+        step_index: 0,
+        agent_id: "code:old",
         event_id: "old",
         call_id: "old",
         sequence: 2,
-        label: "Run program",
       },
     ];
     const { rerender } = render(<ActivitySidebar />);
-    expect(screen.queryByText("Run program")).toBeNull();
     expect(screen.queryByRole("button", { name: "Subagents" })).toBeNull();
     const workflows = within(screen.getByRole("region", { name: "Workflows" }));
     const arrow = render(<FlowArrowIcon />).container.querySelector("svg")!;
