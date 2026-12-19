@@ -67,6 +67,10 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
   ) {
     return Response.json({ error: "origin_not_allowed" }, { status: 403 });
   }
+  const grant =
+    request.method === "POST" && path.endsWith("/oauth2/token")
+      ? await oauthGrant(request)
+      : undefined;
   const policy = await enforceAomiOAuthRequestPolicy(request);
   if (policy.kind === "reject") return observed(policy.response);
   request = policy.request;
@@ -167,10 +171,6 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
       }
     }
   }
-  const grant =
-    request.method === "POST" && path.endsWith("/oauth2/token")
-      ? await oauthGrant(request)
-      : undefined;
   let response =
     request.method === "POST" && /\/siw(?:e|s)\/(?:nonce|verify)$/.test(path)
       ? await handleWalletAuthRequest(auth, request)
@@ -210,11 +210,14 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
     );
   }
   if (grant) await recordTokenGrant(grant, response, ctx.resources);
-  return observed(response, grant);
+  return observed(response);
 
-  function observed(response: Response, grant?: Awaited<ReturnType<typeof oauthGrant>>) {
+  async function observed(response: Response) {
     if (isObservedOAuthPath(path)) {
       console.info("better_auth_oauth_endpoint", {
+        ...(grant && response.status >= 400 && response.status < 500 && {
+          oauthError: await tokenErrorCode(response),
+        }),
         durationMs: Date.now() - started,
         ...(grant && {
           grant: grant.grantType === "refresh_token" ? "refresh"
@@ -233,6 +236,16 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
     }
     return response;
   }
+}
+
+// Descriptions and arbitrary error strings can echo credentials.
+async function tokenErrorCode(response: Response): Promise<string> {
+  const body = await response.clone().json().catch(() => null) as { error?: unknown } | null;
+  const code = body?.error;
+  return typeof code === "string" && [
+    "invalid_grant", "invalid_client", "invalid_scope", "invalid_target",
+    "invalid_request", "unsupported_grant_type",
+  ].includes(code) ? code : "other";
 }
 
 async function observeOAuthRedirectFailure(request: Request, deploymentSha: string): Promise<void> {
