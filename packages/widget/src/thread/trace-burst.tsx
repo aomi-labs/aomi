@@ -148,14 +148,25 @@ function burstView(lead: StepView, steps: readonly Step[]): StepView {
   };
 }
 
-/** Draft cleanup cannot clear an error. A successful retry of the same
- * tool with the same recorded inputs can. Missing inputs prove nothing. */
+/** Reads can give way to later progress. A failed action still leads
+ * until its exact retry succeeds, and signing failures always lead. */
 function leadOf(rows: readonly TraceRow<Step>[]) {
+  const progress = rows.findLastIndex((row) => {
+    const view = rowView(row);
+    return view.done && !view.quiet && view.outcome === "success";
+  });
   const failure = rows.findLast((row, index) => {
     if (row.kind !== "step" || row.step.view.outcome !== "failed") return false;
     const { item } = row.step;
     if (item.kind !== "tool" || row.step.view.icon === "glyph:sign")
       return true;
+    const tier = row.step.view.display?.tier;
+    if (
+      index < progress &&
+      (tier === 2 || tier === 3) &&
+      item.tool.toolName !== "run_code"
+    )
+      return false;
     const { argsText } = item.tool;
     if (
       !argsText ||
@@ -229,9 +240,7 @@ export const TraceBurst: FC<{
   live: boolean;
   /** The turn is still running, so new rows may animate. */
   animate: boolean;
-  /** The reader opened or closed this line. */
-  onTouch?: () => void;
-}> = ({ viewKey, items, above, live, animate, onTouch }) => {
+}> = ({ viewKey, items, above, live, animate }) => {
   const { wallets } = useTraceAttribution();
   const steps = useMemo(() => stepsOf(items, wallets), [items, wallets]);
   const said = useMemo(
@@ -280,7 +289,6 @@ export const TraceBurst: FC<{
         open={open}
         animate={animate}
         onToggle={() => {
-          onTouch?.();
           setOpen((value) => !value);
         }}
       />

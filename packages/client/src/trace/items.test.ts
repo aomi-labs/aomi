@@ -533,6 +533,31 @@ describe("code tool calls", () => {
       occurred_at: 101,
     }) as Event;
 
+  it("drops only a compile error after a later tool succeeds", () => {
+    const invalid = {
+      ...result(true),
+      tool_call_id: "bad",
+      event_id: "bad",
+      sequence: 0,
+      tool_result: [
+        "Checked data",
+        JSON.stringify({ error: { code: "invalid_program" } }),
+      ],
+    } as Event;
+    expect(traceFromEvents([invalid])).toHaveLength(1);
+    expect(traceFromEvents([invalid, phase(1)])).toHaveLength(2);
+    expect(traceFromEvents([invalid, phase(1, false)])).toHaveLength(2);
+    expect(traceFromEvents([invalid, phase(1, true)])).toMatchObject([
+      { key: "code:read:1" },
+    ]);
+    const runtime = {
+      ...result(true),
+      tool_call_id: "bad",
+      sequence: 0,
+    } as Event;
+    expect(traceFromEvents([runtime, phase(1, true)])).toHaveLength(2);
+  });
+
   it("keeps the previous group stable as live prose is persisted before its code result", () => {
     const previous = { ...phase(0, true), call_id: "previous" } as Event;
     const intro = {

@@ -23,6 +23,11 @@ inline tool message carries `display` (OpenAPI `Display`), and so does every
 `CommitView`. The widget supplies group headings and counts. Portal and
 embedded widgets consume the same implementation.
 
+A completed turn folds once the answer is ready and the pointer and keyboard
+focus have left the steps. Opening a step preserves its expansion inside the
+folded trace. Reopening the finished trace keeps it open. Waiting, failed and
+interrupted turns do not auto-fold.
+
 ## Questions
 
 A pending user input action opens above the composer. Its controls are keyed
@@ -37,7 +42,9 @@ These controls never approve a wallet action.
 The widget omits internal `tool_search` calls from main and delegated traces
 unless they fail. Filtering happens before grouping and counting, after
 identifying the final answer. The transcript retains all calls. Package
-activation stays visible.
+activation stays visible. A rejected `run_code` program (`invalid_program`)
+drops out of the trace once a later call succeeds in that turn. Runtime checks,
+guard decisions and failed tool calls stay visible in the expanded list.
 
 A step's row is `display.icon` (always a kind-of-action glyph: read, coins,
 search, quote, prepare, stage, simulate, sign, approve, package, web, wallet,
@@ -139,10 +146,12 @@ after them. Open the burst to see each activation's package name and icon.
 The five-row window follows the newest work while running and opens at the
 first step on replay. “Show all” expands the list in place.
 
-A closed burst shows the most recent unresolved failure. A successful retry
-of the same tool with identical recorded, nonempty arguments clears that
-failure from the heading. The original step stays in the list. Otherwise the
-heading shows the newest non-quiet row, or the last row if all are quiet.
+A closed burst shows the most recent unresolved failure. Later successful,
+non-quiet work can take the heading from a failed read. A failed action
+such as staging or simulation keeps the heading until the same tool succeeds
+with identical recorded, nonempty arguments. Signing failures always remain
+prominent. Otherwise the heading shows the newest non-quiet row, or the last
+row if all are quiet.
 A muted “N steps” counts all steps in the list as they arrive, even while
 the heading animates. A single step has no count.
 The old title fades up and out as the new row slides in from below.

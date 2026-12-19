@@ -535,6 +535,8 @@ describe("review scenarios, rendered", () => {
 
   it("keeps a failed simulation ahead of later draft cleanup", () => {
     const failure = step("Simulated", "withdrawal", {
+      tier: 1,
+      icon: "glyph:simulate",
       chips: [BASE, status("failed", "Failed")],
       ...problem("Not enough ETH"),
     });
@@ -549,7 +551,7 @@ describe("review scenarios, rendered", () => {
     expect(container.querySelectorAll(".aui-working-step")).toHaveLength(2);
   });
 
-  it("matches default portfolio retries using the recorded call, before formatting", () => {
+  it("lets later progress lead while keeping failed reads in the expanded trace", () => {
     const args = { topic: "Read balances", wallet: null };
     const input = {
       toolName: "portfolio_read",
@@ -558,7 +560,10 @@ describe("review scenarios, rendered", () => {
     };
     const failed = part(
       "1",
-      step("Checked", "portfolio", { chips: [status("failed", "Failed")] }),
+      step("Checked", "portfolio", {
+        tier: 3,
+        chips: [status("failed", "Failed")],
+      }),
       input,
     );
     const retry = part("2", step("Checked", "retry"), input);
@@ -576,11 +581,17 @@ describe("review scenarios, rendered", () => {
         )}
       />,
     );
-    expect(titleOf(line())).toHaveTextContent("Portfolio read failed");
+    expect(titleOf(line())).toHaveTextContent("Checked retry");
+    fireEvent.click(line());
+    expect(view.container.querySelector(".aui-trace-burst")).toHaveTextContent(
+      "Portfolio read failed",
+    );
   });
 
   it("lets a matching successful retry supersede only its own failure", () => {
     const failed = step("Simulated", "withdrawal", {
+      tier: 1,
+      icon: "glyph:simulate",
       chips: [BASE, status("failed", "Failed")],
       ...problem("Not enough ETH"),
     });
@@ -600,7 +611,9 @@ describe("review scenarios, rendered", () => {
 
     const other = part(
       "3",
-      step("Checked", "other balance", {
+      step("Simulated", "other withdrawal", {
+        tier: 1,
+        icon: "glyph:simulate",
         chips: [status("failed", "Failed")],
       }),
       { toolName: first.toolName },
@@ -611,7 +624,7 @@ describe("review scenarios, rendered", () => {
         items={buildTraceItems([other, first, retry], [])}
       />,
     );
-    expect(titleOf(line())).toHaveTextContent("Checked other balance");
+    expect(titleOf(line())).toHaveTextContent("Simulated other withdrawal");
   });
 
   it("B1: a progress update is a running call, completion its answer", () => {

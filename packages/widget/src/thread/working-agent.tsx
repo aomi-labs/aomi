@@ -431,7 +431,6 @@ function agentHeader(
 export type WorkingAgentProps = {
   review?: DisplayToolPart;
   viewKey: string;
-  onTouch?: () => void;
   agentId: string;
   /** Reconstructed from task events when available. */
   run?: AgentRun;
@@ -449,7 +448,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   tool,
   review,
   viewKey,
-  onTouch,
   active,
   animate,
 }) => {
@@ -575,7 +573,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         }}
         animate={animate}
         onToggle={() => {
-          onTouch?.();
           setOpen(!open);
         }}
       />

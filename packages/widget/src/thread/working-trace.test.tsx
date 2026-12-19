@@ -633,6 +633,39 @@ describe("WorkingTrace", () => {
     }
   });
 
+  it("folds after inspection ends and keeps later manual reopens", () => {
+    const items = buildTraceItems(
+      [tool("id", "evm_call"), tool("id2", "evm_call")],
+      [],
+    );
+    const { container, rerender } = render(
+      <WorkingTrace running items={items} />,
+    );
+    const header = container.querySelector(".aui-working-trace-header")!;
+    const child = container.querySelector(".aui-trace-burst > button")!;
+    fireEvent.pointerOver(child, { pointerType: "mouse" });
+    fireEvent.click(child);
+    rerender(<WorkingTrace running={false} items={items} />);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    fireEvent.pointerOut(child);
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(child).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps a pending signature and a failed turn open", () => {
+    const items = [note("Checking the request")];
+    const { container, rerender } = render(
+      <WorkingTrace running items={items} />,
+    );
+    const header = container.querySelector(".aui-working-trace-header")!;
+    rerender(<WorkingTrace running={false} waiting items={items} />);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    rerender(<WorkingTrace running={false} outcome="failed" items={items} />);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("reflects new live burst steps immediately without artificial dwell", () => {
     const first = buildTraceItems([tool("tool-1", "get_chain_context")], []);
     const second = buildTraceItems(
@@ -784,7 +817,7 @@ describe("WorkingTrace", () => {
     ).toHaveTextContent("evm_call");
   });
 
-  it("keeps an opened child visible when the final message remounts the trace", () => {
+  it("remembers the open child inside the folded final trace after a remount", () => {
     const view = { threadId: "chat", store: createChatViewStore() };
     const trace = (live: boolean) => (
       <ChatViewContext.Provider value={view}>
@@ -809,7 +842,8 @@ describe("WorkingTrace", () => {
     fireEvent.click(container.querySelector(".aui-working-agent-header")!);
     rerender(trace(false));
     const parent = container.querySelector(".aui-working-trace-header")!;
-    expect(parent).toHaveAttribute("aria-expanded", "true");
+    expect(parent).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(parent);
     expect(
       container.querySelector(".aui-working-agent-header"),
     ).toHaveAttribute("aria-expanded", "true");

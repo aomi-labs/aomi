@@ -132,6 +132,15 @@ export const buildTraceItems = <
   }
   if (pending) ordered.push(...(inline.get(pending) ?? []));
 
+  // A rejected program never ran. Once the agent makes progress, its
+  // compiler diagnostic is noise. Runtime checks and tool failures stay.
+  const lastSuccess = ordered.findLastIndex(
+    (part) =>
+      part.type === "tool-call" &&
+      part.toolName !== CONTEXT_STEP_TOOL &&
+      isFinished(part) &&
+      !isFailedStep(part.display, part.result),
+  );
   ordered.forEach((part, i) => {
     if (part.type === "tool-call") {
       if (part.toolName === CONTEXT_STEP_TOOL) {
@@ -145,6 +154,13 @@ export const buildTraceItems = <
         });
         return;
       }
+      if (
+        part.toolName === "run_code" &&
+        i < lastSuccess &&
+        (part.result as { error?: { code?: string } } | null)?.error?.code ===
+          "invalid_program"
+      )
+        return;
       if (part.toolName === "run_code" && inline.has(part.toolCallId)) {
         // The individual tools tell the story. Keep a separate diagnostic
         // only if the program failed outside a tool (e.g. a later check).
