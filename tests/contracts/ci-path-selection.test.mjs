@@ -149,6 +149,7 @@ test("required widget guard workflow changes exercise their actual consumer gate
   for (const path of [
     ".github/workflows/ci.yml",
     ".github/workflows/widget-package-contracts.yml",
+    ".github/actions/setup-workspace/action.yml",
     ".github/workflows/publish-npm-tag.yml",
   ]) {
     const selected = classifyPaths([path]);

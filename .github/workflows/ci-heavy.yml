@@ -50,12 +50,7 @@ jobs:
       - uses: ./.github/actions/build-core
         with:
           cache: "true"
-      - run: corepack enable
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
       - run: pnpm --filter @aomi-labs/cli build
       - name: Exercise the built CLI and platform package
         env:
@@ -91,17 +86,7 @@ jobs:
       - name: Checkout exact source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
 
       - name: Enforce frontend dependency boundaries
         run: pnpm run check:frontend-boundaries
@@ -143,17 +128,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
 
       - name: Verify trusted-baseline isolation
         run: node --test tests/contracts/*.test.mjs
@@ -194,17 +169,7 @@ jobs:
       - name: Checkout exact source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
 
       - name: Build package prerequisites
         run: pnpm run build:packages
@@ -293,20 +258,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: ./.github/actions/setup-workspace
         with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Use npm11 for strict packed-consumer peer resolution
-        run: npm install --global npm@11
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          npm11: "true"
 
       - name: Install matching Chromium
         run: pnpm exec playwright install chromium
@@ -355,20 +309,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: ./.github/actions/setup-workspace
         with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Use npm11 for strict packed-consumer peer resolution
-        run: npm install --global npm@11
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          npm11: "true"
 
       - name: Install matching Chromium
         run: pnpm exec playwright install chromium

@@ -22,13 +22,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-      - run: corepack enable
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: ./.github/actions/setup-workspace
         with:
-          node-version: 22
-          cache: pnpm
-      - run: npm install --global npm@11
-      - run: pnpm install --frozen-lockfile
+          npm11: "true"
       - run: pnpm run build:packages
       - name: Require release notes for changed public packages
         env:
