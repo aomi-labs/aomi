@@ -194,7 +194,7 @@ describe("the playground scenarios, rendered from display", () => {
     );
   });
 
-  it("shows a stored simulation's moved result once, on the row that staged it", () => {
+  it("shows a stored swap on the preparation and on its simulation", () => {
     const out = amount(BASE, "54.79", "USDT", {
       direction: "out",
       label: "−54.79 USDT",
@@ -236,9 +236,8 @@ describe("the playground scenarios, rendered from display", () => {
       "+54.51 USDC",
     ]);
     expect(rows[0]!.textContent).not.toContain("→");
-    // Stored with `absorb`, the simulation still keeps its row, amounts gone.
     expect(rows[1]).toHaveTextContent("Simulated 1 transaction");
-    expect(pillsOf(rows[1]!)).toEqual(["Base"]);
+    expect(pillsOf(rows[1]!)).toEqual(["Base", "−54.79 USDT", "+54.51 USDC"]);
   });
 
   it("keeps every label on one line at any width", () => {
@@ -733,8 +732,7 @@ describe("review scenarios, rendered", () => {
         // The pop survives the beat's next render.
         act(() => vi.advanceTimersByTime(3_000));
         const rows = burst.querySelectorAll(".aui-working-step");
-        // The approval keeps only its limit; the simulation keeps its row
-        // and its count, without repeating what moved.
+        // An approval is a limit, separate from the simulated movements.
         expect(rows).toHaveLength(3);
         expect(pillsOf(rows[0]!)).toEqual(["Base", "0.1 USDC"]);
         expect(pillsOf(rows[1]!)).toEqual([
@@ -744,7 +742,7 @@ describe("review scenarios, rendered", () => {
           "Staged",
         ]);
         expect(rows[2]).toHaveTextContent("Simulated 2 transactions");
-        expect(pillsOf(rows[2]!)).toEqual(["Base", "2 transactions"]);
+        expect(pillsOf(rows[2]!)).toEqual(["Base", ...moved, "2 transactions"]);
         for (const label of moved)
           expect(chipNamed(rows[1]!, label)).toHaveClass("animate-in");
         expect(chipNamed(rows[1]!, "Staged")).not.toHaveClass("animate-in");
@@ -753,9 +751,7 @@ describe("review scenarios, rendered", () => {
         expect(titleOf(lineOf(burst))).toHaveTextContent(
           "Simulated 2 transactions",
         );
-        expect(pillsOf(lineOf(burst))).not.toEqual(
-          expect.arrayContaining(moved),
-        );
+        expect(pillsOf(lineOf(burst))).toEqual(expect.arrayContaining(moved));
       } finally {
         vi.useRealTimers();
       }
@@ -768,7 +764,7 @@ describe("review scenarios, rendered", () => {
       fireEvent.click(lineOf(burst));
       const rows = burst.querySelectorAll(".aui-working-step");
       expect(rows).toHaveLength(3);
-      expect(pillsOf(rows[2]!)).toEqual(["Base", "2 transactions"]);
+      expect(pillsOf(rows[2]!)).toEqual(["Base", ...moved, "2 transactions"]);
       for (const label of moved)
         expect(chipNamed(rows[1]!, label)).not.toHaveClass("animate-in");
     });
