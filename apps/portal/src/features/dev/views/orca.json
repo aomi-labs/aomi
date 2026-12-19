@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "tabs": [
+    {
+      "label": "Range",
+      "blocks": [
+        {
+          "type": "metric",
+          "label": "Simulated price",
+          "value": "$price",
+          "hint": "Active band 52.00 – 72.00 USDC"
+        },
+        {
+          "type": "range",
+          "lower": 52,
+          "upper": 72,
+          "value": "$price",
+          "points": [
+            10, 12, 16, 20, 26, 34, 48, 62, 74, 84, 92, 96, 94, 88, 78, 68, 56,
+            44, 34, 24, 18, 14, 12, 10
+          ]
+        },
+        {
+          "type": "slider",
+          "key": "price",
+          "label": "What-if SOL price",
+          "min": 40,
+          "max": 85,
+          "step": 0.5,
+          "initial": 61,
+          "unit": "USDC"
+        },
+        {
+          "type": "rows",
+          "rows": [
+            ["Status", "$rangeStatus"],
+            ["From lower (52)", "$lowerDistance"],
+            ["From upper (72)", "$upperDistance"],
+            ["Tick (9/6 dec)", "$tick"],
+            ["Simulated SOL", "$sol"],
+            ["Simulated USDC", "$usdc"]
+          ]
+        },
+        {
+          "type": "note",
+          "text": "Synthetic Orca Whirlpool SOL/USDC preview (no live RPC). Liquidity curve and token amounts are simulated; ticks assume 9 SOL and 6 USDC decimals (52 to 72 maps to ticks -29567 to -26313; 61 is -27971)."
+        }
+      ]
+    },
+    {
+      "label": "Fees",
+      "blocks": [
+        {
+          "type": "metric",
+          "label": "Unclaimed fees",
+          "value": "$fees",
+          "hint": "0.12 SOL + 4.80 USDC"
+        },
+        {
+          "type": "bars",
+          "label": "Daily fees (USD, 7d)",
+          "points": [1.42, 1.88, 2.34, 1.76, 2.91, 2.15, 1.64]
+        },
+        {
+          "type": "rows",
+          "rows": [
+            ["7-day total", "$weekFees"],
+            ["Unclaimed SOL", "0.12 SOL"],
+            ["Unclaimed USDC", "4.80 USDC"],
+            ["Valuation price", "$price"],
+            ["Range status", "$rangeStatus"]
+          ]
+        },
+        {
+          "type": "note",
+          "text": "Synthetic fixture data (no live Orca API or RPC). Unclaimed balances (0.12 SOL + 4.80 USDC; 12.12 USD at 61) revalue with the simulated price. Seven daily bars are illustrative and sum to 14.10 USD."
+        }
+      ]
+    }
+  ]
+}
