@@ -208,14 +208,7 @@ export async function renameAccountWallet({
     [...input.label.trim()].length > WALLET_LABEL_MAX
   )
     return error(400, "label_too_long");
-  if ("label" in input) {
-    const renamed = await renameWallet({
-      userId: current.accountId,
-      walletId: id,
-      label: input.label ?? null,
-    });
-    if (!renamed) return error(404, "wallet_not_found");
-  }
+  // The app first: a wallet whose app cannot change keeps its label too.
   if (app) {
     const saved = await setWalletApp({
       userId: current.accountId,
@@ -225,6 +218,14 @@ export async function renameAccountWallet({
     if (saved === "not_found") return error(404, "wallet_not_found");
     if (saved === "not_self_custody")
       return error(409, "wallet_app_not_editable");
+  }
+  if ("label" in input) {
+    const renamed = await renameWallet({
+      userId: current.accountId,
+      walletId: id,
+      label: input.label ?? null,
+    });
+    if (!renamed) return error(404, "wallet_not_found");
   }
   return Response.json(await accountResponse(current));
 }
