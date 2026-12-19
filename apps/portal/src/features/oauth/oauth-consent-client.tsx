@@ -89,7 +89,7 @@ export function consentAgent(resource: string | null): string | undefined {
     const candidate = pathname.startsWith("/v1/mcp/")
       ? pathname.slice("/v1/mcp/".length)
       : pathname.startsWith("/v1/") &&
-          !/^(?:staging-)?mcp\.aomi\.dev$/.test(hostname)
+          !/^mcp(?:-staging|-rc)?\.aomi\.dev$/.test(hostname)
         ? undefined
         : pathname.slice(1);
     return candidate && AGENT_SLUG.test(candidate) ? candidate : undefined;

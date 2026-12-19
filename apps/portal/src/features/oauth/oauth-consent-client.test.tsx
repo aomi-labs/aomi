@@ -349,7 +349,10 @@ describe("OAuthConsentClient", () => {
     expect(consentAgent("https://mcp.aomi.dev/")).toBeUndefined();
     expect(consentAgent("https://aomi.chat/v1/mcp")).toBeUndefined();
     expect(consentAgent("https://mcp.aomi.dev/aomi/World")).toBeUndefined();
-    expect(consentAgent("https://mcp.aomi.dev/v1/world")).toBe("v1/world");
+    for (const host of ["mcp", "mcp-staging", "mcp-rc"])
+      expect(consentAgent(`https://${host}.aomi.dev/v1/world`)).toBe(
+        "v1/world",
+      );
     expect(consentAgent("https://aomi.chat/v1/world")).toBeUndefined();
     expect(consentAgent(null)).toBeUndefined();
   });
@@ -368,7 +371,7 @@ describe("OAuthConsentClient", () => {
     expect(screen.getByText("Ask on Aomi")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(
-      screen.getByText(/This link asks you to approve every trade on Aomi/),
+      screen.getByText(/requires your approval on Aomi for every trade/),
     ).toBeInTheDocument();
     fireEvent.click(await allowButton());
     await waitFor(() =>
