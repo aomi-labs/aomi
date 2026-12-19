@@ -95,3 +95,4 @@ export type {
   WalletAttesterRegistry,
 } from "./providers/wallet-attestation";
 export { shortAddress } from "./service/wallet-normalization";
+export { verifyConsentAccount } from "./db/queries";

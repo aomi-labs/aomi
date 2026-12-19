@@ -3176,6 +3176,13 @@ export interface EvmWalletCall {
 }
 
 // @public
+export function exchangeProviderSession(client: Pick<AccountGraphTransport, "exchangeProviderCredential" | "getAccount">, credential: ProviderCredential, options: {
+    subject?: string;
+    linkAccountId?: string;
+    current: () => boolean;
+}): Promise<AccountGraphResponse | "changed" | "missing" | undefined>;
+
+// @public
 export function executeWalletCalls(params: ExecuteWalletCallsParams): Promise<ExecutionResult>;
 
 // @public (undocumented)
@@ -4033,6 +4040,9 @@ export type PriceHistoryResponse = {
 
 // @public
 export type PriceHistorySpan = "7d" | "30d" | "1y";
+
+// @public
+export function privyCredential(identityToken: string | null | undefined, getAccessToken?: () => Promise<string | null>): Promise<ProviderCredential | null>;
 
 // @public
 export function projectCommitLifecycle(view: CommitView, phase?: CommitSubmissionPhase, recovery?: CommitRecoveryRecord, onChain?: OnChainOutcome): CommitPresentation;

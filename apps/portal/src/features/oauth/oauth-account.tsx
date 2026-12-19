@@ -11,8 +11,10 @@ import {
 } from "react";
 import {
   AccountGraphApiError,
+  exchangeProviderSession,
   withBrowserSessionTransition,
   type AccountGraphResponse,
+  type ProviderCredential,
 } from "@aomi-labs/client";
 import {
   AomiButton,
@@ -34,7 +36,12 @@ type PendingGoogle = {
   expires: number;
   guestId?: string;
 };
+type LoginPhase =
+  | Login
+  | { kind: "idle" | "restart" }
+  | { kind: "failed"; message: string };
 type Login = {
+  kind: "signing-in";
   method: "google" | "email" | "return";
   id?: string;
   startedAt: number;
@@ -42,6 +49,7 @@ type Login = {
 };
 
 const newLogin = (method: Login["method"], id?: string): Login => ({
+  kind: "signing-in",
   method,
   id,
   startedAt: performance.now(),
@@ -111,14 +119,17 @@ export function OAuthAccount({
 }) {
   const empty = useAomiWalletKit();
   const [account, setAccount] = useState<AccountGraphResponse | null>();
-  const [error, setError] = useState<string>();
   const [methods, setMethods] = useState<Methods | null>();
-  const [login, setLogin] = useState<Login>();
   const params = useMemo(() => new URLSearchParams(query), [query]);
-  const [restart, setRestart] = useState(() => {
+  const [phase, setPhase] = useState<LoginPhase>(() => {
     const exp = params.get("exp");
-    return exp !== null && Number(exp) * 1000 <= Date.now();
+    return {
+      kind:
+        exp !== null && Number(exp) * 1000 <= Date.now() ? "restart" : "idle",
+    };
   });
+  const restart = phase.kind === "restart";
+  const login = phase.kind === "signing-in" ? phase : undefined;
   const [revision, retry] = useState(0);
   const active = useRef<Login | undefined>(undefined);
   const pending = useRef<PendingGoogle | null | undefined>(undefined);
@@ -144,7 +155,7 @@ export function OAuthAccount({
             (result.user && !result.guest) ||
             saved.guestId !== guestSession(result)
           )
-            return setRestart(true);
+            return setPhase({ kind: "restart" });
           if (
             !appId ||
             params.get("privy_oauth_provider") !== "google" ||
@@ -154,7 +165,7 @@ export function OAuthAccount({
             window.location.replace(`${path}?${saved.query}#login-cancelled`);
             return;
           }
-          setLogin((active.current = newLogin("return")));
+          setPhase((active.current = newLogin("return")));
         } else if (appId && (!result.user || result.guest)) {
           const config: Methods | null = await fetch(
             `https://auth.privy.io/api/v1/apps/${encodeURIComponent(appId)}`,
@@ -191,19 +202,17 @@ export function OAuthAccount({
       takeGoogle(path, attempt.id);
       replaceUrl(`${path}?${query}`);
     }
-    setLogin(undefined);
   }
 
   function stop(attempt: Login, message = cancelled) {
     if (active.current !== attempt) return;
     finish(attempt, "failed");
+    setPhase({ kind: "failed", message });
     if (pending.current) {
       window.location.replace(
         `${path}?${pending.current.query}#login-cancelled`,
       );
-      return;
     }
-    setError(message);
   }
 
   const timeout = useEffectEvent(stop);
@@ -228,20 +237,18 @@ export function OAuthAccount({
         );
       }
     }
-    setError(undefined);
-    setLogin((active.current = newLogin(method, id)));
+    setPhase((active.current = newLogin(method, id)));
   }
 
   async function exchange(
     attempt: Login,
     subject: string,
-    providerToken: string,
-    tokenKind: string,
+    credential: ProviderCredential,
   ) {
     if (active.current !== attempt) return;
     const failRestart = () => {
       finish(attempt, "failed");
-      setRestart(true);
+      setPhase({ kind: "restart" });
     };
     try {
       const { signal } = attempt.controller;
@@ -255,32 +262,19 @@ export function OAuthAccount({
           (pending.current && pending.current.expires <= Date.now())
         )
           return failRestart();
-        const result = await session.exchangeProviderCredential(
-          {
-            provider: "privy",
-            providerToken,
-            tokenKind,
-            expectedSubject: subject,
-          },
-          { newSession: true },
-        );
-        if (result.status !== "linked" || !result.account?.user)
-          throw new Error();
-        const verified = await session.getAccount();
-        if (active.current !== attempt) return;
-        if (verified.guest || !verified.user)
+        const verified = await exchangeProviderSession(session, credential, {
+          subject,
+          current: () => active.current === attempt,
+        });
+        if (!verified || active.current !== attempt) return;
+        if (verified === "changed") return failRestart();
+        if (verified === "missing")
           return stop(
             attempt,
             "Couldn’t verify this account. Check your cookies and try again.",
           );
-        if (
-          verified.user.id !== result.account.user.id ||
-          !verified.linkedAccounts.some(
-            (link) => link.provider === "privy" && link.subject === subject,
-          )
-        )
-          return failRestart();
         finish(attempt, "verified");
+        setPhase({ kind: "idle" });
         if (pending.current) {
           window.location.replace(
             `${path === "/oauth/authorize" ? "/api/auth/oauth2/authorize" : path}?${pending.current.query}`,
@@ -334,8 +328,8 @@ export function OAuthAccount({
             appId={appId}
             method={login.method}
             onError={cancel}
-            onCredential={(subject, token, kind) =>
-              void exchange(login, subject, token, kind)
+            onCredential={(subject, credential) =>
+              void exchange(login, subject, credential)
             }
           />
         </Suspense>
@@ -355,11 +349,12 @@ export function OAuthAccount({
         accountLinkedAccounts: account?.linkedAccounts,
         accountWallets: account?.wallets,
         accountError:
-          error ??
-          (typeof window !== "undefined" &&
-          window.location.hash === "#login-cancelled"
-            ? cancelled
-            : undefined),
+          phase.kind === "failed"
+            ? phase.message
+            : typeof window !== "undefined" &&
+                window.location.hash === "#login-cancelled"
+              ? cancelled
+              : undefined,
         refreshAccount,
         signOutAccount: async () => {
           await createPortalAomi().account.signOut();

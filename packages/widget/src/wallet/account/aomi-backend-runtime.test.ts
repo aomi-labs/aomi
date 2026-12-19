@@ -302,22 +302,15 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(mockState.accountClient?.getWalletLinkNonce).not.toHaveBeenCalled();
   });
   it("ignores an old account response after the provider subject changes", async () => {
-    let resolveOld!: (value: {
-      user: { id: string };
-      linkedAccounts: never[];
-      wallets: never[];
-      session: null;
-    }) => void;
-    const oldResponse = new Promise<{
-      user: { id: string };
-      linkedAccounts: never[];
-      wallets: never[];
-      session: null;
-    }>((resolve) => {
-      resolveOld = resolve;
+    const response = (id: string) => ({
+      user: { id },
+      linkedAccounts: [],
+      wallets: [],
+      session: null,
     });
+    const old = Promise.withResolvers<ReturnType<typeof response>>();
     const oldClient = mockState.accountClient!;
-    oldClient.getAccount.mockReturnValue(oldResponse);
+    oldClient.getAccount.mockReturnValueOnce(old.promise);
     const getCredential = vi.fn();
 
     const { result, rerender } = renderHook(
@@ -343,29 +336,24 @@ describe("useAomiBackendAccountRuntime", () => {
 
     await waitFor(() => expect(oldClient.getAccount).toHaveBeenCalled());
 
-    const newClient = {
+    mockState.accountClient = {
       ...oldClient,
-      getAccount: vi.fn().mockResolvedValue({
-        user: { id: "user-b" },
-        linkedAccounts: [],
-        wallets: [],
-        session: null,
-      }),
+      getAccount: vi.fn().mockResolvedValue(response("user-b")),
     };
-    mockState.accountClient = newClient;
     rerender({ subject: "user-b" });
-
     await waitFor(() => expect(result.current.user?.id).toBe("user-b"));
+
+    // Even switching back to the same client and subject must invalidate
+    // the first request. The fresh login may now resolve a different account.
+    mockState.accountClient = oldClient;
+    oldClient.getAccount.mockResolvedValue(response("new-owner"));
+    rerender({ subject: "user-a" });
+    await waitFor(() => expect(result.current.user?.id).toBe("new-owner"));
     await act(async () => {
-      resolveOld({
-        user: { id: "user-a" },
-        linkedAccounts: [],
-        wallets: [],
-        session: null,
-      });
-      await oldResponse;
+      old.resolve(response("user-a"));
+      await old.promise;
     });
-    expect(result.current.user?.id).toBe("user-b");
+    expect(result.current.user?.id).toBe("new-owner");
   });
 
   it("lets the widget session revoke before provider logout without duplicate account sign-out", async () => {
