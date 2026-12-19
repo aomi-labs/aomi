@@ -81,7 +81,7 @@ function Chart({
           return (
             <div
               key={i}
-              className={`relative flex-1 rounded-t-sm ${lit ? "bg-aomi-accent-strong" : "bg-aomi-muted/40"}`}
+              className={`relative flex-1 rounded-t-sm ${lit ? "bg-aomi-accent-strong" : "bg-aomi-border"}`}
               style={{
                 height: (n / peak) * 100 + "%",
                 opacity: band ? 0.72 : 1,
@@ -161,7 +161,7 @@ function Panel({ bundle, blocks }: { bundle: Bundle; blocks: Block[] }) {
         return (
           <div>
             <p className="type-meta text-aomi-muted">{b.label}</p>
-            <strong className="text-2xl font-semibold tabular-nums">
+            <strong className="type-title font-semibold tabular-nums">
               {format(b.value)}
             </strong>
             {b.hint && <p className="type-meta text-aomi-muted">{b.hint}</p>}
@@ -257,7 +257,7 @@ function Panel({ bundle, blocks }: { bundle: Bundle; blocks: Block[] }) {
         <label>
           Fixture{" "}
           <select
-            className="bg-aomi-surface-2 text-aomi-fg rounded-md px-2 py-1"
+            className="bg-aomi-surface-2 text-aomi-fg rounded-control px-2 py-1"
             aria-label="Fixture state"
             value={mode}
             onChange={(e) => {
