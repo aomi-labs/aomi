@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   projectConversationEvents,
   type Action,
+  type CommitView,
   type Event,
   appendCapabilityHints,
 } from "@aomi-labs/client";
@@ -687,6 +688,37 @@ describe("projectAssistantMessages", () => {
         state: "complete",
       },
     ];
+
+    const wallet = {
+      commits: [
+        {
+          state: "needs_signature",
+          commit_id: "commit-1",
+          batch: { batch_id: batchId },
+          wallet_attempt: { state: "awaiting_wallet", transaction_id: null },
+        } as CommitView,
+      ],
+    };
+    const waiting = events.slice(0, 4);
+    expect(
+      logicalTurnRunning(
+        waiting,
+        projectAssistantMessages(waiting),
+        "complete",
+        false,
+        undefined,
+        wallet,
+      ),
+    ).toBe(false);
+    expect(
+      walletContinuationPending([callbackId], waiting, {
+        ...wallet,
+        commitController: { submissionPhase: () => "awaiting_wallet" },
+      }),
+    ).toBe(true);
+    expect(
+      walletContinuationPending([callbackId], events.slice(0, 7), wallet),
+    ).toBe(true);
 
     for (const count of [4, 6, 7, 8]) {
       const phase = events.slice(0, count);

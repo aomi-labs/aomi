@@ -138,6 +138,47 @@ describe("buildEvmExecutionRuntime", () => {
       expect(sendTransactionAsync).not.toHaveBeenCalled();
     });
 
+    it("only recovers receipts from the selected account and chain", async () => {
+      const getCallsStatus = vi
+        .fn()
+        .mockResolvedValueOnce({
+          chainId: arbitrum.id,
+          status: "pending",
+          receipts: [],
+        })
+        .mockResolvedValueOnce({
+          chainId: 1,
+          status: "success",
+          receipts: [{ transactionHash: "0xwrong" }],
+        })
+        .mockResolvedValueOnce({
+          chainId: arbitrum.id,
+          status: "success",
+          receipts: [{ transactionHash: "0xverified" }],
+        });
+      const getWalletClientFor = vi
+        .fn()
+        .mockResolvedValueOnce({
+          account: { address: "0xother" },
+          getCallsStatus,
+        })
+        .mockResolvedValue({ account: { address }, getCallsStatus });
+      const runtime = buildEvmExecutionRuntime({
+        activeConnector: { id: "io.metamask" },
+        activeEvmConnection: { address, chainId: arbitrum.id },
+        getWalletClientFor,
+      } as unknown as EvmWalletRuntime);
+      const check = () => runtime.getEvmCallsStatus!("batch", arbitrum.id);
+      await expect(check()).rejects.toThrow(
+        "Expected signing wallet is not active",
+      );
+      expect(getCallsStatus).not.toHaveBeenCalled();
+      await expect(check()).resolves.toBeUndefined();
+      await expect(check()).resolves.toBeUndefined();
+      await expect(check()).resolves.toEqual(["0xverified"]);
+      expect(getCallsStatus).toHaveBeenCalledWith({ id: "batch" });
+    });
+
     it("answers the hashes of a bundle that landed and reverted", async () => {
       const failed = Object.assign(new Error("Call bundle failed"), {
         name: "BundleFailedError",
@@ -148,6 +189,49 @@ describe("buildEvmExecutionRuntime", () => {
         "0xreverted",
       ]);
     });
+  });
+
+  it("requires live MetaMask access before a send and allows the same review after unlocking", async () => {
+    const address = "0x2222222222222222222222222222222222222222";
+    const getAccounts = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(["0xother"])
+      .mockResolvedValueOnce([address]);
+    const runtime = buildEvmExecutionRuntime({
+      activeConnector: { id: "io.metamask", getAccounts },
+      activeEvmConnection: { address, chainId: arbitrum.id },
+      chainsById: { [arbitrum.id]: arbitrum },
+      sendTransactionAsync: vi.fn(),
+      sendCallsSyncAsync: vi.fn(),
+    } as unknown as EvmWalletRuntime);
+    const check = () =>
+      runtime.preparePreparedEvmTransaction!({
+        kind: "evm_transaction",
+        signer: address,
+        chain_id: arbitrum.id,
+        nonce: 0,
+        transaction: {
+          to: address,
+          value: "0",
+          data: "0x",
+          gas_limit: 21000,
+          max_fee_per_gas: "2",
+          max_priority_fee_per_gas: "1",
+        },
+      });
+    await expect(check()).rejects.toThrow("Unlock MetaMask");
+    await expect(check()).rejects.toThrow("selected account");
+    await expect(check()).resolves.toBeUndefined();
+    vi.useFakeTimers();
+    try {
+      getAccounts.mockReturnValueOnce(new Promise(() => {}));
+      const hung = expect(check()).rejects.toThrow("Unlock MetaMask");
+      await vi.advanceTimersByTimeAsync(4000);
+      await hung;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps prepared-send preflight local", async () => {

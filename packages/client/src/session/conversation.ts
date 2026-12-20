@@ -74,6 +74,12 @@ export function projectConversationEvents(events: readonly Event[]): Event[] {
     if (event.type === "branch") {
       for (const key of event.removed_message_keys) removedKeys.add(key);
       for (const turn of event.removed_turn_ids) removedTurns.add(turn);
+      // Wallet results resume under their own turn ID, including after a
+      // rerun. Remove those turns with their parent, keeping the raw ledger.
+      const owners = new Map<string, string>();
+      for (const previous of active) projectCommitEvent(previous, owners);
+      for (const [callback, parent] of owners)
+        if (removedTurns.has(parent)) removedTurns.add(callback);
       // Branches from the first release kept the user message, with new text
       // and the new run's turn, instead of removing it.
       const legacy = !event.removed_message_keys.includes(

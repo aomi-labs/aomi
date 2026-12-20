@@ -66,6 +66,7 @@ export type PartialWalletExecution = {
 };
 
 export interface AtomicBatchArgs {
+  onAccepted?: (callsId: string) => void;
   calls: AACallPayload[];
   chainId?: number;
   /** The reviewed signer; without it a connector sends from its first account. */

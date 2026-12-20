@@ -83,6 +83,12 @@ function browserCommitRecoveryStore(
               ...(typeof record.attemptId === "string"
                 ? { attemptId: record.attemptId }
                 : {}),
+              ...(typeof record.callsId === "string"
+                ? { callsId: record.callsId }
+                : {}),
+              ...(record.notSubmitted === true
+                ? { notSubmitted: true as const }
+                : {}),
               ...(typeof record.transactionId === "string"
                 ? { transactionId: record.transactionId }
                 : {}),
@@ -165,6 +171,7 @@ function evmWallet(wallet: ReturnType<typeof useAomiWalletKit>): EvmWallet {
     preparePreparedTransaction: wallet.preparePreparedEvmTransaction,
     sendPreparedTransaction: wallet.sendPreparedEvmTransaction,
     sendPreparedCalls: wallet.sendPreparedEvmCalls,
+    getCallsStatus: wallet.getEvmCallsStatus,
     waitForReceipt: wallet.waitForEvmReceipt,
     supportsAtomicBatch: wallet.supportsAtomicEvmBatch,
     signTransaction: wallet.signEvmTransaction,

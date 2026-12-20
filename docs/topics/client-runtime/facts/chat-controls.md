@@ -46,6 +46,8 @@ then records a durable `branch` event listing the removed message keys and turns
 followed by the new user message and the new answer. `SessionSnapshot.events`
 keeps the full ledger for receipts and audit; `SessionSnapshot.messages` and
 `projectConversationEvents` give the active conversation, also after reload.
+A rerun also hides wallet callbacks owned by the removed turns, including
+callbacks that arrive later. The raw ledger still holds the receipts.
 Branch events from the first release kept the user message with replaced text;
 the projection still reads them.
 

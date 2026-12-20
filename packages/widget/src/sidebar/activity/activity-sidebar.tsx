@@ -36,12 +36,13 @@ import {
 } from "@/thread/trace-attribution";
 import { ToolChipView } from "@/thread/tool-chip";
 import { traceIcon } from "@/thread/trace-icons";
+import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
   selectActivity,
   selectPolicyChangeIds,
   selectPolicyFilings,
-  selectReviewCommit,
+  selectReviewQueue,
   type ActivityTransaction,
 } from "./model";
 import {
@@ -165,7 +166,17 @@ function ActivitySidebarContent() {
     [pendingActions],
   );
   const pending = walletPendingActions[0];
-  const pendingCommit = selectReviewCommit(commits, commitController);
+  // Dismiss only the review, never the wallet attempt. Keep the whole
+  // group together while the controller continues watching for receipts.
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const queue = selectReviewQueue(commits, commitController);
+  const visibleQueue = queue.filter(
+    (commit) =>
+      !(commit.batch?.ordered_commit_ids ?? [commit.commit_id]).some((id) =>
+        dismissed.includes(id),
+      ),
+  );
+  const pendingCommit = visibleQueue[0];
   const signing = Boolean(
     pendingCommit ||
     (pending &&
@@ -300,7 +311,7 @@ function ActivitySidebarContent() {
   );
   const history = transactions.filter((tx) => !toSign.includes(tx));
   const fit = usePanelFit(railRef, showRail && !sheet, toSign.length);
-  const hasToSign = Boolean(toSign.length || waiting);
+  const hasToSign = Boolean(toSign.length || waiting || queue.length);
   const transactionTitle = signing
     ? "To sign"
     : waiting
@@ -320,7 +331,20 @@ function ActivitySidebarContent() {
           {toSign.map((tx) => card(progress(tx)))}
         </ToSignWell>
       )}
-      <WalletReview />
+      <WalletReview
+        queue={visibleQueue}
+        onDismiss={(id) => setDismissed((current) => [...current, id])}
+      />
+      {visibleQueue.length < queue.length && (
+        <AomiButton
+          variant="ghost"
+          size="sm"
+          className="mt-2 w-full"
+          onClick={() => setDismissed([])}
+        >
+          Show unresolved wallet requests
+        </AomiButton>
+      )}
       {scheduled.length ? (
         <Suspense fallback={null}>
           <ScheduledApproval refs={scheduled} />

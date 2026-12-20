@@ -1286,6 +1286,7 @@ describe("Commit view surfaces", () => {
 
   it.each([
     [{ code: 5750 }, [{ kind: "not_submitted" }]],
+    [{ cause: { code: 4100 } }, [{ kind: "not_submitted" }]],
     [new Error("Timed out"), []],
     [{ code: 5700, callsId: "0xid" }, []],
   ])(
@@ -2255,14 +2256,17 @@ describe("send_calls bundles", () => {
     atomic = true,
     walletSendCalls = vi.fn().mockResolvedValue(["0xbundle"]),
     current = views(leader, member),
+    walletCallsStatus,
+    walletSendPreflight = vi.fn(),
   }: {
+    walletCallsStatus?: CommitCapabilities["walletCallsStatus"];
+    walletSendPreflight?: CommitCapabilities["walletSendPreflight"];
     atomic?: boolean;
     walletSendCalls?: NonNullable<CommitCapabilities["walletSendCalls"]>;
     current?: Map<string, CommitView>;
   } = {}) {
     const recovery = recoveryStore();
     const walletSend = vi.fn().mockResolvedValue("0xsingle");
-    const walletSendPreflight = vi.fn();
     const canWalletSendCalls = vi.fn(() => atomic);
     const reports: unknown[] = [];
     const attempts: unknown[] = [];
@@ -2300,6 +2304,7 @@ describe("send_calls bundles", () => {
         walletSend,
         walletSendPreflight,
         walletSendCalls,
+        walletCallsStatus,
         canWalletSendCalls,
         recovery: recovery.store,
       },
@@ -2340,6 +2345,7 @@ describe("send_calls bundles", () => {
     expect(walletSendCalls).toHaveBeenCalledWith(
       expect.objectContaining({ commit_id: leader.commit_id }),
       bundleRequest,
+      expect.any(Function),
       expect.any(Function),
     );
     expect(walletSend).not.toHaveBeenCalled();
@@ -2613,6 +2619,66 @@ describe("send_calls bundles", () => {
       atomic: true,
     });
     expect(controller.groupView(own)).toEqual({ ...own, state: "submitted" });
+    controller.close();
+  });
+
+  it("keeps a locked wallet out of the attempt and allows retry after unlocking", async () => {
+    const walletSendPreflight = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Unlock MetaMask"));
+    const { controller, attempts, recovery, walletSendCalls } = setup({
+      walletSendPreflight,
+    });
+    await expect(controller.execute(leader.commit_id)).rejects.toThrow(
+      "Unlock MetaMask",
+    );
+    expect(attempts).toHaveLength(0);
+    expect(recovery.records.size).toBe(0);
+    expect(walletSendCalls).not.toHaveBeenCalled();
+    await controller.execute(leader.commit_id);
+    expect(attempts).toHaveLength(1);
+    controller.close();
+  });
+
+  it("recovers accepted calls from the wallet after a status failure without resending", async () => {
+    const current = views(leader, member);
+    const walletCallsStatus = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(["0xverified"]);
+    const walletSendCalls = vi.fn(
+      async (_commit, _request, _phase, accepted) => {
+        accepted("0xid");
+        current.set(leader.commit_id, {
+          ...leader,
+          action: null,
+          version: 2,
+          wallet_attempt: leaderAttempt,
+        });
+        throw Object.assign(new Error("Status failed"), { code: 4100 });
+      },
+    );
+    const { controller, attempts, reports, recovery } = setup({
+      current,
+      walletSendCalls,
+      walletCallsStatus,
+    });
+    await expect(controller.execute(leader.commit_id)).rejects.toThrow(
+      "Status failed",
+    );
+    expect(recovery.records.get(leader.commit_id)?.callsId).toBe("0xid");
+    const pending = await controller.execute(leader.commit_id);
+    expect(controller.canExecute(pending)).toBe(true);
+    expect(walletCallsStatus).toHaveBeenCalledWith(pending, "0xid");
+    expect(reports).toEqual([]);
+    await expect(controller.execute(leader.commit_id)).resolves.toMatchObject({
+      state: "submitted",
+      transaction_id: "0xverified",
+    });
+    expect(walletSendCalls).toHaveBeenCalledTimes(1);
+    expect(attempts).toHaveLength(1);
+    expect(reports).toHaveLength(1);
+    expect(recovery.records.size).toBe(0);
     controller.close();
   });
 

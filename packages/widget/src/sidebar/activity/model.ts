@@ -72,13 +72,6 @@ export function selectReviewQueue(
     );
 }
 
-export function selectReviewCommit(
-  commits: readonly CommitView[],
-  controller: Pick<CommitController, "review" | "plan"> | undefined,
-): CommitView | undefined {
-  return selectReviewQueue(commits, controller)[0];
-}
-
 function record(value: unknown): RecordValue | undefined {
   if (typeof value === "string") {
     try {

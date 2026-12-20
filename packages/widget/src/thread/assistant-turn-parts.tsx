@@ -55,6 +55,7 @@ export type TurnInput = {
   events: readonly Event[];
   taskRuns: Readonly<Record<string, TaskRunState>>;
   activeTurnId?: string;
+  wallet?: Parameters<typeof walletContinuationPending>[2];
 };
 
 type TracePart = TextMessagePart | DisplayToolPart;
@@ -160,6 +161,7 @@ export function turnParts({
   events,
   taskRuns,
   activeTurnId,
+  wallet,
 }: TurnInput) {
   // A follow-up splits a turn: the work above it is a closed segment.
   const closed = metadata?.aomiTraceClosedAt !== undefined;
@@ -195,6 +197,7 @@ export function turnParts({
       return !state || !["complete", "failed", "interrupted"].includes(state);
     }),
     events,
+    wallet,
   );
   // A commit returns before wallet approval and the backend marks its model
   // turn complete. Keep this trace live through the durable commit and its
@@ -362,6 +365,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     running,
     isLast,
     turnState: runtime?.turnState,
+    wallet: runtime ?? undefined,
     activeTurnId: runtime?.isSubmitting
       ? undefined
       : (runtime?.turnId ?? undefined),

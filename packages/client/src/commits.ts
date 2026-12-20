@@ -133,6 +133,8 @@ export type CommitExecutionReview = {
 export type CommitRecoveryRecord = {
   clientRequestId: string;
   attemptId?: string;
+  callsId?: string;
+  notSubmitted?: true;
   transactionId?: string;
   /** Hashes a `send_calls` bundle landed, saved before they are reported. */
   transactionIds?: string[];
@@ -184,7 +186,12 @@ export type CommitCapabilities = {
     commit: CommitView,
     request: WalletCallsCommit,
     onPhase?: (phase: Exclude<CommitSubmissionPhase, "preparing">) => void,
+    onAccepted?: (callsId: string) => void,
   ) => Promise<string[]>;
+  walletCallsStatus?: (
+    commit: CommitView,
+    callsId: string,
+  ) => Promise<string[] | undefined>;
   /** The connected wallet is the signer and may be asked to bundle on the
    * commit's chain: it is not known to lack batching there. */
   canWalletSendCalls?: (commit: CommitView) => boolean;
@@ -208,6 +215,7 @@ const COMMIT_CAPABILITY_KEYS = [
   "canWalletSend",
   "walletSendCalls",
   "canWalletSendCalls",
+  "walletCallsStatus",
   "recovery",
 ] as const satisfies readonly (keyof CommitCapabilities)[];
 export const isTerminalCommit = (view: CommitView): boolean =>
@@ -327,6 +335,7 @@ function walletRejection(phase?: WalletRejection["phase"]): WalletRejection {
 function recordedOutcome(
   record: CommitRecoveryRecord,
 ): CommitWalletAttemptOutcome {
+  if (record.notSubmitted) return { kind: "not_submitted" };
   if (record.transactionIds?.length)
     return { kind: "calls", transaction_ids: record.transactionIds };
   return record.transactionId
@@ -335,7 +344,10 @@ function recordedOutcome(
 }
 const hasRecordedOutcome = (record: CommitRecoveryRecord): boolean =>
   Boolean(
-    record.transactionId || record.transactionIds?.length || record.rejected,
+    record.transactionId ||
+    record.transactionIds?.length ||
+    record.rejected ||
+    record.notSubmitted,
   );
 /** A 4xx answer proves the attempt was not admitted; 408 stays ambiguous. */
 function isDefiniteRequestFailure(error: unknown): boolean {
@@ -443,6 +455,7 @@ export function commitCapabilities(
   const sendPrepared = evm?.sendPreparedTransaction;
   const preparePrepared = evm?.preparePreparedTransaction;
   const sendPreparedCalls = evm?.sendPreparedCalls;
+  const getCallsStatus = evm?.getCallsStatus;
   const supportsAtomicBatch = evm?.supportsAtomicBatch;
   const canSign = (commit: CommitView, payload: SignableCommit): boolean => {
     if (!payloadMatchesCommit(commit, payload)) return false;
@@ -536,6 +549,18 @@ export function commitCapabilities(
           },
         }
       : {}),
+    ...(evm && getCallsStatus
+      ? {
+          async walletCallsStatus(commit, id) {
+            if (
+              commit.chain_family !== "evm" ||
+              evm.address.toLowerCase() !== commit.signer.toLowerCase()
+            )
+              throw new Error("Connect the expected signing wallet");
+            return getCallsStatus(id, Number(commit.chain_ref));
+          },
+        }
+      : {}),
     ...(evm && sendPreparedCalls && supportsAtomicBatch
       ? {
           canWalletSendCalls(commit) {
@@ -545,7 +570,7 @@ export function commitCapabilities(
               supportsAtomicBatch(Number(commit.chain_ref))
             );
           },
-          async walletSendCalls(commit, request, onPhase) {
+          async walletSendCalls(commit, request, onPhase, onAccepted) {
             if (
               !payloadMatchesCommit(commit, request) ||
               evm.address.toLowerCase() !== commit.signer.toLowerCase()
@@ -558,9 +583,7 @@ export function commitCapabilities(
                 to: normalizeEvmWalletTarget(call.to),
               })),
             };
-            return onPhase
-              ? sendPreparedCalls(walletRequest, onPhase)
-              : sendPreparedCalls(walletRequest);
+            return sendPreparedCalls(walletRequest, onPhase, onAccepted);
           },
         }
       : {}),
@@ -839,7 +862,8 @@ export class CommitController {
     if (
       view.wallet_attempt &&
       recovery?.attemptId === view.wallet_attempt.attempt_id &&
-      hasRecordedOutcome(recovery)
+      (hasRecordedOutcome(recovery) ||
+        (recovery.callsId && this.available.walletCallsStatus))
     )
       return true;
     const walletSend = this.walletSendPlan(view);
@@ -1273,6 +1297,7 @@ export class CommitController {
       throw new Error(
         "Execution is blocked by the current reviewed eligibility",
       );
+    if (view.wallet_attempt) return view;
     const pending = this.pending.get(id);
     if (pending) view = await this.manual(id, pending, view);
     if (this.closed) throw new Error("Commit session closed");
@@ -1413,14 +1438,32 @@ export class CommitController {
     const attempt = view.wallet_attempt;
     const record = recovery?.load(this.scope(view.commit_id), view.commit_id);
     if (!recovery || !attempt || !record) return view;
-    if (attempt.state === "mismatched") return view;
-    const recovered =
+    if (
+      attempt.state === "mismatched" ||
+      (record.attemptId && record.attemptId !== attempt.attempt_id)
+    )
+      return view;
+    let recovered =
       record.attemptId === attempt.attempt_id
         ? record
         : { ...record, attemptId: attempt.attempt_id };
     if (recovered !== record)
       recovery.save(this.scope(view.commit_id), view.commit_id, recovered);
-    if (!hasRecordedOutcome(recovered)) return view;
+    if (!hasRecordedOutcome(recovered)) {
+      if (
+        !recovered.callsId ||
+        attempt.transport !== "send_calls" ||
+        !this.available.walletCallsStatus
+      )
+        return view;
+      const transactionIds = await this.available.walletCallsStatus(
+        view,
+        recovered.callsId,
+      );
+      if (!transactionIds?.length) return view;
+      recovered = { ...recovered, transactionIds };
+      recovery.save(this.scope(view.commit_id), view.commit_id, recovered);
+    }
     return this.reportWalletOutcome(
       view.commit_id,
       attempt.attempt_id,
@@ -1459,19 +1502,21 @@ export class CommitController {
       (plan.transport === "send_calls" ? !sendCalls : !send || !preflight)
     )
       throw new Error("This wallet does not support durable prepared sends");
-    let record = recovery.load(this.scope(view.commit_id), view.commit_id);
-    if (record?.attemptId) {
-      if (hasRecordedOutcome(record))
+    const previous = recovery.load(this.scope(view.commit_id), view.commit_id);
+    if (previous?.attemptId) {
+      if (hasRecordedOutcome(previous))
         return this.reportWalletOutcome(
           view.commit_id,
-          record.attemptId,
-          recordedOutcome(record),
+          previous.attemptId,
+          recordedOutcome(previous),
         );
       throw new Error("Wallet send outcome is being reconciled");
     }
     await preflight?.(view, plan.payload);
     if (this.closed) throw new Error("Commit session closed");
-    record ??= { clientRequestId: crypto.randomUUID() };
+    let record: CommitRecoveryRecord = previous ?? {
+      clientRequestId: crypto.randomUUID(),
+    };
     recovery.save(this.scope(view.commit_id), view.commit_id, record);
     let attempt: CommitWalletAttemptView;
     try {
@@ -1512,6 +1557,10 @@ export class CommitController {
         : undefined;
     if (!bundle && !single)
       throw new Error("Wallet attempt returned an unsupported payload");
+    const onAccepted = (callsId: string) => {
+      record = { ...record, callsId };
+      recovery.save(this.scope(view.commit_id), view.commit_id, record);
+    };
     let transactionIds: string[];
     let rejectionPhase: WalletRejection["phase"];
     const generation = this.phaseGenerations.get(view.commit_id);
@@ -1527,7 +1576,7 @@ export class CommitController {
     };
     try {
       transactionIds = bundle
-        ? await sendCalls!(view, bundle, onPhase)
+        ? await sendCalls!(view, bundle, onPhase, onAccepted)
         : [await send!(view, single!, onPhase)];
     } catch (error) {
       // Legs a sequential fallback already sent are on chain: report them so
@@ -1538,11 +1587,17 @@ export class CommitController {
           : undefined;
       if (landed) transactionIds = landed;
       else {
-        // Fail the commit now instead of at its deadline.
-        if (nothingSent(error))
-          await this.reportWalletOutcome(view.commit_id, attempt.attempt_id, {
-            kind: "not_submitted",
-          }).catch(() => undefined);
+        // An accepted batch may land even if the status RPC later says 4001.
+        if (record.callsId) throw error;
+        if (nothingSent(error)) {
+          record = { ...record, notSubmitted: true };
+          recovery.save(this.scope(view.commit_id), view.commit_id, record);
+          await this.reportWalletOutcome(
+            view.commit_id,
+            attempt.attempt_id,
+            recordedOutcome(record),
+          ).catch(() => undefined);
+        }
         if (!isExplicitWalletRejection(error)) throw error;
         const rejection = walletRejection(rejectionPhase);
         record = { ...record, rejected: true, rejection };

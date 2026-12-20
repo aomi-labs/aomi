@@ -148,16 +148,16 @@ function logCapabilityProbe(
   });
 }
 
-/** Rabby rejects the capabilities probe with a user-facing prompt. */
-export function shouldProbeWalletCapabilities(args?: {
+type WalletIdentity = {
   account?: Address;
   connector?: Pick<Connector, "id" | "name" | "type" | "uid">;
   stableId?: string;
   walletName?: string;
-}): boolean {
-  if (!args?.account || !args.connector) return false;
+};
 
-  const key = canonicalWalletKey(
+export function connectorWalletKey(args: WalletIdentity) {
+  if (!args.connector) return;
+  return canonicalWalletKey(
     [
       args.stableId,
       args.walletName,
@@ -169,8 +169,13 @@ export function shouldProbeWalletCapabilities(args?: {
       .filter(Boolean)
       .join(" "),
   );
+}
 
-  return key !== "rabby";
+/** Rabby rejects the capabilities probe with a user-facing prompt. */
+export function shouldProbeWalletCapabilities(args?: WalletIdentity): boolean {
+  return Boolean(
+    args?.account && args.connector && connectorWalletKey(args) !== "rabby",
+  );
 }
 
 /** `wallet_sendCalls`, then its status. A failure after the wallet answered
@@ -185,6 +190,7 @@ export function useSendCallsSyncExecutor(): NonNullable<SendCallsSync> {
     chainId,
     connector: anyConnector,
     forceAtomic,
+    onAccepted,
     pollingInterval,
     status,
     throwOnFailure,
@@ -202,6 +208,7 @@ export function useSendCallsSyncExecutor(): NonNullable<SendCallsSync> {
       version,
     });
     try {
+      onAccepted?.(id);
       return await waitForCallsStatus(config, {
         connector,
         id,

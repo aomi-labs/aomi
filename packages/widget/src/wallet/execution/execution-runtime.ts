@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  extractBatchTransactionHashes,
   toViemSignMessageArgs,
   toViemSignTypedDataArgs,
 } from "@aomi-labs/client";
@@ -24,11 +25,30 @@ import {
   knownNoBatch,
   markNoBatch,
 } from "@/wallet/runtime/evm/capability-probe";
-import { shouldProbeWalletCapabilities } from "@/wallet/runtime/evm/wagmi-hooks";
+import {
+  connectorWalletKey,
+  shouldProbeWalletCapabilities,
+} from "@/wallet/runtime/evm/wagmi-hooks";
 
 type PreparedTransaction = Parameters<
   NonNullable<EvmWallet["sendPreparedTransaction"]>
 >[0];
+
+// An extension may never answer when locked. A timed-out read must not
+// hold the review open or resume the send when the extension wakes up.
+async function walletRead<T>(read: Promise<T>, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      read,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), 4000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -80,14 +100,14 @@ export function buildEvmExecutionRuntime(
     sendCallsSyncAsync,
   );
   // Rabby isn't probed (its probe prompts the user), so it isn't bundled.
+  const identity = {
+    account: activeAddress as Address | undefined,
+    connector: activeConnector,
+    stableId: evm.activeEvmConnection?.stableId,
+    walletName: evm.activeEvmConnection?.walletName,
+  };
   const batches =
-    canSendPreparedCalls &&
-    shouldProbeWalletCapabilities({
-      account: activeAddress as Address | undefined,
-      connector: activeConnector,
-      stableId: evm.activeEvmConnection?.stableId,
-      walletName: evm.activeEvmConnection?.walletName,
-    });
+    canSendPreparedCalls && shouldProbeWalletCapabilities(identity);
   const signMessageAsync = runtime.signMessageAsync;
   // A message commit is signed by the wallet the user connected (pinned to
   // its connector), or a local account.
@@ -125,6 +145,21 @@ export function buildEvmExecutionRuntime(
       });
     }
   };
+  const signerClient = async (signer: string) => {
+    const client = (
+      runtime.activeConnector
+        ? await runtime.getWalletClientFor({
+            connector: runtime.activeConnector,
+          })
+        : runtime.walletClient
+    ) as WalletClient | undefined;
+    if (
+      !client?.account ||
+      client.account.address.toLowerCase() !== signer.toLowerCase()
+    )
+      throw new Error("Expected signing wallet is not active");
+    return { client, account: client.account };
+  };
   const localPreparedClient = async (payload: PreparedTransaction) => {
     const client = walletClient;
     assertActiveSignerAddress(payload);
@@ -149,13 +184,6 @@ export function buildEvmExecutionRuntime(
               await localPreparedClient(payload);
               return;
             }
-            // Keep preflight local. Injected providers are allowed to defer or
-            // suppress account/chain RPCs until a user-visible wallet request;
-            // awaiting those calls here used to hang before Commit Service
-            // could create the durable attempt. The cached registry identity
-            // is the identity the user selected, and the actual transaction is
-            // still pinned to this connector and verified on-chain by Commit
-            // Service before the commit can advance.
             assertActiveSignerAddress(payload);
             if (!runtime.chainsById[payload.chain_id])
               throw new Error("Commit chain is not configured");
@@ -166,6 +194,26 @@ export function buildEvmExecutionRuntime(
               throw new Error(
                 `EVM wallet cannot switch to chain ${payload.chain_id}`,
               );
+            // MetaMask can lock while wagmi still has the selected account.
+            // Check access before reserving either a single or batch attempt.
+            // Other connectors may prompt just for reading accounts.
+            if (connectorWalletKey(identity) === "metamask") {
+              const hint =
+                "Unlock MetaMask and connect the selected account, then try again.";
+              const accounts = await walletRead(
+                activeConnector.getAccounts(),
+                hint,
+              ).catch((cause) => {
+                throw new Error(hint, { cause });
+              });
+              if (
+                !accounts.some(
+                  (account) =>
+                    account.toLowerCase() === payload.signer.toLowerCase(),
+                )
+              )
+                throw new Error(hint);
+            }
           }
         : undefined),
     sendPreparedEvmTransaction:
@@ -241,10 +289,29 @@ export function buildEvmExecutionRuntime(
             return decision.supported;
           }
         : undefined),
+    getEvmCallsStatus:
+      runtime.getEvmCallsStatus ??
+      (activeConnector && activeAddress
+        ? async (id, chainId) => {
+            const status = await walletRead(
+              signerClient(activeAddress).then(({ client }) =>
+                client.getCallsStatus({ id }),
+              ),
+              "Wallet status unavailable. Check your wallet before trying again.",
+            );
+            if (
+              status.chainId !== chainId ||
+              status.status === "pending" ||
+              !status.receipts?.length
+            )
+              return;
+            return extractBatchTransactionHashes(status);
+          }
+        : undefined),
     sendPreparedEvmCalls:
       runtime.sendPreparedEvmCalls ??
       (canSendPreparedCalls
-        ? async (payload, onPhase) => {
+        ? async (payload, onPhase, onAccepted) => {
             assertActiveSignerAddress(payload);
             if (!runtime.chainsById[payload.chain_id])
               throw new Error("Commit chain is not configured");
@@ -267,6 +334,7 @@ export function buildEvmExecutionRuntime(
                 sendCallsSyncAsync: (args) =>
                   sendCallsSyncAsync!({
                     ...args,
+                    onAccepted,
                     account: payload.signer as `0x${string}`,
                     connector: activeConnector,
                   }),
@@ -297,23 +365,12 @@ export function buildEvmExecutionRuntime(
     signEvmTransaction:
       runtime.signEvmTransaction ??
       (async (payload) => {
-        const client = (
-          runtime.activeConnector
-            ? await runtime.getWalletClientFor({
-                connector: runtime.activeConnector,
-              })
-            : runtime.walletClient
-        ) as WalletClient | undefined;
-        if (
-          !client?.account ||
-          client.account.address.toLowerCase() !== payload.signer.toLowerCase()
-        )
-          throw new Error("Expected signing wallet is not active");
+        const { client, account } = await signerClient(payload.signer);
         const chain = runtime.chainsById[payload.chain_id];
         if (!chain) throw new Error("Commit chain is not configured");
         const tx = payload.transaction;
         return client.signTransaction({
-          account: client.account,
+          account,
           chain,
           type: "eip1559",
           nonce: payload.nonce,

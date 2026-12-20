@@ -6,6 +6,7 @@ import {
   type Event,
   type MessageEvent,
   type SessionSnapshot,
+  type CommitController,
   projectCommitEvent,
   type TurnState,
   extractCapabilityHints,
@@ -274,10 +275,17 @@ function wentOut(commit: object): boolean {
   );
 }
 
-/** The logical turn stays open while its wallet callback has not finished. */
+type WalletProgress = {
+  commits?: SessionSnapshot["commits"];
+  commitController?: Pick<CommitController, "submissionPhase">;
+};
+
+/** A wallet outcome with no live prompt and no callback cannot be stopped
+ * by cancelling generation. Release the composer while it reconciles. */
 export function walletContinuationPending(
   continuationTurnIds: readonly string[],
   events: readonly Event[],
+  wallet?: WalletProgress,
 ): boolean {
   return continuationTurnIds.some((callbackId) => {
     const callbackState = events.findLast(
@@ -285,6 +293,19 @@ export function walletContinuationPending(
         candidate.type === "turn_state_changed" &&
         candidate.turn_id === callbackId,
     );
+    if (
+      !callbackState &&
+      wallet?.commits?.some(
+        (commit) =>
+          commit.state === "needs_signature" &&
+          commit.wallet_attempt &&
+          !commit.wallet_attempt.transaction_id &&
+          callbackId ===
+            `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}` &&
+          !wallet.commitController?.submissionPhase(commit.commit_id),
+      )
+    )
+      return false;
     return !(
       callbackState?.type === "turn_state_changed" &&
       ["complete", "failed", "interrupted"].includes(callbackState.state)
@@ -299,6 +320,7 @@ export function logicalTurnRunning(
   turnState?: TurnState,
   isSubmitting = false,
   pendingUserMessage?: string,
+  wallet?: WalletProgress,
 ): boolean {
   events = projectConversationEvents(events);
   // An accepted start can precede its durable user event in a later page.
@@ -332,7 +354,7 @@ export function logicalTurnRunning(
   return (
     state === "processing" ||
     state === "awaiting_action" ||
-    walletContinuationPending(continuationTurnIds ?? [], events)
+    walletContinuationPending(continuationTurnIds ?? [], events, wallet)
   );
 }
 
