@@ -11,6 +11,7 @@ import {
   offerAccountMerge,
   renameAuthIdentity,
   renameWallet,
+  setWalletApp,
   revokeOAuthConnection,
   unlinkTelegramConnection,
   takeMergeSwitchTicket,
@@ -194,22 +195,55 @@ export async function renameAccountWallet({
   params,
 }: Call): Promise<Response> {
   const current = account(principal);
-  const input = await body<{ label?: string | null }>(request);
-  if (!input || !("label" in input)) return error(400, "label_required");
+  const input = await body<{ label?: string | null; walletApp?: string }>(
+    request,
+  );
+  const app = walletAppInput(input?.walletApp);
+  if (!input || (!("label" in input) && !app))
+    return error(400, "label_required");
   const id = walletId(params.id);
   if (!id) return error(404, "wallet_not_found");
+  if (
+    "label" in input &&
+    input.label !== null &&
+    typeof input.label !== "string"
+  )
+    return error(400, "label_required");
   if (
     typeof input.label === "string" &&
     [...input.label.trim()].length > WALLET_LABEL_MAX
   )
     return error(400, "label_too_long");
-  const renamed = await renameWallet({
-    userId: current.accountId,
-    walletId: id,
-    label: input.label ?? null,
-  });
-  if (!renamed) return error(404, "wallet_not_found");
+  // The app first: a wallet whose app cannot change keeps its label too.
+  if (app) {
+    const saved = await setWalletApp({
+      userId: current.accountId,
+      walletId: id,
+      walletApp: app,
+    });
+    if (saved === "not_found") return error(404, "wallet_not_found");
+    if (saved === "not_self_custody")
+      return error(409, "wallet_app_not_editable");
+  }
+  if ("label" in input) {
+    const renamed = await renameWallet({
+      userId: current.accountId,
+      walletId: id,
+      label: input.label ?? null,
+    });
+    if (!renamed) return error(404, "wallet_not_found");
+  }
   return Response.json(await accountResponse(current));
+}
+
+/** A wallet app name from the client: no control characters, at most 80. */
+function walletAppInput(value: unknown): string | null {
+  return typeof value === "string"
+    ? value
+        .replace(/[\u0000-\u001f\u007f]/g, "")
+        .trim()
+        .slice(0, 80) || null
+    : null;
 }
 
 export async function unlinkAccountWallet({
@@ -361,13 +395,7 @@ export async function linkWallet({
     return error(401, "invalid_wallet_link_nonce");
 
   const env = readAccountAuthEnv();
-  const walletApp =
-    typeof input.walletApp === "string"
-      ? input.walletApp
-          .replace(/[\u0000-\u001f\u007f]/g, "")
-          .trim()
-          .slice(0, 80) || null
-      : null;
+  const walletApp = walletAppInput(input.walletApp);
   let resolution: SignalResolution;
   if (target.family === "evm") {
     const signed = {

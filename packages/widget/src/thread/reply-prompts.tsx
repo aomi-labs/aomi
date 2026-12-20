@@ -1,7 +1,6 @@
 import { createContext, useContext, useState } from "react";
 import { useThread, useThreadRuntime } from "@assistant-ui/react";
-import { ArrowRightIcon } from "@/icons/ui-icons";
-import { AomiButton } from "@/ui/aomi/button";
+import { ArrowUpRightIcon } from "@/icons/ui-icons";
 
 // Only the latest completed answer may offer a new message. Working notes
 // and earlier replies share the Markdown renderer but never get this grant.
@@ -15,22 +14,20 @@ export function ReplyPrompts({ source }: { source: string }) {
   const blocked = useThread((s) => s.isDisabled || s.isRunning || s.isLoading);
   const [sent, setSent] = useState(false);
   if (!enabled || sendBlocked || blocked || sent) return null;
+  // Quiet rows under the answer, 16px below it and 12px above the actions.
   return (
     <div
-      className="mt-3 flex flex-wrap gap-2"
+      className="mt-4 flex flex-col items-start pb-0.5"
       role="group"
       aria-label="Suggested follow-ups"
     >
       {source.split("\n").map((line) => {
         const [label = "", prompt = label] = line.split("|");
         return (
-          <AomiButton
+          <button
             key={line}
-            className={
-              prompt === label
-                ? "h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left"
-                : "rounded-control h-auto max-w-full whitespace-normal py-2 text-left"
-            }
+            type="button"
+            className="group/prompt rounded-check hover:bg-aomi-hover focus-visible:outline-aomi-ring type-row -mx-1.5 flex min-h-8 max-w-full items-start gap-2 px-1.5 py-1.5 text-left font-normal transition-colors focus-visible:outline-2 max-sm:min-h-10 max-sm:py-2.5"
             onClick={() => {
               setSent(true);
               thread.append({
@@ -39,19 +36,19 @@ export function ReplyPrompts({ source }: { source: string }) {
               });
             }}
           >
+            <ArrowUpRightIcon
+              aria-hidden="true"
+              className="text-aomi-muted group-hover/prompt:text-aomi-fg mt-[3px] size-3.5 shrink-0 transition-colors"
+            />
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {label}
               {prompt !== label && (
-                <span className="type-meta text-aomi-muted block font-normal">
+                <span className="type-meta text-aomi-muted block">
                   {prompt}
                 </span>
               )}
             </span>
-            <ArrowRightIcon
-              aria-hidden="true"
-              className="text-aomi-muted size-3.5"
-            />
-          </AomiButton>
+          </button>
         );
       })}
     </div>

@@ -159,6 +159,16 @@ export async function enforceAomiOAuthRequestPolicy(
       oauthError(result.error, "Scopes are not valid for this resource"),
     );
   }
+  // A prior grant for the same scopes may predate the Ask-only restriction.
+  if (isAuthorize && values.getAll("mode").includes("ask")) {
+    const url = new URL(request.url);
+    const prompts = new Set(values.getAll("prompt").flatMap(splitScopes));
+    if (prompts.has("none"))
+      return reject(oauthError("invalid_request", "Ask-only requires interactive consent"));
+    prompts.add("consent");
+    url.searchParams.set("prompt", [...prompts].join(" "));
+    request = new Request(url, { headers: request.headers });
+  }
   if (narrowed.length === scopes.length) return proceed(request);
   return proceed(await withScope(request, isAuthorize, narrowed.join(" ")));
 }

@@ -122,7 +122,11 @@ export class FakeAgentBackend {
   }
 
   /** Append delayed events to the admitted turn. Poll and SSE use one ledger. */
-  appendTurnEvents(sessionId: string, bodies: readonly EventBody[]): EventPage {
+  appendTurnEvents(
+    sessionId: string,
+    bodies: readonly EventBody[],
+    callbacks: readonly { turn: string; content: string }[] = [],
+  ): EventPage {
     const thread = this.threads.get(sessionId);
     if (!thread?.activeTurn) throw new Error("No active fixture turn");
     const cursor = this.sequence;
@@ -135,6 +139,17 @@ export class FakeAgentBackend {
         thread.activeTurn = null;
         break;
       }
+    }
+    for (const { turn, content } of callbacks) {
+      thread.events.push(
+        this.envelope(turn, {
+          type: "message",
+          sender: "agent",
+          content,
+          message_key: `${turn}:response`,
+        }),
+        this.envelope(turn, { type: "turn_state_changed", state: "complete" }),
+      );
     }
     const page = this.page(thread, cursor);
     this.publish(sessionId, { event: "page", data: page });

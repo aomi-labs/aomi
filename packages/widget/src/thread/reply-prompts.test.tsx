@@ -143,15 +143,16 @@ it("never activates code, quoted examples, malformed or hidden prompts", async (
     screen.queryByRole("group", { name: "Suggested follow-ups" }),
   ).toBeNull();
 });
-it("limits a reply to two distinct follow-ups", async () => {
+it("limits a reply to three distinct follow-ups", async () => {
   render(
     <Fixture
       source={
-        "Answer\n\n{{prompt:One}}\n\n{{prompt:One}}\n{{prompt:Two}}\n{{prompt:Three}}"
+        "Answer\n\n{{prompt:One}}\n\n{{prompt:One}}\n{{prompt:Two}}\n{{prompt:Three}}\n{{prompt:Four}}"
       }
     />,
   );
   expect(await screen.findByText("One")).toBeVisible();
   expect(screen.getByText("Two")).toBeVisible();
-  expect(screen.queryByText("Three")).toBeNull();
+  expect(screen.getByText("Three")).toBeVisible();
+  expect(screen.queryByText("Four")).toBeNull();
 });

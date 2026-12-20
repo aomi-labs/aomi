@@ -10,16 +10,25 @@ describe("privyLoginMethodsToOptions", () => {
     expect(privyLoginMethodsToOptions(["email", "google", "wallet"])).toEqual([
       expect.objectContaining({
         id: "privy",
-        label: "Email, wallet, or social",
+        label: "Continue with Privy",
         kind: "social",
         status: "available",
       }),
     ]);
   });
 
-  it("keeps the existing Google-only label", () => {
+  it("counts SMS as phone when choosing the sign-in label", () => {
+    expect(privyLoginMethodsToOptions(["sms"])[0]?.label).toBe(
+      "Continue with Phone",
+    );
+    expect(privyLoginMethodsToOptions(["email", "sms"])[0]?.label).toBe(
+      "Continue with Privy",
+    );
+  });
+
+  it("only advertises the configured method", () => {
     expect(privyLoginMethodsToOptions(["google"])[0]?.label).toBe(
-      "Email or Google",
+      "Continue with Google",
     );
   });
 });

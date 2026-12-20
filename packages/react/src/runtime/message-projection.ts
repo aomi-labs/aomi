@@ -419,12 +419,29 @@ function projectVisibleEvents(
     string,
     { state: TurnState; sequence: number }
   >();
+  const parentsWithCallbacks = new Set(continuationOwners.values());
+  // Keep the last host expiry receipt for each parent in its original position.
+  const expiries = new Map<string, { ids: Set<string>; last: Event }>();
   for (const event of events) {
     if (event.type === "turn_state_changed" && event.turn_id) {
       terminalTurns.set(event.turn_id, {
         state: event.state,
         sequence: event.sequence,
       });
+    }
+    if (
+      event.type === "message" &&
+      event.sender === "agent" &&
+      event.turn_id &&
+      event.message_key === `${event.turn_id}:response` &&
+      event.content === "Wallet request expired before signing." &&
+      !parentsWithCallbacks.has(event.turn_id)
+    ) {
+      const owner = continuationOwners.get(event.turn_id);
+      if (!owner) continue;
+      const ids = expiries.get(owner)?.ids ?? new Set<string>();
+      ids.add(event.turn_id);
+      expiries.set(owner, { ids, last: event });
     }
   }
   const standaloneMessages = new Map<string, number>();
@@ -440,7 +457,6 @@ function projectVisibleEvents(
   let userMessageOrdinal = initialUserOrdinal;
   let legacyTurnKey = `legacy:${events[0]?.event_id ?? "empty"}`;
   const continuationTurnIds = new Map<string, string[]>();
-  const parentsWithCallbacks = new Set(continuationOwners.values());
   for (const callbackTurn of continuationOwners.keys()) {
     const root = rootTurn(callbackTurn, continuationOwners);
     if (root === callbackTurn) continue;
@@ -509,12 +525,24 @@ function projectVisibleEvents(
           );
         } else {
           const terminal = terminalTurns.get(event.turn_id ?? "");
+          const owner = event.turn_id && continuationOwners.get(event.turn_id);
           if (
-            continuationOwners.has(event.turn_id ?? "") &&
-            !parentsWithCallbacks.has(event.turn_id ?? "") &&
+            event.turn_id &&
+            owner &&
+            !parentsWithCallbacks.has(event.turn_id) &&
             turnKeys[index] !== event.turn_id &&
             key === `${event.turn_id}:response`
           ) {
+            const expired = expiries.get(owner);
+            if (
+              expired &&
+              expired.ids.has(event.turn_id) &&
+              part.type === "text"
+            ) {
+              if (event !== expired.last) continue;
+              if (expired.ids.size > 1)
+                part.text = `${expired.ids.size} wallet requests expired before signing.`;
+            }
             // Sibling callbacks (one per chain's commit) each answer. The one
             // that finished last saw every earlier result, so it is the
             // answer; the earlier ones stay in the trace.

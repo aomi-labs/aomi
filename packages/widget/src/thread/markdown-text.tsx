@@ -85,7 +85,9 @@ const MarkdownDisplay = memo(function MarkdownDisplay({
     <MarkdownTextPrimitive
       smooth={smooth}
       remarkPlugins={remarkPlugins}
-      className="aui-md"
+      // A chart, table or diagram that opens or closes a reply sits as close
+      // to its neighbours as a paragraph does.
+      className="aui-md [&>:first-child]:mt-0 [&>:last-child]:mb-0"
       components={defaultComponents}
     />
   );
@@ -203,7 +205,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h2: ({ className, ...props }) => (
     <h2
       className={cn(
-        "aui-md-h2 type-row mb-1.5 mt-3 scroll-m-20 font-semibold first:mt-0 last:mb-0",
+        "aui-md-h2 type-row mt-3 mb-1.5 scroll-m-20 font-semibold first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h2">)}
@@ -212,7 +214,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h3: ({ className, ...props }) => (
     <h3
       className={cn(
-        "aui-md-h3 type-row mb-1 mt-2.5 scroll-m-20 font-semibold first:mt-0 last:mb-0",
+        "aui-md-h3 type-row mt-2.5 mb-1 scroll-m-20 font-semibold first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h3">)}
@@ -221,7 +223,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h4: ({ className, ...props }) => (
     <h4
       className={cn(
-        "aui-md-h4 type-row mb-1 mt-2 scroll-m-20 font-normal first:mt-0 last:mb-0",
+        "aui-md-h4 type-row mt-2 mb-1 scroll-m-20 font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h4">)}
@@ -230,7 +232,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h5: ({ className, ...props }) => (
     <h5
       className={cn(
-        "aui-md-h5 type-row mb-1 mt-2 font-normal first:mt-0 last:mb-0",
+        "aui-md-h5 type-row mt-2 mb-1 font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h5">)}
@@ -239,7 +241,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h6: ({ className, ...props }) => (
     <h6
       className={cn(
-        "aui-md-h6 type-row mb-1 mt-2 font-normal first:mt-0 last:mb-0",
+        "aui-md-h6 type-row mt-2 mb-1 font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h6">)}
@@ -343,7 +345,7 @@ const defaultComponents = memoizeMarkdownComponents({
   pre: ({ className, ...props }) => (
     <pre
       className={cn(
-        "aui-md-pre border-border/50 bg-muted/30 type-meta overflow-x-auto rounded-b-lg rounded-t-none border border-t-0 p-3 leading-relaxed",
+        "aui-md-pre border-border/50 bg-muted/30 type-meta overflow-x-auto rounded-t-none rounded-b-lg border border-t-0 p-3 leading-relaxed",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"pre">)}

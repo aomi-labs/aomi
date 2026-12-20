@@ -37,56 +37,114 @@ import {
 import type { ThreadOrigin } from "@aomi-labs/client";
 
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
-import { ScheduledContext } from "@/scheduled/cards";
+import { ScheduledContext } from "@/scheduled/frame";
 import { Tag } from "@/ui/aomi/status-pill";
 import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import { useAomiWalletKit } from "@/wallet/context";
 import {
   sidebarNewClass,
   sidebarGroupLabelClass,
   sidebarRowClass,
 } from "@/ui/aomi/sidebar-recipes";
 
-/** Closes the mobile sidebar sheet; the desktop sidebar stays as it is.
- * Opening a chat also leaves the current page. */
-function useCloseMobileSidebar() {
+function useSidebarNavigation() {
   const sidebar = useOptionalSidebar();
   const portfolio = useOptionalPortfolio();
   const scheduled = useContext(ScheduledContext);
-  return () => {
+  function leavePage() {
     scheduled?.close();
     portfolio?.closePage();
     if (sidebar?.isMobile) sidebar.setOpenMobile(false);
-  };
+  }
+  return { scheduled, portfolio, leavePage };
 }
 
 export { sidebarRowClass };
 
+// New chat, Scheduled and Portfolio stay put; only the threads scroll, with
+// the same edge fades as the To sign well. A guest sees only New chat.
 export const ThreadList: FC = () => {
+  const walletKit = useAomiWalletKit();
+  const signedIn = Boolean(walletKit.accountUser) && !walletKit.accountGuest;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ top: false, bottom: false });
+  const measure = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const top = el.scrollTop > 2;
+    const bottom = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+    setEdges((now) =>
+      now.top === top && now.bottom === bottom ? now : { top, bottom },
+    );
+  };
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // Threads arrive, get archived and the sidebar resizes.
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  const fade =
+    "from-aomi-well duration-base pointer-events-none absolute inset-x-0 z-10 to-transparent transition-opacity motion-reduce:transition-none";
   return (
     <ThreadListPrimitive.Root
       data-testid={testIds.threadList}
-      className="aui-root aui-thread-list-root flex w-full flex-1 list-none flex-col items-stretch gap-1 px-2"
+      className="aui-root aui-thread-list-root flex min-h-0 w-full flex-1 list-none flex-col items-stretch"
     >
-      <ThreadListNew />
-      <ScheduledRow />
-      <PortfolioRow />
-      <ThreadListItems />
+      <div className="flex flex-col gap-1 px-2">
+        <ThreadListNew />
+        {signedIn && <ScheduledRow />}
+        {signedIn && <PortfolioRow />}
+      </div>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scroller}
+          onScroll={measure}
+          className="aui-thread-list-scroll aomi-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        >
+          <div className="flex flex-col gap-1 px-2 pb-2">
+            <ThreadListItems />
+          </div>
+        </div>
+        <div
+          aria-hidden="true"
+          data-scroll-fade="top"
+          className={cn(
+            fade,
+            "top-0 h-6 bg-gradient-to-b",
+            edges.top ? "opacity-100" : "opacity-0",
+          )}
+        />
+        <div
+          aria-hidden="true"
+          data-scroll-fade="bottom"
+          className={cn(
+            fade,
+            "bottom-0 h-10 bg-gradient-to-t",
+            edges.bottom ? "opacity-100" : "opacity-0",
+          )}
+        />
+      </div>
     </ThreadListPrimitive.Root>
   );
 };
 
 const ThreadListNew: FC = () => {
-  const closeMobileSidebar = useCloseMobileSidebar();
+  const { leavePage } = useSidebarNavigation();
   return (
     <ThreadListPrimitive.New asChild>
       <button
         type="button"
         data-testid={testIds.newChat}
-        onClick={closeMobileSidebar}
+        onClick={leavePage}
         className={cn(
           "aui-thread-list-new",
           sidebarNewClass,
@@ -101,17 +159,16 @@ const ThreadListNew: FC = () => {
 };
 
 const ScheduledRow: FC = () => {
-  const scheduled = useContext(ScheduledContext);
-  const closeMobileSidebar = useCloseMobileSidebar();
+  const { scheduled, leavePage } = useSidebarNavigation();
   if (!scheduled) return null;
   return (
     <button
       type="button"
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
-      data-active={scheduled.active || undefined}
-      aria-current={scheduled.active ? "page" : undefined}
+      data-active={scheduled.page ? "true" : undefined}
+      aria-current={scheduled.page ? "page" : undefined}
       onClick={() => {
-        closeMobileSidebar();
+        leavePage();
         scheduled.open();
       }}
     >
@@ -131,9 +188,7 @@ const ScheduledRow: FC = () => {
 };
 
 const PortfolioRow: FC = () => {
-  const portfolio = useOptionalPortfolio();
-  const scheduled = useContext(ScheduledContext);
-  const sidebar = useOptionalSidebar();
+  const { portfolio, leavePage } = useSidebarNavigation();
   if (!portfolio) return null;
   return (
     <button
@@ -142,9 +197,8 @@ const PortfolioRow: FC = () => {
       data-active={portfolio.open ? "true" : undefined}
       aria-current={portfolio.open ? "page" : undefined}
       onClick={() => {
-        scheduled?.close();
+        leavePage();
         portfolio.openPage();
-        if (sidebar?.isMobile) sidebar.setOpenMobile(false);
       }}
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
     >
@@ -224,8 +278,7 @@ const ThreadListRow: FC<{ id: string }> = ({ id }) => {
 
 const ThreadListItem: FC = () => {
   const thread = useThreadListItem();
-  const portfolio = useOptionalPortfolio();
-  const closeMobileSidebar = useCloseMobileSidebar();
+  const { portfolio, scheduled, leavePage } = useSidebarNavigation();
   const runtime = useOptionalAomiRuntime();
   const saved = runtime?.isRemoteThread?.(thread.id) !== false;
   const metadata = runtime?.getThreadMetadata(thread.id);
@@ -295,7 +348,7 @@ const ThreadListItem: FC = () => {
 
   return (
     <ThreadListItemPrimitive.Root
-      {...(portfolio?.open
+      {...(portfolio?.open || scheduled?.page
         ? { "data-active": undefined, "aria-current": undefined }
         : {})}
       data-thread-id={thread.id}
@@ -361,7 +414,7 @@ const ThreadListItem: FC = () => {
       ) : (
         <>
           <ThreadListItemPrimitive.Trigger
-            onClick={closeMobileSidebar}
+            onClick={leavePage}
             className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pl-4 pr-1 text-start max-md:py-2.5"
           >
             {/* The dot pulses while Aomi works and turns amber for pending

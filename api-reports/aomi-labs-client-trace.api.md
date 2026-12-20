@@ -523,6 +523,7 @@ export type TraceItem<T extends TraceToolPart = TraceToolPart, R extends TraceRu
     kind: "tool";
     tool: T;
     key: string;
+    reads?: T[];
 } | {
     kind: "note";
     text: string;
@@ -583,7 +584,7 @@ export type TraceSegment<T extends TraceItem = TraceItem> = {
 };
 
 // @public
-export function traceSegments<T extends TraceItem>(items: readonly T[]): TraceSegment<T>[];
+export function traceSegments<T extends TraceItem>(items: readonly T[], groupWalletRequests?: boolean): TraceSegment<T>[];
 
 // @public
 export type TraceTextPart = {

@@ -17,10 +17,10 @@ sources_of_truth:
 
 # Working Trace Presentation Contract
 
-The shared widget presents tool calls in one chronological trace. Every word,
-icon and chip comes from the host: each `tool_update`, `tool_complete` and
+The shared widget presents tool calls in one chronological trace. For individual
+steps, the host supplies the title, icon and chips. Each `tool_update`, `tool_complete` and
 inline tool message carries `display` (OpenAPI `Display`), and so does every
-`CommitView`. The widget draws it as given and invents no wording. Portal and
+`CommitView`. The widget supplies group headings and counts. Portal and
 embedded widgets consume the same implementation.
 
 ## Questions
@@ -123,8 +123,18 @@ step and offers Continue. The widget never retries automatically.
 
 ## Bursts
 
-A burst groups consecutive steps between child rows, wallet requests and
-prose. Package activations appear in order alongside the calls before and
+A burst groups consecutive steps between child rows and prose. Adjacent
+wallet requests form a separate burst. Two or more share one “Wallet
+requests” heading and count. Each keeps its own wallet, chain and status
+inside. Successful output pages carrying a matching `source_call_id` fold
+into their producer even across other steps. Failed and unmatched reads
+remain visible. Live child runs belong to their issuing turn or its explicit
+continuations. An optimistic new turn cannot inherit an earlier run.
+Sibling unsigned expiry receipts appear once with a count.
+
+![Five requests expanded in the Portal browser test](wallet-requests.png)
+
+Package activations appear in order alongside the calls before and
 after them. Open the burst to see each activation's package name and icon.
 The five-row window follows the newest work while running and opens at the
 first step on replay. “Show all” expands the list in place.

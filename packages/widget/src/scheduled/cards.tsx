@@ -1,21 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect } from "react";
+import { useContext, useEffect } from "react";
 import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { ReportMarkdown } from "@/thread/markdown-text";
 import { AomiButton } from "@/ui/aomi/button";
 import { asFiniteNumber, asString } from "@aomi-labs/client/trace";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { cadence, localTime, taskTitle } from "./model";
-
-export const ScheduledContext = createContext<{
-  open: (id?: string, run?: string) => void;
-  close: () => void;
-  refresh: () => void;
-  active: boolean;
-  count?: number;
-  unread: boolean;
-} | null>(null);
+import { ScheduledContext } from "./frame";
 
 export function ScheduledCard({
   result,
@@ -81,7 +73,7 @@ export function ReportCard({
         }
       />
       {report.final_text && (
-        <div className="type-body break-words px-5 py-3">
+        <div className="type-body px-5 py-3 break-words">
           <ReportMarkdown text={report.final_text} />
         </div>
       )}

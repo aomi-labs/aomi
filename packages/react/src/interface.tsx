@@ -153,6 +153,8 @@ export type AomiRuntimeApi = {
   /** Ordered events of the open chat's visible conversation: the turns an
    * Edit or Rerun replaced are left out, as the chat leaves them out. */
   events: readonly Event[];
+  /** Backend identity of the current turn, when known. */
+  turnId?: string | null;
   /** State of the current turn, as the backend reports it. */
   turnState?: TurnState;
 };

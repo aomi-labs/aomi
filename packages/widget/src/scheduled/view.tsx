@@ -13,12 +13,13 @@ import {
   projectAssistantMessages,
 } from "@aomi-labs/react";
 import { ReportMarkdown } from "@/thread/markdown-text";
+import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { StatusPill, Tag } from "@/ui/aomi/status-pill";
 import { Segmented } from "@/ui/aomi/segmented";
-import { ScheduledContext } from "./cards";
 import { cadence, localTime, runOutcome, taskTitle } from "./model";
+import { ScheduledContext, type ScheduledViewProps } from "./frame";
 
 const filters = ["All", "Recurring", "Watches", "Finished"] as const;
 
@@ -48,19 +49,26 @@ function TaskStatus({ task }: { task: ScheduledThreadView }) {
   return <StatusPill>{task.retired ? "Finished" : "Scheduled"}</StatusPill>;
 }
 
+function SignInPrompt() {
+  const { openPicker } = useWalletPicker();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p className="text-aomi-muted type-row">
+        Sign in to see your scheduled tasks, watches, and reports.
+      </p>
+      <AomiButton onClick={() => openPicker()}>Sign in</AomiButton>
+    </div>
+  );
+}
+
 export function ScheduledView({
+  signedIn,
   tasks,
   fetching,
   error,
   id,
   run,
-}: {
-  tasks?: ScheduledThreadView[];
-  fetching: boolean;
-  error: boolean;
-  id?: string;
-  run?: string;
-}) {
+}: ScheduledViewProps) {
   const { open, close, refresh } = useContext(ScheduledContext)!;
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
   const task = tasks?.find((t) => t.id === id);
@@ -78,9 +86,11 @@ export function ScheduledView({
   });
   return (
     <div className="text-aomi-fg min-h-0 flex-1 overflow-y-auto">
-      <div className="@lg:p-8 mx-auto flex max-w-3xl flex-col gap-5 p-4">
+      <div className="mx-auto flex max-w-3xl flex-col gap-5 p-4 @lg:p-8">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="type-section">{run ? "Run thread" : "Scheduled"}</h2>
+          <h2 className="type-section">
+            {run ? "Run thread" : id ? "Task details" : "Scheduled tasks"}
+          </h2>
           <AomiButton
             variant="ghost"
             onClick={() => (run ? open(id) : id ? open() : close())}
@@ -88,7 +98,9 @@ export function ScheduledView({
             {run ? "Back to task" : id ? "All tasks" : "Back to chat"}
           </AomiButton>
         </div>
-        {run ? (
+        {!signedIn ? (
+          <SignInPrompt />
+        ) : run ? (
           <RunThread id={run} />
         ) : error ? (
           <Retry retry={refresh} />
@@ -223,7 +235,7 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
       {latest && (
         <ListGroup>
           {runRow(latest, "Latest report")}
-          <div className="type-body break-words px-5 py-4">
+          <div className="type-body px-5 py-4 break-words">
             {text ? <ReportMarkdown text={text} /> : "No summary available."}
           </div>
         </ListGroup>
@@ -241,7 +253,7 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
         </ListGroup>
       )}
       <h3 className="type-section">Original instructions</h3>
-      <p className="type-row whitespace-pre-wrap break-words">{task.intent}</p>
+      <p className="type-row break-words whitespace-pre-wrap">{task.intent}</p>
       <div className="flex flex-wrap items-center gap-2">
         {removal && (
           <AomiButton

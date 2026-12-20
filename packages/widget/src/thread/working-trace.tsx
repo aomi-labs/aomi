@@ -73,7 +73,7 @@ function traceLines(items: readonly TraceItem[]): Segment[] {
   const lines: Segment[] = [];
   const pending: BurstItem[] = [];
   const flush = () => {
-    lines.push(...traceSegments(pending));
+    lines.push(...traceSegments(pending, true));
     pending.length = 0;
   };
   for (const item of items) {

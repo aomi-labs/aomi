@@ -295,7 +295,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
   });
 
-  it("names a visitor who becomes a guest on its first turn", async () => {
+  it("names a visitor who becomes a guest once its first turn ends", async () => {
     walletKitState.current = { accountStatus: "ready" };
     const fetchAccount = vi.fn(async () =>
       Response.json({
@@ -315,7 +315,11 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(analytics.identifyAccount).toHaveBeenLastCalledWith(null);
     expect(fetchAccount).not.toHaveBeenCalled();
 
+    // A read while the turn runs can precede the guest; read once it ends.
     runtimeState.current.isRunning = true;
+    await act(async () => view.rerender(<PortalAomiFrame />));
+    expect(fetchAccount).not.toHaveBeenCalled();
+    runtimeState.current.isRunning = false;
     await act(async () => view.rerender(<PortalAomiFrame />));
     await waitFor(() =>
       expect(analytics.identifyAccount).toHaveBeenLastCalledWith({

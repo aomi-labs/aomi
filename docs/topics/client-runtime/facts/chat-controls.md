@@ -181,7 +181,8 @@ does not activate a package. The model can load it when needed.
 
 ## Scheduled tasks
 
-Signed-in viewers open Scheduled below New chat. The account transport reads
+Signed-in viewers open Scheduled and Portfolio below New chat; a guest sees
+neither. The account transport reads
 `/api/account/scheduled-intents` and each task's `/runs` history. A run opens
 as a read-only transcript without switching the active conversation. The
 widget stores the latest seen completion time per viewer. A durable

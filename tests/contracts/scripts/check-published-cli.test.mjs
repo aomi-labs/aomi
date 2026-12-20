@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkPublishedCli } from "./check-published-cli.mjs";
+import { checkPublishedCli } from "../../../scripts/check-published-cli.mjs";
 
 let root;
 const sleep = vi.fn();

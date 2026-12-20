@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { NPM_PACKAGE_DIRECTORIES } from "./npm-package-directories.mjs";
 const tag = process.env.GITHUB_REF_NAME;
 if (!/^packages-v/.test(tag ?? ""))
   throw new Error(
@@ -48,21 +49,9 @@ if (
   }).trim()
 )
   throw new Error("Refuse to publish a modified tracked checkout");
-const directories = [
-  "packages/client",
-  "packages/react",
-  "packages/service-identity",
-  "packages/account",
-  "packages/deploy",
-  // The CLI's optional binaries go first, so its install can resolve them.
-  "packages/build-core-linux-x64",
-  "packages/build-core-darwin-arm64",
-  "packages/cli",
-  "packages/widget",
-];
 // Every package is checked before the first registry write, so a missing
 // file publishes nothing rather than half a release.
-const publishable = directories.filter((directory) => {
+const publishable = NPM_PACKAGE_DIRECTORIES.filter((directory) => {
   const path = resolve(directory, "package.json");
   if (!existsSync(path))
     throw new Error(`Missing publishable manifest: ${directory}`);

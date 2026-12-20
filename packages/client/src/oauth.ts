@@ -74,6 +74,7 @@ export async function discoverAomiAuthorizationServer(input: {
     throw new AomiOAuthError(
       "discovery_failed",
       `OAuth discovery failed: HTTP ${response.status}`,
+      response.status,
     );
   }
   const body = (await response.json()) as Record<string, unknown>;
@@ -236,7 +237,8 @@ async function registerDeviceClient(
     signal: input.signal,
   });
   const body = await jsonRecord(response);
-  if (!response.ok) throw oauthResponseError("invalid_client", body);
+  if (!response.ok)
+    throw oauthResponseError("invalid_client", body, response.status);
   return requiredString(body.client_id, "client_id");
 }
 
@@ -272,7 +274,8 @@ export async function createAomiBrowserGrantManager(
     if (!response.ok)
       throw new AomiOAuthError(
         "invalid_grant",
-        "Cannot verify the selected account",
+        `Cannot verify the selected account (HTTP ${response.status})`,
+        response.status,
       );
     const { payload } = await jwtVerify(
       grant.accessToken,
@@ -534,7 +537,11 @@ export async function acquireAomiBrowserGrant(
       );
       const ticketBody = await jsonRecord(ticketResponse);
       if (!ticketResponse.ok) {
-        throw oauthResponseError("bootstrap_ticket_failed", ticketBody);
+        throw oauthResponseError(
+          "bootstrap_ticket_failed",
+          ticketBody,
+          ticketResponse.status,
+        );
       }
       popup.postMessage(
         {
@@ -585,7 +592,8 @@ export async function acquireAomiBrowserGrant(
       signal: input.signal,
     });
     const tokenBody = await jsonRecord(tokenResponse);
-    if (!tokenResponse.ok) throw oauthResponseError("token_error", tokenBody);
+    if (!tokenResponse.ok)
+      throw oauthResponseError("token_error", tokenBody, tokenResponse.status);
     return {
       ...tokenGrant({
         body: tokenBody,
@@ -636,7 +644,11 @@ export async function acquireAomiDeviceGrant(input: {
   );
   const code = await jsonRecord(codeResponse);
   if (!codeResponse.ok)
-    throw oauthResponseError("device_authorization_failed", code);
+    throw oauthResponseError(
+      "device_authorization_failed",
+      code,
+      codeResponse.status,
+    );
   const deviceCode = requiredString(code.device_code, "device_code");
   const userCode = requiredString(code.user_code, "user_code");
   const verificationUri = requiredUrl(
@@ -682,7 +694,7 @@ export async function acquireAomiDeviceGrant(input: {
         intervalMs += 5_000;
         continue;
       }
-      throw oauthResponseError(code, body);
+      throw oauthResponseError(code, body, response.status);
     }
     return tokenGrant({
       body,
@@ -734,7 +746,8 @@ export async function refreshAomiOAuthGrant(input: {
         body: params,
       });
   const body = await jsonRecord(response);
-  if (!response.ok) throw oauthResponseError("refresh_failed", body);
+  if (!response.ok)
+    throw oauthResponseError("refresh_failed", body, response.status);
   const grant = tokenGrant({
     body,
     issuer: input.grant.issuer,
@@ -771,6 +784,7 @@ export async function revokeAomiOAuthGrant(input: {
     throw new AomiOAuthError(
       "revoke_failed",
       `OAuth revocation failed: HTTP ${response.status}`,
+      response.status,
     );
   }
 }
@@ -813,11 +827,18 @@ function tokenGrant(input: {
 function oauthResponseError(
   fallback: string,
   body: Record<string, unknown>,
+  status?: number,
 ): AomiOAuthError {
   const code = typeof body.error === "string" ? body.error : fallback;
+  const description =
+    typeof body.error_description === "string"
+      ? body.error_description
+      : typeof body.message === "string"
+        ? body.message
+        : undefined;
   const message =
-    typeof body.error_description === "string" ? body.error_description : code;
-  return new AomiOAuthError(code, message);
+    description ?? (status !== undefined ? `${code} (HTTP ${status})` : code);
+  return new AomiOAuthError(code, message, status);
 }
 
 async function jsonRecord(
