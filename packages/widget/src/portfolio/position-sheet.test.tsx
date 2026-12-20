@@ -73,9 +73,24 @@ describe("position sheet", () => {
     expect(sheet.getByText("1,000 USDC")).toBeVisible();
     expect(sheet.getByText("1,000")).toBeVisible();
     expect(sheet.getByText("Token mix")).toBeVisible();
+    expect(sheet.getByText(/can earn swap fees/)).toBeVisible();
     expect(sheet.getByText("100%")).toBeVisible();
     expect(sheet.getByText("0%")).toBeVisible();
     expect(sheet.queryByText(/tick|bin|bps/i)).toBeNull();
+  });
+
+  it("warns at the exclusive upper tick without suggesting a zero move", () => {
+    const leg = { ...aave.position.legs[0]!, role: "underlying", decimals: 6 };
+    const sheet = openPosition({
+      kind: "concentrated",
+      range: { lower: -10, upper: 0, current: 0, liquidity: "5" },
+      legs: [leg, { ...leg, asset: "USDC", symbol: "USDC" }],
+    });
+    expect(sheet.getByRole("button", { name: "Above range" })).toBeVisible();
+    expect(sheet.getByText(/below the upper limit/)).toHaveClass(
+      "bg-aomi-warning-tint",
+    );
+    expect(sheet.queryByText(/would need to/)).toBeNull();
   });
 
   it("handles missing pool metadata without exposing raw indices", () => {

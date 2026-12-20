@@ -10,7 +10,13 @@ import { formatChange } from "@/lib/format-change";
 import { LegMark } from "./parts";
 import { Distribution } from "./holdings";
 import { Fact } from "./detail-sheet";
-import { detailAmount, formatPrice, legSymbol, type perpMarket } from "./model";
+import {
+  detailAmount,
+  formatPrice,
+  legSymbol,
+  type perpMarket,
+  rangeState,
+} from "./model";
 
 /** One underlying per share can be quoted only for a single-asset vault. */
 export function Shares({ legs }: { legs: PortfolioLeg[] }) {
@@ -203,7 +209,7 @@ export function PoolRange({
       </p>
     );
   }
-  const outside = spot != null && (spot < low || spot > high);
+  const outside = rangeState(range)?.tone === "warning";
   return (
     <div className="type-meta flex flex-col gap-3 pt-4 tabular-nums">
       <section>
@@ -248,10 +254,10 @@ export function PoolRange({
               : "bg-aomi-surface-2 text-aomi-muted",
           )}
         >
-          {outside
-            ? `${legSymbol(base)} would need to ${spot < low ? "rise" : "fall"} ${(Math.abs((spot < low ? low : high) / spot - 1) * 100).toFixed(2)}% to reach your range.`
-            : spot === high && !step
-              ? "The price is at the upper limit of your range."
+          {outside && current === upper
+            ? "The price must fall below the upper limit for your liquidity to earn swap fees again."
+            : outside
+              ? `${legSymbol(base)} would need to ${spot < low ? "rise" : "fall"} ${(Math.abs((spot < low ? low : high) / spot - 1) * 100).toFixed(2)}% to reach your range.`
               : "Your liquidity can earn swap fees while the price is in range."}
         </p>
       )}

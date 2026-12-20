@@ -183,6 +183,20 @@ describe("positions", () => {
       ),
     ).toEqual(["Aave", "WETH / USDT #1419047"]);
   });
+
+  it("finds a vault by its full ID when the picker title is shortened", () => {
+    const vault = byTitle("steakUSDC");
+    const position = {
+      ...vault.position,
+      name: null,
+      id: "abcdefghijklmnop",
+      legs: vault.position.legs.filter((leg) => leg.role !== "held"),
+    };
+    expect(positionTitle(position)).toBe("abcdef…mnop");
+    expect(pickerPositions([{ ...vault, position }], position.id)).toHaveLength(
+      1,
+    );
+  });
 });
 
 describe("freshness and coverage", () => {

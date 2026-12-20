@@ -14,6 +14,7 @@ import {
   type PortfolioLeg,
   type PortfolioPosition,
   type PortfolioPrice,
+  type PortfolioRange,
   type PortfolioResponse,
   type PortfolioToken,
   type PortfolioTokenChoice,
@@ -283,6 +284,18 @@ export type Tone = "neutral" | "success" | "warning" | "danger";
 export const healthTone = (factor: number): Tone =>
   factor < 1.1 ? "danger" : factor < 1.5 ? "warning" : "success";
 
+export function rangeState(
+  range: PortfolioRange,
+): { text: string; tone: Tone } | null {
+  const { lower, upper, current, bin_step_bps, liquidity } = range;
+  if (liquidity === "0") return { text: "No liquidity", tone: "neutral" };
+  if (current == null) return null;
+  if (current < lower) return { text: "Below range", tone: "warning" };
+  if (bin_step_bps ? current > upper : current >= upper)
+    return { text: "Above range", tone: "warning" };
+  return { text: "In range", tone: "success" };
+}
+
 /**
  * The state beside a position's value: a lending account's health factor
  * where the protocol reports one, else its debt over supply (never a health
@@ -313,15 +326,8 @@ export function positionState(
       };
     }
   }
-  if (position.kind === "concentrated" && position.range) {
-    const { lower, upper, current, bin_step_bps, liquidity } = position.range;
-    if (liquidity === "0") return { text: "No liquidity", tone: "neutral" };
-    if (current == null) return null;
-    if (current < lower) return { text: "Below range", tone: "warning" };
-    if (bin_step_bps ? current > upper : current >= upper)
-      return { text: "Above range", tone: "warning" };
-    return { text: "In range", tone: "success" };
-  }
+  if (position.kind === "concentrated" && position.range)
+    return rangeState(position.range);
   if (position.kind === "perp" && position.perp) {
     const { size_usd, collateral_usd } = position.perp;
     if (collateral_usd > 0)
@@ -1252,7 +1258,7 @@ export function coverageSummary(
 }
 
 /** The positions the "$" picker offers: with nothing typed the four largest;
- * else those whose title, package, kind or assets match. */
+ * else those whose title, ID, package, kind, chain or assets match. */
 export function pickerPositions(
   rows: readonly PositionRow[],
   query: string,
@@ -1265,6 +1271,7 @@ export function pickerPositions(
     const { position } = wallets[0];
     return [
       positionTitle(position, names),
+      position.id,
       packageName(position.package, names),
       kindLabel(position.kind),
       tokenChainLabel(position.chain),
