@@ -19,7 +19,7 @@ import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/account/account-management/controls";
 import { DetailSheet, DetailBody, Fact, PortfolioTabs } from "./detail-sheet";
-import { Margin, PoolRange, Shares } from "./position-facts";
+import { PerpOverview, PoolRange, Shares } from "./position-facts";
 import {
   ago,
   detailAmount,
@@ -28,7 +28,7 @@ import {
   legLabel,
   shortKey,
   positionState,
-  positionTitle,
+  perpMarket,
   positionAmount,
   isControlled,
   oldest,
@@ -42,6 +42,8 @@ import { formatUsd, packageName } from "@aomi-labs/client/trace";
 import {
   ChainLabel,
   PositionSummary,
+  PositionHeading,
+  PerpPnl,
   PositionDescription,
   LegMark,
   PositionMarkIcon,
@@ -245,11 +247,13 @@ export function MarketSheet({
   return (
     <DetailSheet
       kind="position"
-      className={manyLegs ? "sm:h-[720px]" : "sm:h-[612px]"}
+      className={
+        manyLegs || first.position.range ? "sm:h-[720px]" : "sm:h-[612px]"
+      }
       mark={
         <PositionMarkIcon row={first} className="size-7 shrink-0 self-center" />
       }
-      title={positionTitle(first.position, names)}
+      title={<PositionHeading position={first.position} names={names} />}
       description={
         <PositionDescription position={first.position} names={names} />
       }
@@ -320,10 +324,11 @@ function PositionBody({
   names: ReadonlyMap<string, string>;
 }) {
   const { position } = row;
-  const [tab, setTab] = useState<
-    "Holdings" | "Health" | "Range" | "Margin" | "Details"
-  >("Holdings");
   const { kind, health, range, perp } = position;
+  const market = perpMarket(position);
+  const [tab, setTab] = useState<
+    "Holdings" | "Health" | "Range" | "Overview" | "Details"
+  >(range && kind === "concentrated" ? "Range" : "Holdings");
   const facts =
     kind === "lending" &&
     health?.debt &&
@@ -331,11 +336,15 @@ function PositionBody({
       ? "Health"
       : kind === "concentrated" && range
         ? "Range"
-        : kind === "perp" && perp
-          ? "Margin"
-          : null;
-  const active = tab === "Details" || tab === facts ? tab : "Holdings";
-  const state = positionState(position);
+        : null;
+  const overview = perp && market;
+  const active =
+    tab === "Details" || tab === facts
+      ? tab
+      : overview
+        ? "Overview"
+        : "Holdings";
+  const state = overview ? null : positionState(position);
   const held = heldAs(position);
   const quote = oldest(position.legs.map((leg) => leg.price?.observed_at));
   const priced = valueLegs(position).filter((leg) => leg.usd !== null);
@@ -346,7 +355,7 @@ function PositionBody({
 
   return (
     <DetailBody
-      summary={<PositionSummary rows={[row]} />}
+      summary={!overview && <PositionSummary rows={[row]} />}
       label={
         kind === "vault"
           ? "Deposited value"
@@ -355,35 +364,42 @@ function PositionBody({
             : "Net position"
       }
       value={positionAmount(position)}
+      sideLabel={overview ? "Net P&L" : undefined}
       side={
-        state &&
-        (facts && position.usd !== null ? (
-          <button
-            type="button"
-            onClick={() => setTab(facts)}
-            className={cn(
-              "type-label inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium",
-              toneText[state.tone],
-              state.tone === "danger"
-                ? "bg-aomi-danger-tint"
-                : state.tone === "warning"
-                  ? "bg-aomi-warning-tint"
-                  : state.tone === "success"
-                    ? "bg-aomi-success-tint"
-                    : "bg-aomi-surface-2",
-            )}
-          >
-            {facts === "Health" && (
-              <TrendUpIcon aria-hidden className="size-3.5" />
-            )}
-            {state.text}
-            <InfoIcon aria-hidden className="size-3" />
-          </button>
+        overview ? (
+          <div className="type-meta ml-auto text-right">
+            <PerpPnl quote={perp} detailed />
+          </div>
         ) : (
-          <span className={cn("type-meta", toneText[state.tone])}>
-            {state.text}
-          </span>
-        ))
+          state &&
+          (facts && position.usd !== null ? (
+            <button
+              type="button"
+              onClick={() => setTab(facts)}
+              className={cn(
+                "type-label inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium",
+                toneText[state.tone],
+                state.tone === "danger"
+                  ? "bg-aomi-danger-tint"
+                  : state.tone === "warning"
+                    ? "bg-aomi-warning-tint"
+                    : state.tone === "success"
+                      ? "bg-aomi-success-tint"
+                      : "bg-aomi-surface-2",
+              )}
+            >
+              {facts === "Health" && (
+                <TrendUpIcon aria-hidden className="size-3.5" />
+              )}
+              {state.text}
+              <InfoIcon aria-hidden className="size-3" />
+            </button>
+          ) : (
+            <span className={cn("type-meta", toneText[state.tone])}>
+              {state.text}
+            </span>
+          ))
+        )
       }
     >
       {position.usd === null && (
@@ -400,7 +416,11 @@ function PositionBody({
         <PortfolioTabs
           label="Position"
           items={
-            facts ? ["Holdings", facts, "Details"] : ["Holdings", "Details"]
+            overview
+              ? ["Overview", "Details"]
+              : facts
+                ? ["Holdings", facts, "Details"]
+                : ["Holdings", "Details"]
           }
           value={active}
           onChange={setTab}
@@ -426,7 +446,9 @@ function PositionBody({
       {active === "Range" && range && (
         <PoolRange range={range} legs={position.legs} />
       )}
-      {active === "Margin" && perp && <Margin quote={perp} />}
+      {active === "Overview" && overview && (
+        <PerpOverview quote={perp} market={market} />
+      )}
       {active === "Details" && (
         <div className="divide-aomi-border-soft divide-y pt-1">
           <WalletFact holder={row} onBack={onBack} />
@@ -434,6 +456,11 @@ function PositionBody({
             <ChainLabel chain={position.chain} />
           </Fact>
           <Fact label="Protocol">{packageName(position.package, names)}</Fact>
+          {market && (
+            <Fact label="Underlying token">
+              {market.leg.symbol ?? shortAddress(market.leg.asset)}
+            </Fact>
+          )}
           {held && position.legs.some((leg) => leg.role === "held") && (
             <Fact label="Held as">{held}</Fact>
           )}

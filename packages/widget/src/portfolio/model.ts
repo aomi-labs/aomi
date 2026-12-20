@@ -149,6 +149,32 @@ export function oldest(
 export const legSymbol = (leg: PortfolioLeg) =>
   leg.symbol || shortKey(leg.asset);
 
+// Perps track the market, even when the venue uses a bridged token as its index.
+// Match the mint, never rewrite a wallet balance or an unrelated token's ticker.
+const perpMarkets = new Map([
+  ["So11111111111111111111111111111111111111112", "SOL"],
+  ["7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "ETH"],
+  ["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "BTC"],
+]);
+
+export function perpMarket(position: PortfolioPosition) {
+  if (position.kind !== "perp") return null;
+  const leg = position.legs.find(
+    (l) => l.role === "long" || l.role === "short",
+  );
+  if (!leg) return null;
+  const quote = position.perp;
+  const leverage =
+    quote && quote.collateral_usd > 0
+      ? Number((quote.size_usd / quote.collateral_usd).toFixed(2))
+      : null;
+  return {
+    leg,
+    symbol: perpMarkets.get(leg.asset) ?? legSymbol(leg),
+    leverage,
+  };
+}
+
 export const activeLeg = (leg: PortfolioLeg) =>
   leg.raw !== "0" &&
   (leg.sign !== 0 || leg.role === "long" || leg.role === "short");
@@ -179,6 +205,9 @@ export function positionTitle(
   position: PortfolioPosition,
   names?: ReadonlyMap<string, string>,
 ): string {
+  const market = perpMarket(position);
+  if (market && (position.perp || !position.name))
+    return `${market.symbol} ${market.leg.role}`;
   if (position.name) return position.name;
   const assets = distinctSymbols(
     position.legs.filter((leg) =>
@@ -194,13 +223,8 @@ export function positionTitle(
       const id = heldAs(position);
       return [assets.join(" / "), id].filter(Boolean).join(" ");
     }
-    case "perp": {
-      const side = position.legs.find(
-        (leg) => leg.role === "long" || leg.role === "short",
-      );
-      if (side) return `${legSymbol(side)} ${side.role}`;
+    case "perp":
       return packageName(position.package, names);
-    }
     case "receipt":
     case "vault":
       return heldAs(position) ?? assets.join(" / ");

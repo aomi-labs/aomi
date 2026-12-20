@@ -94,7 +94,8 @@ React chat widget and for first-party host composition.
   it a value. The dust tab uses the priced rows already loaded.
 - Portfolio also labels networks from the package catalog, including Gnosis
   and Unichain. A portfolio network does not imply wallet signing support.
-- Token and position sheets open on Holdings. For multiple wallets, the
+- Token and position sheets default to Holdings except for ranges and
+  quoted perpetual trades. For multiple wallets, the
   first view shows each wallet's share. A selected or sole wallet shows
   the split by chain. Shares use listed dollar values and are omitted for
   missing prices, negative balances or a zero total.
@@ -114,15 +115,18 @@ React chat widget and for first-party host composition.
   The marker stops at 2.50+, and the number above it keeps the reported
   value to two decimal places. Both use the same risk colors as the summary.
   Debt / supply appears when both sides have prices.
-- A Range tab shows pool bounds. A reported current tick or bin enables
-  the range indicator. The upper tick is exclusive and the upper bin is
-  inclusive. Price labels use both token decimals and preserve pool order,
+- Concentrated positions open on Range with the price band, the move to
+  each bound and the token mix by priced value excluding fees. A reported
+  current tick or bin enables the marker. The upper tick is exclusive and
+  the upper bin is inclusive. Prices use both decimals and preserve pool order,
   even when one side has a zero balance. A tick gives an approximate price.
 - Vault Holdings shows shares and the amount per share for a single
   underlying asset. Only the underlying contributes to the total.
-  A perpetual trade with a venue quote has a Margin tab. The trade's
-  equity contributes to net worth once. Size and collateral are shown
-  separately, and net P&L is equity less posted collateral.
+- A quoted perpetual trade opens on Overview. The direction badge shows
+  size divided by collateral. Only equity contributes to net worth. Net
+  P&L is equity less posted collateral, with the percentage relative to
+  collateral. Liquidation distance is measured from the mark price.
+  The underlying token symbol remains in Details.
 - All, Tokens and Positions filter both layouts. Filter holdings combines
   token, protocol, wallet and chain choices. Wallet and chain mirror the header.
   Token and protocol narrow the lists and their subtotals. Matching positions

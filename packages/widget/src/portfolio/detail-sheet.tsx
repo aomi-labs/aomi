@@ -146,18 +146,23 @@ export function DetailBody({
   label,
   value,
   side,
+  sideLabel,
   summary,
   children,
 }: {
   label: string;
   value: string;
   side?: ReactNode;
+  sideLabel?: string;
   summary?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <>
-      <div className="text-aomi-muted type-meta">{label}</div>
+      <div className="text-aomi-muted type-meta flex justify-between gap-2">
+        {label}
+        {sideLabel && <span>{sideLabel}</span>}
+      </div>
       <div className="mb-4 flex flex-col gap-1">
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <span className="type-amount max-sm:type-title-page min-w-0 leading-tight! break-words">
@@ -187,7 +192,7 @@ export function DetailSheet({
   kind: "token" | "position";
   className?: string;
   mark: ReactNode;
-  title: string;
+  title: ReactNode;
   description: ReactNode;
   wallet: boolean;
   children: ReactNode;

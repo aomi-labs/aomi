@@ -5,8 +5,12 @@ import type {
 } from "@aomi-labs/client";
 import { formatUsd } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
+import { ArrowRightIcon } from "@/icons/ui-icons";
+import { formatChange } from "@/lib/format-change";
+import { LegMark } from "./parts";
+import { Distribution } from "./holdings";
 import { Fact } from "./detail-sheet";
-import { detailAmount, formatPrice, legSymbol } from "./model";
+import { detailAmount, formatPrice, legSymbol, type perpMarket } from "./model";
 
 /** One underlying per share can be quoted only for a single-asset vault. */
 export function Shares({ legs }: { legs: PortfolioLeg[] }) {
@@ -28,36 +32,148 @@ export function Shares({ legs }: { legs: PortfolioLeg[] }) {
   );
 }
 
-export function Margin({ quote }: { quote: PortfolioPerp }) {
-  const change = quote.equity_usd - quote.collateral_usd;
+export function PerpOverview({
+  quote,
+  market,
+}: {
+  quote: PortfolioPerp;
+  market: NonNullable<ReturnType<typeof perpMarket>>;
+}) {
+  const { leg, symbol } = market;
+  const {
+    mark_usd: mark,
+    entry_usd: entry,
+    liquidation_usd: liquidation,
+  } = quote;
+  const move =
+    liquidation != null && mark > 0 ? (liquidation / mark - 1) * 100 : null;
   return (
-    <div className="divide-aomi-border-soft divide-y pt-1 tabular-nums">
-      <Fact label="Position size">{formatUsd(quote.size_usd)}</Fact>
-      <Fact label="Collateral">{formatUsd(quote.collateral_usd)}</Fact>
-      <Fact label="Net P&L">
-        <span
-          className={cn(
-            change > 0 && "text-aomi-success",
-            change < 0 && "text-aomi-danger",
+    <div className="type-meta flex flex-col gap-5 pt-4 tabular-nums">
+      <div className="flex flex-wrap justify-between gap-2">
+        <div>
+          <div className="text-aomi-muted">Position size</div>
+          <div className="type-section-page mt-1">
+            {formatUsd(quote.size_usd)}
+          </div>
+          {leg.amount != null && (
+            <div className="text-aomi-muted mt-0.5">
+              {detailAmount(leg.amount)} {symbol}
+            </div>
           )}
-        >
-          {change > 0 && "+"}
-          {formatUsd(change)}
-        </span>
-      </Fact>
-      <Fact label="Entry price">{formatPrice(quote.entry_usd)}</Fact>
-      <Fact label="Mark price">{formatPrice(quote.mark_usd)}</Fact>
-      <Fact label="Est. liquidation price">
-        {quote.liquidation_usd == null
-          ? "Unavailable"
-          : formatPrice(quote.liquidation_usd)}
-      </Fact>
+        </div>
+        <div className="text-right">
+          <div className="text-aomi-muted">Collateral</div>
+          <div className="type-section-page mt-1">
+            {formatUsd(quote.collateral_usd)}
+          </div>
+          {market.leverage != null && (
+            <div className="text-aomi-muted mt-0.5">
+              {market.leverage}× leverage
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="bg-aomi-surface-2 rounded-card flex items-center justify-between gap-2 p-4">
+        <div>
+          <div className="text-aomi-muted">Entry price</div>
+          <div className="type-section mt-1">{formatPrice(entry)}</div>
+        </div>
+        <div className="text-aomi-muted type-label flex flex-col items-center gap-1">
+          {entry > 0 && formatChange((mark / entry - 1) * 100)}
+          <ArrowRightIcon className="size-4" aria-hidden />
+        </div>
+        <div className="text-right">
+          <div className="text-aomi-muted">Mark price</div>
+          <div className="type-section mt-1">{formatPrice(mark)}</div>
+        </div>
+      </div>
+      <section>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="type-row">Est. liquidation price</h3>
+          <span className="type-section">
+            {liquidation == null ? "Unavailable" : formatPrice(liquidation)}
+          </span>
+        </div>
+        {move != null && (
+          <>
+            <div className="text-aomi-muted mt-1 flex flex-wrap items-baseline justify-between gap-1">
+              <span>Distance to liquidation</span>
+              <span className="text-aomi-fg font-medium">
+                {move === 0
+                  ? "At mark"
+                  : `${Math.abs(move).toFixed(2)}% ${move < 0 ? "below" : "above"} mark`}
+              </span>
+            </div>
+            <div aria-hidden className="mt-4">
+              <div className="bg-aomi-muted/15 relative h-3.5 rounded-sm [mask-image:repeating-linear-gradient(to_right,black_0_5px,transparent_5px_8px)]">
+                <div
+                  className="from-aomi-danger to-aomi-accent h-full bg-linear-to-r to-45%"
+                  style={{
+                    clipPath: `inset(0 ${Math.max(0, 100 - Math.abs(move))}% 0 0)`,
+                  }}
+                />
+              </div>
+              <div className="type-label text-aomi-muted mt-1.5 flex justify-between">
+                <span>0%</span>
+                <span>50%</span>
+                <span>100%+</span>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
     </div>
   );
 }
 
-// A tick quotes the start of an interval, so its price is approximate.
-// The pool's token order includes the side with zero balance.
+function poolPrice(value: number) {
+  return value.toLocaleString("en-US", {
+    maximumSignificantDigits: 6,
+    notation: value < 1e-6 || value >= 1e9 ? "scientific" : "standard",
+  });
+}
+
+/** One linear price axis with room for the market on either side of the band. */
+function PriceBand({
+  low,
+  high,
+  spot,
+}: {
+  low: number;
+  high: number;
+  spot: number;
+}) {
+  const start = Math.min(low, spot);
+  const span = Math.max(high, spot) - start;
+  const at = (n: number) => `${span ? 10 + 80 * ((n - start) / span) : 50}%`;
+  return (
+    <div aria-hidden className="relative mt-9 mb-3 h-14">
+      <div className="absolute inset-0 [mask-image:repeating-linear-gradient(to_right,black_0_8px,transparent_8px_11px)]">
+        <span className="bg-aomi-muted/15 absolute inset-x-0 bottom-0 h-1/2" />
+        <span
+          className="from-aomi-accent-strong/85 to-aomi-accent/30 absolute inset-y-0 bg-linear-to-b"
+          style={{ left: at(low), right: `calc(100% - ${at(high)})` }}
+        />
+      </div>
+      {[low, high].map((n, i) => (
+        <span
+          key={i}
+          className="border-aomi-accent-strong absolute -inset-y-1 border-l border-dashed"
+          style={{ left: at(n) }}
+        />
+      ))}
+      <div
+        className="bg-aomi-fg absolute -inset-y-1 w-0.5 -translate-x-1/2"
+        style={{ left: at(spot) }}
+      >
+        <span className="bg-aomi-fg text-aomi-raised type-label absolute bottom-full left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 font-medium">
+          Now
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function PoolRange({
   range,
   legs,
@@ -65,68 +181,90 @@ export function PoolRange({
   range: PortfolioRange;
   legs: PortfolioLeg[];
 }) {
-  const { lower, upper, current, bin_step_bps: step } = range;
+  // Pool order includes the side with zero balance. A tick gives an approximate price.
   const [base, quote] = legs.filter((leg) => leg.role === "underlying");
+  const { lower, upper, current, bin_step_bps: step } = range;
   const scale =
     base?.decimals != null && quote?.decimals != null
       ? 10 ** (base.decimals - quote.decimals)
-      : null;
-  const price = (index: number) => {
-    if (scale == null) return null;
-    const value = scale * (1 + (step ?? 1) / 10000) ** index;
-    return Number.isFinite(value) && value > 0
-      ? value.toLocaleString("en-US", {
-          maximumSignificantDigits: 6,
-          notation: value < 1e-6 || value >= 1e9 ? "scientific" : "standard",
-        })
-      : null;
-  };
-  const spot = current == null ? null : price(current);
-  const unit = step ? "Bin" : "Tick";
-  const percent =
-    current == null || lower === upper
-      ? 50
-      : Math.max(0, Math.min(100, (100 * (current - lower)) / (upper - lower)));
+      : NaN;
+  const price = (index: number) => scale * (1 + (step ?? 1) / 10000) ** index;
+  const low = price(lower),
+    high = price(upper);
+  const value = current == null ? NaN : price(current);
+  const spot = value > 0 && Number.isFinite(value) ? value : null;
+  if (!(low > 0 && high >= low && Number.isFinite(high))) {
+    return (
+      <p className="type-meta text-aomi-muted pt-4">
+        Price range unavailable for this pool.
+      </p>
+    );
+  }
+  const outside = spot != null && (spot < low || spot > high);
   return (
-    <div className="type-meta flex flex-col gap-3 pt-3 tabular-nums">
-      {spot && (
-        <Fact label={`${legSymbol(quote)} per ${legSymbol(base)}`}>
-          <span className="type-section-page">
-            {!step && "≈ "}
-            {spot}
+    <div className="type-meta flex flex-col gap-3 pt-4 tabular-nums">
+      <section>
+        <div className="flex flex-wrap items-baseline justify-between gap-1">
+          <span className="text-aomi-muted">
+            Current {legSymbol(base)} price
           </span>
-        </Fact>
-      )}
-      {current != null && lower < upper && (
-        <div
-          aria-hidden
-          className="bg-aomi-accent-strong/20 relative mx-1.5 my-1 h-1.5 rounded-full"
+          <span className="type-section-page">
+            {spot ? (
+              <>
+                {!step && "≈ "}
+                {poolPrice(spot)} {legSymbol(quote)}
+              </>
+            ) : (
+              "Current price unavailable"
+            )}
+          </span>
+        </div>
+        {spot != null && <PriceBand low={low} high={high} spot={spot} />}
+        <div className="mt-3 flex justify-between gap-2">
+          {[low, high].map((bound, i) => (
+            <div key={i} className={cn("min-w-0", i && "text-right")}>
+              <div className="text-aomi-muted type-label">
+                {i ? "Max price" : "Min price"}
+              </div>
+              <div className="type-section">{poolPrice(bound)}</div>
+              {spot != null && (
+                <div className="text-aomi-muted type-label">
+                  {formatChange((bound / spot - 1) * 100)} from current
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+      {spot != null && range.liquidity !== "0" && (
+        <p
+          className={cn(
+            "rounded-control px-3 py-2",
+            outside
+              ? "bg-aomi-warning-tint text-aomi-warning-ink"
+              : "bg-aomi-surface-2 text-aomi-muted",
+          )}
         >
-          <span
-            className="ring-aomi-raised bg-aomi-accent-strong absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2"
-            style={{ left: `${percent}%` }}
-          />
-        </div>
+          {outside
+            ? `${legSymbol(base)} would need to ${spot < low ? "rise" : "fall"} ${(Math.abs((spot < low ? low : high) / spot - 1) * 100).toFixed(2)}% to reach your range.`
+            : spot === high && !step
+              ? "The price is at the upper limit of your range."
+              : "Your liquidity can earn swap fees while the price is in range."}
+        </p>
       )}
-      <div className="flex items-start justify-between gap-3">
-        {[lower, upper].map((bound, i) => (
-          <div key={i} className={cn("min-w-0", i && "text-right")}>
-            <div className="text-aomi-muted type-label">
-              {i ? "Upper" : "Lower"}
-            </div>
-            {spot && <div className="type-row">{price(bound)}</div>}
-            <div className="text-aomi-muted type-label">
-              {unit} {bound}
-            </div>
-          </div>
-        ))}
-      </div>
-      {current != null && (
-        <div className="border-aomi-border-soft border-t pt-1">
-          <Fact label={step ? "Active bin" : "Current tick"}>{current}</Fact>
-          {step != null && <Fact label="Bin step">{step} bps</Fact>}
-        </div>
-      )}
+      <Distribution
+        heading={<h3 className="type-row mb-2">Token mix</h3>}
+        items={[base, quote].map((leg) => ({
+          key: leg.asset,
+          name: (
+            <span className="inline-flex items-center gap-2">
+              <LegMark leg={leg} className="size-4" />
+              {leg.amount != null && detailAmount(leg.amount)} {legSymbol(leg)}
+            </span>
+          ),
+          usd: leg.usd,
+        }))}
+      />
     </div>
   );
 }

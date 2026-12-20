@@ -6,12 +6,15 @@ import type { KeyboardEvent, ReactNode } from "react";
 import {
   tokenChainLabel,
   shortAddress,
+  type PortfolioPerp,
   type PortfolioLeg,
   type PortfolioToken,
 } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
 import {
   ArrowsOutLineHorizontalIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
   BankIcon,
   CaretDownIcon,
   CaretUpIcon,
@@ -41,6 +44,7 @@ import {
   activeLeg,
   legLabel,
   legSymbol,
+  perpMarket,
   positionState,
   positionTitle,
   positionTotals,
@@ -126,7 +130,64 @@ export function PositionMarkIcon({
   className?: string;
 }) {
   const Mark = positionMark(row.position);
+  const market = perpMarket(row.position);
+  if (market && row.position.perp)
+    return <LegMark leg={market.leg} className={className} />;
   return <Mark aria-hidden className={className} />;
+}
+
+export function PositionHeading({
+  position,
+  names,
+}: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
+  const market = perpMarket(position);
+  if (!market || !position.perp) return positionTitle(position, names);
+  const long = market.leg.role === "long";
+  const Arrow = long ? ArrowUpIcon : ArrowDownIcon;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {market.symbol}
+      <span
+        className={cn(
+          "type-label inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 font-medium",
+          long
+            ? "bg-aomi-success-tint text-aomi-success"
+            : "bg-aomi-danger-tint text-aomi-danger",
+        )}
+      >
+        <Arrow aria-hidden className="size-3.5" />
+        {long ? "Long" : "Short"}
+        {market.leverage != null && <span>{market.leverage}×</span>}
+      </span>
+    </span>
+  );
+}
+
+export function PerpPnl({
+  quote,
+  detailed = false,
+}: {
+  quote: PortfolioPerp;
+  detailed?: boolean;
+}) {
+  const pnl = quote.equity_usd - quote.collateral_usd;
+  return (
+    <span
+      className={cn(
+        "flex flex-wrap items-baseline justify-end gap-x-1 tabular-nums",
+        toneText[changeTone(pnl)],
+      )}
+    >
+      <span className={detailed ? "type-section-page" : undefined}>
+        {pnl >= 0.005 && "+"}
+        {formatUsd(pnl)}
+      </span>
+      {detailed && quote.collateral_usd > 0 && (
+        <span>({formatChange((100 * pnl) / quote.collateral_usd)})</span>
+      )}
+      {!detailed && <span>P&amp;L</span>}
+    </span>
+  );
 }
 
 export function ChainLabel({ chain }: { chain: string }) {
@@ -432,6 +493,21 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
 
 function PositionBalances({ group }: { group: PositionGroup }) {
   const { position } = group.wallets[0];
+  const market = perpMarket(position);
+  if (market && position.perp) {
+    return (
+      <div className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 items-center justify-between gap-1 border-t pt-3 tabular-nums @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:flex-col @[40rem]:items-start @[40rem]:border-0 @[40rem]:pt-0">
+        <span className="type-row truncate">
+          {market.leg.amount == null
+            ? "Size unavailable"
+            : `${formatAmount(market.leg.amount)} ${market.symbol}`}
+        </span>
+        <span className="text-aomi-muted">
+          {formatUsd(position.perp.size_usd)} size
+        </span>
+      </div>
+    );
+  }
   const active = group.legs.filter(activeLeg);
   const fees = active.filter((leg) => leg.role === "fees");
   const legs = active.filter((leg) => leg.role !== "fees");
@@ -493,10 +569,12 @@ export function PositionDescription({
         <span>{protocol} ·</span>
       )}
       <ChainLabel chain={position.chain} />
-      <span className="inline-flex items-center gap-1">
-        · <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
-        {kindLabel(position.kind)}
-      </span>
+      {position.kind !== "perp" && (
+        <span className="inline-flex items-center gap-1">
+          · <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
+          {kindLabel(position.kind)}
+        </span>
+      )}
     </span>
   );
 }
@@ -534,7 +612,9 @@ export function PositionTile({
       <div className="flex min-w-0 items-center gap-2 @[24rem]:gap-2.5">
         <PositionMarkIcon row={row} className="size-7 shrink-0" />
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="type-row line-clamp-2 break-words">{title}</span>
+          <span className="type-row line-clamp-2 break-words">
+            <PositionHeading position={position} names={names} />
+          </span>
           <div className="text-aomi-muted type-meta">
             <PositionDescription position={position} names={names} />
           </div>
@@ -546,13 +626,22 @@ export function PositionTile({
         </div>
       </div>
       <div className="col-end-[-1] row-start-1 flex flex-col items-end gap-0.5 text-right">
+        {position.perp && (
+          <span className="text-aomi-muted type-label">Equity</span>
+        )}
         <span className="type-section tabular-nums">
           {group.usd === null ? "Not priced" : formatUsd(group.usd)}
         </span>
-        {state && (
-          <span className={cn("type-meta max-w-36", toneText[state.tone])}>
-            {state.text}
+        {position.perp ? (
+          <span className="type-meta">
+            <PerpPnl quote={position.perp} />
           </span>
+        ) : (
+          state && (
+            <span className={cn("type-meta max-w-36", toneText[state.tone])}>
+              {state.text}
+            </span>
+          )
         )}
       </div>
       <PositionBalances group={group} />

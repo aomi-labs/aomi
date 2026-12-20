@@ -2,7 +2,7 @@
 
 ## 6.0.49
 
-- Show liquidity ranges, vault shares and perpetual trade margin in the portfolio. Perpetual positions contribute their quoted equity to net worth.
+- Show liquidity price bands, token mix and vault shares in the portfolio. Show perpetual direction, leverage, size, net P&L and distance to liquidation. Perpetual positions contribute their quoted equity to net worth.
 
 ## 6.0.48
 
