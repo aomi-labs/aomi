@@ -7,6 +7,8 @@ import {
   CurrencyCircleDollarIcon,
   HashIcon,
   TextTIcon,
+  ListChecksIcon,
+  ArrowsLeftRightIcon,
 } from "@/icons/ui-icons";
 
 const glyphs = {
@@ -16,6 +18,8 @@ const glyphs = {
   amount: CurrencyCircleDollarIcon,
   number: HashIcon,
   text: TextTIcon,
+  choice: ListChecksIcon,
+  split: ArrowsLeftRightIcon,
 };
 
 export function InputIcon({ type }: { type: WorkflowInput["type"] }) {
@@ -42,6 +46,25 @@ export function InputTag({ input }: { input: WorkflowInput }) {
   );
 }
 
+// The editor and reader resolve the same tokens, including "$Wallet 2".
+export function instructionParts(body: string, inputs: WorkflowInput[]) {
+  const fields = inputs
+    .filter(({ name }) => name)
+    .sort((a, b) => b.name.length - a.name.length);
+  return body.split("$").map((part, i) => {
+    const input = i
+      ? fields.find(
+          ({ name }) =>
+            part.startsWith(name) && !/^\w/.test(part.slice(name.length)),
+        )
+      : undefined;
+    return {
+      input,
+      text: input ? part.slice(input.name.length) : (i ? "$" : "") + part,
+    };
+  });
+}
+
 export function Instructions({
   body,
   inputs,
@@ -49,26 +72,14 @@ export function Instructions({
   body: string;
   inputs: WorkflowInput[];
 }) {
-  // Prefer the longest declared name so $Wallet 2 is distinct from $Wallet.
-  const fields = [...inputs].sort((a, b) => b.name.length - a.name.length);
-  const [first, ...parts] = body.split("$");
   return (
     <p className="leading-relaxed break-words whitespace-pre-wrap">
-      {first}
-      {parts.map((part, i) => {
-        const input = fields.find(
-          ({ name }) =>
-            part.startsWith(name) && !/^\w/.test(part.slice(name.length)),
-        );
-        return input ? (
-          <Fragment key={i}>
-            <InputTag input={input} />
-            {part.slice(input.name.length)}
-          </Fragment>
-        ) : (
-          "$" + part
-        );
-      })}
+      {instructionParts(body, inputs).map(({ input, text }, i) => (
+        <Fragment key={i}>
+          {input && <InputTag input={input} />}
+          {text}
+        </Fragment>
+      ))}
     </p>
   );
 }

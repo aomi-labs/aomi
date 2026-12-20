@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { running } from "./model";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 
 const FAST = 3000;
@@ -56,18 +57,16 @@ function useSharedPoll(
 
 /**
  * The viewer's workflows and runs. `active` keeps the list fresh while the Hub
- * is open, `pending` polls fast for a requested run, and `runId` waits for one
+ * is open and `runId` waits for one
  * receipt. All readers of a viewer share one poll.
  */
 export function useWorkflows(
   viewer?: string,
   {
     active = false,
-    pending = false,
     runId,
   }: {
     active?: boolean;
-    pending?: boolean;
     runId?: string;
   } = {},
 ) {
@@ -80,32 +79,25 @@ export function useWorkflows(
     fetcher: (signal) => account.listWorkflows(signal),
   });
   const { refetch, data } = result;
-  const running = data?.runs.some(
-    (run) => run.status === "processing" || run.status === "pending",
-  );
+  const inFlight = data?.runs.some(running);
 
   const receipt = runId
     ? data?.runs.find((r) => r.thread_id === runId || r.job_id === runId)
     : undefined;
   const found = !!receipt;
-  const waiting =
-    receipt?.status === "processing" || receipt?.status === "pending";
+  const waiting = receipt && running(receipt);
   const [expired, setExpired] = useState<string>();
   useEffect(() => {
     if (!viewer || !runId || found) return;
     const timer = setTimeout(() => setExpired(runId), RECEIPT_WAIT);
     return () => clearTimeout(timer);
   }, [viewer, runId, found]);
-  const watching = !!runId && (found ? waiting : expired !== runId);
+  const watching = !!runId && (found ? !!waiting : expired !== runId);
 
   useSharedPoll(
     viewer,
     refetch,
-    pending || watching || (active && running)
-      ? FAST
-      : active
-        ? SLOW
-        : undefined,
+    watching || (active && inFlight) ? FAST : active ? SLOW : undefined,
   );
   return { ...result, receipt, watching };
 }

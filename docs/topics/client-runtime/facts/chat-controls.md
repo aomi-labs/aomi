@@ -4,6 +4,10 @@ owner: frontend
 status: authoritative
 sources_of_truth:
   - packages/client/src/references.ts
+  - packages/client/src/account/scheduled.ts
+  - packages/widget/src/scheduled/launch.tsx
+  - packages/widget/src/scheduled/receipt.tsx
+  - packages/widget/src/scheduled/run-review.tsx
   - packages/widget/src/controls/payment-required-gate.tsx
   - packages/widget/src/thread/notice-codes.ts
   - packages/widget/src/thread/reply.tsx
@@ -184,16 +188,41 @@ does not activate a package. The model can load it when needed.
 The Workflows page has Saved, Scheduled and Runs tabs. Signed-in viewers
 can write private instructions or ask Aomi in a new chat to create instructions
 or a script. The account transport uses `/api/account/workflows` for saved
-definitions and run receipts. Runs and schedules pin the version, inputs and
-wallet permission at review. Schedules run at a time or when a read-only
+definitions and run receipts. A report runs with read-only tools. A transaction
+run prepares a wallet review. Older definitions without a purpose ask the
+viewer to choose before launching. Script tests simulate in isolation and
+discard drafts. Retrying a launch reuses its request ID.
+
+Amounts may name a token directly or reference a token input. A balance limit
+also names a wallet input. Only a verified balance for that exact wallet and
+deployment enables a slider. A budget and a scheduled amount stay editable as
+decimal text. The server checks balance limits again on execution. Source
+wallets constrain the signers. Recipients and read targets confer no signing
+rights.
+
+The run sheet follows a specific execution even if a newer one starts.
+Scripts can return Markdown or a record with a `report` string. Chat Markdown,
+references and charts render above the separate activity and run details.
+The timestamp opens recent runs for that workflow. Search by time, report
+text or status. The information button opens metadata, inputs and returned
+data separately. The transaction panel loads the owned, ordered batch and checks its thread, membership, signer, network and
+revision. In a conversation, wallet actions remain in the activity sidebar.
+Opening the run separately resolves the same request. The wallet decides
+whether to proceed. Confirmed effects come from receipts. A partly completed
+run can start a draft asking Aomi to recheck the remainder. The portal offers
+fresh preparation on expiry or rejection only when the server can rule out a
+wallet attempt for the whole batch.
+
+Schedules pin the reviewed binding and run at a time or when a read-only
 condition first evaluates to true. A recurring condition re-arms after a false
 observation. Aomi composes the condition in chat. The schedule shows the exact
 program and lets users reuse it with a new binding for the same workflow version.
-Workflow runs are isolated from the chat.
+Review-each-run schedules issue a reminder. Opening it explicitly prepares a
+fresh simulation. Only eligible agent wallets can opt into automatic runs.
 
 For existing scheduled tasks, the account transport reads
-`/api/account/scheduled-intents` and each task's `/runs` history. A run opens
-as a read-only transcript without switching the active conversation. The
+`/api/account/scheduled-intents` and each task's `/runs` history. Run history opens
+without switching the active conversation. The
 widget stores the latest seen completion time per viewer. A durable
 `spawned_thread_completed` event adds a report to the originating chat.
 Deleting a schedule requires confirmation.

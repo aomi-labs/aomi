@@ -39,7 +39,9 @@ import {
   ActionsMenu,
   type MenuItem,
 } from "@/account/account-management/controls";
-import { InputIcon, inputLabel } from "./inputs";
+import { InputIcon, inputLabel, instructionParts } from "./inputs";
+import { Segmented } from "@/ui/aomi/segmented";
+import { FieldOptions, replaceInput, dependentInput } from "./field-options";
 import { PillMenu } from "@/ui/aomi/pill-dropdown";
 
 import { SheetHeader } from "@/wallet/picker/sheet-parts";
@@ -111,7 +113,7 @@ export function Dialog({
   close,
 }: {
   title: string;
-  description: string;
+  description: ReactNode;
   leading?: ReactNode;
   menu?: ReactNode;
   depth?: number;
@@ -462,6 +464,8 @@ const inputTypes: WorkflowInput["type"][] = [
   "token",
   "chain",
   "amount",
+  "choice",
+  "split",
   "number",
   "text",
 ];
@@ -481,6 +485,44 @@ export function Write({
   const [insertAt, setInsertAt] = useState<number>();
   const [body, setBody] = useState(initial?.body ?? "");
   const [inputs, setInputs] = useState(initial?.inputs ?? []);
+  const editing = useRef<{ inputs: WorkflowInput[]; body: string }>(undefined);
+  function rename(index: number, name: string) {
+    // Resolve against the original text so intermediate edits, including an
+    // empty name or a temporary duplicate, cannot rebind another input.
+    const from = editing.current ?? { inputs, body };
+    const field = from.inputs[index]!;
+    setInputs(replaceInput(from.inputs, index, { ...field, name }));
+    setBody(
+      instructionParts(from.body, from.inputs)
+        .map(({ input, text }) =>
+          input ? "$" + (input === field ? name : input.name) + text : text,
+        )
+        .join(""),
+    );
+    setError("");
+  }
+  function remove(index: number) {
+    const field = inputs[index]!;
+    const usedBy = dependentInput(inputs, field.name);
+    if (usedBy)
+      return setError(
+        "Change the reference in " +
+          inputLabel(usedBy.name) +
+          " before removing " +
+          inputLabel(field.name) +
+          ".",
+      );
+    if (instructionParts(body, inputs).some((part) => part.input === field))
+      return setError(
+        "Remove $" + field.name + " from the instructions first.",
+      );
+    setError("");
+    setInputs(inputs.filter((_, i) => i !== index));
+    setInsertAt(undefined);
+  }
+  const [intent, setIntent] = useState<"report" | "transaction">(
+    initial?.intent ?? "report",
+  );
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const { account } = useAomiRuntime();
@@ -502,6 +544,21 @@ export function Write({
       setError("Give each input a unique name.");
       return;
     }
+    for (const input of inputs) {
+      if (input.asset === "")
+        return setError("Choose the token for " + input.name + ".");
+      if (input.name !== input.name.trim())
+        return setError(
+          "Remove spaces from the start or end of each input name.",
+        );
+      if (input.options) {
+        const choices = new Set(
+          input.options.map((o) => o.trim().toLowerCase()),
+        );
+        if (choices.has("") || choices.size !== input.options.length)
+          return setError("Give each option a unique label.");
+      }
+    }
     setBusy(true);
     setError("");
     const fields: Omit<WorkflowDraft, "id" | "version"> = {
@@ -509,7 +566,10 @@ export function Write({
       body: body.trim(),
       description: body.trim().split("\n")[0].slice(0, 100),
       kind: "instructions",
-      inputs: inputs.map((i) => ({ ...i, name: i.name.trim() })),
+      intent,
+      inputs: inputs.map((i) =>
+        i.options ? { ...i, options: i.options.map((o) => o.trim()) } : i,
+      ),
     };
     const draft: WorkflowDraft = initial
       ? {
@@ -556,6 +616,16 @@ export function Write({
           placeholder="Morning brief"
         />
       </Field>
+      <Segmented
+        label="Workflow purpose"
+        value={intent}
+        onChange={setIntent}
+        fullWidth
+        options={[
+          { value: "report", label: "Report" },
+          { value: "transaction", label: "Prepare transactions" },
+        ]}
+      />
       <Field label="Instructions">
         <textarea
           className={cn(fieldClass, "min-h-32 resize-y")}
@@ -634,7 +704,12 @@ export function Write({
               name = inputLabel(type) + " " + i;
             setInputs([
               ...inputs,
-              { name, type: type as WorkflowInput["type"] },
+              {
+                name,
+                type: type as WorkflowInput["type"],
+                ...(type === "choice" && { options: ["Yes", "No"] }),
+                ...(type === "split" && { options: ["", ""] }),
+              },
             ]);
           }}
         >
@@ -660,44 +735,51 @@ export function Write({
           {inputs.map((input, i) => (
             <div
               key={i}
-              className="border-aomi-border rounded-control flex items-center gap-2.5 border p-2"
+              className="border-aomi-border rounded-control grid gap-2 border p-2"
             >
-              <span
-                className="bg-aomi-surface-2 rounded-chip grid size-7 shrink-0 place-items-center"
-                title={inputLabel(input.type)}
-              >
-                <InputIcon type={input.type} />
-              </span>
-              <input
-                aria-label={"Input " + (i + 1) + " name"}
-                placeholder="Name this input"
-                className="rounded-chip min-w-0 flex-1 bg-transparent px-1 py-1"
-                maxLength={64}
-                value={input.name}
-                onChange={(e) =>
-                  setInputs(
-                    inputs.map((x, j) =>
-                      i === j ? { ...x, name: e.target.value } : x,
-                    ),
-                  )
-                }
-              />
-              {input.name.trim().toLowerCase() !== input.type && (
-                <span className="type-meta text-aomi-muted">
-                  {inputLabel(input.type)}
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="bg-aomi-surface-2 rounded-chip grid size-7 shrink-0 place-items-center"
+                  title={inputLabel(input.type)}
+                >
+                  <InputIcon type={input.type} />
                 </span>
-              )}
-              <AomiButton
-                size="icon"
-                variant="ghost"
-                aria-label={"Remove " + input.name}
-                onClick={() => {
-                  setInputs(inputs.filter((_, idx) => idx !== i));
-                  setInsertAt(undefined);
+                <input
+                  aria-label={"Input " + (i + 1) + " name"}
+                  placeholder="Name this input"
+                  className="rounded-chip min-w-0 flex-1 bg-transparent px-1 py-1"
+                  maxLength={64}
+                  value={input.name}
+                  onFocus={() => {
+                    editing.current = { inputs, body };
+                  }}
+                  onBlur={() => {
+                    editing.current = undefined;
+                  }}
+                  onChange={(e) => rename(i, e.target.value)}
+                />
+                {input.name.trim().toLowerCase() !== input.type && (
+                  <span className="type-meta text-aomi-muted">
+                    {inputLabel(input.type)}
+                  </span>
+                )}
+                <AomiButton
+                  size="icon"
+                  variant="ghost"
+                  aria-label={"Remove " + input.name}
+                  onClick={() => remove(i)}
+                >
+                  <XIcon size={14} />
+                </AomiButton>
+              </div>
+              <FieldOptions
+                field={input}
+                fields={inputs}
+                change={(next) => {
+                  setError("");
+                  setInputs(replaceInput(inputs, i, next));
                 }}
-              >
-                <XIcon size={14} />
-              </AomiButton>
+              />
             </div>
           ))}
         </div>

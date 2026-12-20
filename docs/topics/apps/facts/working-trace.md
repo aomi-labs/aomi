@@ -9,6 +9,9 @@ sources_of_truth:
   - packages/widget/src/thread/trace-display.ts
   - packages/widget/src/thread/trace-icons.tsx
   - packages/widget/src/thread/trace-burst.tsx
+  - packages/widget/src/thread/trace-motion.tsx
+  - packages/widget/src/scheduled/run-trace.tsx
+  - packages/widget/src/scheduled/use-run.ts
   - packages/widget/src/thread/trace-line.tsx
   - packages/widget/src/thread/working-agent.tsx
   - packages/widget/src/thread/working-trace-rows.tsx
@@ -22,6 +25,14 @@ steps, the host supplies the title, icon and chips. Each `tool_update`, `tool_co
 inline tool message carries `display` (OpenAPI `Display`), and so does every
 `CommitView`. The widget supplies group headings and counts. Portal and
 embedded widgets consume the same implementation.
+
+In the standalone workflow sheet one run starts expanded. Its steps align
+with the trace header. Chat and the sheet share a scrolling window, edge
+fades, follow behavior and the control to reveal all steps. The sheet has room
+for four steps before folding the overflow. The authenticated activity stream
+merges starts and finishes by step index. A reconnect replays the same
+indices. Completed activity stays visible while a wallet request arrives and
+the host finishes persisting the receipt. The receipt then supplies the steps.
 
 A completed turn folds once the answer is ready and the pointer and keyboard
 focus have left the steps. Opening a step preserves its expansion inside the

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import {
   shortAddress,
   tokenChainLabel,
   type Workflow,
+  type WorkflowRun,
   type WorkflowBinding,
   type ScheduledThreadView,
   type WorkflowSchedule,
@@ -22,7 +23,7 @@ import {
   ChatCircleIcon,
   StackIcon,
   WalletIcon,
-  EyeIcon,
+  FlaskIcon,
   FlowArrowIcon,
   ClockIcon,
   LightningIcon,
@@ -30,6 +31,7 @@ import {
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
+import { ReplyLabel, ReplyScope } from "@/thread/reply";
 import { PillDropdown } from "@/ui/aomi/pill-dropdown";
 import { Segmented } from "@/ui/aomi/segmented";
 import { FormField as Field, fieldClass } from "@/ui/aomi/form-field";
@@ -48,7 +50,15 @@ import {
   workflowError,
   type Ask,
 } from "./workflows";
-import { localTime, permissionLabel } from "./model";
+import { localTime } from "./model";
+import {
+  AmountAsset,
+  amountUnit,
+  WorkflowAmount,
+  WorkflowOptions,
+  deployment,
+} from "./quantity";
+import { tokenMark } from "@/composer/capability-composer/tokens";
 
 type Frequency = "Once" | "Daily" | "Weekly";
 const days = [
@@ -177,6 +187,7 @@ type Wallets = ReturnType<typeof useLaunchWallets>["wallets"];
 
 export function Launch({
   workflow,
+  previousRun,
   schedules,
   scheduled,
   close,
@@ -185,6 +196,7 @@ export function Launch({
   done,
 }: {
   workflow: Workflow;
+  previousRun?: WorkflowRun;
   schedules: ScheduledThreadView[];
   scheduled: boolean;
   close: () => void;
@@ -194,18 +206,54 @@ export function Launch({
 }) {
   const { account } = useAomiRuntime();
   const networks = useWorkflowNetworks();
+  const [purpose, setPurpose] = useState<"report" | "transaction">(
+    workflow.intent ?? (previousRun ? "transaction" : "report"),
+  );
+  const transactions = purpose === "transaction";
+  const scriptsCanSign =
+    scheduled && transactions && workflow.kind === "script";
+  const {
+    wallets,
+    signers: available,
+    checking,
+  } = useLaunchWallets(scriptsCanSign);
   const [tokens, setTokens] = useState<Record<string, ChosenToken>>({});
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const input of workflow.inputs) {
+      const last = previousRun?.inputs[input.name];
+      if (input.type === "split") initial[input.name] = "50";
+      // The token picker needs a current deployment, including its decimals.
+      if (!last || input.type === "token") continue;
+      if (input.type === "wallet") {
+        const wallet = wallets.find(
+          (w) => w.id === last || "w_" + w.row.linkedWalletId === last,
+        );
+        if (wallet) initial[input.name] = wallet.id;
+      } else initial[input.name] = last;
+    }
+    return initial;
+  });
+  const issues = useRef(new Map<string, string>());
+  const onIssue = useCallback((name: string, issue?: string) => {
+    if (issue) issues.current.set(name, issue);
+    else issues.current.delete(name);
+  }, []);
+  const launch = useRef<{ key: string; id: string }>(undefined);
   const form = useScheduleForm();
   const { trigger, frequency, date, time, day, reuse, repeat } = form;
-  const [mode, setMode] = useState<Permission>("read");
-  const [review, setReview] = useState<WorkflowBinding | WorkflowSchedule>();
+  const [automatic, setAutomatic] = useState(false);
+  const mode: Permission = !transactions
+    ? "read"
+    : automatic
+      ? "automatic"
+      : "ask";
+  const [review, setReview] = useState<WorkflowSchedule>();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const chainFields = workflow.inputs.filter((i) => i.type === "chain");
   const chainKey = chainFields.length === 1 ? chainFields[0]?.name : undefined;
   const chain = chainKey ? (values[chainKey] ?? "") : undefined;
-  const scriptsCanSign = scheduled && workflow.kind === "script";
   const byCondition = scheduled && trigger === "Condition";
   const compose = byCondition && !reuse?.condition_program;
   const previous = schedules.filter(
@@ -215,7 +263,10 @@ export function Launch({
       t.kind === "condition" &&
       !!t.condition_program,
   );
-  const { wallets, signers, checking } = useLaunchWallets(scriptsCanSign);
+  const sources = workflow.inputs.filter((i) => i.role === "source");
+  const signers = available.filter((w) =>
+    sources.every((i) => values[i.name] === w.id),
+  );
   const [signer, setSigner] = useState("");
   function composeCondition() {
     ask(
@@ -233,6 +284,10 @@ export function Launch({
       for (const field of workflow.inputs)
         if (field.type === "token") delete next[field.name];
       setTokens({});
+    }
+    if (sources.some((i) => i.name === name)) {
+      setAutomatic(false);
+      setSigner("");
     }
     setValues(next);
     setError("");
@@ -253,7 +308,8 @@ export function Launch({
     if (permission === "automatic" && !signers.some((w) => w.id === signer))
       return "Choose an agent wallet with Instant enabled.";
   }
-  function prepare() {
+  function prepare(test = false) {
+    if (busy) return;
     setError("");
     if (
       workflow.inputs.some(
@@ -275,6 +331,8 @@ export function Launch({
       )
     )
       return setError("Enter an amount above zero.");
+    const hint = issues.current.values().next().value;
+    if (hint) return setError(hint);
     const issue = bindingError(mode);
     if (issue) return setError(issue);
     const binding: WorkflowBinding = {
@@ -283,7 +341,7 @@ export function Launch({
       ...(mode === "automatic" && { wallet: signer }),
       permission: mode,
     };
-    if (!scheduled) return setReview(binding);
+    if (!scheduled) return void submit(binding, test);
     if (byCondition) {
       if (!reuse?.condition_program)
         return setError("Choose a condition first.");
@@ -312,18 +370,30 @@ export function Launch({
       setError((e as Error).message);
     }
   }
-  async function submit() {
-    if (!review || busy) return;
-    const issue = bindingError(review.permission);
+  async function submit(
+    binding: WorkflowBinding | WorkflowSchedule,
+    test = false,
+  ) {
+    if (busy) return;
+    const issue = bindingError(binding.permission);
     if (issue) return setError(issue);
     setBusy(true);
     setError("");
     try {
-      const result =
-        "condition" in review || "trigger_at" in review
-          ? await account.scheduleWorkflow(workflow.id, review)
-          : await account.runWorkflow(workflow.id, review);
-      done(result.id);
+      if ("condition" in binding || "trigger_at" in binding) {
+        const { id } = await account.scheduleWorkflow(workflow.id, binding);
+        done(id);
+      } else {
+        const key = JSON.stringify([workflow.id, binding, test]);
+        if (launch.current?.key !== key)
+          launch.current = { key, id: crypto.randomUUID() };
+        const { id } = await account.runWorkflow(workflow.id, {
+          ...binding,
+          request_id: launch.current.id,
+          ...(test && { test }),
+        });
+        done(id);
+      }
     } catch (e) {
       setError(workflowError(e));
     } finally {
@@ -331,33 +401,45 @@ export function Launch({
     }
   }
   const title = review
-    ? scheduled
-      ? "Review schedule"
-      : "Review run"
+    ? "Review schedule"
     : scheduled
       ? "New schedule"
-      : "Run now";
+      : workflow.name;
   const primary = busy ? (
-    "Submitting…"
+    scheduled ? (
+      "Saving…"
+    ) : (
+      "Starting…"
+    )
   ) : compose && !review ? (
     <>
       <ChatCircleIcon size={16} /> Ask Aomi
     </>
-  ) : !review ? (
+  ) : review ? (
+    automatic ? (
+      "Enable and save"
+    ) : (
+      "Save schedule"
+    )
+  ) : scheduled ? (
     "Review"
-  ) : !scheduled ? (
-    "Run now"
-  ) : mode === "automatic" ? (
-    "Enable and save"
+  ) : transactions ? (
+    "Prepare transactions"
   ) : (
-    "Save schedule"
+    "Run report"
   );
-  const resetPermission = () => setMode("read");
+  const resetPermission = () => setAutomatic(false);
   return (
     <Dialog
       title={title}
       depth={review ? 2 : 1}
-      description={workflow.name}
+      description={
+        scheduled
+          ? workflow.name
+          : transactions
+            ? "Review in your wallet before sending"
+            : "Report · No transactions"
+      }
       leading={<Mark name={workflow.name} />}
       close={close}
       actions={
@@ -372,13 +454,27 @@ export function Launch({
           >
             {review ? "Edit" : "Back"}
           </AomiButton>
-          <AomiButton
-            variant="primary"
-            disabled={busy}
-            onClick={review ? submit : compose ? composeCondition : prepare}
-          >
-            {primary}
-          </AomiButton>
+          <span className="ml-auto flex flex-wrap justify-end gap-2">
+            {!scheduled && workflow.kind === "script" && transactions && (
+              <AomiButton disabled={busy} onClick={() => prepare(true)}>
+                <FlaskIcon size={15} />
+                Test only
+              </AomiButton>
+            )}
+            <AomiButton
+              variant="primary"
+              disabled={busy}
+              onClick={
+                review
+                  ? () => void submit(review)
+                  : compose
+                    ? composeCondition
+                    : () => prepare()
+              }
+            >
+              {primary}
+            </AomiButton>
+          </span>
         </>
       }
     >
@@ -405,6 +501,27 @@ export function Launch({
           )}
           {!compose && (
             <>
+              {!workflow.intent && (
+                <div className="grid gap-1.5">
+                  <span className="type-meta text-aomi-muted">
+                    How should this version run?
+                  </span>
+                  <Segmented
+                    label="Run purpose"
+                    value={purpose}
+                    fullWidth
+                    onChange={(next) => {
+                      setPurpose(next);
+                      resetPermission();
+                      setError("");
+                    }}
+                    options={[
+                      { value: "report", label: "Report" },
+                      { value: "transaction", label: "Transactions" },
+                    ]}
+                  />
+                </div>
+              )}
               {workflow.inputs.length > 0 && (
                 <section
                   className={cn(
@@ -412,8 +529,9 @@ export function Launch({
                     scheduled && "border-aomi-border border-t pt-4",
                   )}
                 >
-                  <h3>Inputs</h3>
                   <InputFields
+                    scheduled={scheduled}
+                    onIssue={onIssue}
                     workflow={workflow}
                     values={values}
                     wallets={wallets}
@@ -428,33 +546,57 @@ export function Launch({
                   />
                 </section>
               )}
-              <section
-                className={cn(
-                  "flex flex-col gap-3",
-                  (scheduled || workflow.inputs.length > 0) &&
-                    "border-aomi-border border-t pt-4",
-                )}
-              >
-                <h3>Transactions</h3>
-                <PermissionField
-                  mode={mode}
-                  setMode={setMode}
-                  automatic={signers.length > 0}
-                  scriptsCanSign={scriptsCanSign}
-                  checking={checking}
-                />
-                {mode === "automatic" && (
-                  <WalletField
-                    label="Signing wallet"
-                    wallets={signers}
-                    value={signer}
-                    onChange={(value) => {
-                      setSigner(value);
-                      setError("");
-                    }}
-                  />
-                )}
-              </section>
+              {scheduled && transactions && (
+                <section className="border-aomi-border grid gap-2.5 border-t pt-4">
+                  <h3>Signing</h3>
+                  {scriptsCanSign && (signers.length > 0 || automatic) && (
+                    <Segmented
+                      label="Signing"
+                      fullWidth
+                      value={mode}
+                      onChange={(v) => {
+                        setAutomatic(v === "automatic");
+                        setError("");
+                      }}
+                      options={[
+                        { value: "ask", label: "Review each run" },
+                        {
+                          value: "automatic",
+                          label: "Automatic",
+                          disabled: !signers.length,
+                        },
+                      ]}
+                    />
+                  )}
+                  {automatic && (
+                    <WalletField
+                      label="Signing wallet"
+                      wallets={signers}
+                      value={signer}
+                      onChange={(value) => {
+                        setSigner(value);
+                        setError("");
+                      }}
+                    />
+                  )}
+                  <p className="type-meta text-aomi-muted flex items-center gap-2">
+                    <ShieldCheckIcon size={15} />
+                    {checking
+                      ? "Checking agent wallet access…"
+                      : automatic
+                        ? "Only this wallet can sign. Its rules still apply."
+                        : "Open each reminder to prepare and review the transactions."}
+                  </p>
+                </section>
+              )}
+              {!scheduled && !workflow.inputs.length && (
+                <p>
+                  {workflow.description ||
+                    (transactions
+                      ? "Aomi will simulate the transactions before you review them."
+                      : "Aomi will check the latest data and show the result here.")}
+                </p>
+              )}
             </>
           )}
         </>
@@ -495,11 +637,10 @@ function ReviewSummary({
     <>
       <div className="border-aomi-border rounded-card divide-aomi-border grid grid-cols-1 divide-y border px-3.5 [&>div]:py-3">
         {"trigger_at" in review && review.trigger_at != null && (
-          <>
-            <Pair name="Trigger" value="Time" />
-            <Pair name="Starts" value={localTime(review.trigger_at)} />
-            <Pair name="Frequency" value={frequency} />
-          </>
+          <Pair
+            name="Schedule"
+            value={frequency + " · " + localTime(review.trigger_at)}
+          />
         )}
         {"condition" in review && review.condition && (
           <>
@@ -517,7 +658,38 @@ function ReviewSummary({
               key={i.name}
               name={inputLabel(i.name)}
               value={
-                i.type === "token" ? (
+                i.type === "amount" && i.asset ? (
+                  <AmountAsset input={i} tokens={tokens}>
+                    {(token) => {
+                      const Mark = token && tokenMark(token.icon, token.symbol);
+                      const asset = deployment(i, review.inputs);
+                      return (
+                        <span
+                          className="inline-flex flex-wrap items-center justify-end gap-1.5"
+                          title={asset}
+                        >
+                          {Mark && <Mark className="size-4" />}
+                          {value} {amountUnit(asset, token)}
+                          {asset && (
+                            <span className="text-aomi-muted">
+                              {" "}
+                              · {tokenChainLabel(asset.split("/")[0])}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    }}
+                  </AmountAsset>
+                ) : i.type === "split" ? (
+                  i.options?.[0] +
+                  " " +
+                  value +
+                  "% · " +
+                  i.options?.[1] +
+                  " " +
+                  (100 - Number(value)) +
+                  "%"
+                ) : i.type === "token" ? (
                   <>
                     {tokens[i.name]?.symbol} ·{" "}
                     {tokenChainLabel(value.split("/")[0])}
@@ -536,13 +708,36 @@ function ReviewSummary({
             />
           );
         })}
+        {!!workflow.packages?.length && (
+          <Pair
+            name={workflow.packages.length === 1 ? "Package" : "Packages"}
+            value={
+              <ReplyScope tools={[]}>
+                <span className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+                  {workflow.packages.map((id) => (
+                    <ReplyLabel key={id} id={"package:" + id} />
+                  ))}
+                </span>
+              </ReplyScope>
+            }
+          />
+        )}
         {review.permission === "automatic" && review.wallet && (
           <Pair
             name="Signing wallet"
             value={walletSummary(review.wallet, wallets)}
           />
         )}
-        <Pair name="Permission" value={permissionLabel(review.permission)} />
+        {review.permission !== "read" && (
+          <Pair
+            name="Signing"
+            value={
+              review.permission === "automatic"
+                ? "Automatic"
+                : "Review each run"
+            }
+          />
+        )}
       </div>
       {review.permission === "automatic" && (
         <p className="type-row flex gap-2">
@@ -561,7 +756,11 @@ function ReviewSummary({
         </>
       )}
       <p className="type-meta text-aomi-muted">
-        Follow progress in Runs. Each execution is isolated from chat.
+        {review.permission === "ask"
+          ? "Open each reminder in Runs for a fresh simulation. Nothing is sent until you sign."
+          : review.permission === "automatic"
+            ? "Saving enables future runs. Nothing is sent now."
+            : "Each report will appear in Runs."}
       </p>
     </>
   );
@@ -761,6 +960,8 @@ function TimeFields({ form }: { form: ScheduleForm }) {
 }
 
 function InputFields({
+  scheduled,
+  onIssue,
   workflow,
   values,
   wallets,
@@ -771,6 +972,8 @@ function InputFields({
   onToken,
 }: {
   workflow: Workflow;
+  scheduled: boolean;
+  onIssue: (name: string, issue?: string) => void;
   values: Record<string, string>;
   wallets: Wallets;
   networks: Networks;
@@ -779,11 +982,40 @@ function InputFields({
   onInput: (name: string, value: string) => void;
   onToken: (name: string, value: string, symbol: ChosenToken) => void;
 }) {
+  const amountNetworks = new Set(
+    workflow.inputs
+      .map((i) => deployment(i, values)?.split("/")[0])
+      .filter(Boolean),
+  );
+  const walletId = (name: string) => {
+    const linked = wallets.find((w) => w.id === values[name])?.row
+      .linkedWalletId;
+    return linked ? "w_" + linked : undefined;
+  };
   return (
     <div className="grid gap-3">
       {workflow.inputs.map((i) => (
         <div key={i.name} className="min-w-0">
-          {i.type === "wallet" && !wallets.length ? (
+          {i.type === "amount" ? (
+            <WorkflowAmount
+              input={i}
+              showNetwork={amountNetworks.size > 1}
+              scheduled={scheduled}
+              values={values}
+              tokens={tokens}
+              onInput={onInput}
+              onIssue={onIssue}
+              wallet={i.max && walletId(i.max.balanceOf.input)}
+            />
+          ) : i.type === "split" || i.type === "choice" ? (
+            <WorkflowOptions
+              input={i}
+              total={workflow.inputs.find((t) => t.name === i.total?.input)}
+              values={values}
+              tokens={tokens}
+              onInput={onInput}
+            />
+          ) : i.type === "wallet" && !wallets.length ? (
             <p className="type-meta">Link a wallet to use {i.name}.</p>
           ) : i.type === "wallet" ? (
             <WalletField
@@ -862,78 +1094,6 @@ function WalletField({
         onChange={onChange}
       />
     </div>
-  );
-}
-
-function PermissionField({
-  mode,
-  setMode,
-  automatic,
-  scriptsCanSign,
-  checking,
-}: {
-  mode: Permission;
-  setMode: (mode: Permission) => void;
-  automatic: boolean;
-  scriptsCanSign: boolean;
-  checking: boolean;
-}) {
-  function hint() {
-    if (mode === "ask") return "You review any action before it is sent.";
-    if (checking) return "Checking agent wallet access…";
-    if (scriptsCanSign && !automatic)
-      return "Automatic requires an agent wallet with Instant enabled for Aomi.";
-    if (mode === "automatic")
-      return "Only this wallet can sign. Its Rules still apply.";
-    return "No transactions will be signed.";
-  }
-  return (
-    <>
-      <Segmented
-        label="Permission"
-        value={mode}
-        onChange={setMode}
-        fullWidth
-        options={[
-          {
-            value: "read",
-            label: (
-              <>
-                <EyeIcon className="mr-1.5 size-4 max-sm:hidden" />
-                Read only
-              </>
-            ),
-          },
-          {
-            value: "ask",
-            label: (
-              <>
-                <ShieldCheckIcon className="mr-1.5 size-4 max-sm:hidden" />
-                Ask first
-              </>
-            ),
-          },
-          ...(scriptsCanSign
-            ? [
-                {
-                  value: "automatic" as const,
-                  label: (
-                    <>
-                      <LightningIcon className="mr-1.5 size-4 max-sm:hidden" />
-                      Automatic
-                    </>
-                  ),
-                  disabled: !automatic,
-                },
-              ]
-            : []),
-        ]}
-      />
-      <p className="type-meta text-aomi-muted flex items-center gap-2">
-        <ShieldCheckIcon size={15} />
-        {hint()}
-      </p>
-    </>
   );
 }
 

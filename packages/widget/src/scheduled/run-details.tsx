@@ -38,21 +38,49 @@ export function Disclosure({
   );
 }
 
+function walletFor(
+  wallets: ReturnType<typeof walletPickerItems>,
+  value: string,
+) {
+  return wallets.find(
+    (w) =>
+      w.walletIds?.includes(value) ||
+      w.walletAddresses?.some(
+        (a) =>
+          a === value ||
+          (a.startsWith("0x") && a.toLowerCase() === value.toLowerCase()),
+      ),
+  );
+}
+
+export function SignerLabel({ address }: { address: string }) {
+  const match = walletFor(
+    walletPickerItems(useAomiWalletKit().wallets),
+    address,
+  );
+  return (
+    <span className="inline-flex items-center gap-1.5" title={address}>
+      {match && (
+        <>
+          <match.Icon className="size-4" />
+          {match.label}
+        </>
+      )}{" "}
+      {shortAddress(address)}
+    </span>
+  );
+}
+
 function RunFields({ fields }: { fields: Record<string, unknown> }) {
   const wallets = walletPickerItems(useAomiWalletKit().wallets);
   function display(value: unknown): ReactNode {
     if (value == null) return "—";
     if (typeof value === "boolean") return value ? "Yes" : "No";
+    if (Array.isArray(value))
+      return value.length + (value.length === 1 ? " item" : " items");
+    if (typeof value === "object") return Object.keys(value).length + " fields";
     if (typeof value !== "string") return String(value);
-    const wallet = wallets.find(
-      (w) =>
-        w.walletIds?.includes(value) ||
-        w.walletAddresses?.some(
-          (a) =>
-            a === value ||
-            (a.startsWith("0x") && a.toLowerCase() === value.toLowerCase()),
-        ),
-    );
+    const wallet = walletFor(wallets, value);
     if (wallet)
       return (
         <span
@@ -95,21 +123,39 @@ export function RunSummary({
   } catch {
     return children;
   }
-  const values = Object.values(fields);
-  if (
-    !values.length ||
-    values.some((v) => v != null && typeof v === "object")
-  ) {
+  fields = Object.fromEntries(
+    Object.entries(fields).filter(
+      ([, v]) => v == null || typeof v !== "object",
+    ),
+  );
+  if (!Object.keys(fields).length)
     return (
-      <pre className="type-meta max-h-56 overflow-auto [overflow-wrap:anywhere] whitespace-pre-wrap">
-        {JSON.stringify(fields, null, 2)}
-      </pre>
+      <p className="type-meta text-aomi-muted">
+        This run returned structured data.
+      </p>
     );
-  }
   return (
     <div className="grid min-w-0 gap-2">
       <RunFields fields={fields} />
     </div>
+  );
+}
+
+function ReturnedData({ value }: { value: unknown }) {
+  const fields =
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.entries(value)
+      : [["result", value] as const];
+  if (!fields.length) return null;
+  return (
+    <Disclosure title="Returned data">
+      <RunFields fields={Object.fromEntries(fields.slice(0, 20))} />
+      {fields.length > 20 && (
+        <span className="type-meta text-aomi-muted">
+          Showing the first 20 fields.
+        </span>
+      )}
+    </Disclosure>
   );
 }
 
@@ -118,16 +164,19 @@ type Snapshot = {
   permission?: string | null;
   workflow_version?: number | null;
   test_result?: WorkflowRun["test_result"];
+  data?: unknown;
 };
 export function RunDetails({
   data,
   source,
+  children,
 }: {
   data: Snapshot;
+  children?: ReactNode;
   source?: string;
 }) {
   return (
-    <Disclosure title={source ? "Run details" : "Schedule details"}>
+    <>
       {source && <Pair name="Source" value={source} />}
       {data.workflow_version != null && (
         <Pair name="Version" value={"v" + data.workflow_version} />
@@ -151,6 +200,8 @@ export function RunDetails({
         <Pair name="Permission" value={permissionLabel(data.permission)} />
       )}
       {data.inputs && <RunFields fields={data.inputs} />}
-    </Disclosure>
+      {data.data != null && <ReturnedData value={data.data} />}
+      {children}
+    </>
   );
 }

@@ -33,7 +33,10 @@ export type { ApiErrorFields } from "./api-error";
 export { AomiCreditApiError } from "./account/credits";
 export { AgentApiError, AgentTransport } from "./agent/transport";
 export type { AgentAccessErrorCode } from "./agent/transport";
-export { projectConversationEvents } from "./session/conversation";
+export {
+  projectConversationEvents,
+  projectCommitEvent,
+} from "./session/conversation";
 export { PipelineApiError } from "./pipeline/transport";
 export { PipelineSchemaError } from "./pipeline/schema";
 export type { PipelineDirectory } from "./pipeline/types";

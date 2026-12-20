@@ -96,7 +96,10 @@ export function tokenPickerItem(
 
 const standalone = new QueryClient();
 
-export function deploymentKey({ chain, address }: TokenDeployment) {
+export function deploymentKey({
+  chain,
+  address,
+}: Pick<TokenDeployment, "chain" | "address">) {
   return chain.startsWith("eip155:")
     ? chain + "/" + address.toLowerCase()
     : (normalizeSolanaCluster(chain) ?? chain) + "/" + address;

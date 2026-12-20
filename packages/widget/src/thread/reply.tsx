@@ -91,7 +91,9 @@ export function ReplyLabel({ id }: { id: string }) {
     case "package": {
       // Old replies may contain synthetic IDs made from a venue name.
       // Only a catalog or portfolio match can supply package identity.
-      const name = portfolio?.packageNames.get(ref.value);
+      const name =
+        portfolio?.packageNames.get(ref.value) ??
+        packages?.find((item) => item.id === ref.value)?.label;
       if (!name) return <>{packageName(ref.value)}</>;
       const Icon = traceIcon(id, packages);
       return (

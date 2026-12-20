@@ -62,7 +62,11 @@ export function validDeployment(
   );
 }
 
-export type ChosenToken = { symbol: string; icon: string | null };
+export type ChosenToken = {
+  symbol: string;
+  icon: string | null;
+  decimals?: number;
+};
 
 export function TokenField({
   name,
@@ -91,7 +95,11 @@ export function TokenField({
       const id = deploymentKey(deployment);
       if (!validDeployment(id, networks, chain) || tokens.has(id)) continue;
       const network = networks.find((n) => n.id === id.split("/")[0])!;
-      tokens.set(id, token);
+      tokens.set(id, {
+        symbol: token.symbol,
+        icon: token.icon,
+        decimals: deployment.decimals,
+      });
       branches.push({
         id,
         label: network.label,

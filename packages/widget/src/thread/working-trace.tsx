@@ -43,7 +43,7 @@ import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 
 /** Interstitial prose and tool progress share one chronological trace. */
 
-const formatDuration = (seconds: number): string => {
+export const formatDuration = (seconds: number): string => {
   const totalSeconds = Math.max(1, Math.round(seconds));
   if (totalSeconds < 60) return `${totalSeconds}s`;
   const m = Math.floor(totalSeconds / 60);

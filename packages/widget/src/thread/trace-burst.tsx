@@ -2,7 +2,6 @@
 
 import { type FC, useEffect, useMemo, useRef } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import { CaretDownIcon } from "@/icons/ui-icons";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
   contextDisplay,
@@ -20,7 +19,6 @@ import {
   withoutRepeats,
 } from "@aomi-labs/client/trace";
 
-import { cn } from "@/lib/cn";
 import { TraceLine } from "./trace-line";
 import {
   useTraceAttribution,
@@ -300,18 +298,7 @@ export const TraceBurst: FC<{
             count={rows.length}
             expanded={all}
             onExpandedChange={setAll}
-            more={(expanded) => (
-              <>
-                <CaretDownIcon
-                  className={cn(
-                    "duration-slow mx-0.5 size-3 opacity-75 transition-[rotate]",
-                    expanded && "rotate-180",
-                  )}
-                />
-                {/* Every step, group members included, as the line counts them. */}
-                {expanded ? "Show fewer" : `Show all ${steps.length} steps`}
-              </>
-            )}
+            stepCount={steps.length}
           >
             {rows.map((row, index) => (
               <Grow

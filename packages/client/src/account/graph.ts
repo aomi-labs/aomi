@@ -112,7 +112,7 @@ export type ResolvedAccountLink =
 
 /** Account graph operations use the same authenticated transport as chat. */
 export class AccountGraphTransport {
-  constructor(private readonly transport: RequestResponse) {}
+  constructor(protected readonly transport: RequestResponse) {}
   getAccount(): Promise<AccountGraphResponse> {
     return this.request<AccountGraphResponse>("/v1/account", {
       method: "GET",

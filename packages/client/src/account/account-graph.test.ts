@@ -152,3 +152,47 @@ it("removes precisely the reviewed workflow version through authenticated accoun
   expect(new Headers(init.headers).get("X-Aomi-CSRF")).toBe("1");
   expect(new Headers(init.headers).get("Authorization")).toBe("Bearer session");
 });
+
+it("scopes balance, progress and reminder requests to the signed-in account", async () => {
+  const step = { index: 0, label: "Read price", status: "ok" };
+  const fetch = vi
+    .fn()
+    .mockImplementation(async () => Response.json({}))
+    .mockResolvedValueOnce(
+      new Response(
+        'event: other\r\ndata: {"index":1}\r\n\r\nevent: step\ndata: {}\n\nevent: step\ndata: ' +
+          JSON.stringify(step) +
+          "\n\n",
+        { headers: { "content-type": "text/event-stream" } },
+      ),
+    );
+  const { account } = new AomiClient({
+    baseUrl: "https://aomi.chat",
+    fetch,
+    getAccountBearer: async () => "session",
+  });
+  const { signal } = new AbortController();
+  const onStep = vi.fn();
+  await account.streamWorkflowRun("run/1", signal, onStep);
+  expect(onStep.mock.calls).toEqual([[step]]);
+  await account.getWorkflowRun("run/1", signal);
+  await account.workflowBalance("w_1", "eip155:8453/native", signal);
+  await account.prepareWorkflowRun("run/1");
+  const path = "/api/account/workflows";
+  expect(
+    fetch.mock.calls.map(([url, init]) => {
+      const headers = new Headers(init.headers);
+      expect(headers.get("Authorization")).toBe("Bearer session");
+      if (init.method === "POST") expect(headers.get("X-Aomi-CSRF")).toBe("1");
+      return [init.method, new URL(url).pathname + new URL(url).search];
+    }),
+  ).toEqual([
+    ["GET", path + "/runs/run%2F1/activity"],
+    ["GET", path + "/runs/run%2F1"],
+    ["GET", path + "/balance?wallet=w_1&asset=eip155%3A8453%2Fnative"],
+    ["POST", path + "/runs/run%2F1/prepare"],
+  ]);
+  expect(new Headers(fetch.mock.calls[0][1].headers).get("accept")).toBe(
+    "text/event-stream",
+  );
+});

@@ -1,10 +1,26 @@
+import type { CommitState } from "../commits";
 import type { Display } from "../agent/types";
 
 export type ScheduledRun = {
   thread_id: string;
   started_at: number;
   last_active_at: number;
-  status: "complete" | "failed" | "interrupted" | "processing" | "pending";
+  status:
+    | "complete"
+    | "failed"
+    | "interrupted"
+    | "processing"
+    | "pending"
+    | "review"
+    | "superseded"
+    | "partial"
+    | "expired"
+    | "rejected"
+    | "confirmed"
+    | "needs_signature"
+    | "awaiting_approval"
+    | "confirming";
+  preparing_at?: number | null;
   summary: string | null;
 };
 
@@ -40,7 +56,20 @@ export type ScheduledThreadView = {
 
 export type WorkflowInput = {
   name: string;
-  type: "wallet" | "token" | "amount" | "text" | "chain" | "number";
+  type:
+    | "wallet"
+    | "token"
+    | "amount"
+    | "text"
+    | "chain"
+    | "number"
+    | "choice"
+    | "split";
+  role?: "source" | "recipient" | "read";
+  asset?: string | { input: string };
+  max?: { balanceOf: { input: string } };
+  options?: string[];
+  total?: { input: string };
 };
 export type Workflow = {
   id: string;
@@ -48,6 +77,7 @@ export type Workflow = {
   name: string;
   description: string;
   kind: "instructions" | "script";
+  intent?: "report" | "transaction";
   body: string;
   inputs: WorkflowInput[];
   packages?: string[];
@@ -88,7 +118,22 @@ export type WorkflowSchedule = WorkflowBinding &
   );
 export type WorkflowRun = ScheduledRun & {
   job_id: string;
+  kind?: Workflow["kind"] | "notify" | null;
+  /** The prior batch ended before any wallet or submission attempt. */
+  can_prepare_again?: boolean;
+  transactions?: {
+    ref: string;
+    batch: string;
+    chain: string;
+    family: "evm" | "svm";
+    signer: string;
+    state: CommitState;
+    version: number;
+    expires_at: number;
+  }[];
   parent_thread_id?: string | null;
+  /** A script's bounded return value, available on the single-run endpoint. */
+  data?: unknown;
   staged_count?: number;
   test?: boolean;
   test_result?: {
@@ -119,6 +164,7 @@ export type WorkflowRun = ScheduledRun & {
   permission?: string | null;
   source: "chat" | "manual" | "schedule";
   steps: {
+    index?: number;
     label: string;
     tool?: string;
     display?: Display;
@@ -126,5 +172,4 @@ export type WorkflowRun = ScheduledRun & {
     at?: number | null;
     detail?: string | null;
   }[];
-  awaiting_approval?: string[];
 };

@@ -23,18 +23,24 @@ import {
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
-import { StatusPill, Tag } from "@/ui/aomi/status-pill";
+import { Tag } from "@/ui/aomi/status-pill";
 import { WorkflowLedger, State, type StateLabel } from "./ledger";
-import { RunDetails } from "./run-details";
+import { Disclosure, RunDetails } from "./run-details";
 import { ClockIcon, ChatCircleIcon, PulseIcon } from "@/icons/ui-icons";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
-import { cadence, localTime, runOutcome } from "./model";
+import {
+  cadence,
+  duration,
+  localTime,
+  runState,
+  requiresDecision,
+} from "./model";
 
 function taskStatus(task: ScheduledThreadView): StateLabel {
   const run = task.last_run;
-  const outcome = run && runOutcome(run);
+  if (run && requiresDecision(run)) return runState(run);
   if (task.paused) return { label: "Paused" };
-  if (task.retired === "dead_lettered" || outcome === "failure")
+  if (task.retired === "dead_lettered" || run?.status === "failed")
     return { label: "Last run failed", tone: "danger" };
   if (task.last_error)
     return {
@@ -42,15 +48,11 @@ function taskStatus(task: ScheduledThreadView): StateLabel {
       tone: "danger",
     };
   if (task.retired === "expired") return { label: "Expired" };
-  if (run && !outcome)
-    return {
-      label: run.status === "processing" ? "Running" : "Pending",
-      tone: "warning",
-    };
+  if (run && run.status !== "complete") return runState(run);
   if (task.kind === "condition" && !task.retired)
     return { label: "Watching", tone: "accent" };
   if (task.next_run_at != null) return { label: "Scheduled", tone: "accent" };
-  if (outcome === "success") return { label: "Report ready", tone: "success" };
+  if (run) return { label: "Report ready", tone: "success" };
   return { label: task.retired ? "Finished" : "Scheduled" };
 }
 
@@ -226,19 +228,14 @@ function TaskDetail({
   const latest = data?.[0] ?? task.last_run;
   function runRow(run: ScheduledRun, title?: string) {
     const time = localTime(run.started_at);
-    const outcome = runOutcome(run);
-    const tone = outcome === "failure" ? "danger" : (outcome ?? "warning");
-    const duration = outcome
-      ? `${Math.max(0, run.last_active_at - run.started_at)}s`
-      : "—";
     return (
       <ListRow
         key={run.thread_id}
         title={title ?? time}
-        description={title ? time : duration}
+        description={title ? time : duration(run)}
         trailing={
           <>
-            <StatusPill tone={tone}>{run.status}</StatusPill>
+            <State {...runState(run)} />
             <AomiButton size="sm" onClick={() => open(task.id, run.thread_id)}>
               {title ? "Open run" : "Open"}
             </AomiButton>
@@ -284,7 +281,11 @@ function TaskDetail({
           kept the existing schedule on its reviewed version.
         </p>
       )}
-      {task.workflow_id && <RunDetails data={task} />}
+      {task.workflow_id && (
+        <Disclosure title="Schedule details">
+          <RunDetails data={task} />
+        </Disclosure>
+      )}
       {latest && (
         <ListGroup>
           {runRow(latest, "Latest report")}

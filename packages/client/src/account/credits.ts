@@ -9,7 +9,8 @@ import type {
 } from "./scheduled";
 import type { components } from "../generated/agent-v1/types";
 import { AomiApiError } from "../api-error";
-import { AccountGraphTransport } from "./graph";
+import { AccountGraphTransport, AccountGraphApiError } from "./graph";
+import { readEventStream } from "../internal/event-stream";
 import { AccountWalletsTransport } from "./wallets";
 import { AccountPolicyTransport } from "./policy";
 import { AccountConnectionsTransport } from "./connections";
@@ -204,7 +205,61 @@ export class AccountTransport extends AccountGraphTransport {
     );
   }
 
-  runWorkflow(id: string, binding: WorkflowBinding) {
+  workflowBalance(wallet: string, asset: string, signal?: AbortSignal) {
+    const query = new URLSearchParams({ wallet, asset });
+    return this.request<{
+      balance: string;
+      balance_raw: string;
+      decimals: number;
+    }>(`/api/account/workflows/balance?${query}`, { signal });
+  }
+
+  getWorkflowRun(id: string, signal?: AbortSignal) {
+    return this.request<{ run: WorkflowRun | null }>(
+      `/api/account/workflows/runs/${encodeURIComponent(id)}`,
+      { signal },
+    );
+  }
+
+  prepareWorkflowRun(threadId: string) {
+    return this.request<{ id: string }>(
+      `/api/account/workflows/runs/${encodeURIComponent(threadId)}/prepare`,
+      { method: "POST" },
+    );
+  }
+
+  async streamWorkflowRun(
+    threadId: string,
+    signal: AbortSignal,
+    onStep: (step: WorkflowRun["steps"][number]) => void,
+  ) {
+    const response = await this.transport(
+      "GET",
+      `/api/account/workflows/runs/${encodeURIComponent(threadId)}/activity`,
+      { headers: { accept: "text/event-stream" }, signal },
+    );
+    if (!response.ok)
+      throw new AccountGraphApiError(
+        response.status,
+        undefined,
+        "Activity unavailable",
+      );
+    await readEventStream(response, signal, (event, data) => {
+      if (
+        event === "step" &&
+        data &&
+        typeof data === "object" &&
+        "index" in data &&
+        Number.isSafeInteger(data.index)
+      )
+        onStep(data as WorkflowRun["steps"][number]);
+    });
+  }
+
+  runWorkflow(
+    id: string,
+    binding: WorkflowBinding & { test?: boolean; request_id?: string },
+  ) {
     return this.request<{ id: string }>(
       `/api/account/workflows/${encodeURIComponent(id)}/run`,
       { method: "POST", body: JSON.stringify(binding) },

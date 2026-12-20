@@ -13,7 +13,10 @@ import {
   commitCapabilities,
   type CommitHandle,
   type CommitRefView,
+  type WorkflowRun,
 } from "@aomi-labs/client";
+import { matchesReview, RunReview } from "@/scheduled/run-review";
+import { confirmedEffects } from "@/scheduled/settlement";
 import { CommitSignPanel, commitRelativeTime } from "./commit-sign-panel";
 
 const signer = "0x1111111111111111111111111111111111111111";
@@ -123,7 +126,7 @@ const parked = (overrides: Partial<CommitRefView> = {}) =>
     approval: {
       state: "pending",
       client: "mcp",
-      expires_at: 1_760_530_200,
+      expires_at: Math.floor(Date.now() / 1000) + 600,
       approved_at: null,
       approved_by: null,
     },
@@ -480,6 +483,96 @@ describe("CommitSignPanel · sequential batch", () => {
     ).get(ref);
     return { handle, writes };
   }
+
+  const receipt: WorkflowRun = {
+    job_id: "job",
+    thread_id: "workflow",
+    parent_thread_id: "cli-thread",
+    source: "chat",
+    name: "Swap",
+    permission: "ask",
+    status: "needs_signature",
+    started_at: 1,
+    last_active_at: 2,
+    inputs: {},
+    steps: [],
+    summary: null,
+    transactions: [ref, second].map((id) => ({
+      ref: id,
+      chain: "1",
+      family: "evm",
+      state: "needs_signature",
+      version: 2,
+      signer,
+      expires_at: 1_900_000_000,
+      batch: "batch_1",
+    })),
+  };
+
+  it("opens one matching workflow review and never signs on mount", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+      const path = String(input);
+      if (path.includes(ref)) return Response.json(leg(0));
+      if (path.includes(second)) return Response.json(leg(1, { action: null }));
+      return Response.json({ connections: [] });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const { rerender } = render(<RunReview run={receipt} close={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: SEND })).toBeTruthy();
+    expect(
+      screen.getAllByRole("region", { name: "Transaction request" }),
+    ).toHaveLength(1);
+    expect(signTransaction).not.toHaveBeenCalled();
+    rerender(<RunReview run={{ ...receipt, test: true }} close={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    rerender(
+      <RunReview run={{ ...receipt, permission: "read" }} close={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+  });
+
+  it("refuses a stale, incomplete, rearranged or unrelated workflow batch", async () => {
+    const { handle } = await openBatch("confirmed");
+    const rows = receipt.transactions!;
+    const matches = (requests: typeof rows) =>
+      matchesReview(handle, "cli-thread", requests);
+    expect(matches(rows)).toBe(true);
+    expect(matches(rows.slice(1))).toBe(false);
+    expect(matches([...rows].reverse())).toBe(false);
+    expect(matchesReview(handle, "other", rows)).toBe(false);
+    for (const edit of [
+      { signer: "other" },
+      { chain: "2" },
+      { version: 3 },
+      { batch: "elsewhere" },
+    ])
+      expect(matches([{ ...rows[0]!, ...edit }, rows[1]!])).toBe(false);
+  });
+
+  it("counts a shared confirmed receipt once and ignores simulated or failed changes", () => {
+    const effects = {
+      balance_changes: [{ asset: "native", direction: "in", amount: "0.005" }],
+      gas: { native_cost: "0.000000000000000001" },
+    };
+    const one = { ...done(0, "confirmed"), effects };
+    const again = {
+      ...done(1, "confirmed"),
+      transaction_id: one.transaction_id,
+      effects,
+    };
+    expect(confirmedEffects([one, again])).toMatchObject({
+      fee: "0.000000000000000001",
+      changes: [{ amount: "0.005" }],
+    });
+    expect(
+      confirmedEffects([one, { ...again, transaction_id: "new" }]).fee,
+    ).toBe("0.000000000000000002");
+    expect(confirmedEffects([one, done(1, "confirmed")]).fee).toBeUndefined();
+    expect(confirmedEffects([{ ...one, state: "failed" }, leg(1)])).toEqual({
+      changes: [],
+      fee: undefined,
+    });
+  });
 
   it("sends every leg from one click, then reports the batch", async () => {
     const { handle, writes } = await openBatch("confirmed");
