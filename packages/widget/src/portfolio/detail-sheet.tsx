@@ -66,7 +66,7 @@ export function PortfolioTabs<T extends string>({
           active={value === item}
           onClick={() => onChange(item)}
           className={cn(
-            "text-aomi-muted bg-transparent! relative gap-1.5 px-0 py-3",
+            "text-aomi-muted relative gap-1.5 bg-transparent! px-0 py-3",
             "after:bg-aomi-accent-strong after:duration-fast after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:scale-x-0 after:transition-transform aria-pressed:after:scale-x-100 motion-reduce:after:transition-none",
             value === item && "text-aomi-accent-strong",
           )}
@@ -127,7 +127,7 @@ function SheetPage({
       inert={!present}
       aria-hidden={!present}
       data-testid={present ? `portfolio-${kind}-sheet` : undefined}
-      className="col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto px-5 pb-5 pt-2.5 max-sm:px-4"
+      className="col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto px-5 pt-2.5 pb-5 max-sm:px-4"
       initial={reduceMotion ? false : { x: offset, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       exit={
@@ -160,7 +160,7 @@ export function DetailBody({
       <div className="text-aomi-muted type-meta">{label}</div>
       <div className="mb-4 flex flex-col gap-1">
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <span className="type-amount leading-tight! max-sm:type-title-page min-w-0 break-words">
+          <span className="type-amount max-sm:type-title-page min-w-0 leading-tight! break-words">
             {value}
           </span>
           {side}
@@ -174,6 +174,7 @@ export function DetailBody({
 
 export function DetailSheet({
   kind,
+  className,
   mark,
   title,
   description,
@@ -184,6 +185,7 @@ export function DetailSheet({
   onClose,
 }: {
   kind: "token" | "position";
+  className?: string;
   mark: ReactNode;
   title: string;
   description: ReactNode;
@@ -202,13 +204,13 @@ export function DetailSheet({
     <AomiSheet
       fullMobile
       onClose={onClose}
-      className="max-w-[422px] sm:h-[560px]"
+      className={cn("max-w-[422px] sm:h-[560px]", className)}
     >
       <SheetHeader
         onClose={onClose}
         leading={mark}
         title={
-          <span className="type-title block break-words leading-tight">
+          <span className="type-title block leading-tight break-words">
             {title}
           </span>
         }
@@ -222,7 +224,7 @@ export function DetailSheet({
       {onAsk && (
         <div
           data-testid="portfolio-sheet-actions"
-          className="border-aomi-border flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-sm:px-4 max-[350px]:gap-1 max-[350px]:px-3 [&>button]:h-[35px] max-sm:[&>button]:px-2.5 max-sm:[&>button]:type-meta max-[350px]:[&>button]:px-2"
+          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-[350px]:gap-1 max-[350px]:px-3 max-sm:px-4 [&>button]:h-[35px] max-[350px]:[&>button]:px-2 max-sm:[&>button]:px-2.5"
         >
           <AomiButton
             variant="primary"

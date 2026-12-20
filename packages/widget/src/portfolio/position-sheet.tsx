@@ -85,7 +85,7 @@ function LegRow({
   const usd =
     leg.role === "long" || leg.role === "short" ? (size ?? leg.usd) : leg.usd;
   return (
-    <div className="flex items-center gap-2.5 py-2.5">
+    <div className="flex items-center gap-2.5 py-2.5 sm:py-2">
       <LegMark leg={leg} className="size-4 shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="type-row truncate">{symbol}</div>
@@ -238,11 +238,14 @@ export function MarketSheet({
   const [returnKey, setReturnKey] = useState<string>();
   const member = wallets.find((row) => row.position.key === selected?.key);
   const rows = member ? [member] : wallets;
+  // Keep the sheet steady across tabs, with room for principal and fees.
+  const manyLegs = wallets.some(({ position }) => position.legs.length > 2);
   const ask: AskPosition = (targets, text) =>
     onAsk(targets, text, member ? selected?.walletId : undefined);
   return (
     <DetailSheet
       kind="position"
+      className={manyLegs ? "sm:h-[720px]" : "sm:h-[612px]"}
       mark={
         <PositionMarkIcon row={first} className="size-7 shrink-0 self-center" />
       }
