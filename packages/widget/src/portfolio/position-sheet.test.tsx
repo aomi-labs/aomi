@@ -20,6 +20,134 @@ const aave = view.positions.find(
 const names = new Map<string, string>();
 
 describe("position sheet", () => {
+  function openPosition(overrides: Partial<typeof aave.position>) {
+    const row = {
+      ...aave,
+      position: { ...aave.position, name: null, health: null, ...overrides },
+    };
+    render(
+      <MarketSheet
+        group={positionGroups([row])[0]!}
+        names={names}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    return within(screen.getByTestId("portfolio-position-sheet"));
+  }
+
+  it("keeps the empty side of a one-sided range in pool price order", () => {
+    const base = {
+      ...aave.position.legs[0]!,
+      role: "underlying",
+      symbol: "SOL",
+      decimals: 9,
+      raw: "0",
+      amount: 0,
+      usd: 0,
+    };
+    const sheet = openPosition({
+      kind: "concentrated",
+      range: {
+        lower: -10,
+        upper: 0,
+        current: 0,
+        liquidity: "5",
+        bin_step_bps: 4,
+      },
+      legs: [
+        base,
+        {
+          ...base,
+          symbol: "USDC",
+          decimals: 6,
+          raw: "5000000",
+          amount: 5,
+          usd: 5,
+        },
+      ],
+    });
+    fireEvent.click(sheet.getByRole("button", { name: "In range" }));
+    expect(sheet.getByText("USDC per SOL")).toBeVisible();
+    expect(sheet.getAllByText("1,000")).toHaveLength(2);
+    expect(sheet.getByText("Active bin")).toBeVisible();
+    expect(sheet.getByText("4 bps")).toBeVisible();
+  });
+
+  it("shows bounds without inventing a price or a current tick", () => {
+    const sheet = openPosition({
+      kind: "concentrated",
+      range: { lower: -15, upper: 2, liquidity: "7" },
+    });
+    fireEvent.click(sheet.getByRole("button", { name: "Range" }));
+    expect(sheet.getByText("Tick -15")).toBeVisible();
+    expect(sheet.getByText("Tick 2")).toBeVisible();
+    expect(sheet.queryByText("Current tick")).toBeNull();
+    expect(sheet.queryByText(/ per /)).toBeNull();
+  });
+
+  it("shows underlying value alongside the shares and exchange rate", () => {
+    const leg = {
+      ...aave.position.legs[0]!,
+      symbol: "USDC",
+      role: "underlying",
+      amount: 11,
+      raw: "11000000",
+      usd: 11,
+      sign: 1,
+    };
+    const sheet = openPosition({
+      kind: "vault",
+      usd: 11,
+      legs: [
+        leg,
+        {
+          ...leg,
+          role: "held",
+          symbol: "jlUSDC",
+          sign: 0,
+          amount: 10,
+          raw: "10000000",
+          usd: null,
+        },
+      ],
+    });
+    expect(sheet.getByText("10 jlUSDC")).toBeVisible();
+    expect(sheet.getByText("1.1 USDC")).toBeVisible();
+    expect(sheet.getByText("11 USDC")).toBeVisible();
+  });
+
+  it("distinguishes venue size, equity and estimated liquidation on a short", () => {
+    const sheet = openPosition({
+      kind: "perp",
+      usd: 18,
+      perp: {
+        size_usd: 100,
+        collateral_usd: 20,
+        equity_usd: 18,
+        entry_usd: 50,
+        mark_usd: 51,
+        liquidation_usd: 59,
+      },
+      legs: [
+        {
+          ...aave.position.legs[0]!,
+          role: "short",
+          symbol: "SOL",
+          sign: 0,
+          usd: 102,
+        },
+      ],
+    });
+    expect(sheet.getByText("Position equity")).toBeVisible();
+    expect(sheet.getByText("$100.00")).toBeVisible();
+    expect(sheet.queryByText("$102.00")).toBeNull();
+    fireEvent.click(sheet.getByRole("button", { name: "Margin" }));
+    expect(sheet.getByText("-$2.00")).toBeVisible();
+    expect(sheet.getByText("$59.00")).toBeVisible();
+    expect(sheet.getByText("$51.00")).toBeVisible();
+  });
+
   it("switches from holdings to health and details while keeping the draft actions available", () => {
     const onAsk = vi.fn();
     render(

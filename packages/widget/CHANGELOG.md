@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.49
+
+- Show liquidity ranges, vault shares and perpetual trade margin in the portfolio. Perpetual positions contribute their quoted equity to net worth.
+
 ## 6.0.48
 
 - Clarify fixed trade approvals and wallet signatures when connecting an app.

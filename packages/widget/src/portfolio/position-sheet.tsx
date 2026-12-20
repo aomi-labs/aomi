@@ -19,13 +19,14 @@ import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/account/account-management/controls";
 import { DetailSheet, DetailBody, Fact, PortfolioTabs } from "./detail-sheet";
+import { Margin, PoolRange, Shares } from "./position-facts";
 import {
   ago,
-  formatAmount,
+  detailAmount,
   healthTone,
   heldAs,
-  kindLabel,
   legLabel,
+  shortKey,
   positionState,
   positionTitle,
   positionAmount,
@@ -41,7 +42,7 @@ import { formatUsd, packageName } from "@aomi-labs/client/trace";
 import {
   ChainLabel,
   PositionSummary,
-  KindIcon,
+  PositionDescription,
   LegMark,
   PositionMarkIcon,
   toneText,
@@ -71,8 +72,18 @@ function groupTitle(kind: string, title: string) {
   return title;
 }
 
-function LegRow({ kind, leg }: { kind: string; leg: PortfolioLeg }) {
+function LegRow({
+  kind,
+  leg,
+  size,
+}: {
+  kind: string;
+  leg: PortfolioLeg;
+  size?: number;
+}) {
   const symbol = leg.symbol ?? shortAddress(leg.asset);
+  const usd =
+    leg.role === "long" || leg.role === "short" ? (size ?? leg.usd) : leg.usd;
   return (
     <div className="flex items-center gap-2.5 py-2.5">
       <LegMark leg={leg} className="size-4 shrink-0" />
@@ -81,12 +92,12 @@ function LegRow({ kind, leg }: { kind: string; leg: PortfolioLeg }) {
         <div className="text-aomi-muted type-label mt-0.5 break-words tabular-nums">
           {leg.amount === null
             ? "Amount unknown"
-            : `${formatAmount(leg.amount)} ${symbol}`}
+            : `${detailAmount(leg.amount)} ${symbol}`}
           {(leg.request || kind === "perp") && <> · {legLabel(kind, leg)}</>}
         </div>
       </div>
       <span className="type-row tabular-nums">
-        {leg.usd === null ? "Not priced" : formatUsd(leg.usd)}
+        {usd === null ? "Not priced" : formatUsd(usd)}
       </span>
     </div>
   );
@@ -106,7 +117,7 @@ function Health({ health }: { health: PortfolioHealth }) {
           </Fact>
           <div aria-hidden="true">
             <div className="relative mx-1.5 h-1.5">
-              <div className="from-aomi-danger via-aomi-warning to-aomi-success bg-linear-to-r absolute inset-0 rounded-full from-40% via-50% to-65% opacity-45" />
+              <div className="from-aomi-danger via-aomi-warning to-aomi-success absolute inset-0 rounded-full bg-linear-to-r from-40% via-50% to-65% opacity-45" />
               <span className="bg-aomi-danger absolute -inset-y-1 left-[40%] w-px" />
               <span
                 className={cn(
@@ -135,7 +146,15 @@ function Health({ health }: { health: PortfolioHealth }) {
   );
 }
 
-function Assets({ kind, legs }: { kind: string; legs: PortfolioLeg[] }) {
+function Assets({
+  kind,
+  legs,
+  size,
+}: {
+  kind: string;
+  legs: PortfolioLeg[];
+  size?: number;
+}) {
   const groups = GROUPS.map((group) => ({
     ...group,
     legs: legs
@@ -157,7 +176,7 @@ function Assets({ kind, legs }: { kind: string; legs: PortfolioLeg[] }) {
           </h3>
           <div className="divide-aomi-border divide-y">
             {legs.map((leg, index) => (
-              <LegRow key={index} kind={kind} leg={leg} />
+              <LegRow key={index} kind={kind} leg={leg} size={size} />
             ))}
           </div>
         </section>
@@ -168,16 +187,6 @@ function Assets({ kind, legs }: { kind: string; legs: PortfolioLeg[] }) {
         </p>
       )}
     </div>
-  );
-}
-
-function PositionDescription({ position }: Pick<PositionRow, "position">) {
-  return (
-    <span className="flex items-center gap-1">
-      <ChainLabel chain={position.chain} /> ·{" "}
-      <KindIcon kind={position.kind} className="size-3.5" />{" "}
-      {kindLabel(position.kind)}
-    </span>
   );
 }
 
@@ -238,7 +247,9 @@ export function MarketSheet({
         <PositionMarkIcon row={first} className="size-7 shrink-0 self-center" />
       }
       title={positionTitle(first.position, names)}
-      description={<PositionDescription position={first.position} />}
+      description={
+        <PositionDescription position={first.position} names={names} />
+      }
       wallet={!!member}
       onAsk={selected && !member ? undefined : () => ask(rows)}
       actions={positionActions(rows, ask)}
@@ -306,13 +317,21 @@ function PositionBody({
   names: ReadonlyMap<string, string>;
 }) {
   const { position } = row;
-  const [tab, setTab] = useState<"Holdings" | "Health" | "Details">("Holdings");
-  const { kind, health } = position;
-  const hasHealth =
+  const [tab, setTab] = useState<
+    "Holdings" | "Health" | "Range" | "Margin" | "Details"
+  >("Holdings");
+  const { kind, health, range, perp } = position;
+  const facts =
     kind === "lending" &&
     health?.debt &&
-    (health.factor != null || health.debt_to_supply != null);
-  const active = tab === "Health" && !hasHealth ? "Holdings" : tab;
+    (health.factor != null || health.debt_to_supply != null)
+      ? "Health"
+      : kind === "concentrated" && range
+        ? "Range"
+        : kind === "perp" && perp
+          ? "Margin"
+          : null;
+  const active = tab === "Details" || tab === facts ? tab : "Holdings";
   const state = positionState(position);
   const held = heldAs(position);
   const quote = oldest(position.legs.map((leg) => leg.price?.observed_at));
@@ -325,14 +344,20 @@ function PositionBody({
   return (
     <DetailBody
       summary={<PositionSummary rows={[row]} />}
-      label={kind === "vault" ? "Deposited value" : "Net position"}
+      label={
+        kind === "vault"
+          ? "Deposited value"
+          : perp
+            ? "Position equity"
+            : "Net position"
+      }
       value={positionAmount(position)}
       side={
         state &&
-        (hasHealth && position.usd !== null ? (
+        (facts && position.usd !== null ? (
           <button
             type="button"
-            onClick={() => setTab("Health")}
+            onClick={() => setTab(facts)}
             className={cn(
               "type-label inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium",
               toneText[state.tone],
@@ -345,7 +370,9 @@ function PositionBody({
                     : "bg-aomi-surface-2",
             )}
           >
-            <TrendUpIcon aria-hidden className="size-3.5" />
+            {facts === "Health" && (
+              <TrendUpIcon aria-hidden className="size-3.5" />
+            )}
             {state.text}
             <InfoIcon aria-hidden className="size-3" />
           </button>
@@ -370,9 +397,7 @@ function PositionBody({
         <PortfolioTabs
           label="Position"
           items={
-            hasHealth
-              ? ["Holdings", "Health", "Details"]
-              : ["Holdings", "Details"]
+            facts ? ["Holdings", facts, "Details"] : ["Holdings", "Details"]
           }
           value={active}
           onChange={setTab}
@@ -386,14 +411,19 @@ function PositionBody({
             chains={[{ chain: position.chain, usd: position.usd }]}
           />
           <div className="border-aomi-border-soft border-t">
-            <Assets kind={kind} legs={position.legs} />
+            <Assets kind={kind} legs={position.legs} size={perp?.size_usd} />
+            {kind === "vault" && <Shares legs={position.legs} />}
           </div>
         </>
       )}
-      {active === "Health" && onBack && (
+      {active === facts && onBack && (
         <WalletFact holder={row} onBack={onBack} />
       )}
       {active === "Health" && health && <Health health={health} />}
+      {active === "Range" && range && (
+        <PoolRange range={range} legs={position.legs} />
+      )}
+      {active === "Margin" && perp && <Margin quote={perp} />}
       {active === "Details" && (
         <div className="divide-aomi-border-soft divide-y pt-1">
           <WalletFact holder={row} onBack={onBack} />
@@ -401,7 +431,19 @@ function PositionBody({
             <ChainLabel chain={position.chain} />
           </Fact>
           <Fact label="Protocol">{packageName(position.package, names)}</Fact>
-          {held && <Fact label="Held as">{held}</Fact>}
+          {held && position.legs.some((leg) => leg.role === "held") && (
+            <Fact label="Held as">{held}</Fact>
+          )}
+          {position.id && (
+            <Fact label="Position ID">
+              <span className="type-address">{shortKey(position.id)}</span>
+              <CopyButton
+                value={position.id}
+                label="Copy position ID"
+                className="-my-1 -mr-1.5"
+              />
+            </Fact>
+          )}
           <Fact label="Contract">
             <span className="type-address">
               {shortAddress(position.contract)}

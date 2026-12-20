@@ -3913,6 +3913,16 @@ export type PortfolioPackageCoverage = {
 };
 
 // @public
+export type PortfolioPerp = {
+    size_usd: number;
+    collateral_usd: number;
+    equity_usd: number;
+    entry_usd: number;
+    mark_usd: number;
+    liquidation_usd: number | null;
+};
+
+// @public
 export type PortfolioPosition = {
     key: string;
     name?: string | null;
@@ -3926,6 +3936,8 @@ export type PortfolioPosition = {
     id: string | null;
     legs: PortfolioLeg[];
     health: PortfolioHealth | null;
+    range?: PortfolioRange;
+    perp?: PortfolioPerp;
     basis: string;
     source: string;
     usd: number | null;
@@ -3954,6 +3966,15 @@ export type PortfolioQuery = {
     full?: boolean;
     stored?: boolean;
     confirmed?: boolean;
+};
+
+// @public
+export type PortfolioRange = {
+    lower: number;
+    upper: number;
+    liquidity: string;
+    current?: number;
+    bin_step_bps?: number;
 };
 
 // @public (undocumented)

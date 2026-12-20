@@ -79,6 +79,16 @@ export function formatAmount(amount: number): string {
   return `${amount < 0 ? "-" : ""}${shownAmount(fixed)}`;
 }
 
+/** Leave more precision for fees and receipt conversions in the open sheet. */
+export function detailAmount(value: number): string {
+  if (!Number.isFinite(value) || Math.abs(value) >= 1e15)
+    return formatAmount(value);
+  return value.toLocaleString("en-US", {
+    maximumSignificantDigits: 8,
+    notation: value && Math.abs(value) < 1e-8 ? "scientific" : "standard",
+  });
+}
+
 /** "just now", "2 min ago", "3 h ago", "2 days ago" from Unix seconds. */
 export function ago(unixSeconds: number, now = Date.now()): string {
   const seconds = Math.max(0, Math.round(now / 1000 - unixSeconds));
@@ -151,7 +161,8 @@ export const valueLegs = (position: PortfolioPosition) =>
 export function heldAs(position: PortfolioPosition): string | null {
   const held = position.legs.filter((leg) => leg.role === "held");
   if (held.length > 0) return held.map(legSymbol).join(", ");
-  return position.id ? `#${position.id}` : null;
+  if (!position.id) return null;
+  return /^\d+$/.test(position.id) ? `#${position.id}` : shortKey(position.id);
 }
 
 function distinctSymbols(legs: readonly PortfolioLeg[]): string[] {
@@ -179,8 +190,17 @@ export function positionTitle(
   switch (position.kind) {
     case "lending":
       return packageName(position.package, names);
-    case "concentrated":
-      return `${assets.join(" / ")}${position.id ? ` #${position.id}` : ""}`;
+    case "concentrated": {
+      const id = heldAs(position);
+      return [assets.join(" / "), id].filter(Boolean).join(" ");
+    }
+    case "perp": {
+      const side = position.legs.find(
+        (leg) => leg.role === "long" || leg.role === "short",
+      );
+      if (side) return `${legSymbol(side)} ${side.role}`;
+      return packageName(position.package, names);
+    }
     case "receipt":
     case "vault":
       return heldAs(position) ?? assets.join(" / ");
@@ -265,9 +285,26 @@ export function positionState(
       const ratio = health.debt_to_supply;
       return {
         text: `Debt ${Math.round(ratio * 100)}% of supply`,
-        tone: ratio >= 0.8 ? "danger" : ratio >= 0.6 ? "warning" : "neutral",
+        tone: "neutral",
       };
     }
+  }
+  if (position.kind === "concentrated" && position.range) {
+    const { lower, upper, current, bin_step_bps, liquidity } = position.range;
+    if (liquidity === "0") return { text: "No liquidity", tone: "neutral" };
+    if (current == null) return null;
+    if (current < lower) return { text: "Below range", tone: "warning" };
+    if (bin_step_bps ? current > upper : current >= upper)
+      return { text: "Above range", tone: "warning" };
+    return { text: "In range", tone: "success" };
+  }
+  if (position.kind === "perp" && position.perp) {
+    const { size_usd, collateral_usd } = position.perp;
+    if (collateral_usd > 0)
+      return {
+        text: `${(size_usd / collateral_usd).toFixed(2)}× leverage`,
+        tone: "neutral",
+      };
   }
   if (position.kind === "claim") {
     const ready = position.legs.filter(
@@ -334,6 +371,19 @@ export function addPosition(
   totals: PositionBreakdown,
   position: PortfolioPosition,
 ) {
+  if (position.kind === "perp" && position.perp && position.usd !== null) {
+    const equity = position.usd;
+    const total = totals.get("in perps") ?? { usd: 0, partial: false };
+    total.usd += equity;
+    totals.set("in perps", total);
+    // An open trade can have very little equity near liquidation.
+    return {
+      assets: Math.max(equity, 0),
+      debt: Math.max(-equity, 0),
+      dust: false,
+      quotedAt: position.updated_at,
+    };
+  }
   // Exclude deposit receipts from the total to avoid counting the same assets twice.
   let assets = 0,
     debt = 0;

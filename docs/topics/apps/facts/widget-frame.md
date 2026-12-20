@@ -113,7 +113,16 @@ React chat widget and for first-party host composition.
   a Health tab. Its health scale marks 1.00 as the liquidation threshold.
   The marker stops at 2.50+, and the number above it keeps the reported
   value to two decimal places. Both use the same risk colors as the summary.
-  Debt / supply appears when the protocol reports the ratio.
+  Debt / supply appears when both sides have prices.
+- A Range tab shows pool bounds. A reported current tick or bin enables
+  the range indicator. The upper tick is exclusive and the upper bin is
+  inclusive. Price labels use both token decimals and preserve pool order,
+  even when one side has a zero balance. A tick gives an approximate price.
+- Vault Holdings shows shares and the amount per share for a single
+  underlying asset. Only the underlying contributes to the total.
+  A perpetual trade with a venue quote has a Margin tab. The trade's
+  equity contributes to net worth once. Size and collateral are shown
+  separately, and net P&L is equity less posted collateral.
 - All, Tokens and Positions filter both layouts. Filter holdings combines
   token, protocol, wallet and chain choices. Wallet and chain mirror the header.
   Token and protocol narrow the lists and their subtotals. Matching positions

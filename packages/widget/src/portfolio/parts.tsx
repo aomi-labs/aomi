@@ -53,6 +53,7 @@ import {
 } from "./model";
 import {
   formatUsd,
+  packageName,
   plural,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
@@ -235,7 +236,7 @@ export function ShowMoreButton({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex h-8 items-center gap-1.5 whitespace-nowrap px-2.5 transition-colors"
+        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex h-8 items-center gap-1.5 px-2.5 whitespace-nowrap transition-colors"
       >
         {open ? (
           <>
@@ -373,7 +374,7 @@ export function PortfolioSummary({ totals }: { totals: PositionBreakdown }) {
           return (
             <span
               key={label}
-              className="text-aomi-muted @[21rem]:flex-row @[21rem]:flex-wrap @[21rem]:items-center flex flex-col items-start gap-x-1"
+              className="text-aomi-muted flex flex-col items-start gap-x-1 @[21rem]:flex-row @[21rem]:flex-wrap @[21rem]:items-center"
               title={partial ? "Only priced amounts are included" : undefined}
             >
               <span className="inline-flex items-center gap-1">
@@ -442,7 +443,7 @@ function PositionBalances({ group }: { group: PositionGroup }) {
   if (debt && !shown.includes(debt)) shown[limit - 1] = debt;
   if (!active.length) return null;
   return (
-    <ul className="border-aomi-border-soft type-meta @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:border-0 @[40rem]:pt-0 col-span-2 flex min-w-0 flex-col gap-1.5 border-t pt-3">
+    <ul className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 flex-col gap-1.5 border-t pt-3 @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:border-0 @[40rem]:pt-0">
       {shown.concat(fees).map((leg, index) => {
         const Icon =
           leg.sign < 0
@@ -455,9 +456,9 @@ function PositionBalances({ group }: { group: PositionGroup }) {
         return (
           <li
             key={index}
-            className="@[40rem]:justify-start flex items-center justify-between gap-2"
+            className="flex items-center justify-between gap-2 @[40rem]:justify-start"
           >
-            <span className="text-aomi-muted @[40rem]:w-24 inline-flex min-w-0 items-center gap-1.5">
+            <span className="text-aomi-muted inline-flex min-w-0 items-center gap-1.5 @[40rem]:w-24">
               <Icon aria-hidden className="size-3.5 shrink-0" />
               <span className="truncate">
                 {legLabel(position.kind, leg, false)}
@@ -478,6 +479,25 @@ function PositionBalances({ group }: { group: PositionGroup }) {
         <li className="text-aomi-muted">+{legs.length - shown.length} more</li>
       )}
     </ul>
+  );
+}
+
+export function PositionDescription({
+  position,
+  names,
+}: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
+  const protocol = packageName(position.package, names);
+  return (
+    <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
+      {!positionTitle(position, names).startsWith(protocol) && (
+        <span>{protocol} ·</span>
+      )}
+      <ChainLabel chain={position.chain} />
+      <span className="inline-flex items-center gap-1">
+        · <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
+        {kindLabel(position.kind)}
+      </span>
+    </span>
   );
 }
 
@@ -508,19 +528,15 @@ export function PositionTile({
     <div
       className={cn(
         tileClass,
-        "focus-within:ring-aomi-ring @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(8rem,auto)] @[40rem]:gap-x-5 @[40rem]:px-5 @[40rem]:py-4 @[52rem]:pr-12 relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-3 py-3.5 focus-within:ring-2",
+        "focus-within:ring-aomi-ring relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-3 py-3.5 focus-within:ring-2 @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(8rem,auto)] @[40rem]:gap-x-5 @[40rem]:px-5 @[40rem]:py-4 @[52rem]:pr-12",
       )}
     >
-      <div className="@[24rem]:gap-2.5 flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 @[24rem]:gap-2.5">
         <PositionMarkIcon row={row} className="size-7 shrink-0" />
         <div className="flex min-w-0 flex-col gap-1">
           <span className="type-row line-clamp-2 break-words">{title}</span>
-          <div className="text-aomi-muted type-meta flex flex-wrap items-center gap-x-2 gap-y-1">
-            <ChainLabel chain={position.chain} />
-            <span className="inline-flex items-center gap-1">
-              <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
-              {kindLabel(position.kind)}
-            </span>
+          <div className="text-aomi-muted type-meta">
+            <PositionDescription position={position} names={names} />
           </div>
           {manyWallets && (
             <div className="text-aomi-muted type-meta flex min-w-0">
@@ -546,7 +562,7 @@ export function PositionTile({
         onClick={onOpen}
         className="rounded-card absolute inset-0 outline-none"
       />
-      <div className="@[52rem]:right-4 @[52rem]:top-1/2 @[52rem]:block @[52rem]:-translate-y-1/2 absolute hidden">
+      <div className="absolute hidden @[52rem]:top-1/2 @[52rem]:right-4 @[52rem]:block @[52rem]:-translate-y-1/2">
         <AskButton label={title} onAsk={onAsk} />
       </div>
     </div>
@@ -572,7 +588,7 @@ export function TokenTile({
       onClick={onOpen}
       className={cn(
         tileClass,
-        "@[34rem]:gap-3 @[34rem]:px-4 @[34rem]:py-3 flex flex-col gap-1.5 px-3 py-2.5",
+        "flex flex-col gap-1.5 px-3 py-2.5 @[34rem]:gap-3 @[34rem]:px-4 @[34rem]:py-3",
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
@@ -598,7 +614,7 @@ export function TokenTile({
           </span>
         </div>
       </div>
-      <div className="border-aomi-border-soft text-aomi-muted type-meta @[34rem]:border-t @[34rem]:pt-2.5 flex min-w-0 items-center justify-between gap-2">
+      <div className="border-aomi-border-soft text-aomi-muted type-meta flex min-w-0 items-center justify-between gap-2 @[34rem]:border-t @[34rem]:pt-2.5">
         <GroupChains group={group} />
         {manyWallets ? <GroupWallets group={group} /> : null}
       </div>
