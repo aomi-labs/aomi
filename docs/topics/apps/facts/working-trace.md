@@ -141,6 +141,11 @@ Sibling unsigned expiry receipts appear once with a count.
 
 ![Five requests expanded in the Portal browser test](wallet-requests.png)
 
+The sidebar lists packages activated by the main agent or a child, once per
+package in first activation order. Multiple skills from one package share a
+chip. When the child result is clipped, the host's activation chips identify
+the packages. Child previews never create transaction cards.
+
 Package activations appear in order alongside the calls before and
 after them. Open the burst to see each activation's package name and icon.
 The five-row window follows the newest work while running and opens at the

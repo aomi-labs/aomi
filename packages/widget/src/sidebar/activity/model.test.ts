@@ -423,6 +423,34 @@ describe("activity projection", () => {
       ]).packages,
     ).toEqual(["aomi/defillama", "common_erc20"]);
   });
+  it("merges child activations in order without inferring them from requests or active lists", () => {
+    const child = (sequence: number, result: unknown): Event => ({
+      ...meta(sequence),
+      type: "task_activity",
+      kind: "tool_call",
+      agent_id: "child",
+      call_id: "call",
+      child_seq: sequence,
+      tool_name: "activate_package",
+      args: { ids: ["requested"] },
+      result_preview: JSON.stringify(result),
+    });
+    const first = child(1, {
+      activated: ["aomi/aave/supply"],
+      active: ["unrelated"],
+      rejected: ["requested"],
+      staged: [{ ...tx, pending_tx_id: 1, current_lifecycle: "queued" }],
+    });
+    const second = tool(2, "activate_package", {
+      activated: ["aomi/fluid", "aomi/aave"],
+    });
+    const failed = child(3, { error: "failed", activated: ["failed"] });
+    const quiet = child(4, { activated: [], active: ["requested"] });
+    const result = selectActivity([second, first, failed, quiet, first]);
+    expect(result.packages).toEqual(["aomi/aave", "aomi/fluid"]);
+    expect(result.transactions).toEqual([]);
+  });
+
   it("never promotes truncated child tool previews to wallet transactions", () => {
     const event: Event = {
       ...meta(1),

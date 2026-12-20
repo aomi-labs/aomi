@@ -512,6 +512,45 @@ describe("active transaction presentation", () => {
     ]);
   });
 
+  it("shows a child activation live and on replay even when its preview is clipped", () => {
+    runtime.pendingActions = [];
+    const child: Event = {
+      type: "task_activity",
+      kind: "tool_call",
+      event_id: "activation",
+      sequence: 2,
+      turn_id: "turn-1",
+      occurred_at: 2,
+      call_id: "call",
+      agent_id: "child",
+      child_seq: 1,
+      tool_name: "activate_package",
+      args: { ids: ["aomi/aave", "refused"] },
+      result_preview: '{"activated":["aomi/aave"],"active":[…',
+      display: {
+        title: {
+          source: "host",
+          running: "Activating package",
+          done: "Activated package",
+        },
+        tier: 1,
+        icon: "glyph:package",
+        chips: [{ kind: "text", icon: "package:aomi/aave", label: "Aave" }],
+      },
+    };
+    runtime.events = [];
+    const view = render(<ActivitySidebar />);
+    runtime.events = [child];
+    view.rerender(<ActivitySidebar />);
+    const packages = () =>
+      within(screen.getByRole("region", { name: "Packages" }));
+    expect(packages().getByTitle("Aave")).toBeInTheDocument();
+    view.unmount();
+    render(<ActivitySidebar />);
+    expect(packages().getByTitle("Aave")).toBeInTheDocument();
+    expect(packages().queryByText("refused")).toBeNull();
+  });
+
   it("draws a package with the Library's icon in the sidebar and the trace", () => {
     const result = { activated: ["aomi/hoodit/portfolio", "lifi_swap"] };
     runtime.events = [
