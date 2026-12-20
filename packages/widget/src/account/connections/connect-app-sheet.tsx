@@ -141,8 +141,10 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
             <>
               <CopyRow
                 value={
-                  MCP_ORIGINS[window.location.origin] ??
-                  new URL("/v1/mcp", window.location.origin).href
+                  new URL(
+                    MCP_ORIGINS[window.location.origin] ?? "/v1/mcp",
+                    window.location.origin,
+                  ).href
                 }
               />
               <GuideLink href={MCP_GUIDE}>Open the setup guide</GuideLink>

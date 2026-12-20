@@ -9,6 +9,7 @@ import {
   useIsPresent,
   useReducedMotion,
 } from "motion/react";
+import { cn } from "@/lib/cn";
 import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";

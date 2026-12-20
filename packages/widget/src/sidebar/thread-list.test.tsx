@@ -56,7 +56,23 @@ function Harness() {
   );
 }
 
-it("keeps Workflows in guest navigation and leaves it when selecting a chat", () => {
+it("hides Workflows and Portfolio from a guest", () => {
+  walletKit.accountGuest = true;
+  try {
+    render(
+      <ScheduledProvider>
+        <Harness />
+      </ScheduledProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Workflows" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Portfolio" })).toBeNull();
+    expect(screen.getByText("Original title")).toBeTruthy();
+  } finally {
+    walletKit.accountGuest = false;
+  }
+});
+
+it("opens Workflows for a signed-in viewer and leaves it when selecting a chat", () => {
   render(
     <ScheduledProvider>
       <Harness />

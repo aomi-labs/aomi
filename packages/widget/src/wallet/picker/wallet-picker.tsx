@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useContext, useEffect } from "react";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { useWalletPicker } from "./wallet-picker-context";
+import { useWalletPicker, type SheetPurpose } from "./wallet-picker-context";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { ChooseStep } from "./choose-step";
 import { ChainStep, WalletStep } from "./wallet-step";

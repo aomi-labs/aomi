@@ -858,8 +858,8 @@ function RunGroup({
             (a, b) =>
               Number(b.status === "running") - Number(a.status === "running"),
           )
-          .map(({ agent, index }) => (
-            <SubagentRow key={agent.agentId} agent={agent} index={index} />
+          .map((agent) => (
+            <SubagentRow key={agent.agentId} agent={agent} />
           ))}
       />
     </Group>

@@ -64,7 +64,7 @@ function useSidebarNavigation() {
 
 export { sidebarRowClass };
 
-// New chat, Scheduled and Portfolio stay put; only the threads scroll, with
+// New chat, Workflows and Portfolio stay put; only the threads scroll, with
 // the same edge fades as the To sign well. A guest sees only New chat.
 export const ThreadList: FC = () => {
   const walletKit = useAomiWalletKit();
