@@ -57,6 +57,8 @@ import {
   hasHoldings,
   kindLabel,
   inventoryCounts,
+  formatAmount,
+  perpMarket,
   portfolioView,
   positionState,
   positionTitle,
@@ -88,6 +90,8 @@ import {
   GroupWallets,
   groupAmount,
   PositionMarkIcon,
+  PositionHeading,
+  PerpPnl,
   KindIcon,
   PositionTile,
   PortfolioSummary,
@@ -1316,6 +1320,7 @@ function Ledger({
           shown.map((item) => {
             const isPosition = "legs" in item;
             const position = isPosition ? item.wallets[0].position : null;
+            const market = position?.perp && perpMarket(position);
             const chains = isPosition
               ? [item.wallets[0].position.chain]
               : item.chains.map(({ chain }) => chain);
@@ -1323,13 +1328,15 @@ function Ledger({
               position && item.wallets.length === 1
                 ? positionState(position)
                 : null;
-            const status = isPosition
-              ? state && (
-                  <span className={toneText[state.tone]}>{state.text}</span>
-                )
-              : item.usd !== null && (
-                  <Change percent={item.price?.change_24h} />
-                );
+            const status = position?.perp ? (
+              <PerpPnl quote={position.perp} />
+            ) : isPosition ? (
+              state && (
+                <span className={toneText[state.tone]}>{state.text}</span>
+              )
+            ) : (
+              item.usd !== null && <Change percent={item.price?.change_24h} />
+            );
             const title = isPosition
               ? positionTitle(item.wallets[0].position, names)
               : item.symbol;
@@ -1353,7 +1360,11 @@ function Ledger({
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="type-row text-aomi-fg line-clamp-2 break-words">
-                        {title}
+                        {position ? (
+                          <PositionHeading position={position} names={names} />
+                        ) : (
+                          title
+                        )}
                       </span>
                       <span
                         className="@[36rem]:hidden shrink-0"
@@ -1366,7 +1377,16 @@ function Ledger({
                         )}
                       </span>
                     </span>
-                    {isPosition ? (
+                    {market && position?.perp ? (
+                      <span className="flex flex-wrap gap-x-1 tabular-nums">
+                        {market.leg.amount != null && (
+                          <span>
+                            {formatAmount(market.leg.amount)} {market.symbol} ·
+                          </span>
+                        )}
+                        <span>{formatUsd(position.perp.size_usd)} size</span>
+                      </span>
+                    ) : isPosition ? (
                       <span className="inline-flex items-center gap-1">
                         <KindIcon
                           kind={item.wallets[0].position.kind}
