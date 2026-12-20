@@ -105,7 +105,7 @@ export function PerpOverview({
               </span>
             </div>
             <div aria-hidden className="mt-4">
-              <div className="bg-aomi-muted/15 relative h-3.5 rounded-sm [mask-image:repeating-linear-gradient(to_right,black_0_5px,transparent_5px_8px)]">
+              <div className="bg-aomi-fill-hover relative h-3.5 rounded-sm [mask-image:repeating-linear-gradient(to_right,black_0_5px,transparent_5px_8px)]">
                 <div
                   className="from-aomi-danger to-aomi-accent h-full bg-linear-to-r to-45%"
                   style={{
@@ -154,9 +154,9 @@ function PriceBand({
           gridTemplateColumns: `${at(low)} 1fr calc(100% - ${at(high)})`,
         }}
       >
-        <span className="bg-aomi-muted/15 h-1/2 self-end" />
-        <span className="from-aomi-accent-strong/85 to-aomi-accent/30 bg-linear-to-b" />
-        <span className="bg-aomi-muted/15 h-1/2 self-end" />
+        <span className="bg-aomi-fill-hover h-1/2 self-end" />
+        <span className="from-aomi-accent to-aomi-accent-outline bg-linear-to-b" />
+        <span className="bg-aomi-fill-hover h-1/2 self-end" />
       </div>
       {[low, high].map((n, i) => (
         <span
