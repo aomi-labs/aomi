@@ -148,12 +148,15 @@ function PriceBand({
   const at = (n: number) => `${span ? 10 + 80 * ((n - start) / span) : 50}%`;
   return (
     <div aria-hidden className="relative mt-9 mb-3 h-14">
-      <div className="absolute inset-0 [mask-image:repeating-linear-gradient(to_right,black_0_8px,transparent_8px_11px)]">
-        <span className="bg-aomi-muted/15 absolute inset-x-0 bottom-0 h-1/2" />
-        <span
-          className="from-aomi-accent-strong/85 to-aomi-accent/30 absolute inset-y-0 bg-linear-to-b"
-          style={{ left: at(low), right: `calc(100% - ${at(high)})` }}
-        />
+      <div
+        className="absolute inset-0 grid [mask-image:repeating-linear-gradient(to_right,black_0_8px,transparent_8px_11px)]"
+        style={{
+          gridTemplateColumns: `${at(low)} 1fr calc(100% - ${at(high)})`,
+        }}
+      >
+        <span className="bg-aomi-muted/15 h-1/2 self-end" />
+        <span className="from-aomi-accent-strong/85 to-aomi-accent/30 bg-linear-to-b" />
+        <span className="bg-aomi-muted/15 h-1/2 self-end" />
       </div>
       {[low, high].map((n, i) => (
         <span
