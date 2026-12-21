@@ -40,6 +40,7 @@ let runtime: {
   commits: [],
 };
 
+vi.mock("./service-detail", () => ({ default: () => null }));
 vi.mock("./source", async (original) => ({
   ...(await original<typeof import("./source")>()),
   apiLoader: () => (addresses: string[], read: PortfolioRead) =>
@@ -612,6 +613,30 @@ describe("a fresh read landing in stages", () => {
     expect(calls[3]).toMatchObject({ stored: true, revision: "r2" });
     await settle(calls[3], { ...at([A], "done"), revision: "r3" });
     expect(ctx.updating).toBe(false);
+  });
+
+  it("finishes a staged read opened from a chat trace without opening Portfolio", async () => {
+    mount();
+    act(() => ctx.watch(A));
+    act(() =>
+      ctx.inspectService?.({
+        kind: "account",
+        package: "example/service",
+        network: "testnet",
+        owner: A,
+        label: "Example",
+      }),
+    );
+    expect(ctx.open).toBe(false);
+    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[1], at([A], "first_page", "PARTIAL"));
+    expect(ctx.updating).toBe(true);
+    await tick();
+    expect(calls[2]).toMatchObject({ stored: true, addresses: [A] });
+    await settle(calls[2], at([A], "done", "DONE"));
+    expect(ctx.updating).toBe(false);
+    await tick();
+    expect(calls).toHaveLength(3);
   });
 
   it("re-reads stored while stages land and stops once the read is done", async () => {

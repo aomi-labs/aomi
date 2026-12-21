@@ -249,6 +249,7 @@ function WalletPortfolio({
     [wallets],
   );
   const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState<ServiceReference>();
   // Settlements and explicit receipt lookups report the same invalidation.
   // Never infer effects from the tool's name.
   const [openedAt] = useState(() => Math.floor(Date.now() / 1000));
@@ -276,7 +277,7 @@ function WalletPortfolio({
   } = usePortfolioReads({
     client: aomi.raw,
     addresses,
-    open,
+    open: open || !!detail,
     commits: runtime?.commits,
     serviceReceipt,
   });
@@ -290,7 +291,10 @@ function WalletPortfolio({
   const threadId = runtime?.currentThreadId;
   const lastThread = useRef(threadId);
   useEffect(() => {
-    if (lastThread.current !== threadId) setOpen(false);
+    if (lastThread.current !== threadId) {
+      setOpen(false);
+      setDetail(undefined);
+    }
     lastThread.current = threadId;
   }, [threadId]);
 
@@ -465,13 +469,12 @@ function WalletPortfolio({
     [forget, saveWatches, watched],
   );
 
-  const [detail, setDetail] = useState<ServiceReference>();
   const inspectService = useCallback(
     (target: ServiceReference) => {
-      load();
+      onOpen();
       setDetail(target);
     },
-    [load],
+    [onOpen],
   );
   const value = useMemo<PortfolioContextValue>(
     () => ({
