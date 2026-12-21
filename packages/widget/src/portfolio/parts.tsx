@@ -45,6 +45,8 @@ import {
   legLabel,
   legSymbol,
   perpMarket,
+  venueAccount,
+  positionAmount,
   positionState,
   positionTitle,
   positionTotals,
@@ -131,7 +133,7 @@ export function PositionMarkIcon({
 }) {
   const Mark = positionMark(row.position);
   const market = perpMarket(row.position);
-  if (market && row.position.perp)
+  if (market?.leg && row.position.perp)
     return <LegMark leg={market.leg} className={className} />;
   return <Mark aria-hidden className={className} />;
 }
@@ -142,7 +144,7 @@ export function PositionHeading({
 }: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
   const market = perpMarket(position);
   if (!market || !position.perp) return positionTitle(position, names);
-  const long = market.leg.role === "long";
+  const long = market.side === "long";
   const Arrow = long ? ArrowUpIcon : ArrowDownIcon;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -190,8 +192,15 @@ export function PerpPnl({
   );
 }
 
+export function networkIcon(network: string) {
+  const venue = /^(Hyperliquid|Lighter) (?:Mainnet|Testnet)$/.exec(network);
+  return traceIcon(
+    venue ? "package:aomi/" + venue[1].toLowerCase() : "chain:" + network,
+  );
+}
+
 export function ChainLabel({ chain }: { chain: string }) {
-  const Mark = traceIcon(`chain:${chain}`);
+  const Mark = networkIcon(chain);
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
       <Mark aria-hidden className="size-3 shrink-0" />
@@ -237,7 +246,7 @@ export function WalletLabel({
 }
 
 export const chainMark = (chain: string) => {
-  const Mark = traceIcon(`chain:${chain}`);
+  const Mark = networkIcon(chain);
   return <Mark aria-hidden className="size-3" />;
 };
 
@@ -498,9 +507,9 @@ function PositionBalances({ group }: { group: PositionGroup }) {
     return (
       <div className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 items-center justify-between gap-1 border-t pt-3 tabular-nums @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:flex-col @[40rem]:items-start @[40rem]:border-0 @[40rem]:pt-0">
         <span className="type-row truncate">
-          {market.leg.amount == null
+          {market.amount == null
             ? "Size unavailable"
-            : `${formatAmount(market.leg.amount)} ${market.symbol}`}
+            : `${formatAmount(market.amount)} ${market.symbol}`}
         </span>
         <span className="text-aomi-muted">
           {formatUsd(position.perp.size_usd)} size
@@ -563,12 +572,17 @@ export function PositionDescription({
   names,
 }: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
   const protocol = packageName(position.package, names);
+  const venue = venueAccount(position);
   return (
     <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
       {!positionTitle(position, names).startsWith(protocol) && (
         <span>{protocol} ·</span>
       )}
-      <ChainLabel chain={position.chain} />
+      {venue ? (
+        <span>{venue.label}</span>
+      ) : (
+        <ChainLabel chain={position.chain} />
+      )}
       {position.kind !== "perp" && (
         <span className="inline-flex items-center gap-1">
           · <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
@@ -595,6 +609,8 @@ export function PositionTile({
   const row = group.wallets[0];
   const { position } = row;
   const title = positionTitle(position, names);
+  const venue = venueAccount(position);
+  const exposure = venue && !venue.balance ? position.perp : null;
   const state =
     group.wallets.length > 1 ||
     (position.usd !== null &&
@@ -627,12 +643,20 @@ export function PositionTile({
       </div>
       <div className="col-end-[-1] row-start-1 flex flex-col items-end gap-0.5 text-right">
         {position.perp && (
-          <span className="text-aomi-muted type-label">Equity</span>
+          <span className="text-aomi-muted type-label">
+            {exposure ? "Margin used" : "Equity"}
+          </span>
         )}
         <span className="type-section tabular-nums">
-          {group.usd === null ? "Not priced" : formatUsd(group.usd)}
+          {exposure
+            ? formatUsd(exposure.collateral_usd)
+            : venue?.balance
+              ? positionAmount(position)
+              : group.usd === null
+                ? "Not priced"
+                : formatUsd(group.usd)}
         </span>
-        {position.perp ? (
+        {position.perp && !venue?.balance ? (
           <span className="type-meta">
             <PerpPnl quote={position.perp} />
           </span>

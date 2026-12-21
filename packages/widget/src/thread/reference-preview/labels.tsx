@@ -15,6 +15,7 @@ import {
 import type { TraceToolPart } from "@aomi-labs/client/trace";
 import { CoinsIcon } from "@/icons/ui-icons";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import { venueReferenceTitle } from "@/portfolio/model";
 import {
   tokenMark,
   useRegistryToken,
@@ -242,8 +243,28 @@ function CatalogOwnedLabel({
   const address =
     ref.owner ??
     wallet?.walletAddresses?.[wallet.walletIds!.indexOf(id.slice(7))];
-  if (!name)
-    return <span className="text-aomi-muted">Reference unavailable</span>;
+  const position = id.startsWith("position:");
+  if (!name) {
+    const title = position
+      ? venueReferenceTitle(id.slice("position:".length))
+      : undefined;
+    const loading =
+      position && (portfolio?.updating || portfolio?.status === "loading");
+    return (
+      <span
+        className="text-aomi-muted"
+        title={
+          title
+            ? loading
+              ? "Looking up this position…"
+              : "No matching live position"
+            : undefined
+        }
+      >
+        {title ?? (loading ? "Loading position…" : "Reference unavailable")}
+      </span>
+    );
+  }
   if (wallet && address)
     return (
       <Preview
@@ -259,7 +280,15 @@ function CatalogOwnedLabel({
           <Header
             Icon={ref.Icon}
             title={name}
-            detail={ref.chain ? <Network chain={ref.chain} /> : "Wallet"}
+            detail={
+              ref.chain ? (
+                <Network chain={ref.chain} />
+              ) : position ? (
+                "Position"
+              ) : (
+                "Wallet"
+              )
+            }
           />
           {ref.holding && (
             <div

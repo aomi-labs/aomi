@@ -60,6 +60,7 @@ export function usePortfolioReads({
   scope,
   addresses,
   commits,
+  venueReceipt,
   open,
 }: {
   client: AomiClient;
@@ -67,6 +68,7 @@ export function usePortfolioReads({
   scope: string;
   addresses: string[];
   commits?: readonly CommitView[];
+  venueReceipt?: string;
   open: boolean;
 }) {
   const loader = useMemo(() => apiLoader(client), [client]);
@@ -207,8 +209,10 @@ export function usePortfolioReads({
 
   // A new confirmation bypasses the age limit now or on the next picker read.
   const commitStates = useRef(new Map<string, string>());
+  const seenReceipts = useRef(new Set([venueReceipt]));
   useEffect(() => {
-    let confirmed = false;
+    let confirmed = !!venueReceipt && !seenReceipts.current.has(venueReceipt);
+    if (confirmed) seenReceipts.current.add(venueReceipt);
     for (const commit of commits ?? []) {
       const before = commitStates.current.get(commit.commit_id);
       if (commit.state === "confirmed" && before && before !== "confirmed")
@@ -219,7 +223,7 @@ export function usePortfolioReads({
     reset(active.current.key, true);
     if (open) void read("fresh");
     else setRefreshing(false);
-  }, [commits, open, read, reset]);
+  }, [commits, venueReceipt, open, read, reset]);
 
   const updating = refreshing || staging(data);
   const revision = data?.revision;

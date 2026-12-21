@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   activeLeg,
   positionTitle,
+  venueAccount,
   positionGroups,
   deploymentKey,
   legSymbol,
@@ -107,7 +108,8 @@ export function holdingOptions(
       detail:
         packageName(row.position.package, names) +
         " · " +
-        tokenChainLabel(row.position.chain),
+        (venueAccount(row.position)?.label ??
+          tokenChainLabel(row.position.chain)),
       mark: <PositionMarkIcon row={row} className="size-4" />,
     });
   }

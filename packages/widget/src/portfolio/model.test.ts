@@ -16,6 +16,11 @@ import {
   pickerPositions,
   portfolioView,
   positionGroups,
+  perpMarket,
+  venueAccount,
+  venueReferenceTitle,
+  positionNetwork,
+  positionAmount,
   positionTotals,
   positionState,
   positionTitle,
@@ -325,6 +330,121 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
     expect(state(-7, 4, "0")).toBe("No liquidity");
     expect(state()).toBeUndefined();
   });
+
+  it("keeps historical venue titles free of live data and rejects malformed position keys", () => {
+    const owner = "0x" + "b".repeat(40);
+    const key = "eip155:42161/venue:hyperliquid:testnet:0/4:long:ETH/" + owner;
+    expect(venueReferenceTitle(key)).toBe("ETH long");
+    expect(
+      venueReferenceTitle("eip155:1/venue:lighter:mainnet:7/equity/" + owner),
+    ).toBe("Account equity");
+    for (const malformed of [
+      key + "/extra",
+      key.slice(0, -1),
+      key.replace("42161", "1"),
+      key.replace("long", "bad"),
+      key.replace("ETH", "fake title"),
+      key.replace("testnet", "local"),
+    ])
+      expect(venueReferenceTitle(malformed)).toBeUndefined();
+  });
+
+  it.each(["venue:hyperliquid:testnet:0", "venue:lighter:mainnet:42"])(
+    "keeps open risk separate from equity for %s",
+    (contract) => {
+      const totals: PositionBreakdown = new Map();
+      const wallet = response.wallets[0];
+      const chain = contract.includes(":hyperliquid:")
+        ? "eip155:42161"
+        : "eip155:1";
+      const id = "42:short:xyz:NVDA";
+      const key = (part: string) =>
+        [chain, contract, part, wallet.wallet].join("/");
+      const trade = {
+        ...lending,
+        chain,
+        key: key(id),
+        kind: "perp",
+        legs: [],
+        id,
+        contract,
+        usd: 0,
+        known_usd: 0,
+        perp: {
+          size_usd: 300,
+          collateral_usd: 30,
+          equity_usd: 27.5,
+          entry_usd: 119,
+          mark_usd: 120,
+          liquidation_usd: null,
+        },
+      };
+      const counted = contract.includes(":testnet:") ? 0 : 86.25;
+      const balance = {
+        ...trade,
+        key: key("equity"),
+        id: "equity",
+        usd: counted,
+        known_usd: counted,
+        perp: {
+          ...trade.perp,
+          size_usd: 0,
+          collateral_usd: 0,
+          equity_usd: 86.25,
+          mark_usd: 0,
+          entry_usd: 0,
+        },
+      };
+      expect(perpMarket(trade)).toMatchObject({
+        symbol: "xyz:NVDA",
+        side: "short",
+        amount: 2.5,
+        leverage: 10,
+      });
+      const network = counted ? "Lighter Mainnet" : "Hyperliquid Testnet";
+      expect(positionNetwork(trade)).toBe(network);
+      const venueRead = {
+        ...response,
+        wallets: [
+          {
+            ...wallet,
+            packages: [{ ...wallet.packages[0], positions: [balance, trade] }],
+          },
+        ],
+      };
+      expect(chainValues(venueRead, FIXTURE_WALLETS, "all")).toContainEqual({
+        chain: network,
+        usd: counted,
+      });
+      expect(
+        portfolioView(venueRead, FIXTURE_WALLETS, {
+          ...all,
+          chain: trade.chain,
+        }).positions,
+      ).toHaveLength(0);
+      const selected = portfolioView(venueRead, FIXTURE_WALLETS, {
+        ...all,
+        chain: network,
+      });
+      expect(selected.positions).toHaveLength(2);
+      expect(pickerPositions(selected.positions, network)).toHaveLength(2);
+      expect(positionTitle(trade)).toBe("xyz:NVDA short");
+      expect(positionTitle(balance)).toBe("Account equity");
+      expect(positionVerbs(balance)).toEqual([]);
+      expect(perpMarket(balance)).toBeNull();
+      expect(venueAccount(balance)?.balance).toBe(true);
+      expect(
+        venueAccount({ ...trade, contract: "venue:lighter:testnet:42:extra" }),
+      ).toBeNull();
+      expect(positionAmount(balance)).toContain("86.25");
+      expect(addPosition(totals, balance).assets).toBe(counted);
+      expect(addPosition(totals, trade)).toMatchObject({
+        assets: 0,
+        dust: false,
+      });
+      expect(totals.get("in perps")?.usd).toBe(counted);
+    },
+  );
 
   it.each([12.5, 0, -0.5])(
     "counts only the trade's equity of %s even with no price for the underlying",

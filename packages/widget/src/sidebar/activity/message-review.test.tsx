@@ -300,6 +300,42 @@ describe("message commit card", () => {
     expect(screen.getByTitle("Base")).toBeInTheDocument();
   });
 
+  it("shows all venue terms and keeps the signing domain out of the network label", () => {
+    const text =
+      "Buy 0.02 ETH at up to 1900 USD · Hyperliquid testnet · " + SIGNER;
+    const request = {
+      ...review({ kind: "generic", rows: [{ kind: "text", text }] }, text),
+      transactionSafety: {
+        assessment: {
+          coverage: "supported",
+          limitations: [],
+          checks: [{ guardId: "perpetuals", state: "complete" }],
+        },
+        decision: { eligibility: "eligible", reasonCode: "eligible" },
+        authority: { eligibility: "eligible", reasonCode: "eligible" },
+      },
+      payloads: [
+        {
+          kind: "evm_typed_data",
+          typed_data: { domain: { chainId: 1337 }, message: {} },
+        },
+      ],
+    } as never;
+    const [tx] = selectActivity(
+      [],
+      [],
+      [{ ...commit, review: { ...commit.review!, request } }],
+    ).transactions;
+    expect(tx.chainId).toBeUndefined();
+    show(request);
+    expect(screen.getByText("Perpetuals")).toBeInTheDocument();
+    expect(rows()[0]).toHaveTextContent(text);
+    expect(within(rows()[0]).getByText(text)).not.toHaveClass("line-clamp-4");
+    expect(
+      screen.getByText("Full message", { selector: "summary" }),
+    ).toBeInTheDocument();
+  });
+
   it("omits the network label when none is known", () => {
     const [tx] = selectActivity([], [], [commit]).transactions;
     render(<TransactionCard transaction={tx!} executing={false} current />);

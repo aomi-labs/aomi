@@ -42,7 +42,6 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { BrandMark } from "@/account/account-management/controls";
-import { traceIcon } from "@/thread/trace-icons";
 import {
   HoldingsFilter,
   allHoldings,
@@ -62,6 +61,9 @@ import {
   inventoryCounts,
   formatAmount,
   perpMarket,
+  venueAccount,
+  positionNetwork,
+  positionAmount,
   portfolioView,
   positionState,
   positionTitle,
@@ -88,6 +90,7 @@ import {
 import {
   ChainLabel,
   chainMark,
+  networkIcon,
   Change,
   GroupChains,
   GroupWallets,
@@ -691,7 +694,7 @@ function PageHeader({
                 ),
               },
               ...chains.map(({ chain, usd }) => {
-                const Mark = traceIcon(`chain:${chain}`);
+                const Mark = networkIcon(chain);
                 return {
                   id: chain,
                   label: tokenChainLabel(chain),
@@ -1287,27 +1290,33 @@ function Ledger({
             const isPosition = "legs" in item;
             const position = isPosition ? item.wallets[0].position : null;
             const market = position?.perp && perpMarket(position);
+            const venue = position && venueAccount(position);
             const chains = isPosition
-              ? [item.wallets[0].position.chain]
+              ? [positionNetwork(item.wallets[0].position)]
               : item.chains.map(({ chain }) => chain);
             const state =
               position && item.wallets.length === 1
                 ? positionState(position)
                 : null;
-            const status = position?.perp ? (
-              <PerpPnl quote={position.perp} />
-            ) : isPosition ? (
-              state && (
-                <span className={toneText[state.tone]}>{state.text}</span>
-              )
-            ) : (
-              item.usd !== null && <Change percent={item.price?.change_24h} />
-            );
+            const status =
+              position?.perp && !venue?.balance ? (
+                <PerpPnl quote={position.perp} />
+              ) : isPosition ? (
+                state && (
+                  <span className={toneText[state.tone]}>{state.text}</span>
+                )
+              ) : (
+                item.usd !== null && <Change percent={item.price?.change_24h} />
+              );
             const title = isPosition
               ? positionTitle(item.wallets[0].position, names)
               : item.symbol;
             const value =
-              item.usd === null ? "Not priced" : formatUsd(item.usd);
+              venue && position
+                ? positionAmount(position)
+                : item.usd === null
+                  ? "Not priced"
+                  : formatUsd(item.usd);
             return (
               <button
                 type="button"
@@ -1333,7 +1342,9 @@ function Ledger({
                         className="shrink-0 @[36rem]:hidden"
                         title={chains.map(tokenChainLabel).join(", ")}
                       >
-                        {chains.length > 1 ? (
+                        {venue ? (
+                          venue.label
+                        ) : chains.length > 1 ? (
                           <MarkStack marks={chains.map(chainMark)} />
                         ) : (
                           chains[0] && chainMark(chains[0])
@@ -1342,9 +1353,9 @@ function Ledger({
                     </span>
                     {market && position?.perp ? (
                       <span className="flex flex-wrap gap-x-1 tabular-nums">
-                        {market.leg.amount != null && (
+                        {market.amount != null && (
                           <span>
-                            {formatAmount(market.leg.amount)} {market.symbol} ·
+                            {formatAmount(market.amount)} {market.symbol} ·
                           </span>
                         )}
                         <span>{formatUsd(position.perp.size_usd)} size</span>
@@ -1364,7 +1375,7 @@ function Ledger({
                 </span>
                 <span className="hidden min-w-0 @[36rem]:flex">
                   {isPosition ? (
-                    <ChainLabel chain={item.wallets[0].position.chain} />
+                    <ChainLabel chain={chains[0]} />
                   ) : (
                     <GroupChains group={item} />
                   )}

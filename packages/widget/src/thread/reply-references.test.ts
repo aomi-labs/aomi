@@ -3,6 +3,19 @@ import { parseAomiReference, replyFacts } from "@aomi-labs/client";
 import { remarkReply } from "./reply-markdown";
 
 describe("answer references", () => {
+  it("preserves the venue, network, side and owner on position mentions", () => {
+    const owner = "0x" + "cd".repeat(20);
+    const key =
+      "eip155:42161/venue:hyperliquid:testnet:0/42:short:xyz:NVDA/" + owner;
+    expect(parseAomiReference("position:" + key)).toEqual({
+      kind: "position",
+      value: key,
+    });
+    expect(parseAomiReference("pnl:-12.25USD")).toEqual({
+      kind: "pnl",
+      value: "-12.25USD",
+    });
+  });
   it("keeps a ticker, deployment and owner separate", () => {
     const address = "0x" + "Ab".repeat(20);
     expect(parseAomiReference("token:USDC")).toEqual({

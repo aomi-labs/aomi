@@ -1,5 +1,6 @@
 "use client";
 import { cn } from "@/lib/cn";
+import { isTradingMessage } from "./model";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
@@ -133,8 +134,11 @@ export function ImpactPanel({
   const pages = Math.max(1, Math.ceil(entries.length / size));
   const safePage = Math.min(page, pages - 1);
   const shown = entries.slice(safePage * size, safePage * size + size);
+  const trading = isTradingMessage(request);
   const heading = message
-    ? messageHeading(message)
+    ? trading
+      ? "Perpetuals"
+      : messageHeading(message)
     : balanceChanges.length && approvals.length
       ? "Wallet changes"
       : balanceChanges.length
@@ -215,6 +219,7 @@ export function ImpactPanel({
               key={`${entry.value.kind}-${safePage}-${index}`}
               row={entry.value}
               tokens={message?.tokens}
+              trading={trading}
             />
           ),
         )}
@@ -629,7 +634,9 @@ function until(seconds: number): string {
 function MessageEffect({
   row,
   tokens,
+  trading,
 }: {
+  trading: boolean;
   row: MessageReviewRow;
   tokens: MessageReview["tokens"];
 }) {
@@ -703,7 +710,13 @@ function MessageEffect({
             row.statement,
             "accent",
           ]
-        : [SignatureIcon, "Message", row.text, undefined, "neutral"];
+        : [
+            SignatureIcon,
+            trading ? "Trading request" : "Message",
+            row.text,
+            undefined,
+            "neutral",
+          ];
   return (
     <div
       data-testid="message-effect"
@@ -728,7 +741,8 @@ function MessageEffect({
         <p
           className={cn(
             "type-control font-medium",
-            row.kind === "text" ? "line-clamp-4 break-words" : "truncate",
+            row.kind === "text" ? "break-words" : "truncate",
+            !trading && row.kind === "text" && "line-clamp-4",
             tone === "warning" ? "text-aomi-warning-ink" : "text-aomi-fg",
           )}
           title={groupedExact(cap?.("exact") ?? title)}

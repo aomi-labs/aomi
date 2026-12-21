@@ -46,7 +46,7 @@ import {
 import { getAgentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
-import { PackageMark } from "@/icons/package-mark";
+import { PackageMark, markUrl } from "@/icons/package-mark";
 import { TokenIcon } from "@/icons/token-icon";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
@@ -118,18 +118,6 @@ function cached(key: string, make: () => TraceIconComponent) {
     marks.set(key, Mark);
   }
   return Mark;
-}
-
-/** The icon route of a `token:` or `package:` key; none for `token:generic`
- * or any other key. */
-function markUrl(key?: string): string | undefined {
-  const split = key?.indexOf(":") ?? -1;
-  if (!key || split < 0) return undefined;
-  const id = encodeURIComponent(key.slice(split + 1));
-  const kind = key.slice(0, split);
-  if (kind === "token" && id !== "generic") return `/api/tokens/${id}/icon`;
-  if (kind === "package") return `/api/packages/${id}/icon`;
-  return undefined;
 }
 
 /** What a token mark draws besides its key: where a derivative comes from
