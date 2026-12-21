@@ -331,7 +331,7 @@ export function selectActivity(
   /** The tool event that created each commit, for commits with no staged tx. */
   const commitOrigins = new Map<
     string,
-    { sequence: number; turnId: string | null }
+    { sequence: number; turnId: string | null; display?: Display }
   >();
   const checks: BridgeStatus[] = [];
   const actions = new Map<string, Action>();
@@ -403,6 +403,7 @@ export function selectActivity(
         const id = string(record(view)?.commit_id);
         if (id && !commitOrigins.has(id))
           commitOrigins.set(id, {
+            display,
             sequence: event.sequence,
             turnId: event.turn_id,
           });
@@ -676,6 +677,7 @@ export function selectActivity(
       transactions.push({
         ...row,
         label: review.description || "Sign message",
+        display: origin?.display,
         kind: "message",
         // Only a chain the message names; the commit's own is the wallet's.
         ...(commit.chain_family === "svm"
@@ -740,6 +742,10 @@ export function faceOf(
   tx: ActivityTransaction,
   ownsCommit: boolean,
 ): NonNullable<ActivityTransaction["face"]> {
+  // Message commits have no staged transaction description. The signing
+  // tool owns the topic, while the review below owns the actual terms.
+  if (tx.kind === "message" && tx.display?.title.source === "model")
+    return { title: tx.display.title.done, icon: tx.display.icon };
   const commit = ownsCommit ? tx.commit?.display : undefined;
   if (commit) return { title: commit.title.done, icon: commit.icon };
   const label = tx.label.split("\n")[0]!.trim();

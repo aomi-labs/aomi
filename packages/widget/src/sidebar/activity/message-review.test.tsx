@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   CommitReview,
   CommitView,
+  Event,
   MessageReview,
 } from "@aomi-labs/client";
 import { TransactionReview } from "./transaction-review";
@@ -300,9 +301,31 @@ describe("message commit card", () => {
     expect(screen.getByTitle("Base")).toBeInTheDocument();
   });
 
+  it("uses the signing call topic in history without replacing the review", () => {
+    const topic = "Requested ETH authorization";
+    const event = {
+      type: "message",
+      sender: "agent",
+      sequence: 1,
+      turn_id: "turn",
+      tool_name: "lighter_connect",
+      display: { icon: "glyph:sign", title: { source: "model", done: topic } },
+      tool_result: ["Sign", JSON.stringify({ commits: [commit] })],
+    } as Event;
+    const [row] = selectActivity(
+      [event],
+      [],
+      [{ ...commit, display: { title: { done: "Message" } } as never }],
+    ).transactions;
+    expect(row.face?.title).toBe(topic);
+    expect(row.label).toBe("Allow USDC for Permit2");
+  });
+
   it("shows all venue terms and keeps the signing domain out of the network label", () => {
     const text =
-      "Buy 0.02 ETH at up to 1900 USD · Hyperliquid testnet · " + SIGNER;
+      "Buy 0.02 ETH at up to 1900 USD · Hyperliquid testnet · " +
+      SIGNER +
+      ". Trades can use the USDC shared with spot.";
     const request = {
       ...review({ kind: "generic", rows: [{ kind: "text", text }] }, text),
       transactionSafety: {
@@ -328,9 +351,18 @@ describe("message commit card", () => {
     ).transactions;
     expect(tx.chainId).toBeUndefined();
     show(request);
-    expect(screen.getByText("Perpetuals")).toBeInTheDocument();
-    expect(rows()[0]).toHaveTextContent(text);
-    expect(within(rows()[0]).getByText(text)).not.toHaveClass("line-clamp-4");
+    const panel = within(rows()[0]);
+    expect(panel.getByText("Hyperliquid testnet")).toBeInTheDocument();
+    expect(
+      panel.getByText("Buy 0.02 ETH at up to 1900 USD"),
+    ).toBeInTheDocument();
+    expect(
+      panel.getByText("Trades can use the USDC shared with spot."),
+    ).toBeInTheDocument();
+    const owner = panel.getByRole("button", { name: /Owner/ });
+    expect(owner).not.toHaveTextContent(SIGNER);
+    fireEvent.click(owner);
+    expect(owner).toHaveTextContent(SIGNER);
     expect(
       screen.getByText("Full message", { selector: "summary" }),
     ).toBeInTheDocument();
