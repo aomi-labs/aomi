@@ -42,9 +42,10 @@ for four steps before folding the overflow. The authenticated activity stream
 merges starts and finishes by step index. A reconnect replays the same
 indices. Completed activity stays visible while a wallet request arrives and
 the host finishes persisting the receipt. The receipt then supplies the steps.
-The workflow header follows the run outcome. A failed step stays visible
-inside a completed run. The parent presents the final report once. Only
-the outer trace shows elapsed time, anchored to the active turn on rerun.
+The workflow header follows the run outcome. A failed program or read that a
+later step made good is left out, any other failed step stays visible. The
+parent presents the final report once. Only the outer trace shows elapsed
+time, anchored to the active turn on rerun.
 
 The wallet review keeps its place while the commit catches up to a newer
 receipt version. Signing pauses during this gap. Changes to the signer,

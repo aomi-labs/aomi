@@ -56,15 +56,28 @@ React chat widget and for first-party host composition.
 - Workflows and Portfolio share the frame header and main content area.
   Both keep the chat mounted so a draft survives navigation. Workflows
   stays visible while the account loads and when signed out. Only signed-in
-  users fetch tasks, run history, and reports. Guests can sign in from the page.
+  users fetch schedules, run history, and reports. Guests can sign in from the page.
 - Saved workflows, schedules and runs use Portfolio’s tab and Ledger row
   styles. Workflow details, editing, launch and review keep one backdrop.
   Wallet connection and app connection steps use the same transitions.
 - Portfolio filters can search individual positions, protocols, wallets,
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
-- Run receipts keep approval requests visible and group the activity and
-  run details separately. Known wallet references display their wallet names.
+- Rows and popups carry the logo of the workflow's first package, else of its
+  main token, else an icon per kind. Templates show while nothing is saved,
+  later behind New workflow.
+- A schedule popup states when it runs (the cadence, or the condition's
+  plain summary) and what it does, then its last and next check. An older
+  condition without a summary reads “When its saved condition is met”.
+  Condition code sits behind View code. A failed refresh keeps the data on
+  screen.
+- Conditions are prepared in chat and reviewed before saving. The New
+  schedule form sets times only. Scheduling sends one `request_id` per
+  review, so a retry reuses the first schedule.
+- A run receipt with transactions leads with their status and settlement,
+  then the report, activity and run details in one popup. The full list is
+  not polled while a receipt is open. Known wallet references display their
+  wallet names.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules
   require a separate signing wallet with Instant access for Portal.
