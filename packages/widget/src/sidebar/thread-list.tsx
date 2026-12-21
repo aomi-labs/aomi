@@ -450,7 +450,7 @@ const ORIGIN_BADGES: Partial<
     { icon: IconComponent; label: string; className?: string }
   >
 > = {
-  cron: { icon: ClockIcon, label: "Scheduled task" },
+  cron: { icon: ClockIcon, label: "Schedule" },
   // Phosphor draws the plug on a diagonal; turn it upright.
   mcp: { icon: PlugIcon, label: "Started over MCP", className: "-rotate-45" },
   api: {

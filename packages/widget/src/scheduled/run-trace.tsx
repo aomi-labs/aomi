@@ -2,12 +2,7 @@
 import { useState, useEffect } from "react";
 import type { WorkflowRun } from "@aomi-labs/client";
 import { AomiMark } from "@/ui/aomi-mark";
-import {
-  CaretRightIcon,
-  WarningCircleIcon,
-  CheckCircleIcon,
-  ClockIcon,
-} from "@/icons/ui-icons";
+import { CaretRightIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { activityItems } from "@/thread/trace-display";
 import { Fold, Grow, StepWindow } from "@/thread/trace-motion";
@@ -51,18 +46,12 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
   const receipts = (run?.steps ?? []).filter(
     (step, i, steps) => !recovered(step, i, steps),
   );
-  // Older receipts carry only a label. Every identified tool uses the chat row.
-  const legacy = new Set(
-    receipts.flatMap((step, i) =>
-      step.tool ? [] : [step.tool_call_id ?? `step:${step.index ?? i}`],
-    ),
-  );
   const { rows, steps } = activityRows(
     activityItems(
       receipts.map((step, i) => ({
         kind: "tool_call",
         childSeq: step.index ?? i,
-        toolName: step.tool ?? step.label,
+        toolName: step.tool,
         toolCallId: step.tool_call_id,
         sourceCallId: step.source_call_id,
         display: step.display,
@@ -139,34 +128,9 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
         >
           {rows.map((entry) => {
             if (!("row" in entry)) return null;
-            const { row, key } = entry;
-            const view = row.kind === "step" ? row.step.view : row.view;
-            const labelOnly =
-              row.kind === "step" &&
-              row.step.item.kind === "tool" &&
-              legacy.has(row.step.item.tool.toolCallId);
-            const failed = view.outcome === "failed";
-            const Icon = failed
-              ? WarningCircleIcon
-              : !view.done
-                ? ClockIcon
-                : CheckCircleIcon;
             return (
-              <Grow key={key} animate={live}>
-                {!labelOnly ? (
-                  <RowView row={row} active={live} live={live} />
-                ) : (
-                  <div className="type-meta flex items-start gap-2.5 py-2.5">
-                    <Icon
-                      size={16}
-                      className={cn(
-                        "shrink-0",
-                        failed ? "text-aomi-danger" : "text-aomi-muted",
-                      )}
-                    />
-                    <span className="min-w-0 break-words">{view.title}</span>
-                  </div>
-                )}
+              <Grow key={entry.key} animate={live}>
+                <RowView row={entry.row} active={live} live={live} />
               </Grow>
             );
           })}

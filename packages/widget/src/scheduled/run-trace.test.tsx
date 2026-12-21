@@ -4,10 +4,15 @@ import { expect, it } from "vitest";
 import { RunTrace } from "./run-trace";
 
 it("drops a failed program that a later step made good, and keeps a last failure", () => {
-  const step = (label: string, status: string, tool?: string) => ({
+  const step = (label: string, status: string, tool: string) => ({
     label,
     status,
     tool,
+    display: {
+      icon: "glyph:tool",
+      title: { done: label, running: label },
+      chips: [],
+    },
   });
   const run = {
     thread_id: "run",
@@ -15,8 +20,8 @@ it("drops a failed program that a later step made good, and keeps a last failure
     last_active_at: 5,
     steps: [
       step("Code failed", "error", "run_code"),
-      step("Checked balance", "ok"),
-      step("Send failed", "error"),
+      step("Checked balance", "ok", "get_balance"),
+      step("Send failed", "error", "simulate_batch"),
     ],
   } as unknown as WorkflowRun;
   render(<RunTrace run={run} live />);

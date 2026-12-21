@@ -42,7 +42,7 @@ export function Report({
           reply
           replyTools={(run.steps ?? []).map((step, i) => ({
             type: "tool-call",
-            toolName: step.tool ?? step.label,
+            toolName: step.tool,
             toolCallId: step.tool_call_id ?? String(step.index ?? i),
             display: step.display ?? undefined,
           }))}

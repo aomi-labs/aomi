@@ -628,7 +628,21 @@ it("opens a pinned run in the same sheet without an extra confirmation", async (
           name: workflow.name,
           inputs: {},
           permission: "read",
-          steps: [{ status: "completed", label: "Checked portfolio" }],
+          steps: [
+            {
+              status: "ok",
+              label: "Checked portfolio",
+              tool: "portfolio_read",
+              display: {
+                icon: "glyph:tool",
+                title: {
+                  done: "Checked portfolio",
+                  running: "Checked portfolio",
+                },
+                chips: [],
+              },
+            },
+          ],
         },
       ],
     });
@@ -902,7 +916,21 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
         summary: "Checked {{wallet:w_100}}",
         inputs: { wallet: "w_100" },
         permission: "read",
-        steps: [{ status: "ok", label: "Read health factor" }],
+        steps: [
+          {
+            status: "ok",
+            label: "Read health factor",
+            tool: "get_health_factor",
+            display: {
+              icon: "glyph:tool",
+              title: {
+                done: "Read health factor",
+                running: "Read health factor",
+              },
+              chips: [],
+            },
+          },
+        ],
       },
     ],
   });

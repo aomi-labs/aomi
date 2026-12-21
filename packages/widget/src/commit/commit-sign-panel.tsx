@@ -59,7 +59,7 @@ const ORIGIN_LABELS: Record<ThreadOrigin, string> = {
   mcp: "MCP",
   api: "API",
   telegram: "Telegram",
-  cron: "Scheduled task",
+  cron: "Schedule",
 };
 
 /** `created_at` (unix seconds) relative to `now` (milliseconds). */

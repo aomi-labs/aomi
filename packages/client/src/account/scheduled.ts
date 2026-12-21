@@ -166,7 +166,7 @@ export type WorkflowRun = ScheduledRun & {
   steps: {
     index?: number;
     label: string;
-    tool?: string;
+    tool: string;
     tool_call_id?: string;
     source_call_id?: string;
     display?: Display;

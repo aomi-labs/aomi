@@ -259,7 +259,7 @@ describe("chat Rename", () => {
   it("shows the thread's origin as a small icon in its row", () => {
     actions.getThreadMetadata.mockReturnValue({ origin: "cron" });
     render(<Harness />);
-    expect(screen.getByRole("img", { name: "Scheduled task" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Schedule" })).toBeTruthy();
     actions.getThreadMetadata.mockReset();
   });
 
@@ -283,7 +283,7 @@ describe("chat Rename", () => {
 
 describe("ThreadOriginBadge", () => {
   it.each([
-    ["cron", "Scheduled task"],
+    ["cron", "Schedule"],
     ["mcp", "Started over MCP"],
     ["api", "Started over the API"],
     ["cli", "Started from the CLI"],
