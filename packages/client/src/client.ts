@@ -650,8 +650,10 @@ export class AomiClient {
     // Refresh one batch at a time to bound provider load. A failed batch
     // still lets the later ones refresh before the read rejects.
     const failures: unknown[] = [];
-    for (const wallets of batches)
+    for (const wallets of batches) {
+      options.signal?.throwIfAborted();
       await read(wallets).catch((error) => failures.push(error));
+    }
     if (failures.length) throw failures[0];
     // Discovery kept going behind the first batches, so answer from storage.
     return this.getPortfolio({ wallets: query.wallets, stored: true }, options);
@@ -677,7 +679,11 @@ export class AomiClient {
         }),
       ),
     );
-    if (updates.every((update) => "unchanged" in update))
+    // A revision of more or fewer batches describes another set of wallets.
+    if (
+      revisions.length === batches.length &&
+      updates.every((update) => "unchanged" in update)
+    )
       return { unchanged: true, revision };
     // One changed batch needs the others' wallets to make a whole snapshot.
     return joinPortfolios(

@@ -162,6 +162,18 @@ describe("more wallets than one request takes", () => {
     ]);
   });
 
+  it("stops refreshing batches once the caller aborts", async () => {
+    const { client, asked } = api();
+    const controller = new AbortController();
+    const reading = client.getPortfolio(
+      { wallets: names(23) },
+      { signal: controller.signal },
+    );
+    controller.abort();
+    await expect(reading).rejects.toThrow(/abort/i);
+    expect(asked).toHaveLength(1);
+  });
+
   it("polls each batch by its own revision and fills in the unchanged ones", async () => {
     let calls = 0;
     let current = () => "1";
@@ -172,6 +184,9 @@ describe("more wallets than one request takes", () => {
       unchanged: true,
       revision,
     });
+    // Fewer wallets than the revision covers is a change, not "unchanged".
+    const fewer = names(10);
+    expect(read(await client.pollPortfolio(fewer, revision!))).toEqual(fewer);
     // The store changes between the two batches of one poll.
     current = () => (calls++ ? "2" : "1");
     const next = await client.pollPortfolio(wallets, revision!);
