@@ -77,6 +77,8 @@ Open orders and positions remain live. Manage reads them from the owner's
 venue account when the sheet opens. It shows an unavailable state if the
 venue cannot answer, and disconnect remains available.
 
+![Lighter testnet trading permissions, positions and approval mode for a sample account](trading-wallet.png)
+
 Portfolio filters venue positions by venue and network. The chain in the
 opaque key is used for discovery. A new receipt or a status change refreshes
 Portfolio, even when an Instant trade arrives already signed. Reading the
