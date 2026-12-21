@@ -13,7 +13,7 @@ import { walletName } from "@/account/account-management/wallet-model";
 import { Skeleton } from "@/ui/skeleton";
 import { inputLabel } from "./inputs";
 import { Pair } from "./launch";
-import { permissionLabel } from "./model";
+import { matchesWalletAddress, permissionLabel } from "./model";
 
 export function Disclosure({
   title,
@@ -48,10 +48,8 @@ function walletFor(
   return wallets.find(
     (w) =>
       w.walletIds?.includes(value) ||
-      w.walletAddresses?.some(
-        (a) =>
-          a === value ||
-          (a.startsWith("0x") && a.toLowerCase() === value.toLowerCase()),
+      w.walletAddresses?.some((address) =>
+        matchesWalletAddress(address, value),
       ),
   );
 }

@@ -1,5 +1,14 @@
+import { normalizeWalletAddress } from "@/wallet/wallet-utils";
 import type { StateLabel } from "./ledger";
 import type { ScheduledRun } from "@aomi-labs/client";
+
+export function matchesWalletAddress(address: string, value: string) {
+  const family = address.startsWith("0x") ? "evm" : "svm";
+  return (
+    normalizeWalletAddress(family, address) ===
+    normalizeWalletAddress(family, value)
+  );
+}
 
 export function requiresDecision(run: ScheduledRun) {
   return run.status === "needs_signature" || run.status === "awaiting_approval";

@@ -2,6 +2,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 
 import {
   projectConversationEvents,
+  removedTurnIds,
   type SessionAction as Action,
   type Event,
   type MessageEvent,
@@ -175,36 +176,28 @@ export function conversationPendingActions(
   return kept.length === pending.length ? pending : kept;
 }
 
-/** Commits made in turns an Edit or Rerun removed leave with those turns,
- * unless they went out: a sent transaction happened and stays in History.
- * A commit's maker is the first tool result in the ledger that names it;
- * commits no chat tool made (Pipeline, scheduled runs) stay. */
-export function conversationCommits<T extends { commit_id: string }>(
+type CallbackCommit = {
+  commit_id: string;
+  batch?: { batch_id: string } | null;
+};
+
+function callbackTurn(commit: CallbackCommit) {
+  return `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`;
+}
+
+/** Keep sent history. Hide unsigned work only when its admitting turn was
+ * removed, even if the live completion arrived ahead of the stored message. */
+export function conversationCommits<T extends CallbackCommit>(
   commits: readonly T[],
   ledger: readonly Event[],
 ): readonly T[] {
-  const removed = new Set(
-    ledger.flatMap((event) =>
-      event.type === "branch" ? event.removed_turn_ids : [],
-    ),
+  if (!commits.length) return commits;
+  const removed = removedTurnIds(ledger);
+  if (!removed.size) return commits;
+  const kept = commits.filter(
+    (commit) => wentOut(commit) || !removed.has(callbackTurn(commit)),
   );
-  if (removed.size === 0 || commits.length === 0) return commits;
-  const placed = new Set<string>();
-  const hidden = new Set<string>();
-  for (const event of ledger) {
-    if (event.type !== "message" || !event.tool_result) continue;
-    const text = event.tool_result[1];
-    for (const { commit_id: id } of commits) {
-      if (placed.has(id) || !text.includes(id)) continue;
-      placed.add(id);
-      if (event.turn_id && removed.has(event.turn_id)) hidden.add(id);
-    }
-  }
-  for (const commit of commits)
-    if (wentOut(commit)) hidden.delete(commit.commit_id);
-  return hidden.size === 0
-    ? commits
-    : commits.filter((commit) => !hidden.has(commit.commit_id));
+  return kept.length === commits.length ? commits : kept;
 }
 
 /**
@@ -216,11 +209,7 @@ export function retainedActivityEvents(
   commits: readonly object[],
   ledger: readonly Event[],
 ): readonly Event[] {
-  const removed = new Set(
-    ledger.flatMap((event) =>
-      event.type === "branch" ? event.removed_turn_ids : [],
-    ),
-  );
+  const removed = removedTurnIds(ledger);
   if (removed.size === 0) return [];
   const sent = commits.filter(wentOut) as {
     commit_id: string;
@@ -243,7 +232,8 @@ export function retainedActivityEvents(
     if (event.type !== "message" || !event.tool_result) return false;
     if (!event.turn_id || !removed.has(event.turn_id)) return false;
     const text = event.tool_result[1];
-    if (sent.some((commit) => text.includes(commit.commit_id))) return true;
+    if (sent.some((commit) => text.includes(JSON.stringify(commit.commit_id))))
+      return true;
     try {
       const result = JSON.parse(text) as Record<string, unknown>;
       const id = result.pending_tx_id;
@@ -300,8 +290,7 @@ export function walletContinuationPending(
           commit.state === "needs_signature" &&
           commit.wallet_attempt &&
           !commit.wallet_attempt.transaction_id &&
-          callbackId ===
-            `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}` &&
+          callbackId === callbackTurn(commit) &&
           !wallet.commitController?.submissionPhase(commit.commit_id),
       )
     )
@@ -737,14 +726,13 @@ export function projectDurableRuntimeState(
   terminalTurns: SessionSnapshot["terminalTurns"] = [],
 ) {
   const storedKeys = new Set<string>();
-  const hiddenTurns = new Set<string>();
+  const hiddenTurns = removedTurnIds(events);
   const hiddenKeys = new Set<string>();
   const interruptedAtSequence = new Map<string, number>();
   for (const event of events) {
     if (event.type === "message" && !event.is_streaming && event.message_key) {
       storedKeys.add(event.message_key);
     } else if (event.type === "branch") {
-      for (const turnId of event.removed_turn_ids) hiddenTurns.add(turnId);
       for (const key of event.removed_message_keys) hiddenKeys.add(key);
     } else if (
       event.type === "turn_state_changed" &&

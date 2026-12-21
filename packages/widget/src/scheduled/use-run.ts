@@ -6,10 +6,14 @@ import { running } from "./model";
 type Step = WorkflowRun["steps"][number];
 
 function mergeStep(steps: Step[], step: Step): Step[] {
-  const match = steps.find((s) => s.index === step.index);
+  const match = steps.find((s) =>
+    step.tool_call_id
+      ? s.tool_call_id === step.tool_call_id
+      : s.index === step.index,
+  );
   if (match && match.status !== "running") return steps;
   return match
-    ? steps.map((s) => (s === match ? step : s))
+    ? steps.map((s) => (s === match ? { ...step, index: match.index } : s))
     : [...steps, step].sort((a, b) => a.index! - b.index!);
 }
 

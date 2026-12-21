@@ -1545,6 +1545,43 @@ describe("rerun and wallet callbacks", () => {
     tool_result: ["Withdraw", JSON.stringify({ commits: [{ commit_id: id }] })],
   });
 
+  it("removes late and chained wallet callbacks with a rerun but keeps sent history", () => {
+    const sent = {
+      commit_id: "second",
+      state: "confirmed",
+      transaction_id: "0xabc",
+    };
+    const ledger: Event[] = [
+      committed(1, "original", "first"),
+      {
+        ...meta(2, "branch", "rerun"),
+        type: "branch",
+        kind: "regenerate",
+        target_message_key: "saved-user",
+        user_message_key: "saved-user",
+        content: "Try again",
+        removed_message_keys: ["saved-user"],
+        removed_turn_ids: ["original"],
+      } as Event,
+      committed(3, "broadcast-terminal:first", "second"),
+      {
+        ...meta(4, "tool_complete", "broadcast-terminal:second"),
+        type: "tool_complete",
+        id: "workflow",
+        call_id: "call-workflow",
+        tool_name: "run_workflow",
+        result: { commits: [{ commit_id: "unsent" }] },
+      },
+      committed(5, "rerun", "current"),
+    ];
+    const current = { commit_id: "current" };
+    expect(projectConversationEvents(ledger)).toEqual([ledger[4]]);
+    expect(
+      conversationCommits([sent, { commit_id: "unsent" }, current], ledger),
+    ).toEqual([sent, current]);
+    expect(retainedActivityEvents([sent], ledger)).toEqual([ledger[2]]);
+  });
+
   it("drops an unsent commit made in a turn a Rerun removed, keeps others", () => {
     const sent = {
       commit_id: "sent-commit",
@@ -1555,6 +1592,7 @@ describe("rerun and wallet callbacks", () => {
       { commit_id: "removed-commit" },
       { commit_id: "kept-commit" },
       { commit_id: "pipeline-commit" },
+      { commit_id: "removed" },
       sent,
     ];
     const ledger: Event[] = [
@@ -1578,6 +1616,7 @@ describe("rerun and wallet callbacks", () => {
     expect(conversationCommits(commits, ledger)).toEqual([
       { commit_id: "kept-commit" },
       { commit_id: "pipeline-commit" },
+      { commit_id: "removed" },
       sent,
     ]);
     expect(conversationCommits(commits, ledger.slice(0, 3))).toBe(commits);

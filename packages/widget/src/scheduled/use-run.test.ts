@@ -42,6 +42,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("settles nested calls in invocation order across instruction events", async () => {
+  const run = { ...pending, kind: "instructions" as const };
+  account.getWorkflowRun.mockResolvedValue({ run });
+  account.streamWorkflowRun.mockImplementationOnce(
+    async (_id, _signal, step) => {
+      step({ ...reading, index: 3, tool_call_id: "code:first:0" });
+      step({ ...reading, index: 4, tool_call_id: "code:second:0" });
+      step({ ...checked, index: 6, tool_call_id: "code:first:0" });
+    },
+  );
+  const { result } = renderHook(() => useRun("job", run));
+  await tick(0);
+  expect(result.current.run?.steps).toEqual([
+    { ...checked, index: 3, tool_call_id: "code:first:0" },
+    { ...reading, index: 4, tool_call_id: "code:second:0" },
+  ]);
+});
+
 it("follows a launch through replay and replaces temporary activity with the finished receipt", async () => {
   account.getWorkflowRun.mockResolvedValueOnce({ run: null });
   account.streamWorkflowRun

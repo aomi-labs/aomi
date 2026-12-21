@@ -50,7 +50,7 @@ import {
   workflowError,
   type Ask,
 } from "./workflows";
-import { localTime } from "./model";
+import { localTime, matchesWalletAddress } from "./model";
 import {
   AmountAsset,
   amountUnit,
@@ -227,7 +227,9 @@ export function Launch({
       if (!last || input.type === "token") continue;
       if (input.type === "wallet") {
         const wallet = wallets.find(
-          (w) => w.id === last || "w_" + w.row.linkedWalletId === last,
+          (w) =>
+            matchesWalletAddress(w.id, last) ||
+            "w_" + w.row.linkedWalletId === last,
         );
         if (wallet) initial[input.name] = wallet.id;
       } else initial[input.name] = last;

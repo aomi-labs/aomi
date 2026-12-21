@@ -46,7 +46,7 @@ function Report({ run }: { run: WorkflowRun }) {
             replyTools={run.steps.map((step, i) => ({
               type: "tool-call",
               toolName: step.tool ?? step.label,
-              toolCallId: String(step.index ?? i),
+              toolCallId: step.tool_call_id ?? String(step.index ?? i),
               display: step.display ?? undefined,
             }))}
           />
