@@ -154,7 +154,7 @@ export async function handleBuildRequest(
 ): Promise<Response> {
   const url = new URL(request.url);
   const withKey = carriesApiKey(request);
-  if (ctx.env.BUILD_RUNNER && /^\/api\/build\/runs(?:\/|$)/.test(url.pathname))
+  if ((ctx.env.BUILD_RUNNER || url.pathname === "/api/build/runs/compile") && /^\/api\/build\/runs(?:\/|$)/.test(url.pathname))
     return run("build.runner", withKey ? refuseKey : runnerRequest, request, ctx);
   if (url.pathname === BUILDER_CREDITS_PREFIX || url.pathname.startsWith(`${BUILDER_CREDITS_PREFIX}/`))
     return run("builder.credits", withKey ? refuseKey : credits, request, ctx);

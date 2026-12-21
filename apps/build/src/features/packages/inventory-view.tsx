@@ -119,6 +119,8 @@ export function agentRowStatus(
 ) {
   if (agent.status === "active" && (agent.live_release == null || (detail && !detail.live)))
     return { label: "No release live", tone: "neutral" as const };
+  if (agent.status === "active" && agent.ready === false)
+    return { label: "Not ready", tone: "warning" as const };
   return agentStatus(agent.status);
 }
 
@@ -224,8 +226,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
           />
         </ListGroup>
         <p className="type-meta text-aomi-muted px-0.5">
-          Add an entry to <Mono>agents</Mono> in <Mono>aomi.yaml</Mono>.
-          Commit and publish the file to see the agent here. Build holds
+          Choose Agent in <Link href="/new" className="underline">New</Link> or publish an entry from <Mono>aomi.yaml</Mono> with the CLI. Build holds
           channel tokens and tracks the live release.{" "}
           <a
             href="https://aomi.dev/docs"

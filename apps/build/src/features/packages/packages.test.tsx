@@ -565,12 +565,13 @@ it("keeps the summary usable with a missing statement and null release digest", 
 
 it("prepares real CLI commands for this publisher and environment", async () => {
   renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("CLI"));
   const field = screen.getByRole("textbox");
   fireEvent.change(field, {target: {value: "bad;name"}});
   expect(screen.queryByText(/build init/)).toBeNull();
   fireEvent.change(field, {target: {value: "prices"}});
   expect(await screen.findByText("aomi build init prices --publisher arixoneth && cd prices")).toBeInTheDocument();
-  fireEvent.click(screen.getByText("Agent"));
+  fireEvent.click(within(screen.getByRole("navigation",{name:"Build workflow"})).getByText("Agent"));
   expect(screen.getByText("aomi build new agent prices")).toBeInTheDocument();
   expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent prices`)).toBeInTheDocument();
   fireEvent.click(screen.getByText("Migrate"));
@@ -599,4 +600,20 @@ it("only suggests publishing missing dependencies owned by this publisher", asyn
   expect(await screen.findByText(/--package token-notes/)).toBeInTheDocument();
   expect(screen.queryByText(/--package (trade|swap)/)).toBeNull();
   expect(screen.queryByText(/live since/)).toBeNull();
+});
+
+it("preserves drafts between tabs and invalidates the bundle after edits", async () => {
+  renderWithQueries(<NewView />);
+  const name = await screen.findByRole("textbox",{name:"Package name"});
+  fireEvent.change(name,{target:{value:"ticker"}});
+  fireEvent.change(screen.getByRole("textbox",{name:"Description"}),{target:{value:"Market notes"}});
+  fireEvent.change(screen.getByRole("textbox",{name:"Skill instructions"}),{target:{value:"Summarize quotes."}});
+  fireEvent.click(screen.getByText("Agent"));
+  fireEvent.click(screen.getByText("Package"));
+  expect(screen.getByRole("textbox",{name:"Package name"})).toHaveValue("ticker");
+  fetchMock.mockResolvedValueOnce(new Response("bundle",{headers:{"content-type":"application/x-tar","x-aomi-tests":"0","x-aomi-digest":"deadbeef"}}));
+  fireEvent.click(screen.getByRole("button",{name:"Build and test"}));
+  expect(await screen.findByRole("button",{name:"Publish package"})).toBeEnabled();
+  fireEvent.change(name,{target:{value:"ticker2"}});
+  expect(screen.queryByRole("button",{name:"Publish package"})).toBeNull();
 });

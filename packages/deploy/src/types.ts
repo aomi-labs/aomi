@@ -284,7 +284,6 @@ export interface DeleteUserChannelInput extends BuilderChannelsInput {
 
 export interface BuilderModelKeysInput {
   githubUserId: string;
-  platform: string;
 }
 
 /** Create (no keyId) or rotate (keyId set) a builder model key. `key` is the

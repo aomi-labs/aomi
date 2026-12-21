@@ -192,7 +192,7 @@ export function OverviewView() {
                     }
                     hint={
                       pkg.live_release == null
-                        ? "Awaiting first release"
+                        ? releases.entries.some(row => row.kind === "package" && row.id === pkg.id) ? "Uploaded" : "—"
                         : counts(detail)
                     }
                   >

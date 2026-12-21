@@ -1,3 +1,4 @@
+import { compile } from "./compile";
 // One Cloudflare Container per run. Its supervisor passes only run-local credentials.
 import { Database } from "bun:sqlite";
 import { timingSafeEqual } from "node:crypto";
@@ -79,6 +80,7 @@ async function execute(prompt: string, builder: string) {
 
 Bun.serve({
   port: 8080,
+  idleTimeout: 150,
   maxRequestBodySize: 32 * 1024,
   async fetch(req) {
     const actual = Buffer.from(req.headers.get("authorization") ?? "");
@@ -87,6 +89,7 @@ Bun.serve({
       return new Response(null, { status: 403 });
     }
     const path = new URL(req.url).pathname;
+    if (req.method === "POST" && path === "/compile" && process.env.AOMI_COMPILE_ONLY === "1") return compile(req);
     if (req.method === "POST" && path === "/start") {
       const input = await req.json().catch(() => null);
       if (!input || typeof input.app !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(input.app) ||

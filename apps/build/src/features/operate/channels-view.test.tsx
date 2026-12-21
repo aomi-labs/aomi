@@ -141,6 +141,15 @@ describe("ChannelsView", () => {
     fetchSpy.mockRestore();
   });
 
+  it("honors manager readiness over a stale publisher list", async () => {
+    mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
+    mockedOperateFetch.mockResolvedValue({ agents: [{...AGENTS[0], ready: false, status: "active"}], channels: [] });
+    render(<ChannelsView />);
+    fireEvent.click(await screen.findByRole("button", { name: /add channel/i }));
+    expect(screen.getByRole("radio", { name: /select playground-example/i })).toBeDisabled();
+    expect(screen.getByText("Promote a release")).toBeInTheDocument();
+  });
+
   it("requires a token and an agent before registering", async () => {
     mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
     mockedOperateFetch.mockResolvedValue({ agents: AGENTS, channels: [] });

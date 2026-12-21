@@ -1,3 +1,4 @@
+import { BrowserBuild } from "./browser-build";
 import { useState } from "react";
 import { NavigationTab } from "@aomi-labs/widget/controls";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
@@ -50,6 +51,7 @@ function Command({ value }: { value: string }) {
 }
 
 export function NewView() {
+  const [mode, setMode] = useState<"Package" | "Agent" | "CLI">("Package");
   const [path, choose] = useState<Path>("Start");
   const [name, setName] = useState("");
   const publisher = usePublisher();
@@ -73,96 +75,139 @@ export function NewView() {
       <PageHeader
         title="New"
         description={
-          <p>Prepare your files in a terminal, then manage releases here.</p>
+          <p>
+            Build a package or agent here, or work from your repository with the
+            CLI.
+          </p>
         }
       />
-      <nav aria-label="Build workflow" className="flex flex-wrap gap-1">
-        {(Object.keys(paths) as Path[]).map((item) => (
+      <nav aria-label="Create with" className="flex flex-wrap gap-1">
+        {(["Package", "Agent", "CLI"] as const).map((item) => (
           <NavigationTab
             key={item}
-            active={item === path}
-            onClick={() => choose(item)}
+            active={mode === item}
+            onClick={() => setMode(item)}
           >
             {item}
           </NavigationTab>
         ))}
       </nav>
-      <div className="max-w-3xl space-y-5" key={path}>
-        <p>{paths[path]}</p>
-        <details className="type-control text-aomi-muted">
-          <summary className="cursor-pointer">Install the Aomi CLI</summary>
-          <Command value="npm install -g @aomi-labs/cli@latest" />
-        </details>
-        {named && (
-          <label className="flex flex-col gap-2">
-            {path === "Agent" ? "Agent" : "Package"} name
-            <input
-              className={INPUT}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="market-data"
+      {publisher.data?.publisher ? (
+        (["Package", "Agent"] as const).map((kind) => (
+          <div
+            key={publisher.data.publisher + "/" + kind}
+            hidden={mode !== kind}
+          >
+            <BrowserBuild
+              publisher={publisher.data!}
+              agent={kind === "Agent"}
             />
-            {!valid && name && (
-              <span role="alert">
-                Start with a lowercase letter. Use lowercase letters, numbers
-                and single hyphens between words.
-              </span>
-            )}
-          </label>
-        )}
-        {!setup && (
-          <p role="status">
-            {publisher.isPending
-              ? "Loading publisher…"
-              : "Sign in or refresh to load your publisher."}
-          </p>
-        )}
-        {valid && setup && (
-          <>
-            <Command key={setup} value={setup} />
-            <h2 className="type-row">
-              Review aomi.yaml and check your changes
-            </h2>
-            <Command value="aomi build doctor && aomi build test" />
-            <h2 className="type-row">
-              Upload {kind ? "this " + kind : "all packages and agents"} for
-              review
-            </h2>
-            <p>
-              Set AOMI_BUILDER_KEY in your terminal using a{" "}
-              <a
-                className="underline"
-                href="/keys"
-                target="_blank"
-                rel="noreferrer"
+          </div>
+        ))
+      ) : mode === "CLI" ? null : publisher.isPending ? (
+        <p role="status">Loading publisher…</p>
+      ) : (
+        <p role="alert">
+          Publisher unavailable.{" "}
+          <button
+            className="underline"
+            onClick={() => void publisher.refetch()}
+          >
+            Retry
+          </button>
+        </p>
+      )}
+      {mode === "CLI" && (
+        <>
+          <nav aria-label="Build workflow" className="flex flex-wrap gap-1">
+            {(Object.keys(paths) as Path[]).map((item) => (
+              <NavigationTab
+                key={item}
+                active={item === path}
+                onClick={() => choose(item)}
               >
-                builder key (new tab)
-              </a>{" "}
-              for this environment. Uploading leaves the current release
-              unchanged.
-            </p>
-            {kind !== "package" && (
-              <p>
-                {kind === "agent"
-                  ? "This command uploads only the agent. Publish and promote its packages first."
-                  : "Promote package releases before agents that depend on them."}{" "}
-                <a
-                  href="/packages"
-                  className="underline"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Check packages (new tab)
-                </a>
+                {item}
+              </NavigationTab>
+            ))}
+          </nav>
+          <div className="max-w-3xl space-y-5" key={path}>
+            <p>{paths[path]}</p>
+            <details className="type-control text-aomi-muted">
+              <summary className="cursor-pointer">Install the Aomi CLI</summary>
+              <Command value="npm install -g @aomi-labs/cli@latest" />
+            </details>
+            {named && (
+              <label className="flex flex-col gap-2">
+                {path === "Agent" ? "Agent" : "Package"} name
+                <input
+                  className={INPUT}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="market-data"
+                />
+                {!valid && name && (
+                  <span role="alert">
+                    Start with a lowercase letter. Use lowercase letters,
+                    numbers and single hyphens between words.
+                  </span>
+                )}
+              </label>
+            )}
+            {!setup && (
+              <p role="status">
+                {publisher.isPending
+                  ? "Loading publisher…"
+                  : "Sign in or refresh to load your publisher."}
               </p>
             )}
-            {publish && <Command key={publish} value={publish} />}
-            <Link href="/releases" className="underline">
-              Review and promote in Releases
-            </Link>
-          </>
-        )}
-      </div>
+            {valid && setup && (
+              <>
+                <Command key={setup} value={setup} />
+                <h2 className="type-row">
+                  Review aomi.yaml and check your changes
+                </h2>
+                <Command value="aomi build doctor && aomi build test" />
+                <h2 className="type-row">
+                  Upload {kind ? "this " + kind : "all packages and agents"} for
+                  review
+                </h2>
+                <p>
+                  Set AOMI_BUILDER_KEY in your terminal using a{" "}
+                  <a
+                    className="underline"
+                    href="/keys"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    builder key (new tab)
+                  </a>{" "}
+                  for this environment. Uploading leaves the current release
+                  unchanged.
+                </p>
+                {kind !== "package" && (
+                  <p>
+                    {kind === "agent"
+                      ? "This command uploads only the agent. Publish and promote its packages first."
+                      : "Promote package releases before agents that depend on them."}{" "}
+                    <a
+                      href="/packages"
+                      className="underline"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Check packages (new tab)
+                    </a>
+                  </p>
+                )}
+                {publish && <Command key={publish} value={publish} />}
+                <Link href="/releases" className="underline">
+                  Review and promote in Releases
+                </Link>
+              </>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

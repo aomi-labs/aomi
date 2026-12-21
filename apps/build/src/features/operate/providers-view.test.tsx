@@ -44,3 +44,27 @@ it("surfaces missing grant targets and cancels coverage and removal together", a
   expect(models).toHaveValue("*");
   expect(screen.queryByText("Save")).toBeNull();
 });
+
+it("checks the saved key by id without resending its contents", async () => {
+  const check = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ verified: true, funded: false }));
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProvidersView />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByText("0 assigned · 1 unresolved"));
+    fireEvent.click(screen.getByRole("button", { name: "Test key" }));
+    expect(
+      await screen.findByText("Provider accepted this credential."),
+    ).toBeInTheDocument();
+    expect(check).toHaveBeenCalledWith(
+      "/api/build/operate/model-keys/test",
+      expect.objectContaining({ body: '{"keyId":1}' }),
+    );
+  } finally {
+    check.mockRestore();
+  }
+});

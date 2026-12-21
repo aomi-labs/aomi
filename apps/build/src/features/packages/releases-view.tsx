@@ -162,7 +162,7 @@ export function ReleasesView() {
         title="Releases"
         description={
           <p>
-            Upload from your terminal or CI. Promoting a package makes it live.
+            Publish from New, the CLI or CI. Promoting a package makes it live.
             Selecting an agent configuration does not guarantee its packages are ready.
           </p>
         }

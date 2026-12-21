@@ -211,19 +211,30 @@ describe("build control plane: operate", () => {
     ]);
   });
 
-  it("rejects a malformed project id or platform before reaching the manager", async () => {
+  it("rejects a malformed project id before reaching the manager", async () => {
     const cookie = await sessionCookie();
     seen = [];
     const badProject = await build("/api/build/operate/logs?projectId=abc", {
       headers: { cookie },
     });
     expect(badProject.status).toBe(400);
-    const badPlatform = await build(
-      "/api/build/operate/model-keys?platform=Not%20Valid",
-      { headers: { cookie } },
-    );
-    expect(badPlatform.status).toBe(400);
     expect(seen).toEqual([]);
+  });
+
+  it("limits compilation to bounded session requests and forwards no credentials", async () => {
+    const cookie = await sessionCookie();
+    const compile = (body: string, signedIn = true) => handleRequest(new Request(
+      BUILD + "/api/build/runs/compile", {method:"POST", headers:{origin:BUILD, ...(signedIn ? {cookie} : {})}, body},
+    ), {...env, BUILD_RUNNER: { fetch: world }}, world);
+    expect((await compile("{}",false)).status).toBe(401);
+    expect((await compile("x".repeat(32769))).status).toBe(413);
+    expect(seen).toHaveLength(0);
+    await compile("{}");
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url).toBe("https://build-runner.internal/compile");
+    expect(seen[0].headers["x-aomi-build-owner"]).toBe("4242");
+    expect(seen[0].headers.cookie).toBeUndefined();
+    expect(seen[0].headers.authorization).toBeUndefined();
   });
 
   it("still passes the build sandbox routes through to Vercel", async () => {

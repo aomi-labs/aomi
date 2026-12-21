@@ -1,3 +1,4 @@
+import { bounded } from "./bounded";
 import { authorize } from "./auth";
 import type { BuildContext } from "./context";
 import { EdgeError } from "../kernel/errors";
@@ -11,7 +12,11 @@ export async function runnerRequest(request: Request, ctx: BuildContext): Promis
   let method = request.method;
   let path = "/runs";
   let body;
-  if (action === "" && method === "POST") {
+  if (action === "/compile" && method === "POST") {
+    if (!ctx.env.BUILD_RUNNER) throw new EdgeError(503, "compiler_unavailable");
+    path = "/compile";
+    body = await bounded(request, 32 * 1024);
+  } else if (action === "" && method === "POST") {
     body = request.body;
   } else {
     let id = url.searchParams.get("id");

@@ -72,6 +72,7 @@ RUN --mount=type=secret,id=gh_token \
     && git -C aomi-sdk remote set-url origin https://github.com/aomi-labs/aomi-sdk.git \
     && git -C aomi-sdk checkout --detach "${AOMI_SDK_REF}" \
     && test "$(git -C aomi-sdk rev-parse HEAD)" = "${AOMI_SDK_REF}" \
+    && cargo fetch --locked --target wasm32-wasip2 --manifest-path aomi-sdk/Cargo.toml \
     && cargo build --locked --release --jobs 6 --manifest-path aomi-sdk/Cargo.toml \
          -p aomi-openapi -p aomi-build-core \
     && mkdir -p /tmp/bin-keep \
@@ -115,6 +116,9 @@ RUN bun /workspace/aomi/packages/smither/dist/cli.js --help >/dev/null \
 # Live-files sidecar: serves packages/<name> on the exposed sandbox port so the
 # BFF can show Files/file contents mid-run (dispatch launches it detached).
 COPY sidecar.ts /workspace/sidecar.ts
+COPY compile.ts /workspace/compile.ts
+COPY compile.test.ts /workspace/compile.test.ts
+RUN bun test /workspace/compile.test.ts
 COPY container.ts /workspace/container.ts
 
 ENV AOMI_SDK_ROOT=/workspace/aomi-sdk

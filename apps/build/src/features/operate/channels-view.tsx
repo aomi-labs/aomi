@@ -58,6 +58,7 @@ type WebhookCheck = {
 };
 
 type AgentOption = {
+  needsPublisher: boolean;
   blocked: string | null;
   agentId: number;
   name: string;
@@ -198,9 +199,9 @@ function AgentTable({
   const publisher = usePublisher();
   return (
     <div className={dataTable.frame}>
-      {options.every(option => option.blocked) && !publisher.isPending && (
+      {options.every(option => option.blocked) && (!options.some(option => option.needsPublisher) || !publisher.isPending) && (
         <p className="type-meta p-3">
-          {publisher.isError ? <button type="button" className="underline" onClick={() => void publisher.refetch()}>Retry readiness check</button> :
+          {options.some(option => option.needsPublisher) && publisher.isError ? <button type="button" className="underline" onClick={() => void publisher.refetch()}>Retry readiness check</button> :
             <a className="underline" href="/agents" target="_blank" rel="noreferrer">Review agent readiness (new tab)</a>}
         </p>
       )}
@@ -966,7 +967,10 @@ export function ChannelsView() {
       agentId: agent.id,
       name: agent.label,
       slug: agent.slug,
-      blocked: publisher.isPending ? "Checking readiness…" :
+      needsPublisher: agent.ready === undefined,
+      blocked: agent.ready !== undefined ? (agent.ready ? null :
+        agent.status === "needs_rebuild" ? "Needs a rebuild" : agent.status === "active" ? "Promote a release" : "Agent unavailable") :
+        publisher.isPending ? "Checking readiness…" :
         !state || publisher.isError ? "Readiness unavailable" :
         state.tone === "success" ? null : state.label,
     };

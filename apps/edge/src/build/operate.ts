@@ -19,7 +19,7 @@ import { z } from "zod";
 
 import { EdgeError } from "../kernel/errors";
 import { cursor, id, numeric, text } from "../kernel/route";
-import { endpoint, platformSlug, type BuildRoute, type Call } from "./endpoint";
+import { endpoint, type BuildRoute, type Call } from "./endpoint";
 
 const ops = (name: string) => `/api/build/operate/${name}`;
 const CHANNEL = (action: string) =>
@@ -98,7 +98,6 @@ function payoutRow(
       scope: payments.scope,
     },
     projectId: null,
-    platform: null,
   };
 }
 
@@ -383,15 +382,23 @@ const channelsWebhook = endpoint(
 
 // ── model keys (the funder ladder's package rung, builder-owned) ───────────
 
-/** Model keys are read and written under one platform, the default unless named. */
-const keyed = z.object({ platform: platformSlug.optional() });
-
-function keyScope({ input, session, ctx }: Call<z.output<typeof keyed>>) {
-  return {
-    githubUserId: session.githubUserId,
-    platform: input.platform ?? ctx.config.defaultPlatform,
-  };
+const keyed = z.object({});
+function keyScope({ session }: Pick<Call<unknown>, "session">) {
+  return { githubUserId: session.githubUserId };
 }
+
+const modelKeysTest = endpoint(
+  "operate.model_keys_test", "POST", ops("model-keys/test"), {
+    auth: { write: true },
+    keys: false,
+    input: z.object({
+      keyId: z.number().int().positive(),
+      agentId: z.number().int().positive().optional(),
+      modelId: z.string().trim().min(1).max(160).optional(),
+    }).refine(input => (input.agentId == null) === (input.modelId == null)),
+    run: call => call.client.testBuilderModelKey({ ...keyScope(call), ...call.input }),
+  },
+);
 
 /** The builder's key inventory with grants, plus the agents a key can fund.
  *  Never key material. */
@@ -485,6 +492,7 @@ export const OPERATE_ROUTES: readonly BuildRoute[] = [
   channelsCommandSecret,
   channelsWebhook,
   modelKeys,
+  modelKeysTest,
   modelKeysSave,
   modelKeysGrants,
   modelKeysDelete,

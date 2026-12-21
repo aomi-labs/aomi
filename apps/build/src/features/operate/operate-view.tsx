@@ -38,7 +38,6 @@ import {
   StatusPill,
   type StatusTone,
 } from "@aomi-labs/widget/controls";
-import { Card } from "./table";
 import { SectionHeader } from "@aomi-labs/widget/host-composition";
 
 // OperateView renders every operate surface except Channels, which has its own
@@ -57,7 +56,6 @@ type OperatePayload = {
   agents?: Array<Record<string, any>>;
   dashboardLinks?: Array<Record<string, any>>;
   monitoring?: Record<string, any> | null;
-  platformMetrics?: Array<Record<string, any>>;
   payments?: Record<string, any> | null;
   nextCursor?: unknown | null;
 };
@@ -291,7 +289,6 @@ function Rows({
   const agents = payload.agents ?? [];
   if (!agents.length) return <NoRows title="Health" />;
   const monitoring = payload.monitoring;
-  const platformMetrics = payload.platformMetrics ?? [];
   const dashboardLinks = payload.dashboardLinks ?? [];
   const payments = payment?.payments ?? payload.payments;
   const paymentSummary = payments?.summary;
@@ -429,7 +426,7 @@ function Rows({
                       {agent.agent}
                     </div>
                     <div className="text-aomi-muted type-meta truncate">
-                      {agent.releaseTag ?? "No release"}
+                      {agent.releaseTag ?? (agent.loaded ? "Live" : agent.loaded === false ? "Not live" : "Release unknown")}
                     </div>
                   </div>
                   <StatusPill
@@ -534,39 +531,7 @@ function Rows({
         </div>
       </section>
 
-      {platformMetrics.length ? (
-        <Card title="Platform metrics">
-          <table className={dataTable.table}>
-            <thead className={dataTable.head}>
-              <tr>
-                <th className={dataTable.th}>Metric</th>
-                <th className={dataTable.th}>Value</th>
-                <th className={dataTable.th}>Scope</th>
-              </tr>
-            </thead>
-            <tbody className={dataTable.body}>
-              {platformMetrics.map((metric, index) => (
-                <tr key={`${metric.label}-${index}`}>
-                  <td className={dataTable.td}>
-                    <div>{metric.label}</div>
-                    {metric.description ? (
-                      <div className="text-aomi-muted type-meta">
-                        {metric.description}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className={dataTable.td}>
-                    {unitLabel(metric.value, String(metric.unit ?? ""))}
-                  </td>
-                  <td className={`${dataTable.td} text-aomi-muted`}>
-                    {metric.scope}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      ) : null}
+
     </div>
   );
 }

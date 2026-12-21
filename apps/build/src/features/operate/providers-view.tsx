@@ -1,3 +1,4 @@
+import { buildFetch } from "@/lib/session-expiry";
 // The global Providers page: builder-owned LLM model keys, provider-centric.
 // One flat card per provider (header + divide-y key rows). Each key row is an
 // accordion: click to expand an inline panel with key metadata, agent
@@ -124,10 +125,16 @@ function sumUsage(
   return total;
 }
 
-type AgentOption = { agentId: number; name: string; slug: string };
+type AgentOption = {
+  ready?: boolean;
+  agentId: number;
+  name: string;
+  slug: string;
+};
 
 function agentOptions(agents: OperableAgent[]): AgentOption[] {
   return agents.map((agent) => ({
+    ready: agent.ready,
     agentId: agent.id,
     name: agent.label,
     slug: agent.slug,
@@ -396,6 +403,154 @@ function AgentsTable({
   );
 }
 
+function KeyCheck({ row, agents }: { row: ModelKey; agents: AgentOption[] }) {
+  const [target, setTarget] = useState("");
+  const [model, setModel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState("");
+  const eligible = agents.filter(
+    (agent) => row.agentIds.includes(agent.agentId) && agent.ready === true,
+  );
+  const selected = eligible.find((agent) => String(agent.agentId) === target);
+  const routes =
+    row.grants?.find((grant) => grant.agentId === selected?.agentId)
+      ?.modelIds ?? "*";
+  const validModel =
+    routes === "*"
+      ? model.startsWith(row.provider + ":") && !!model.split(":")[1]?.trim()
+      : routes.includes(model);
+  const example =
+    row.provider === "openai"
+      ? "openai:gpt-6.1-sol"
+      : row.provider === "anthropic"
+        ? "anthropic:claude-haiku-5-5"
+        : "openrouter:google/gemini-3-flash-preview";
+  async function check(funded: boolean) {
+    setBusy(true);
+    setResult("");
+    try {
+      const response = await buildFetch(
+        API_PATHS.build.operate.modelKeys + "/test",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            keyId: row.id,
+            ...(funded && selected
+              ? { agentId: selected.agentId, modelId: model.trim() }
+              : {}),
+          }),
+        },
+      );
+      const data = await readJsonResponse<{
+        verified: boolean;
+        funded: boolean;
+      }>(response, "Provider check failed");
+      if (!data.verified || (funded && !data.funded))
+        throw new Error("Provider did not confirm the requested check.");
+      setResult(
+        funded
+          ? "Funded inference succeeded."
+          : "Provider accepted this credential.",
+      );
+    } catch (error) {
+      setResult(
+        error instanceof Error ? error.message : "Provider check failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        className={OUTLINE_BTN}
+        disabled={busy}
+        onClick={() => void check(false)}
+      >
+        Test key
+      </button>
+      {!eligible.length && row.agentIds.length > 0 && (
+        <p className="type-meta">
+          A funded test needs a saved assignment to a ready agent.
+        </p>
+      )}
+      {eligible.length > 0 && (
+        <details>
+          <summary className="type-control cursor-pointer">
+            Test an assigned agent
+          </summary>
+          <p className="type-meta my-2">
+            Send one short request using a saved grant. Your provider may charge
+            for this test.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <select
+              aria-label="Funded agent"
+              className={INPUT}
+              disabled={busy}
+              value={target}
+              onChange={(e) => {
+                setTarget(e.target.value);
+                setModel("");
+                setResult("");
+              }}
+            >
+              <option value="">Choose agent</option>
+              {eligible.map((agent) => (
+                <option key={agent.agentId} value={agent.agentId}>
+                  {agent.slug}
+                </option>
+              ))}
+            </select>
+            {routes === "*" ? (
+              <input
+                className={INPUT}
+                disabled={busy}
+                aria-label="Model route"
+                placeholder={example}
+                value={model}
+                onChange={(e) => {
+                  setModel(e.target.value);
+                  setResult("");
+                }}
+              />
+            ) : (
+              <select
+                className={INPUT}
+                aria-label="Model route"
+                disabled={busy}
+                value={model}
+                onChange={(e) => {
+                  setModel(e.target.value);
+                  setResult("");
+                }}
+              >
+                <option value="">Choose a covered model</option>
+                {routes.map((route) => (
+                  <option key={route}>{route}</option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              className={OUTLINE_BTN}
+              disabled={busy || !selected || !validModel}
+              onClick={() => void check(true)}
+            >
+              Run paid test
+            </button>
+          </div>
+        </details>
+      )}
+      <p role="status" className="type-meta break-words">
+        {busy ? "Checking provider…" : result}
+      </p>
+    </div>
+  );
+}
+
 function KeyRow({
   keyRow,
   options,
@@ -549,6 +704,9 @@ function KeyRow({
             onRemove={() => setFlow("remove")}
           />
 
+          {!flow && !dirty && (
+            <KeyCheck key={keyRow.updatedAt} row={keyRow} agents={options} />
+          )}
           {flow === "rotate" ? (
             <div className="border-aomi-accent-outline bg-aomi-accent-subtle rounded-control border p-3">
               <div className="flex flex-wrap items-center gap-2">

@@ -22,7 +22,11 @@ under `builder/agents/:agent_id/agent-key`. Hosted MCP uses
 
 ## Build dashboard
 
-New prepares CLI commands for a repository on the builder’s machine. Remote
+New creates skill packages and public, builder-funded agents. The isolated
+runner uses the same aomi-build-core commands as the CLI. It compiles optional
+Rust tools offline and runs a fixture before returning the canonical tar.
+Editing the draft invalidates the bundle. Publishing and promoting are separate.
+The CLI tab prepares commands for an existing or new repository. Remote
 publish commands set AOMI_BUILD_URL to the dashboard origin. Build and the CLI
 use the same promotion payload and release labels from the internal release
 formatter. A selected agent configuration can still need a rebuild. A connected
@@ -32,3 +36,6 @@ agent with a selected configuration.
 Model keys show assignments separately from credential validity. A grant whose
 agent is missing from the account inventory remains visible until the builder
 explicitly removes it and saves.
+
+Credential checks make no inference request. The separate paid test requires
+a ready agent, a saved grant and an eligible provider model.

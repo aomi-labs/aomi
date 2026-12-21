@@ -485,6 +485,7 @@ describe("builder API key callers", () => {
       "api_key.list",
       "api_key.create",
       "api_key.revoke",
+      "operate.model_keys_test",
     ]);
   });
 
