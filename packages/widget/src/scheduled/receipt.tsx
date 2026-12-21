@@ -248,7 +248,7 @@ export function Receipt({
       }
       leading={
         confirmed ? (
-          <span className="rounded-control bg-aomi-success/10 text-aomi-success grid size-9 shrink-0 place-items-center">
+          <span className="rounded-control bg-aomi-success-tint text-aomi-success grid size-9 shrink-0 place-items-center">
             <CheckCircleIcon size={20} />
           </span>
         ) : (

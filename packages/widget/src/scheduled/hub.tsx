@@ -442,7 +442,7 @@ export function Hub({
             runId ? () => route("Runs") : page.id ? () => open() : dismiss
           }
           className={cn(
-            "ease-aomi max-h-[min(820px,94dvh)] transition-[max-width] duration-[240ms] motion-reduce:transition-none",
+            "ease-aomi max-h-[min(820px,94dvh)] transition-[max-width] duration-slow motion-reduce:transition-none",
             (runId || !scheduleDetail) && "max-w-[480px]",
           )}
         >
