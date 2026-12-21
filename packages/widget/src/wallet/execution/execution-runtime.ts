@@ -297,7 +297,9 @@ export function buildEvmExecutionRuntime(
               "Wallet status unavailable. Check your wallet before trying again.",
             );
             if (
-              status.chainId !== chainId ||
+              // Older EIP-5792 responses omit chainId. Only accept those
+              // from the active signer on the requested network.
+              (status.chainId ?? runtime.currentChainId) !== chainId ||
               status.status === "pending" ||
               !status.receipts?.length
             )

@@ -15,7 +15,7 @@ import { isMessageReview, reviewEligibility } from "./commit-lifecycle";
 import {
   BATCH_REFUSALS,
   callsAccepted,
-  errorChain,
+  walletErrorCodes,
   partialWalletExecution,
 } from "./aa/execute";
 import {
@@ -360,19 +360,14 @@ function isDefiniteRequestFailure(error: unknown): boolean {
 /** A 4001 before the wallet accepted anything: once it answered a call id,
  * the calls may land whatever it says after, so the outcome is reconciled. */
 function isExplicitWalletRejection(error: unknown): boolean {
-  return (
-    !callsAccepted(error) &&
-    errorChain(error).some(({ code }) => code === 4001 || code === "4001")
-  );
+  return !callsAccepted(error) && walletErrorCodes(error).includes(4001);
 }
 
 /** No call id and only codes a wallet raises before sending anything:
  * EIP-5792 refusals, bad params, unauthorized, unknown chain. A disconnect
  * (4900, 4901) can arrive after the wallet broadcast, so it stays ambiguous. */
 function nothingSent(error: unknown): boolean {
-  const codes = errorChain(error).flatMap(({ code }) =>
-    code === undefined ? [] : [code],
-  );
+  const codes = walletErrorCodes(error);
   return (
     !callsAccepted(error) &&
     codes.length > 0 &&
@@ -717,6 +712,7 @@ export class CommitController {
   private reads = new Map<string, Promise<CommitView>>();
   private retries = new Map<string, { delay: number; after: number }>();
   private capabilityChangeScheduled = false;
+  private walletDecisions = "";
   private closed = false;
   private walletCapabilities: Pick<
     CommitCapabilities,
@@ -800,7 +796,24 @@ export class CommitController {
       COMMIT_CAPABILITY_KEYS,
     );
     this.capabilities = capabilities;
-    if (availabilityChanged) this.scheduleCapabilityChange();
+    // A wallet probe or account change can change the plan while the same
+    // callbacks remain installed. Fresh closures alone must not trigger renders.
+    const decisions = this.snapshot
+      .filter((view) => view.action && !isTerminalCommit(view))
+      .map((view) => {
+        const { transport, prompts, atomic } = this.plan(view);
+        return [
+          view.commit_id,
+          transport,
+          prompts,
+          atomic,
+          this.canExecute(view),
+        ].join(":");
+      })
+      .join("|");
+    if (availabilityChanged || decisions !== this.walletDecisions)
+      this.scheduleCapabilityChange();
+    this.walletDecisions = decisions;
   }
   setWalletCapabilities(
     capabilities: Pick<CommitCapabilities, "sign" | "walletBroadcast">,
@@ -1277,6 +1290,8 @@ export class CommitController {
     review?: CommitExecutionReview,
   ): Promise<CommitView> {
     if (this.closed) throw new Error("Commit session closed");
+    const checking =
+      this.views.get(id)?.wallet_attempt || this.recoveryRecord(id)?.attemptId;
     let view = await this.refresh(id);
     if (review) {
       this.assertReviewed(view, review);
@@ -1297,7 +1312,8 @@ export class CommitController {
       throw new Error(
         "Execution is blocked by the current reviewed eligibility",
       );
-    if (view.wallet_attempt) return view;
+    // A status check may reconcile an existing attempt, never start another.
+    if (checking || view.wallet_attempt) return view;
     const pending = this.pending.get(id);
     if (pending) view = await this.manual(id, pending, view);
     if (this.closed) throw new Error("Commit session closed");

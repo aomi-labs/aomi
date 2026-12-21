@@ -18,8 +18,7 @@ const CALL_LIST = [
   },
 ];
 
-/** A wallet RPC error as viem raises it: a numeric `code`. */
-const refused = (code: number) =>
+const refused = (code: number | string) =>
   Object.assign(new Error(`wallet error ${code}`), { code });
 
 describe("executeWalletCalls EOA capability handling", () => {
@@ -673,7 +672,7 @@ describe("executeWalletCalls bundles", () => {
     expect(sendTransactionAsync).not.toHaveBeenCalled();
   });
 
-  it.each([5700, 5710, 5750, 5760, -32601, 4200])(
+  it.each([5700, 5710, 5750, 5760, -32601, 4200, "5760", "-32601"])(
     "sends one by one after a clean %i refusal",
     async (code) => {
       const { result, sendTransactionAsync } = run(
@@ -701,6 +700,8 @@ describe("executeWalletCalls bundles", () => {
 
   it.each([
     ["a user rejection", refused(4001)],
+    ["a string rejection", refused("4001")],
+    ["a malformed refusal", refused("05760")],
     ["an internal error", refused(-32603)],
     [
       "a rejection under MetaMask's upgrade refusal",

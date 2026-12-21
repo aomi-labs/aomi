@@ -1,6 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import {
+  batchRevision,
+  subscribeBatchAvailability,
+} from "./runtime/evm/capability-probe";
 import { Connection as SolanaConnection } from "@solana/web3.js";
 import {
   normalizeSolanaCluster,
@@ -30,6 +34,12 @@ import {
 import { createPublicClient, http } from "viem";
 
 export function useCommitCapabilities(): CommitCapabilities {
+  // A refusal and its expiry change the transport without changing wallets.
+  useSyncExternalStore(
+    subscribeBatchAvailability,
+    batchRevision,
+    batchRevision,
+  );
   const wallet = useAomiWalletKit();
   const storage = useWidgetStorage();
   return useMemo(

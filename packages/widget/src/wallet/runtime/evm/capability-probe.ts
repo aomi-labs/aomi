@@ -18,6 +18,19 @@ export type CapabilityProbe = {
 // A provider can refuse a bundle even after advertising support. Suppress
 // immediate repeats, but let a later request use an upgraded account.
 const refusedUntil = new Map<string, number>();
+const listeners = new Set<() => void>();
+let revision = 0;
+export const batchRevision = () => revision;
+export function subscribeBatchAvailability(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function batchChanged() {
+  revision++;
+  for (const listener of listeners) listener();
+}
 const batchKey = (provider: string, chainId: number, account: string) =>
   `${provider}:${chainId}:${account.toLowerCase()}`;
 export function markNoBatch(
@@ -25,10 +38,15 @@ export function markNoBatch(
   chainId: number,
   account: string,
 ) {
-  const now = Date.now();
-  for (const [key, until] of refusedUntil)
-    if (until <= now) refusedUntil.delete(key);
-  refusedUntil.set(batchKey(provider, chainId, account), now + 30_000);
+  const key = batchKey(provider, chainId, account);
+  const until = Date.now() + 30_000;
+  refusedUntil.set(key, until);
+  batchChanged();
+  setTimeout(() => {
+    if (refusedUntil.get(key) !== until) return;
+    refusedUntil.delete(key);
+    batchChanged();
+  }, 30_000);
 }
 export function knownNoBatch(
   provider: string,
@@ -50,7 +68,7 @@ export function isMethodNotFound(error: unknown): boolean {
       message?: unknown;
       cause?: unknown;
     };
-    if (code === -32601) return true;
+    if (code === -32601 || code === "-32601") return true;
     if (
       typeof message === "string" &&
       /method not found|method (?:is )?not supported|corresponding handler|method does not exist/i.test(

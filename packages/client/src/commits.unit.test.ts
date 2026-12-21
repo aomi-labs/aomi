@@ -2466,6 +2466,30 @@ describe("send_calls bundles", () => {
     controller.close();
   });
 
+  it("refreshes the plan when a wallet probe settles without a commit update", async () => {
+    const controller = new CommitController({} as AomiClient, leader.thread_id);
+    controller.ingest(leader);
+    let supported = false;
+    const wallet = {
+      walletSendCalls: vi.fn(),
+      canWalletSendCalls: () => supported,
+      recovery: recoveryStore().store,
+    };
+    controller.setCapabilities(wallet);
+    await Promise.resolve();
+    const listener = vi.fn();
+    controller.subscribe(listener);
+    supported = true;
+    controller.setCapabilities(wallet);
+    await Promise.resolve();
+    expect(controller.plan(leader).transport).toBe("send_calls");
+    expect(listener).toHaveBeenCalledTimes(1);
+    controller.setCapabilities({ ...wallet, canWalletSendCalls: () => true });
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(1);
+    controller.close();
+  });
+
   it("plans each group by what it is and what the wallet can do", () => {
     const wallet = {
       walletSend: vi.fn(),

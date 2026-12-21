@@ -158,6 +158,10 @@ describe("buildEvmExecutionRuntime", () => {
           chainId: arbitrum.id,
           status: "success",
           receipts: [{ transactionHash: "0xverified" }],
+        })
+        .mockResolvedValue({
+          status: "success",
+          receipts: [{ transactionHash: "0xlegacy" }],
         });
       const getWalletClientFor = vi
         .fn()
@@ -179,6 +183,10 @@ describe("buildEvmExecutionRuntime", () => {
       await expect(check()).resolves.toBeUndefined();
       await expect(check()).resolves.toBeUndefined();
       await expect(check()).resolves.toEqual(["0xverified"]);
+      await expect(check()).resolves.toEqual(["0xlegacy"]);
+      await expect(
+        runtime.getEvmCallsStatus!("batch", 1),
+      ).resolves.toBeUndefined();
       expect(getCallsStatus).toHaveBeenCalledWith({ id: "batch" });
     });
 

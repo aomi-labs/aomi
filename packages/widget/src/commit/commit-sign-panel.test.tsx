@@ -283,6 +283,28 @@ describe("CommitSignPanel", () => {
     expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
   });
 
+  it("checks an interrupted bundle without another signature or submission", async () => {
+    const { handle, writes } = await open(
+      view({
+        broadcaster: "wallet",
+        wallet_attempt: {
+          attempt_id: "attempt-1",
+          transport: "send_calls",
+          state: "awaiting_wallet",
+          transaction_id: null,
+          failure_code: null,
+        },
+      }),
+    );
+    kit.identity.address = undefined;
+    const refresh = vi.spyOn(handle, "refresh");
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(writes).toEqual([]);
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
   it("follows Commit Service, not the wallet's receipt, until it confirms", async () => {
     const hash = `0x${"cd".repeat(32)}`;
     const initial = view({
