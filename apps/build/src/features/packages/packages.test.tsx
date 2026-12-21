@@ -152,8 +152,8 @@ it("lists every release in one scroll area and drops Source when no release show
   expect(screen.queryByText("Source")).not.toBeInTheDocument();
   expect(screen.getByText("Version")).toBeInTheDocument();
   expect(screen.getByText(/published before versioning/)).toBeInTheDocument();
-  expect(screen.getByText("Uploaded")).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Search by version, number or digest" })).toBeInTheDocument();
+  expect(screen.getByText("Recorded")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Search by name, version, number or digest" })).toBeInTheDocument();
 });
 
 async function renderAgentWithPackages() {
@@ -325,7 +325,7 @@ it("shows a migrated agent config, which has no digest, as #1", async () => {
   renderWithQueries(<ReleasesView />);
   const list = await screen.findByRole("list", { name: "Releases" });
   expect(within(list).getByText("release #1")).toBeInTheDocument();
-  fireEvent.change(screen.getByRole("textbox", { name: "Search by version, number or digest" }), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Search by name, version, number or digest" }), {
     target: { value: "37be" },
   });
   expect(screen.getByText("release #3 · 37be02")).toBeInTheDocument();

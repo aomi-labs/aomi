@@ -10,6 +10,7 @@ import {
 import {
   buildDescription,
   packageVersion,
+  releaseState,
 } from "@aomi-labs/internal/release-format";
 import { readSecret } from "./packages";
 import { core } from "../build-core";
@@ -368,7 +369,7 @@ export async function releases(
         `${packageVersion(release, release.number)} · ${buildDescription(release)}`,
       );
     out(
-      `${String(release.number).padStart(4)}  ${release.digest ?? "migrated"}  ${release.created_at}${release.number === list.live ? "  live" : ""}`,
+      `${String(release.number).padStart(4)}  ${release.digest ?? "migrated"}  ${release.created_at}  ${releaseState(kindOf(kind), release.number, list.live).toLowerCase()}`,
     );
   }
 }

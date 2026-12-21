@@ -1,3 +1,4 @@
+import { promotionBody } from "@aomi-labs/internal/release-format";
 // The builder's agents and packages, read through the Edge (`/api/build/...`,
 // the manager's builder reads and release routes). Repo config is read-only
 // here: Build changes only which release is live and a package's builder
@@ -141,10 +142,7 @@ export async function promote(input: {
     input.kind === "package"
       ? paths.packagePromote(input.name)
       : paths.agentPromote(input.name);
-  const body = {
-    [input.kind === "package" ? "release" : "config"]: input.number,
-    expected_live: input.expectedLive,
-  };
+  const body = promotionBody(input);
   try {
     return await json<{ live: number }>(url, "Promote", send("POST", body));
   } catch (error) {

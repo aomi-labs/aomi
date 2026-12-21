@@ -1,4 +1,4 @@
-import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
+import { releaseState, buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import { useState } from "react";
 import {
   ArrowsClockwiseIcon,
@@ -45,7 +45,7 @@ import {
 const VERSION_COLUMN = { label: "Version", width: 96 };
 const SOURCE_COLUMN = { label: "Source", width: 220 };
 const COLUMNS = [
-  { label: "Uploaded", width: 120 },
+  { label: "Recorded", width: 120 },
   { label: "Status", width: 96 },
   { width: 104 },
 ];
@@ -87,11 +87,6 @@ function SourceCell({ source }: { source: Source | null | undefined }) {
   );
 }
 
-const DOT = {
-  current: <span aria-hidden className="bg-aomi-success size-1.5 rounded-full" />,
-  previous: <span aria-hidden className="bg-aomi-muted size-1.5 rounded-full" />,
-};
-
 /** Make one release live: Roll back for an older number, Promote for a newer one. */
 function PromoteButton({
   entry,
@@ -129,7 +124,7 @@ export function ReleasesView() {
   const packages = usePackages(publisher.data?.packages.map((pkg) => pkg.id) ?? []);
   const agents = useAgents(publisher.data?.agents.map((agent) => agent.id) ?? []);
   const [owner, setOwner] = useState("");
-  const [status, setStatus] = useState<"" | "current" | "previous">("");
+  const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
   if (publisher.isPending) return <LoadingPanel label="Loading releases…" />;
@@ -145,19 +140,19 @@ export function ReleasesView() {
   const iconUrl = (id: string) =>
     publisher.data.packages.find((pkg) => pkg.id === id)?.icon_url;
 
+  const exactNumber = query.trim().startsWith("#");
   const needle = query.trim().toLowerCase().replace(/^#/, "");
   const ofOwner = releases.entries.filter(
     (entry) =>
       (!owner || `${entry.kind}:${entry.id}` === owner) &&
-      (!needle ||
+      (exactNumber ? String(entry.release.number) === needle : !needle ||
+        entry.id.toLowerCase().includes(needle) || entry.name.toLowerCase().includes(needle) ||
         ("size" in entry.release && packageVersion(entry.release, entry.release.number).toLowerCase().includes(needle)) ||
         String(entry.release.number) === needle ||
         (entry.release.digest ?? "").replace(/^sha256:/, "").startsWith(needle)),
   );
-  const shown = ofOwner.filter(
-    (entry) => !status || entry.live === (status === "current"),
-  );
-  const current = ofOwner.filter((entry) => entry.live).length;
+  const stateOf = (entry: ReleaseEntry) => releaseState(entry.kind, entry.release.number, entry.liveNumber);
+  const shown = ofOwner.filter(entry => !status || stateOf(entry) === status);
   // Only live releases record a source; the column goes when none has one.
   const sourced = shown.some((entry) => liveSource(entry)?.source_repo);
 
@@ -167,8 +162,8 @@ export function ReleasesView() {
         title="Releases"
         description={
           <p>
-            Each release is built by your own CI and uploaded. Promote one to
-            make it current, or roll back to an older one.
+            Upload from your terminal or CI. Promoting a package makes it live.
+            Selecting an agent configuration does not guarantee its packages are ready.
           </p>
         }
         actions={
@@ -187,8 +182,8 @@ export function ReleasesView() {
           <SearchField
             query={query}
             onQueryChange={setQuery}
-            label="Search by version, number or digest"
-            placeholder="Search by version, number or digest"
+            label="Search by name, version, number or digest"
+            placeholder="Search by name, version, number or digest"
             shortcut={null}
             clearOnEscape
           />
@@ -217,18 +212,9 @@ export function ReleasesView() {
           onChange={(id) => setStatus(id as typeof status)}
           options={[
             { id: "", label: "All", count: ofOwner.length },
-            {
-              id: "current",
-              label: "Current",
-              count: current,
-              leading: DOT.current,
-            },
-            {
-              id: "previous",
-              label: "Previous",
-              count: ofOwner.length - current,
-              leading: DOT.previous,
-            },
+            ...["Live", "Selected", "Uploaded", "Previous"].map(label => ({
+              id: label, label, count: ofOwner.filter(entry => stateOf(entry) === label).length,
+            })),
           ]}
         />
       </div>
@@ -267,6 +253,8 @@ export function ReleasesView() {
               }
               renderItem={(entry) => {
                 const { release } = entry;
+                const state = stateOf(entry);
+                const ready = state === "Live";
                 const version = "size" in release ? packageVersion(release, release.number) : null;
                 return (
                   <Row
@@ -286,6 +274,7 @@ export function ReleasesView() {
                         <span className="text-aomi-muted ml-1 type-address font-normal">
                           {entry.kind === "agent" ? "release " : ""}
                           {releaseLabel(release)}
+                          {!entry.live && <span className="sm:hidden"> · {state}</span>}
                         </span>
                       </>
                     }
@@ -294,7 +283,7 @@ export function ReleasesView() {
                         <span className="block whitespace-normal">
                           {buildDescription(release)} · {plural(release.tools.length, "tool")} · {sizeLabel(release.size)}
                         </span>
-                      ) : "Agent release"
+                      ) : release.digest ? "Agent configuration" : "Migrated configuration"
                     }
                   >
                     <Cell width={VERSION_COLUMN.width}>
@@ -312,18 +301,18 @@ export function ReleasesView() {
                     </Cell>
                     <Cell width={96}>
                       <StatusPill
-                        tone={entry.live ? "success" : "neutral"}
-                        dot={entry.live}
+                        tone={ready ? "success" : "neutral"}
+                        dot={ready}
                       >
-                        {entry.live ? "Current" : "Previous"}
+                        {state}
                       </StatusPill>
                     </Cell>
                     <Cell width={104} end>
                       {entry.live ? (
                         // A phone keeps only the last cell: the state shows here.
                         <span className="sm:hidden">
-                          <StatusPill tone="success" dot>
-                            Current
+                          <StatusPill tone={ready ? "success" : "neutral"} dot={ready}>
+                            {state}
                           </StatusPill>
                         </span>
                       ) : (
