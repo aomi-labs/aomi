@@ -19,3 +19,16 @@ Project attribution.
 Private agents use `Aomi-Agent-Key`. Builder agent-key reads and rotation live
 under `builder/agents/:agent_id/agent-key`. Hosted MCP uses
 `https://<AGENT_MCP_HOST>/<publisher>/<name>`, with a plain slash.
+
+## Build dashboard
+
+New prepares CLI commands for a repository on the builder’s machine. Remote
+publish commands set AOMI_BUILD_URL to the dashboard origin. Build and the CLI
+use the same promotion payload and release labels from the internal release
+formatter. A selected agent configuration can still need a rebuild. A connected
+channel describes transport status only. Channel assignment requires an active
+agent with a selected configuration.
+
+Model keys show assignments separately from credential validity. A grant whose
+agent is missing from the account inventory remains visible until the builder
+explicitly removes it and saves.

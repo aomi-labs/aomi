@@ -247,7 +247,7 @@ describe("OperateView transactions", () => {
       }),
     ).toHaveAttribute("href", "/operate/observability/2937099");
     // A builder without projects gets no project picker.
-    expect(screen.queryByText("Project")).not.toBeInTheDocument();
+    expect(screen.queryByText("Repository")).not.toBeInTheDocument();
   });
 
   it("falls back to the legacy live tiles when trend data is absent", async () => {
@@ -392,7 +392,7 @@ describe("OperateView transactions", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Search logs" }), {
       target: { value: "nothing" },
     });
-    expect(screen.getByText("No records match these filters.")).toBeInTheDocument();
+    expect(screen.getByText("No loaded records match these filters.")).toBeInTheDocument();
     expect(screen.getByText("User messages and intents are never shown.")).toBeInTheDocument();
   });
 
@@ -578,7 +578,7 @@ describe("OperateView transactions", () => {
         projectId: 42,
       });
     });
-    expect(await screen.findByText("Project")).toBeInTheDocument();
+    expect(await screen.findByText("Repository")).toBeInTheDocument();
     expect(screen.getByText("a/b")).toBeInTheDocument();
   });
 

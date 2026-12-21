@@ -78,12 +78,12 @@ const meta: Record<ViewKind, { title: string; summary?: string }> = {
   logs: {
     title: "Logs",
     summary:
-      "Every tool call, with its input, result and timing. Open a row to see the call.",
+      "Review tool calls and model usage. Search and row filters apply to loaded records.",
   },
   observability: {
     title: "Health",
     summary:
-      "How your agents are running. Open one for charts, tools and recent events.",
+      "Review runtime metrics and past deployments. Check Agents for current readiness.",
   },
 };
 
@@ -91,7 +91,7 @@ const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
 function projectLabel({ project }: UserProjectRef) {
-  return project.repositoryLink || `Project ${project.id}`;
+  return project.repositoryLink || `Source #${project.id}`;
 }
 
 /** Keep shareable filters in the current history entry. */
@@ -752,8 +752,8 @@ export function OperateView({ kind }: { kind: ViewKind }) {
         actions={
           projects.length ? (
             <PillDropdown
-              label="Filter by project"
-              prefix="Project"
+              label="Filter by source repository"
+              prefix="Repository"
               align="end"
               value={projectId == null ? "" : String(projectId)}
               onChange={(value) => setSourceId(value ? Number(value) : null)}
@@ -761,7 +761,9 @@ export function OperateView({ kind }: { kind: ViewKind }) {
                 { id: "", label: "All" },
                 ...projects.map((ref) => ({
                   id: String(ref.project.id),
-                  label: projectLabel(ref),
+                  label: projects.some(other => other.project.id !== ref.project.id && projectLabel(other) === projectLabel(ref))
+                    ? `${projectLabel(ref)} (#${ref.project.id})`
+                    : projectLabel(ref),
                 })),
               ]}
             />
@@ -785,7 +787,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
                 disabled={loadingMore}
                 className={aomiButton()}
               >
-                {loadingMore ? "Loading" : "Load more"}
+                {loadingMore ? "Loading" : kind === "logs" ? "Load older records" : "Load more"}
               </button>
             </div>
           ) : null}
