@@ -407,7 +407,6 @@ export type PortfolioWalletInfo = {
     agent?: boolean;
     addresses: string[];
     walletIds?: readonly string[];
-    controlled?: string[];
 };
 
 // @public
@@ -496,12 +495,13 @@ export type StepView = {
 };
 
 // @public
-export function sumChips(chips: readonly DisplayChip[]): Chip<"amount"> | undefined;
+export function sumChips(chips: readonly DisplayChip[]): Amount | undefined;
 
 // @public
 export type TokenDeployment = {
     chain: string;
     address: string;
+    decimals?: number;
 };
 
 // @public

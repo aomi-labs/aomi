@@ -251,6 +251,7 @@ export type AomiWalletKit = {
     sendTransaction?: (payload: WalletTxPayload, execution?: AomiTransactionExecution) => Promise<AomiTxResult>;
     sendPreparedEvmTransaction?: EvmWallet["sendPreparedTransaction"];
     preparePreparedEvmTransaction?: EvmWallet["preparePreparedTransaction"];
+    getEvmCallsStatus?: EvmWallet["getCallsStatus"];
     sendPreparedEvmCalls?: EvmWallet["sendPreparedCalls"];
     waitForEvmReceipt?: EvmWallet["waitForReceipt"];
     supportsAtomicEvmBatch?: EvmWallet["supportsAtomicBatch"];
