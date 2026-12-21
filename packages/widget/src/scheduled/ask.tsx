@@ -57,6 +57,8 @@ export function useAskWorkflow() {
 
 export function workflowError(e: unknown) {
   if (e instanceof AomiApiError) {
+    if (e.code === "schedule_time_passed")
+      return "The scheduled time has passed. Choose a new time.";
     if (e.status === 409)
       return "This version has changed. Reopen the workflow to review it.";
     if (e.status === 403) return "You don’t have permission for this action.";
