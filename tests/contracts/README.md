@@ -27,7 +27,8 @@ that imports `Aomi`, commits a candidate change to import `NewAomi`, and verifie
 the extracted test consumer still imports `Aomi` from the base commit. It also
 rejects a missing base consumer. Pin validation rejects missing or malformed
 configuration, and CLI overrides reject zero or unknown revisions before packaging. Run these with
-`node --test tests/contracts/*.test.mjs`.
+`node --test tests/contracts/*.test.mjs`. The workspace Vitest suite runs the
+script contracts in `tests/contracts/scripts/`.
 
 On 2026-09-13, the full check passed against base `cc556219`: headless TypeScript,
 11 headless tests, packed ESM/CommonJS imports, widget TypeScript, and Vite

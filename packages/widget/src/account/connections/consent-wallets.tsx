@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckIcon, LockIcon } from "@/icons/ui-icons";
-import {
-  isLiveAgentWallet,
-  type AccountTransport,
-  type AomiConnectionWalletsUpdate,
-  type AomiAskMode,
+import { isLiveAgentWallet } from "@aomi-labs/client";
+import type {
+  AccountTransport,
+  AomiConnectionWalletsUpdate,
+  AomiAskMode,
 } from "@aomi-labs/client";
 import { titleCase } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
@@ -167,8 +167,7 @@ export function ConsentWallets({
       {askOnly ? (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
           <LockIcon className="mt-px size-3.5 shrink-0" />
-          This link asks you to approve every trade on Aomi. You can change that
-          later in Settings → Connections.
+          This connection requires your approval on Aomi for every trade.
         </p>
       ) : (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">

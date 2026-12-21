@@ -114,15 +114,19 @@ export function OAuthAccount({
   const [error, setError] = useState<string>();
   const [methods, setMethods] = useState<Methods | null>();
   const [login, setLogin] = useState<Login>();
-  const [restart, setRestart] = useState(false);
+  const params = useMemo(() => new URLSearchParams(query), [query]);
+  const [restart, setRestart] = useState(() => {
+    const exp = params.get("exp");
+    return exp !== null && Number(exp) * 1000 <= Date.now();
+  });
   const [revision, retry] = useState(0);
   const active = useRef<Login | undefined>(undefined);
   const pending = useRef<PendingGoogle | null | undefined>(undefined);
-  const params = useMemo(() => new URLSearchParams(query), [query]);
   const returning = params.get("aomi_login");
   const guestId = guestSession(account);
 
   useEffect(() => {
+    if (restart) return;
     const controller = new AbortController();
     const { signal } = controller;
     if (returning && pending.current === undefined)
@@ -175,7 +179,7 @@ export function OAuthAccount({
       active.current?.controller.abort();
       active.current = undefined;
     };
-  }, [appId, path, params, returning, revision]);
+  }, [appId, path, params, restart, returning, revision]);
 
   function finish(attempt: Login, outcome: "verified" | "failed") {
     attempt.controller.abort();

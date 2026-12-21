@@ -34,7 +34,7 @@ export function HistoryToggle({
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover flex w-full items-baseline gap-2 border-t px-3.5 py-1.5 text-left outline-none"
+      className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover focus-visible:ring-aomi-ring flex w-full items-baseline gap-2 border-t px-3.5 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <span className="type-meta text-aomi-fg font-medium">{title}</span>
       <span className="type-meta text-aomi-muted truncate">{detail}</span>
@@ -106,10 +106,15 @@ function RetiredAddress({
     fetcher: (signal) =>
       aomi.account.wallets.agentWalletBalances(wallet.id, family, { signal }),
   });
-  const read = data ? fundsLeft(data) : isError ? "unknown" : null;
+  // A failed refresh keeps the last data: never show it as the answer.
+  const read = isError ? "unknown" : data ? fundsLeft(data) : null;
   const funds = read === "none" && operating ? "unknown" : read;
+  // The network holding the funds, else Ethereum.
+  const held = data?.networks.find(
+    (network) => network.assets.length || network.unlisted,
+  )?.chain_id;
   const explorer = explorerUrl(
-    family === "evm" ? 1 : "solana:mainnet",
+    family === "evm" ? (typeof held === "number" ? held : 1) : "solana:mainnet",
     "address",
     address,
   );
@@ -137,15 +142,18 @@ function RetiredAddress({
           </span>
         ) : null}
       </div>
-      {funds === null ? (
-        <span className="type-meta text-aomi-muted">Checking funds…</span>
-      ) : funds === "left" ? (
-        <StatusPill tone="warning">Needs recovery</StatusPill>
-      ) : funds === "unknown" ? (
-        <StatusPill>Couldn’t check funds</StatusPill>
-      ) : (
-        <StatusPill>No funds</StatusPill>
-      )}
+      {/* Mounted before the read, so its result is announced. */}
+      <span role="status" aria-live="polite" className="flex shrink-0">
+        {funds === null ? (
+          <span className="type-meta text-aomi-muted">Checking funds…</span>
+        ) : funds === "left" ? (
+          <StatusPill tone="warning">Needs recovery</StatusPill>
+        ) : funds === "unknown" ? (
+          <StatusPill>Couldn’t check funds</StatusPill>
+        ) : (
+          <StatusPill>No funds</StatusPill>
+        )}
+      </span>
       {explorer ? (
         <a
           href={explorer}

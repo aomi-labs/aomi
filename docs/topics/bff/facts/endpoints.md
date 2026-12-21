@@ -7,6 +7,7 @@ review_after_days: 30
 sources_of_truth:
   - apps/edge/src/portal/routes.ts
   - apps/edge/src/auth/routes.ts
+  - apps/edge/src/auth/better-auth.ts
   - apps/edge/src/build/routes.ts
   - apps/edge/src/kernel/config.ts
 ---
@@ -45,6 +46,18 @@ uses a stable event UUID per access token and records an upstream HTTP 2xx
 for a signed-in user's read tool. JSON-RPC errors can still occur within a
 2xx response. Edge analytics never reads the tool result.
 
+To measure first use in PostHog, filter the connection step to
+`principal_class = user`, hold `client_id_hash` constant across both steps
+and use a 24-hour conversion window. Exclude the last 24 hours of new
+connections when reporting drop-off. A connection alone proves token issuance.
+
+In Edge logs, filter `better_auth_oauth_endpoint` to `endpoint=/oauth2/token`
+and group by `grant`, `resultClass` and `oauthError`. Compare 4xx and 5xx
+counts against all attempts separately for `exchange` and `refresh`. These
+counts cover all OAuth clients. For `invalid_target`, check the resource URL
+against discovery. For `invalid_grant` on refresh, check expiry, revocation
+and reuse before prompting reconnection. A 5xx warrants server investigation.
+
 On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), a request without a
 token is forwarded when it is `initialize`, `ping`, `tools/list`,
 `server/discover` or a notification, a public tool (`aomi_search`,
@@ -59,7 +72,12 @@ The Edge reads only the JSON-RPC method and tool name, never tool arguments.
 A missing or invalid token gets 401 `error="invalid_token"`; a token without
 the tool's rung gets 403 `error="insufficient_scope"` naming only that rung
 and retaining `offline_access` if the token already carries it. Discovery
-continues to advertise the full ladder and `offline_access`. An authorized body that is not one JSON-RPC
+continues to advertise the full ladder and `offline_access`. On the unified
+MCP, JSON `tools/list` responses describe each tool's authentication options
+in `securitySchemes` and `_meta.securitySchemes`. A successful
+`tools/list` therefore cannot verify account access. Test `aomi_wallet`
+and inspect its JSON-RPC result. On 401 try refreshing first. On 403 request
+consent for the missing scope. An authorized body that is not one JSON-RPC
 object (a batch, a scalar, invalid JSON) gets 400 with JSON-RPC error `-32600`.
 Agent-locked MCPs keep their
 agent scopes and require a token even for discovery. `/api/mcp` and `/api/mcp/direct` are removed, without aliases. REST

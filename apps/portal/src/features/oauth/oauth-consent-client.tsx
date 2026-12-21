@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isLiveAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
-import { CheckIcon, UserCheckIcon, WalletIcon } from "@aomi-labs/widget/icons";
+import {
+  CaretDownIcon,
+  CoinsIcon,
+  UserCheckIcon,
+  WalletIcon,
+} from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import {
   AomiButton,
@@ -9,9 +14,6 @@ import {
   ConsentWallets,
   ConnectionMark,
   FootnoteLink,
-  ListGroup,
-  ListRow,
-  SectionHeader,
   SheetAlert,
   SheetFootnote,
   SheetHeader,
@@ -34,15 +36,14 @@ export function oauthConsentRedirect(body: unknown): string | null {
     : null;
 }
 
-const READ = "Read your chats, Builds, wallets and rules";
+const READ = "Read your chats, transaction plans, wallets and rules.";
 /** The budget a spending MCP grant carries; the server's copy is `mcpGrantBudget` (`@aomi-labs/account/policy`). */
 const BUDGET =
-  "Spend up to $20 of your credits per UTC day across this app’s API and MCP requests";
-const SIGN = "Let Aomi sign and send Builds within your wallet rules";
+  "Use up to $20 in Aomi credits per day to prepare transactions for signing. Resets at midnight UTC.";
+const SIGN = "Aomi can sign and send trades within your wallet rules.";
 const ACT = [
   READ,
-  "Chat with Aomi and change wallet settings or ask for rule changes",
-  "Buy a Build's unsigned transactions with your credits",
+  "Chat with Aomi, change wallet settings and request rule changes.",
   BUDGET,
 ];
 
@@ -63,7 +64,7 @@ const SCOPE_LINES: Record<string, string[]> = {
   "account:usage:read": ["See your usage"],
   "account:transaction-safety:read": ["See your trade safety settings"],
   "account:transaction-safety:write": ["Change your trade safety settings"],
-  offline_access: ["Renew access without asking you to sign in again"],
+  offline_access: ["Stay connected without signing in again."],
   openid: ["Identify your account"],
   profile: ["Read your profile"],
   email: ["Read your email address"],
@@ -90,7 +91,7 @@ export function consentAgent(resource: string | null): string | undefined {
     const candidate = pathname.startsWith("/v1/mcp/")
       ? pathname.slice("/v1/mcp/".length)
       : pathname.startsWith("/v1/") &&
-          !/^(?:staging-)?mcp\.aomi\.dev$/.test(hostname)
+          !/^mcp(?:-staging|-rc)?\.aomi\.dev$/.test(hostname)
         ? undefined
         : pathname.slice(1);
     return candidate && AGENT_SLUG.test(candidate) ? candidate : undefined;
@@ -130,10 +131,16 @@ function WalletApprovals({
   const wallets = data?.wallets.filter(isLiveAgentWallet);
   return (
     <details
-      className="type-meta w-full"
+      className="type-meta rounded-control bg-aomi-surface-2 group mt-2 w-full px-3"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="cursor-pointer">Review wallet approvals</summary>
+      <summary className="flex cursor-pointer items-center justify-between py-2 font-medium [&::-webkit-details-marker]:hidden">
+        Agent wallet approvals
+        <CaretDownIcon aria-hidden className="size-4 group-open:rotate-180" />
+      </summary>
+      <p className="text-aomi-muted pb-1">
+        Para manages the keys for Aomi agent wallets.
+      </p>
       {isError ? (
         <p role="alert">Couldn’t load approvals. Reopen to retry.</p>
       ) : !wallets ? (
@@ -141,7 +148,7 @@ function WalletApprovals({
       ) : !wallets.length ? (
         <p>No active agent wallets.</p>
       ) : (
-        <ul>
+        <ul className="pb-2">
           {wallets.map((wallet) => {
             const mode = wallet.connections.find(
               (entry) => entry.key === connectionKey,
@@ -153,9 +160,12 @@ function WalletApprovals({
                   ? `Ask in ${name}`
                   : "Ask on Aomi";
             return (
-              <li key={wallet.id}>
-                <bdi>{wallet.name}</bdi> · {label}
-                {(data?.pause_all || wallet.paused) && " (paused)"}
+              <li key={wallet.id} className="flex justify-between gap-2 py-1">
+                <bdi className="break-all">{wallet.name}</bdi>
+                <span className="text-right">
+                  {label}
+                  {(data?.pause_all || wallet.paused) && " (paused)"}
+                </span>
               </li>
             );
           })}
@@ -312,25 +322,16 @@ export function ConsentSheet({
   }
 
   const lines = scopeLines(scopes);
-  const spending = lines.includes(BUDGET);
+  const access = lines.filter((line) => line !== BUDGET && line !== SIGN);
   return (
     <AomiSheet
       backdrop={false}
       className="max-sm:mt-8 max-sm:max-h-[calc(100%-2rem)]"
     >
       <SheetHeader
-        title={`Allow ${name}?`}
-        description={
-          agent
-            ? `${name} will use ${agent} with your Aomi account.`
-            : `${name} will use your Aomi account.`
-        }
-        onClose={() => void decide(false)}
-      />
-      <div className="flex min-h-0 flex-col items-center gap-2 overflow-y-auto px-5 pb-3">
-        <div className="flex w-full shrink-0 items-center justify-center gap-2">
-          {/* Registration names are caller-controlled. Only brand recognized return origins. */}
-          {destination && (
+        leading={
+          // Only brand recognized return origins, never a caller-controlled name.
+          destination && (
             <ConnectionMark
               kind="ai"
               size={36}
@@ -342,100 +343,34 @@ export function ConsentSheet({
                   : ""
               }
             />
-          )}
-          <div className="flex min-w-0 flex-col items-start gap-1">
-            <span className="rounded-control bg-aomi-surface-2 type-meta max-w-full break-all px-2.5 py-1">
-              Signed in as <bdi>{accountDisplayName(kit.accountUser)}</bdi>
-            </span>
-            {destination && (
-              <span className="type-meta text-aomi-muted break-all">
-                Return to <bdi>{destination}</bdi>
-              </span>
-            )}
-          </div>
-        </div>
-        {[
-          {
-            title: "Account access",
-            items: lines.filter((line) => line !== BUDGET && line !== SIGN),
-          },
-          {
-            title: lines.includes(SIGN) ? "Spending and signing" : "Spending",
-            items: lines.filter((line) => line === BUDGET || line === SIGN),
-          },
-        ].map(
-          ({ title, items }) =>
-            items.length > 0 && (
-              <section
-                key={title}
-                className="flex w-full shrink-0 flex-col gap-1"
-              >
-                {spending && <SectionHeader title={title} />}
-                <ul className="type-control flex w-full flex-col gap-1.5">
-                  {items.map((line) => (
-                    <li key={line} className="flex items-start gap-2">
-                      <CheckIcon className="text-aomi-success mt-0.5 size-4 shrink-0" />
-                      {line === BUDGET ? <strong>{line}</strong> : line}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ),
-        )}
-        {constrained ? (
-          <div className="w-full" inert={pending}>
-            <ConsentWallets
-              client={client}
-              connectionKey={connectionKey}
-              name={name}
-              agent={agent}
-              askOnly={askOnly}
-              onChange={askModes.onChange}
-            />
-          </div>
-        ) : scopes.includes("aomi:execute") ? (
-          <>
-            <SheetFootnote>
-              No wallet needed to connect. New connections ask you on Aomi
-              before each trade. Existing wallet settings stay in effect,
-              including Instant trades without another prompt. Review them in
-              Settings → Connections.
-            </SheetFootnote>
-            <WalletApprovals
-              client={client}
-              connectionKey={connectionKey}
-              name={name}
-            />
-          </>
-        ) : kit.accountWallets?.length === 0 && lines.includes(READ) ? (
-          <section className="flex w-full shrink-0 flex-col gap-1">
-            <SectionHeader title="Your wallets" />
-            <ListGroup>
-              <ListRow
-                leading={<WalletIcon aria-hidden size={20} />}
-                title="No wallet needed"
-                description={`${name} can ${scopes.includes("aomi:act") ? "read and plan" : "read your account"} now. Add a wallet later in Settings → Wallets.`}
-              />
-              {scopes.includes("aomi:act") && (
-                <ListRow
-                  leading={<UserCheckIcon aria-hidden size={20} />}
-                  title="Ask on Aomi"
-                  description="This connection can’t sign trades. Execution requires separate permission."
-                />
-              )}
-            </ListGroup>
-          </section>
-        ) : (
-          <SheetFootnote>No wallet needed to connect.</SheetFootnote>
-        )}
-        <SheetFootnote>
-          Not you?{" "}
+          )
+        }
+        title={<span className="break-words">{`Allow ${name}?`}</span>}
+        description={
+          destination ? (
+            <>
+              Return to <bdi className="break-all">{destination}</bdi>
+            </>
+          ) : (
+            "Review access to your Aomi account."
+          )
+        }
+        onClose={() => void decide(false)}
+      />
+      <div className="type-meta min-h-0 overflow-y-auto px-5">
+        <div className="flex flex-wrap items-center justify-between gap-1 pb-3">
+          <span className="leading-5">
+            Signed in as{" "}
+            <bdi className="break-all font-medium">
+              {accountDisplayName(kit.accountUser)}
+            </bdi>
+          </span>
           <FootnoteLink
             onClick={() => {
               if (
                 locked.current ||
                 !window.confirm(
-                  "Switching accounts signs you out. Other MCP connections authorized in this session will lose refresh access. Continue?",
+                  "Switching accounts signs you out. Other apps connected during this session will need to reconnect when their access expires. Continue?",
                 )
               )
                 return;
@@ -448,9 +383,106 @@ export function ConsentSheet({
               });
             }}
           >
-            Use another account
+            Switch account
           </FootnoteLink>
-        </SheetFootnote>
+        </div>
+        {(access.length > 0 || agent) && (
+          <section className="border-aomi-border border-t py-3">
+            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
+              <UserCheckIcon aria-hidden size={18} />
+              Account access
+            </h3>
+            {agent && (
+              <p>
+                {name} will use {agent} with your Aomi account.
+              </p>
+            )}
+            <ul className="space-y-1">
+              {access.map((line) => (
+                <li className="break-words" key={line}>
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {lines.includes(BUDGET) && (
+          <section className="border-aomi-border border-t py-3">
+            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
+              <CoinsIcon aria-hidden size={18} />
+              Aomi credits
+            </h3>
+            <p>{BUDGET}</p>
+            <p className="mt-1 font-medium">
+              The $20 cap is for fees. Trades can be larger.
+            </p>
+          </section>
+        )}
+        {lines.includes(SIGN) && (
+          <section className="border-aomi-border border-t py-3">
+            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
+              <WalletIcon aria-hidden size={18} />
+              Trade approvals
+            </h3>
+            <p>{SIGN}</p>
+            {!constrained && (
+              <>
+                <p className="mt-1">Your wallet settings still apply.</p>
+                <ul className="mt-1">
+                  <li>
+                    <strong>Ask on Aomi</strong> · You approve each trade
+                    (default).
+                  </li>
+                  <li>
+                    <strong>Ask in {name}</strong> · {name} can approve its own
+                    trades.
+                  </li>
+                  <li>
+                    <strong>Instant</strong> · Trades go through without
+                    approval.
+                  </li>
+                </ul>
+                <WalletApprovals
+                  client={client}
+                  connectionKey={connectionKey}
+                  name={name}
+                />
+              </>
+            )}
+          </section>
+        )}
+        {constrained ? (
+          <div className="w-full" inert={pending}>
+            <ConsentWallets
+              client={client}
+              connectionKey={connectionKey}
+              name={name}
+              agent={agent}
+              askOnly={askOnly}
+              onChange={askModes.onChange}
+            />
+          </div>
+        ) : (
+          kit.accountWallets?.length === 0 &&
+          lines.includes(READ) && (
+            <p className="pb-2">
+              <strong>No wallet needed</strong>. {name} can{" "}
+              {scopes.includes("aomi:act") || lines.includes(SIGN)
+                ? "read and plan"
+                : "read your account"}{" "}
+              now. Add a wallet later in Settings → Wallets.
+            </p>
+          )
+        )}
+        {scopes.includes("aomi:act") && !lines.includes(SIGN) && (
+          <p className="pb-2">This connection can’t sign trades.</p>
+        )}
+        <p className="text-aomi-muted pb-3">
+          {lines.includes(SIGN) && !constrained
+            ? "Change approvals or disconnect"
+            : "Disconnect"}{" "}
+          in Aomi Settings → Connections → {name} → ⋯ → Manage.
+        </p>
       </div>
       <div className="flex shrink-0 flex-col gap-2 px-5 pb-5 pt-1">
         {verification === "expired" && (
@@ -465,21 +497,24 @@ export function ConsentSheet({
           </SheetAlert>
         )}
         {error ? <SheetAlert>{error}</SheetAlert> : null}
-        <AomiButton
-          variant="primary"
-          className="h-10 w-full"
-          disabled={pending || !verified || (constrained && !askModes.ready)}
-          onClick={() => void decide(true)}
-        >
-          Allow
-        </AomiButton>
-        <AomiButton
-          className="h-10 w-full"
-          disabled={pending || !clientId}
-          onClick={() => void decide(false)}
-        >
-          Deny
-        </AomiButton>
+        <div className="grid grid-cols-2 gap-2">
+          {" "}
+          <AomiButton
+            className="h-10 w-full"
+            disabled={pending || !clientId}
+            onClick={() => void decide(false)}
+          >
+            Deny
+          </AomiButton>
+          <AomiButton
+            variant="primary"
+            className="h-10 w-full"
+            disabled={pending || !verified || (constrained && !askModes.ready)}
+            onClick={() => void decide(true)}
+          >
+            Allow
+          </AomiButton>
+        </div>{" "}
       </div>
     </AomiSheet>
   );

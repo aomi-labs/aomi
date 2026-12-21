@@ -374,6 +374,14 @@ describe("Agent wallets band", () => {
     const retiredRow = (key: string) =>
       document.querySelector(`[data-retired-wallet="${key}"]`) as HTMLElement;
     await within(retiredRow("w_21")).findByText("Needs recovery");
+    // Its link opens the network that holds the funds.
+    expect(within(retiredRow("w_21")).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringContaining("basescan.org"),
+    );
+    expect(within(retiredRow("w_21")).getByRole("status")).toHaveTextContent(
+      "Needs recovery",
+    );
     expect(retiredRow("w_21")).toHaveTextContent("0.5 ETH on Base");
     await within(retiredRow("w_22")).findByText("No funds");
     // Unread is never shown as empty: a failed network, a failed read, and
