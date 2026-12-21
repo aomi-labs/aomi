@@ -1,3 +1,4 @@
+import { releaseState } from "@aomi-labs/internal/release-format";
 import {
   ArrowUpRightIcon,
   CaretRightIcon,
@@ -22,7 +23,7 @@ import {
 
 import { agentPackageIds, shortName, type Agent, type Package } from "./client";
 import { useAgents, useAllReleases, usePackages, usePublisher } from "./hooks";
-import { agentStatus, channelLabel, packageStatus } from "./inventory-view";
+import { agentRowStatus, channelLabel, packageStatus } from "./inventory-view";
 import { fromDate, toolCalls, useUsage } from "./usage-view";
 import {
   AgentMark,
@@ -97,8 +98,9 @@ export function OverviewView() {
     (pkg) => packageStatus(pkg).tone === "success",
   ).length;
   const liveAgents = data.agents.filter(
-    (agent) => agent.status === "active",
+    (agent, index) => agentRowStatus(agent, agents[index]).tone === "success",
   ).length;
+  const blocked = data.agents.filter(agent => agent.status === "needs_rebuild");
   const credits = usage.data?.daily?.reduce(
     (sum, day) => sum + (day.creditsUsed ?? 0),
     0,
@@ -146,6 +148,16 @@ export function OverviewView() {
           hint={calls == null ? missing : "Last 7 days"}
         />
       </section>
+      {blocked.length > 0 && (
+        <section className="rounded-card border border-aomi-border p-4 space-y-2">
+          <h2 className="type-row">{blocked.length === 1 ? "1 agent needs a rebuild" : `${blocked.length} agents need a rebuild`}</h2>
+          <p className="type-control text-aomi-muted">These agents cannot answer yet. Open an agent to check its packages and restore service.</p>
+          <div className="flex flex-wrap gap-3">
+            {blocked.slice(0, 3).map(agent => <Link key={agent.id} className="underline break-all" href={`/agents/${shortName(agent.id)}`}>{agent.display_name}{blocked.some(other => other.id !== agent.id && other.display_name === agent.display_name) ? ` (${shortName(agent.id)})` : ""}</Link>)}
+            {blocked.length > 3 && <Link href="/agents" className="underline">View all agents</Link>}
+          </div>
+        </section>
+      )}
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-5">
           <Card
@@ -217,7 +229,7 @@ export function OverviewView() {
               <EmptyRow>No agents yet</EmptyRow>
             ) : (
               data.agents.map((agent, index) => {
-                const status = agentStatus(agent.status);
+                const status = agentRowStatus(agent, agents[index]);
                 const detail = agents[index];
                 const used = detail?.live
                   ? agentPackageIds(detail.live.manifest).length
@@ -291,10 +303,10 @@ export function OverviewView() {
                   })}
                   trailing={
                     <StatusPill
-                      tone={entry.live ? "success" : "neutral"}
-                      dot={entry.live}
+                      tone={entry.live && entry.kind === "package" ? "success" : "neutral"}
+                      dot={entry.live && entry.kind === "package"}
                     >
-                      {entry.live ? "Current" : "Previous"}
+                      {releaseState(entry.kind, entry.release.number, entry.liveNumber)}
                     </StatusPill>
                   }
                 />

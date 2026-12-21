@@ -113,11 +113,11 @@ const Quiet = ({ children }: { children: ReactNode }) => (
 );
 
 /** An agent's status, or "No release live" for an active agent without one. */
-function agentRowStatus(
+export function agentRowStatus(
   agent: Publisher["agents"][number],
   detail: Agent | undefined,
 ) {
-  if (agent.status === "active" && detail && !detail.live)
+  if (agent.status === "active" && (agent.live_release == null || (detail && !detail.live)))
     return { label: "No release live", tone: "neutral" as const };
   return agentStatus(agent.status);
 }
@@ -288,7 +288,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                     tone={channel.live ? "success" : "neutral"}
                     dot={channel.live}
                   >
-                    {channel.live ? "Active" : "Off"}
+                    {channel.live ? "Connected" : "Off"}
                   </StatusPill>
                 </Cell>
                 <Cell width={96} end>
