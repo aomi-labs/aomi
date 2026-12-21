@@ -18,6 +18,8 @@ import { FIXTURE_WALLETS } from "@/test/portfolio";
 import { CappedList } from "./capped-list";
 import { PositionTile, TokenTile } from "./parts";
 import { TokenSheet } from "./token-sheet";
+import ServiceDetail from "./service-detail";
+import { accountReference } from "./service-reference";
 
 // jsdom has no PointerEvent; a MouseEvent carries clientX and pointerType.
 if (typeof window.PointerEvent === "undefined")
@@ -81,6 +83,47 @@ describe("service holdings", () => {
       usd: null,
     },
   };
+  it("opens current funds and shows each position’s margin inside its account", async () => {
+    const base = view.positions[0]!.position;
+    const position = {
+      ...base,
+      key: "service:example:service:mainnet/7/position",
+      account: account.id,
+      location,
+      name: "ETH long",
+      kind: "perp",
+      legs: [{ ...base.legs[0]!, role: "long", amount: 2, symbol: "ETH" }],
+      perp: {
+        size_usd: 4000,
+        collateral_usd: 200,
+        mark_usd: 2000,
+        entry_usd: 2000,
+        liquidation_usd: null,
+      },
+    };
+    render(
+      <ServiceDetail
+        target={accountReference(held)}
+        accounts={[{ ...held, coverage: "full" }]}
+        portfolio={{
+          ask: vi.fn(),
+          history: vi.fn(),
+          packageNames: names,
+          positions: [{ ...row, position }],
+          tokens: tokenGroups([], [held]),
+          status: "ready",
+          updating: false,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("$1,500.00")).toBeVisible();
+    expect(screen.getByRole("button", { name: /ETH long/ })).toHaveTextContent(
+      "$200.00 margin",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^ETH 1$/ }));
+    expect(await screen.findByText("Held on")).toBeVisible();
+  });
   it("service funds have no chain, contract, transfer actions or price history", () => {
     const onAccount = vi.fn();
     const group = tokenGroups([], [held])[0]!;

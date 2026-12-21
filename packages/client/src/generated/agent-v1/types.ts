@@ -3166,6 +3166,34 @@ export interface components {
           label: string;
         }
       | {
+          /** @description Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`. */
+          icon: string;
+          package: string;
+          network: string;
+          owner: string;
+          account?: string;
+          /** @constant */
+          kind: "account";
+          /** @description The text the chip shows (never wraps; clients cut it with an ellipsis). */
+          label: string;
+        }
+      | {
+          /** @description The token's icon key: `token:<id>`, or `token:generic` (the generic token mark: a neutral disc with up to three characters of `symbol`, `?` without one) when it has no mark of its own. */
+          icon: string;
+          symbol: string;
+          asset?: string;
+          package: string;
+          network: string;
+          owner?: string;
+          usage?: string;
+          position?: string;
+          /** @constant */
+          kind: "asset";
+          /** @description The text the chip shows (never wraps; clients cut it with an ellipsis). */
+          label: string;
+          account?: string;
+        }
+      | {
           /** @description CAIP-2 of its token's chain; absent when unknown (never another chain in its place). */
           chain?: string;
           /** @description An amount of no settled token, as the call holds it: base units (`units`, the label says `raw`) or whole tokens (`whole`). */
