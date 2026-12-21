@@ -1,3 +1,4 @@
+import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import {
   aomiButton,
@@ -67,7 +68,7 @@ export function ReleaseHistory({
       origin="build"
       help={
         kind === "package"
-          ? "Each release is built by your CI and uploaded with aomi build publish. Which one is live is set here."
+          ? "Upload a release locally or from CI. Which one is live is set here."
           : "Publish releases from aomi.yaml and choose which one is live here."
       }
       footer={
@@ -90,7 +91,7 @@ export function ReleaseHistory({
         ]}
         searchFrom={9}
         empty={
-          <EmptyRow description={`Run aomi build publish --${kind} ${name}`}>
+          <EmptyRow description={<code className="break-all">{publishCommand(kind, name)}</code>}>
             Nothing published yet
           </EmptyRow>
         }

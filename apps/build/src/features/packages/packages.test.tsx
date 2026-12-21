@@ -580,3 +580,15 @@ it("prepares real CLI commands for this publisher and environment", async () => 
   fireEvent.click(screen.getByText("Migrate"));
   expect(screen.getByText(/aomi build migrate --out/)).toBeInTheDocument();
 });
+
+it("explains unavailable package content before promotion", async () => {
+  routes["GET /api/build/packages/trade"] = {body: {...packageFixture, live: null, slots: []}};
+  renderWithQueries(<PackageDetailView name="trade"/>);
+  expect(await screen.findByText(/Listing enabled/)).toBeInTheDocument();
+  for (const tab of ["Skills", "Tools", "Guards"]) {
+    fireEvent.click(screen.getByText(tab));
+    expect(screen.getByText(`Promote a release to inspect its ${tab.toLowerCase()}.`)).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByText("View releases"));
+  expect(await screen.findByRole("list", {name: "Releases"})).toBeInTheDocument();
+});
