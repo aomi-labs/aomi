@@ -17,6 +17,8 @@ export type TaskRunStep =
   | {
       kind: "tool_call";
       toolName: string;
+      toolCallId?: string;
+      sourceCallId?: string;
       args: unknown;
       resultPreview: string;
       /** Code emits a pending and a settled event with one shared index. */
@@ -131,6 +133,8 @@ const insertStep = (
       : {
           kind: "tool_call",
           toolName: event.tool_name,
+          ...(event.tool_call_id && { toolCallId: event.tool_call_id }),
+          ...(event.source_call_id && { sourceCallId: event.source_call_id }),
           args: event.args,
           resultPreview: event.result_preview,
           ...(event.display && { display: event.display }),

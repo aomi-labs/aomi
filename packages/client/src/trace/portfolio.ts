@@ -158,12 +158,47 @@ export function portfolioReadDisplay(
   result: unknown,
   wallets: readonly PortfolioWalletInfo[] = [],
 ): Display {
+  // Current hosts summarize the complete snapshot before a task preview
+  // is clipped. Reunite linked addresses only with a complete attribution.
+  if (
+    display.title.source === "host" &&
+    display.title.done === "Checked holdings"
+  ) {
+    const addresses =
+      display.details?.flatMap(({ chip }) =>
+        chip?.kind === "wallet" && chip.address ? [chip.address] : [],
+      ) ?? [];
+    const chips = display.chips.map((chip) => {
+      if (
+        chip.kind !== "count" ||
+        chip.of !== "wallets" ||
+        chip.n !== addresses.length
+      )
+        return chip;
+      const owners = new Map<string, PortfolioWalletInfo>();
+      for (const address of addresses) {
+        const owner = walletOf(address, wallets);
+        if (!wallets.includes(owner)) return chip;
+        owners.set(owner.id, { ...owner, addresses: [address] });
+      }
+      return owners.size ? walletChip([...owners.values()]) : chip;
+    });
+    return { ...display, chips, details: undefined };
+  }
+  // Older direct calls can still be enriched from their full result.
   const reads = overview(result)?.wallets;
   if (
     !Array.isArray(reads) ||
     !reads.length ||
     display.chips.some(
-      (c) => c.kind !== "wallet" && !(c.kind === "count" && c.of === "wallets"),
+      (c) =>
+        c.kind !== "wallet" &&
+        !(c.kind === "count" && c.of === "wallets") &&
+        !(
+          c.kind === "text" &&
+          c.icon === "glyph:coins" &&
+          display.icon === "glyph:wallet"
+        ),
     )
   )
     return display;

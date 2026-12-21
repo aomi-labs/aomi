@@ -1097,7 +1097,7 @@ function WalletField({
   );
 }
 
-export function Pair({ name, value }: { name: string; value: ReactNode }) {
+export function Pair({ name, value }: { name: ReactNode; value: ReactNode }) {
   return (
     <div className="type-row flex min-w-0 items-start justify-between gap-3 [overflow-wrap:anywhere]">
       <span className="text-aomi-muted max-w-[48%] shrink-0">{name}</span>

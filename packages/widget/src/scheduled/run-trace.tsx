@@ -9,9 +9,10 @@ import {
   ClockIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { activityViews, stepView } from "@/thread/trace-display";
+import { activityItems } from "@/thread/trace-display";
 import { Fold, Grow, StepWindow } from "@/thread/trace-motion";
-import { ToolStepRow } from "@/thread/working-trace-rows";
+import { useTraceAttribution } from "@/thread/trace-attribution";
+import { activityRows, RowView } from "@/thread/trace-burst";
 import { formatDuration } from "@/thread/working-trace";
 
 function Elapsed({ start }: { start: number }) {
@@ -20,10 +21,11 @@ function Elapsed({ start }: { start: number }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const seconds = Math.floor(now / 1000) - start;
+  const seconds = Math.floor(now / 1000 - start);
+  if (seconds < 1) return null;
   return (
     <span className="text-aomi-muted type-meta tabular-nums">
-      {seconds > 0 ? formatDuration(seconds) : "0s"}
+      {formatDuration(seconds)}
     </span>
   );
 }
@@ -31,23 +33,34 @@ function Elapsed({ start }: { start: number }) {
 export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [chosen, setChosen] = useState<boolean>();
-  const steps = run?.steps ?? [];
+  const { wallets } = useTraceAttribution();
+  const receipts = run?.steps ?? [];
+  // Older receipts carry only a label. Every identified tool uses the chat row.
+  const legacy = new Set(
+    receipts.flatMap((step, i) =>
+      step.tool ? [] : [step.tool_call_id ?? `step:${step.index ?? i}`],
+    ),
+  );
+  const { rows, steps } = activityRows(
+    activityItems(
+      receipts.map((step, i) => ({
+        kind: "tool_call",
+        childSeq: step.index ?? i,
+        toolName: step.tool ?? step.label,
+        toolCallId: step.tool_call_id,
+        sourceCallId: step.source_call_id,
+        display: step.display,
+        args: undefined,
+        resultPreview: step.detail ?? "",
+        running: step.status === "running",
+        failed: ["error", "failed", "interrupted"].includes(step.status),
+      })),
+    ),
+    wallets,
+    run?.thread_id ?? "preparing",
+  );
   const open = !!steps.length && (chosen ?? live);
   const [start] = useState(() => Date.now() / 1000);
-  const views = activityViews(steps, (step) =>
-    step.display && step.tool
-      ? stepView(
-          step.tool,
-          step.display,
-          step.status !== "running",
-          step.status === "error"
-            ? { is_error: true }
-            : step.status === "running"
-              ? undefined
-              : "Completed",
-        )
-      : undefined,
-  );
   if (!live && !steps.length) return null;
   const seconds =
     run && run.last_active_at - (run.preparing_at ?? run.started_at);
@@ -103,33 +116,29 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
           open={open}
           live={live}
           flat
-          count={steps.length}
+          count={rows.length}
+          stepCount={steps.length}
           expanded={expanded}
           onExpandedChange={setExpanded}
         >
-          {steps.map((step, i) => {
-            const view = views[i];
-            const key = run!.thread_id + ":" + (step.index ?? i);
-            const active = step.status === "running";
-            const failed = ["error", "failed", "interrupted"].includes(
-              step.status,
-            );
+          {rows.map((entry) => {
+            if (!("row" in entry)) return null;
+            const { row, key } = entry;
+            const view = row.kind === "step" ? row.step.view : row.view;
+            const labelOnly =
+              row.kind === "step" &&
+              row.step.item.kind === "tool" &&
+              legacy.has(row.step.item.tool.toolCallId);
+            const failed = view.outcome === "failed";
             const Icon = failed
               ? WarningCircleIcon
-              : active
+              : !view.done
                 ? ClockIcon
                 : CheckCircleIcon;
             return (
               <Grow key={key} animate={live}>
-                {view ? (
-                  <ToolStepRow
-                    viewKey={key}
-                    active={active}
-                    animate={false}
-                    animateUpdates={live}
-                    view={view}
-                    detailText={step.detail ?? undefined}
-                  />
+                {!labelOnly ? (
+                  <RowView row={row} active={live} live={live} />
                 ) : (
                   <div className="type-meta flex items-start gap-2.5 py-2.5">
                     <Icon
@@ -139,7 +148,7 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
                         failed ? "text-aomi-danger" : "text-aomi-muted",
                       )}
                     />
-                    <span className="min-w-0 break-words">{step.label}</span>
+                    <span className="min-w-0 break-words">{view.title}</span>
                   </div>
                 )}
               </Grow>

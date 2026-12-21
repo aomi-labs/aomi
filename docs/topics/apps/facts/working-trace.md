@@ -26,6 +26,15 @@ inline tool message carries `display` (OpenAPI `Display`), and so does every
 `CommitView`. The widget supplies group headings and counts. Portal and
 embedded widgets consume the same implementation.
 
+Main chat, subagents, instruction workflows and scripts share tool rows.
+Within each attempt, successful output pages join their producer by call ID.
+Failed or unmatched pages remain visible. Notes separate groups of repeated
+reads. Simulations can still attribute movements across a note. Overview
+chips come from the complete snapshot at execution time, so a clipped
+preview or a receipt can show the same wallet, token and position marks.
+Older full results can supply missing counts. A partial preview never draws
+on today's balances.
+
 In the standalone workflow sheet one run starts expanded. Its steps align
 with the trace header. Chat and the sheet share a scrolling window, edge
 fades, follow behavior and the control to reveal all steps. The sheet has room
@@ -33,6 +42,15 @@ for four steps before folding the overflow. The authenticated activity stream
 merges starts and finishes by step index. A reconnect replays the same
 indices. Completed activity stays visible while a wallet request arrives and
 the host finishes persisting the receipt. The receipt then supplies the steps.
+The workflow header follows the run outcome. A failed step stays visible
+inside a completed run. The parent presents the final report once. Only
+the outer trace shows elapsed time, anchored to the active turn on rerun.
+
+The wallet review keeps its place while the commit catches up to a newer
+receipt version. Signing pauses during this gap. Changes to the signer,
+network, thread or ordered batch fail verification. Confirmed receipts count
+each transaction hash once and price actual gas using nearby historical
+prices when available. The exact native fee remains available.
 
 A completed turn folds once the answer is ready and the pointer and keyboard
 focus have left the steps. Opening a step preserves its expansion inside the

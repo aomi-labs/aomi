@@ -104,7 +104,7 @@ describe("buildEvmExecutionRuntime", () => {
       expect(rabby.supportsAtomicEvmBatch).toBeUndefined();
     });
 
-    it("sends one by one after a clean refusal and stops offering bundles", async () => {
+    it("temporarily stops offering bundles after a clean refusal", async () => {
       const refusal = Object.assign(new Error("Atomicity not supported"), {
         code: 5760,
       });
@@ -121,6 +121,9 @@ describe("buildEvmExecutionRuntime", () => {
       ]);
       expect(sendTransactionAsync).toHaveBeenCalledTimes(1);
       expect(runtime.supportsAtomicEvmBatch?.(arbitrum.id)).toBe(false);
+      const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
+      expect(runtime.supportsAtomicEvmBatch?.(arbitrum.id)).toBe(true);
+      clock.mockRestore();
     });
 
     it("keeps the provider rejection code when the user declines the bundle", async () => {

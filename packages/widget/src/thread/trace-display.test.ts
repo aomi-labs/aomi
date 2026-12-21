@@ -13,7 +13,8 @@ import {
   sumChips,
   withoutRepeats,
 } from "@aomi-labs/client/trace";
-import { activityViews, chipIcon, chipMark, stepView } from "./trace-display";
+import { activityRows } from "./trace-burst";
+import { activityItems, chipIcon, chipMark, stepView } from "./trace-display";
 import {
   allowance,
   amount,
@@ -30,6 +31,48 @@ import {
   token,
   wallet,
 } from "@/test/trace-fixtures";
+
+it("folds only matched successful pages and groups consecutive child reads within a note boundary", () => {
+  const read = {
+    kind: "tool_call" as const,
+    childSeq: 1,
+    toolName: "evm_call",
+    toolCallId: "origin",
+    args: {},
+    display: step("Checked", "balance", { group: { key: "balance" } }),
+    resultPreview: "ok",
+  };
+  const page = {
+    ...read,
+    toolName: "read_tool_output",
+    toolCallId: "page",
+    sourceCallId: "origin",
+    childSeq: 2,
+    resultPreview: "clipped…",
+  };
+  const again = { ...read, childSeq: 3, toolCallId: "second" };
+  const { rows, steps } = activityRows(
+    activityItems([
+      read,
+      page,
+      again,
+      { kind: "note", text: "Next", childSeq: 4 },
+      { ...read, childSeq: 5, toolCallId: "last" },
+    ]),
+    [],
+    "run",
+  );
+  expect(rows).toMatchObject([
+    { row: { kind: "group" } },
+    { text: "Next" },
+    { row: { kind: "step" } },
+  ]);
+  expect(steps).toHaveLength(3);
+  expect(activityItems([page])).toMatchObject([{ kind: "read" }]);
+  expect(
+    activityItems([read, { ...page, resultPreview: '{"error":"expired"}' }]),
+  ).toMatchObject([{ kind: "tool" }, { kind: "read" }]);
+});
 
 it("uses the code glyph for pending code and the host title for a completed calculation", () => {
   expect(stepView("run_code", undefined, false).icon).toBe("glyph:code");
@@ -108,18 +151,31 @@ describe("a simulation's moves", () => {
       moves: [{ into: ["call:2"], chips: [usdcOut, aTokenIn] }],
     });
     const trace = [approval, supply, simulation];
-    const views = activityViews(
-      [approval, undefined, supply, simulation],
-      (d) => d && stepView("evm_call", d, true),
+    const render = (displays: (Display | undefined)[]) =>
+      activityRows(
+        activityItems(
+          displays.map((display, childSeq) =>
+            display
+              ? {
+                  kind: "tool_call",
+                  toolName: "evm_call",
+                  args: undefined,
+                  display,
+                  resultPreview: "",
+                  childSeq,
+                }
+              : { kind: "note", text: "Note", childSeq },
+          ),
+        ),
+        [],
+        "run",
+      );
+    const { steps, rows } = render([approval, undefined, supply, simulation]);
+    expect(rows[1]).toMatchObject({ text: "Note" });
+    expect(steps.map(({ view }) => view.chips.map((c) => c.label))).toEqual(
+      labels(trace),
     );
-    expect(views[1]).toBeUndefined();
-    expect(
-      views.flatMap((v) => (v ? [v.chips.map((c) => c.label)] : [])),
-    ).toEqual(labels(trace));
-    const retry = activityViews([simulation], (d) =>
-      stepView("evm_simulate", d, true),
-    );
-    expect(retry[0]?.chips).toContainEqual(aTokenIn);
+    expect(render([simulation]).steps[0]?.view.chips).toContainEqual(aTokenIn);
   });
 
   it("go on the step that staged each transaction; the approval keeps its limit, the simulation its row", () => {

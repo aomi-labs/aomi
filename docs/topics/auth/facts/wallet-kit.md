@@ -136,6 +136,12 @@ through the existing Action lifecycle, not Wallet submission.
 
 ## Client contract
 
+Chat and Workflows use the connected provider's capabilities for the selected
+account and network. MetaMask refreshes on focus, reconnect and every 30
+seconds while visible. A clean bundle refusal suppresses another attempt for
+30 seconds for that provider, address and chain. Rabby skips the probe because
+it can prompt the user.
+
 Before reserving a browser send, the widget checks that the MetaMask connector
 still exposes the reviewed account. If it is locked, disconnected or silent
 for four seconds, the request stays available for retry or rejection.

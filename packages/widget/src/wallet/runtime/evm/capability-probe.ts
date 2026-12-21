@@ -15,27 +15,30 @@ export type CapabilityProbe = {
   unsupported?: true;
 };
 
-/** What this session learned can't batch: a connector that answered -32601
- * (never probed again), or a connector + chain + account that refused a bundle. */
-const noBatch = new Set<string>();
-const batchKey = (connectorUid: string, chainId: number, account: string) =>
-  `${connectorUid}:${chainId}:${account.toLowerCase()}`;
-export const markNoEip5792 = (connectorUid: string) =>
-  noBatch.add(connectorUid);
-export const knownNoEip5792 = (connectorUid: string) =>
-  noBatch.has(connectorUid);
-export const markNoBatch = (
-  connectorUid: string,
+// A provider can refuse a bundle even after advertising support. Suppress
+// immediate repeats, but let a later request use an upgraded account.
+const refusedUntil = new Map<string, number>();
+const batchKey = (provider: string, chainId: number, account: string) =>
+  `${provider}:${chainId}:${account.toLowerCase()}`;
+export function markNoBatch(
+  provider: string,
   chainId: number,
   account: string,
-) => noBatch.add(batchKey(connectorUid, chainId, account));
-export const knownNoBatch = (
-  connectorUid: string,
+) {
+  const now = Date.now();
+  for (const [key, until] of refusedUntil)
+    if (until <= now) refusedUntil.delete(key);
+  refusedUntil.set(batchKey(provider, chainId, account), now + 30_000);
+}
+export function knownNoBatch(
+  provider: string,
   chainId: number,
   account: string,
-) =>
-  noBatch.has(connectorUid) ||
-  noBatch.has(batchKey(connectorUid, chainId, account));
+) {
+  return (
+    (refusedUntil.get(batchKey(provider, chainId, account)) ?? 0) > Date.now()
+  );
+}
 
 /** JSON-RPC -32601 / "method not found" / Rabby's "doesn't has corresponding handler". */
 export function isMethodNotFound(error: unknown): boolean {
@@ -50,7 +53,7 @@ export function isMethodNotFound(error: unknown): boolean {
     if (code === -32601) return true;
     if (
       typeof message === "string" &&
-      /method not found|not supported|corresponding handler|does not exist/i.test(
+      /method not found|method (?:is )?not supported|corresponding handler|method does not exist/i.test(
         message,
       )
     )

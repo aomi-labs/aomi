@@ -106,6 +106,7 @@ export function buildEvmExecutionRuntime(
     stableId: evm.activeEvmConnection?.stableId,
     walletName: evm.activeEvmConnection?.walletName,
   };
+  const providerKey = `${activeConnector?.uid}:${connectorWalletKey(identity)}`;
   const batches =
     canSendPreparedCalls && shouldProbeWalletCapabilities(identity);
   const signMessageAsync = runtime.signMessageAsync;
@@ -274,11 +275,7 @@ export function buildEvmExecutionRuntime(
       runtime.supportsAtomicEvmBatch ??
       (batches
         ? (chainId) => {
-            const decision = knownNoBatch(
-              activeConnector!.uid,
-              chainId,
-              activeAddress!,
-            )
+            const decision = knownNoBatch(providerKey, chainId, activeAddress!)
               ? { supported: false, reason: "refused" }
               : describeAtomicBatch(capabilities, chainId);
             walletDebug("aa:batch-decision", {
@@ -317,11 +314,7 @@ export function buildEvmExecutionRuntime(
               throw new Error("Commit chain is not configured");
             return sendWalletCallBundle({
               onRefused: () =>
-                markNoBatch(
-                  activeConnector!.uid,
-                  payload.chain_id,
-                  payload.signer,
-                ),
+                markNoBatch(providerKey, payload.chain_id, payload.signer),
               calls: payload.calls.map((call) => ({
                 chainId: payload.chain_id,
                 to: normalizeEvmWalletTarget(call.to),

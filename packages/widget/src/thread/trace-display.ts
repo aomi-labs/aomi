@@ -1,23 +1,48 @@
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
-  placeMoves,
+  buildTraceItems,
+  parseRecord,
+  showToolStep,
+  type TracePart,
   stepOutcome,
   traceDetails,
   type StepView,
   portfolioReadDisplay,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
+import type { TaskRunStep } from "@aomi-labs/react";
 import type { TokenMark } from "./trace-icons";
 
-/** Match simulated movements within one run, keeping notes in their original slots. */
-export function activityViews<T>(
-  steps: readonly T[],
-  render: (step: T) => StepView | undefined,
-) {
-  const views = steps.map(render);
-  const tools = views.flatMap((view, index) => (view ? [{ index, view }] : []));
-  for (const { index, view } of placeMoves(tools)) views[index] = view;
-  return views;
+/** Adapt one attempt to chat parts before joining pages and hiding recovered errors. */
+export function activityItems(steps: readonly TaskRunStep[]) {
+  const parts: TracePart[] = [];
+  for (const step of steps) {
+    if (step.kind === "note") {
+      parts.push({ type: "text", text: step.text });
+      continue;
+    }
+    const preview = parseRecord(step.resultPreview);
+    const result = step.running
+      ? undefined
+      : step.failed
+        ? { ...preview, is_error: true }
+        : step.sourceCallId
+          ? { ...preview, source_call_id: step.sourceCallId }
+          : (preview ?? step.resultPreview);
+    if (!showToolStep(step.toolName, step.display, result)) continue;
+    parts.push({
+      type: "tool-call",
+      toolName: step.toolName,
+      toolCallId: step.toolCallId ?? `step:${step.childSeq}`,
+      args: step.args,
+      argsText:
+        step.args == null ? undefined : JSON.stringify(step.args, null, 2),
+      result,
+      running: step.running,
+      display: step.display,
+    });
+  }
+  return buildTraceItems(parts, []);
 }
 
 /** A step's row: the host's display, else its tool name and status. */

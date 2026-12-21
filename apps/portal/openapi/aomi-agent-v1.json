@@ -7468,6 +7468,12 @@
                   },
                   "display": {
                     "$ref": "#/components/schemas/Display"
+                  },
+                  "tool_call_id": {
+                    "type": "string"
+                  },
+                  "source_call_id": {
+                    "type": "string"
                   }
                 }
               }

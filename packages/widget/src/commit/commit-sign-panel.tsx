@@ -109,7 +109,8 @@ export function CommitSignPanel({
   handle,
   onClose,
   embedded,
-}: CommitSignPanelProps & { embedded?: boolean }) {
+  syncing = false,
+}: CommitSignPanelProps & { embedded?: boolean; syncing?: boolean }) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   useEffect(() => handle.subscribe(rerender), [handle]);
   const wallet = useAomiWalletKit();
@@ -183,7 +184,7 @@ export function CommitSignPanel({
     step: () => Promise<unknown>,
     action: "reject" | "proceed" = "proceed",
   ) => {
-    if (busy) return false;
+    if (busy || syncing) return false;
     setPending(action);
     setError(undefined);
     setOlderRef(undefined);
@@ -234,7 +235,7 @@ export function CommitSignPanel({
     });
   };
   useEffect(() => {
-    if (!sending || busy || !awaitingWallet || !canSign) return;
+    if (syncing || !sending || busy || !awaitingWallet || !canSign) return;
     if (sent.current.has(step)) return;
     const digest = view.review?.digest;
     if (digest && digest === approved.current.get(leg.ref)) send(leg);
@@ -243,6 +244,9 @@ export function CommitSignPanel({
   // A wallet that can't take the next step (switched away) gets its button back.
   const sendingBatch = sending && !terminal && (!awaitingWallet || canSign);
 
+  const remaining = handle.batch.filter(
+    (member) => !isTerminalCommit(member) && !commitSent(member),
+  ).length;
   const request = (
     <section
       aria-label={message ? "Signature request" : "Transaction request"}
@@ -284,7 +288,15 @@ export function CommitSignPanel({
               lifecycle.phase,
             )
           }
-          approveDisabled={!canSign}
+          approveDisabled={!canSign || syncing}
+          rejectDisabled={syncing}
+          approveLabel={
+            !message && remaining > 0 && remaining < handle.batch.length
+              ? remaining === 1
+                ? "Send transaction"
+                : `Send ${remaining} transactions`
+              : undefined
+          }
           connect={
             awaitingWallet && !connected
               ? {
