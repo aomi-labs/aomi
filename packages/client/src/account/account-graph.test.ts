@@ -104,7 +104,12 @@ it("posts reviewed workflows, read conditions and pause changes through the acco
   const binding = { version: 2, inputs: {}, permission: "read" as const };
   const watch = {
     ...binding,
-    condition: { program: "return balance > 0", recurring: true },
+    condition: {
+      program: "return balance > 0",
+      summary: "Balance is above zero",
+      recurring: true,
+    },
+    request_id: "retry-safe",
   };
   await account.listWorkflows();
   await account.saveWorkflow(draft);
@@ -153,7 +158,7 @@ it("removes precisely the reviewed workflow version through authenticated accoun
   expect(new Headers(init.headers).get("Authorization")).toBe("Bearer session");
 });
 
-it("scopes balance, progress and reminder requests to the signed-in account", async () => {
+it("scopes balance, progress and prepare requests to the signed-in account", async () => {
   const step = { index: 0, label: "Read price", status: "ok" };
   const fetch = vi
     .fn()

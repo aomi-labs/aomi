@@ -1,5 +1,7 @@
 import type { CommitState } from "../commits";
 import type { Display } from "../agent/types";
+import { readEventStream } from "../internal/event-stream";
+import { AccountGraphApiError, AccountGraphTransport } from "./graph";
 
 export type ScheduledRun = {
   thread_id: string;
@@ -47,10 +49,14 @@ export type ScheduledThreadView = {
   next_run_at: number | null;
   last_run: ScheduledRun | null;
   kind: "cron" | "condition";
+  /** The condition in plain words. Older schedules have none. */
   condition_summary?: string | null;
   condition_program?: string | null;
   condition_packages?: string[];
   condition_recurring?: boolean | null;
+  last_checked_at?: number | null;
+  /** What the last check read, for example "4.32 USDC". */
+  last_observed?: string | null;
   last_error?: string | null;
 };
 
@@ -96,6 +102,8 @@ export type WorkflowBinding = {
   /** Explicit signer for automatic schedules only. Wallet inputs go in inputs. */
   wallet?: string;
   permission: "ask" | "automatic" | "read";
+  /** Repeat the same id on a retry, so one launch or schedule is created once. */
+  request_id?: string;
 };
 export type WorkflowSchedule = WorkflowBinding &
   (
@@ -108,6 +116,7 @@ export type WorkflowSchedule = WorkflowBinding &
     | {
         condition: {
           program: string;
+          summary: string;
           packages?: string[];
           recurring?: boolean;
         };
@@ -134,27 +143,18 @@ export type WorkflowRun = ScheduledRun & {
   parent_thread_id?: string | null;
   /** A script's bounded return value, available on the single-run endpoint. */
   data?: unknown;
-  staged_count?: number;
   test?: boolean;
   test_result?: {
-    version: number;
-    runtime: "typescript-v1" | "instructions";
-    tested_at: number;
     outcome:
       | "completed_without_staging"
       | "simulation_passed"
       | "simulation_blocked"
       | "failed";
-    simulated_count: number;
     /** Blocks or slots observed by the simulator on this path. */
     pinned?: (
       | { chain_id: number; block: number }
       | { cluster: string; slot: number }
     )[];
-    authority: "none";
-    permission: "read" | "prepare";
-    digests: Record<string, string>;
-    tools: string[];
   } | null;
   workflow_id?: string | null;
   workflow_version?: number | null;
@@ -175,3 +175,126 @@ export type WorkflowRun = ScheduledRun & {
     detail?: string | null;
   }[];
 };
+
+/** The account's saved workflows, their schedules and their runs. */
+export class WorkflowTransport extends AccountGraphTransport {
+  listWorkflows(signal?: AbortSignal) {
+    return this.request<{ workflows: Workflow[]; runs: WorkflowRun[] }>(
+      "/api/account/workflows",
+      { signal },
+    );
+  }
+
+  saveWorkflow(draft: WorkflowDraft) {
+    return this.request<Workflow>("/api/account/workflows", {
+      method: "POST",
+      body: JSON.stringify(draft),
+    });
+  }
+
+  removeWorkflow(id: string, version: number) {
+    return this.request<{ removed: true }>(
+      `/api/account/workflows/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  workflowBalance(wallet: string, asset: string, signal?: AbortSignal) {
+    const query = new URLSearchParams({ wallet, asset });
+    return this.request<{ balance: string; decimals: number }>(
+      `/api/account/workflows/balance?${query}`,
+      { signal },
+    );
+  }
+
+  getWorkflowRun(id: string, signal?: AbortSignal) {
+    return this.request<{ run: WorkflowRun | null }>(
+      `/api/account/workflows/runs/${encodeURIComponent(id)}`,
+      { signal },
+    );
+  }
+
+  prepareWorkflowRun(threadId: string) {
+    return this.request<{ id: string }>(
+      `/api/account/workflows/runs/${encodeURIComponent(threadId)}/prepare`,
+      { method: "POST" },
+    );
+  }
+
+  async streamWorkflowRun(
+    threadId: string,
+    signal: AbortSignal,
+    onStep: (step: WorkflowRun["steps"][number]) => void,
+  ) {
+    const response = await this.transport(
+      "GET",
+      `/api/account/workflows/runs/${encodeURIComponent(threadId)}/activity`,
+      { headers: { accept: "text/event-stream" }, signal },
+    );
+    if (!response.ok)
+      throw new AccountGraphApiError(
+        response.status,
+        undefined,
+        "Activity unavailable",
+      );
+    await readEventStream(response, signal, (event, data) => {
+      if (
+        event === "step" &&
+        data &&
+        typeof data === "object" &&
+        "index" in data &&
+        Number.isSafeInteger(data.index)
+      )
+        onStep(data as WorkflowRun["steps"][number]);
+    });
+  }
+
+  runWorkflow(id: string, binding: WorkflowBinding & { test?: boolean }) {
+    return this.request<{ id: string }>(
+      `/api/account/workflows/${encodeURIComponent(id)}/run`,
+      { method: "POST", body: JSON.stringify(binding) },
+    );
+  }
+
+  scheduleWorkflow(id: string, schedule: WorkflowSchedule) {
+    return this.request<{ id: string }>(
+      `/api/account/workflows/${encodeURIComponent(id)}/schedule`,
+      { method: "POST", body: JSON.stringify(schedule) },
+    );
+  }
+
+  pauseScheduled(id: string, paused: boolean) {
+    return this.request<{ paused: boolean }>(
+      `/api/account/scheduled-intents/${encodeURIComponent(id)}/pause`,
+      { method: "POST", body: JSON.stringify({ paused }) },
+    );
+  }
+
+  listScheduled(signal?: AbortSignal) {
+    return this.request<{ scheduled_threads: ScheduledThreadView[] }>(
+      "/api/account/scheduled-intents",
+      { signal },
+    );
+  }
+
+  getScheduled(id: string, signal?: AbortSignal) {
+    return this.request<ScheduledThreadView>(
+      `/api/account/scheduled-intents/${encodeURIComponent(id)}`,
+      { signal },
+    );
+  }
+
+  listScheduledRuns(id: string, signal?: AbortSignal) {
+    return this.request<{ runs: ScheduledRun[] }>(
+      `/api/account/scheduled-intents/${encodeURIComponent(id)}/runs`,
+      { signal },
+    );
+  }
+
+  deleteScheduled(id: string) {
+    return this.request<{ deleted: boolean }>(
+      `/api/account/scheduled-intents/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  }
+}
