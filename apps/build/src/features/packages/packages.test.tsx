@@ -1,3 +1,4 @@
+import { NewView } from "./new-view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -564,4 +565,18 @@ it("keeps the summary usable with a missing statement and null release digest", 
   expect(summary.getByRole("link", { name: /Packages 2 1 live/ })).toHaveAttribute("href", "/packages");
   expect(summary.getByRole("link", { name: /Agents 2 1 live/ })).toHaveAttribute("href", "/agents");
   expect(await summary.findByRole("link", { name: /Tool calls.*Unavailable/ })).toHaveAttribute("href", "/operate/usage");
+});
+
+it("prepares real CLI commands for this publisher and environment", async () => {
+  renderWithQueries(<NewView />);
+  const field = screen.getByRole("textbox");
+  fireEvent.change(field, {target: {value: "bad;name"}});
+  expect(screen.queryByText(/build init/)).toBeNull();
+  fireEvent.change(field, {target: {value: "prices"}});
+  expect(await screen.findByText("aomi build init prices --publisher arixoneth && cd prices")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Agent"));
+  expect(screen.getByText("aomi build new agent prices")).toBeInTheDocument();
+  expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent prices`)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Migrate"));
+  expect(screen.getByText(/aomi build migrate --out/)).toBeInTheDocument();
 });

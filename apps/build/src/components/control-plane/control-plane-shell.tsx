@@ -31,7 +31,6 @@ import {
   ScrollIcon,
   SidebarSimpleIcon,
   SignOutIcon,
-  SparkleIcon,
   XIcon,
 } from "@aomi-labs/widget/icons";
 import { useEffect, useRef, useState } from "react";
@@ -72,7 +71,6 @@ const navGroups: NavGroup[] = [
       { label: "Overview", href: "/", icon: HouseIcon },
       { label: "Packages", href: "/packages", icon: PackageIcon, detail: true },
       { label: "Agents", href: "/agents", icon: RobotIcon, detail: true },
-      { label: "Create with AI", href: "/create", icon: SparkleIcon, public: true },
     ],
   },
   {

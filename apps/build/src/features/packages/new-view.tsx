@@ -1,148 +1,167 @@
-import {
-  NavigationTab,
-  navigationTabClass,
-} from "@aomi-labs/widget/controls";
-import type { ReactNode } from "react";
-import {
-  CodeIcon,
-  GithubLogoIcon,
-  InfoIcon,
-  PlugIcon,
-  RobotIcon,
-  SparkleIcon,
-} from "@aomi-labs/widget/icons";
-import { Tag } from "@aomi-labs/widget/host-composition";
-
+import { useState } from "react";
+import { NavigationTab } from "@aomi-labs/widget/controls";
+import { aomiButton } from "@aomi-labs/widget/host-composition";
 import { UrlLink as Link } from "@/components/url-link";
-import { PageHeader } from "@/components/control-plane/page";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { usePublisher } from "./hooks";
+import { INPUT } from "./ui";
+import { publishCommand, shellWord } from "./commands";
 
-const CARD =
-  "border-aomi-border bg-aomi-raised rounded-card flex flex-col gap-2.5 border p-[18px]";
+const paths = {
+  Start:
+    "Create a folder with a root aomi.yaml and your first package. Run this from the parent folder.",
+  Package:
+    "Add a text-only package under packages/ from the root of your existing repository.",
+  Agent:
+    "Add an agent to aomi.yaml with every package in this repository. Review its package access before publishing.",
+  Migrate:
+    "Convert a 1.x aomi.toml project into a new sibling folder. Your original files stay in place.",
+  Publish:
+    "Check an existing repository from the folder containing its root aomi.yaml.",
+};
+type Path = keyof typeof paths;
 
-function Choice({
-  href,
-  icon,
-  title,
-  body,
-  tag,
-  first = false,
-}: {
-  href?: string;
-  icon: ReactNode;
-  title: string;
-  body: string;
-  tag: string;
-  first?: boolean;
-}) {
-  const content = (
-    <>
-      <span
-        className={`rounded-control flex size-9 items-center justify-center [&_svg]:size-4 ${first ? "bg-aomi-accent-subtle text-aomi-accent-strong" : "bg-aomi-surface-2 text-aomi-muted"}`}
-      >
-        {icon}
-      </span>
-      <span className="type-row">{title}</span>
-      <span className="type-control text-aomi-muted">{body}</span>
-      <span className="mt-auto flex">
-        <Tag
-          className={
-            first ? "bg-aomi-accent-subtle text-aomi-accent-strong" : undefined
+function Command({ value }: { value: string }) {
+  const [message, setMessage] = useState("");
+  return (
+    <div className="bg-aomi-surface-2 rounded-control flex flex-wrap items-center gap-3 p-3">
+      <pre className="w-full min-w-0 text-sm break-all whitespace-pre-wrap sm:w-auto sm:flex-1">
+        <code>{value}</code>
+      </pre>
+      <button
+        aria-label={`Copy ${value}`}
+        className={aomiButton({ size: "sm" })}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            setMessage("Copied");
+          } catch {
+            setMessage("Select the command to copy manually");
           }
-        >
-          {tag}
-        </Tag>
+        }}
+      >
+        Copy
+      </button>
+      <span role="status" className="type-meta basis-full empty:hidden">
+        {message}
       </span>
-    </>
-  );
-  if (!href) return <div className={`${CARD} opacity-60`}>{content}</div>;
-  const external = href.startsWith("http");
-  return external ? (
-    <a href={href} target="_blank" rel="noreferrer" className={`${CARD} hover:border-aomi-muted-soft`}>
-      {content}
-    </a>
-  ) : (
-    <Link href={href} className={`${CARD} hover:border-aomi-muted-soft`}>
-      {content}
-    </Link>
+    </div>
   );
 }
 
-/** Where a new package or agent starts. Build holds neither: both live in the repo. */
 export function NewView() {
+  const [path, choose] = useState<Path>("Start");
+  const [name, setName] = useState("");
+  const publisher = usePublisher();
+  const slug = publisher.data?.publisher;
+  const named = path !== "Migrate" && path !== "Publish";
+  const valid = !named || /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name);
+  const setup = {
+    Start: slug
+      ? `aomi build init ${name} --publisher ${shellWord(slug)} && cd ${name}`
+      : "",
+    Package: `aomi build new package ${name}`,
+    Agent: `aomi build new agent ${name}`,
+    Migrate: "aomi build migrate --out ../aomi-migrated && cd ../aomi-migrated",
+    Publish: "aomi build manifest --json",
+  }[path];
+  const kind = path === "Agent" ? "agent" : named ? "package" : undefined;
+  const publish =
+    typeof window === "undefined" ? "" : publishCommand(kind, name);
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-6 px-4 pb-16 pt-8 sm:px-8">
+    <div className={pageFrame}>
       <PageHeader
         title="New"
-        description={<p>Make a package, or set up an agent that uses packages.</p>}
+        description={
+          <p>Prepare your files in a terminal, then manage releases here.</p>
+        }
       />
-      <div className="flex flex-col items-start gap-3">
-        <nav aria-label="What to make" className="flex gap-1">
-          <NavigationTab active onClick={() => undefined}>
-            Package
+      <nav aria-label="Build workflow" className="flex flex-wrap gap-1">
+        {(Object.keys(paths) as Path[]).map((item) => (
+          <NavigationTab
+            key={item}
+            active={item === path}
+            onClick={() => choose(item)}
+          >
+            {item}
           </NavigationTab>
-          <Link href="/agents" className={navigationTabClass}>
-            Agent
-          </Link>
-        </nav>
-        <p className="type-control text-aomi-muted">
-          A package holds skills and tools. Pick how it gets its tools.
-        </p>
-        <div className="type-meta text-aomi-muted flex flex-col gap-1">
-          <span className="flex items-center gap-2">
-            <span className="text-aomi-fg flex w-[72px] shrink-0 items-center gap-1.5 font-medium">
-              <GithubLogoIcon className="size-3.5" aria-hidden />
-              Package
-            </span>
-            Lives in a GitHub repo. Changes ship by commit and deploy.
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="text-aomi-fg flex w-[72px] shrink-0 items-center gap-1.5 font-medium">
-              <RobotIcon className="size-3.5" aria-hidden />
-              Agent
-            </span>
-            Add it to the agents list in aomi.yaml.
-          </span>
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Choice
-          first
-          href="/create"
-          icon={<SparkleIcon />}
-          title="Describe it"
-          body="Tell Aomi what you want. Review the plan and the files it writes, then release."
-          tag="Fastest"
-        />
-        <Choice
-          href="/settings/integrations"
-          icon={<GithubLogoIcon />}
-          title="Import from GitHub"
-          body="Connect a repository that already has an aomi.yaml file."
-          tag="Your code"
-        />
-        <Choice
-          href="https://aomi.dev/docs"
-          icon={<CodeIcon />}
-          title="Start from the template"
-          body="A small Rust package with one tool, ready to edit and release."
-          tag="Your code"
-        />
-        <Choice
-          icon={<PlugIcon />}
-          title="Connect an MCP server"
-          body="Point at a server you already run. Aomi lists its tools and calls them."
-          tag="Later"
-        />
-      </div>
-      <div className="bg-aomi-surface-2 rounded-control flex items-center gap-2.5 px-3 py-2.5 type-meta">
-        <InfoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
-        <span className="min-w-0">
-          Built with an older SDK? It is already listed under Packages. Upgrade
-          it there.
-        </span>
-        <Link href="/packages" className="ml-auto shrink-0 font-medium">
-          Go to Packages
-        </Link>
+        ))}
+      </nav>
+      <div className="max-w-3xl space-y-5" key={path}>
+        <p>{paths[path]}</p>
+        <details className="type-control text-aomi-muted">
+          <summary className="cursor-pointer">Install the Aomi CLI</summary>
+          <Command value="npm install -g @aomi-labs/cli@latest" />
+        </details>
+        {named && (
+          <label className="flex flex-col gap-2">
+            {path === "Agent" ? "Agent" : "Package"} name
+            <input
+              className={INPUT}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="market-data"
+            />
+            {!valid && name && (
+              <span role="alert">
+                Start with a lowercase letter. Use lowercase letters, numbers
+                and single hyphens between words.
+              </span>
+            )}
+          </label>
+        )}
+        {!setup && (
+          <p role="status">
+            {publisher.isPending
+              ? "Loading publisher…"
+              : "Sign in or refresh to load your publisher."}
+          </p>
+        )}
+        {valid && setup && (
+          <>
+            <Command key={setup} value={setup} />
+            <h2 className="type-row">
+              Review aomi.yaml and check your changes
+            </h2>
+            <Command value="aomi build doctor && aomi build test" />
+            <h2 className="type-row">
+              Upload {kind ? "this " + kind : "all packages and agents"} for
+              review
+            </h2>
+            <p>
+              Set AOMI_BUILDER_KEY in your terminal using a{" "}
+              <a
+                className="underline"
+                href="/keys"
+                target="_blank"
+                rel="noreferrer"
+              >
+                builder key (new tab)
+              </a>{" "}
+              for this environment. Uploading leaves the current release
+              unchanged.
+            </p>
+            {kind !== "package" && (
+              <p>
+                {kind === "agent"
+                  ? "This command uploads only the agent. Publish and promote its packages first."
+                  : "Promote package releases before agents that depend on them."}{" "}
+                <a
+                  href="/packages"
+                  className="underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Check packages (new tab)
+                </a>
+              </p>
+            )}
+            {publish && <Command key={publish} value={publish} />}
+            <Link href="/releases" className="underline">
+              Review and promote in Releases
+            </Link>
+          </>
+        )}
       </div>
     </div>
   );
