@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "@/lib/cn";
 import { ServiceMark } from "@/icons/service-mark";
+import { serviceAssetChip } from "./model";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
@@ -236,13 +237,11 @@ export function ImpactPanel({
               key={`${entry.value.kind}-${safePage}-${index}`}
               effect={entry.value}
               icon={
-                chips?.find(
-                  (chip): chip is Extract<DisplayChip, { kind: "asset" }> =>
-                    chip.kind === "asset" &&
-                    chip.package === entry.location.package &&
-                    chip.network === entry.location.network &&
-                    chip.asset === entry.value.asset &&
-                    chip.symbol === entry.value.symbol,
+                serviceAssetChip(
+                  chips,
+                  entry.location,
+                  entry.value.asset,
+                  entry.value.symbol,
                 )?.icon
               }
               location={entry.location}

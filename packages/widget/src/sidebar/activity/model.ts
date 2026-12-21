@@ -6,6 +6,7 @@ import type {
   CommitController,
   CommitView,
   Display,
+  DisplayChip,
   Event,
 } from "@aomi-labs/client";
 import {
@@ -140,6 +141,73 @@ function unwrapResult(value: unknown): RecordValue | undefined {
  * (`<publisher>/<package>/<skill>`) names its package, any other id is one. */
 const packageOf = (id: string): string =>
   id.split("/").length === 3 ? id.slice(0, id.lastIndexOf("/")) : id;
+
+/** Only the host's reviewed asset can supply a mark for this service. */
+export function serviceAssetChip(
+  chips: Display["chips"] | undefined,
+  location: AomiServiceLocation,
+  asset: unknown,
+  symbol: unknown,
+) {
+  return chips?.find(
+    (chip): chip is Extract<DisplayChip, { kind: "asset" }> =>
+      chip.kind === "asset" &&
+      chip.package === location.package &&
+      chip.network === location.network &&
+      chip.asset === asset &&
+      chip.symbol === symbol,
+  );
+}
+
+/** Approval and external execution can finish at different times. This
+ * line only describes effects that the service acknowledged. */
+export function receiptStatus(tx: ActivityTransaction) {
+  const receipt = tx.commit?.service_receipt;
+  if (
+    tx.commit?.state !== "confirmed" ||
+    !receipt ||
+    receipt.request_id !== tx.commit.commit_id ||
+    !tx.location
+  )
+    return;
+  if (receipt.status === "not_dispatched")
+    return { word: "Not sent", tone: "muted" as const };
+  if (receipt.outcome === "rejected")
+    return { word: "Rejected", tone: "danger" as const };
+  if (receipt.outcome === "pending")
+    return { word: "Pending", tone: "muted" as const };
+  if (receipt.outcome !== "applied")
+    return { word: "Unconfirmed", tone: "muted" as const };
+  const shown = record(receipt.presentation);
+  const label = string(shown?.label);
+  const quantity = record(shown?.quantity);
+  const amount = string(quantity?.amount);
+  const detail = string(shown?.detail);
+  const asset = quantity?.asset
+    ? serviceAssetChip(
+        tx.commit.display?.chips,
+        tx.location,
+        quantity.asset,
+        quantity.symbol,
+      )
+    : undefined;
+  return {
+    word: label && label.length <= 32 ? label : "Completed",
+    tone: "done" as const,
+    // A suggested size in the review is never evidence of execution.
+    executed:
+      asset &&
+      amount &&
+      amount.length <= 64 &&
+      /^[+-]?\d+(?:\.\d+)?$/.test(amount)
+        ? {
+            amount,
+            asset,
+            detail: detail && detail.length <= 80 ? detail : undefined,
+          }
+        : undefined,
+  };
+}
 
 /** Shared by the chat sidebar and standalone sign page. */
 export function messageCard(review: MessageCommitReview, view: CommitView) {

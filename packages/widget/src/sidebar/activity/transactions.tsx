@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowUpRightIcon,
+  CaretDownIcon,
   CircleIcon,
   ListChecksIcon,
   SignatureIcon,
@@ -33,7 +34,8 @@ import { explorerIcon, recognizeOnchainLink } from "@/thread/onchain-link";
 import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
-import { faceOf, type ActivityTransaction } from "./model";
+import { groupedExact } from "@aomi-labs/client/trace";
+import { faceOf, receiptStatus, type ActivityTransaction } from "./model";
 import { focusRing, solanaNetworkName } from "./presentation";
 
 /** Where a transaction stands, shared by its card, its History row and the
@@ -412,29 +414,6 @@ export function TransactionCard({
   );
 }
 
-/** Approval and external execution can finish at different times. This
- * line only describes effects that the service acknowledged. */
-function receiptStatus(tx: ActivityTransaction) {
-  const receipt = tx.commit?.service_receipt;
-  if (!receipt || receipt.request_id !== tx.commit?.commit_id || !tx.location)
-    return;
-  if (receipt.status === "not_dispatched")
-    return { word: "Not sent", tone: "muted" as const };
-  if (receipt.outcome === "rejected")
-    return { word: "Rejected", tone: "danger" as const };
-  if (receipt.outcome === "pending")
-    return { word: "Pending", tone: "muted" as const };
-  if (receipt.outcome !== "applied")
-    return { word: "Unconfirmed", tone: "muted" as const };
-  const shown = receipt.presentation;
-  const label =
-    shown && typeof shown === "object" && "label" in shown ? shown.label : null;
-  return {
-    word: typeof label === "string" && label.length <= 32 ? label : "Completed",
-    tone: "done" as const,
-  };
-}
-
 /**
  * A finished (or never sent) transaction in History: one line with its chain
  * mark and a status word. A sent one links to the explorer.
@@ -463,8 +442,9 @@ export function HistoryRow({
   // An expired commit whose wallet request went out can still land: Commit
   // Service reconciles a late hash. "Not sent" would invite a second payment.
   const unresolved = Boolean(tx.commit?.wallet_attempt);
+  const receipt = receiptStatus(tx);
   const status =
-    (confirmed && receiptStatus(tx)) ||
+    receipt ||
     (rejected
       ? { word: "Rejected", tone: "muted" as const }
       : failed
@@ -548,6 +528,43 @@ export function HistoryRow({
     </>
   );
   const rowClass = "group/row rounded-control flex min-h-9 items-center gap-2";
+  const executed = receipt?.executed;
+  if (tx.location && executed) {
+    return (
+      <details className="group/receipt">
+        <summary
+          className={cn(
+            focusRing,
+            rowClass,
+            "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+          )}
+          data-testid="activity-history-row"
+        >
+          {body}
+          <CaretDownIcon
+            className="text-aomi-muted size-3 shrink-0 group-open/receipt:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <div className="type-meta flex flex-wrap items-center justify-between gap-2 pb-2 pl-6 tabular-nums">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <ServiceMark
+              location={tx.location}
+              icon={executed.asset.icon}
+              symbol={executed.asset.symbol}
+              className="size-4 shrink-0"
+            />
+            <span className="break-all">
+              {groupedExact(executed.amount)} {executed.asset.symbol}
+            </span>
+          </span>
+          {executed.detail && (
+            <span className="text-aomi-muted">{executed.detail}</span>
+          )}
+        </div>
+      </details>
+    );
+  }
   const explorer = href && recognizeOnchainLink(href);
   const row =
     href && explorer && hash && chain != null ? (
