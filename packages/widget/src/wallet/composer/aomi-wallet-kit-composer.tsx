@@ -24,6 +24,8 @@ import { preferenceStorage, useWidgetStorage } from "@/lib/widget-storage";
 import { useWalletAuthPublisher } from "@/wallet/providers/auth-store";
 import { useSheetChannel } from "@/wallet/picker/picker-context";
 import { walletKey } from "@/wallet/wallet-utils";
+import { walletAppName } from "@/wallet/account/wallet-labels";
+import { brandDisplayName } from "@/wallet/runtime/evm/brands";
 import { shortAddress } from "@aomi-labs/client";
 
 /** How long a picked wallet may take its app's switch or connect step. */
@@ -221,6 +223,35 @@ export function AomiWalletKitComposer({
   useEffect(() => {
     if (removedKey && !removedConnected) setRemovedKey(undefined);
   }, [removedConnected, removedKey]);
+
+  // The app the user signs with now becomes the wallet's saved app, so chat
+  // and the trace show it on every device. Once per address and app, only
+  // for the active self-custody wallet: an address that merely sits in a
+  // second app does not flip it back and forth.
+  const savedApps = useRef(new Set<string>());
+  const saveWalletApp = account.updateWallet;
+  useEffect(() => {
+    if (!saveWalletApp) return;
+    for (const row of walletState.wallets) {
+      const app = walletAppName(row.walletName);
+      if (
+        !app ||
+        !row.active ||
+        !row.connected ||
+        row.kind !== "external" ||
+        !row.linkedWalletId ||
+        brandDisplayName(row.walletApp) === app
+      )
+        continue;
+      const once = `${row.key}:${app}`;
+      if (savedApps.current.has(once)) continue;
+      savedApps.current.add(once);
+      saveWalletApp({ walletId: row.linkedWalletId, walletApp: app }).catch(
+        (error) =>
+          walletDebug("wallet-app:save-failed", { error: String(error) }),
+      );
+    }
+  }, [saveWalletApp, walletState.wallets]);
 
   const activatingRow = activating
     ? walletState.wallets.find((wallet) => wallet.key === activating)

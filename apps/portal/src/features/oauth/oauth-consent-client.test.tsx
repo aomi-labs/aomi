@@ -129,7 +129,7 @@ describe("OAuthConsentClient", () => {
     expect(
       screen.getByText(/Claude can read and plan now/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Let Aomi sign/)).toBeNull();
+    expect(screen.queryByText(/sign and send/)).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -137,15 +137,20 @@ describe("OAuthConsentClient", () => {
     render(<ConsentSheet {...verified} name="Codex" />);
     expect(screen.getByRole("heading", { name: "Allow Codex?" })).toBeTruthy();
     expect(
-      screen.getByText("Codex will use your Aomi account."),
+      screen.getByText("Review access to your Aomi account."),
     ).toBeInTheDocument();
+    expect(screen.getByText(/cap is for fees/)).toBeVisible();
+    expect(screen.getByText(/midnight UTC/)).toBeVisible();
+    expect(screen.queryByText(/Build|MCP|API/)).toBeNull();
     // One rung, the highest asked for: execute's lines include act's and read's, once each.
     expect(
-      screen.getAllByText("Read your chats, Builds, wallets and rules"),
+      screen.getAllByText(
+        "Read your chats, transaction plans, wallets and rules.",
+      ),
     ).toHaveLength(1);
     expect(
       screen.getByText(
-        "Let Aomi sign and send Builds within your wallet rules",
+        "Aomi can sign and send trades within your wallet rules.",
       ),
     ).toBeInTheDocument();
   });
@@ -177,10 +182,14 @@ describe("OAuthConsentClient", () => {
       );
       expect(screen.getByText("me@example.com")).toBeInTheDocument();
       expect(screen.getByText("https://host.test")).toBeInTheDocument();
-      expect(screen.getByText(/Existing wallet settings/)).toHaveTextContent(
-        "Instant",
-      );
-      expect(screen.getByText(/Renew access/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/ChatGPT can approve its own trades/),
+      ).toBeVisible();
+      expect(screen.getByText(/without approval/)).toBeVisible();
+      expect(
+        screen.getByText(/Change approvals or disconnect/),
+      ).toHaveTextContent("Connections → ChatGPT → ⋯ → Manage");
+      expect(screen.getByText(/Stay connected/)).toBeInTheDocument();
       expect(fetch).not.toHaveBeenCalled();
       const button = screen.getByRole("button", { name: action });
       fireEvent.click(button);
@@ -236,7 +245,10 @@ describe("OAuthConsentClient", () => {
     ]);
     render(<ConsentSheet {...verified} name="Claude" />);
     expect(fetch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Review wallet approvals"));
+    fireEvent.click(screen.getByText("Agent wallet approvals"));
+    expect(
+      screen.getByText("Para manages the keys for Aomi agent wallets."),
+    ).toBeVisible();
     expect(
       (await screen.findByText("Trading")).parentElement,
     ).toHaveTextContent("Instant");
@@ -305,10 +317,10 @@ describe("OAuthConsentClient", () => {
       .mockReturnValueOnce(true);
     vi.stubGlobal("confirm", confirm);
     render(<ConsentSheet {...verified} name="Claude" />);
-    const button = screen.getByText("Use another account");
+    const button = screen.getByText("Switch account");
     fireEvent.click(button);
     expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining("lose refresh access"),
+      expect.stringContaining("need to reconnect"),
     );
     expect(mocks.signOut).not.toHaveBeenCalled();
     fireEvent.click(button);
@@ -349,7 +361,10 @@ describe("OAuthConsentClient", () => {
     expect(consentAgent("https://mcp.aomi.dev/")).toBeUndefined();
     expect(consentAgent("https://aomi.chat/v1/mcp")).toBeUndefined();
     expect(consentAgent("https://mcp.aomi.dev/aomi/World")).toBeUndefined();
-    expect(consentAgent("https://mcp.aomi.dev/v1/world")).toBe("v1/world");
+    for (const host of ["mcp", "mcp-staging", "mcp-rc"])
+      expect(consentAgent(`https://${host}.aomi.dev/v1/world`)).toBe(
+        "v1/world",
+      );
     expect(consentAgent("https://aomi.chat/v1/world")).toBeUndefined();
     expect(consentAgent(null)).toBeUndefined();
   });
@@ -368,7 +383,7 @@ describe("OAuthConsentClient", () => {
     expect(screen.getByText("Ask on Aomi")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(
-      screen.getByText(/This link asks you to approve every trade on Aomi/),
+      screen.getByText(/requires your approval on Aomi for every trade/),
     ).toBeInTheDocument();
     fireEvent.click(await allowButton());
     await waitFor(() =>
@@ -483,7 +498,7 @@ describe("Instant on a wallet whose admin is a wallet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
     vi.stubGlobal("confirm", () => true);
     mocks.signOut.mockRejectedValueOnce(new Error("offline"));
-    fireEvent.click(screen.getByText("Use another account"));
+    fireEvent.click(screen.getByText("Switch account"));
     await screen.findByText("Couldn’t sign out. Try again.");
     fireEvent.click(await allowButton());
     expect(
@@ -528,9 +543,7 @@ describe("scopeLines", () => {
     (scope) => {
       const lines = scopeLines(["aomi:read", scope]);
       expect(
-        lines.filter((line) =>
-          line.includes("$20 of your credits per UTC day"),
-        ),
+        lines.filter((line) => line.includes("$20 in Aomi credits per day")),
       ).toHaveLength(scope === "aomi:read" ? 0 : 1);
       expect(lines.some((line) => line.includes("sign and send"))).toBe(
         scope === "aomi:execute",

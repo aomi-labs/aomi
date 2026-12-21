@@ -58,7 +58,7 @@ type Slice = {
   select?: () => void;
 };
 
-function Distribution({
+export function Distribution({
   heading,
   items,
   returnKey,

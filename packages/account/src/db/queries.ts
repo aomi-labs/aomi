@@ -609,18 +609,30 @@ export async function updateWalletLabel(input: {
   label: string | null;
   db?: Db;
 }): Promise<DbAomiWallet | null> {
+  return mergeWalletMetadata(input, { display_label: input.label });
+}
+
+/** Saves the app a wallet signs with, e.g. "Phantom". */
+export async function updateWalletApp(input: {
+  userId: AomiUserId;
+  walletId: string;
+  walletApp: string;
+  db?: Db;
+}): Promise<DbAomiWallet | null> {
+  return mergeWalletMetadata(input, { wallet_app: input.walletApp });
+}
+
+async function mergeWalletMetadata(
+  input: { userId: AomiUserId; walletId: string; db?: Db },
+  patch: Record<string, unknown>,
+): Promise<DbAomiWallet | null> {
   const db = input.db ?? getPool();
   await db.query(
     `update public_keys
         set authorization_metadata = authorization_metadata || $3::jsonb,
             updated_at = $4
       where id = $1 and user_id = $2`,
-    [
-      Number(input.walletId),
-      input.userId,
-      JSON.stringify({ display_label: input.label }),
-      nowSeconds(),
-    ],
+    [Number(input.walletId), input.userId, JSON.stringify(patch), nowSeconds()],
   );
   const wallet = await findWalletById(input.walletId, db);
   if (!wallet || wallet.userId !== input.userId) return null;

@@ -166,8 +166,7 @@ export function ConsentWallets({
       {askOnly ? (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
           <LockIcon className="mt-px size-3.5 shrink-0" />
-          This link asks you to approve every trade on Aomi. You can change that
-          later in Settings → Connections.
+          This connection requires your approval on Aomi for every trade.
         </p>
       ) : (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">

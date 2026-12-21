@@ -3,6 +3,7 @@ import { config, type Config } from "../kernel/config";
 import { getPool } from "@aomi-labs/account";
 
 import { EdgeError } from "../kernel/errors";
+import { isLocalHost } from "../kernel/hosts";
 import type { FetchLike } from "../kernel/proxy";
 import { postgresKeys, type ApiKeyStore } from "./api-keys";
 
@@ -24,8 +25,6 @@ export type BuildContext = {
   keys: ApiKeyStore;
 };
 
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
 export function isBuildHost(env: EdgeEnv, host: string): boolean {
   return config(env).build.hosts.has(host.toLowerCase());
 }
@@ -45,7 +44,7 @@ export function buildContext(
     buildOrigin: url.origin,
     upstreamOrigin: build.upstream,
     trustedOrigins: [url.origin],
-    secureCookies: !LOCAL_HOSTS.has(url.hostname),
+    secureCookies: !isLocalHost(url.hostname),
     fetchImpl,
     now,
     keys: postgresKeys(() => {

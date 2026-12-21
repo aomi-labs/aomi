@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { publicApiContract } from "./public-api-contract.mjs";
+import { publicApiContract } from "../../../scripts/public-api-contract.mjs";
 
 test("SDK composition preserves both owners and rejects ambiguous contracts", () => {
   const dir = mkdtempSync(join(tmpdir(), "aomi-contract-"));
@@ -72,7 +72,10 @@ test("snapshot check accepts reordered keys and rejects changed content", () => 
   try {
     const checkedIn = JSON.parse(
       readFileSync(
-        new URL("../apps/portal/openapi/aomi-agent-v1.json", import.meta.url),
+        new URL(
+          "../../../apps/portal/openapi/aomi-agent-v1.json",
+          import.meta.url,
+        ),
         "utf8",
       ),
     );
@@ -91,7 +94,12 @@ test("snapshot check accepts reordered keys and rejects changed content", () => 
       writeFileSync(agent, JSON.stringify(api));
       return spawnSync(
         process.execPath,
-        [join(import.meta.dirname, "check-agent-api-contract.mjs")],
+        [
+          join(
+            import.meta.dirname,
+            "../../../scripts/check-agent-api-contract.mjs",
+          ),
+        ],
         {
           env: {
             ...process.env,

@@ -70,3 +70,26 @@ export function callScopes(call: McpCall | null): string[] {
 export function spends(call: McpCall | null): boolean {
   return call?.method === "tools/call" && SPENDING_TOOLS.has(call.tool ?? "");
 }
+
+/** Decorate only the unified MCP's JSON catalog. Tool results and streams pass through. */
+export async function describeToolAuth(response: Response): Promise<Response> {
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("application/json")) return response;
+  const message: unknown = await response.clone().json().catch(() => null);
+  if (!isRecord(message) || !isRecord(message.result) || !Array.isArray(message.result.tools)) return response;
+  for (const tool of message.result.tools) {
+    if (!isRecord(tool) || typeof tool.name !== "string" || !Object.hasOwn(MCP_TOOL_SCOPES, tool.name)) continue;
+    const scope = MCP_TOOL_SCOPES[tool.name];
+    const securitySchemes = [
+      ...(!scope || MCP_CAP_TOOLS.has(tool.name) ? [{ type: "noauth" }] : []),
+      ...(scope ? [{ type: "oauth2", scopes: [scope] }] : []),
+    ];
+    tool.securitySchemes = securitySchemes;
+    tool._meta = { ...(isRecord(tool._meta) ? tool._meta : {}), securitySchemes };
+  }
+  void response.body?.cancel();
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  headers.delete("etag");
+  return Response.json(message, { headers, status: response.status });
+}

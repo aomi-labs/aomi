@@ -320,6 +320,35 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
     );
     expect(renamed.rows[0].label).toBe("Trading");
 
+    // The app a self-custody wallet signs with follows the user's extension;
+    // an agent wallet's is not editable.
+    const saveApp = (id: string, walletApp: string) =>
+      handlers.renameAccountWallet({
+        request: new Request(`${origin}/v1/account/wallets/w_${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ walletApp }),
+        }),
+        principal,
+        params: { id: `w_${id}` },
+      } as never);
+    const siweId = String(siwe.rows[0].id);
+    await pool.query(
+      `update public_keys set authorization_metadata = authorization_metadata
+         || '{"wallet_app":"Rainbow","display_label":"Hot"}'::jsonb where id = $1`,
+      [siweId],
+    );
+    expect((await saveApp(siweId, "Phantom\u0007")).status).toBe(200);
+    const saved = await pool.query(
+      `select authorization_metadata->>'wallet_app' as app,
+              authorization_metadata->>'display_label' as label
+         from public_keys where id = $1`,
+      [siweId],
+    );
+    expect(saved.rows[0]).toEqual({ app: "Phantom", label: "Hot" });
+    const agentApp = await saveApp(agentId, "Phantom");
+    expect(agentApp.status).toBe(409);
+    expect(await agentApp.json()).toEqual({ error: "wallet_app_not_editable" });
+
     await pool.query(
       `insert into signing_delegations(user_id, auth_provider_id, public_key_id, provider, kind, secret_handle)
       values ($1,$2,$3,'para','agent_delegation',$4)`,

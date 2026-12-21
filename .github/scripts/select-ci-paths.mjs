@@ -72,6 +72,7 @@ function classifyPath(selection, path) {
   if (
     path === ".github/workflows/ci.yml" ||
     path === ".github/workflows/ci-heavy.yml" ||
+    path === ".github/actions/setup-workspace/action.yml" ||
     path === ".github/workflows/widget-package-contracts.yml" ||
     // The tag publish requires same-SHA widget package contracts, so a
     // change to it must run them or its own commit can never be tagged.
@@ -199,7 +200,8 @@ function classifyPath(selection, path) {
   if (
     path.startsWith("scripts/check-consumer-compatibility") ||
     path === "scripts/consumer-lockfile.mjs" ||
-    path.startsWith("tests/contracts/")
+    (path.startsWith("tests/contracts/") &&
+      !path.startsWith("tests/contracts/scripts/"))
   ) {
     select(selection, "consumer_compat");
     return selection;
