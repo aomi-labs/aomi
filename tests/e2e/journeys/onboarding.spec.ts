@@ -88,7 +88,7 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
       .locator(".aui-chat-column header")
       .getByRole("button", { name: "Sign in" }),
   ).toBeVisible();
-  await expect(page.locator(".aomi-tape").first()).toContainText("ETH −3.21%");
+  await expect(page.locator(".aomi-tape")).toHaveCount(0);
   const initial = await visible();
   await button(page, "New ideas").click();
   await expect.poll(visible).not.toEqual(initial);
@@ -102,6 +102,10 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
     "Here is an example.\n\n{{prompt:Compare options}}",
   );
   await button(page, label).click();
+  await at(page, 1);
+  await page.locator("body").press("ArrowLeft");
+  await at(page, 0);
+  await page.locator("body").press("ArrowRight");
   await at(page, 1);
   await button(page, "Compare options").click();
   await expect(
@@ -322,7 +326,7 @@ test("guests can close sign-in, decline and keep exploring", async ({
   await widget.submit("Connect my wallet");
   await at(page, 1);
   await widget.replies
-    .getByRole("button", { name: "Sign in", exact: true })
+    .getByRole("button", { name: "Sign in to continue", exact: true })
     .click();
   const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
   await expect(picker).toBeVisible();
@@ -355,7 +359,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await widget.submit("Connect my wallet");
   await at(page, 1);
   await widget.replies
-    .getByRole("button", { name: "Sign in", exact: true })
+    .getByRole("button", { name: "Sign in to continue", exact: true })
     .click();
   const verify = page.waitForResponse(
     (r) =>

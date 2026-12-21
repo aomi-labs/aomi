@@ -177,3 +177,10 @@
   height: 2.625rem;
   margin: 0;
 }
+
+.aui-exchange [data-compact] .aui-user-message-content {
+  font: inherit;
+  color: var(--aomi-muted);
+  letter-spacing: normal;
+  text-wrap: pretty;
+}

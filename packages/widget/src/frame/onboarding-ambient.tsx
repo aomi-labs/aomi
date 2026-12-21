@@ -9,34 +9,15 @@ const nodes = [
   [1200, 300],
 ];
 
-export function OnboardingAmbient({
-  index,
-  ticker,
-}: {
-  index: number;
-  ticker: readonly string[];
-}) {
-  const facts = [...new Set(ticker.filter(Boolean))];
-  const line = facts.length ? facts.join("  ·  ") + "  ·  " : "";
-  // Two identical runs loop without a jump. Fill wide windows even with few facts.
-  const run = line && line.repeat(Math.ceil(320 / line.length));
+export function OnboardingAmbient({ index }: { index: number }) {
   return (
     <div
       aria-hidden="true"
       className="aomi-ambient"
-      data-environment={index === 0 ? "market" : index % 2 ? "liquid" : "minimal"}
-      style={{ backgroundPosition: `${-index * 6}px ${index * 2}px` }}
+      data-environment={
+        index === 0 ? "market" : index % 2 ? "liquid" : "minimal"
+      }
     >
-      {run && (
-        <div className="aomi-market">
-          {[0, 1].map((row) => (
-            <div className="aomi-tape" key={row}>
-              {run}
-              {run}
-            </div>
-          ))}
-        </div>
-      )}
       <div
         className="aomi-horizon"
         style={{ transform: `translateX(${((index * 7) % 17) - 8}%)` }}

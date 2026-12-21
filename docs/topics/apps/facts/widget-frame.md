@@ -236,8 +236,7 @@ Portal requests public questions from `GET /api/onboarding` without credentials.
 The Edge sends only recent CoinGecko market symbols and changes to Workers AI
 and caches validated questions for 15 minutes under one key per origin at the
 serving location. Local Wrangler has no inference binding. The browser journeys
-supply a controlled opening. Workers AI writes the opening headline, topic labels
-and questions. Edge matches each symbol to the feed and formats the 24-hour
+supply a controlled opening. Workers AI drafts verb-led action previews and topic labels for a stable opening headline. Edge matches each symbol to the feed and formats the 24-hour
 change and observation time. The frame shows three cards at a time. New ideas
 rotates the cached questions without starting a turn. Each question sends its
 displayed text.
@@ -251,6 +250,6 @@ action. The service owns the guest allowance. There is no page-count gate.
 Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
 composer stay in place as the foreground moves. History arrows appear after
 the first exchange. There are no stage labels, page totals or final scene.
-A persistent background displays the opening quotes and responds to rendered
-charts, allocation pies and routes. Other exchanges alternate a soft wash and
-the grid. Reduced motion disables the ambient loops and slide transitions.
+Left and right arrow keys navigate history outside text entry and interactive controls.
+The background settles after each transition. Quotes stay on the cards.
+Reduced motion disables the ambient transitions and page slides.

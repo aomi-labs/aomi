@@ -260,16 +260,42 @@ function PagedTranscript({
     return () => animation?.cancel();
   }, [index, latest, loading, viewport, onAdvance]);
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        !["ArrowLeft", "ArrowRight"].includes(event.key)
+      )
+        return;
+      const target = event.target;
+      if (
+        !(target instanceof HTMLElement) ||
+        target.isContentEditable ||
+        target.closest(
+          'input, textarea, select, [role="slider"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="menu"]',
+        ) ||
+        document.querySelector('[aria-modal="true"], dialog[open]')
+      )
+        return;
+      const next = index + (event.key === "ArrowLeft" ? -1 : 1);
+      if (next < 0 || next > latest) return;
+      event.preventDefault();
+      navigate({ index: next, latest });
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, latest]);
+
   const answer = page.answer && questionReceipt(page.answer);
   const request = page.question?.request;
   return (
     <>
-      <OnboardingAmbient
-        index={index}
-        ticker={onboarding.suggestions.flatMap((idea) =>
-          idea.context ? [idea.context] : [],
-        )}
-      />
+      <OnboardingAmbient index={index} />
       <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
         <AomiLogo className="type-title md:type-title-page" />
         {latest > 0 && (
@@ -281,7 +307,7 @@ function PagedTranscript({
               tooltip="Previous page"
               disabled={index === 0}
               onClick={() => select(index - 1)}
-              className="size-9"
+              className="size-11"
             >
               <ArrowLeftIcon />
             </TooltipIconButton>
@@ -290,7 +316,7 @@ function PagedTranscript({
               tooltip="Next page"
               disabled={index === latest}
               onClick={() => select(index + 1)}
-              className="size-9"
+              className="size-11"
             >
               <ArrowRightIcon />
             </TooltipIconButton>
@@ -350,7 +376,7 @@ function PagedTranscript({
                           {label} {value}
                         </div>
                       ))
-                    : answer.title.done}
+                    : answer.title.done.replace(/^.*?\?\s+(?=\S)/, "")}
                 </div>
               </div>
             )}
@@ -443,7 +469,9 @@ const ThreadWelcome: FC = () => {
         {onboarding.suggestions.length > 0 && (
           <p className="aui-ideas-kicker">Ideas from today’s markets</p>
         )}
-        <h1 id="aui-ideas-title">{onboarding.headline ?? welcomeTitle}</h1>
+        <h1 id="aui-ideas-title">
+          {onboarding.headline ?? "What do you want to do today?"}
+        </h1>
         <ThreadSuggestions />
       </section>
     );
@@ -1226,6 +1254,15 @@ const MessageTime: FC = () => {
 const UserMessage: FC = () => {
   const content = useRef<HTMLDivElement>(null);
   const scope = useAomiDisplayCache()?.scope;
+  const guided = useOnboarding();
+  const compact = useMessage(({ content }) =>
+    content.some(
+      (part) =>
+        part.type === "text" &&
+        (part.text.length > 90 ||
+          /^(hi|hello|hey)[.!? ]*$/i.test(part.text.trim())),
+    ),
+  );
   const isEmpty = useMessage((state) => state.content.length === 0);
   const sendFailure = useMessage((state) => {
     const custom = state.metadata?.custom as
@@ -1242,6 +1279,7 @@ const UserMessage: FC = () => {
         className="aui-user-message-root animate-in fade-in slide-in-from-bottom-1 duration-fast ease-aomi mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(28px,1fr)_minmax(0,auto)] gap-y-2 px-2 py-4 first:mt-3 last:mb-5 md:grid-cols-[minmax(72px,1fr)_minmax(0,auto)] [&:where(>*)]:col-start-2"
         data-role="user"
         data-testid={testIds.userMessage}
+        data-compact={guided && compact ? true : undefined}
       >
         <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0 max-w-[32rem] justify-self-end">
           <div

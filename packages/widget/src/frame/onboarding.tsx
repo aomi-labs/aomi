@@ -63,7 +63,7 @@ export function Invite({
           openPicker();
         }}
       >
-        Sign in
+        {onDismiss ? "Sign in to continue" : "Sign in"}
       </AomiButton>
       {onDismiss && (
         <button

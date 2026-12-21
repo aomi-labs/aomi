@@ -6,17 +6,18 @@ import { opening } from "./opening";
 function fixture() {
   const time = Date.parse("2026-12-18T13:32:00Z");
   const items = [
-    { symbol: "ETH", topic: "Markets", question: "What moved ETH?" },
-    { symbol: "BTC", topic: "Risk", question: "How volatile is BTC?" },
-    { symbol: "ETH", topic: "Fees", question: "How does ETH gas work?" },
-    { symbol: "BTC", topic: "Portfolio", question: "How much BTC do I hold?" },
+    { symbol: "ETH", topic: "Markets", question: "Preview buying $100 of ETH" },
+    { symbol: "BTC", topic: "Risk", question: "Compare ways to hedge my BTC" },
+    { symbol: "ETH", topic: "Fees", question: "Estimate ETH gas costs" },
+    { symbol: "BTC", topic: "Portfolio", question: "Check my BTC holdings" },
   ];
   const run = vi.fn(async () => ({
     response: JSON.stringify({
-      headline: "What are you curious about today?",
+      headline: "What do you want to do today?",
       suggestions: [
         { ...items[0], context: "unverified", source: "spoofed" },
         ...items,
+        { symbol: "ETH", topic: "Trivia", question: "What is ETH?" },
         { symbol: "ETH", topic: "Swap", question: "Send my ETH?" },
         { symbol: "ETH", topic: "Read", question: "https://example.com?" },
         { symbol: "ETH", topic: "Fees", question: "How does BTC work?" },
@@ -59,7 +60,7 @@ describe("public openings", () => {
     expect(fetchImpl.mock.calls[0]![0].headers.has("cookie")).toBe(false);
     expect(JSON.stringify(run.mock.calls)).not.toContain("wallet=private");
     const { headline, suggestions } = await res.json();
-    expect(headline).toBe("What are you curious about today?");
+    expect(headline).toBe("What do you want to do today?");
     expect(suggestions).toEqual(
       items.map(({ question, topic, symbol }) => ({
         label: question,

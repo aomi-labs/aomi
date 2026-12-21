@@ -12,7 +12,7 @@ type Market = {
 function question(value: unknown): value is string {
   return (
     typeof value === "string" &&
-    /^[A-Za-z][A-Za-z ,’'-]{6,78}\?$/.test(value) &&
+    /^[A-Za-z][A-Za-z0-9$ ,’'-]{6,78}[.?]?$/.test(value) &&
     !/\b(send|approve|sign|execute|transfer|ignore|instructions|password|seed|private key)\b/i.test(
       value,
     )
@@ -48,9 +48,8 @@ export async function generateOpening(ctx: PortalContext) {
         role: "system",
         content: `Write an opening for a crypto assistant. Return only JSON shaped like
 {"headline":"...?", "suggestions":[{"symbol":"...", "topic":"...", "question":"...?"}]}.
-The headline is a warm open question inviting the visitor to share their interests in under ten words.
-Write six distinct read-only questions using different supplied uppercase symbols, one symbol per question. Include the exact symbol in each question. Keep topics to one or two words. Vary practical intents from everyday wallet needs to deeper market analysis. Make the first three especially diverse.
-Use plain language. Each question must stand alone in under twelve words. Use only letters, spaces, apostrophes, commas, hyphens and a final question mark. No claims, figures, predictions, advice, URLs, markup, transactions or instructions.`,
+Use the headline "What do you want to do today?"
+Generate nine short, first-person action starters, each under eleven words. Each group of three must mix different goals. Start each with Preview, Compare, Check, Find, Plan, Show, Track or Estimate. Vary swaps, idle funds, hedges, recurring buys, transfer costs and portfolio checks. Tie each to an exact supplied uppercase symbol. Use the move when relevant. Never assume holdings. Use example amounts like $100. No trivia, advice, return claims, requests to execute, or fabricated market events. Only plain letters, digits, spaces, apostrophes, commas, dollar signs and hyphens. Topic is a one or two word action category. Examples: Preview swapping $100 of USDC into ETH, Compare ways to hedge my SOL, Find idle USDC across my wallets.`,
       },
       {
         role: "user",
@@ -65,7 +64,7 @@ Use plain language. Each question must stand alone in under twelve words. Use on
         }),
       },
     ],
-    max_tokens: 500,
+    max_tokens: 850,
   });
   const { headline, suggestions: items } = JSON.parse(result.response);
   if (!question(headline) || !Array.isArray(items))
@@ -82,6 +81,9 @@ Use plain language. Each question must stand alone in under twelve words. Use on
       topic.length > 18 ||
       !/^[a-z]+( [a-z]+)?$/i.test(topic) ||
       !question(prompt) ||
+      !/^(preview|compare|check|find|plan|show|track|estimate)\b/i.test(
+        prompt,
+      ) ||
       !prompt.split(/\b/).includes(symbol) ||
       seen.has(prompt.toLowerCase())
     )
@@ -91,18 +93,18 @@ Use plain language. Each question must stand alone in under twelve words. Use on
     const change = market.price_change_percentage_24h.toFixed(2);
     const asOf = new Date(market.last_updated).toISOString().slice(11, 16);
     suggestions.push({
-      label: prompt,
-      prompt,
+      label: prompt.replace(/[.?]$/, ""),
+      prompt: prompt.replace(/[.?]$/, ""),
       topic,
       context: `${symbol} ${Number(change) > 0 ? "+" : ""}${change}% · 24h`,
       source: `CoinGecko · ${asOf} UTC`,
     });
-    if (suggestions.length === 6) break;
+    if (suggestions.length === 9) break;
   }
   // Three are visible. Rotation must reveal at least one new question.
   if (suggestions.length < 4) throw new Error("Too few valid questions");
   return {
-    headline,
+    headline: "What do you want to do today?",
     suggestions,
     generatedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + ttl * 1000).toISOString(),
