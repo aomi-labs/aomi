@@ -50,7 +50,6 @@ import {
   type PositionRow,
   type TokenGroup,
 } from "./model";
-import { MAX_WALLETS } from "./source";
 import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 
 export type PortfolioContextValue = {
@@ -137,11 +136,13 @@ function accountGroups(wallets: readonly WalletRow[]): PortfolioWalletInfo[] {
 }
 
 const WATCH_KEY = "portfolio:watched";
+/** Watched addresses one account can save. */
+const MAX_WATCHED = 10;
 const isAddress = (address: unknown): address is string =>
   typeof address === "string" &&
   validIdentifier(address, "address", !address.startsWith("0x"));
 const isAddressList = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.length <= MAX_WALLETS && value.every(isAddress);
+  Array.isArray(value) && value.length <= MAX_WATCHED && value.every(isAddress);
 
 /**
  * The Portfolio page's state for one frame: which page shows, the last read
@@ -195,12 +196,11 @@ function WalletPortfolio({
     );
     const extras = watched
       .filter((address) => !linked.has(normalizeAddress(address)))
-      .slice(0, Math.max(0, MAX_WALLETS - linked.size))
       .map((address) => ({ id: `watch:${address}`, addresses: [address] }));
     return [...accountWallets, ...extras];
   }, [accountWallets, watched]);
   const addresses = useMemo(
-    () => wallets.flatMap((wallet) => wallet.addresses).slice(0, MAX_WALLETS),
+    () => wallets.flatMap((wallet) => wallet.addresses),
     [wallets],
   );
   const [open, setOpen] = useState(false);
@@ -362,8 +362,8 @@ function WalletPortfolio({
         )
       )
         return "This address is already here.";
-      if (addresses.length >= MAX_WALLETS)
-        return `Remove a watched address first. The limit is ${MAX_WALLETS}.`;
+      if (watched.length >= MAX_WATCHED)
+        return `Remove a watched address first. The limit is ${MAX_WATCHED}.`;
       saveWatches([...watched, address]);
       return null;
     },
