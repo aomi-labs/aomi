@@ -81,7 +81,7 @@ it("withholds stale or missing claims and honors throttling", async () => {
   expect(cards[2].context).toBe("ETH");
   ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
   expect((await opening(req, ctx)).status).toBe(503);
-  expect(fetchImpl).toHaveBeenCalledTimes(6);
+  expect(fetchImpl).toHaveBeenCalledTimes(8);
 });
 it("shares the cached batch across visitors without forwarding cookies or query parameters", async () => {
   const { ctx, req, fetchImpl } = fixture();
@@ -104,11 +104,43 @@ it("shares the cached batch across visitors without forwarding cookies or query 
     );
     expect(second.status).toBe(200);
     expect(await second.json()).toEqual(await first.json());
-    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
     expect([...stored.keys()]).toEqual([
       "https://portal.example/api/onboarding",
     ]);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("offers an active, priced Friday contract by ticker and drops a stale one", async () => {
+  const { ctx, req, fetchImpl } = fixture();
+  const contract = {
+    ticker: "KXSOLD-26DEC1817-T57.9999",
+    close_time: "2026-12-18T22:00:00Z",
+    status: "active",
+    strike_type: "greater",
+    yes_sub_title: "$58 or above",
+    yes_ask_size_fp: "50.00",
+    yes_ask_dollars: "0.4100",
+  };
+  fetchImpl.mockImplementation(async () =>
+    Response.json({
+      markets: [
+        { ...contract, ticker: "inject", yes_ask_dollars: "0.5" },
+        contract,
+      ],
+    }),
+  );
+  const prediction = async () =>
+    (await (await opening(req, ctx)).json()).suggestions[4];
+  expect(await prediction()).toMatchObject({
+    label: "SOL $58 or above this Friday?",
+    prompt: "Preview a YES bet on Kalshi KXSOLD-26DEC1817-T57.9999",
+    context: "SOL YES 41¢",
+  });
+  ctx.now = () => Date.parse("2026-12-18T21:59:00Z");
+  expect((await prediction()).prompt).toBe(
+    "Find a Friday SOL market I can bet on",
+  );
 });

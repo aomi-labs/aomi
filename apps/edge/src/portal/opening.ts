@@ -19,8 +19,50 @@ async function read(
   return res.json();
 }
 
+type Market = {
+  ticker?: unknown;
+  close_time?: unknown;
+  yes_sub_title?: unknown;
+  yes_ask_dollars?: unknown;
+  yes_ask_size_fp?: unknown;
+  status?: unknown;
+  strike_type?: unknown;
+};
+
+// Pick a quoted Friday contract, then re-read it by ticker in the chat.
+// A point-in-time settlement cannot substantiate a continuous price condition.
+function fridayMarket(feed: unknown, now: number) {
+  const markets = (feed as { markets?: unknown } | null)?.markets;
+  if (!Array.isArray(markets)) return;
+  const candidates = markets.flatMap((m: Market | null) => {
+    if (
+      m?.status !== "active" ||
+      m.strike_type !== "greater" ||
+      typeof m.ticker !== "string" ||
+      !/^KXSOLD-[A-Z0-9]+-T\d+(?:\.\d+)?$/.test(m.ticker) ||
+      typeof m.close_time !== "string" ||
+      typeof m.yes_sub_title !== "string" ||
+      !/^\$\d+(?:\.\d+)? or above$/.test(m.yes_sub_title)
+    )
+      return [];
+    const end = Date.parse(m.close_time);
+    const ask = Number(m.yes_ask_dollars);
+    const size = Number(m.yes_ask_size_fp);
+    if (
+      !(end > now + ttl * 1000 && end <= now + 7 * 86400000) ||
+      new Date(end).getUTCDay() !== 5 ||
+      !(ask > 0 && ask < 1 && Number.isFinite(size) && size >= 1)
+    )
+      return [];
+    return [{ end, ask, ticker: m.ticker, line: m.yes_sub_title }];
+  });
+  return candidates.sort(
+    (a, b) => Math.abs(a.ask - 0.5) - Math.abs(b.ask - 0.5),
+  )[0];
+}
+
 export async function generateOpening(ctx: PortalContext) {
-  const [prices, trends, perps] = await Promise.all([
+  const [prices, trends, perps, markets] = await Promise.all([
     read(
       ctx,
       gecko + "/coins/markets?vs_currency=usd&ids=ethereum,solana",
@@ -31,6 +73,10 @@ export async function generateOpening(ctx: PortalContext) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ type: "metaAndAssetCtxs" }),
     }).catch(() => null),
+    read(
+      ctx,
+      "https://api.elections.kalshi.com/trade-api/v2/markets?series_ticker=KXSOLD&status=open&limit=1000",
+    ).catch(() => null),
   ]);
   const now = ctx.now();
   function price(id: string, symbol: string): Quote | undefined {
@@ -139,6 +185,7 @@ export async function generateOpening(ctx: PortalContext) {
       sol,
     ),
   ];
+  const friday = fridayMarket(markets, now);
   const everyday = [
     card(
       "Earn",
@@ -148,10 +195,19 @@ export async function generateOpening(ctx: PortalContext) {
     ),
     card(
       "Prediction",
-      "Will SOL hold above $210?",
-      "Bet SOL holds above $210 by Friday",
+      friday
+        ? "SOL " + friday.line + " this Friday?"
+        : "A Friday forecast for SOL",
+      friday
+        ? "Preview a YES bet on Kalshi " + friday.ticker
+        : "Find a Friday SOL market I can bet on",
       "SOL",
-      sol,
+      friday
+        ? {
+            context: "SOL YES " + Number((friday.ask * 100).toFixed(2)) + "¢",
+            source: "Kalshi · " + stamp(now),
+          }
+        : sol,
     ),
     card(
       "Earnings",
@@ -184,7 +240,7 @@ export async function generateOpening(ctx: PortalContext) {
     card(
       "Perps",
       "A leveraged SOL trade",
-      "Long SOL 3x with a stop at $195",
+      "Long SOL 3x with a downside stop",
       "SOL",
       perp("SOL", "openInterest") ?? sol,
     ),
