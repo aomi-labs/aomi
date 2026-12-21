@@ -45,7 +45,7 @@ export function PerpOverview({
   quote: PortfolioPerp;
   market: NonNullable<ReturnType<typeof perpMarket>>;
 }) {
-  const { leg, symbol } = market;
+  const { amount, symbol } = market;
   const {
     mark_usd: mark,
     entry_usd: entry,
@@ -61,14 +61,16 @@ export function PerpOverview({
           <div className="type-section-page mt-1">
             {formatUsd(quote.size_usd)}
           </div>
-          {leg.amount != null && (
+          {amount != null && (
             <div className="text-aomi-muted mt-0.5">
-              {detailAmount(leg.amount)} {symbol}
+              {detailAmount(amount)} {symbol}
             </div>
           )}
         </div>
         <div className="text-right">
-          <div className="text-aomi-muted">Collateral</div>
+          <div className="text-aomi-muted">
+            {market.venue ? "Margin used" : "Collateral"}
+          </div>
           <div className="type-section-page mt-1">
             {formatUsd(quote.collateral_usd)}
           </div>

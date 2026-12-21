@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import type {
+  Event,
   PortfolioResponse,
   ScopedStorage,
   PortfolioInventoryQuery,
@@ -168,6 +169,35 @@ export function PortfolioProvider(props: PortfolioProps) {
   );
 }
 
+// Both live events and replayed messages can carry the same receipt.
+// A status transition matters. Re-reading that status does not.
+function receiptKey(event?: Event) {
+  if (!event) return;
+  let result: unknown;
+  if (event.type === "tool_complete") result = event.result;
+  else if (event.type === "message" && event.tool_result) {
+    try {
+      result = JSON.parse(event.tool_result[1]);
+    } catch {
+      return;
+    }
+  }
+  if (
+    !result ||
+    typeof result !== "object" ||
+    !("request_id" in result) ||
+    !("status" in result)
+  )
+    return;
+  if (
+    typeof result.request_id !== "string" ||
+    typeof result.status !== "string" ||
+    ["rejected", "not_dispatched"].includes(result.status)
+  )
+    return;
+  return result.request_id + ":" + result.status;
+}
+
 function WalletPortfolio({
   children,
   storage,
@@ -204,6 +234,21 @@ function WalletPortfolio({
     [wallets],
   );
   const [open, setOpen] = useState(false);
+  // A hosted signature can be confirmed before its order reaches the venue.
+  // Instant signatures can also arrive in their terminal state.
+  const [openedAt] = useState(() => Math.floor(Date.now() / 1000));
+  const venueEvent = runtime?.events?.findLast(
+    (event) =>
+      (event.type === "tool_complete" ||
+        (event.type === "message" && event.tool_result)) &&
+      /^(hyperliquid|lighter)_submit$/.test(
+        event.tool_name?.split("::").at(-1) ?? "",
+      ),
+  );
+  const venueReceipt =
+    venueEvent && venueEvent.occurred_at >= openedAt
+      ? receiptKey(venueEvent)
+      : undefined;
   const {
     data,
     status,
@@ -221,6 +266,7 @@ function WalletPortfolio({
     addresses,
     open,
     commits: runtime?.commits,
+    venueReceipt,
   });
   const openPage = useCallback(() => {
     setOpen(true);

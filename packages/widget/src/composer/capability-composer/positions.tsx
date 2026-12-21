@@ -19,6 +19,8 @@ import {
   pickerPositions,
   pickerTokens,
   positionTitle,
+  positionAmount,
+  venueAccount,
   type PositionGroup,
   type PositionRow,
   type TokenGroup,
@@ -48,7 +50,9 @@ export function positionPickerItem(
   const { wallets, usd } = market;
   const { position } = wallets[0];
   const label = positionTitle(position, names);
+  const venue = venueAccount(position);
   const pkg = packageName(position.package, names);
+  const network = venue?.label ?? tokenChainLabel(position.chain);
   return {
     key: "position:" + market.group,
     kind: "position",
@@ -59,11 +63,11 @@ export function positionPickerItem(
     description: [
       kindLabel(position.kind),
       ...(position.kind === "lending" ? [] : [pkg]),
-      tokenChainLabel(position.chain),
-      usd === null ? "–" : formatUsd(usd),
+      network,
+      venue ? positionAmount(position) : usd === null ? "–" : formatUsd(usd),
       ...(wallets.length > 1 ? [plural(wallets.length, "wallet")] : []),
     ].join(" · "),
-    searchText: `${label} ${pkg} ${tokenChainLabel(position.chain)}`,
+    searchText: `${label} ${pkg} ${network}`,
     Icon: positionMark(position),
     position,
   };

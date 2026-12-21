@@ -23,7 +23,16 @@ type Call = PortfolioRead & {
 
 let calls: Call[] = [];
 let owner: string | null = null;
-let runtime: { commits: { commit_id: string; state: string }[] } = {
+let runtime: {
+  commits: { commit_id: string; state: string }[];
+  events?: {
+    event_id: string;
+    type: string;
+    tool_name: string;
+    result: unknown;
+    occurred_at: number;
+  }[];
+} = {
   commits: [],
 };
 
@@ -404,6 +413,57 @@ describe("when the stored answer is enough", () => {
       expect(confirmed.signal?.aborted).toBe(false);
       await settle(confirmed, at([A], "done", "new"));
       expect(ctx.data?.wallets[0]?.tokens.valued[0]?.symbol).toBe("new");
+    },
+  );
+
+  it.each(["hyperliquid", "lighter"])(
+    "refreshes after %s settlement even with no signing transition",
+    async (venue) => {
+      const view = mount();
+      act(() => ctx.watch(A));
+      act(() => ctx.openPage());
+      await settle(calls[0], answer([A], "full"));
+      let seq = 0;
+      const rerender = (
+        tool_name: string,
+        request_id = "one",
+        status = "filled",
+        age = 0,
+      ) => {
+        runtime = {
+          commits: [],
+          events: [
+            {
+              type: "tool_complete",
+              event_id: String(++seq),
+              tool_name,
+              result: { request_id, status },
+              occurred_at: Date.now() / 1000 - age,
+            },
+          ],
+        };
+        view.rerender(
+          <PortfolioProvider>
+            <Probe />
+          </PortfolioProvider>,
+        );
+      };
+      rerender(venue + "_market_data");
+      expect(calls).toHaveLength(1);
+      rerender("aomi::" + venue + "_submit");
+      expect(calls[1]).toMatchObject({
+        stored: false,
+        confirmed: true,
+        addresses: [A],
+      });
+      // Another thread, then a receipt-only poll of the first trade.
+      rerender("aomi::" + venue + "_submit", "old", "filled", 120);
+      rerender("aomi::" + venue + "_submit", "absent", "not_dispatched");
+      rerender("aomi::" + venue + "_submit");
+      expect(calls).toHaveLength(2);
+      rerender("aomi::" + venue + "_submit", "two", "pending");
+      rerender("aomi::" + venue + "_submit", "two", "filled");
+      expect(calls).toHaveLength(4);
     },
   );
 

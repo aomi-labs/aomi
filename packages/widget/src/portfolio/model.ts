@@ -154,12 +154,60 @@ const perpMarkets = new Map([
   ["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "BTC"],
 ]);
 
+/** Venue equity already includes all open positions and uncommitted margin. */
+export function venueAccount(
+  position: Pick<PortfolioPosition, "kind" | "contract" | "id">,
+) {
+  if (position.kind !== "perp") return null;
+  const match = /^venue:(hyperliquid|lighter):(mainnet|testnet):(\d+)$/.exec(
+    position.contract,
+  );
+  if (!match) return null;
+  return {
+    venue: match[1],
+    network: match[2],
+    label: match[2] === "testnet" ? "Testnet" : "Mainnet",
+    account: match[3],
+    balance: position.id === "equity",
+  };
+}
+
+/** The reader chain is only a discovery anchor for a venue account.
+ * Use its trading network in the local filter and leave the position key intact. */
+export function positionNetwork(position: PortfolioPosition) {
+  const account = venueAccount(position);
+  if (!account) return position.chain;
+  const name = account.venue === "hyperliquid" ? "Hyperliquid" : "Lighter";
+  return name + " " + account.label;
+}
+
+const venueMarketId = (id?: string | null) =>
+  /^(\d+):(long|short):([^/]+)$/.exec(id ?? "");
+
+/** A closed position can outlive its Portfolio row in chat. Display only
+ * its market, never a live valuation, owner badge or action. */
+export function venueReferenceTitle(key: string) {
+  const parts = key.split("/");
+  if (parts.length !== 4) return;
+  const [chain, contract, id, owner] = parts;
+  const venue = venueAccount({ kind: "perp", contract, id });
+  if (!venue || !/^0x[0-9a-f]{40}$/i.test(owner)) return;
+  if (chain !== (venue.venue === "hyperliquid" ? "eip155:42161" : "eip155:1"))
+    return;
+  if (venue.balance) return "Account equity";
+  const market = venueMarketId(id);
+  if (market && /^[A-Za-z0-9_.@#:-]{1,48}$/.test(market[3]))
+    return market[3] + " " + market[2];
+}
+
 export function perpMarket(position: PortfolioPosition) {
   if (position.kind !== "perp") return null;
   const leg = position.legs.find(
     (l) => l.role === "long" || l.role === "short",
   );
-  if (!leg) return null;
+  const venue = venueAccount(position);
+  const fields = venue && venueMarketId(position.id);
+  if (!leg && !fields) return null;
   const quote = position.perp;
   const leverage =
     quote && quote.collateral_usd > 0
@@ -167,7 +215,14 @@ export function perpMarket(position: PortfolioPosition) {
       : null;
   return {
     leg,
-    symbol: perpMarkets.get(leg.asset) ?? legSymbol(leg),
+    symbol: leg ? (perpMarkets.get(leg.asset) ?? legSymbol(leg)) : fields![3],
+    side: leg?.role ?? fields![2],
+    amount: leg
+      ? leg.amount
+      : quote && quote.mark_usd > 0
+        ? quote.size_usd / quote.mark_usd
+        : null,
+    venue,
     leverage,
   };
 }
@@ -202,9 +257,10 @@ export function positionTitle(
   position: PortfolioPosition,
   names?: ReadonlyMap<string, string>,
 ): string {
+  if (venueAccount(position)?.balance) return "Account equity";
   const market = perpMarket(position);
   if (market && (position.perp || !position.name))
-    return `${market.symbol} ${market.leg.role}`;
+    return `${market.symbol} ${market.side}`;
   if (position.name) return position.name;
   const assets = distinctSymbols(
     position.legs.filter((leg) =>
@@ -357,7 +413,13 @@ const missingDebtPrice = (position: PortfolioPosition) =>
   );
 
 export const positionAmount = (position: PortfolioPosition) =>
-  position.usd === null ? "–" : formatUsd(position.usd);
+  venueAccount(position) && position.perp
+    ? position.id === "equity"
+      ? formatUsd(position.perp.equity_usd)
+      : formatUsd(position.perp.collateral_usd) + " margin"
+    : position.usd === null
+      ? "–"
+      : formatUsd(position.usd);
 
 /** A leg that can be claimed now: a reward, fees, or a claim marked ready
  * (a claimable leg without a state is ready, as `positionState` reads it). */
@@ -441,6 +503,7 @@ export const positionValue = (position: PortfolioPosition) =>
 /** The kind's buttons for this position: Repay only with debt, Claim fees
  * only with fees, Claim only when something is ready. */
 export function positionVerbs(position: PortfolioPosition): Verb[] {
+  if (venueAccount(position)?.balance) return [];
   const verbs = knownKind(position.kind) ? KINDS[position.kind].verbs : [];
   return verbs.filter((verb) => {
     if (verb === "Repay")
@@ -802,7 +865,7 @@ export function portfolioView(
     }
     for (const group of read.packages)
       for (const position of group.positions) {
-        if (!inChain(position.chain)) continue;
+        if (!inChain(positionNetwork(position))) continue;
         view.updatedAt = oldest([view.updatedAt, position.updated_at]);
         const summary = addPosition(view.breakdown, position);
         view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
@@ -906,7 +969,11 @@ export function chainValues(
     }
     for (const token of read.tokens.valued) add(token.chain, token.usd);
     for (const group of read.packages)
-      for (const position of group.positions) add(position.chain, position.usd);
+      for (const position of group.positions) {
+        const network = positionNetwork(position);
+        if (network !== position.chain) inventory.add(network);
+        add(network, position.usd);
+      }
   }
   return [...values]
     .filter(([chain, usd]) => Math.abs(usd) >= DUST_USD || inventory.has(chain))
@@ -1270,7 +1337,7 @@ export function pickerPositions(
       position.id,
       packageName(position.package, names),
       kindLabel(position.kind),
-      tokenChainLabel(position.chain),
+      tokenChainLabel(positionNetwork(position)),
       ...legs.map((leg) => leg.symbol ?? ""),
     ]
       .join(" ")

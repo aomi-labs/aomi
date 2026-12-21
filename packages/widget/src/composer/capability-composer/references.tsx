@@ -13,7 +13,12 @@ import {
   walletTitle,
   packageName,
 } from "@aomi-labs/client/trace";
-import { formatAmount, positionTitle } from "@/portfolio/model";
+import {
+  formatAmount,
+  positionTitle,
+  positionAmount,
+  venueAccount,
+} from "@/portfolio/model";
 import { LegMark } from "@/portfolio/parts";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";
@@ -53,6 +58,7 @@ export function resolveReference(
     );
     if (!row) return {};
     const { position, wallet } = row;
+    const venue = venueAccount(position);
     const assets = position.legs.filter((leg) => leg.role === "underlying");
     return {
       Icon:
@@ -69,11 +75,14 @@ export function resolveReference(
               catalog.filter((item) => item.kind === "package"),
             ),
       label: positionTitle(position),
-      chain: position.chain,
+      chain: venue ? undefined : position.chain,
       owner: row.address,
       wallet: walletTitle(wallet),
-      description: packageName(position.package),
-      holding: position.usd == null ? undefined : formatUsd(position.usd),
+      description: [packageName(position.package), venue?.label]
+        .filter(Boolean)
+        .join(" · "),
+      holding:
+        position.usd == null && !venue ? undefined : positionAmount(position),
     };
   }
   const match = unique(

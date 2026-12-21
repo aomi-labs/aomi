@@ -9,6 +9,8 @@ sources_of_truth:
   - packages/widget/src/wallet/composer/wallet-state.ts
   - packages/widget/src/account/use-account-acl.ts
   - packages/client/src/account/agent-wallets.ts
+  - packages/widget/src/account/agent-wallets/trading-wallet.tsx
+  - packages/widget/src/sidebar/activity/wallet-impact.tsx
   - packages/client/src/user-state/index.ts
   - packages/client/src/session/index.ts
 ---
@@ -57,6 +59,33 @@ or signs Solana message bytes unchanged. Its Web SDK returns Ed25519 signatures
 in base64. A mode stays pending until the existing backend permit commit
 succeeds; no UI availability check replaces backend linked-owner, exact-wallet,
 expiry, or version checks.
+
+## Trading connections
+
+The Portal Manage sheet opts in with `agentWallets({includeTrading: true})`.
+Its display cache is separate from the default list used for consent and
+policies. The public key identifier is `trading.key_address`. The wallet’s
+receive address list stays empty.
+
+Agent wallet rows with `trading` metadata show the venue, selected owner,
+expiry and connection status. They use a separate Manage sheet. They cannot
+be selected as funding accounts, receive addresses or ordinary app wallets.
+The Portal connection starts in Ask. Instant requires a confirmation and
+applies only to that trading wallet. Disconnect disables local signing.
+Until the venue confirms revocation the row links to the venue for recovery.
+Open orders and positions remain live. Manage reads them from the owner's
+venue account when the sheet opens. It shows an unavailable state if the
+venue cannot answer, and disconnect remains available.
+
+Portfolio filters venue positions by venue and network. The chain in the
+opaque key is used for discovery. A new receipt or a status change refreshes
+Portfolio, even when an Instant trade arrives already signed. Reading the
+same receipt again leaves the current scan in place.
+
+A completed `perpetuals` check marks the signature as a venue action. The
+review shows the full host-derived action and keeps the original signable
+data available. The card omits the signing domain's chain label because it
+can differ from the venue network.
 
 ## Widget library 3.0
 

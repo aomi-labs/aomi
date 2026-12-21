@@ -1,4 +1,5 @@
 import type {
+  ActionRequest,
   SessionAction as Action,
   CommitController,
   CommitView,
@@ -134,6 +135,20 @@ function unwrapResult(value: unknown): RecordValue | undefined {
  * (`<publisher>/<package>/<skill>`) names its package, any other id is one. */
 const packageOf = (id: string): string =>
   id.split("/").length === 3 ? id.slice(0, id.lastIndexOf("/")) : id;
+
+/** Only the host's completed check identifies a reconstructed venue action.
+ * A venue's EIP-712 domain can name a different chain than the account. */
+export function isTradingMessage(request: ActionRequest): boolean {
+  return (
+    request.type === "sign" &&
+    request.executionKind === "evm_message" &&
+    Boolean(
+      request.transactionSafety?.assessment.checks?.some(
+        (check) => check.guardId === "perpetuals" && check.state === "complete",
+      ),
+    )
+  );
+}
 
 /**
  * The network a message signature is for, only when the message itself names
@@ -665,7 +680,11 @@ export function selectActivity(
         // Only a chain the message names; the commit's own is the wallet's.
         ...(commit.chain_family === "svm"
           ? { cluster: commit.chain_ref }
-          : { chainId: messageChainId(commit) }),
+          : {
+              chainId: isTradingMessage(review)
+                ? undefined
+                : messageChainId(commit),
+            }),
         raw: {},
       });
       continue;
