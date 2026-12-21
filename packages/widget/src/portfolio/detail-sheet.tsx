@@ -1,18 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import {
-  AnimatePresence,
-  LazyMotion,
-  domAnimation,
-  m,
-  useIsPresent,
-  useReducedMotion,
-} from "motion/react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
+import { SheetPage, SheetStack } from "@/ui/aomi/sheet-stack";
 import { SheetHeader } from "@/wallet/picker/sheet-parts";
 
 export function BackToHoldings({
@@ -25,7 +17,7 @@ export function BackToHoldings({
   return (
     <button
       type="button"
-      data-wallet-focus
+      data-page-focus
       onClick={onBack}
       title="Back to holdings"
       aria-label="Back to holdings"
@@ -37,64 +29,6 @@ export function BackToHoldings({
       />
       {children}
     </button>
-  );
-}
-
-export function Fact({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="type-meta flex min-h-8 items-center justify-between gap-3 py-1">
-      <span className="text-aomi-muted shrink-0">{label}</span>
-      <div className="flex min-w-0 items-center justify-end gap-1.5 text-right [overflow-wrap:anywhere]">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// Keep the dialog, header and actions still while the two pages trade places.
-function SheetPage({
-  wallet,
-  kind,
-  children,
-}: {
-  wallet: boolean;
-  kind: "token" | "position";
-  children: ReactNode;
-}) {
-  const present = useIsPresent();
-  const reduceMotion = useReducedMotion();
-  const offset = wallet ? 24 : -24;
-  const page = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (present)
-      page.current
-        ?.querySelector<HTMLButtonElement>("[data-wallet-focus]")
-        ?.focus();
-  }, [present]);
-  return (
-    <m.div
-      ref={page}
-      inert={!present}
-      aria-hidden={!present}
-      data-testid={present ? `portfolio-${kind}-sheet` : undefined}
-      className="col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto px-5 pt-2.5 pb-5 max-sm:px-4"
-      initial={reduceMotion ? false : { x: offset, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={
-        reduceMotion
-          ? undefined
-          : { x: offset, opacity: 0, transition: { duration: 0.12 } }
-      }
-      transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
-    >
-      {children}
-    </m.div>
   );
 }
 
@@ -156,13 +90,8 @@ export function DetailSheet({
   onAsk?: () => void;
   onClose: () => void;
 }) {
-  const page = (
-    <SheetPage key={wallet ? "wallet" : "holdings"} kind={kind} wallet={wallet}>
-      {children}
-    </SheetPage>
-  );
   return (
-    <AomiSheet
+    <SheetStack
       fullMobile
       onClose={onClose}
       className={cn("max-w-[422px] sm:h-[560px]", className)}
@@ -177,15 +106,21 @@ export function DetailSheet({
         }
         description={description}
       />
-      <div className="grid min-h-0 flex-1 overflow-clip">
-        <LazyMotion features={domAnimation}>
-          <AnimatePresence initial={false}>{page}</AnimatePresence>
-        </LazyMotion>
+      <div className="flex min-h-0 flex-1 flex-col overflow-clip">
+        <SheetPage depth={wallet ? 1 : 0}>
+          <div
+            key={String(wallet)}
+            data-testid={`portfolio-${kind}-sheet`}
+            className="min-h-0 overflow-y-auto px-5 pt-2.5 pb-5 max-sm:px-4"
+          >
+            {children}
+          </div>
+        </SheetPage>
       </div>
       {onAsk && (
         <div
           data-testid="portfolio-sheet-actions"
-          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-sm:px-4 max-[350px]:gap-1 max-[350px]:px-3 [&>button]:h-[35px] max-sm:[&>button]:px-2.5 max-[350px]:[&>button]:px-2"
+          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-[350px]:gap-1 max-[350px]:px-3 max-sm:px-4 [&>button]:h-[35px] max-[350px]:[&>button]:px-2 max-sm:[&>button]:px-2.5"
         >
           <AomiButton
             variant="primary"
@@ -197,6 +132,6 @@ export function DetailSheet({
           {actions}
         </div>
       )}
-    </AomiSheet>
+    </SheetStack>
   );
 }

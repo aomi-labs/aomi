@@ -11,7 +11,8 @@ import {
 import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
-import { BackToHoldings, DetailSheet, DetailBody, Fact } from "./detail-sheet";
+import { Fact } from "@/ui/aomi/fact";
+import { BackToHoldings, DetailSheet, DetailBody } from "./detail-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
 import { CopyButton } from "@/account/account-management/controls";

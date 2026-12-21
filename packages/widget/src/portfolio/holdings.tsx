@@ -5,7 +5,8 @@ import { tokenChainLabel } from "@aomi-labs/client";
 import type { ReactNode } from "react";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { traceIcon } from "@/thread/trace-icons";
-import { BackToHoldings, Fact } from "./detail-sheet";
+import { Fact } from "@/ui/aomi/fact";
+import { BackToHoldings } from "./detail-sheet";
 import {
   formatAmount,
   positionState,
@@ -113,7 +114,7 @@ export function Distribution({
             <Row
               key={key}
               type={select ? "button" : undefined}
-              data-wallet-focus={key === returnKey || undefined}
+              data-page-focus={key === returnKey || undefined}
               onClick={select}
               className="type-row group flex w-full items-center gap-2.5 py-3 text-left"
             >

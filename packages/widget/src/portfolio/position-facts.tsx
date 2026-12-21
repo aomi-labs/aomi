@@ -9,7 +9,7 @@ import { ArrowRightIcon } from "@/icons/ui-icons";
 import { formatChange } from "@/lib/format-change";
 import { LegMark } from "./parts";
 import { Distribution } from "./holdings";
-import { Fact } from "./detail-sheet";
+import { Fact } from "@/ui/aomi/fact";
 import {
   detailAmount,
   formatPrice,

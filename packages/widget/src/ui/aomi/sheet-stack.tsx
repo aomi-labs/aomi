@@ -34,7 +34,8 @@ export function SheetStack({
   );
 }
 
-/** Only animate a change of page. Input edits and live updates stay in place. */
+/** Only animate a change of page. Input edits and live updates stay in place.
+ * `data-page-focus` marks the control that takes focus on the new page. */
 export function SheetPage({
   depth,
   children,
@@ -59,7 +60,9 @@ export function SheetPage({
     observer?.observe(page);
     const animations: Animation[] = [];
     if (before && before.depth !== depth) {
-      page.focus({ preventScroll: true });
+      (page.querySelector<HTMLElement>("[data-page-focus]") ?? page).focus({
+        preventScroll: true,
+      });
       if (
         page.animate &&
         !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches

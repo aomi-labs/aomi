@@ -19,7 +19,8 @@ import {
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/account/account-management/controls";
-import { DetailSheet, DetailBody, Fact } from "./detail-sheet";
+import { Fact } from "@/ui/aomi/fact";
+import { DetailSheet, DetailBody } from "./detail-sheet";
 import { PerpOverview, PoolRange, Shares } from "./position-facts";
 import {
   ago,
