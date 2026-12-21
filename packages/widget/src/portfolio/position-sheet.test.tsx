@@ -268,7 +268,7 @@ describe("position sheet", () => {
           asset: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
           symbol: "ETH.portal",
           sign: 0,
-          amount: 0.1,
+          amount: 0.12345,
         },
       ],
     };
@@ -284,7 +284,7 @@ describe("position sheet", () => {
     expect(screen.getByRole("button", { name: "Open ETH long" })).toBeVisible();
     expect(screen.getByText("Long")).toBeVisible();
     expect(screen.getByText("5×")).toBeVisible();
-    expect(screen.getByText("0.1 ETH")).toBeVisible();
+    expect(screen.getByText("0.12345 ETH")).toBeVisible();
     expect(screen.getByText("+$5.00")).toBeVisible();
     expect(screen.queryByText(/portal/)).toBeNull();
     tile.unmount();

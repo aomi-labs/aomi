@@ -59,7 +59,7 @@ import {
   hasHoldings,
   kindLabel,
   inventoryCounts,
-  formatAmount,
+  detailAmount,
   perpMarket,
   serviceKey,
   positionAmount,
@@ -1461,7 +1461,7 @@ function Ledger({
                       <span className="flex flex-wrap gap-x-1 tabular-nums">
                         {market.amount != null && (
                           <span>
-                            {formatAmount(market.amount)} {market.symbol} ·
+                            {detailAmount(market.amount)} {market.symbol} ·
                           </span>
                         )}
                         <span>{formatUsd(position.perp.size_usd)} size</span>

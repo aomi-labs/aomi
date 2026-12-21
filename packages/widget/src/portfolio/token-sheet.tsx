@@ -33,6 +33,7 @@ import {
   GroupMark,
   GroupChains,
   groupAmount,
+  tokenTitle,
   toneText,
 } from "./parts";
 
@@ -445,7 +446,7 @@ export function TokenSheet({
     <DetailSheet
       kind="token"
       mark={<GroupMark group={group} className="size-7 shrink-0 self-center" />}
-      title={all.symbol}
+      title={tokenTitle(all)}
       description={all.name && all.name !== all.symbol ? all.name : "Token"}
       wallet={!!holder || !!picked}
       onClose={onClose}

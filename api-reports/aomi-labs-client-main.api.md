@@ -4103,6 +4103,7 @@ export type PortfolioServiceAccount = {
 export type PortfolioServiceHolding = {
     id: string;
     asset: string | null;
+    icon?: string | null;
     symbol: string;
     amount: string;
     available: string | null;

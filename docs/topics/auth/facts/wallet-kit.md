@@ -75,6 +75,8 @@ and managing funds. The server lists each key's authorized connections. The
 Portal connection starts in Ask. Turning on Instant requires confirmation
 for this wallet. Ask-only keys stay locked.
 
+![A Lighter testnet wallet with its owner and Ask approval mode](./delegated-wallet.png)
+
 Disconnect stops local signing. Existing actions remain in effect. While
 revocation is unconfirmed, the owner can still inspect the grant and follow
 the package's access link to revoke it. An unfinished authorization that

@@ -240,16 +240,12 @@ export function TransactionReview({
   const signs =
     request.type === "sign" && request.executionKind !== "transaction";
   const count = request.type === "sign" ? 1 : request.transactions.length;
+  const noun = serviceAction && actionNoun(serviceAction.action);
   // [full, short]: the short form is for a narrow card.
   const action: [string, string] = approveLabel
     ? [approveLabel, approveLabel]
     : signs
-      ? [
-          serviceAction
-            ? `Sign ${actionNoun(serviceAction.action)}`
-            : "Sign message",
-          "Sign",
-        ]
+      ? [noun ? `Sign ${noun}` : "Sign message", "Sign"]
       : count > 1
         ? [`Send ${count} transactions`, `Send ${count}`]
         : ["Send transaction", "Send"];
@@ -356,7 +352,11 @@ export function TransactionReview({
           <summary
             className={cn(focusRing, "rounded-control w-fit cursor-pointer")}
           >
-            {message ? "Full message" : "Signing request"}
+            {noun
+              ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} details`
+              : message
+                ? "Full message"
+                : "Signing request"}
           </summary>
           {serviceAction && (
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">

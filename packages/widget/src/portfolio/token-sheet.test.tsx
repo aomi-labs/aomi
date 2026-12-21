@@ -124,6 +124,55 @@ describe("service holdings", () => {
     fireEvent.click(screen.getByRole("button", { name: /^ETH 1$/ }));
     expect(await screen.findByText("Held on")).toBeVisible();
   });
+  it("links a historical position to its account without substituting a spot balance", () => {
+    const inspectService = vi.fn();
+    render(
+      <ServiceDetail
+        target={{
+          ...accountReference(held),
+          kind: "asset",
+          usage: "position",
+          asset: "eth",
+          symbol: "ETH",
+          icon: "token:eth",
+          position: "old-position",
+        }}
+        accounts={[{ ...held, coverage: "full" }]}
+        portfolio={{
+          ask: vi.fn(),
+          history: vi.fn(),
+          inspectService,
+          packageNames: names,
+          positions: [],
+          tokens: tokenGroups([], [held]),
+          status: "ready",
+          updating: false,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("ETH")).toBeVisible();
+    expect(screen.getByText(/This position isn’t/)).toBeVisible();
+    expect(screen.queryByText("Held on")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View account" }));
+    expect(inspectService).toHaveBeenCalledWith(accountReference(held));
+  });
+
+  it("keeps testnet balances identifiable across services and preserves the quantity", () => {
+    const group = tokenGroups(
+      [],
+      ["first", "second"].map((name) => ({
+        ...held,
+        location: { package: "example/" + name, name, network: "testnet" },
+        token: { ...held.token, group: "testnet:eth", amount: 1.6619 },
+      })),
+    )[0]!;
+    render(<TokenTile group={group} manyWallets={false} onOpen={vi.fn()} />);
+    const tile = screen.getByRole("button", { name: "Open ETH · Testnet" });
+    expect(tile).toHaveTextContent("2 places · Testnet");
+    expect(tile).toHaveTextContent("3.3238 ETH");
+  });
+
   it("service funds have no chain, contract, transfer actions or price history", () => {
     const onAccount = vi.fn();
     const group = tokenGroups([], [held])[0]!;

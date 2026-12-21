@@ -399,7 +399,7 @@ describe("message commit card", () => {
     expect(panel.getByText(/Up to \$1,504.28 per ETH/)).toBeVisible();
     expect(screen.queryByText(/transaction fee|gas|network fee/i)).toBeNull();
     expect(screen.getByText("Agent key")).not.toBeVisible();
-    fireEvent.click(screen.getByText("Full message", { selector: "summary" }));
+    fireEvent.click(screen.getByText("Order details", { selector: "summary" }));
     expect(screen.getByText("Agent key")).toBeVisible();
     expect(screen.getByText(SIGNER)).toBeVisible();
     expect(screen.getByText("007")).toBeVisible();

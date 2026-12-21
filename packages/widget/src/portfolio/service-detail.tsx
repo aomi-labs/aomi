@@ -7,6 +7,7 @@ import {
   type ServiceReference,
 } from "./service-reference";
 import { addressKey, formatUsd, packageName } from "@aomi-labs/client/trace";
+import { AomiButton } from "@/ui/aomi/button";
 import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { DetailSheet, DetailBody, Fact } from "./detail-sheet";
 import { MarketSheet } from "./position-sheet";
@@ -14,7 +15,7 @@ import { TokenSheet } from "./token-sheet";
 import { WalletLabel } from "./parts";
 import type { PortfolioContextValue } from "./portfolio-context";
 import {
-  formatAmount,
+  detailAmount,
   positionGroups,
   type ServiceAccountRow,
   type PositionRow,
@@ -61,6 +62,10 @@ export default function ServiceDetail({
     onClose();
     void portfolio.ask(selection, text, walletId);
   };
+  const openAccount = (row: Parameters<typeof accountReference>[0]) => {
+    setSelected(undefined);
+    portfolio.inspectService?.(accountReference(row));
+  };
   if (position)
     return (
       <MarketSheet
@@ -76,10 +81,7 @@ export default function ServiceDetail({
         group={token}
         history={portfolio.history}
         balancesAt={token.serviceRows[0]?.token.updated_at ?? null}
-        onAccount={(row) => {
-          setSelected(undefined);
-          portfolio.inspectService?.(accountReference(row));
-        }}
+        onAccount={openAccount}
         onClose={onClose}
         onAsk={ask}
       />
@@ -99,29 +101,43 @@ export default function ServiceDetail({
     (target.kind === "asset" &&
       !match.positions.length &&
       !match.tokens.length);
-  const description =
-    target.kind === "account"
-      ? "Account"
-      : target.usage === "position"
-        ? "Position"
-        : "Asset";
+  const asset = target.kind === "asset" ? target : undefined;
+  const place =
+    target.owner && match.places.length === 1 ? match.places[0] : undefined;
   return (
     <DetailSheet
       kind="account"
       wallet={false}
-      mark={<ServiceMark location={location} className="size-7" />}
-      title={serviceName(location)}
-      description={description}
+      mark={
+        <ServiceMark
+          location={location}
+          icon={asset?.icon}
+          symbol={asset?.symbol}
+          className="size-7"
+        />
+      }
+      title={asset?.symbol ?? serviceName(location)}
+      description={asset ? serviceName(location) : "Account"}
       onClose={onClose}
     >
       {unavailable ? (
-        <p className="type-meta text-aomi-muted py-4">
+        <div className="type-meta text-aomi-muted flex flex-col items-start gap-3 py-4">
           {loading
             ? "Reading portfolio…"
             : portfolio.status === "failed"
               ? "Portfolio unavailable"
-              : "This holding isn’t in your current portfolio."}
-        </p>
+              : asset?.usage === "position" || asset?.position
+                ? "This position isn’t in your current portfolio."
+                : "This holding isn’t in your current portfolio."}
+          {place &&
+            portfolio.inspectService &&
+            !loading &&
+            portfolio.status !== "failed" && (
+              <AomiButton size="sm" onClick={() => openAccount(place)}>
+                View account
+              </AomiButton>
+            )}
+        </div>
       ) : (
         match.places.map(({ account, wallet, address, coverage }) => (
           <DetailBody
@@ -171,7 +187,7 @@ export default function ServiceDetail({
                       />
                       {row.token.amount == null
                         ? "—"
-                        : formatAmount(row.token.amount)}
+                        : detailAmount(row.token.amount)}
                     </Fact>
                   </button>
                 )
@@ -199,7 +215,7 @@ export default function ServiceDetail({
                     />
                     <span>
                       {p.legs[0]?.amount != null &&
-                        formatAmount(p.legs[0].amount)}{" "}
+                        detailAmount(p.legs[0].amount)}{" "}
                       {p.legs[0]?.symbol}
                       {p.perp && (
                         <span className="text-aomi-muted block">

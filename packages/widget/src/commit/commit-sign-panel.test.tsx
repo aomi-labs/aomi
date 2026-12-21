@@ -643,6 +643,54 @@ describe("CommitSignPanel · sequential batch", () => {
     expect(signTransaction).toHaveBeenCalledTimes(2);
   });
 
+  it("reviews a single verified delegated action and refuses unrelated messages", async () => {
+    const initial = parked({ chain_ref: "offchain" });
+    initial.review!.request = actionReview();
+    const row = {
+      ...receipt.transactions![0]!,
+      chain: "offchain",
+      batch: ref,
+      state: initial.state,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(initial)),
+    );
+    render(
+      <RunReview run={{ ...receipt, transactions: [row] }} close={vi.fn()} />,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Approve order" }),
+    ).toBeEnabled();
+    expect(screen.getByText("Open ETH long")).toBeVisible();
+    expect(screen.queryByText(/eip155|offchain/i)).toBeNull();
+    expect(signTransaction).not.toHaveBeenCalled();
+
+    const verified = await open(initial);
+    for (const chain of ["", "1"]) {
+      expect(
+        reviewState(verified.handle, "cli-thread", [{ ...row, chain }]),
+      ).toBe("invalid");
+    }
+    verified.handle.close();
+
+    for (const request of [
+      actionReview({ signer: "owner" }),
+      { ...actionReview(), messageReview: undefined },
+      { ...actionReview(), transactionSafety: undefined },
+      {
+        ...actionReview(),
+        signer: "0x9999999999999999999999999999999999999999",
+      },
+    ]) {
+      const bad = parked({ chain_ref: "offchain" });
+      bad.review!.request = request;
+      const { handle } = await open(bad);
+      expect(reviewState(handle, "cli-thread", [row])).toBe("invalid");
+      handle.close();
+    }
+  });
+
   it("refuses a stale, incomplete, rearranged or unrelated workflow batch", async () => {
     const { handle } = await openBatch("confirmed");
     const rows = receipt.transactions!;
