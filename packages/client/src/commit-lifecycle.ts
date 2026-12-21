@@ -1,9 +1,12 @@
+import { serviceLocation } from "./service-location";
+import { UserState } from "./user-state";
 import type { ActionRequest } from "./agent/types";
 import type {
   CommitRecoveryRecord,
   CommitSubmissionPhase,
   CommitView,
   MessageCommitReview,
+  MessageActionReview,
   OnChainOutcome,
 } from "./commits";
 import type { TransactionSafetyAssessment } from "./transaction-safety";
@@ -43,6 +46,65 @@ export function isMessageReview(
   );
 }
 
+/**
+ * A service action is authoritative only with the host's completed check.
+ * `null` means a malformed or unverified action. `undefined` is a normal message.
+ */
+export function verifiedMessageAction(
+  request: ActionRequest | undefined,
+): MessageActionReview | null | undefined {
+  if (!isMessageReview(request)) return;
+  const rows = request.messageReview?.rows;
+  if (
+    rows !== undefined &&
+    (!Array.isArray(rows) ||
+      rows.some((row) => !row || typeof row.kind !== "string"))
+  )
+    return null;
+  const guard = request.transactionSafety?.assessment.checks?.find(
+    (check) => check.guardId === "managed_action",
+  );
+  if (!guard && !rows?.some((row) => row.kind === "action")) return;
+  if (guard?.state !== "complete" || rows?.length !== 1) return null;
+  const row = rows[0];
+  if (
+    row.kind !== "action" ||
+    !serviceLocation(row.location) ||
+    typeof row.action !== "string" ||
+    !row.action.trim() ||
+    (row.signer !== "owner" && row.signer !== "delegate") ||
+    typeof row.owner !== "string" ||
+    !row.owner.trim() ||
+    !request.signer ||
+    (row.signer === "owner" &&
+      !UserState.sameAddress(
+        { chain: request.chainFamily, address: row.owner },
+        { chain: request.chainFamily, address: request.signer },
+      )) ||
+    typeof row.title !== "string" ||
+    !row.title.trim() ||
+    typeof row.terms !== "string" ||
+    (row.account !== undefined && typeof row.account !== "string") ||
+    !Array.isArray(row.effects) ||
+    (!row.effects.length && !row.terms.trim()) ||
+    !row.effects.every(
+      (effect) =>
+        effect &&
+        ["position", "margin", "balance"].includes(effect.kind) &&
+        typeof effect.asset === "string" &&
+        typeof effect.symbol === "string" &&
+        effect.symbol.trim() &&
+        typeof effect.amount === "string" &&
+        /^[+-]?\d+(?:\.\d+)?$/.test(effect.amount) &&
+        typeof effect.label === "string" &&
+        effect.label.trim() &&
+        typeof effect.estimated === "boolean",
+    )
+  )
+    return null;
+  return row;
+}
+
 /** An off-chain message signature: nothing is sent, so a confirmed one has a
  * `signature` and no transaction. */
 export function isMessageCommit(view: CommitView): boolean {
@@ -67,6 +129,8 @@ export function reviewEligibility(
   | { state: "eligible" | "blocked" | "unresolved"; reason?: string }
   | undefined {
   if (!request || request.type === "user_input") return undefined;
+  if (verifiedMessageAction(request) === null)
+    return { state: "blocked", reason: "Couldn’t verify this action." };
   if (request.transactionSafety) {
     const { assessment, decision, authority } = request.transactionSafety;
     const eligibility =

@@ -354,6 +354,16 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
        values ($1, 'telegram:77', $2, 'instant', 1, 1)`,
       [owner.userId, agentWalletId],
     );
+    // The same key bound to a service must not become a default wallet.
+    await pool.query(
+      `update agent_wallets set delegation = '{"scope":"service"}' where id = $1`,
+      [agentWalletId],
+    );
+    const scoped = await service.getAccountResponseForBetterAuthSession({
+      betterAuthUserId: owner.betterAuthUserId,
+    });
+    expect(scoped.wallets.map((entry) => entry.id)).toEqual([siweId]);
+
     // Deleting the account keeps funds but revokes all signing authority.
     await service.deactivateAomiAccount({ userId: owner.userId });
     const kept = await pool.query(

@@ -45,7 +45,7 @@ export function PerpOverview({
   quote: PortfolioPerp;
   market: NonNullable<ReturnType<typeof perpMarket>>;
 }) {
-  const { leg, symbol } = market;
+  const { amount, symbol } = market;
   const {
     mark_usd: mark,
     entry_usd: entry,
@@ -57,18 +57,24 @@ export function PerpOverview({
     <div className="type-meta flex flex-col gap-5 pt-4 tabular-nums">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
-          <div className="text-aomi-muted">Position size</div>
-          <div className="type-section-page mt-1">
-            {formatUsd(quote.size_usd)}
+          <div className="text-aomi-muted">
+            {market.location ? "Quantity" : "Position size"}
           </div>
-          {leg.amount != null && (
+          <div className="type-section-page mt-1">
+            {market.location && amount != null
+              ? `${detailAmount(amount)} ${symbol}`
+              : formatUsd(quote.size_usd)}
+          </div>
+          {!market.location && amount != null && (
             <div className="text-aomi-muted mt-0.5">
-              {detailAmount(leg.amount)} {symbol}
+              {detailAmount(amount)} {symbol}
             </div>
           )}
         </div>
         <div className="text-right">
-          <div className="text-aomi-muted">Collateral</div>
+          <div className="text-aomi-muted">
+            {market.location ? "Margin used" : "Collateral"}
+          </div>
           <div className="type-section-page mt-1">
             {formatUsd(quote.collateral_usd)}
           </div>
@@ -93,41 +99,41 @@ export function PerpOverview({
           <div className="type-section mt-1">{formatPrice(mark)}</div>
         </div>
       </div>
-      <section>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="type-row">Est. liquidation price</h3>
-          <span className="type-section">
-            {liquidation == null ? "Unavailable" : formatPrice(liquidation)}
-          </span>
-        </div>
-        {move != null && (
-          <>
-            <div className="text-aomi-muted mt-1 flex flex-wrap items-baseline justify-between gap-1">
-              <span>Distance to liquidation</span>
-              <span className="text-aomi-fg font-medium">
-                {move === 0
-                  ? "At mark"
-                  : `${Math.abs(move).toFixed(2)}% ${move < 0 ? "below" : "above"} mark`}
-              </span>
-            </div>
-            <div aria-hidden className="mt-4">
-              <div className="bg-aomi-fill-hover relative h-3.5 rounded-sm [mask-image:repeating-linear-gradient(to_right,black_0_5px,transparent_5px_8px)]">
-                <div
-                  className="from-aomi-danger to-aomi-accent h-full bg-linear-to-r to-45%"
-                  style={{
-                    clipPath: `inset(0 ${Math.max(0, 100 - Math.abs(move))}% 0 0)`,
-                  }}
-                />
+      {liquidation != null && (
+        <section>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="type-row">Est. liquidation price</h3>
+            <span className="type-section">{formatPrice(liquidation)}</span>
+          </div>
+          {move != null && (
+            <>
+              <div className="text-aomi-muted mt-1 flex flex-wrap items-baseline justify-between gap-1">
+                <span>Distance to liquidation</span>
+                <span className="text-aomi-fg font-medium">
+                  {move === 0
+                    ? "At mark"
+                    : `${Math.abs(move).toFixed(2)}% ${move < 0 ? "below" : "above"} mark`}
+                </span>
               </div>
-              <div className="type-label text-aomi-muted mt-1.5 flex justify-between">
-                <span>0%</span>
-                <span>50%</span>
-                <span>100%+</span>
+              <div aria-hidden className="mt-4">
+                <div className="bg-aomi-fill-hover relative h-3.5 rounded-sm [mask-image:repeating-linear-gradient(to_right,black_0_5px,transparent_5px_8px)]">
+                  <div
+                    className="from-aomi-danger to-aomi-accent h-full bg-linear-to-r to-45%"
+                    style={{
+                      clipPath: `inset(0 ${Math.max(0, 100 - Math.abs(move))}% 0 0)`,
+                    }}
+                  />
+                </div>
+                <div className="type-label text-aomi-muted mt-1.5 flex justify-between">
+                  <span>0%</span>
+                  <span>50%</span>
+                  <span>100%+</span>
+                </div>
               </div>
-            </div>
-          </>
-        )}
-      </section>
+            </>
+          )}
+        </section>
+      )}
     </div>
   );
 }

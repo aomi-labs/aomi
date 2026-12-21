@@ -16,6 +16,7 @@ export function ExpandableRow({
   title,
   description,
   trailing,
+  onSelect,
   children,
 }: {
   /** What it shows or hides, e.g. "Privy addresses". */
@@ -25,6 +26,8 @@ export function ExpandableRow({
   title: ReactNode;
   description: ReactNode;
   trailing?: ReactNode;
+  /** Open a leaf row directly instead of expanding it. */
+  onSelect?: () => void;
   children: ReactNode;
 }) {
   const [toggled, setOpen] = useState<boolean | null>(null);
@@ -36,7 +39,7 @@ export function ExpandableRow({
         className={cn(
           "flex min-h-14 items-center gap-3 pr-3",
           rowStart(expands),
-          expands && "hover:bg-aomi-hover transition-colors",
+          (expands || onSelect) && "hover:bg-aomi-hover transition-colors",
         )}
       >
         {expands ? (
@@ -50,7 +53,7 @@ export function ExpandableRow({
               event.stopPropagation();
               setOpen(!open);
             }}
-            className="text-aomi-fg focus-visible:ring-aomi-ring -mr-3 flex size-3.5 shrink-0 items-center justify-center rounded-chip outline-none focus-visible:ring-2"
+            className="text-aomi-fg focus-visible:ring-aomi-ring rounded-chip -mr-3 flex size-3.5 shrink-0 items-center justify-center outline-none focus-visible:ring-2"
           >
             <CaretRightIcon
               className={cn(
@@ -62,10 +65,10 @@ export function ExpandableRow({
         ) : null}
         <button
           type="button"
-          tabIndex={-1}
-          disabled={!expands}
-          onClick={() => setOpen(!open)}
-          className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 text-left outline-none disabled:cursor-default"
+          tabIndex={onSelect ? 0 : -1}
+          disabled={!expands && !onSelect}
+          onClick={onSelect ?? (() => setOpen(!open))}
+          className="focus-visible:ring-aomi-ring flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 text-left outline-none focus-visible:ring-2 disabled:cursor-default"
         >
           {leading}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">

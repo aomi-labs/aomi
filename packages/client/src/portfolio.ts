@@ -1,3 +1,5 @@
+import type { AomiServiceLocation } from "./service-location";
+
 // The portfolio API: `GET /v1/portfolio?wallets=…`,
 // `GET /v1/portfolio/position?key=…` and `GET /v1/prices/history`. Field names follow the backend's
 // `aomi-portfolio` view (`WalletView`, `PositionView`, …) one to one.
@@ -131,11 +133,41 @@ export type PortfolioRange = {
   bin_step_bps?: number;
 };
 
-/** A USD-settled trade. Only equity is included in net worth. */
+/** Service quantities are decimal strings in native units, never ERC-20 raw balances. */
+export type PortfolioServiceHolding = {
+  id: string;
+  asset: string | null;
+  /** Release-specific icon key resolved by the host. */
+  icon?: string | null;
+  symbol: string;
+  amount: string;
+  available: string | null;
+};
+
+export type PortfolioServiceAccount = {
+  id: string;
+  label: string | null;
+  holdings: PortfolioServiceHolding[];
+  equity_usd: string | null;
+  available_usd: string | null;
+  /** Only this value counts towards net worth, once. Null on test networks. */
+  usd: number | null;
+  unpriced: number;
+};
+
+export type PortfolioService = {
+  location: AomiServiceLocation;
+  coverage: PortfolioCoverage;
+  updated_at: number;
+  accounts: PortfolioServiceAccount[];
+};
+
+/** A USD-settled trade. Service P&L is already reflected in the account. */
 export type PortfolioPerp = {
   size_usd: number;
   collateral_usd: number;
-  equity_usd: number;
+  equity_usd?: number;
+  unrealized_pnl_usd?: number;
   entry_usd: number;
   mark_usd: number;
   liquidation_usd: number | null;
@@ -160,7 +192,10 @@ export type PortfolioPosition = {
   /** A display name from the package and the legs ("Steakhouse USDC",
    * "WETH / USDC pool", "Aave V3 Pool"). */
   name?: string | null;
-  chain: string;
+  chain?: string;
+  /** A service position uses a location and account instead of a chain and contract. */
+  location?: AomiServiceLocation;
+  account?: string;
   package: string;
   part: string | null;
   reader: string;
@@ -169,17 +204,17 @@ export type PortfolioPosition = {
   /** The position's mark (`token:<id>` or `package:<slug>`); null means the
    * package's own mark. */
   icon: string | null;
-  contract: string;
+  contract?: string;
   id: string | null;
   legs: PortfolioLeg[];
   health: PortfolioHealth | null;
   range?: PortfolioRange;
   perp?: PortfolioPerp;
-  /** Market-priced legs or venue-reported equity. */
+  /** Pricing comes from market legs, position equity or the parent account. */
   basis: string;
   /** `chain` (a reader at a pinned block) or `api`. */
   source: string;
-  /** Net value; null when a leg has no price. */
+  /** Net value. Null when unpriced or covered by the service account. */
   usd: number | null;
   /** The priced part of the net value. */
   known_usd: number;
@@ -205,7 +240,8 @@ export type PortfolioWallet = {
   tokens: PortfolioTokens;
   /** Positions grouped by package. */
   packages: PortfolioPackage[];
-  /** Valued tokens plus positions with every leg priced. */
+  services?: PortfolioService[];
+  /** Valued tokens plus priced positions and live net account values. */
   total_usd: number;
   /** Positions or valued tokens left out of the total for want of a price. */
   unpriced: number;

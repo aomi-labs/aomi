@@ -107,6 +107,7 @@ create table if not exists agent_wallets (
   user_id text not null references users(id),
   name text not null check (length(name) between 1 and 60),
   para_subject text not null unique,
+  delegation jsonb,
   paused boolean not null default false,
   archived_at bigint,
   created_by_agent_id bigint references agents(id),

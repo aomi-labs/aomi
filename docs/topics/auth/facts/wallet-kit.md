@@ -9,6 +9,10 @@ sources_of_truth:
   - packages/widget/src/wallet/composer/wallet-state.ts
   - packages/widget/src/account/use-account-acl.ts
   - packages/client/src/account/agent-wallets.ts
+  - packages/widget/src/account/agent-wallets/agent-wallet-manage.tsx
+  - packages/widget/src/sidebar/activity/wallet-impact.tsx
+  - packages/widget/src/wallet/execution/execution-runtime.ts
+  - packages/client/src/commit-lifecycle.ts
   - packages/client/src/user-state/index.ts
   - packages/client/src/session/index.ts
 ---
@@ -57,6 +61,46 @@ or signs Solana message bytes unchanged. Its Web SDK returns Ed25519 signatures
 in base64. A mode stays pending until the existing backend permit commit
 succeeds; no UI availability check replaces backend linked-owner, exact-wallet,
 expiry, or version checks.
+
+## Delegated agent wallets
+
+Portal Manage opts in with `agentWallets({includeDelegations: true})`. Its
+cache is separate from consent and policies. A delegation identifies a
+service, network and owner. Its `key_address` helps the owner identify a grant
+at the service. It never appears in the wallet's receive addresses.
+
+The same agent wallet row, Manage sheet and pause switch serve funded wallets
+and delegated keys. Only funded wallets expose actions for sending, receiving
+and managing funds. The server lists each key's authorized connections. The
+Portal connection starts in Ask. Turning on Instant requires confirmation
+for this wallet. Ask-only keys stay locked.
+
+![A Lighter testnet wallet with its owner and Ask approval mode](./delegated-wallet.png)
+
+Disconnect stops local signing. Existing actions remain in effect. While
+revocation is unconfirmed, the owner can still inspect the grant and follow
+the package's access link to revoke it. An unfinished authorization that
+requires recovery stays visible with setup guidance and no signing controls.
+
+Portfolio reads public service accounts for linked and watched owners.
+The service and network come from the verified package location. The reader
+supplies exact position keys for the composer. The widget never infers
+balances, permissions or markets from those keys. A new settlement or a
+changed receipt refreshes Portfolio, including an Instant action that
+arrives already signed. Replaying a receipt leaves the current scan in place.
+
+The signing card uses a host-verified `action` row and completed
+`managed_action` check to show the service and network, the signing role,
+the owner and any estimated changes. The signing domain can refer to a
+different chain. The original signable payload stays available under
+**Full message**. New action names keep the verified title and terms with a
+generic approval button. An unknown effect or incomplete review blocks approval.
+
+An explicit EIP-712 domain chain must match the prepared signing chain.
+Before prompting for that signature, the browser checks the selected
+connector's live network and verifies any switch. For MetaMask it also
+checks that the selected account is still accessible. Personal messages
+do not trigger a network switch.
 
 ## Widget library 3.0
 

@@ -1,3 +1,6 @@
+import { asRecord } from "./internal/record";
+import { parseChainId } from "./wallet-utils";
+import type { AomiServiceLocation } from "./service-location";
 import type { AomiClient } from "./client";
 import { isAomiError } from "./api-error";
 import { normalizeEvmWalletTarget } from "./wallet/target";
@@ -42,8 +45,35 @@ export type EvmMessageCommit = SignableOf<"evm_message">;
 /** What a message signature covers: EIP-712 typed data, or ERC-191 bytes
  * (`0x` hex, or plain text signed as its UTF-8 bytes). */
 export type EvmCommitMessage = EvmMessageCommit["message"];
-/** One row of a message review. Amounts are raw integers. */
+/** A change in the account's own display units, with the package badge. */
+export type MessageActionEffect = {
+  kind: "position" | "margin" | "balance";
+  /** A verified token icon id, or empty for an unknown asset. */
+  asset: string;
+  symbol: string;
+  /** A signed decimal string. Position and margin changes aren't transfers. */
+  amount: string;
+  label: string;
+  estimated: boolean;
+};
+
+/** A service action reconstructed and checked against the signing payload. */
+export type MessageActionReview = {
+  kind: "action";
+  location: AomiServiceLocation;
+  owner: string;
+  signer: "owner" | "delegate";
+  title: string;
+  /** A service's action name. Unfamiliar actions keep a generic approval label. */
+  action: string;
+  terms: string;
+  effects: MessageActionEffect[];
+  account?: string;
+};
+
+/** Permit and swap amounts are raw integers. */
 export type MessageReviewRow =
+  | MessageActionReview
   | {
       kind: "allowance";
       token: string;
@@ -296,7 +326,20 @@ function mergeCommitView(
     continuationRevision(incoming) > continuationRevision(current)
       ? incoming.continuation
       : current.continuation;
-  return base.continuation === continuation ? base : { ...base, continuation };
+  // Execution and receipt recovery happen after the signing version is
+  // final. A replay of that same signature cannot erase a settled receipt.
+  const stored = current.service_receipt;
+  const reported = incoming.service_receipt;
+  const settled =
+    stored?.outcome === "applied" || stored?.outcome === "rejected";
+  const receipt = settled ? stored : (reported ?? stored);
+  if (base.continuation === continuation && base.service_receipt === receipt)
+    return base;
+  return {
+    ...base,
+    continuation,
+    ...(receipt && { service_receipt: receipt }),
+  };
 }
 const needsCommitRefresh = (view: CommitView): boolean =>
   !isTerminalCommit(view) ||
@@ -386,6 +429,19 @@ function payloadMatchesCommit(
 ): boolean {
   if (payload.kind === "svm_transaction" || payload.kind === "svm_message")
     return commit.chain_family === "svm" && payload.signer === commit.signer;
+  // If the EIP-712 domain names a chain, it must agree with the prepared
+  // signing chain before asking the wallet to switch or sign.
+  if (
+    payload.kind === "evm_message" &&
+    payload.message.format === "typed_data"
+  ) {
+    const domain = asRecord(payload.message.typed_data.domain);
+    if (
+      domain?.chainId !== undefined &&
+      parseChainId(domain.chainId) !== payload.chain_id
+    )
+      return false;
+  }
   return (
     commit.chain_family === "evm" &&
     payload.signer.toLowerCase() === commit.signer.toLowerCase() &&

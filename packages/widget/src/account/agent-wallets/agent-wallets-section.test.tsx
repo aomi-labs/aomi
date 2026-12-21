@@ -253,13 +253,194 @@ const manage = async (name: string) => {
 };
 const writes = () => calls.filter((call) => call.method !== "GET");
 
+describe("Delegated agent wallets", () => {
+  function delegated(changes: object = {}, paused = false) {
+    return wallet("g-service", "Example", {
+      paused,
+      connections: [{ key: "portal", label: "Aomi", ask_mode: "ask_client" }],
+      delegation: {
+        name: "Example",
+        key_address: EVM,
+        package: "demo/service",
+        network: "testnet",
+        owner: SOLO,
+        expires_at_ms: Date.now() + 60_000,
+        ask_only: false,
+        status: "active",
+        account: "007",
+        recovery_url: "https://example.com/keys",
+        note: "This key can publish updates.",
+        ...changes,
+      },
+    });
+  }
+
+  it("uses the same wallet menu, with only authorized actions and no extra account reads", async () => {
+    list.wallets = [trading, delegated()];
+    await renderSection();
+    const row = parent("g-service");
+    expect(row).toHaveTextContent("Example · Testnet");
+    expect(row).toHaveTextContent(`Owner ${shortAddress(SOLO)} · Account 007`);
+    expect(row).not.toHaveTextContent(/Connected|Setup pending/);
+    expect(row.querySelector("[data-package-icon]")).toHaveAttribute(
+      "data-package-icon",
+      expect.stringContaining("/api/packages/demo%2Fservice/icon"),
+    );
+    const menu = menuOf("Example");
+    expect(names(menu)).toEqual(["Manage", "Pause"]);
+    fireEvent.click(within(menu).getByText("Manage"));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("Who can use it")).toBeInTheDocument();
+    expect(within(sheet).getByText(SOLO)).toBeInTheDocument();
+    expect(within(sheet).getByText(EVM)).toBeInTheDocument();
+    expect(
+      within(sheet).getByText("This key can publish updates."),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).queryByText(
+        /Receive|Send|Withdraw|Policies|Rename|Archive|Claude Code|Checking/,
+      ),
+    ).toBeNull();
+    expect(
+      calls.some(({ path }) => path.includes("include_delegations=true")),
+    ).toBe(true);
+    expect(calls.some(({ path }) => path.includes("/g-service/"))).toBe(false);
+  });
+
+  it("defaults to Ask and confirms Instant for this service without changing other wallets", async () => {
+    list.wallets = [trading, delegated()];
+    await renderSection();
+    fireEvent.click(screen.getByText("Example · Testnet"));
+    const sheet = await screen.findByRole("dialog");
+    const mode = within(sheet).getByRole("combobox");
+    await waitFor(() => expect(mode).toBeEnabled());
+    expect(mode).toHaveTextContent("Ask");
+    fireEvent.click(mode);
+    fireEvent.click(screen.getByText("Instant"));
+    expect(await screen.findByText(/can sign on Example/)).toBeInTheDocument();
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          method: "PUT",
+          path: "/v1/account/connections/portal/wallets",
+          body: {
+            wallets: [
+              { id: "g-trading", ask_mode: "instant" },
+              { id: "g-service", ask_mode: "instant" },
+            ],
+          },
+        },
+      ]),
+    );
+  });
+
+  it("keeps an ask-only delegation locked and uses the ordinary Pause switch", async () => {
+    list.wallets = [trading, delegated({ ask_only: true })];
+    await renderSection();
+    const sheet = await manage("Example");
+    expect(within(sheet).queryByRole("combobox")).toBeNull();
+    expect(within(sheet).getByText("Ask")).toBeInTheDocument();
+    list.wallets = [trading, delegated({ ask_only: true }, true)];
+    fireEvent.click(
+      within(sheet).getByRole("switch", { name: "Pause Example" }),
+    );
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          method: "PATCH",
+          path: "/v1/account/agent-wallets/g-service",
+          body: { paused: true },
+        },
+      ]),
+    );
+    expect(
+      await within(parent("g-service")).findByText("Paused"),
+    ).toBeInTheDocument();
+  });
+
+  it.each(["pending", "restricted"])(
+    "keeps a %s grant recoverable without enabling it",
+    async (status) => {
+      list.wallets = [trading, delegated({ status })];
+      await renderSection();
+      const sheet = await manage("Example");
+      expect(sheet).toHaveTextContent("Ask Aomi to finish authorizing");
+      expect(within(sheet).queryByRole("combobox")).toBeNull();
+      expect(
+        within(sheet).getByRole("switch", { name: "Pause Example" }),
+      ).toBeEnabled();
+      expect(
+        within(sheet).getByRole("button", { name: "Disconnect" }),
+      ).toBeEnabled();
+      expect(within(sheet).getByRole("link")).toHaveAttribute(
+        "href",
+        "https://example.com/keys",
+      );
+    },
+  );
+
+  it("lets owners inspect expired access without reactivating it", async () => {
+    list.wallets = [trading, delegated({ expires_at_ms: Date.now() - 1 })];
+    await renderSection();
+    expect(parent("g-service")).toHaveTextContent("Expired");
+    const sheet = await manage("Example");
+    expect(within(sheet).queryByRole("switch")).toBeNull();
+    expect(within(sheet).queryByRole("combobox")).toBeNull();
+    expect(within(sheet).getByRole("link")).toHaveAttribute(
+      "href",
+      "https://example.com/keys",
+    );
+    expect(writes()).toHaveLength(0);
+  });
+
+  it("keeps local disconnect separate from remote revocation, even without connection settings", async () => {
+    list.wallets = [trading, delegated()];
+    respond = (_method, path) =>
+      path.endsWith("/connections")
+        ? new Response(null, { status: 503 })
+        : undefined;
+    await renderSection();
+    const sheet = await manage("Example");
+    fireEvent.click(within(sheet).getByText("Disconnect"));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Revoke the key separately on Example");
+    expect(
+      within(confirm).getByRole("link", { name: "Manage access on Example" }),
+    ).toHaveAttribute("href", "https://example.com/keys");
+    list.wallets = [trading, delegated({ status: "disabled" })];
+    fireEvent.click(
+      within(confirm).getByRole("button", { name: "Disconnect" }),
+    );
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          method: "PATCH",
+          path: "/v1/account/agent-wallets/g-service",
+          body: { disconnect: true },
+        },
+      ]),
+    );
+    expect(
+      await within(sheet).findByText(/Aomi has stopped signing/),
+    ).toBeInTheDocument();
+    expect(within(sheet).queryByRole("combobox")).toBeNull();
+    expect(
+      within(sheet).queryByRole("button", { name: "Disconnect" }),
+    ).toBeNull();
+    expect(within(sheet).getByRole("link")).toHaveAttribute(
+      "href",
+      "https://example.com/keys",
+    );
+  });
+});
+
 describe("Agent wallets band", () => {
   it("shows the three most recent without agent labels, the EVM/SVM rows under the active one, then Show all and Archived", async () => {
     await renderSection();
     expect(
-      screen.getByText(
-        "Hosted by Aomi · each connection has an ask mode on it",
-      ),
+      screen.getByText("Hosted by Aomi · choose how each connection signs"),
     ).toBeInTheDocument();
     const shown = Array.from(
       document.querySelectorAll("[data-agent-wallet]"),
@@ -453,7 +634,7 @@ describe("Agent wallets band", () => {
     );
     expect(writes().at(-1)).toMatchObject({ body: { archived: true } });
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "A trade from this wallet is still in flight.",
+      "This wallet has an action in progress.",
     );
   });
 

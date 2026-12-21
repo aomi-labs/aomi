@@ -160,13 +160,91 @@ describe("position sheet", () => {
     expect(sheet.getByText("Position equity")).toBeVisible();
     expect(sheet.getByText("$100.00")).toBeVisible();
     expect(sheet.queryByText("$102.00")).toBeNull();
-    expect(sheet.queryByText("By chain")).toBeNull();
+    expect(sheet.queryByText("Held on")).toBeNull();
     expect(sheet.queryByRole("button", { name: "Margin" })).toBeNull();
     expect(sheet.getByText("15.69% above mark")).toBeVisible();
     expect(sheet.getByText("(−10.00%)")).toBeVisible();
     expect(sheet.getByText("-$2.00")).toBeVisible();
     expect(sheet.getByText("$59.00")).toBeVisible();
     expect(sheet.getByText("$51.00")).toBeVisible();
+  });
+
+  it("renders service holdings without requiring a market or a chain", () => {
+    const sheet = openPosition({
+      chain: undefined,
+      contract: undefined,
+      location: { package: "example/earn", name: "Earn", network: "mainnet" },
+      package: "example/earn",
+      kind: "staked",
+      usd: null,
+      known_usd: 0,
+      legs: [
+        {
+          ...aave.position.legs[0]!,
+          role: "staked",
+          asset: "eth",
+          symbol: "ETH",
+          icon: "token:eth",
+          raw: "1.25",
+          amount: 1.25,
+          sign: 0,
+          usd: null,
+        },
+      ],
+    });
+    expect(sheet.getAllByText("1.25 ETH")[0]).toBeVisible();
+    expect(sheet.getByText("In the position")).toBeVisible();
+    expect(sheet.queryByText("Unrealized P&L")).toBeNull();
+    expect(sheet.queryByText("Chain")).toBeNull();
+  });
+
+  it("shows a service position once with the package badge, quantity, margin and P&L", () => {
+    const sheet = openPosition({
+      chain: undefined,
+      contract: undefined,
+      account: "7",
+      kind: "perp",
+      package: "example/market",
+      location: {
+        package: "example/market",
+        name: "Market",
+        network: "testnet",
+      },
+      icon: "token:eth",
+      usd: null,
+      known_usd: 0,
+      perp: {
+        size_usd: 4973.4,
+        collateral_usd: 248.67,
+        entry_usd: 1501.24,
+        mark_usd: 1496.3,
+        unrealized_pnl_usd: -16.43,
+        liquidation_usd: null,
+      },
+      legs: [
+        {
+          ...aave.position.legs[0]!,
+          asset: "eth",
+          symbol: "ETH",
+          icon: "token:eth",
+          role: "long",
+          amount: 3.3238,
+          sign: 0,
+          usd: null,
+        },
+      ],
+    });
+    expect(screen.getByText("Market · Testnet")).toBeVisible();
+    expect(sheet.getByText("Position size")).toBeVisible();
+    expect(sheet.getByText("$4,973.40")).toBeVisible();
+    expect(sheet.getByText("3.3238 ETH")).toBeVisible();
+    expect(sheet.getByText("-$16.43")).toBeVisible();
+    expect(sheet.getByText("$248.67")).toBeVisible();
+    expect(sheet.queryByText("Est. liquidation price")).toBeNull();
+    expect(sheet.queryByText(/No valuation/)).toBeNull();
+    fireEvent.click(sheet.getByRole("button", { name: "Details" }));
+    expect(sheet.getByText("7")).toBeVisible();
+    expect(sheet.queryByText("Contract")).toBeNull();
   });
 
   it("names the market on the tile, keeping the bridged token in Details", () => {
@@ -190,7 +268,7 @@ describe("position sheet", () => {
           asset: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
           symbol: "ETH.portal",
           sign: 0,
-          amount: 0.1,
+          amount: 0.12345,
         },
       ],
     };
@@ -206,12 +284,12 @@ describe("position sheet", () => {
     expect(screen.getByRole("button", { name: "Open ETH long" })).toBeVisible();
     expect(screen.getByText("Long")).toBeVisible();
     expect(screen.getByText("5×")).toBeVisible();
-    expect(screen.getByText("0.1 ETH")).toBeVisible();
+    expect(screen.getByText("0.12345 ETH")).toBeVisible();
     expect(screen.getByText("+$5.00")).toBeVisible();
     expect(screen.queryByText(/portal/)).toBeNull();
     tile.unmount();
     const sheet = openPosition(position);
-    expect(sheet.getByText("Unavailable")).toBeVisible();
+    expect(sheet.queryByText("Est. liquidation price")).toBeNull();
     expect(sheet.queryByText(/away/)).toBeNull();
     fireEvent.click(sheet.getByRole("button", { name: "Details" }));
     expect(sheet.getByText("ETH.portal")).toBeVisible();
@@ -229,7 +307,7 @@ describe("position sheet", () => {
     );
     const sheet = screen.getByTestId("portfolio-position-sheet");
     expect(within(sheet).getByText("$5,980.85")).toBeTruthy();
-    expect(within(sheet).getByText("By chain")).toBeVisible();
+    expect(within(sheet).getByText("Held on")).toBeVisible();
     expect(within(sheet).getByText("Ethereum")).toBeVisible();
     expect(within(sheet).getByText("100%")).toBeVisible();
     expect(within(sheet).getByText("Health 1.62").className).toContain(

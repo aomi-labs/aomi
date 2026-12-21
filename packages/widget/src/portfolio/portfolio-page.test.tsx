@@ -221,7 +221,7 @@ describe("one lending market in two wallets", () => {
     click(/^MetaMask/);
     const holdings = screen.getByRole("region", { name: "Holdings" });
     await waitFor(() =>
-      expect(within(holdings).getByText("By chain")).toBeVisible(),
+      expect(within(holdings).getByText("Held on")).toBeVisible(),
     );
     expect(within(holdings).getByText("Base")).toBeVisible();
     expect(within(holdings).getByText("100%")).toBeVisible();
@@ -591,7 +591,7 @@ describe("holdings filters", () => {
     render(<PortfolioPage />);
     click("Filter holdings");
     choose("Wallet", /^MetaMask/);
-    choose("Chain", /^Ethereum/);
+    choose("Held on", /^Ethereum/);
     expect(
       screen.getByRole("button", { name: "Choose wallet" }),
     ).toHaveTextContent("MetaMask");
@@ -604,6 +604,73 @@ describe("holdings filters", () => {
     click("Clear all");
     expect(opens("portfolio-tokens")).toHaveLength(6);
     expect(showMore("portfolio-positions")).toHaveTextContent("Show 4 more");
+  });
+});
+
+describe("service portfolio", () => {
+  afterEach(() => {
+    data = response;
+  });
+  it("shows a funded flat test account as tokens without creating a position or a dollar total", () => {
+    data = {
+      wallets: [
+        {
+          ...emptyFixtureWallet(response.wallets[0]!),
+          services: [
+            {
+              location: {
+                name: "Market",
+                package: "example/service",
+                network: "testnet",
+              },
+              coverage: "full",
+              updated_at: 10,
+              accounts: [
+                {
+                  id: "123",
+                  label: null,
+                  holdings: [
+                    {
+                      symbol: "USDC",
+                      asset: "usdc",
+                      amount: "10000",
+                      available: null,
+                      id: "native",
+                    },
+                    {
+                      symbol: "LIT",
+                      asset: null,
+                      amount: "1000000",
+                      available: "1000000",
+                      id: "other",
+                    },
+                  ],
+                  usd: null,
+                  unpriced: 0,
+                  equity_usd: "9985",
+                  available_usd: "9736",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    render(<PortfolioPage />);
+    expect(
+      screen.getByText("Testnet balances are excluded from net worth."),
+    ).toBeVisible();
+    expect(screen.queryByTestId("portfolio-total")).toBeNull();
+    expect(screen.getByText("$9,985.00")).toBeVisible();
+    expect(screen.getByText("$9,736.00 available")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open USDC · Testnet" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open LIT · Testnet" }),
+    ).toBeVisible();
+    expect(screen.queryByTestId("portfolio-positions")).toBeNull();
+    expect(screen.queryByText("Account equity")).toBeNull();
   });
 });
 

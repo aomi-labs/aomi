@@ -29,14 +29,15 @@ export function activeWorkDurationMs(
     );
   for (const event of events) {
     if (
-      event.type !== "turn_state_changed" ||
+      (event.type !== "turn_state_changed" &&
+        !(event.type === "commit_admitted" && event.wait)) ||
       !event.turn_id ||
       !ids.has(event.turn_id)
     )
       continue;
     const at = phaseTimeMs(event.occurred_at);
     if (!Number.isFinite(at) || at <= 0) continue;
-    if (event.state === "processing") {
+    if (event.type === "turn_state_changed" && event.state === "processing") {
       observed = true;
       if (!started.has(event.turn_id)) started.set(event.turn_id, at);
     } else {

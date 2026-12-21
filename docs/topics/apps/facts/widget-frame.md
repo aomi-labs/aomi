@@ -88,9 +88,10 @@ React chat widget and for first-party host composition.
   known holdings until the replacement arrives. Manual refresh has a 30-second
   cooldown. A confirmed transaction triggers a fresh read even during cooldown.
   Signed-in users keep watched addresses in account-scoped widget storage.
-- The wallet and chain filters apply to the total, sections and hidden tokens.
-  Known net worth includes priced balances and fully priced positions, including
-  dust. The summary shows categories over $1, up to three per row. Vaults
+- The wallet and location filters apply to the total and sections. Hidden
+  tokens are scoped to blockchain deployments. Known net worth includes
+  priced balances, fully priced positions and the reported net value of
+  each live service account once, including dust. The summary shows categories over $1, up to three per row. Vaults
   and lending supplies count as deposits. LP principal excludes claimable
   fees. Rewards and ready claims join fees. Hovering over a partial subtotal
   explains that it includes only priced amounts. These can come from
@@ -112,8 +113,14 @@ React chat widget and for first-party host composition.
 - Token and position sheets default to Holdings except for ranges and
   quoted perpetual trades. For multiple wallets, the
   first view shows each wallet's share. A selected or sole wallet shows
-  the split by chain. Shares use listed dollar values and are omitted for
-  missing prices, negative balances or a zero total.
+  the split under Held on. Shares use listed dollar values and are omitted
+  for missing prices, negative balances or a zero total.
+- Service holdings appear in Tokens with their own location and network.
+  Only verified live assets join the same asset held on a blockchain.
+  Testnet balances remain separate and do not count toward net worth.
+  Swap, Send and Bridge only target linked on-chain balances. Positions
+  shows open exposures. Margin, P&L and size do not contribute a second
+  value to the account.
 - Tokens join by the API's asset group across wallets and chains. A wallet
   selection includes all its networks in the current filters. Chain rows
   show balances and shares. Details lists sources, counts and copyable

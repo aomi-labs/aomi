@@ -13,11 +13,13 @@ import {
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowUpRightIcon,
+  CaretDownIcon,
   CircleIcon,
   ListChecksIcon,
   SignatureIcon,
 } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
+import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { StatusPill } from "@/ui/aomi/status-pill";
@@ -32,7 +34,8 @@ import { explorerIcon, recognizeOnchainLink } from "@/thread/onchain-link";
 import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
-import { faceOf, type ActivityTransaction } from "./model";
+import { groupedExact } from "@aomi-labs/client/trace";
+import { faceOf, receiptStatus, type ActivityTransaction } from "./model";
 import { focusRing, solanaNetworkName } from "./presentation";
 
 /** Where a transaction stands, shared by its card, its History row and the
@@ -305,24 +308,42 @@ export function TransactionCard({
       data-testid="activity-transaction"
     >
       <div>
-        <div className="flex items-center gap-2">
+        <div
+          className={cn("flex items-center", tx.location ? "gap-1" : "gap-2")}
+        >
           <span data-card-mark={mark} className="contents">
             <Icon className="text-aomi-muted size-4 shrink-0" />
           </span>
           <span
             data-card-title
-            className="type-control min-w-0 flex-1 truncate font-medium"
+            className={cn(
+              "type-control min-w-0 flex-1 font-medium",
+              tx.location ? "text-balance break-words" : "truncate",
+            )}
             title={label}
           >
             {title}
           </span>
-          {network && (
-            <StatusPill className="max-w-[128px] font-normal">
-              {createElement(Chain, { className: "size-3 shrink-0" })}
-              <span className="truncate" title={network}>
-                {network}
+          {tx.location ? (
+            <StatusPill
+              className="max-w-[58%] font-normal"
+              title={serviceName(tx.location)}
+            >
+              <ServiceMark location={tx.location} className="size-3" />
+              <span className="truncate">{tx.location.name}</span>
+              <span className="shrink-0 capitalize">
+                · {tx.location.network}
               </span>
             </StatusPill>
+          ) : (
+            network && (
+              <StatusPill className="max-w-[128px] font-normal">
+                {createElement(Chain, { className: "size-3 shrink-0" })}
+                <span className="truncate" title={network}>
+                  {network}
+                </span>
+              </StatusPill>
+            )
           )}
         </div>
         <div
@@ -421,25 +442,36 @@ export function HistoryRow({
   // An expired commit whose wallet request went out can still land: Commit
   // Service reconciles a late hash. "Not sent" would invite a second payment.
   const unresolved = Boolean(tx.commit?.wallet_attempt);
-  const status = rejected
-    ? { word: "Rejected", tone: "muted" as const }
-    : failed
-      ? { word: "Failed", tone: "danger" as const }
-      : confirmed
-        ? {
-            word: bridge ? "Source confirmed" : "Confirmed",
-            tone: "done" as const,
-          }
-        : signed
-          ? { word: "Sent", tone: "done" as const }
-          : unresolved
-            ? { word: "Unresolved", tone: "muted" as const }
-            : { word: "Not sent", tone: "muted" as const };
+  const receipt = receiptStatus(tx);
+  const status =
+    receipt ||
+    (rejected
+      ? { word: "Rejected", tone: "muted" as const }
+      : failed
+        ? { word: "Failed", tone: "danger" as const }
+        : confirmed
+          ? {
+              word:
+                tx.kind === "message"
+                  ? "Signed"
+                  : bridge
+                    ? "Source confirmed"
+                    : "Confirmed",
+              tone: "done" as const,
+            }
+          : signed
+            ? { word: "Sent", tone: "done" as const }
+            : unresolved
+              ? { word: "Unresolved", tone: "muted" as const }
+              : { word: "Not sent", tone: "muted" as const });
   const hash = tx.commit
     ? projectCommitLifecycle(tx.commit).transactionId
     : undefined;
-  const chain =
-    tx.family === "svm" ? normalizeSolanaCluster(tx.cluster) : tx.chainId;
+  const chain = tx.location
+    ? undefined
+    : tx.family === "svm"
+      ? normalizeSolanaCluster(tx.cluster)
+      : tx.chainId;
   const href =
     status.tone === "done" && hash && chain != null
       ? explorerUrl(chain, "tx", hash)
@@ -455,7 +487,7 @@ export function HistoryRow({
       {status.word}
       {href ? (
         <ArrowUpRightIcon
-          className="size-3 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px motion-reduce:transition-none"
+          className="size-3 transition-transform group-hover/row:translate-x-px group-hover/row:-translate-y-px motion-reduce:transition-none"
           aria-hidden="true"
         />
       ) : null}
@@ -475,18 +507,64 @@ export function HistoryRow({
       </span>
       {/* Chain and status read as one unit at the end of the line. */}
       <span className="flex shrink-0 items-center gap-1.5">
-        {Chain && network
-          ? createElement(Chain, {
-              className: "size-3 shrink-0",
-              "aria-label": network,
-              role: "img",
-            })
-          : null}
+        {tx.location ? (
+          <span
+            role="img"
+            aria-label={serviceName(tx.location)}
+            title={serviceName(tx.location)}
+            className="flex"
+          >
+            <ServiceMark location={tx.location} className="size-3" />
+          </span>
+        ) : Chain && network ? (
+          createElement(Chain, {
+            className: "size-3 shrink-0",
+            "aria-label": network,
+            role: "img",
+          })
+        ) : null}
         {word}
       </span>
     </>
   );
   const rowClass = "group/row rounded-control flex min-h-9 items-center gap-2";
+  const executed = receipt?.executed;
+  if (tx.location && executed) {
+    return (
+      <details className="group/receipt">
+        <summary
+          className={cn(
+            focusRing,
+            rowClass,
+            "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+          )}
+          data-testid="activity-history-row"
+        >
+          {body}
+          <CaretDownIcon
+            className="text-aomi-muted size-3 shrink-0 group-open/receipt:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <div className="type-meta flex flex-wrap items-center justify-between gap-2 pb-2 pl-6 tabular-nums">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <ServiceMark
+              location={tx.location}
+              icon={executed.asset.icon}
+              symbol={executed.asset.symbol}
+              className="size-4 shrink-0"
+            />
+            <span className="break-all">
+              {groupedExact(executed.amount)} {executed.asset.symbol}
+            </span>
+          </span>
+          {executed.detail && (
+            <span className="text-aomi-muted">{executed.detail}</span>
+          )}
+        </div>
+      </details>
+    );
+  }
   const explorer = href && recognizeOnchainLink(href);
   const row =
     href && explorer && hash && chain != null ? (
@@ -547,7 +625,7 @@ export function HistoryRow({
       <div
         role="status"
         className={cn(
-          "type-meta wrap-anywhere pb-1 pl-6",
+          "type-meta pb-1 pl-6 wrap-anywhere",
           check?.state === "failed" ? "text-aomi-danger" : "text-aomi-muted",
         )}
       >

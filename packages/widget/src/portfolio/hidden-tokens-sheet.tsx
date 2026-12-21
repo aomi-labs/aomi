@@ -294,7 +294,7 @@ export function HiddenTokensSheet({
           />
         </button>
         {open ? (
-          <div className="border-aomi-border-soft flex flex-col gap-2.5 border-t px-4 pb-3 pt-2.5">
+          <div className="border-aomi-border-soft flex flex-col gap-2.5 border-t px-4 pt-2.5 pb-3">
             <div className="flex items-center justify-between gap-4">
               <span className="type-meta text-aomi-muted">Name on chain</span>
               <span className="type-meta min-w-0 truncate">
@@ -379,7 +379,9 @@ export function HiddenTokensSheet({
           </div>
           <MetaLine>
             {[
-              <ChainLabel key="chain" chain={row.position.chain} />,
+              row.position.chain && (
+                <ChainLabel key="chain" chain={row.position.chain} />
+              ),
               <WalletLabel
                 key="wallet"
                 wallet={row.wallet}

@@ -185,6 +185,21 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
+    path: "/api/account/workflows/balance",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows/runs/:id",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows/runs/:id/activity",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
     path: "/api/admin/release",
     auth: ["admin"],
   },
@@ -601,6 +616,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/account/workflows/:id/schedule",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/api/account/workflows/runs/:id/prepare",
     auth: ["account"],
   },
   {

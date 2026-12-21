@@ -238,8 +238,13 @@ export function toViemSignTypedDataArgs(
     return null;
   }
 
+  // viem infers EIP712Domain from the value types. A string chain id
+  // would omit the chain from the signature.
+  const domain = asRecord(typedData.domain);
+  const chainId = parseChainId(domain?.chainId);
+  if (domain?.chainId !== undefined && chainId === undefined) return null;
   return {
-    domain: asRecord(typedData.domain),
+    domain: chainId === undefined ? domain : { ...domain, chainId },
     types: Object.fromEntries(
       Object.entries(typedData.types ?? {}).filter(
         ([typeName]) => typeName !== "EIP712Domain",

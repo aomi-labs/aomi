@@ -120,12 +120,20 @@ export class AccountWalletsTransport {
     return wallets.map(parseAccountWallet);
   }
 
-  /** Every agent wallet, archived ones included, most recently used first. */
-  async agentWallets(
-    options: { signal?: AbortSignal } = {},
-  ): Promise<AomiAgentWallets> {
+  /** General agent wallets by default. Portal Manage can also list delegated keys. */
+  async agentWallets({
+    signal,
+    includeDelegations = false,
+  }: {
+    signal?: AbortSignal;
+    includeDelegations?: boolean;
+  } = {}): Promise<AomiAgentWallets> {
     return parseAgentWallets(
-      await this.request("GET", agentWalletPaths.list, options),
+      await this.request("GET", agentWalletPaths.list, {
+        signal,
+        query: includeDelegations ? { include_delegations: true } : undefined,
+      }),
+      includeDelegations,
     );
   }
 

@@ -68,7 +68,7 @@ function ReviewCaption({ run }: { run: WorkflowRun }) {
   const count = requests.length;
   return (
     <span className="tabular-nums">
-      Review {count} {count === 1 ? "transaction" : "transactions"}
+      Review {count} {count === 1 ? "request" : "requests"}
       {expiry && " · " + expiry}
     </span>
   );

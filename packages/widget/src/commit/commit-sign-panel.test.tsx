@@ -15,6 +15,7 @@ import {
   type CommitRefView,
   type WorkflowRun,
 } from "@aomi-labs/client";
+import { actionReview } from "@/test/message-action";
 import { reviewState, RunReview } from "@/scheduled/run-review";
 import { confirmedEffects } from "@/scheduled/settlement";
 import { CommitSignPanel, commitRelativeTime } from "./commit-sign-panel";
@@ -188,6 +189,38 @@ afterEach(() => {
 });
 
 describe("CommitSignPanel", () => {
+  it("uses the same checked service, signer, owner and effects on the sign page", async () => {
+    const owner = "0xabcdef0123456789abcdef0123456789abcdef01";
+    kit.wallets = [
+      { key: "w_3", family: "evm", address: owner, brand: "MetaMask" },
+    ];
+    const initial = parked();
+    initial.review!.request = actionReview({ owner });
+    const { handle } = await open(initial);
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      await screen.findByRole("button", { name: "Approve order" }),
+    ).toBeEnabled();
+    expect(screen.getByText("Open ETH long")).toBeVisible();
+    expect(screen.getByTitle("Example · Testnet")).toBeVisible();
+    expect(screen.getAllByTestId("action-effect")).toHaveLength(2);
+    const line = screen
+      .getByLabelText(`Signing wallet Example · ${signer}`)
+      .closest("p")!;
+    expect(line).toHaveTextContent("ExampleOwner0xabcd…ef01");
+    expect(line.querySelector("[data-wallet-brand]")).toHaveAttribute(
+      "data-wallet-brand",
+      "metamask",
+    );
+    expect(line.querySelector("[data-package-icon]")).toHaveAttribute(
+      "data-package-icon",
+      expect.stringContaining("demo%2Fservice"),
+    );
+    expect(line).not.toHaveTextContent("Aomi");
+    expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
+    expect(screen.queryByTitle("Ethereum")).toBeNull();
+  });
+
   it.each(["needs_signature", "confirmed"] as const)(
     "uses the staged Solana action title in an existing %s review",
     async (state) => {
@@ -608,6 +641,54 @@ describe("CommitSignPanel · sequential batch", () => {
       timeout: 3000,
     });
     expect(signTransaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("reviews a single verified delegated action and refuses unrelated messages", async () => {
+    const initial = parked({ chain_ref: "offchain" });
+    initial.review!.request = actionReview();
+    const row = {
+      ...receipt.transactions![0]!,
+      chain: "offchain",
+      batch: ref,
+      state: initial.state,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(initial)),
+    );
+    render(
+      <RunReview run={{ ...receipt, transactions: [row] }} close={vi.fn()} />,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Approve order" }),
+    ).toBeEnabled();
+    expect(screen.getByText("Open ETH long")).toBeVisible();
+    expect(screen.queryByText(/eip155|offchain/i)).toBeNull();
+    expect(signTransaction).not.toHaveBeenCalled();
+
+    const verified = await open(initial);
+    for (const chain of ["", "1"]) {
+      expect(
+        reviewState(verified.handle, "cli-thread", [{ ...row, chain }]),
+      ).toBe("invalid");
+    }
+    verified.handle.close();
+
+    for (const request of [
+      actionReview({ signer: "owner" }),
+      { ...actionReview(), messageReview: undefined },
+      { ...actionReview(), transactionSafety: undefined },
+      {
+        ...actionReview(),
+        signer: "0x9999999999999999999999999999999999999999",
+      },
+    ]) {
+      const bad = parked({ chain_ref: "offchain" });
+      bad.review!.request = request;
+      const { handle } = await open(bad);
+      expect(reviewState(handle, "cli-thread", [row])).toBe("invalid");
+      handle.close();
+    }
   });
 
   it("refuses a stale, incomplete, rearranged or unrelated workflow batch", async () => {

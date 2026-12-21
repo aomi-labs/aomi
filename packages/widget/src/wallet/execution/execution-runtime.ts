@@ -19,6 +19,7 @@ import {
   getPreferredRpcUrl,
   sendWalletCallBundle,
   describeAtomicBatch,
+  type WalletExecutionKitState,
   waitForReceipt,
 } from "./wallet-execution";
 import {
@@ -50,8 +51,9 @@ async function walletRead<T>(read: Promise<T>, message: string): Promise<T> {
   }
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function walletFailure(action: string, cause: unknown): Error {
+  const detail = cause instanceof Error ? cause.message : String(cause);
+  return new Error("Wallet " + action + " failed: " + detail, { cause });
 }
 
 /**
@@ -80,24 +82,26 @@ export function buildEvmExecutionRuntime(
     walletClient: evm.walletClient,
     ...overrides,
   };
-  const capabilities = runtime.capabilities;
-  const sendCallsSyncAsync = runtime.sendCallsSyncAsync;
-  const sendTransactionAsync = runtime.sendTransactionAsync;
-  const signTypedDataAsync = runtime.signTypedDataAsync;
-  const switchChainAsync = runtime.switchChainAsync;
+  const {
+    activeConnector,
+    capabilities,
+    sendCallsSyncAsync,
+    sendTransactionAsync,
+    signTypedDataAsync,
+    signMessageAsync,
+    switchChainAsync,
+  } = runtime;
   const activeAddress = evm.activeEvmConnection?.address;
-  const activeConnector = runtime.activeConnector;
   const walletClient = runtime.walletClient as WalletClient | undefined;
-  const canSendPreparedTransaction = Boolean(
-    (activeConnector && activeAddress && sendTransactionAsync) ||
-    walletClient?.account?.type === "local",
-  );
+  const external = activeConnector && activeAddress;
+  const isLocal = walletClient?.account?.type === "local";
+  const canSendPreparedTransaction =
+    (external && sendTransactionAsync) || isLocal;
+  const canSignPreparedMessage =
+    (external && signTypedDataAsync && signMessageAsync) || isLocal;
   // EIP-5792 bundles go through the connected wallet only.
   const canSendPreparedCalls = Boolean(
-    activeConnector &&
-    activeAddress &&
-    sendTransactionAsync &&
-    sendCallsSyncAsync,
+    external && sendTransactionAsync && sendCallsSyncAsync,
   );
   // Rabby isn't probed (its probe prompts the user), so it isn't bundled.
   const identity = {
@@ -106,32 +110,43 @@ export function buildEvmExecutionRuntime(
     stableId: evm.activeEvmConnection?.stableId,
     walletName: evm.activeEvmConnection?.walletName,
   };
-  const providerKey = `${activeConnector?.uid}:${connectorWalletKey(identity)}`;
+  const provider = connectorWalletKey(identity);
+  const providerKey = `${activeConnector?.uid}:${provider}`;
   const batches =
     canSendPreparedCalls && shouldProbeWalletCapabilities(identity);
-  const signMessageAsync = runtime.signMessageAsync;
-  // A message commit is signed by the wallet the user connected (pinned to
-  // its connector), or a local account.
-  const canSignPreparedMessage = Boolean(
-    (activeConnector &&
-      activeAddress &&
-      signTypedDataAsync &&
-      signMessageAsync) ||
-    walletClient?.account?.type === "local",
-  );
   const assertActiveSignerAddress = (payload: { signer: string }) => {
     const address = activeAddress ?? walletClient?.account?.address;
     if (!address || address.toLowerCase() !== payload.signer.toLowerCase())
       throw new Error("Expected signing wallet is not active");
   };
+  // MetaMask can lock while the selected address is still cached. Other
+  // connectors may prompt just for reading accounts.
+  const checkConnectorAccess = async (signer: string) => {
+    if (!activeConnector || provider !== "metamask") return;
+    const hint =
+      "Unlock MetaMask and connect the selected account, then try again.";
+    const accounts = await walletRead(
+      activeConnector.getAccounts(),
+      hint,
+    ).catch((cause) => {
+      throw new Error(hint, { cause });
+    });
+    if (
+      !accounts.some(
+        (account) => account.toLowerCase() === signer.toLowerCase(),
+      )
+    )
+      throw new Error(hint);
+  };
   const selectExternalChain = async (
-    payload: PreparedTransaction,
+    payload: Pick<PreparedTransaction, "signer" | "chain_id">,
     onPhase?: Parameters<NonNullable<EvmWallet["sendPreparedTransaction"]>>[1],
+    currentChainId = runtime.currentChainId,
   ) => {
     assertActiveSignerAddress(payload);
     if (!activeConnector)
       throw new Error("Expected signing wallet is not connected");
-    if (runtime.currentChainId === payload.chain_id) return;
+    if (currentChainId === payload.chain_id) return;
     if (!switchChainAsync)
       throw new Error(`EVM wallet cannot switch to chain ${payload.chain_id}`);
     onPhase?.("switching_chain");
@@ -141,16 +156,31 @@ export function buildEvmExecutionRuntime(
         connector: activeConnector,
       });
     } catch (error) {
-      throw new Error(`Wallet chain switch failed: ${errorMessage(error)}`, {
-        cause: error,
-      });
+      throw walletFailure("chain switch", error);
     }
+  };
+  // The SDK switches before signing typed data. Check the pinned connector
+  // directly in case a stale selected network made that switch a no-op.
+  const checkSigningChain = async (
+    payload: Pick<PreparedTransaction, "signer" | "chain_id">,
+  ) => {
+    if (!activeConnector) return;
+    const chain = runtime.chainsById[payload.chain_id];
+    const hint = `Switch your wallet to ${chain?.name ?? `chain ${payload.chain_id}`} to sign this request.`;
+    const read = () => walletRead(activeConnector.getChainId(), hint);
+    const live = await read();
+    if (live === payload.chain_id) return;
+    // Never repeat a switch already requested by the SDK.
+    if (!chain || runtime.currentChainId !== payload.chain_id)
+      throw new Error(hint);
+    await selectExternalChain(payload, undefined, live);
+    if ((await read()) !== payload.chain_id) throw new Error(hint);
   };
   const signerClient = async (signer: string) => {
     const client = (
-      runtime.activeConnector
+      activeConnector
         ? await runtime.getWalletClientFor({
-            connector: runtime.activeConnector,
+            connector: activeConnector,
           })
         : runtime.walletClient
     ) as WalletClient | undefined;
@@ -174,6 +204,30 @@ export function buildEvmExecutionRuntime(
     return { client, chain, account };
   };
 
+  function kitState(
+    account: `0x${string}` | undefined,
+    onAccepted?: (callsId: string) => void,
+  ): WalletExecutionKitState {
+    const signer = { account, connector: activeConnector };
+    return {
+      currentChainId: runtime.currentChainId,
+      capabilities,
+      sendCallsSyncAsync: sendCallsSyncAsync
+        ? (args) => sendCallsSyncAsync({ ...args, onAccepted, ...signer })
+        : undefined,
+      sendTransactionAsync: sendTransactionAsync
+        ? (args) => sendTransactionAsync({ ...args, ...signer })
+        : undefined,
+      switchChainAsync: switchChainAsync
+        ? ({ chainId }) =>
+            switchChainAsync({ chainId, connector: activeConnector })
+        : undefined,
+      chainsById: runtime.chainsById,
+      getPreferredRpcUrl,
+      waitForTransactionReceipt: runtime.waitForTransactionReceipt,
+    };
+  }
+
   return {
     ...runtime,
     preparePreparedEvmTransaction:
@@ -195,26 +249,7 @@ export function buildEvmExecutionRuntime(
               throw new Error(
                 `EVM wallet cannot switch to chain ${payload.chain_id}`,
               );
-            // MetaMask can lock while wagmi still has the selected account.
-            // Check access before reserving either a single or batch attempt.
-            // Other connectors may prompt just for reading accounts.
-            if (connectorWalletKey(identity) === "metamask") {
-              const hint =
-                "Unlock MetaMask and connect the selected account, then try again.";
-              const accounts = await walletRead(
-                activeConnector.getAccounts(),
-                hint,
-              ).catch((cause) => {
-                throw new Error(hint, { cause });
-              });
-              if (
-                !accounts.some(
-                  (account) =>
-                    account.toLowerCase() === payload.signer.toLowerCase(),
-                )
-              )
-                throw new Error(hint);
-            }
+            await checkConnectorAccess(payload.signer);
           }
         : undefined),
     sendPreparedEvmTransaction:
@@ -236,10 +271,7 @@ export function buildEvmExecutionRuntime(
                 data: tx.data as `0x${string}`,
                 value: BigInt(tx.value),
               }).catch((error) => {
-                throw new Error(
-                  `Wallet transaction request failed: ${errorMessage(error)}`,
-                  { cause: error },
-                );
+                throw walletFailure("transaction request", error);
               });
             }
             const { client, chain, account } =
@@ -323,37 +355,11 @@ export function buildEvmExecutionRuntime(
                 value: BigInt(call.value),
                 data: call.data as `0x${string}`,
               })),
-              state: {
-                currentChainId: runtime.currentChainId,
-                capabilities,
-                sendCallsSyncAsync: (args) =>
-                  sendCallsSyncAsync!({
-                    ...args,
-                    onAccepted,
-                    account: payload.signer as `0x${string}`,
-                    connector: activeConnector,
-                  }),
-                sendTransactionAsync: (args) =>
-                  sendTransactionAsync!({
-                    ...args,
-                    account: payload.signer as `0x${string}`,
-                    connector: activeConnector,
-                  }),
-                switchChainAsync: switchChainAsync
-                  ? ({ chainId }) =>
-                      switchChainAsync({ chainId, connector: activeConnector })
-                  : undefined,
-                chainsById: runtime.chainsById,
-                getPreferredRpcUrl,
-                waitForTransactionReceipt: runtime.waitForTransactionReceipt,
-              },
+              state: kitState(payload.signer as `0x${string}`, onAccepted),
               onPhase,
             }).catch((error) => {
               if (partialWalletExecution(error)) throw error;
-              throw new Error(
-                `Wallet batch request failed: ${errorMessage(error)}`,
-                { cause: error },
-              );
+              throw walletFailure("batch request", error);
             });
           }
         : undefined),
@@ -398,7 +404,11 @@ export function buildEvmExecutionRuntime(
                 : undefined;
             if (!typed && !personal)
               throw new Error("Message commit has nothing to sign");
-            if (activeConnector && signTypedDataAsync && signMessageAsync)
+            if (activeConnector && signTypedDataAsync && signMessageAsync) {
+              if (typed?.domain?.chainId !== undefined) {
+                await checkSigningChain(payload);
+                await checkConnectorAccess(payload.signer);
+              }
               return (
                 typed
                   ? signTypedDataAsync({
@@ -412,11 +422,9 @@ export function buildEvmExecutionRuntime(
                       connector: activeConnector,
                     })
               ).catch((error: unknown) => {
-                throw new Error(
-                  `Wallet signature request failed: ${errorMessage(error)}`,
-                  { cause: error },
-                );
+                throw walletFailure("signature request", error);
               });
+            }
             const local = walletClient?.account;
             if (!walletClient || local?.type !== "local")
               throw new Error("Expected signing wallet is not connected");
@@ -438,34 +446,10 @@ export function buildEvmExecutionRuntime(
             executeWalletKitTransaction({
               payload,
               state: {
+                ...kitState(activeAddress as `0x${string}` | undefined),
                 currentChainId:
                   execution?.chainIdAlreadySelected ?? runtime.currentChainId,
-                capabilities,
                 nativeWalletExecution: runtime.nativeWalletExecution,
-                sendCallsSyncAsync: sendCallsSyncAsync
-                  ? async (args) =>
-                      sendCallsSyncAsync({
-                        ...args,
-                        account: activeAddress as `0x${string}` | undefined,
-                        connector: runtime.activeConnector,
-                      })
-                  : undefined,
-                sendTransactionAsync: async (args) =>
-                  sendTransactionAsync({
-                    ...args,
-                    account: activeAddress as `0x${string}` | undefined,
-                    connector: runtime.activeConnector,
-                  }),
-                switchChainAsync: switchChainAsync
-                  ? async ({ chainId }) =>
-                      switchChainAsync({
-                        chainId,
-                        connector: runtime.activeConnector,
-                      })
-                  : undefined,
-                chainsById: runtime.chainsById,
-                getPreferredRpcUrl,
-                waitForTransactionReceipt: runtime.waitForTransactionReceipt,
               },
             })
         : undefined),
@@ -480,14 +464,14 @@ export function buildEvmExecutionRuntime(
             const signature = await signTypedDataAsync({
               ...(signArgs as Record<string, unknown>),
               account: payload.signer ?? evm.activeEvmConnection?.address,
-              connector: runtime.activeConnector,
+              connector: activeConnector,
             } as never);
             return { signature };
           }
         : undefined),
     signMessage:
       runtime.signMessage ??
-      (evm.signMessageForAccount || runtime.signMessageAsync
+      (evm.signMessageForAccount || signMessageAsync
         ? async (payload) => {
             const messageArgs = toViemSignMessageArgs(payload);
             if (!messageArgs) {
@@ -510,12 +494,12 @@ export function buildEvmExecutionRuntime(
             // The outer guard admits this branch when only
             // `signMessageForAccount` exists but its preconditions above are not
             // met; fail loudly instead of dereferencing an undefined signer.
-            if (!runtime.signMessageAsync) {
+            if (!signMessageAsync) {
               throw new Error("No EVM signer available to sign message");
             }
-            const signature = await runtime.signMessageAsync({
+            const signature = await signMessageAsync({
               ...(messageArgs as Record<string, unknown>),
-              connector: runtime.activeConnector,
+              connector: activeConnector,
             } as never);
             return { signature };
           }

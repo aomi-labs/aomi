@@ -8,14 +8,29 @@ export function projectCommitEvent(
   owners: Map<string, string>,
   controller?: CommitController,
 ) {
+  if (event.type === "commit_admitted") {
+    if (event.turn_id)
+      owners.set("broadcast-terminal:" + event.operation_id, event.turn_id);
+    return;
+  }
+  if (
+    event.type === "turn_state_changed" &&
+    event.turn_id &&
+    event.parent_turn_id
+  ) {
+    if (!owners.has(event.turn_id))
+      owners.set(event.turn_id, event.parent_turn_id);
+    return;
+  }
+  // Old native commit tools predate typed admissions. Package display and
+  // tool output are never authoritative for wallet ownership.
   if (event.type !== "message" && event.type !== "tool_complete") return;
   const tool = event.tool_name?.split("::").at(-1) ?? "";
-  if (
-    !/^(?:run_workflow|commit_txs|(?:evm|svm)_commit_(?:txs|tx|ix|message))$/.test(
+  const native =
+    /^(?:run_workflow|commit_txs|(?:evm|svm)_commit_(?:txs|tx|ix|message))$/.test(
       tool,
-    )
-  )
-    return;
+    );
+  if (!native) return;
   if (
     event.type === "message" &&
     (!event.tool_result || event.sender !== "agent")

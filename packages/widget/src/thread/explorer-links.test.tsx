@@ -29,6 +29,7 @@ const MATRIX = [
   [11155111, "https://sepolia.etherscan.io"],
   [137, "https://polygonscan.com"],
   [42161, "https://arbiscan.io"],
+  [421614, "https://sepolia.arbiscan.io"],
   [10, "https://optimistic.etherscan.io"],
   [8453, "https://basescan.org"],
   [84532, "https://sepolia.basescan.org"],

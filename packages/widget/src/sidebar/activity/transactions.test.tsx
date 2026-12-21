@@ -322,6 +322,89 @@ describe("card headings from the host's display", () => {
     expect(failed).toHaveTextContent("Failed");
   });
 
+  const serviceHistory = (
+    outcome: string,
+    {
+      request = "service",
+      network = "testnet",
+      asset = "eth",
+      amount = "0.5",
+    } = {},
+  ) =>
+    render(
+      <HistoryRow
+        transaction={{
+          id: "service",
+          turnId: "turn",
+          family: "evm",
+          kind: "message",
+          stage: "committed",
+          label: "Open ETH long",
+          raw: {},
+          location: { package: "example/service", name: "Example", network },
+          commit: commit({
+            commit_id: "service",
+            state: "confirmed",
+            display: {
+              ...shownAs("Open ETH long"),
+              chips: [
+                {
+                  kind: "asset",
+                  package: "example/service",
+                  network: "testnet",
+                  asset: "eth",
+                  symbol: "ETH",
+                  usage: "position",
+                  label: "≈+2 ETH",
+                  icon: "token:eth",
+                },
+              ],
+            },
+            service_receipt: {
+              request_id: request,
+              outcome,
+              presentation: {
+                label: "Partially filled",
+                quantity: { asset, symbol: "ETH", amount, usage: "position" },
+                detail: "$1450.10 average",
+              },
+            },
+          }),
+        }}
+      />,
+    );
+
+  it("expands the applied quantity in History independently of the estimate", () => {
+    const { container } = serviceHistory("applied");
+    expect(screen.getByText("0.5 ETH")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Partially filled"));
+    expect(screen.getByText("0.5 ETH")).toBeVisible();
+    expect(screen.getByText("$1450.10 average")).toBeVisible();
+    expect(container).not.toHaveTextContent("≈+2 ETH");
+  });
+
+  it.each([
+    ["unknown", "Unconfirmed"],
+    ["pending", "Pending"],
+    ["rejected", "Rejected"],
+  ])("separates the %s service result from authorization", (outcome, word) => {
+    const { container } = serviceHistory(outcome);
+    expect(container).toHaveTextContent(word);
+    expect(container).not.toHaveTextContent("Partially filled");
+    expect(container.querySelector("details")).toBeNull();
+  });
+
+  it.each([
+    { request: "other" },
+    { network: "other" },
+    { asset: "other" },
+    { amount: "NaN" },
+  ])("omits unbound or invalid receipt amounts with %j", (change) => {
+    const { container } = serviceHistory("applied", change);
+    expect(container.querySelector("details")).toBeNull();
+    expect(container).not.toHaveTextContent("average");
+  });
+
   it("G9: a commit failed only by its expired dependency reads Not sent", () => {
     const { container } = render(
       <HistoryRow

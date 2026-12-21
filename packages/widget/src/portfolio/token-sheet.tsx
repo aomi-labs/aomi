@@ -25,9 +25,17 @@ import {
   formatPrice,
   tokenGroups,
   type TokenGroup,
+  type ServiceRow,
 } from "./model";
 import { formatUsd, plural } from "@aomi-labs/client/trace";
-import { ChainLabel, groupAmount, TokenMark, toneText } from "./parts";
+import {
+  ChainLabel,
+  GroupMark,
+  GroupChains,
+  groupAmount,
+  tokenTitle,
+  toneText,
+} from "./parts";
 
 const SPANS: { value: PriceHistorySpan; label: string; words: string }[] = [
   { value: "7d", label: "7d", words: "7 days" },
@@ -145,7 +153,7 @@ export function PriceBlock({
         data-testid="token-price"
         className={
           compact
-            ? "type-title font-medium tabular-nums tracking-tight"
+            ? "type-title font-medium tracking-tight tabular-nums"
             : "type-amount tabular-nums"
         }
       >
@@ -273,7 +281,7 @@ export function PriceBlock({
             formatPrice(prices[dot]!)
           }
           className={cn(
-            "text-aomi-accent focus-visible:ring-aomi-ring relative cursor-default touch-none select-none outline-none focus-visible:ring-2",
+            "text-aomi-accent focus-visible:ring-aomi-ring relative cursor-default touch-none outline-none select-none focus-visible:ring-2",
             compact ? "h-[44px] [@media(max-height:480px)]:h-9" : "h-[88px]",
           )}
         >
@@ -392,8 +400,10 @@ export function TokenSheet({
   history,
   onAsk,
   onClose,
+  onAccount,
 }: {
   group: TokenGroup;
+  onAccount?: (row: ServiceRow) => void;
   balancesAt: number | null;
   history: (
     asset: string,
@@ -406,7 +416,10 @@ export function TokenSheet({
   const [returnTo, setReturnTo] = useState<string>();
   const [picked, setPicked] = useState<string>();
   const selected = picked
-    ? tokenGroups(all.rows.filter((row) => row.wallet.id === picked))[0]
+    ? tokenGroups(
+        all.rows.filter((row) => row.wallet.id === picked),
+        all.serviceRows.filter((row) => row.wallet.id === picked),
+      )[0]
     : undefined;
   const group = selected ?? all;
   const holder = group.wallets.length === 1 ? group.wallets[0] : undefined;
@@ -418,24 +431,22 @@ export function TokenSheet({
       }
     : undefined;
   const { symbol, price } = group;
+  const serviceBalance = group.serviceRows.length > 0;
   const observed =
-    oldest(group.rows.map(({ token }) => token.updated_at)) ?? balancesAt;
+    oldest(
+      [...group.rows, ...group.serviceRows].map(
+        ({ token }) => token.updated_at,
+      ),
+    ) ?? balancesAt;
   const linked = group.rows.filter(isAccountHolding);
-  const target =
-    linked.length === group.rows.length ? group : tokenGroups(linked)[0];
+  const target = tokenGroups(linked)[0];
   const priced = group.rows.find(({ token }) => token.price)?.token;
   const asset = priced ? `${priced.chain}/${priced.address}` : null;
   return (
     <DetailSheet
       kind="token"
-      mark={
-        <TokenMark
-          icon={all.icon}
-          symbol={symbol}
-          className="size-7 shrink-0 self-center"
-        />
-      }
-      title={all.symbol}
+      mark={<GroupMark group={group} className="size-7 shrink-0 self-center" />}
+      title={tokenTitle(all)}
       description={all.name && all.name !== all.symbol ? all.name : "Token"}
       wallet={!!holder || !!picked}
       onClose={onClose}
@@ -457,17 +468,29 @@ export function TokenSheet({
     >
       <DetailBody
         label="Balance"
-        value={group.usd === null ? "Not priced" : formatUsd(group.usd)}
+        value={
+          serviceBalance
+            ? groupAmount(group)
+            : group.usd === null
+              ? "Not priced"
+              : formatUsd(group.usd)
+        }
         side={
-          <span className="type-meta text-aomi-muted break-words tabular-nums">
-            {groupAmount(group)}
-          </span>
+          !serviceBalance && (
+            <span className="type-meta text-aomi-muted break-words tabular-nums">
+              {groupAmount(group)}
+            </span>
+          )
         }
       >
         <div className="border-aomi-border border-b">
           <SectionTabs
             label="Token"
-            items={["Holdings", "Price", "Details"]}
+            items={
+              group.rows.length
+                ? ["Holdings", "Price", "Details"]
+                : ["Holdings", "Details"]
+            }
             value={tab}
             onChange={setTab}
           />
@@ -482,6 +505,8 @@ export function TokenSheet({
               <ChainDistribution
                 holder={holder}
                 onBack={onBack}
+                services={group.serviceRows}
+                onAccount={onAccount}
                 chains={group.chains.map((held) => ({
                   ...held,
                   subtitle:
@@ -518,9 +543,11 @@ export function TokenSheet({
         )}
         {tab === "Details" && (
           <div className="divide-aomi-border-soft divide-y pt-2">
-            <Fact label="Price">
-              {price ? formatPrice(price.usd) : "Not priced"}
-            </Fact>
+            {group.rows.length > 0 && (
+              <Fact label="Price">
+                {price ? formatPrice(price.usd) : "Not priced"}
+              </Fact>
+            )}
             {price && (
               <>
                 <Fact label="Price source">{sourceName(price.source)}</Fact>
@@ -530,7 +557,15 @@ export function TokenSheet({
             {observed != null && (
               <Fact label="Balances updated">{ago(observed)}</Fact>
             )}
-            <Fact label="Networks">{plural(group.chains.length, "chain")}</Fact>
+            {serviceBalance ? (
+              <Fact label="Held on">
+                <GroupChains group={group} />
+              </Fact>
+            ) : (
+              <Fact label="Networks">
+                {plural(group.chains.length, "chain")}
+              </Fact>
+            )}
             <Fact label="Wallets">
               {plural(group.wallets.length, "wallet")}
             </Fact>

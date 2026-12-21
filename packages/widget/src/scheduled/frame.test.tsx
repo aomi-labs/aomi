@@ -907,6 +907,87 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
   expect(poll).not.toHaveBeenCalled();
 });
 
+it("offers only an active Instant signer for the package in the script and keeps the owner as its source", async () => {
+  const owner = "0x" + "cd".repeat(20);
+  runtime.walletRows = [
+    {
+      address: owner,
+      kind: "external",
+      linked: true,
+      linkedWalletId: 6,
+      label: "My wallet",
+      capability: "read",
+      family: "evm",
+    },
+  ];
+  const delegation = {
+    owner,
+    package: "example/service",
+    network: "testnet",
+    name: "Example",
+    status: "active",
+    expires_at_ms: Date.now() + 60000,
+    ask_only: false,
+  };
+  const service = {
+    id: "agent-id",
+    addresses: [],
+    connections: [{ key: "portal", ask_mode: "instant" }],
+    delegation,
+  };
+  runtime.account.wallets.agentWallets.mockResolvedValue({
+    pause_all: false,
+    wallets: [
+      service,
+      {
+        ...service,
+        id: "other",
+        delegation: { ...delegation, name: "Other", package: "other/service" },
+      },
+      {
+        ...service,
+        id: "paused",
+        paused: true,
+        delegation: { ...delegation, name: "Paused" },
+      },
+      {
+        ...service,
+        id: "expired",
+        delegation: { ...delegation, name: "Expired", expires_at_ms: 0 },
+      },
+    ],
+  });
+  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
+  openWorkflows({
+    ...workflow,
+    kind: "script",
+    intent: "transaction",
+    packages: ["example/service"],
+    inputs: [],
+  });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Schedule"));
+  fireEvent.click(await screen.findByRole("radio", { name: "Automatic" }));
+  fireEvent.click(screen.getByRole("button", { name: "Signing wallet" }));
+  expect(screen.queryByText("Other · Testnet")).toBeNull();
+  expect(screen.queryByText("Paused · Testnet")).toBeNull();
+  expect(screen.queryByText("Expired · Testnet")).toBeNull();
+  fireEvent.click(await screen.findByText("Example · Testnet"));
+  fireEvent.click(screen.getByText("Review"));
+  expect(screen.queryByText(/delegation:agent/)).toBeNull();
+  fireEvent.click(await screen.findByText("Enable and save"));
+  await waitFor(() =>
+    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+      workflow.id,
+      expect.objectContaining({
+        wallet: "delegation:agent-id",
+        permission: "automatic",
+        inputs: {},
+      }),
+    ),
+  );
+});
+
 it.each(["Time", "Condition"])(
   "binds the selected agent wallet after checking Portal Instant access for %s",
   async (trigger) => {

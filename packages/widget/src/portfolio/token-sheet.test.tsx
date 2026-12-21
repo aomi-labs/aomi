@@ -18,6 +18,8 @@ import { FIXTURE_WALLETS } from "@/test/portfolio";
 import { CappedList } from "./capped-list";
 import { PositionTile, TokenTile } from "./parts";
 import { TokenSheet } from "./token-sheet";
+import ServiceDetail from "./service-detail";
+import { accountReference } from "./service-reference";
 
 // jsdom has no PointerEvent; a MouseEvent carries clientX and pointerType.
 if (typeof window.PointerEvent === "undefined")
@@ -49,6 +51,171 @@ const history: PriceHistoryResponse = {
   source: "defillama",
   fetched_at: 1_765_411_260,
 };
+
+describe("service holdings", () => {
+  const location = {
+    package: "example/service",
+    name: "Service",
+    network: "mainnet",
+  };
+  const row = eth.rows[0]!;
+  const account = {
+    id: "7",
+    label: null,
+    unpriced: 0,
+    holdings: [],
+    equity_usd: "2000",
+    available_usd: "1500",
+    usd: 2000,
+  };
+  const held = {
+    location,
+    account,
+    wallet: row.wallet,
+    address: row.address,
+    available: "0.5",
+    token: {
+      symbol: "ETH",
+      group: "eth",
+      icon: "token:eth",
+      name: null,
+      amount: 1,
+      usd: null,
+    },
+  };
+  it("opens current funds and shows each position’s margin inside its account", async () => {
+    const base = view.positions[0]!.position;
+    const position = {
+      ...base,
+      key: "service:example:service:mainnet/7/position",
+      account: account.id,
+      location,
+      name: "ETH long",
+      kind: "perp",
+      legs: [{ ...base.legs[0]!, role: "long", amount: 2, symbol: "ETH" }],
+      perp: {
+        size_usd: 4000,
+        collateral_usd: 200,
+        mark_usd: 2000,
+        entry_usd: 2000,
+        liquidation_usd: null,
+      },
+    };
+    render(
+      <ServiceDetail
+        target={accountReference(held)}
+        accounts={[{ ...held, coverage: "full" }]}
+        portfolio={{
+          ask: vi.fn(),
+          history: vi.fn(),
+          packageNames: names,
+          positions: [{ ...row, position }],
+          tokens: tokenGroups([], [held]),
+          status: "ready",
+          updating: false,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("$1,500.00")).toBeVisible();
+    expect(screen.getByRole("button", { name: /ETH long/ })).toHaveTextContent(
+      "$200.00 margin",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^ETH 1$/ }));
+    expect(await screen.findByText("Held on")).toBeVisible();
+  });
+  it("links a historical position to its account without substituting a spot balance", () => {
+    const inspectService = vi.fn();
+    render(
+      <ServiceDetail
+        target={{
+          ...accountReference(held),
+          kind: "asset",
+          usage: "position",
+          asset: "eth",
+          symbol: "ETH",
+          icon: "token:eth",
+          position: "old-position",
+        }}
+        accounts={[{ ...held, coverage: "full" }]}
+        portfolio={{
+          ask: vi.fn(),
+          history: vi.fn(),
+          inspectService,
+          packageNames: names,
+          positions: [],
+          tokens: tokenGroups([], [held]),
+          status: "ready",
+          updating: false,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("ETH")).toBeVisible();
+    expect(screen.getByText(/This position isn’t/)).toBeVisible();
+    expect(screen.queryByText("Held on")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View account" }));
+    expect(inspectService).toHaveBeenCalledWith(accountReference(held));
+  });
+
+  it("keeps testnet balances identifiable across services and preserves the quantity", () => {
+    const group = tokenGroups(
+      [],
+      ["first", "second"].map((name) => ({
+        ...held,
+        location: { package: "example/" + name, name, network: "testnet" },
+        token: { ...held.token, group: "testnet:eth", amount: 1.6619 },
+      })),
+    )[0]!;
+    render(<TokenTile group={group} manyWallets={false} onOpen={vi.fn()} />);
+    const tile = screen.getByRole("button", { name: "Open ETH · Testnet" });
+    expect(tile).toHaveTextContent("2 places · Testnet");
+    expect(tile).toHaveTextContent("3.3238 ETH");
+  });
+
+  it("service funds have no chain, contract, transfer actions or price history", () => {
+    const onAccount = vi.fn();
+    const group = tokenGroups([], [held])[0]!;
+    render(
+      <TokenSheet
+        group={group}
+        onAccount={onAccount}
+        balancesAt={1}
+        history={vi.fn()}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Held on")).toBeVisible();
+    expect(screen.getByText("Service · Mainnet")).toBeVisible();
+    expect(screen.getByText("0.5 available")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Service · Mainnet/ }));
+    expect(onAccount).toHaveBeenCalledWith(held);
+    for (const name of ["Send", "Swap", "Bridge", "Price", "Contracts"])
+      expect(screen.queryByText(name)).toBeNull();
+  });
+  it("combines verified live holdings but hands only deployments to Send", () => {
+    const group = tokenGroups([row], [held])[0]!;
+    const ask = vi.fn();
+    render(
+      <TokenSheet
+        group={group}
+        balancesAt={1}
+        history={vi.fn()}
+        onAsk={ask}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Service · Mainnet")).toBeVisible();
+    expect(group.amount).toBe((row.token.amount ?? 0) + 1);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(ask.mock.calls[0]?.[0]).toMatchObject({
+      amount: row.token.amount,
+      rows: [row],
+      serviceRows: [],
+    });
+  });
+});
 
 describe("token tile", () => {
   it("shows the total, the 24h change, its chains and its wallets", () => {
@@ -214,7 +381,7 @@ describe("token sheet", () => {
         .map((row) => row.address),
     );
     click(/^Safe/);
-    await waitFor(() => expect(screen.getByText("By chain")).toBeVisible());
+    await waitFor(() => expect(screen.getByText("Held on")).toBeVisible());
     expect(screen.getByText("Base")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Base/ })).toBeNull();
     expect(screen.queryByText("Native token")).toBeNull();
@@ -344,7 +511,7 @@ describe("token sheet", () => {
       />,
     );
     const holdings = screen.getByRole("region", { name: "Holdings" });
-    expect(within(holdings).getByText("By chain")).toBeVisible();
+    expect(within(holdings).getByText("Held on")).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Back to holdings" }),
     ).toBeNull();

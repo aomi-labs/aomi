@@ -22,6 +22,10 @@ export const providerName = (provider: LoginProvider) =>
 export const familyTag = (family: WalletFamily) =>
   family === "evm" ? "EVM" : "SVM";
 
+/** Wallet identity uses the address, independent of the selected app. */
+export const sameAccount = (a: string, b: string) =>
+  a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
+
 /** What an agent wallet is called where a wallet app's name would go. */
 export const AGENT_WALLET = "Agent wallet";
 

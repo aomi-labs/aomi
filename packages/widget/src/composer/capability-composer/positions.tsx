@@ -1,10 +1,7 @@
 "use client";
-import {
-  tokenChainLabel,
-  type CapabilityHint,
-  type PortfolioPosition,
-} from "@aomi-labs/client";
+import { type CapabilityHint, type PortfolioPosition } from "@aomi-labs/client";
 import { StackIcon } from "@/icons/ui-icons";
+import { ServiceMark } from "@/icons/service-mark";
 import { traceIcon, type TracePackageIcon } from "@/thread/trace-icons";
 import {
   formatUsd,
@@ -19,6 +16,8 @@ import {
   pickerPositions,
   pickerTokens,
   positionTitle,
+  positionAmount,
+  positionPlace,
   type PositionGroup,
   type PositionRow,
   type TokenGroup,
@@ -28,12 +27,26 @@ import { tokenPickerItem } from "./tokens";
 
 /**
  * A position's mark: the API's icon (a protocol's logo, or a vault share's
- * token), else the package's logo. Never a token with a corner badge.
+ * token), or a verified market asset with its service badge.
  */
 export function positionMark(
   position: PortfolioPosition,
   packages?: readonly TracePackageIcon[],
 ) {
+  const { location, icon } = position;
+  if (location) {
+    const symbol = position.legs[0]?.symbol ?? undefined;
+    return function MarketMark({ className }: { className?: string }) {
+      return (
+        <ServiceMark
+          location={location}
+          icon={icon}
+          symbol={symbol}
+          className={className}
+        />
+      );
+    };
+  }
   const symbol = position.legs.find((leg) => leg.sign > 0)?.symbol;
   return traceIcon(position.icon ?? `package:${position.package}`, packages, {
     symbol: symbol ?? undefined,
@@ -48,7 +61,8 @@ export function positionPickerItem(
   const { wallets, usd } = market;
   const { position } = wallets[0];
   const label = positionTitle(position, names);
-  const pkg = packageName(position.package, names);
+  const pkg = position.location?.name ?? packageName(position.package, names);
+  const network = positionPlace(position);
   return {
     key: "position:" + market.group,
     kind: "position",
@@ -59,11 +73,15 @@ export function positionPickerItem(
     description: [
       kindLabel(position.kind),
       ...(position.kind === "lending" ? [] : [pkg]),
-      tokenChainLabel(position.chain),
-      usd === null ? "–" : formatUsd(usd),
+      network,
+      position.location
+        ? positionAmount(position)
+        : usd === null
+          ? "–"
+          : formatUsd(usd),
       ...(wallets.length > 1 ? [plural(wallets.length, "wallet")] : []),
     ].join(" · "),
-    searchText: `${label} ${pkg} ${tokenChainLabel(position.chain)}`,
+    searchText: `${label} ${pkg} ${network}`,
     Icon: positionMark(position),
     position,
   };

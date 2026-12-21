@@ -399,6 +399,14 @@ describe("WorkingTrace", () => {
     }
   });
 
+  it("stops announcing an unfinished step as running when its turn stops", () => {
+    const step = view({ done: false });
+    const row = render(<ToolStepRow view={step} active animate={false} />);
+    expect(row.getByText("Running")).toBeInTheDocument();
+    row.rerender(<ToolStepRow view={step} active={false} animate={false} />);
+    expect(row.queryByText("Running")).not.toBeInTheDocument();
+  });
+
   it("shows every chip the host sends, in its order, and a waiting marker", () => {
     const { getByText, queryByText, container } = render(
       <ToolStepRow
@@ -712,6 +720,67 @@ describe("WorkingTrace", () => {
     expect(body).toHaveAttribute("aria-hidden", "false");
     expect(body).toHaveClass("grid-rows-[1fr]", "opacity-100");
     expect(body).toContainElement(text);
+  });
+
+  it("freezes active work at admission and starts the quiet timer fresh on resume", () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.now();
+      const events: Event[] = [
+        {
+          type: "turn_state_changed",
+          state: "processing",
+          turn_id: "turn",
+          event_id: "1",
+          sequence: 1,
+          occurred_at: now - 5_000,
+        },
+        {
+          type: "commit_admitted",
+          operation_id: "op",
+          commit_id: "op",
+          wait: "approval",
+          turn_id: "turn",
+          event_id: "2",
+          sequence: 2,
+          occurred_at: now,
+        },
+      ];
+      const props = {
+        running: true,
+        items: [],
+        phaseTurnIds: ["turn", "broadcast-terminal:op"],
+      };
+      const view = render(
+        <WorkingTrace {...props} waiting phaseEvents={events} />,
+      );
+      act(() => vi.advanceTimersByTime(95_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent("5s");
+      events.push(
+        {
+          type: "turn_state_changed",
+          state: "complete",
+          turn_id: "turn",
+          event_id: "3",
+          sequence: 3,
+          occurred_at: Date.now(),
+        },
+        {
+          type: "turn_state_changed",
+          state: "processing",
+          turn_id: "broadcast-terminal:op",
+          event_id: "4",
+          sequence: 4,
+          occurred_at: Date.now(),
+        },
+      );
+      view.rerender(<WorkingTrace {...props} phaseEvents={events} />);
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent("6s");
+      expect(view.queryByText("taking a bit longer")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stays Working-open while it waits for a signature", () => {

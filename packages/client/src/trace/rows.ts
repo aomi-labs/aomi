@@ -107,6 +107,16 @@ const addressKey = (address = "") =>
  * An EVM address in one case (the host keeps a supplied spelling), Solana's
  * as written. */
 export const chipKey = (chip: DisplayChip): string => {
+  if (chip.kind === "asset" || chip.kind === "account")
+    return [
+      chip.kind,
+      chip.label,
+      chip.package,
+      chip.network,
+      addressKey(chip.owner),
+      chip.account,
+      chip.kind === "asset" ? (chip.position ?? chip.asset) : undefined,
+    ].join("|");
   const address = "address" in chip ? (chip.address ?? "") : "";
   return [
     chip.kind,
@@ -117,7 +127,8 @@ export const chipKey = (chip: DisplayChip): string => {
 };
 
 export const isPackageChip = (chip: DisplayChip) =>
-  chip.kind === "text" && chip.icon.startsWith("package:");
+  chip.kind === "account" ||
+  (chip.kind === "text" && chip.icon.startsWith("package:"));
 
 /** How long a pill stays on a full header (higher stays longer): amounts,
  * status, what the step is about (token, target: a package too), counts,
@@ -125,12 +136,14 @@ export const isPackageChip = (chip: DisplayChip) =>
 export function chipRank(chip: DisplayChip): number {
   switch (chip.kind) {
     case "amount":
+    case "asset":
     case "unbound":
       return 4;
     case "status":
       return 3;
     case "token":
     case "contract":
+    case "account":
     case "address":
       return 2;
     case "count":

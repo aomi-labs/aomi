@@ -1,12 +1,18 @@
 import type {
+  ActionRequest,
+  AomiServiceLocation,
+  MessageCommitReview,
   SessionAction as Action,
   CommitController,
   CommitView,
   Display,
+  DisplayChip,
   Event,
 } from "@aomi-labs/client";
 import {
   isMessageReview,
+  parseChainId,
+  verifiedMessageAction,
   normalizeSolanaCluster,
   summarizeSimulation,
 } from "@aomi-labs/client";
@@ -27,6 +33,7 @@ export type ActivityTransaction = {
   face?: { title: string; icon?: string };
   /** The staging step's display, when that step staged only this card. */
   display?: Display;
+  location?: AomiServiceLocation;
   chainId?: number;
   cluster?: string;
   raw: RecordValue;
@@ -135,19 +142,97 @@ function unwrapResult(value: unknown): RecordValue | undefined {
 const packageOf = (id: string): string =>
   id.split("/").length === 3 ? id.slice(0, id.lastIndexOf("/")) : id;
 
+/** Only the host's reviewed asset can supply a mark for this service. */
+export function serviceAssetChip(
+  chips: Display["chips"] | undefined,
+  location: AomiServiceLocation,
+  asset: unknown,
+  symbol: unknown,
+) {
+  return chips?.find(
+    (chip): chip is Extract<DisplayChip, { kind: "asset" }> =>
+      chip.kind === "asset" &&
+      chip.package === location.package &&
+      chip.network === location.network &&
+      chip.asset === asset &&
+      chip.symbol === symbol,
+  );
+}
+
+/** Approval and external execution can finish at different times. This
+ * line only describes effects that the service acknowledged. */
+export function receiptStatus(tx: ActivityTransaction) {
+  const receipt = tx.commit?.service_receipt;
+  if (
+    tx.commit?.state !== "confirmed" ||
+    !receipt ||
+    receipt.request_id !== tx.commit.commit_id ||
+    !tx.location
+  )
+    return;
+  if (receipt.status === "not_dispatched")
+    return { word: "Not sent", tone: "muted" as const };
+  if (receipt.outcome === "rejected")
+    return { word: "Rejected", tone: "danger" as const };
+  if (receipt.outcome === "pending")
+    return { word: "Pending", tone: "muted" as const };
+  if (receipt.outcome !== "applied")
+    return { word: "Unconfirmed", tone: "muted" as const };
+  const shown = record(receipt.presentation);
+  const label = string(shown?.label);
+  const quantity = record(shown?.quantity);
+  const amount = string(quantity?.amount);
+  const detail = string(shown?.detail);
+  const asset = quantity?.asset
+    ? serviceAssetChip(
+        tx.commit.display?.chips,
+        tx.location,
+        quantity.asset,
+        quantity.symbol,
+      )
+    : undefined;
+  return {
+    word: label && label.length <= 32 ? label : "Completed",
+    tone: "done" as const,
+    // A suggested size in the review is never evidence of execution.
+    executed:
+      asset &&
+      amount &&
+      amount.length <= 64 &&
+      /^[+-]?\d+(?:\.\d+)?$/.test(amount)
+        ? {
+            amount,
+            asset,
+            detail: detail && detail.length <= 80 ? detail : undefined,
+          }
+        : undefined,
+  };
+}
+
+/** Shared by the chat sidebar and standalone sign page. */
+export function messageCard(review: MessageCommitReview, view: CommitView) {
+  const action = verifiedMessageAction(review);
+  return {
+    kind: "message",
+    label: action?.title ?? (review.description || "Sign message"),
+    ...(action
+      ? { location: action.location }
+      : view.chain_family === "svm"
+        ? { cluster: view.chain_ref }
+        : { chainId: messageChainId(review) }),
+  };
+}
+
 /**
  * The network a message signature is for, only when the message itself names
  * it: an EIP-712 `domain.chainId`. A commit's own chain id is the wallet's
  * active chain for a plain-text message, so it never counts.
  */
-function messageChainId(commit: CommitView): number | undefined {
-  const payloads = record(record(commit.review)?.request)?.payloads;
+function messageChainId({ payloads }: MessageCommitReview): number | undefined {
   for (const payload of Array.isArray(payloads) ? payloads : []) {
     const raw = record(record(record(payload)?.typed_data)?.domain)?.chainId;
-    const chainId =
-      typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
-    if (typeof chainId === "number" && Number.isSafeInteger(chainId) && chainId)
-      return chainId;
+    const chainId = parseChainId(raw);
+    if (chainId) return chainId;
   }
   return undefined;
 }
@@ -316,7 +401,7 @@ export function selectActivity(
   /** The tool event that created each commit, for commits with no staged tx. */
   const commitOrigins = new Map<
     string,
-    { sequence: number; turnId: string | null }
+    { sequence: number; turnId: string | null; display?: Display }
   >();
   const checks: BridgeStatus[] = [];
   const actions = new Map<string, Action>();
@@ -388,6 +473,7 @@ export function selectActivity(
         const id = string(record(view)?.commit_id);
         if (id && !commitOrigins.has(id))
           commitOrigins.set(id, {
+            display,
             sequence: event.sequence,
             turnId: event.turn_id,
           });
@@ -660,12 +746,8 @@ export function selectActivity(
     if (isMessageReview(review)) {
       transactions.push({
         ...row,
-        label: review.description || "Sign message",
-        kind: "message",
-        // Only a chain the message names; the commit's own is the wallet's.
-        ...(commit.chain_family === "svm"
-          ? { cluster: commit.chain_ref }
-          : { chainId: messageChainId(commit) }),
+        ...messageCard(review, commit),
+        display: origin?.display,
         raw: {},
       });
       continue;
@@ -721,8 +803,13 @@ export function faceOf(
   tx: ActivityTransaction,
   ownsCommit: boolean,
 ): NonNullable<ActivityTransaction["face"]> {
+  // The host's verified action has priority over the tool's chat topic.
+  if (tx.location) return { title: tx.label };
+  if (tx.kind === "message" && tx.display?.title.source === "model")
+    return { title: tx.display.title.done, icon: tx.display.icon };
   const commit = ownsCommit ? tx.commit?.display : undefined;
-  if (commit) return { title: commit.title.done, icon: commit.icon };
+  if (commit && (tx.kind !== "message" || commit.title.source === "model"))
+    return { title: commit.title.done, icon: commit.icon };
   const label = tx.label.split("\n")[0]!.trim();
   return {
     title: label || tx.display?.title.done || "",
