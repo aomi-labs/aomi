@@ -663,8 +663,12 @@ describe("service portfolio", () => {
     expect(screen.queryByTestId("portfolio-total")).toBeNull();
     expect(screen.getByText("$9,985.00")).toBeVisible();
     expect(screen.getByText("$9,736.00 available")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Open USDC" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Open LIT" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open USDC · Testnet" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open LIT · Testnet" }),
+    ).toBeVisible();
     expect(screen.queryByTestId("portfolio-positions")).toBeNull();
     expect(screen.queryByText("Account equity")).toBeNull();
   });

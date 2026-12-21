@@ -1,7 +1,7 @@
 "use client";
 
 import { formatChange } from "@/lib/format-change";
-import { ServiceMark, serviceName } from "@/icons/service-mark";
+import { ServiceMark, serviceName, networkName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -40,6 +40,7 @@ import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
+  detailAmount,
   formatAmount,
   kindLabel,
   activeLeg,
@@ -292,7 +293,20 @@ export function GroupMark({
   return <TokenMark icon={icon} symbol={symbol} className={className} />;
 }
 
+// Balances on other networks are grouped separately from live tokens.
+// Keep the network visible even when the group spans several services.
+function groupNetwork(group: TokenGroup) {
+  const network = group.serviceRows[0]?.location.network;
+  return network && network !== "mainnet" ? networkName(network) : undefined;
+}
+
+export function tokenTitle(group: TokenGroup) {
+  const network = groupNetwork(group);
+  return network ? group.symbol + " · " + network : group.symbol;
+}
+
 export function GroupChains({ group }: { group: TokenGroup }) {
+  const network = groupNetwork(group);
   const services = new Map(
     group.serviceRows.map(({ location }) => [serviceKey(location), location]),
   );
@@ -316,6 +330,7 @@ export function GroupChains({ group }: { group: TokenGroup }) {
         ]}
       />
       {plural(count, services.size ? "place" : "chain")}
+      {network && " · " + network}
     </span>
   );
 }
@@ -414,7 +429,7 @@ export function Change({ percent }: { percent?: number | null }) {
 export const groupAmount = (group: TokenGroup) =>
   group.amount === null
     ? "Amount unknown"
-    : `${formatAmount(group.amount)} ${group.symbol}`;
+    : `${group.serviceRows.length ? detailAmount(group.amount) : formatAmount(group.amount)} ${group.symbol}`;
 
 /** Muted marks in one line, separated by a middle dot. */
 export function MetaLine({
@@ -567,7 +582,7 @@ function PositionBalances({ group }: { group: PositionGroup }) {
         <span className="type-row truncate">
           {market.amount == null
             ? "Size unavailable"
-            : `${formatAmount(market.amount)} ${market.symbol}`}
+            : `${detailAmount(market.amount)} ${market.symbol}`}
         </span>
         <span className="text-aomi-muted">
           {formatUsd(position.perp.size_usd)} size
@@ -748,7 +763,7 @@ export function TokenTile({
   return (
     <button
       type="button"
-      aria-label={"Open " + group.symbol}
+      aria-label={"Open " + tokenTitle(group)}
       onClick={onOpen}
       className={cn(
         tileClass,

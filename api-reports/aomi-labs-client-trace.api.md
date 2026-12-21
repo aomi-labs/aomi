@@ -252,6 +252,7 @@ export const memberChips: (member: StepView, group: StepView) => ({
     position?: string;
     kind: "asset";
     label: string;
+    account?: string;
 } | {
     chain?: string;
     amount: string;

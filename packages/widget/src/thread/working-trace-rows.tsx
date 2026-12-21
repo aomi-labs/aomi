@@ -244,7 +244,7 @@ export const ToolStepRow: FC<{
         >
           {view.title}
         </span>
-        <StatusMark view={view} />
+        {(view.done || active) && <StatusMark view={view} />}
         {/* Touch screens have no hover to reveal the detail affordance. */}
         {hasDetail && (
           <CaretRightIcon

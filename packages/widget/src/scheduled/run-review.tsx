@@ -3,6 +3,8 @@ import { useEffect, useReducer, useState } from "react";
 import {
   isMessageCommit,
   normalizeSolanaCluster,
+  UserState,
+  verifiedMessageAction,
   type CommitHandle,
   type WorkflowRun,
 } from "@aomi-labs/client";
@@ -13,8 +15,8 @@ import { ReviewLoading } from "./run-details";
 import { Settlement } from "./settlement";
 
 type Requests = NonNullable<WorkflowRun["transactions"]>;
-const network = (family: "evm" | "svm", ref: string) =>
-  family === "evm" ? "eip155:" + ref : normalizeSolanaCluster(ref);
+const signingScope = (family: "evm" | "svm", ref: string) =>
+  family === "evm" ? ref : normalizeSolanaCluster(ref);
 
 /** A chat commit belongs to the parent thread. The receipt pins the complete,
  * ordered membership so an unrelated request can never replace a missing leg. */
@@ -30,6 +32,22 @@ export function reviewState(
     order.length === requests.length &&
     members.every((view, i) => {
       const row = requests[i]!;
+      const scope = signingScope(row.family, row.chain);
+      if (isMessageCommit(view)) {
+        const request = view.review?.request;
+        if (
+          members.length !== 1 ||
+          view.signing_mode !== "auto" ||
+          request?.type !== "sign" ||
+          verifiedMessageAction(request)?.signer !== "delegate" ||
+          request.chainFamily !== view.chain_family ||
+          !UserState.sameAddress(
+            { chain: request.chainFamily, address: request.signer },
+            { chain: view.chain_family, address: view.signer },
+          )
+        )
+          return false;
+      }
       return (
         row.ref === order[i] &&
         row.ref === view.commit_id &&
@@ -37,10 +55,8 @@ export function reviewState(
         view.thread_id === thread &&
         row.signer === view.signer &&
         row.family === view.chain_family &&
-        !!network(row.family, row.chain) &&
-        network(row.family, row.chain) ===
-          network(view.chain_family, view.chain_ref) &&
-        !isMessageCommit(view)
+        !!scope &&
+        scope === signingScope(view.chain_family, view.chain_ref)
       );
     });
   if (!valid) return "invalid";
@@ -108,14 +124,13 @@ function Batch({
   if (error || state === "invalid") {
     return (
       <div role="alert" className="flex items-center justify-between gap-2">
-        Couldn’t verify this transaction request.
+        Couldn’t verify this request.
         <AomiButton onClick={retry}>Reload</AomiButton>
       </div>
     );
   }
   if (!handle) return <ReviewLoading />;
   const settled = handle.settlement.done;
-  const chain = network(first.family, first.chain)!;
   const panel = (
     <div
       inert={syncing}
@@ -130,6 +145,13 @@ function Batch({
       />
     </div>
   );
+  // The shared review and history row carry the service and its receipt.
+  // A signing domain is not a settlement network or an explorer link.
+  const chain = isMessageCommit(handle.view)
+    ? undefined
+    : first.family === "evm"
+      ? "eip155:" + first.chain
+      : normalizeSolanaCluster(first.chain);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {syncing && delayed && (
@@ -143,7 +165,7 @@ function Batch({
         </div>
       )}
       {settled && panel}
-      {(multiple || settled) && (
+      {chain && (multiple || settled) && (
         <Settlement
           batch={handle.batch}
           chain={chain}
