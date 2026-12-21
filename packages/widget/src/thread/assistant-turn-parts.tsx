@@ -410,6 +410,29 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
             continuationTurnIds.includes(action.turn_id)),
       )
     : undefined;
+  // The host can confirm before its callback reaches the trace. Once the
+  // wallet has finished, keep showing Working while the receipt arrives.
+  const related =
+    waiting && walletContinuation
+      ? runtime?.commits?.filter((commit) =>
+          continuationTurnIds.includes(
+            `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`,
+          ),
+        )
+      : undefined;
+  const waitingForApproval = related?.some(
+    (commit) => commit.state === "awaiting_approval",
+  );
+  const waitingForWallet =
+    walletContinuation &&
+    (!related?.length ||
+      waitingForApproval ||
+      related.some(
+        (commit) =>
+          (commit.state === "needs_signature" ||
+            commit.state === "awaiting_broadcast") &&
+          commit.approval?.state !== "approved",
+      ));
   const waitingForInput = pending?.some(
     (action) => action.request.type === "user_input",
   );
@@ -426,8 +449,14 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           paused={pausedAtWorkLimit}
           items={traceItems}
           collapseReady={!live}
-          waiting={waiting && (Boolean(pending?.length) || walletContinuation)}
-          waitingLabel={waitingForInput ? "Waiting for your input" : undefined}
+          waiting={waiting && (Boolean(pending?.length) || waitingForWallet)}
+          waitingLabel={
+            waitingForInput
+              ? "Waiting for your input"
+              : waitingForApproval
+                ? "Waiting for your approval"
+                : undefined
+          }
           sending={sending}
           leaving={leaving}
           startedAtMs={startedAtMs}

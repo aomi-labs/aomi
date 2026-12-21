@@ -22,6 +22,7 @@ import {
 const transport = vi.hoisted(() => ({
   events: [] as Event[],
   pendingActions: [],
+  commits: [] as { commit_id: string; state: string }[],
   turnState: "complete" as TurnState,
   stoppedTurnId: undefined as string | undefined,
 }));
@@ -75,7 +76,91 @@ function Fixture() {
 
 afterEach(() => {
   cleanup();
+  transport.commits = [];
   transport.stoppedTurnId = undefined;
+});
+
+it("keeps both Lighter signatures and the order in one waiting trace", () => {
+  transport.events = [];
+  let view: ReturnType<typeof render> | undefined;
+  function add(turn_id: string, event: object) {
+    const sequence = transport.events.length + 1;
+    transport.events = [
+      ...transport.events,
+      {
+        turn_id,
+        sequence,
+        event_id: String(sequence),
+        occurred_at: sequence,
+        ...event,
+      } as Event,
+    ];
+  }
+  add("root", { type: "message", sender: "user", content: "Open an ETH long" });
+  let turn = "root";
+  for (const [id, tool] of [
+    ["restrict", "lighter_connect"],
+    ["register", "lighter_connect"],
+    ["trade", "lighter_order"],
+  ]) {
+    const trade = id === "trade";
+    const commit = {
+      commit_id: id,
+      state: trade ? "awaiting_approval" : "needs_signature",
+      review: { request: { type: "sign", executionKind: "evm_message" } },
+    };
+    transport.commits = [...transport.commits, commit];
+    add(turn, {
+      type: "message",
+      sender: "agent",
+      content: "",
+      message_key: id,
+      tool_name: tool,
+      display: {
+        tier: 1,
+        icon: "glyph:sign",
+        title: { source: "model", running: "Preparing", done: "Prepared" },
+        chips: [],
+      },
+      tool_result: [
+        "Sign",
+        JSON.stringify({ status: "pending_approval", commits: [commit] }),
+      ],
+    });
+    add(turn, { type: "turn_state_changed", state: "complete" });
+    transport.turnState = "complete";
+    if (!view) view = render(<Fixture />);
+    else view.rerender(<Fixture />);
+    expect(screen.getAllByTestId("assistant-row")).toHaveLength(1);
+    expect(
+      screen.getByText(
+        trade ? "Waiting for your approval" : "Waiting for your signature",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+    transport.commits = transport.commits.map((c) => ({
+      ...c,
+      state: trade ? "expired" : "confirmed",
+    }));
+    view.rerender(<Fixture />);
+    expect(screen.getByText("Working")).toBeTruthy();
+    turn = "broadcast-terminal:" + id;
+    add(turn, { type: "turn_state_changed", state: "processing" });
+    transport.turnState = "processing";
+    view.rerender(<Fixture />);
+    expect(screen.getByText("Working")).toBeTruthy();
+  }
+  add(turn, {
+    type: "message",
+    sender: "agent",
+    content: "Order expired.",
+    message_key: turn + ":response",
+  });
+  add(turn, { type: "turn_state_changed", state: "complete" });
+  transport.turnState = "complete";
+  view!.rerender(<Fixture />);
+  expect(screen.getAllByTestId("assistant-row")).toHaveLength(1);
+  expect(screen.queryByText("Waiting for your signature")).toBeNull();
 });
 
 it("keeps Copy hidden and one trace active through receipts and a second-chain commit, then settles", async () => {

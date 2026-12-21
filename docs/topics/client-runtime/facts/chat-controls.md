@@ -46,6 +46,11 @@ then records a durable `branch` event listing the removed message keys and turns
 followed by the new user message and the new answer. `SessionSnapshot.events`
 keeps the full ledger for receipts and audit; `SessionSnapshot.messages` and
 `projectConversationEvents` give the active conversation, also after reload.
+A package signature stays in the same trace as its originating tool, including
+when a callback requests another signature. The trace waits for a wallet
+signature or an in-app approval and resumes on the callback. A tool topic
+labels the card. Only the host review describes the action being signed.
+
 A rerun also hides wallet callbacks owned by the removed turns, including
 callbacks that arrive later. The raw ledger still holds the receipts.
 Branch events from the first release kept the user message with replaced text;

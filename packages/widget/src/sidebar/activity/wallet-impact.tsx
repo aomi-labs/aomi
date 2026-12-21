@@ -1,5 +1,6 @@
 "use client";
 import { cn } from "@/lib/cn";
+import { useExpiry } from "@/commit/use-expiry";
 import { isTradingMessage } from "./model";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
@@ -135,10 +136,21 @@ export function ImpactPanel({
   const safePage = Math.min(page, pages - 1);
   const shown = entries.slice(safePage * size, safePage * size + size);
   const trading = isTradingMessage(request);
+  if (
+    trading &&
+    request.type === "sign" &&
+    message?.rows.length === 1 &&
+    message.rows[0]?.kind === "text"
+  ) {
+    return (
+      <TradingReview
+        text={message.rows[0].text}
+        expiresAt={request.expiresAt}
+      />
+    );
+  }
   const heading = message
-    ? trading
-      ? "Perpetuals"
-      : messageHeading(message)
+    ? messageHeading(message)
     : balanceChanges.length && approvals.length
       ? "Wallet changes"
       : balanceChanges.length
@@ -217,7 +229,6 @@ export function ImpactPanel({
               key={`${entry.value.kind}-${safePage}-${index}`}
               row={entry.value}
               tokens={message?.tokens}
-              trading={trading}
             />
           ),
         )}
@@ -367,7 +378,7 @@ function AssetChange({
         <p className="type-eyebrow text-aomi-muted">
           {presentation.verb}
           {context ? (
-            <span className="ml-1 normal-case tracking-normal">
+            <span className="ml-1 tracking-normal normal-case">
               · {context}
             </span>
           ) : null}
@@ -492,7 +503,7 @@ function AssetMark({
       {Corner ? (
         <span
           data-mark-corner
-          className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
+          className="bg-aomi-raised ring-aomi-raised absolute -right-0.5 -bottom-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
         >
           <Corner className="size-2.5" />
         </span>
@@ -629,13 +640,62 @@ function until(seconds: number): string {
     : `until ${untilFormat.format(at)}`;
 }
 
+/** Keep the verified terms and risk warnings visible. The final owner
+ * address is also available in full, even for a delegated signature. */
+function TradingReview({
+  text,
+  expiresAt,
+}: {
+  text: string;
+  expiresAt?: string;
+}) {
+  const end = expiresAt ? Date.parse(expiresAt) : NaN;
+  const expiry = useExpiry(Number.isFinite(end) ? end / 1000 : undefined);
+  const [expanded, setExpanded] = useState(false);
+  const match =
+    /^(.*?) · (?:account (\d+) · )?((?:lighter|hyperliquid) (?:testnet|mainnet)) · (0x[\da-f]{40})(\..*)?$/i.exec(
+      text,
+    );
+  const [, terms, account, venue, owner, warning] = match ?? [];
+  return (
+    <section
+      aria-label="Message impact"
+      data-testid="message-effect"
+      data-kind="text"
+      className="flex min-w-0 flex-col gap-1.5 px-1"
+    >
+      <div className="type-meta text-aomi-muted flex flex-wrap items-center justify-between gap-x-2">
+        <span className="capitalize">{venue ?? "Trading request"}</span>
+        {expiry && <span className="tabular-nums">{expiry}</span>}
+      </div>
+      <p className="type-control text-aomi-fg font-medium break-words">
+        {terms ?? text}
+      </p>
+      {owner && (
+        <button
+          type="button"
+          className="type-meta text-aomi-muted hover:text-aomi-fg self-start text-left break-all"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {account && `Account ${account} · `}Owner{" "}
+          {expanded ? owner : shortAddress(owner)}
+        </button>
+      )}
+      {warning && (
+        <p className="type-meta text-aomi-warning break-words">
+          {warning.slice(1).trim()}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** One row of what a message signature allows, in the trade rows' layout. */
 function MessageEffect({
   row,
   tokens,
-  trading,
 }: {
-  trading: boolean;
   row: MessageReviewRow;
   tokens: MessageReview["tokens"];
 }) {
@@ -709,13 +769,7 @@ function MessageEffect({
             row.statement,
             "accent",
           ]
-        : [
-            SignatureIcon,
-            trading ? "Trading request" : "Message",
-            row.text,
-            undefined,
-            "neutral",
-          ];
+        : [SignatureIcon, "Message", row.text, undefined, "neutral"];
   return (
     <div
       data-testid="message-effect"
@@ -741,7 +795,7 @@ function MessageEffect({
           className={cn(
             "type-control font-medium",
             row.kind === "text" ? "break-words" : "truncate",
-            !trading && row.kind === "text" && "line-clamp-4",
+            row.kind === "text" && "line-clamp-4",
             tone === "warning" ? "text-aomi-warning" : "text-aomi-fg",
           )}
           title={groupedExact(cap?.("exact") ?? title)}
