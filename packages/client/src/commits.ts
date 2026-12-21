@@ -2,6 +2,7 @@ import { asRecord } from "./internal/record";
 import { parseChainId } from "./wallet-utils";
 import type { AomiServiceLocation } from "./service-location";
 import type { AomiClient } from "./client";
+import { isAomiError } from "./api-error";
 import { normalizeEvmWalletTarget } from "./wallet/target";
 import type { EvmWallet, Wallets } from "./wallet/types";
 import type { components } from "./generated/agent-v1/types";
@@ -18,7 +19,7 @@ import { isMessageReview, reviewEligibility } from "./commit-lifecycle";
 import {
   BATCH_REFUSALS,
   callsAccepted,
-  errorChain,
+  walletErrorCodes,
   partialWalletExecution,
 } from "./aa/execute";
 import {
@@ -403,19 +404,14 @@ function isDefiniteRequestFailure(error: unknown): boolean {
 /** A 4001 before the wallet accepted anything: once it answered a call id,
  * the calls may land whatever it says after, so the outcome is reconciled. */
 function isExplicitWalletRejection(error: unknown): boolean {
-  return (
-    !callsAccepted(error) &&
-    errorChain(error).some(({ code }) => code === 4001 || code === "4001")
-  );
+  return !callsAccepted(error) && walletErrorCodes(error).includes(4001);
 }
 
 /** No call id and only codes a wallet raises before sending anything:
  * EIP-5792 refusals, bad params, unauthorized, unknown chain. A disconnect
  * (4900, 4901) can arrive after the wallet broadcast, so it stays ambiguous. */
 function nothingSent(error: unknown): boolean {
-  const codes = errorChain(error).flatMap(({ code }) =>
-    code === undefined ? [] : [code],
-  );
+  const codes = walletErrorCodes(error);
   return (
     !callsAccepted(error) &&
     codes.length > 0 &&
@@ -773,6 +769,7 @@ export class CommitController {
   private reads = new Map<string, Promise<CommitView>>();
   private retries = new Map<string, { delay: number; after: number }>();
   private capabilityChangeScheduled = false;
+  private walletDecisions = "";
   private closed = false;
   private walletCapabilities: Pick<
     CommitCapabilities,
@@ -856,7 +853,24 @@ export class CommitController {
       COMMIT_CAPABILITY_KEYS,
     );
     this.capabilities = capabilities;
-    if (availabilityChanged) this.scheduleCapabilityChange();
+    // A wallet probe or account change can change the plan while the same
+    // callbacks remain installed. Fresh closures alone must not trigger renders.
+    const decisions = this.snapshot
+      .filter((view) => view.action && !isTerminalCommit(view))
+      .map((view) => {
+        const { transport, prompts, atomic } = this.plan(view);
+        return [
+          view.commit_id,
+          transport,
+          prompts,
+          atomic,
+          this.canExecute(view),
+        ].join(":");
+      })
+      .join("|");
+    if (availabilityChanged || decisions !== this.walletDecisions)
+      this.scheduleCapabilityChange();
+    this.walletDecisions = decisions;
   }
   setWalletCapabilities(
     capabilities: Pick<CommitCapabilities, "sign" | "walletBroadcast">,
@@ -1284,17 +1298,33 @@ export class CommitController {
     // A renew is asked again at its current version on the next attempt,
     // never replayed: a lost response must not pin a stale version.
     if (body.kind !== "renew") this.pending.set(id, body);
-    const view = this.threadBound
-      ? await this.send<CommitView>(
-          "POST",
-          `${this.paths(id).view}/manual`,
-          body,
-        )
-      : await this.manualByRef(
-          id,
-          body,
-          basis ?? this.views.get(id) ?? (await this.refresh(id)),
-        );
+    let view: CommitView;
+    try {
+      view = this.threadBound
+        ? await this.send<CommitView>(
+            "POST",
+            `${this.paths(id).view}/manual`,
+            body,
+          )
+        : await this.manualByRef(
+            id,
+            body,
+            basis ?? this.views.get(id) ?? (await this.refresh(id)),
+          );
+    } catch (error) {
+      // An explicitly refused signature cannot land. On the next user
+      // attempt renew the blockhash instead of replaying the rejected bytes.
+      if (
+        body.kind === "signed" &&
+        this.views.get(id)?.chain_family === "svm" &&
+        (isAomiError(error, "commit_envelope_mismatch") ||
+          (error instanceof Error &&
+            error.message.startsWith("HTTP 422:") &&
+            error.message.includes('"commit_envelope_mismatch"')))
+      )
+        this.pending.delete(id);
+      throw error;
+    }
     if (view.commit_id !== id)
       throw new Error("Commit response identity mismatch");
     this.pending.delete(id);
@@ -1333,6 +1363,8 @@ export class CommitController {
     review?: CommitExecutionReview,
   ): Promise<CommitView> {
     if (this.closed) throw new Error("Commit session closed");
+    const checking =
+      this.views.get(id)?.wallet_attempt || this.recoveryRecord(id)?.attemptId;
     let view = await this.refresh(id);
     if (review) {
       this.assertReviewed(view, review);
@@ -1353,7 +1385,8 @@ export class CommitController {
       throw new Error(
         "Execution is blocked by the current reviewed eligibility",
       );
-    if (view.wallet_attempt) return view;
+    // A status check may reconcile an existing attempt, never start another.
+    if (checking || view.wallet_attempt) return view;
     const pending = this.pending.get(id);
     if (pending) view = await this.manual(id, pending, view);
     if (this.closed) throw new Error("Commit session closed");
@@ -1684,11 +1717,34 @@ export class CommitController {
     attemptId: string,
     outcome: CommitWalletAttemptOutcome,
   ): Promise<CommitView> {
-    const view = await this.send<CommitView>(
-      "POST",
-      this.paths(commitId).report(attemptId),
-      outcome,
-    );
+    let view: CommitView;
+    try {
+      view = await this.send<CommitView>(
+        "POST",
+        this.paths(commitId).report(attemptId),
+        outcome,
+      );
+    } catch (error) {
+      // The report may have committed before the response failed. A view
+      // exposes only one hash, so it cannot prove a multi-hash report.
+      const hash =
+        outcome.kind === "transaction"
+          ? outcome.transaction_id
+          : outcome.kind === "calls" && outcome.transaction_ids.length === 1
+            ? outcome.transaction_ids[0]
+            : undefined;
+      if (!hash || isDefiniteRequestFailure(error)) throw error;
+      const saved = await this.read(commitId).catch(() => undefined);
+      const attempt = saved?.wallet_attempt;
+      if (
+        !saved ||
+        attempt?.attempt_id !== attemptId ||
+        attempt.state === "mismatched" ||
+        attempt.transaction_id?.toLowerCase() !== hash.toLowerCase()
+      )
+        throw error;
+      view = saved;
+    }
     if (view.commit_id !== commitId)
       throw new Error("Commit response identity mismatch");
     this.capabilities.recovery?.remove(this.scope(commitId), commitId);

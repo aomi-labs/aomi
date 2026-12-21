@@ -24,7 +24,7 @@ import {
   useTraceAttribution,
   type TraceAttribution,
 } from "./trace-attribution";
-import { stepView, traceArgs } from "./trace-display";
+import { type activityItems, stepView, traceArgs } from "./trace-display";
 import { Arrive, Fold, Grow, StepWindow } from "./trace-motion";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
@@ -36,7 +36,7 @@ export type BurstItem = Exclude<
 >;
 
 type Step = {
-  item: BurstItem;
+  item: Exclude<TraceRowItem, { kind: "agent" }>;
   view: StepView;
   /** A tool step may fold into a group row. */
   groupable: boolean;
@@ -44,7 +44,10 @@ type Step = {
   detailText?: string;
 };
 
-function toStep(item: BurstItem, wallets: TraceAttribution["wallets"]): Step {
+function toStep(
+  item: Step["item"],
+  wallets: TraceAttribution["wallets"],
+): Step {
   switch (item.kind) {
     case "tool": {
       const { tool } = item;
@@ -114,9 +117,46 @@ const rowView = (row: TraceRow<Step>) =>
   row.kind === "group" ? row.view : row.step.view;
 
 const stepsOf = (
-  items: readonly BurstItem[],
+  items: readonly Step["item"][],
   wallets: TraceAttribution["wallets"],
 ) => placeMoves(items.map((item) => toStep(item, wallets)));
+
+/** Run chat's step preparation within an attempt. A note splits groups, but
+ * does not break the relationship between a draft and its simulation. */
+export function activityRows(
+  items: ReturnType<typeof activityItems>,
+  wallets: TraceAttribution["wallets"],
+  scope: string,
+) {
+  const scoped = items.flatMap((item): Step["item"][] => {
+    const key = `${scope}:${item.key}`;
+    if (item.kind !== "agent") return [{ ...item, key }];
+    return item.tool ? [{ kind: "tool", tool: item.tool, key }] : [];
+  });
+  const steps = stepsOf(
+    scoped.filter((item) => item.kind !== "note"),
+    wallets,
+  );
+  const rows: (
+    | { key: string; row: TraceRow<Step> }
+    | { key: string; text: string }
+  )[] = [];
+  let start = 0;
+  let end = 0;
+  const flush = () => {
+    for (const row of groupRows(steps.slice(start, end)))
+      rows.push({ key: rowKey(row), row });
+    start = end;
+  };
+  for (const item of scoped) {
+    if (item.kind === "note") {
+      flush();
+      rows.push({ key: item.key, text: item.text });
+    } else end++;
+  }
+  flush();
+  return { rows, steps };
+}
 
 /** Keep movements on the staged rows. Summarize consecutive simulations
  * together without attributing the last network's amounts to the others. */
@@ -189,11 +229,11 @@ function leadOf(rows: readonly TraceRow<Step>[]) {
 }
 
 /** One open row: a step or a group whose members open beneath it. */
-const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
-  row,
-  active,
-  live,
-}) => {
+export const RowView: FC<{
+  row: TraceRow<Step>;
+  active: boolean;
+  live: boolean;
+}> = ({ row, active, live }) => {
   if (row.kind === "group")
     return (
       <ToolStepRow

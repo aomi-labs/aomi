@@ -1,6 +1,8 @@
 import { formatEther, parseEther } from "viem";
 import { shortAddress, type CommitView } from "@aomi-labs/client";
-import { asRecord } from "@aomi-labs/client/trace";
+import { NetworkFeeValue } from "@/thread/reference-preview/network-fee";
+import { ExactAmount } from "@/ui/exact-amount";
+import { asRecord, shownAmount } from "@aomi-labs/client/trace";
 import { gasToken } from "@/controls/network-metadata";
 import {
   tokenMark,
@@ -16,6 +18,7 @@ type Movement = {
   amount: string;
   address: string;
   symbol?: string;
+  counterparty?: string;
 };
 
 // An atomic wallet batch may carry the same receipt on every member. A
@@ -56,6 +59,12 @@ export function confirmedEffects(batch: readonly CommitView[]) {
         address: row.asset.toLowerCase(),
         amount: row.amount,
         direction: row.direction,
+        counterparty:
+          typeof row.counterparty === "string" &&
+          /^0x[\da-f]{40}$/i.test(row.counterparty) &&
+          !/^0x0{40}$/i.test(row.counterparty)
+            ? row.counterparty
+            : undefined,
         symbol:
           typeof row.symbol === "string" && !row.symbol.startsWith("0x")
             ? row.symbol
@@ -67,7 +76,7 @@ export function confirmedEffects(batch: readonly CommitView[]) {
 }
 
 function MovementRow({ change, chain }: { change: Movement; chain: string }) {
-  const { address, amount, direction } = change;
+  const { address, amount, direction, counterparty } = change;
   const token = useRegistryToken("", { chain, address });
   const symbol =
     token?.symbol ??
@@ -77,14 +86,23 @@ function MovementRow({ change, chain }: { change: Movement; chain: string }) {
   const Icon = tokenMark(token?.icon ?? null, symbol);
   return (
     <Pair
-      name={direction === "in" ? "Received" : "Sent"}
+      name={
+        <>
+          {direction === "in" ? "Received" : "Sent"}
+          {counterparty && (
+            <span className="type-meta block" title={counterparty}>
+              {direction === "in" ? "from" : "to"} {shortAddress(counterparty)}
+            </span>
+          )}
+        </>
+      }
       value={
         <span
           title={address}
           className="inline-flex items-center gap-1.5 tabular-nums"
         >
           <Icon className="size-4" />
-          {amount} {symbol}
+          <ExactAmount shown={shownAmount(amount)} exact={amount} /> {symbol}
         </span>
       }
     />
@@ -94,8 +112,10 @@ function MovementRow({ change, chain }: { change: Movement; chain: string }) {
 export function Settlement({
   batch,
   chain,
+  at,
 }: {
   batch: readonly CommitView[];
+  at: number;
   chain: string;
 }) {
   const { changes, fee } = confirmedEffects(batch);
@@ -105,7 +125,16 @@ export function Settlement({
         <MovementRow key={i} change={change} chain={chain} />
       ))}
       {fee !== undefined && gasToken(chain) && (
-        <Pair name="Network fee" value={fee + " " + gasToken(chain)} />
+        <Pair
+          name="Network fee"
+          value={
+            <NetworkFeeValue
+              fee={fee + " " + gasToken(chain)}
+              chain={chain}
+              at={at}
+            />
+          }
+        />
       )}
     </>
   );

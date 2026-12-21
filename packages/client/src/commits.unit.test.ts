@@ -2008,6 +2008,36 @@ describe("Commit view surfaces", () => {
       controller.close();
     },
   );
+  it("renews and asks the wallet again only on user retry after a refused Solana signature", async () => {
+    const order: string[] = [];
+    const request = vi.fn(async (method: string, _path: string, options) => {
+      if (method === "GET") return unsigned;
+      order.push(options.body.kind);
+      if (options.body.kind === "renew") return unsigned;
+      if (options.body.payloads[0] === "refused")
+        throw new Error('HTTP 422: {"code":"commit_envelope_mismatch"}');
+      return submitted;
+    });
+    const sign = vi
+      .fn()
+      .mockResolvedValueOnce(["refused"])
+      .mockResolvedValueOnce(["fresh"]);
+    const controller = new CommitController(
+      { request } as unknown as AomiClient,
+      "thread",
+      { sign },
+    );
+    await expect(controller.execute(unsigned.commit_id)).rejects.toThrow(
+      "commit_envelope_mismatch",
+    );
+    expect(sign).toHaveBeenCalledTimes(1);
+    await expect(controller.execute(unsigned.commit_id)).resolves.toMatchObject(
+      { state: "submitted" },
+    );
+    expect(order).toEqual(["renew", "signed", "renew", "signed"]);
+    expect(sign).toHaveBeenCalledTimes(2);
+    controller.close();
+  });
   it("retries the signed payload after a lost POST without signing again", async () => {
     let attempts = 0;
     const renew = (options?: { body?: { kind: string } }) =>
@@ -2277,6 +2307,7 @@ describe("send_calls bundles", () => {
     atomic = true,
     walletSendCalls = vi.fn().mockResolvedValue(["0xbundle"]),
     current = views(leader, member),
+    reportFailure,
     walletCallsStatus,
     walletSendPreflight = vi.fn(),
   }: {
@@ -2285,6 +2316,7 @@ describe("send_calls bundles", () => {
     atomic?: boolean;
     walletSendCalls?: NonNullable<CommitCapabilities["walletSendCalls"]>;
     current?: Map<string, CommitView>;
+    reportFailure?: { error: Error; saved: CommitView };
   } = {}) {
     const recovery = recoveryStore();
     const walletSend = vi.fn().mockResolvedValue("0xsingle");
@@ -2309,6 +2341,10 @@ describe("send_calls bundles", () => {
         body: options.body,
         saved: recovery.records.get(id),
       });
+      if (reportFailure) {
+        current.set(id, reportFailure.saved);
+        throw reportFailure.error;
+      }
       const next =
         options.body.kind === "rejected"
           ? { ...leader, version: 2, state: "rejected" as const, action: null }
@@ -2340,6 +2376,48 @@ describe("send_calls bundles", () => {
       attempts,
     };
   }
+
+  it("recovers a persisted bundle after HTTP 500 without another send or report", async () => {
+    const { controller, recovery, walletSendCalls, reports } = setup({
+      reportFailure: {
+        error: new Error('HTTP 500: {"code":"commit_internal_error"}'),
+        saved: { ...reported("0xBUNDLE"), state: "confirmed" },
+      },
+    });
+    controller.ingest(leader);
+    controller.ingest(member);
+    await expect(controller.execute(leader.commit_id)).resolves.toMatchObject({
+      state: "confirmed",
+    });
+    expect(walletSendCalls).toHaveBeenCalledTimes(1);
+    expect(reports).toHaveLength(1);
+    expect(recovery.records.size).toBe(0);
+    controller.close();
+  });
+
+  it.each([
+    { status: 500, hashes: ["0xother"] },
+    { status: 500, hashes: ["0xfirst", "0xbundle"] },
+    { status: 409, hashes: ["0xbundle"] },
+  ])(
+    "retains unresolved hashes $hashes after HTTP $status",
+    async ({ status, hashes }) => {
+      const error = new Error(`HTTP ${status}: report failed`);
+      const walletSendCalls = vi.fn().mockResolvedValue(hashes);
+      const { controller, recovery } = setup({
+        walletSendCalls,
+        reportFailure: { error, saved: reported("0xbundle") },
+      });
+      controller.ingest(leader);
+      controller.ingest(member);
+      await expect(controller.execute(leader.commit_id)).rejects.toBe(error);
+      expect(walletSendCalls).toHaveBeenCalledTimes(1);
+      expect(recovery.records.get(leader.commit_id)?.transactionIds).toEqual(
+        hashes,
+      );
+      controller.close();
+    },
+  );
 
   it("sends every batch member as one bundle and reports its hashes", async () => {
     const walletSendCalls = vi.fn().mockResolvedValue(["0xbundle"]);
@@ -2484,6 +2562,30 @@ describe("send_calls bundles", () => {
         saved: expect.objectContaining({ transactionIds: ["0xone"] }),
       },
     ]);
+    controller.close();
+  });
+
+  it("refreshes the plan when a wallet probe settles without a commit update", async () => {
+    const controller = new CommitController({} as AomiClient, leader.thread_id);
+    controller.ingest(leader);
+    let supported = false;
+    const wallet = {
+      walletSendCalls: vi.fn(),
+      canWalletSendCalls: () => supported,
+      recovery: recoveryStore().store,
+    };
+    controller.setCapabilities(wallet);
+    await Promise.resolve();
+    const listener = vi.fn();
+    controller.subscribe(listener);
+    supported = true;
+    controller.setCapabilities(wallet);
+    await Promise.resolve();
+    expect(controller.plan(leader).transport).toBe("send_calls");
+    expect(listener).toHaveBeenCalledTimes(1);
+    controller.setCapabilities({ ...wallet, canWalletSendCalls: () => true });
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(1);
     controller.close();
   });
 

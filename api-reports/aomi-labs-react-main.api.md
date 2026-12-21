@@ -314,6 +314,8 @@ export type TaskRunStatus = "running" | "completed" | "failed" | "stalled" | "ca
 export type TaskRunStep = {
     kind: "tool_call";
     toolName: string;
+    toolCallId?: string;
+    sourceCallId?: string;
     args: unknown;
     resultPreview: string;
     codeStep?: number;

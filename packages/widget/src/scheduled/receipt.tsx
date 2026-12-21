@@ -14,7 +14,12 @@ import {
   CheckIcon,
   CaretRightIcon,
 } from "@/icons/ui-icons";
-import { Disclosure, RunDetails, RunSummary } from "./run-details";
+import {
+  Disclosure,
+  ReviewLoading,
+  RunDetails,
+  RunSummary,
+} from "./run-details";
 import { State } from "./ledger";
 import { localTime, requiresDecision, runState } from "./model";
 import { Dialog, Mark, type Ask } from "./workflows";
@@ -41,7 +46,7 @@ function Report({ run }: { run: WorkflowRun }) {
             replyTools={run.steps.map((step, i) => ({
               type: "tool-call",
               toolName: step.tool ?? step.label,
-              toolCallId: String(step.index ?? i),
+              toolCallId: step.tool_call_id ?? String(step.index ?? i),
               display: step.display ?? undefined,
             }))}
           />
@@ -322,7 +327,7 @@ export function Receipt({
       {main && run && (
         <>
           {review ? (
-            <Suspense fallback={<p role="status">Opening wallet review…</p>}>
+            <Suspense fallback={<ReviewLoading />}>
               <RunReview run={run} close={close} />
             </Suspense>
           ) : (

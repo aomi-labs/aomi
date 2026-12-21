@@ -109,7 +109,8 @@ export function CommitSignPanel({
   handle,
   onClose,
   embedded,
-}: CommitSignPanelProps & { embedded?: boolean }) {
+  syncing = false,
+}: CommitSignPanelProps & { embedded?: boolean; syncing?: boolean }) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   useEffect(() => handle.subscribe(rerender), [handle]);
   const wallet = useAomiWalletKit();
@@ -173,6 +174,7 @@ export function CommitSignPanel({
     );
   const awaitingWallet = Boolean(view.action) && !terminal && !parkedOrSigning;
   const canSign = connected && leg.canSign(capabilities);
+  const checking = lifecycle.phase === "checking_submission";
   const signerRow = wallet.wallets.find(
     (row) => walletKey(row.family, row.address) === signer,
   );
@@ -183,7 +185,7 @@ export function CommitSignPanel({
     step: () => Promise<unknown>,
     action: "reject" | "proceed" = "proceed",
   ) => {
-    if (busy) return false;
+    if (busy || syncing) return false;
     setPending(action);
     setError(undefined);
     setOlderRef(undefined);
@@ -215,7 +217,18 @@ export function CommitSignPanel({
   const sent = useRef(new Set<string>());
   const approved = useRef(new Map<string, string | undefined>());
   const step = `${leg.ref}@${view.version}`;
+  const sign = (member: CommitHandle) =>
+    member.sign(capabilities, {
+      expectedVersion: member.view.version,
+      expectedReviewDigest: member.view.review?.digest,
+    });
   const approve = () => {
+    if (checking) {
+      void run(() =>
+        canSign && view.wallet_attempt ? sign(leg) : handle.refresh(),
+      );
+      return;
+    }
     approved.current = new Map(
       handle.members.map((member) => [member.ref, member.view.review?.digest]),
     );
@@ -224,25 +237,25 @@ export function CommitSignPanel({
   const send = (next: CommitHandle) => {
     sent.current.add(`${next.ref}@${next.view.version}`);
     setSending(true);
-    void run(() =>
-      next.sign(capabilities, {
-        expectedVersion: next.view.version,
-        expectedReviewDigest: next.view.review?.digest,
-      }),
-    ).then((ok) => {
+    void run(() => sign(next)).then((ok) => {
       if (!ok) setSending(false);
     });
   };
   useEffect(() => {
-    if (!sending || busy || !awaitingWallet || !canSign) return;
+    if (syncing || checking || !sending || busy || !awaitingWallet || !canSign)
+      return;
     if (sent.current.has(step)) return;
     const digest = view.review?.digest;
     if (digest && digest === approved.current.get(leg.ref)) send(leg);
     else setSending(false);
   });
   // A wallet that can't take the next step (switched away) gets its button back.
-  const sendingBatch = sending && !terminal && (!awaitingWallet || canSign);
+  const sendingBatch =
+    sending && !checking && !terminal && (!awaitingWallet || canSign);
 
+  const remaining = handle.batch.filter(
+    (member) => !isTerminalCommit(member) && !commitSent(member),
+  ).length;
   const request = (
     <section
       aria-label={message ? "Signature request" : "Transaction request"}
@@ -284,9 +297,20 @@ export function CommitSignPanel({
               lifecycle.phase,
             )
           }
-          approveDisabled={!canSign}
+          approveDisabled={(!canSign && !checking) || syncing}
+          rejectDisabled={syncing || checking}
+          pendingLabel={checking ? "Checking…" : undefined}
+          approveLabel={
+            checking
+              ? "Check status"
+              : !message && remaining > 0 && remaining < handle.batch.length
+                ? remaining === 1
+                  ? "Send transaction"
+                  : `Send ${remaining} transactions`
+                : undefined
+          }
           connect={
-            awaitingWallet && !connected
+            awaitingWallet && !checking && !connected
               ? {
                   label: (
                     <>
@@ -314,8 +338,7 @@ export function CommitSignPanel({
           // As the panel: only outcomes that need attention get a line.
           status={
             error ??
-            (lifecycle.phase === "checking_submission" ||
-            lifecycle.phase === "failed"
+            (checking || lifecycle.phase === "failed"
               ? lifecycle.label
               : undefined)
           }

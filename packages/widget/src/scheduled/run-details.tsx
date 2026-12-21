@@ -8,9 +8,12 @@ import {
 import { CaretDownIcon } from "@/icons/ui-icons";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
 import { useAomiWalletKit } from "@/wallet/context";
+import { BrandMark } from "@/account/account-management/controls";
+import { walletName } from "@/account/account-management/wallet-model";
+import { Skeleton } from "@/ui/skeleton";
 import { inputLabel } from "./inputs";
 import { Pair } from "./launch";
-import { permissionLabel } from "./model";
+import { matchesWalletAddress, permissionLabel } from "./model";
 
 export function Disclosure({
   title,
@@ -45,27 +48,45 @@ function walletFor(
   return wallets.find(
     (w) =>
       w.walletIds?.includes(value) ||
-      w.walletAddresses?.some(
-        (a) =>
-          a === value ||
-          (a.startsWith("0x") && a.toLowerCase() === value.toLowerCase()),
+      w.walletAddresses?.some((address) =>
+        matchesWalletAddress(address, value),
       ),
   );
 }
 
-export function SignerLabel({ address }: { address: string }) {
-  const match = walletFor(
-    walletPickerItems(useAomiWalletKit().wallets),
-    address,
+export function ReviewLoading() {
+  return (
+    <div role="status" className="grid gap-4 py-2">
+      <span className="sr-only">Loading wallet review</span>
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="flex items-center justify-between">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-5 w-32" />
+        </div>
+      ))}
+      <div className="grid grid-cols-[1fr_1.7fr] gap-2">
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
+      </div>
+    </div>
   );
+}
+
+export function SignerLabel({ address }: { address: string }) {
+  const row = useAomiWalletKit().wallets.find((wallet) =>
+    wallet.family === "evm"
+      ? wallet.address.toLowerCase() === address.toLowerCase()
+      : wallet.address === address,
+  );
+  const brand = row && walletName(row);
   return (
     <span className="inline-flex items-center gap-1.5" title={address}>
-      {match && (
+      {brand && (
         <>
-          <match.Icon className="size-4" />
-          {match.label}
+          <BrandMark brand={brand} size={16} box={16} />
+          {brand}
         </>
-      )}{" "}
+      )}
       {shortAddress(address)}
     </span>
   );

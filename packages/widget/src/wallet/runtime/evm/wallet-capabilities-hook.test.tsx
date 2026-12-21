@@ -18,7 +18,6 @@ vi.mock("wagmi/actions", () => ({
   }),
 }));
 
-import { markNoEip5792 } from "./capability-probe";
 import { useSendCallsSyncExecutor, useWalletCapabilities } from "./wagmi-hooks";
 
 const account = "0xda65d415cc9d5ddc2a08bdffc996750755fc3cf0" as const;
@@ -64,17 +63,50 @@ describe("useWalletCapabilities", () => {
     });
   });
 
-  it("never re-probes a connector that answered -32601, other connectors still probe", async () => {
-    fixture.request.mockResolvedValue(ready);
-    markNoEip5792("no-5792");
-    const none = mount("no-5792");
-    expect(none.result.current.capabilities).toBeUndefined();
-    expect(fixture.request).not.toHaveBeenCalled();
-    const other = mount("other");
-    await waitFor(() =>
-      expect(other.result.current.capabilities).toBeDefined(),
+  it("probes MetaMask after the same injected connector was Rabby", async () => {
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    expect(fixture.request).toHaveBeenCalledTimes(1);
+    fixture.request.mockResolvedValue(ready);
+    const { result, rerender } = renderHook(
+      (walletName: string) =>
+        useWalletCapabilities({
+          account,
+          connector: {
+            uid: "injected",
+            id: "injected",
+            type: "injected",
+            name: "Injected",
+          } as never,
+          walletName,
+          chainId: 8453,
+        }),
+      { wrapper, initialProps: "Rabby" },
+    );
+    expect(fixture.request).not.toHaveBeenCalled();
+    rerender("MetaMask");
+    await waitFor(() =>
+      expect(result.current.capabilities?.["8453"]?.atomic?.status).toBe(
+        "supported",
+      ),
+    );
+    rerender("Rabby");
+    expect(result.current.capabilities).toBeUndefined();
+  });
+
+  it("refreshes a prior negative answer on return from MetaMask", async () => {
+    fixture.request
+      .mockRejectedValueOnce({ code: -32601 })
+      .mockResolvedValue(ready);
+    const { result } = mount();
+    await waitFor(() => expect(result.current.capabilities).toEqual({}));
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() =>
+      expect(result.current.capabilities?.["8453"]?.atomic?.status).toBe(
+        "supported",
+      ),
+    );
   });
 });
 

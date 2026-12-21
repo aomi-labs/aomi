@@ -14,15 +14,21 @@ function feeUsd(value: number) {
   return "≈ " + (value < 0.01 ? "$" + value.toFixed(4) : formatUsd(value));
 }
 
-export function NetworkFee({
-  chain,
-  fee,
-  at,
-}: {
+type FeeProps = {
   chain: string;
   fee: string;
   at?: number;
-}) {
+};
+
+export function NetworkFee(props: FeeProps) {
+  return (
+    <Row label="Network fee">
+      <NetworkFeeValue {...props} />
+    </Row>
+  );
+}
+
+export function NetworkFeeValue({ chain, fee, at }: FeeProps) {
   const portfolio = useOptionalPortfolio();
   const match = /^(\d+(?:\.\d+)?) (\S+)$/.exec(fee);
   const amount = Number(match?.[1]);
@@ -74,9 +80,5 @@ export function NetworkFee({
       : match
         ? shownAmount(match[1]) + " " + match[2]
         : fee;
-  return (
-    <Row label="Network fee">
-      <ExactAmount shown={shown} exact={fee} />
-    </Row>
-  );
+  return <ExactAmount shown={shown} exact={fee} />;
 }

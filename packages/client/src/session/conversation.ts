@@ -76,53 +76,55 @@ export function projectCommitEvent(
   }
 }
 
-/** Active conversation derived from the append-only event ledger. A `branch`
- * event (Edit or Rerun) removes a user message and everything after it.
- * Removed events remain in SessionSnapshot.events for receipts and audit.
- */
+/** A rerun also removes wallet callbacks, including callbacks that
+ * spawned another commit or arrived after the branch. Keep the raw ledger. */
+export function removedTurnIds(events: readonly Event[]): Set<string> {
+  const removed = new Set<string>();
+  for (const event of events)
+    if (event.type === "branch")
+      for (const turn of event.removed_turn_ids) removed.add(turn);
+  if (!removed.size) return removed;
+  const owners = new Map<string, string>();
+  for (const event of events) projectCommitEvent(event, owners);
+  const children = new Map<string, string[]>();
+  for (const [callback, parent] of owners) {
+    const list = children.get(parent) ?? [];
+    list.push(callback);
+    children.set(parent, list);
+  }
+  // Set iteration visits newly added descendants once, even in a cycle.
+  for (const turn of removed)
+    for (const child of children.get(turn) ?? []) removed.add(child);
+  return removed;
+}
+
+/** Active conversation projected from the append-only event ledger. */
 export function projectConversationEvents(events: readonly Event[]): Event[] {
-  let active: Event[] = [];
+  const active: Event[] = [];
   const removedKeys = new Set<string>();
-  const removedTurns = new Set<string>();
+  const removedTurns = removedTurnIds(events);
   const interruptedTurns = new Set<string>();
   for (const event of events) {
     if (event.type === "branch") {
       for (const key of event.removed_message_keys) removedKeys.add(key);
-      for (const turn of event.removed_turn_ids) removedTurns.add(turn);
-      // Wallet results resume under their own turn ID, including after a
-      // rerun. Remove those turns with their parent, keeping the raw ledger.
-      const owners = new Map<string, string>();
-      for (const previous of active) projectCommitEvent(previous, owners);
-      for (const [callback, parent] of owners)
-        if (removedTurns.has(parent)) removedTurns.add(callback);
-      // Branches from the first release kept the user message, with new text
-      // and the new run's turn, instead of removing it.
-      const legacy = !event.removed_message_keys.includes(
-        event.user_message_key,
-      );
-      active = active.flatMap((previous) => {
-        if (
-          legacy &&
-          previous.type === "message" &&
-          previous.sender === "user" &&
-          previous.message_key === event.user_message_key
-        ) {
-          return [
-            { ...previous, content: event.content, turn_id: event.turn_id },
-          ];
-        }
-        return hidden(previous) ? [] : [previous];
-      });
+      // Older edits kept the original user row and replaced its text and turn.
+      if (!event.removed_message_keys.includes(event.user_message_key)) {
+        const index = active.findIndex(
+          (e) =>
+            e.type === "message" &&
+            e.sender === "user" &&
+            e.message_key === event.user_message_key,
+        );
+        const previous = active[index];
+        if (previous?.type === "message")
+          active[index] = {
+            ...previous,
+            content: event.content,
+            turn_id: event.turn_id,
+          };
+      }
       continue;
     }
-    if (
-      event.type === "turn_state_changed" &&
-      event.turn_id &&
-      event.parent_turn_id &&
-      removedTurns.has(event.parent_turn_id)
-    )
-      removedTurns.add(event.turn_id);
-    if (hidden(event)) continue;
     if (event.type === "turn_state_changed" && event.turn_id) {
       if (
         interruptedTurns.has(event.turn_id) &&
@@ -140,16 +142,16 @@ export function projectConversationEvents(events: readonly Event[]): Event[] {
       continue;
     active.push(event);
   }
-  return active;
-
-  function hidden(event: Event): boolean {
-    return Boolean(
-      (event.turn_id && removedTurns.has(event.turn_id)) ||
-      (event.type === "message" &&
+  if (!removedTurns.size && !removedKeys.size) return active;
+  return active.filter(
+    (event) =>
+      !(event.turn_id && removedTurns.has(event.turn_id)) &&
+      !(
+        event.type === "message" &&
         event.message_key &&
-        removedKeys.has(event.message_key)),
-    );
-  }
+        removedKeys.has(event.message_key)
+      ),
+  );
 }
 
 export function conversationMessages(events: readonly Event[]): MessageEvent[] {

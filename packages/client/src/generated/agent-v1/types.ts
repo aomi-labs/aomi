@@ -2079,6 +2079,8 @@ export interface components {
           args: unknown;
           result_preview: string;
           display?: components["schemas"]["Display"];
+          tool_call_id?: string;
+          source_call_id?: string;
         })
       | (components["schemas"]["EventMeta"] & {
           /** @constant */

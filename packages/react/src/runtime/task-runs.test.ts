@@ -12,6 +12,28 @@ const meta = (sequence: number, type: Event["type"]) => ({
 });
 
 describe("selectTaskRuns", () => {
+  it("keeps a page's own ID and source separate from the parent task ID", () => {
+    const runs = selectTaskRuns([
+      {
+        ...meta(1, "task_activity"),
+        type: "task_activity",
+        kind: "tool_call",
+        call_id: "parent",
+        agent_id: "child",
+        child_seq: 1,
+        tool_name: "read_tool_output",
+        tool_call_id: "page",
+        source_call_id: "producer",
+        args: {},
+        result_preview: "clipped…",
+      },
+    ]);
+    expect(runs.child).toMatchObject({
+      callId: "parent",
+      steps: [{ toolCallId: "page", sourceCallId: "producer" }],
+    });
+  });
+
   it("derives task presentation only from concrete ledger events", () => {
     const events: Event[] = [
       {

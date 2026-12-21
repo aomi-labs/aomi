@@ -1,5 +1,7 @@
+import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
+  useEvmProviderBrands,
   dedupeWalletOptions,
   detectEvmProviderBrand,
 } from "./brands";
@@ -28,6 +30,25 @@ describe("canonicalWalletKey", () => {
 });
 
 describe("detectEvmProviderBrand", () => {
+  it("detects a new provider on focus even with the same connector and address", async () => {
+    let provider: unknown = { isRabby: true, isMetaMask: true };
+    const { result } = renderHook(() =>
+      useEvmProviderBrands(
+        [{ connectorId: "same", address: "0x123" }],
+        [
+          {
+            uid: "same",
+            type: "injected",
+            getProvider: async () => provider,
+          } as never,
+        ],
+      ),
+    );
+    await waitFor(() => expect(result.current.same).toBe("Rabby"));
+    provider = { isMetaMask: true };
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(result.current.same).toBe("MetaMask"));
+  });
   it("prefers specific brand flags over the compatibility isMetaMask flag", () => {
     expect(detectEvmProviderBrand({ isRabby: true, isMetaMask: true })).toBe(
       "Rabby",

@@ -3,14 +3,14 @@ import { useEffect, useReducer, useState } from "react";
 import {
   isMessageCommit,
   normalizeSolanaCluster,
-  tokenChainLabel,
   type CommitHandle,
   type WorkflowRun,
 } from "@aomi-labs/client";
+import { Network } from "@/thread/reference-preview/card";
 import { useShellAomi } from "@/account/transport";
 import { CommitSignPanel } from "@/commit/commit-sign-panel";
 import { AomiButton } from "@/ui/aomi/button";
-import { Disclosure, SignerLabel } from "./run-details";
+import { Disclosure, ReviewLoading, SignerLabel } from "./run-details";
 import { Settlement } from "./settlement";
 
 type Requests = NonNullable<WorkflowRun["transactions"]>;
@@ -19,14 +19,14 @@ const network = (family: "evm" | "svm", ref: string) =>
 
 /** A chat commit belongs to the parent thread. The receipt pins the complete,
  * ordered membership so an unrelated request can never replace a missing leg. */
-export function matchesReview(
+export function reviewState(
   handle: CommitHandle,
   thread: string,
   requests: Requests,
 ) {
   const members = handle.batch;
   const order = handle.view.batch?.ordered_commit_ids ?? [handle.ref];
-  return (
+  const valid =
     members.length === requests.length &&
     order.length === requests.length &&
     members.every((view, i) => {
@@ -41,11 +41,13 @@ export function matchesReview(
         !!network(row.family, row.chain) &&
         network(row.family, row.chain) ===
           network(view.chain_family, view.chain_ref) &&
-        view.version >= row.version &&
         !isMessageCommit(view)
       );
-    })
-  );
+    });
+  if (!valid) return "invalid";
+  return members.every((view, i) => view.version >= requests[i]!.version)
+    ? "ready"
+    : "syncing";
 }
 
 function Batch({
@@ -53,11 +55,13 @@ function Batch({
   thread,
   close,
   multiple,
+  at,
 }: {
   requests: Requests;
   thread: string;
   close: () => void;
   multiple: boolean;
+  at: number;
 }) {
   const { commits } = useShellAomi();
   const first = requests[0]!;
@@ -89,7 +93,20 @@ function Batch({
       active?.close();
     };
   }, [commits, first.ref, attempt]);
-  if (error || (handle && !matchesReview(handle, thread, requests))) {
+  const state = handle && reviewState(handle, thread, requests);
+  const syncing = state === "syncing";
+  const [delayed, setDelayed] = useState(false);
+  // The run and the commit poll independently. Starting a wallet attempt
+  // bumps the version before the wallet returns. Keep the approved digests
+  // mounted but pause every action until the commit catches up.
+  useEffect(() => {
+    setDelayed(false);
+    if (!syncing || !handle) return;
+    void handle.refresh().catch(() => undefined);
+    const timer = setTimeout(() => setDelayed(true), 8000);
+    return () => clearTimeout(timer);
+  }, [syncing, handle]);
+  if (error || state === "invalid") {
     return (
       <div role="alert" className="flex items-center justify-between gap-2">
         Couldn’t verify this transaction request.
@@ -97,23 +114,38 @@ function Batch({
       </div>
     );
   }
-  if (!handle)
-    return (
-      <p role="status" className="type-meta text-aomi-muted">
-        Opening wallet review…
-      </p>
-    );
+  if (!handle) return <ReviewLoading />;
   const chain = network(first.family, first.chain)!;
-  const panel = <CommitSignPanel embedded handle={handle} onClose={close} />;
+  const panel = (
+    <div inert={syncing} aria-busy={syncing}>
+      <CommitSignPanel
+        embedded
+        syncing={syncing}
+        handle={handle}
+        onClose={close}
+      />
+    </div>
+  );
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      {syncing && delayed && (
+        <div role="status" className="flex items-center justify-between gap-2">
+          Waiting for the latest wallet status.
+          <AomiButton
+            onClick={() => void handle.refresh().catch(() => undefined)}
+          >
+            Refresh
+          </AomiButton>
+        </div>
+      )}
       {(multiple || handle.settlement.done) && (
-        <h4 className="type-meta text-aomi-muted flex flex-wrap items-center gap-1.5">
-          {tokenChainLabel(chain)} · <SignerLabel address={first.signer} />
+        <h4 className="type-meta text-aomi-muted flex flex-wrap items-center justify-between gap-2">
+          <Network chain={chain} />
+          <SignerLabel address={first.signer} />
         </h4>
       )}
       {handle.settlement.done && first.family === "evm" && (
-        <Settlement batch={handle.batch} chain={chain} />
+        <Settlement batch={handle.batch} chain={chain} at={at} />
       )}
       {handle.settlement.done ? (
         <Disclosure
@@ -153,11 +185,12 @@ export function RunReview({
   if (!thread || run.test || run.permission === "read") return null;
   return [...batches].map(([key, requests]) => (
     <Batch
-      key={key}
+      key={`${thread}:${key}:${requests[0]!.ref}`}
       requests={requests}
       thread={thread}
       close={close}
       multiple={batches.size > 1}
+      at={run.last_active_at}
     />
   ));
 }

@@ -16,7 +16,7 @@ import {
   type WorkflowRun,
 } from "@aomi-labs/client";
 import { actionReview } from "@/test/message-action";
-import { matchesReview, RunReview } from "@/scheduled/run-review";
+import { reviewState, RunReview } from "@/scheduled/run-review";
 import { confirmedEffects } from "@/scheduled/settlement";
 import { CommitSignPanel, commitRelativeTime } from "./commit-sign-panel";
 
@@ -316,6 +316,28 @@ describe("CommitSignPanel", () => {
     expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
   });
 
+  it("checks an interrupted bundle without another signature or submission", async () => {
+    const { handle, writes } = await open(
+      view({
+        broadcaster: "wallet",
+        wallet_attempt: {
+          attempt_id: "attempt-1",
+          transport: "send_calls",
+          state: "awaiting_wallet",
+          transaction_id: null,
+          failure_code: null,
+        },
+      }),
+    );
+    kit.identity.address = undefined;
+    const refresh = vi.spyOn(handle, "refresh");
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(writes).toEqual([]);
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
   it("follows Commit Service, not the wallet's receipt, until it confirms", async () => {
     const hash = `0x${"cd".repeat(32)}`;
     const initial = view({
@@ -556,6 +578,17 @@ describe("CommitSignPanel · sequential batch", () => {
       screen.getAllByRole("region", { name: "Transaction request" }),
     ).toHaveLength(1);
     expect(signTransaction).not.toHaveBeenCalled();
+    const region = screen.getByRole("region", { name: "Transaction request" });
+    const ahead = {
+      ...receipt,
+      transactions: receipt.transactions!.map((tx) => ({ ...tx, version: 3 })),
+    };
+    rerender(<RunReview run={ahead} close={vi.fn()} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(region.isConnected).toBe(true);
+    expect(region.closest("[inert]")).toBeTruthy();
+    rerender(<RunReview run={receipt} close={vi.fn()} />);
+    expect(region.closest("[inert]")).toBeNull();
     rerender(<RunReview run={{ ...receipt, test: true }} close={vi.fn()} />);
     expect(screen.queryByRole("button", { name: SEND })).toBeNull();
     rerender(
@@ -564,15 +597,61 @@ describe("CommitSignPanel · sequential batch", () => {
     expect(screen.queryByRole("button", { name: SEND })).toBeNull();
   });
 
+  it("keeps one Send through a receipt update while the wallet is open", async () => {
+    const views = new Map([
+      [ref, leg(0)],
+      [second, leg(1, { action: null })],
+    ]);
+    const writes: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(async (input, init) => {
+        const id = [ref, second].find((key) => String(input).includes(key));
+        if (!id) return Response.json({ connections: [] });
+        if (init?.method === "POST") {
+          writes.push(id);
+          if (id === ref) {
+            views.set(ref, done(0, "confirmed"));
+            views.set(second, leg(1));
+          } else views.set(second, done(1, "confirmed"));
+        }
+        return Response.json(views.get(id));
+      }),
+    );
+    let confirm!: (value: string) => void;
+    signTransaction.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          confirm = resolve;
+        }),
+    );
+    const { rerender } = render(<RunReview run={receipt} close={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: SEND }));
+    await waitFor(() => expect(signTransaction).toHaveBeenCalledTimes(1));
+    const [first, next] = receipt.transactions!;
+    rerender(
+      <RunReview
+        run={{ ...receipt, transactions: [{ ...first!, version: 3 }, next!] }}
+        close={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => confirm("0xsigned"));
+    await waitFor(() => expect(writes).toEqual([ref, second]), {
+      timeout: 3000,
+    });
+    expect(signTransaction).toHaveBeenCalledTimes(2);
+  });
+
   it("refuses a stale, incomplete, rearranged or unrelated workflow batch", async () => {
     const { handle } = await openBatch("confirmed");
     const rows = receipt.transactions!;
     const matches = (requests: typeof rows) =>
-      matchesReview(handle, "cli-thread", requests);
+      reviewState(handle, "cli-thread", requests) === "ready";
     expect(matches(rows)).toBe(true);
     expect(matches(rows.slice(1))).toBe(false);
     expect(matches([...rows].reverse())).toBe(false);
-    expect(matchesReview(handle, "other", rows)).toBe(false);
+    expect(reviewState(handle, "other", rows)).toBe("invalid");
     for (const edit of [
       { signer: "other" },
       { chain: "2" },
@@ -631,7 +710,11 @@ describe("CommitSignPanel · sequential batch", () => {
 
     fireEvent.click(screen.getByRole("button", { name: SEND }));
     expect(
-      await screen.findByRole("button", { name: SEND }, { timeout: 3000 }),
+      await screen.findByRole(
+        "button",
+        { name: "Send transaction" },
+        { timeout: 3000 },
+      ),
     ).toBeTruthy();
     expect(writes).toEqual([ref]);
     expect(signTransaction).toHaveBeenCalledTimes(1);

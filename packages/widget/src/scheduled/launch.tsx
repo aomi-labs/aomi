@@ -51,7 +51,7 @@ import {
   workflowError,
   type Ask,
 } from "./workflows";
-import { localTime } from "./model";
+import { localTime, matchesWalletAddress } from "./model";
 import {
   AmountAsset,
   amountUnit,
@@ -258,7 +258,9 @@ export function Launch({
       if (!last || input.type === "token") continue;
       if (input.type === "wallet") {
         const wallet = wallets.find(
-          (w) => w.id === last || "w_" + w.row.linkedWalletId === last,
+          (w) =>
+            matchesWalletAddress(w.id, last) ||
+            "w_" + w.row.linkedWalletId === last,
         );
         if (wallet) initial[input.name] = wallet.id;
       } else initial[input.name] = last;
@@ -1131,7 +1133,7 @@ function WalletField({
   );
 }
 
-export function Pair({ name, value }: { name: string; value: ReactNode }) {
+export function Pair({ name, value }: { name: ReactNode; value: ReactNode }) {
   return (
     <div className="type-row flex min-w-0 items-start justify-between gap-3 [overflow-wrap:anywhere]">
       <span className="text-aomi-muted max-w-[48%] shrink-0">{name}</span>

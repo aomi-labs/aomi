@@ -4223,6 +4223,9 @@ export function refreshAomiOAuthGrant(input: {
     dpopProof?: NonNullable<AomiOAuthGrant["dpopProof"]>;
 }): Promise<AomiOAuthGrant>;
 
+// @public
+export function removedTurnIds(events: readonly Event_2[]): Set<string>;
+
 // @public (undocumented)
 export type ReplyFact = NonNullable<Display["references"]>[string];
 
@@ -5447,6 +5450,8 @@ export type WorkflowRun = ScheduledRun & {
         index?: number;
         label: string;
         tool?: string;
+        tool_call_id?: string;
+        source_call_id?: string;
         display?: Display;
         status: string;
         at?: number | null;

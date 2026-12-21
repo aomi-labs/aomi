@@ -60,6 +60,48 @@ describe("WorkingAgent", () => {
     vi.useRealTimers();
   });
 
+  it("keeps a recovered failure inside the workflow and leaves the report to the parent", () => {
+    const run = makeRun({
+      agent: "workflow",
+      status: "completed",
+      message: "Portfolio total…",
+      steps: [
+        { kind: "note", text: "Checking prices", childSeq: 1 },
+        {
+          kind: "tool_call",
+          toolName: "list_skills",
+          args: {},
+          failed: true,
+          display: step("Listed", "skills", {
+            chips: [status("failed", "Failed")],
+          }),
+          resultPreview: "Failed",
+          childSeq: 2,
+        },
+        { kind: "note", text: "Portfolio total is $110.62", childSeq: 3 },
+      ],
+    });
+    expect(visibleAgentSteps(run)).toEqual(run.steps.slice(0, 2));
+    const { container } = render(
+      <ChatViewContext.Provider
+        value={{ threadId: "chat", store: createChatViewStore() }}
+      >
+        <WorkingAgent
+          viewKey={run.callId}
+          agentId={run.agentId}
+          run={run}
+          active={false}
+          animate={false}
+        />
+      </ChatViewContext.Provider>,
+    );
+    const header = container.querySelector(".aui-working-agent-header")!;
+    expect(header.textContent).not.toContain("Failed");
+    fireEvent.click(header);
+    expect(container.textContent).toContain("Failed");
+    expect(container.textContent).not.toContain("Portfolio total");
+  });
+
   it("keeps a retry detail open when an earlier invocation gains a late note", () => {
     const failed = (topic: string) => ({
       kind: "tool_call" as const,

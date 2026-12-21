@@ -345,11 +345,13 @@ export function turnParts({
     return showToolStep(part.toolName, part.display, part.result) ? [part] : [];
   });
   // A placeholder has no transcript ID. Never borrow the last ledger turn.
+  const traceTurnId =
+    turnId ?? (isLast && turnState === "processing" ? activeTurnId : undefined);
   const delegations = turnDelegations(
     traceParts,
     isLast ? taskRuns : {},
     events,
-    turnId ?? (isLast && turnState === "processing" ? activeTurnId : undefined),
+    traceTurnId,
     continuationTurnIds,
   );
   const traceItems = traceWithRetries(traceParts, delegations);
@@ -359,6 +361,7 @@ export function turnParts({
   );
   return {
     turnId,
+    traceTurnId,
     continuationTurnIds,
     live,
     prompt,
@@ -388,6 +391,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   const events = runtime?.events ?? [];
   const {
     turnId,
+    traceTurnId,
     continuationTurnIds,
     live,
     prompt,
@@ -417,12 +421,12 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   // the earliest delegation's client-clock start — whichever is older. Mount
   // time alone lies when the trace mounts late, and a delegating turn's `task`
   // part only lands once its children have already finished.
-  const firstSeenLive = useRef<number | undefined>(
-    live ? Date.now() : undefined,
-  );
-  if (live && firstSeenLive.current === undefined) {
-    firstSeenLive.current = Date.now();
-  }
+  // The message slot is reused on rerun, including the live placeholder.
+  const traceKey = traceTurnId ?? messageId;
+  const anchor = useRef<{ key: string; at?: number }>({ key: traceKey });
+  if (anchor.current.key !== traceKey) anchor.current = { key: traceKey };
+  if (live) anchor.current.at ??= Date.now();
+  const firstSeenLive = anchor.current.at;
   const earliestDelegation = delegations.reduce<number | undefined>(
     (earliest, run) =>
       run.startedAt > 0
@@ -431,9 +435,9 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     undefined,
   );
   const startedAtMs =
-    firstSeenLive.current !== undefined && earliestDelegation !== undefined
-      ? Math.min(firstSeenLive.current, earliestDelegation)
-      : (firstSeenLive.current ?? earliestDelegation);
+    firstSeenLive !== undefined && earliestDelegation !== undefined
+      ? Math.min(firstSeenLive, earliestDelegation)
+      : (firstSeenLive ?? earliestDelegation);
   // A plain reply had only the Working row: close it instead of dropping it.
   const lastLive = useRef<string | undefined>(undefined);
   if (live) lastLive.current = messageId;
@@ -457,7 +461,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     <>
       {(hasTrace || waitingForInput || leaving) && (
         <WorkingTrace
-          key="turn-trace"
+          key={traceKey}
           viewKey={messageId}
           running={live}
           outcome={
@@ -478,7 +482,9 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           leaving={leaving}
           startedAtMs={startedAtMs}
           phaseEvents={events}
-          phaseTurnIds={turnId ? [turnId, ...continuationTurnIds] : []}
+          phaseTurnIds={
+            traceTurnId ? [traceTurnId, ...continuationTurnIds] : []
+          }
           phaseBounds={{
             start: metadata?.aomiTraceStartedAt,
             end: metadata?.aomiTraceClosedAt,
