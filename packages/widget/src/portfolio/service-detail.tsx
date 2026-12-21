@@ -28,7 +28,17 @@ export default function ServiceDetail({
   onClose,
 }: {
   target: ServiceReference;
-  portfolio: PortfolioContextValue;
+  portfolio: Pick<
+    PortfolioContextValue,
+    | "positions"
+    | "tokens"
+    | "status"
+    | "updating"
+    | "packageNames"
+    | "ask"
+    | "history"
+    | "inspectService"
+  >;
   accounts: ServiceAccountRow[];
   onClose: () => void;
 }) {
@@ -148,7 +158,7 @@ export default function ServiceDetail({
                 row && (
                   <button
                     type="button"
-                    className="hover:bg-aomi-fill-hover w-full rounded-control"
+                    className="hover:bg-aomi-fill-hover rounded-control w-full"
                     key={group.group}
                     onClick={() => setSelected({ token: group.group })}
                   >
@@ -176,14 +186,27 @@ export default function ServiceDetail({
               .map(({ position: p }) => (
                 <button
                   type="button"
-                  className="hover:bg-aomi-fill-hover w-full rounded-control"
+                  className="hover:bg-aomi-fill-hover rounded-control w-full"
                   key={p.key}
                   onClick={() => setSelected({ position: p.key })}
                 >
                   <Fact label={p.name || "Position"}>
-                    {p.legs[0]?.amount != null &&
-                      formatAmount(p.legs[0].amount)}{" "}
-                    {p.legs[0]?.symbol}
+                    <ServiceMark
+                      location={location}
+                      icon={p.legs[0]?.icon}
+                      symbol={p.legs[0]?.symbol ?? undefined}
+                      className="size-4"
+                    />
+                    <span>
+                      {p.legs[0]?.amount != null &&
+                        formatAmount(p.legs[0].amount)}{" "}
+                      {p.legs[0]?.symbol}
+                      {p.perp && (
+                        <span className="text-aomi-muted block">
+                          {formatUsd(p.perp.collateral_usd)} margin
+                        </span>
+                      )}
+                    </span>
                   </Fact>
                 </button>
               ))}

@@ -237,7 +237,7 @@ export function ImpactPanel({
               effect={entry.value}
               icon={
                 chips?.find(
-                  (chip) =>
+                  (chip): chip is Extract<DisplayChip, { kind: "asset" }> =>
                     chip.kind === "asset" &&
                     chip.package === entry.location.package &&
                     chip.network === entry.location.network &&

@@ -10659,6 +10659,9 @@
               "label": {
                 "type": "string",
                 "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              },
+              "account": {
+                "type": "string"
               }
             }
           },

@@ -610,7 +610,7 @@ function AccountBalances({
         <li key={[serviceKey(location), address, account.id].join("/")}>
           <button
             type="button"
-            className="type-meta hover:bg-aomi-fill-hover flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-control py-2"
+            className="type-meta hover:bg-aomi-fill-hover rounded-control flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"
             onClick={() =>
               inspectService?.(accountReference({ location, account, address }))
             }
