@@ -213,6 +213,8 @@ export class AccountGraphTransport {
         chainId: string;
     }): Promise<AccountNonce>;
     // (undocumented)
+    protected readonly transport: RequestResponse$3;
+    // (undocumented)
     unlinkIdentity(identityId: string): Promise<unknown>;
     // (undocumented)
     unlinkWallet(walletId: string): Promise<unknown>;
@@ -374,6 +376,10 @@ export class AccountTransport extends AccountGraphTransport {
     }>;
     // (undocumented)
     getScheduled(id: string, signal?: AbortSignal): Promise<ScheduledThreadView>;
+    // (undocumented)
+    getWorkflowRun(id: string, signal?: AbortSignal): Promise<{
+        run: WorkflowRun | null;
+    }>;
     readonly keys: AccountKeysTransport;
     readonly link: AccountLinkTransport;
     // (undocumented)
@@ -395,11 +401,18 @@ export class AccountTransport extends AccountGraphTransport {
     }>;
     readonly policy: AccountPolicyTransport;
     // (undocumented)
+    prepareWorkflowRun(threadId: string): Promise<{
+        id: string;
+    }>;
+    // (undocumented)
     removeWorkflow(id: string, version: number): Promise<{
         removed: true;
     }>;
     // (undocumented)
-    runWorkflow(id: string, binding: WorkflowBinding): Promise<{
+    runWorkflow(id: string, binding: WorkflowBinding & {
+        test?: boolean;
+        request_id?: string;
+    }): Promise<{
         id: string;
     }>;
     // (undocumented)
@@ -408,7 +421,15 @@ export class AccountTransport extends AccountGraphTransport {
     scheduleWorkflow(id: string, schedule: WorkflowSchedule): Promise<{
         id: string;
     }>;
+    // (undocumented)
+    streamWorkflowRun(threadId: string, signal: AbortSignal, onStep: (step: WorkflowRun["steps"][number]) => void): Promise<void>;
     readonly wallets: AccountWalletsTransport;
+    // (undocumented)
+    workflowBalance(wallet: string, asset: string, signal?: AbortSignal): Promise<{
+        balance: string;
+        balance_raw: string;
+        decimals: number;
+    }>;
 }
 
 // @public (undocumented)
@@ -2413,6 +2434,8 @@ export interface AtomicBatchArgs {
     // (undocumented)
     forceAtomic?: boolean;
     // (undocumented)
+    onAccepted?: (callsId: string) => void;
+    // (undocumented)
     pollingInterval?: number;
     // (undocumented)
     status?: (status: unknown) => boolean;
@@ -2646,10 +2669,8 @@ export type CapabilityHint = {
     holdings?: {
         deployment: string;
         wallet: string;
-        ownership: "controlled" | "watched";
     }[];
     package?: string;
-    ownership?: "controlled" | "watched";
 };
 
 // @public
@@ -2675,7 +2696,6 @@ export type CapabilitySelection = {
     holdings?: CapabilityHint["holdings"];
     tagPositions?: CapabilityHint["tagPositions"];
     package?: string;
-    ownership?: "controlled" | "watched";
 };
 
 // @public
@@ -2750,7 +2770,8 @@ export type CommitCapabilities = {
     canWalletSend?: (commit: CommitView, payload: Extract<SignableCommit, {
         kind: "evm_transaction";
     }>) => boolean;
-    walletSendCalls?: (commit: CommitView, request: WalletCallsCommit, onPhase?: (phase: Exclude<CommitSubmissionPhase, "preparing">) => void) => Promise<string[]>;
+    walletSendCalls?: (commit: CommitView, request: WalletCallsCommit, onPhase?: (phase: Exclude<CommitSubmissionPhase, "preparing">) => void, onAccepted?: (callsId: string) => void) => Promise<string[]>;
+    walletCallsStatus?: (commit: CommitView, callsId: string) => Promise<string[] | undefined>;
     canWalletSendCalls?: (commit: CommitView) => boolean;
     walletReceipt?: (commit: CommitView, transactionIds: string[]) => Promise<OnChainOutcome>;
     recovery?: CommitRecoveryStore;
@@ -2892,6 +2913,8 @@ export type CommitPresentation = {
 export type CommitRecoveryRecord = {
     clientRequestId: string;
     attemptId?: string;
+    callsId?: string;
+    notSubmitted?: true;
     transactionId?: string;
     transactionIds?: string[];
     rejected?: true;
@@ -2906,7 +2929,7 @@ export type CommitRecoveryStore = {
 };
 
 // @public
-export type CommitRefView = CommitView & Omit<Schemas_2["CommitRefView"], keyof Schemas_2["CommitView"]>;
+export type CommitRefView = CommitView & Omit<Schemas["CommitRefView"], keyof Schemas["CommitView"]>;
 
 // @public
 export type CommitReview = Exclude<ActionRequest, {
@@ -3140,6 +3163,7 @@ export interface EvmWallet {
     broadcastTransaction?: (signedTransaction: string, chainId: number) => Promise<string>;
     // (undocumented)
     chainId?: number | (() => number | undefined);
+    getCallsStatus?: (id: string, chainId: number) => Promise<string[] | undefined>;
     // (undocumented)
     preparePreparedTransaction?: (payload: Extract<SignableCommit, {
         kind: "evm_transaction";
@@ -3149,7 +3173,7 @@ export interface EvmWallet {
         chainId: number;
         calls: EvmWalletCall[];
     }) => Promise<WalletTransactionResult>;
-    sendPreparedCalls?: (payload: WalletCallsCommit, onPhase?: (phase: Exclude<CommitSubmissionPhase, "preparing">) => void) => Promise<string[]>;
+    sendPreparedCalls?: (payload: WalletCallsCommit, onPhase?: (phase: Exclude<CommitSubmissionPhase, "preparing">) => void, onAccepted?: (callsId: string) => void) => Promise<string[]>;
     // (undocumented)
     sendPreparedTransaction?: (payload: Extract<SignableCommit, {
         kind: "evm_transaction";
@@ -4079,6 +4103,9 @@ export type PriceHistoryResponse = {
 export type PriceHistorySpan = "7d" | "30d" | "1y";
 
 // @public
+export function projectCommitEvent(event: Event_2, owners: Map<string, string>, controller?: CommitController): void;
+
+// @public
 export function projectCommitLifecycle(view: CommitView, phase?: CommitSubmissionPhase, recovery?: CommitRecoveryRecord, onChain?: OnChainOutcome): CommitPresentation;
 
 // @public
@@ -4116,6 +4143,9 @@ export function refreshAomiOAuthGrant(input: {
     now?: () => number;
     dpopProof?: NonNullable<AomiOAuthGrant["dpopProof"]>;
 }): Promise<AomiOAuthGrant>;
+
+// @public
+export function removedTurnIds(events: readonly Event_2[]): Set<string>;
 
 // @public (undocumented)
 export type ReplyFact = NonNullable<Display["references"]>[string];
@@ -4274,7 +4304,8 @@ export type ScheduledRun = {
     thread_id: string;
     started_at: number;
     last_active_at: number;
-    status: "complete" | "failed" | "interrupted" | "processing" | "pending";
+    status: "complete" | "failed" | "interrupted" | "processing" | "pending" | "review" | "superseded" | "partial" | "expired" | "rejected" | "confirmed" | "needs_signature" | "awaiting_approval" | "confirming";
+    preparing_at?: number | null;
     summary: string | null;
 };
 
@@ -4842,7 +4873,7 @@ export type ThreadHistoryTurn = {
 export type ThreadId = Id<"thread">;
 
 // @public
-export type ThreadOrigin = Schemas_2["ThreadOrigin"];
+export type ThreadOrigin = Schemas["ThreadOrigin"];
 
 // @public
 export type ThreadSummary = AgentSession;
@@ -4896,22 +4927,22 @@ export const TRANSACTION_SAFETY_NAMES: Record<TransactionSafetyMode, {
 }>;
 
 // @public (undocumented)
-export type TransactionSafetyAssessment = Schemas$1["GuardAssessment"];
+export type TransactionSafetyAssessment = Schemas$2["GuardAssessment"];
 
 // @public (undocumented)
-export type TransactionSafetyDecision = Schemas$1["TransactionSafetyDecision"];
+export type TransactionSafetyDecision = Schemas$2["TransactionSafetyDecision"];
 
 // @public (undocumented)
-export type TransactionSafetyMode = Schemas$1["TransactionSafetyMode"];
+export type TransactionSafetyMode = Schemas$2["TransactionSafetyMode"];
 
 // @public (undocumented)
-export type TransactionSafetyPolicy = Schemas$1["TransactionSafetyPolicy"];
+export type TransactionSafetyPolicy = Schemas$2["TransactionSafetyPolicy"];
 
 // @public (undocumented)
 export function transactionSafetyPolicy(value: unknown): TransactionSafetyPolicy;
 
 // @public (undocumented)
-export type TransactionSafetyProjection = Schemas$1["TransactionSafetyProjection"];
+export type TransactionSafetyProjection = Schemas$2["TransactionSafetyProjection"];
 
 // @public
 export class TransactionSafetyTransport {
@@ -5012,7 +5043,7 @@ export type UserInputOption = Schemas$3["UserInputOption"];
 export type UserInputRequest = Schemas$3["UserInputRequest"];
 
 // @public (undocumented)
-export type UserState = Schemas$2["UserState"];
+export type UserState = Schemas$4["UserState"];
 
 // @public (undocumented)
 export namespace UserState {
@@ -5245,6 +5276,7 @@ export type Workflow = {
     name: string;
     description: string;
     kind: "instructions" | "script";
+    intent?: "report" | "transaction";
     body: string;
     inputs: WorkflowInput[];
     packages?: string[];
@@ -5269,13 +5301,39 @@ export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at" | "di
 // @public (undocumented)
 export type WorkflowInput = {
     name: string;
-    type: "wallet" | "token" | "amount" | "text" | "chain" | "number";
+    type: "wallet" | "token" | "amount" | "text" | "chain" | "number" | "choice" | "split";
+    role?: "source" | "recipient" | "read";
+    asset?: string | {
+        input: string;
+    };
+    max?: {
+        balanceOf: {
+            input: string;
+        };
+    };
+    options?: string[];
+    total?: {
+        input: string;
+    };
 };
 
 // @public (undocumented)
 export type WorkflowRun = ScheduledRun & {
     job_id: string;
+    kind?: Workflow["kind"] | "notify" | null;
+    can_prepare_again?: boolean;
+    transactions?: {
+        ref: string;
+        batch: string;
+        chain: string;
+        family: "evm" | "svm";
+        signer: string;
+        state: CommitState;
+        version: number;
+        expires_at: number;
+    }[];
     parent_thread_id?: string | null;
+    data?: unknown;
     staged_count?: number;
     test?: boolean;
     test_result?: {
@@ -5303,14 +5361,16 @@ export type WorkflowRun = ScheduledRun & {
     permission?: string | null;
     source: "chat" | "manual" | "schedule";
     steps: {
+        index?: number;
         label: string;
         tool?: string;
+        tool_call_id?: string;
+        source_call_id?: string;
         display?: Display;
         status: string;
         at?: number | null;
         detail?: string | null;
     }[];
-    awaiting_approval?: string[];
 };
 
 // @public (undocumented)

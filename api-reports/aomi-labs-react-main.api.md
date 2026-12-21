@@ -30,6 +30,7 @@ import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ReactNode } from 'react';
 import { Session } from '@aomi-labs/client';
 import { SessionAction } from '@aomi-labs/client';
+import { SessionSnapshot } from '@aomi-labs/client';
 import { SetStateAction } from 'react';
 import * as _tanstack_react_query from '@tanstack/react-query';
 import { ThreadMessageLike } from '@assistant-ui/react';
@@ -313,6 +314,8 @@ export type TaskRunStatus = "running" | "completed" | "failed" | "stalled" | "ca
 export type TaskRunStep = {
     kind: "tool_call";
     toolName: string;
+    toolCallId?: string;
+    sourceCallId?: string;
     args: unknown;
     resultPreview: string;
     codeStep?: number;
@@ -446,7 +449,7 @@ export function useThreadTaskRuns(scope?: "thread" | "turn"): ThreadTaskRuns;
 export function useUser(): UserContextValue;
 
 // @public
-export function walletContinuationPending(continuationTurnIds: readonly string[], events: readonly Event_2[]): boolean;
+export function walletContinuationPending(continuationTurnIds: readonly string[], events: readonly Event_2[], wallet?: WalletProgress): boolean;
 
 // (No @packageDocumentation comment for this package)
 
