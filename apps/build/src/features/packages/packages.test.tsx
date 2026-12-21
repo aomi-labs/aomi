@@ -619,11 +619,17 @@ it("opens on the Savings Vault starter with fork, rename and publish steps", asy
   renderWithQueries(<NewView />);
   expect(screen.getByRole("link",{name:/Fork on GitHub/})).toHaveAttribute("href","https://github.com/aomi-labs/example/fork");
   expect(screen.getByRole("link",{name:"Create with AI"})).toHaveAttribute("href","/create");
-  expect(screen.getByText(/git clone .*&& cd example\/extend/)).toBeVisible();
-  expect(await screen.findByText("perl -pi -e 's/\\bexample\\b/arixoneth/g' aomi.yaml")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:/Already forked/}));
+  const url = screen.getByRole("textbox",{name:/HTTPS URL/});
+  fireEvent.change(url,{target:{value:"https://github.com/team/repo;echo"}});
+  expect(screen.queryByText(/^git clone/)).toBeNull();
+  fireEvent.change(url,{target:{value:"https://github.com/team/renamed.git"}});
+  expect(screen.getByText("git clone https://github.com/team/renamed.git aomi-starter && cd aomi-starter/extend")).toBeVisible();
+  expect(await screen.findByText(/arixoneth\/savings-vault/)).toBeVisible();
+  expect(screen.getByText(/pay for guest model usage/)).toBeVisible();
   expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --package savings-vault`)).toBeVisible();
   expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent saver`)).toBeVisible();
-  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
 it("preserves drafts between tabs and invalidates the bundle after edits", async () => {

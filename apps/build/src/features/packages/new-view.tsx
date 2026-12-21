@@ -61,6 +61,16 @@ function Command({ value }: { value: string }) {
 
 export function NewView() {
   const [mode, setMode] = useState<keyof typeof modes>("Starter");
+  const [showSetup, setShowSetup] = useState(false);
+  const [fork, setFork] = useState("");
+  const repo = fork
+    .trim()
+    .replace(/\/$/, "")
+    .replace(/\.git$/, "");
+  const validFork =
+    /^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(
+      repo,
+    );
   const [path, choose] = useState<Path>("Start");
   const [name, setName] = useState("");
   const publisher = usePublisher();
@@ -93,12 +103,7 @@ export function NewView() {
     <div className={pageFrame}>
       <PageHeader
         title="New"
-        description={
-          <p>
-            Fork a working example, build a package or agent in the browser, or
-            start from your own repository with the CLI.
-          </p>
-        }
+        description={<p>Start from a working example or build your own.</p>}
         actions={
           <Link href="/create" className={aomiButton()}>
             <SparkleIcon />
@@ -106,7 +111,10 @@ export function NewView() {
           </Link>
         }
       />
-      <nav aria-label="Create with" className="flex flex-wrap gap-1">
+      <nav
+        aria-label="Create with"
+        className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap"
+      >
         {(Object.keys(modes) as (keyof typeof modes)[]).map((item) => (
           <NavigationTab
             key={item}
@@ -127,14 +135,14 @@ export function NewView() {
               </p>
             </div>
             <p>
-              A package that reads a USDC vault on Base and allows one guarded
-              withdrawal, plus Saver, a public agent that uses it. Fork it, make
-              it yours and publish.
+              Saver checks how much USDC a wallet can withdraw on Base. Fork the
+              repository to get the agent and its Savings Vault package.
             </p>
             <div className="flex flex-wrap gap-2">
               <a
                 className={aomiButton({ variant: "primary" })}
                 href={example + "/fork"}
+                onClick={() => setShowSetup(true)}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -151,33 +159,56 @@ export function NewView() {
               </a>
             </div>
           </section>
-          <ol className="space-y-6">
+          <button
+            type="button"
+            className={aomiButton()}
+            aria-expanded={showSetup}
+            aria-controls="fork-setup"
+            onClick={() => setShowSetup(!showSetup)}
+          >
+            {showSetup
+              ? "Hide setup steps"
+              : "Already forked? Show setup steps"}
+          </button>
+          <ol id="fork-setup" hidden={!showSetup} className="space-y-6">
             <li className="space-y-3">
               <h3 className={step}>1. Clone your fork</h3>
-              <Command value="git clone https://github.com/YOUR_GITHUB_USER/example.git && cd example/extend" />
-              <p className="type-meta text-aomi-muted">
-                Replace YOUR_GITHUB_USER with the account you forked into.
-              </p>
+              <label className="flex flex-col gap-2">
+                Paste the HTTPS URL from Code on your GitHub fork
+                <input
+                  type="url"
+                  className={cn(INPUT, "w-full flex-none")}
+                  placeholder="https://github.com/your-name/example.git"
+                  value={fork}
+                  onChange={(e) => setFork(e.target.value)}
+                />
+              </label>
+              {validFork ? (
+                <Command
+                  key={repo}
+                  value={`git clone ${repo}.git aomi-starter && cd aomi-starter/extend`}
+                />
+              ) : (
+                fork && (
+                  <p role="alert">
+                    Use a GitHub repository URL ending in owner/repository or
+                    owner/repository.git.
+                  </p>
+                )
+              )}
             </li>
             <li className="space-y-3">
               <h3 className={step}>2. Make it yours</h3>
               <p>
-                In <code>aomi.yaml</code>, replace <code>example</code> with{" "}
-                {slug ? <code>{slug}</code> : "your publisher"} in{" "}
-                <code>publisher: example</code> and in Saver&rsquo;s{" "}
-                <code>example/savings-vault</code> package reference.
+                In <code>aomi.yaml</code> inside <code>extend/</code>, set{" "}
+                <code>project.publisher</code> to{" "}
+                {slug ? <code>{slug}</code> : "your publisher"}. In Saver’s
+                package list, change <code>example/savings-vault</code> to{" "}
+                <code className="break-all">
+                  {slug ?? "your-publisher"}/savings-vault
+                </code>
+                .
               </p>
-              {slug ? (
-                <Command
-                  value={`perl -pi -e 's/\\bexample\\b/${slug}/g' aomi.yaml`}
-                />
-              ) : (
-                <p role="status">
-                  {publisher.isPending
-                    ? "Loading publisher…"
-                    : "Sign in or refresh to load your publisher."}
-                </p>
-              )}
             </li>
             <li className="space-y-3">
               <h3 className={step}>3. Install the CLI and check</h3>
@@ -186,6 +217,11 @@ export function NewView() {
             </li>
             <li className="space-y-3">
               <h3 className={step}>4. Publish the package, then Saver</h3>
+              <p>
+                Saver is public by default. You pay for guest model usage once
+                it goes live. Review its audience and model cost in{" "}
+                <code>aomi.yaml</code> before publishing.
+              </p>
               {keyNote}
               <Command value={publishCommand("package", "savings-vault")} />
               <p>
@@ -196,6 +232,13 @@ export function NewView() {
                 , then upload the agent that depends on it.
               </p>
               <Command value={publishCommand("agent", "saver")} />
+              <p>
+                Review and promote Saver in{" "}
+                <Link href="/releases" className="underline">
+                  Releases
+                </Link>{" "}
+                when you’re ready to go live.
+              </p>
             </li>
           </ol>
         </div>
