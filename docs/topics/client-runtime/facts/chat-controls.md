@@ -216,6 +216,12 @@ run can start a draft asking Aomi to recheck the remainder. The portal offers
 fresh preparation on expiry or rejection only when the server can rule out a
 wallet attempt for the whole batch.
 
+Chat and workflow reviews share wallet recovery. After an ambiguous response
+to a single-hash report, the client reads the commit again. It clears the
+saved report only if the wallet attempt and hash match and the server has
+not flagged a mismatch. A single visible hash cannot verify a multi-hash
+report. Recovery never asks the wallet to send again.
+
 Schedules pin the reviewed binding and run at a time or when a read-only
 condition first evaluates to true. A recurring condition re-arms after a false
 observation. Aomi composes the condition in chat. The schedule shows the exact
