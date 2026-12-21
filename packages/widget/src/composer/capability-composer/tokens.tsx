@@ -128,12 +128,15 @@ export function useRegistryToken(symbol: string, deployment?: TokenDeployment) {
   const { data } = useQuery(
     {
       queryKey: ["token-mark", useHostAsset("/"), q, deployment?.chain],
-      queryFn: ({ signal }) =>
+      // Picker rows remount as their hints stream in. Let the shared icon
+      // request finish so the next observer reuses it instead of restarting it.
+      queryFn: () =>
         aomi.raw
-          .searchTokens(
-            { q, chain: deployment?.chain, limit: TOKEN_SEARCH_LIMIT },
-            { signal },
-          )
+          .searchTokens({
+            q,
+            chain: deployment?.chain,
+            limit: TOKEN_SEARCH_LIMIT,
+          })
           .then(parseTokenSearch),
       staleTime: Infinity,
       retry: false,
