@@ -213,6 +213,13 @@ beforeEach(() => {
         return Response.json(list);
       if (url.pathname === "/v1/account/connections")
         return Response.json({ connections });
+      if (url.pathname.endsWith("/trading-exposure"))
+        return Response.json({
+          open_orders: 2,
+          pending_orders: 1,
+          allowed_markets: [],
+          positions: [{ market: "ETH", size: "0.024", side: "long" }],
+        });
       if (url.pathname.endsWith("/balances"))
         return Response.json({ networks: [] });
       if (method === "PATCH") return Response.json(trading);
@@ -252,6 +259,116 @@ const manage = async (name: string) => {
   return screen.findByRole("dialog");
 };
 const writes = () => calls.filter((call) => call.method !== "GET");
+
+describe("Trading keys", () => {
+  function venue(status = "active") {
+    return wallet("g-venue", "Hyperliquid", {
+      addresses: [],
+      trading: {
+        key_address: EVM,
+        package: "aomi/hyperliquid",
+        network: "testnet",
+        owner: SOLO,
+        expires_at_ms: Date.now() + 60_000,
+        account: null,
+        slot: null,
+        markets: [],
+        ask_only: false,
+        status,
+      },
+    });
+  }
+
+  it("starts in Ask and confirms Instant for the venue only", async () => {
+    list.wallets = [trading, venue()];
+    await renderSection();
+    fireEvent.click(screen.getByText("Hyperliquid · Testnet"));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(SOLO)).toBeInTheDocument();
+    expect(within(sheet).getByTitle(EVM)).toBeInTheDocument();
+    expect(
+      await within(sheet).findByText("2 open · 1 pending"),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByText("0.024 ETH long")).toBeInTheDocument();
+    expect(within(sheet).queryByText("Receive")).toBeNull();
+    expect(within(sheet).queryByText("Withdraw")).toBeNull();
+    const mode = within(sheet).getByRole("combobox");
+    await waitFor(() => expect(mode).toBeEnabled());
+    expect(mode).toHaveTextContent("Ask");
+    fireEvent.click(mode);
+    fireEvent.click(screen.getByText("Instant"));
+    expect(
+      await screen.findByText(/can place trades on Hyperliquid/),
+    ).toBeInTheDocument();
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          method: "PUT",
+          path: "/v1/account/connections/portal/wallets",
+          body: {
+            wallets: [
+              { id: "g-trading", ask_mode: "instant" },
+              { id: "g-venue", ask_mode: "instant" },
+            ],
+          },
+        },
+      ]),
+    );
+  });
+
+  it("keeps disconnect available when the venue cannot confirm open orders", async () => {
+    list.wallets = [trading, venue()];
+    respond = (_method, path) =>
+      path.endsWith("/trading-exposure")
+        ? new Response(null, { status: 503 })
+        : undefined;
+    await renderSection();
+    fireEvent.click(screen.getByText("Hyperliquid · Testnet"));
+    const sheet = await screen.findByRole("dialog");
+    expect(
+      await within(sheet).findByText("Unavailable. Check the venue."),
+    ).toBeInTheDocument();
+    expect(within(sheet).queryByText("No open positions")).toBeNull();
+    expect(
+      within(sheet).getByRole("button", { name: "Disconnect" }),
+    ).toBeEnabled();
+  });
+
+  it("disables signing locally while explaining that open orders remain", async () => {
+    list.wallets = [trading, venue()];
+    await renderSection();
+    fireEvent.click(screen.getByText("Hyperliquid · Testnet"));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByText("Disconnect"));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent(
+      "Existing orders and positions remain open",
+    );
+    list.wallets = [trading, venue("disabled")];
+    fireEvent.click(
+      within(confirm).getByRole("button", { name: "Disconnect" }),
+    );
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          method: "PATCH",
+          path: "/v1/account/agent-wallets/g-venue",
+          body: { disconnect: true },
+        },
+      ]),
+    );
+    expect(
+      await within(sheet).findByText("Revocation pending"),
+    ).toBeInTheDocument();
+    expect(within(sheet).queryByRole("combobox")).toBeNull();
+    expect(within(sheet).getByRole("link")).toHaveAttribute(
+      "href",
+      "https://app.hyperliquid-testnet.xyz/API",
+    );
+  });
+});
 
 describe("Agent wallets band", () => {
   it("shows the three most recent without agent labels, the EVM/SVM rows under the active one, then Show all and Archived", async () => {

@@ -4,6 +4,18 @@ import { PackageIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { useHostAsset } from "@/lib/widget-storage";
 
+/** The icon route of a `token:` or `package:` key; none for `token:generic`
+ * or any other key. */
+export function markUrl(key?: string): string | undefined {
+  const split = key?.indexOf(":") ?? -1;
+  if (!key || split < 0) return undefined;
+  const id = encodeURIComponent(key.slice(split + 1));
+  const kind = key.slice(0, split);
+  if (kind === "token" && id !== "generic") return `/api/tokens/${id}/icon`;
+  if (kind === "package") return `/api/packages/${id}/icon`;
+  return undefined;
+}
+
 /** An SVG url drawn as a CSS mask, so it paints in `currentColor`. */
 export const maskStyle = (url: string): CSSProperties => ({
   maskImage: `url(${JSON.stringify(url)})`,

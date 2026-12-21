@@ -35,7 +35,7 @@ export function useAccessWrite(
 
   const write = async (
     connection: AomiAccountConnection,
-    wallet: { id: string; name: string },
+    wallet: { id: string; name: string; trading?: { owner: string } },
     askMode: AomiAskMode,
     /** The connection's name in the Instant prompt. */
     title: string,
@@ -46,7 +46,11 @@ export function useAccessWrite(
       askMode === "instant" &&
       !(await confirm({
         title: "Sign without asking?",
-        description: `Trades from ${title} with "${wallet.name}" will sign without asking.`,
+        description: wallet.trading
+          ? "Aomi can place trades on " +
+            wallet.name +
+            " without asking again. Trading can lose the account’s margin. You can switch back to Ask at any time."
+          : `Trades from ${title} with "${wallet.name}" will sign without asking.`,
         confirmLabel: "Turn on",
       }))
     )

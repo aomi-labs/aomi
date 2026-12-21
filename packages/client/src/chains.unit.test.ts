@@ -62,6 +62,15 @@ describe("supported chain metadata", () => {
     },
   );
 
+  it("resolves Arbitrum Sepolia deposits separately from the owner signing domain", () => {
+    expect(CHAINS_BY_ID[421614]).toMatchObject({
+      name: "Arbitrum Sepolia",
+      testnet: true,
+    });
+    expect(packageChainLabel("arbitrum-sepolia")).toBe("Arbitrum Sepolia");
+    expect(DEFAULT_EVM_CHAINS).not.toContain(CHAINS_BY_ID[421614]);
+  });
+
   it("defines Alchemy slugs for supported Alchemy-backed RPC chains", () => {
     expect(ALCHEMY_CHAIN_SLUGS[84532]).toBe("base-sepolia");
     expect(ALCHEMY_CHAIN_SLUGS[59144]).toBe("linea-mainnet");

@@ -10,6 +10,7 @@ import type { AgentWalletId } from "../sdk/ids";
  *   - `POST  /v1/account/agent-wallets`                   -> `AomiAgentWallet`
  *   - `PATCH /v1/account/agent-wallets/:id`               -> `AomiAgentWallet`
  *   - `GET   /v1/account/agent-wallets/:id/balances`      -> `AomiAgentWalletBalances`
+ *   - `GET   /v1/account/agent-wallets/:id/trading-exposure` -> `AomiTradingExposure`
  *   - `POST  /v1/account/agent-wallets/:id/withdraw`      -> `{ ref }`
  * The owner's portal session makes every write. An OAuth client holding
  * `aomi:act` also creates, renames and archives, as the `aomi/wallets` chat
@@ -52,7 +53,31 @@ export type AomiAgentWalletConnection = {
   ask_mode: AomiAskMode;
 };
 
+/** A scoped trading key belongs to a funded owner. Its own address can
+ * never be selected as an account or used to receive funds. */
+export type AomiTradingWallet = {
+  package: "aomi/hyperliquid" | "aomi/lighter";
+  owner: string;
+  key_address: string | null;
+  network: "mainnet" | "testnet";
+  status: "pending" | "restricted" | "active" | "disabled" | "revoked";
+  expires_at_ms: number;
+  account: number | null;
+  slot: number | null;
+  markets: number[];
+  ask_only: boolean;
+};
+
+/** Public venue state for the owner's account, including manual trades. */
+export type AomiTradingExposure = {
+  open_orders: number;
+  pending_orders: number;
+  positions: { market: string; side: "long" | "short"; size: string }[];
+  allowed_markets: string[];
+};
+
 export type AomiAgentWallet = {
+  trading?: AomiTradingWallet;
   /** The agent wallet id (a UUID). */
   id: AgentWalletId;
   name: string;
@@ -70,7 +95,7 @@ export type AomiAgentWallet = {
 };
 
 /**
- * Every agent wallet, archived ones included, most recently used first.
+ * Agent wallets, archived ones included, most recently used first.
  * `pause_all` is the account-wide pause (`PUT /v1/account/pause-all`).
  */
 export type AomiAgentWallets = {
@@ -94,6 +119,8 @@ export type AomiAgentWalletUpdate = {
   name?: string;
   paused?: boolean;
   archived?: boolean;
+  /** Disable local trading immediately. Venue revocation is separate. */
+  disconnect?: true;
 };
 
 export type AomiAgentWalletAsset = {
@@ -139,26 +166,114 @@ export const agentWalletPaths = {
   wallet: (id: string) => `/v1/account/agent-wallets/${encodeURIComponent(id)}`,
   balances: (id: string) =>
     `/v1/account/agent-wallets/${encodeURIComponent(id)}/balances`,
+  exposure: (id: string) => agentWalletPaths.wallet(id) + "/trading-exposure",
   withdraw: (id: string) =>
     `/v1/account/agent-wallets/${encodeURIComponent(id)}/withdraw`,
 } as const;
 
 const { invalid, family, list, text } = responseReader("agent wallet");
 
-export function parseAgentWallets(value: unknown): AomiAgentWallets {
+export function parseAgentWallets(
+  value: unknown,
+  includeTrading = false,
+): AomiAgentWallets {
   const record = asRecord(value);
   if (!record) throw invalid("agent wallets must be an object");
   return {
     pause_all: record.pause_all === true,
-    wallets: list(record.wallets, "wallets").map(parseAgentWallet),
+    wallets: list(record.wallets, "wallets").flatMap(
+      (wallet) => readWallet(wallet, includeTrading) ?? [],
+    ),
+  };
+}
+
+export function parseTradingExposure(value: unknown): AomiTradingExposure {
+  const b = asRecord(value);
+  // An incomplete snapshot must not turn into a reassuring zero.
+  if (!b || !Array.isArray(b.positions) || !Array.isArray(b.allowed_markets))
+    throw invalid("missing trading exposure");
+  const count = (n: unknown) => {
+    if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0)
+      throw invalid("invalid order count");
+    return n;
+  };
+  return {
+    open_orders: count(b.open_orders),
+    pending_orders: count(b.pending_orders),
+    allowed_markets: b.allowed_markets.map((m) => text(m, "market")),
+    positions: b.positions.map((row) => {
+      const p = asRecord(row);
+      if (!p || (p.side !== "long" && p.side !== "short"))
+        throw invalid("invalid position side");
+      return {
+        market: text(p.market, "market"),
+        side: p.side,
+        size: text(p.size, "size"),
+      };
+    }),
+  };
+}
+
+function parseTrading(value: unknown): AomiTradingWallet | null {
+  const b = asRecord(value);
+  if (
+    !b ||
+    (b.package !== "aomi/hyperliquid" && b.package !== "aomi/lighter") ||
+    (b.network !== "testnet" && b.network !== "mainnet") ||
+    (b.status !== "pending" &&
+      b.status !== "restricted" &&
+      b.status !== "active" &&
+      b.status !== "disabled" &&
+      b.status !== "revoked")
+  )
+    return null;
+  if (
+    typeof b.expires_at_ms !== "number" ||
+    !Number.isSafeInteger(b.expires_at_ms) ||
+    typeof b.owner !== "string" ||
+    !/^0x[0-9a-f]{40}$/i.test(b.owner)
+  ) {
+    throw invalid("invalid trading wallet");
+  }
+  return {
+    package: b.package,
+    owner: b.owner,
+    key_address: stringValue(b.key_address) ?? null,
+    network: b.network,
+    status: b.status,
+    expires_at_ms: b.expires_at_ms,
+    account: numberOrNull(b.account),
+    slot: numberOrNull(b.slot),
+    markets: list(b.markets, "markets").map((id) => {
+      if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 0)
+        throw invalid("invalid trading market");
+      return id;
+    }),
+    ask_only: b.ask_only !== false,
   };
 }
 
 export function parseAgentWallet(value: unknown): AomiAgentWallet {
+  const wallet = readWallet(value, true);
+  if (!wallet) throw invalid("unsupported trading wallet");
+  return wallet;
+}
+
+function readWallet(
+  value: unknown,
+  includeTrading: boolean,
+): AomiAgentWallet | null {
   const record = asRecord(value);
   if (!record) throw invalid("wallet must be an object");
   const agent = asRecord(record.agent);
+  // A newer package or state must never fall back to a general wallet.
+  const trading =
+    includeTrading && record.trading != null
+      ? parseTrading(record.trading)
+      : null;
+  if (record.trading != null && !trading) return null;
   return {
+    ...(trading && { trading }),
     id: text(record.id, "wallet.id"),
     name: text(record.name, "wallet.name"),
     paused: record.paused === true,
@@ -173,16 +288,18 @@ export function parseAgentWallet(value: unknown): AomiAgentWallet {
         : null,
     last_used_at: numberOrNull(record.last_used_at),
     created_at: numberOrNull(record.created_at) ?? 0,
-    addresses: list(record.addresses, "addresses").map((entry) => {
-      const address = asRecord(entry);
-      const operating = stringValue(address?.operating_address);
-      return {
-        family: family(address?.family),
-        address: text(address?.address, "address.address"),
-        wallet_id: text(address?.wallet_id, "address.wallet_id"),
-        ...(operating ? { operating_address: operating } : {}),
-      };
-    }),
+    addresses: trading
+      ? []
+      : list(record.addresses, "addresses").map((entry) => {
+          const address = asRecord(entry);
+          const operating = stringValue(address?.operating_address);
+          return {
+            family: family(address?.family),
+            address: text(address?.address, "address.address"),
+            wallet_id: text(address?.wallet_id, "address.wallet_id"),
+            ...(operating ? { operating_address: operating } : {}),
+          };
+        }),
     connections: list(record.connections, "connections").map((entry) => {
       const connection = asRecord(entry);
       const key = text(connection?.key, "connection.key");

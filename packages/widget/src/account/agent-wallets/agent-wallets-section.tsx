@@ -19,6 +19,7 @@ import {
   shownWallets,
   walletRows,
 } from "./agent-wallet-model";
+import { TradingWalletRow, TradingWalletManage } from "./trading-wallet";
 import { useRefreshWallets } from "./use-refresh-wallets";
 
 // Opened on demand, so they (and the QR encoder) load only then.
@@ -61,7 +62,7 @@ export function AgentWalletsSection({
   onActivate?: (row: WalletRow) => void;
 }) {
   const aomi = useShellAomi();
-  const query = useDisplayQuery(agentWalletsQuery(aomi));
+  const query = useDisplayQuery(agentWalletsQuery(aomi, true));
   const refresh = useRefreshWallets();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -139,17 +140,26 @@ export function AgentWalletsSection({
     : shownWallets(live, (wallet) =>
         walletRows(wallet, rows).some((row) => row.active),
       );
-  const row = (wallet: AomiAgentWallet) => (
-    <AgentWalletRow
-      key={wallet.id}
-      wallet={wallet}
-      rows={walletRows(wallet, rows)}
-      pausedAll={data.pause_all}
-      pending={pending}
-      onActivate={onActivate}
-      {...actions}
-    />
-  );
+  const row = (wallet: AomiAgentWallet) =>
+    wallet.trading ? (
+      <TradingWalletRow
+        key={wallet.id}
+        wallet={wallet}
+        trading={wallet.trading}
+        paused={wallet.paused || data.pause_all}
+        onOpen={() => actions.onManage(wallet)}
+      />
+    ) : (
+      <AgentWalletRow
+        key={wallet.id}
+        wallet={wallet}
+        rows={walletRows(wallet, rows)}
+        pausedAll={data.pause_all}
+        pending={pending}
+        onActivate={onActivate}
+        {...actions}
+      />
+    );
   const current = sheet
     ? (data.wallets.find((wallet) => wallet.id === sheet.wallet.id) ??
       sheet.wallet)
@@ -224,7 +234,16 @@ export function AgentWalletsSection({
       ) : null}
 
       <Suspense fallback={null}>
-        {sheet?.kind === "manage" && current ? (
+        {sheet?.kind === "manage" && current?.trading ? (
+          <TradingWalletManage
+            wallet={current}
+            trading={current.trading}
+            paused={current.paused || data.pause_all}
+            pending={pending !== null}
+            onClose={() => setSheet(null)}
+            onDisconnect={() => void update(current, { disconnect: true })}
+          />
+        ) : sheet?.kind === "manage" && current ? (
           <AgentWalletManage
             wallet={current}
             pausedAll={data.pause_all}
@@ -236,7 +255,7 @@ export function AgentWalletsSection({
             onArchive={(archive) => actions.onArchive(current, archive)}
           />
         ) : null}
-        {sheet?.kind === "withdraw" && current ? (
+        {sheet?.kind === "withdraw" && current && !current.trading ? (
           <AgentWalletWithdraw
             wallet={current}
             rows={rows}
