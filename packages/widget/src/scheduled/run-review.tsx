@@ -10,7 +10,8 @@ import { Network } from "@/thread/reference-preview/card";
 import { useShellAomi } from "@/account/transport";
 import { CommitSignPanel } from "@/commit/commit-sign-panel";
 import { AomiButton } from "@/ui/aomi/button";
-import { Disclosure, ReviewLoading, SignerLabel } from "./run-details";
+import { Disclosure } from "./dialog";
+import { ReviewLoading, SignerLabel } from "./run-details";
 import { Settlement } from "./settlement";
 
 type Requests = NonNullable<WorkflowRun["transactions"]>;

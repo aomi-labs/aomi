@@ -9,7 +9,8 @@ import {
 import { ledgerTable } from "@/ui/aomi/ledger-table";
 import { PillDropdown } from "@/ui/aomi/pill-dropdown";
 import { StatusPill, type StatusTone } from "@/ui/aomi/status-pill";
-import { ListSearch, Mark } from "./workflows";
+import { Mark } from "./mark";
+import { ListSearch } from "./saved";
 
 export type StateLabel = { label: string; tone?: StatusTone };
 export function State({ label, tone }: StateLabel) {
@@ -110,16 +111,16 @@ export function WorkflowLedger({
                   {r.name}
                 </span>
                 <span className="mt-0.5 block truncate">{r.description}</span>
-                <span className="@[36rem]:hidden block truncate">
+                <span className="block truncate @[36rem]:hidden">
                   {r.source} · {r.time}
                 </span>
               </span>
             </span>
-            <span className="@[36rem]:flex hidden items-center gap-1.5">
+            <span className="hidden items-center gap-1.5 @[36rem]:flex">
               {r.icon}
               {r.source}
             </span>
-            <span className="@[36rem]:block hidden tabular-nums">{r.time}</span>
+            <span className="hidden tabular-nums @[36rem]:block">{r.time}</span>
             <span className="flex items-center justify-end gap-2">
               <State {...r.status} />
               <CaretRightIcon size={14} />

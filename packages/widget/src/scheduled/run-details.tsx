@@ -1,45 +1,21 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { type ReactNode } from "react";
 import {
   type WorkflowRun,
   parseAomiReference,
   shortAddress,
   tokenChainLabel,
 } from "@aomi-labs/client";
-import { CaretDownIcon } from "@/icons/ui-icons";
-import { walletPickerItems } from "@/composer/capability-composer/catalog";
-import { useAomiWalletKit } from "@/wallet/context";
 import { BrandMark } from "@/account/account-management/controls";
 import { walletName } from "@/account/account-management/wallet-model";
+import { walletPickerItems } from "@/composer/capability-composer/catalog";
 import { Skeleton } from "@/ui/skeleton";
+import { useAomiWalletKit } from "@/wallet/context";
+import { Disclosure } from "./dialog";
 import { inputLabel } from "./inputs";
-import { Pair } from "./launch";
+import { Pair } from "./launch-review";
 import { matchesWalletAddress, permissionLabel } from "./model";
-
-export function Disclosure({
-  title,
-  children,
-  expanded = false,
-}: {
-  title: ReactNode;
-  children: ReactNode;
-  expanded?: boolean;
-}) {
-  return (
-    <details
-      open={expanded}
-      className="border-aomi-border-soft group border-t pt-3"
-    >
-      <summary className="type-row flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
-        {title}
-        <CaretDownIcon
-          className="text-aomi-muted ml-auto group-open:rotate-180"
-          size={14}
-        />
-      </summary>
-      <div className="mt-3 grid grid-cols-1 gap-2.5">{children}</div>
-    </details>
-  );
-}
 
 function walletFor(
   wallets: ReturnType<typeof walletPickerItems>,
@@ -187,6 +163,7 @@ type Snapshot = {
   test_result?: WorkflowRun["test_result"];
   data?: unknown;
 };
+
 export function RunDetails({
   data,
   source,

@@ -1,223 +1,44 @@
 "use client";
+
 import { useContext, useState } from "react";
-import type {
-  Workflow,
-  WorkflowRun,
-  ScheduledThreadView,
-} from "@aomi-labs/client";
-import { AomiButton } from "@/ui/aomi/button";
-import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { SectionTabs } from "@/ui/aomi/section-tabs";
-import { WorkflowLedger } from "./ledger";
-import { Receipt, sources } from "./receipt";
-import { TraceAttributionProvider } from "@/thread/trace-attribution";
-import { Disclosure } from "./run-details";
-import { InputTag, Instructions } from "./inputs";
-import {
-  CaretRightIcon,
-  CalendarBlankIcon,
-  ChatCircleIcon,
-  PlayIcon,
-  ClockIcon,
-  PencilSimpleIcon,
-} from "@/icons/ui-icons";
+import { type Workflow, type WorkflowRun } from "@aomi-labs/client";
+import { CalendarBlankIcon, ChatCircleIcon, PlayIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
+import { TraceAttributionProvider } from "@/thread/trace-attribution";
+import { AomiButton } from "@/ui/aomi/button";
+import { SectionTabs } from "@/ui/aomi/section-tabs";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
+import { useAskWorkflow } from "./ask";
+import { Detail } from "./detail";
+import { Dialog } from "./dialog";
+import { Write } from "./editor";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
+import { Launch } from "./launch";
+import { WorkflowLedger } from "./ledger";
 import {
-  Dialog,
-  ConditionProgram,
-  Mark,
-  NewWorkflow,
-  Saved,
-  RemoveWorkflow,
-  useAskWorkflow,
-  Write,
-  type Ask,
-} from "./workflows";
-import { useWorkflows } from "./use-workflows";
-import { Launch, Pair } from "./launch";
-import {
-  cadence,
-  localTime,
-  permissionLabel,
-  requiresDecision,
   duration,
+  localTime,
+  requiresDecision,
   runFilters,
   runState,
 } from "./model";
+import { Receipt, sources } from "./receipt";
+import { NewWorkflow, Saved } from "./saved";
+import { useWorkflows } from "./use-workflows";
 
 type Tab = "Saved" | "Scheduled" | "Runs";
-type Panel =
+
+export type Panel =
   | { step: "write"; item?: Workflow }
   | { step: "detail" | "schedule"; item: Workflow }
   | { step: "launch"; item: Workflow; previous?: WorkflowRun };
+
 const sourceIcons = {
   manual: PlayIcon,
   chat: ChatCircleIcon,
   schedule: CalendarBlankIcon,
 };
-function Detail({
-  item,
-  tasks,
-  activeRun,
-  close,
-  ask,
-  change,
-  onRemoved,
-}: {
-  item: Workflow;
-  tasks: ScheduledThreadView[];
-  activeRun?: WorkflowRun;
-  close: () => void;
-  ask: Ask;
-  change: (p: Panel) => void;
-  onRemoved: () => void;
-}) {
-  const script = item.kind === "script";
-  const { open } = useContext(ScheduledContext)!;
-  return (
-    <Dialog
-      title={item.name}
-      description={
-        (script ? "Script" : "Instructions") +
-        " · v" +
-        item.version +
-        " · Private"
-      }
-      leading={<Mark name={item.name} />}
-      close={close}
-      menu={
-        <RemoveWorkflow
-          workflow={item}
-          onRemoved={onRemoved}
-          edit={{
-            label: script ? "Ask Aomi" : "Edit workflow",
-            icon: script ? ChatCircleIcon : PencilSimpleIcon,
-            onSelect: () =>
-              script
-                ? ask(
-                    "Edit the script for " +
-                      item.name +
-                      " (" +
-                      item.id +
-                      " version " +
-                      item.version +
-                      "). ",
-                  )
-                : change({ step: "write", item }),
-          }}
-        />
-      }
-      actions={
-        <span className="ml-auto flex gap-2">
-          <AomiButton onClick={() => change({ step: "schedule", item })}>
-            <CalendarBlankIcon />
-            Schedule
-          </AomiButton>
-          <AomiButton
-            variant="primary"
-            onClick={() => change({ step: "launch", item })}
-          >
-            <PlayIcon />
-            Run now
-          </AomiButton>
-        </span>
-      }
-    >
-      {activeRun && (
-        <button
-          type="button"
-          className="aomi-menu-row bg-aomi-surface-2 rounded-control flex w-full items-center gap-2 p-3 text-left"
-          onClick={() => {
-            close();
-            open(activeRun.job_id, activeRun.thread_id);
-          }}
-        >
-          <ClockIcon size={16} />
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium">
-              {activeRun.status === "review"
-                ? "Open reminder"
-                : "Resume wallet review"}
-            </span>
-            <span className="type-meta text-aomi-muted">
-              {localTime(activeRun.started_at)}
-            </span>
-          </span>
-          <CaretRightIcon size={14} />
-        </button>
-      )}
-      {script ? (
-        item.description && <p>{item.description}</p>
-      ) : (
-        <Instructions body={item.body} inputs={item.inputs} />
-      )}
-      {item.inputs.length > 0 && (
-        <div className="border-aomi-border-soft border-t pt-3">
-          <h4 className="type-meta text-aomi-muted mb-2">Inputs</h4>
-          <div className="flex flex-wrap gap-2">
-            {item.inputs.map((i) => (
-              <InputTag input={i} key={i.name} />
-            ))}
-          </div>
-        </div>
-      )}
-      {script && (
-        <Disclosure title="View script" expanded={!item.description}>
-          <ConditionProgram program={item.body} />
-          {item.packages?.map((id) => (
-            <Pair
-              key={id}
-              name={id}
-              value={item.digests?.[id]?.slice(0, 12) ?? ""}
-            />
-          ))}
-        </Disclosure>
-      )}
-      {tasks.length > 0 && (
-        <div>
-          <h4 className="type-meta text-aomi-muted mb-1">Schedules</h4>
-          {tasks.map((t) => (
-            <button
-              type="button"
-              className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
-              key={t.id}
-              onClick={() => {
-                close();
-                open(t.id);
-              }}
-            >
-              <ClockIcon className="size-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">
-                {t.condition_summary || cadence(t.recurrence_seconds)}
-                {t.next_run_at ? " · " + localTime(t.next_run_at) : ""}
-              </span>
-              <span className="type-meta text-aomi-muted">
-                {t.paused
-                  ? "Paused"
-                  : t.permission && permissionLabel(t.permission)}{" "}
-                · v{t.workflow_version}
-                {t.workflow_version && t.workflow_version < item.version
-                  ? " (earlier)"
-                  : ""}
-              </span>
-              <CaretRightIcon size={14} />
-            </button>
-          ))}
-        </div>
-      )}
-      <p className="type-meta text-aomi-muted">
-        {item.intent === "transaction"
-          ? "You’ll review the transactions before signing."
-          : item.intent === "report"
-            ? "This workflow only reads data."
-            : script
-              ? "The script runs without an agent. Ask Aomi to change its steps."
-              : "Aomi follows these instructions in an isolated run."}
-      </p>
-    </Dialog>
-  );
-}
+
 export function Hub({
   page,
   schedules,
@@ -442,7 +263,7 @@ export function Hub({
             runId ? () => route("Runs") : page.id ? () => open() : dismiss
           }
           className={cn(
-            "ease-aomi max-h-[min(820px,94dvh)] transition-[max-width] duration-slow motion-reduce:transition-none",
+            "ease-aomi duration-slow max-h-[min(820px,94dvh)] transition-[max-width] motion-reduce:transition-none",
             (runId || !scheduleDetail) && "max-w-[480px]",
           )}
         >

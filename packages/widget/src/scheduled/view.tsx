@@ -13,19 +13,15 @@ import {
   projectAssistantMessages,
 } from "@aomi-labs/react";
 import { Hub } from "./hub";
-import {
-  ConditionProgram,
-  Mark,
-  Dialog,
-  useAskWorkflow,
-  workflowError,
-} from "./workflows";
+import { useAskWorkflow, workflowError } from "./ask";
+import { ConditionProgram, Dialog, Disclosure } from "./dialog";
+import { Mark } from "./mark";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { Tag } from "@/ui/aomi/status-pill";
 import { WorkflowLedger, State, type StateLabel } from "./ledger";
-import { Disclosure, RunDetails } from "./run-details";
+import { RunDetails } from "./run-details";
 import { ClockIcon, ChatCircleIcon, PulseIcon } from "@/icons/ui-icons";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
 import {

@@ -8,7 +8,7 @@ import {
   tokenMark,
   useRegistryToken,
 } from "@/composer/capability-composer/tokens";
-import { Pair } from "./launch";
+import { Pair } from "./launch-review";
 
 const decimal = (n: unknown): n is string =>
   typeof n === "string" && /^\d+(?:\.\d+)?$/.test(n);

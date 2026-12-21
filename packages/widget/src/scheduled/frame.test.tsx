@@ -14,9 +14,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ScheduledContext, ScheduledProvider } from "./frame";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
 import { PencilSimpleIcon } from "@/icons/ui-icons";
-import { RemoveWorkflow } from "./workflows";
+import { RemoveWorkflow } from "./detail";
 import { WorkflowLink } from "./workflow-link";
-import { nextTrigger } from "./launch";
+import { nextTrigger } from "./schedule-fields";
 import { ScheduledView } from "./view";
 import { ReportCard, ScheduledCard } from "./cards";
 

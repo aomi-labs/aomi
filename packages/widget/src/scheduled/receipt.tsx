@@ -14,15 +14,12 @@ import {
   CheckIcon,
   CaretRightIcon,
 } from "@/icons/ui-icons";
-import {
-  Disclosure,
-  ReviewLoading,
-  RunDetails,
-  RunSummary,
-} from "./run-details";
+import { ReviewLoading, RunDetails, RunSummary } from "./run-details";
 import { State } from "./ledger";
 import { localTime, requiresDecision, runState } from "./model";
-import { Dialog, Mark, type Ask } from "./workflows";
+import type { Ask } from "./ask";
+import { Dialog, Disclosure } from "./dialog";
+import { Mark } from "./mark";
 import { RunTrace } from "./run-trace";
 import { useRun } from "./use-run";
 
