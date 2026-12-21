@@ -229,6 +229,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   );
   const { page, navigate } = useFrameNavigation();
   const open = page.name === "portfolio";
+  const [detail, setDetail] = useState<ServiceReference>();
   // Settlements and explicit receipt lookups report the same invalidation.
   // Never infer effects from the tool's name.
   const [openedAt] = useState(() => Math.floor(Date.now() / 1000));
@@ -257,7 +258,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     client: aomi.raw,
     scope,
     addresses,
-    open,
+    open: open || !!detail,
     commits: runtime?.commits,
     serviceReceipt,
   });
@@ -266,6 +267,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (open) opened.current();
   }, [open, scope]);
+  const threadId = runtime?.currentThreadId;
+  const lastThread = useRef(threadId);
+  useEffect(() => {
+    if (lastThread.current !== threadId) setDetail(undefined);
+    lastThread.current = threadId;
+  }, [threadId]);
 
   const packageItems = usePackagePickerItems();
   // The read's own display names win over the picker's list, which only
@@ -438,13 +445,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [forget, saveWatches, watched],
   );
 
-  const [detail, setDetail] = useState<ServiceReference>();
   const inspectService = useCallback(
     (target: ServiceReference) => {
-      load();
+      onOpen();
       setDetail(target);
     },
-    [load],
+    [onOpen],
   );
   const value = useMemo<PortfolioContextValue>(
     () => ({
