@@ -106,6 +106,24 @@ function encodeJsonBody(body: unknown): BodyInit | undefined {
   return body === undefined ? undefined : JSON.stringify(body);
 }
 
+/** The portfolio API reads at most this many wallets per request. */
+const WALLETS_PER_REQUEST = 10;
+
+function walletBatches(wallets: readonly string[]): string[][] {
+  const batches: string[][] = [];
+  for (let i = 0; i < wallets.length; i += WALLETS_PER_REQUEST)
+    batches.push(wallets.slice(i, i + WALLETS_PER_REQUEST));
+  return batches;
+}
+
+/** The joined revision keeps batch order, for `pollPortfolio` to split. */
+const joinPortfolios = (
+  pages: readonly PortfolioResponse[],
+): PortfolioResponse => ({
+  wallets: pages.flatMap((page) => page.wallets),
+  revision: pages.map((page) => page.revision).join(","),
+});
+
 function withSessionHeader(sessionId: string, init?: HeadersInit): HeadersInit {
   const headers = new Headers(init);
   headers.set(SESSION_ID_HEADER, sessionId);
@@ -615,15 +633,30 @@ export class AomiClient {
     query: PortfolioQuery,
     options: { signal?: AbortSignal } = {},
   ): Promise<PortfolioResponse> {
-    return this.request<PortfolioResponse>("GET", "/v1/portfolio", {
-      query: {
-        wallets: query.wallets.join(","),
-        ...(query.full ? { full: "1" } : {}),
-        ...(query.stored ? { stored: "1" } : {}),
-        ...(query.confirmed ? { confirmed: "1" } : {}),
-      },
-      signal: options.signal,
-    });
+    const read = (wallets: readonly string[]) =>
+      this.request<PortfolioResponse>("GET", "/v1/portfolio", {
+        query: {
+          wallets: wallets.join(","),
+          ...(query.full ? { full: "1" } : {}),
+          ...(query.stored ? { stored: "1" } : {}),
+          ...(query.confirmed ? { confirmed: "1" } : {}),
+        },
+        signal: options.signal,
+      });
+    const batches = walletBatches(query.wallets);
+    if (query.stored || batches.length === 1)
+      return joinPortfolios(await Promise.all(batches.map(read)));
+
+    // Refresh one batch at a time to bound provider load. A failed batch
+    // still lets the later ones refresh before the read rejects.
+    const failures: unknown[] = [];
+    for (const wallets of batches) {
+      options.signal?.throwIfAborted();
+      await read(wallets).catch((error) => failures.push(error));
+    }
+    if (failures.length) throw failures[0];
+    // Discovery kept going behind the first batches, so answer from storage.
+    return this.getPortfolio({ wallets: query.wallets, stored: true }, options);
   }
 
   /** Check stored balances, quotes and scan progress without starting a refresh. */
@@ -632,10 +665,36 @@ export class AomiClient {
     revision: string,
     options: { signal?: AbortSignal } = {},
   ): Promise<PortfolioUpdate> {
-    return this.request("GET", "/v1/portfolio", {
-      query: { wallets: wallets.join(","), stored: "1", revision },
-      signal: options.signal,
-    });
+    const revisions = revision.split(",");
+    const batches = walletBatches(wallets);
+    const updates = await Promise.all(
+      batches.map((wallets, i) =>
+        this.request<PortfolioUpdate>("GET", "/v1/portfolio", {
+          query: {
+            wallets: wallets.join(","),
+            stored: "1",
+            revision: revisions[i],
+          },
+          signal: options.signal,
+        }),
+      ),
+    );
+    // A revision of more or fewer batches describes another set of wallets.
+    if (
+      revisions.length === batches.length &&
+      updates.every((update) => "unchanged" in update)
+    )
+      return { unchanged: true, revision };
+    // One changed batch needs the others' wallets to make a whole snapshot.
+    return joinPortfolios(
+      await Promise.all(
+        updates.map((update, i) =>
+          "unchanged" in update
+            ? this.getPortfolio({ wallets: batches[i]!, stored: true }, options)
+            : update,
+        ),
+      ),
+    );
   }
 
   /** Search the stored inventory before pagination. */
@@ -643,10 +702,29 @@ export class AomiClient {
     query: PortfolioInventoryQuery,
     options: { signal?: AbortSignal } = {},
   ): Promise<PortfolioInventory> {
-    return this.request("GET", "/v1/portfolio/tokens", {
-      query: { ...query, wallets: query.wallets.join(",") },
-      signal: options.signal,
-    });
+    // One page runs across the batches: each skips the rows counted before it
+    // and fills what is left.
+    const inventory: PortfolioInventory = { rows: [], total: 0 };
+    for (const wallets of walletBatches(query.wallets)) {
+      const left = Math.min(query.limit, 100) - inventory.rows.length;
+      const page = await this.request<PortfolioInventory>(
+        "GET",
+        "/v1/portfolio/tokens",
+        {
+          query: {
+            ...query,
+            wallets: wallets.join(","),
+            offset: Math.max(0, query.offset - inventory.total),
+            // A full page still needs the later totals. The API takes 1 to 100.
+            limit: Math.max(1, left),
+          },
+          signal: options.signal,
+        },
+      );
+      inventory.rows.push(...page.rows.slice(0, left));
+      inventory.total += page.total;
+    }
+    return inventory;
   }
 
   /** Set or clear this account's display choice for one deployment. */

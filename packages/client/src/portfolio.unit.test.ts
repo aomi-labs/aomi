@@ -102,3 +102,113 @@ describe("portfolio inventory", () => {
     });
   });
 });
+
+describe("more wallets than one request takes", () => {
+  const names = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`);
+  /** The API: refuses over ten wallets, and pages three tokens per wallet. */
+  const api = (generation = () => "1", fail?: string) => {
+    const asked: Record<string, string>[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const query = Object.fromEntries(url.searchParams);
+      const wallets = query.wallets!.split(",");
+      asked.push(query);
+      if (wallets.length > 10) return new Response("", { status: 400 });
+      if (fail && !query.stored && wallets.includes(fail))
+        return new Response("", { status: 502 });
+      if (url.pathname.endsWith("/tokens")) {
+        const rows = wallets.flatMap((wallet) =>
+          [0, 1, 2].map((i) => ({ wallet, token: `${wallet}-${i}` })),
+        );
+        const offset = Number(query.offset);
+        return Response.json({
+          rows: rows.slice(offset, offset + Number(query.limit)),
+          total: rows.length,
+        });
+      }
+      const revision = `${wallets[0]}@${generation()}`;
+      return Response.json(
+        query.revision === revision
+          ? { unchanged: true, revision }
+          : { wallets: wallets.map((wallet) => ({ wallet })), revision },
+      );
+    });
+    return { asked, client: client(fetch as typeof globalThis.fetch) };
+  };
+  const read = (update: object) =>
+    (update as { wallets: { wallet: string }[] }).wallets.map((w) => w.wallet);
+
+  it.each([9, 10, 11, 21])("reads all %i wallets once, in order", async (n) => {
+    const { client, asked } = api();
+    const wallets = names(n);
+    expect(read(await client.getPortfolio({ wallets, stored: true }))).toEqual(
+      wallets,
+    );
+    expect(asked).toHaveLength(Math.ceil(n / 10));
+    expect(read(await client.getPortfolio({ wallets }))).toEqual(wallets);
+  });
+
+  it("refreshes the later batches when one fails, then reports it", async () => {
+    const { client, asked } = api(undefined, "w12");
+    await expect(
+      client.getPortfolio({ wallets: names(23), confirmed: true }),
+    ).rejects.toThrow(/HTTP 502/);
+    expect(
+      asked.map((q) => [q.wallets!.split(",").length, q.confirmed]),
+    ).toEqual([
+      [10, "1"],
+      [10, "1"],
+      [3, "1"],
+    ]);
+  });
+
+  it("stops refreshing batches once the caller aborts", async () => {
+    const { client, asked } = api();
+    const controller = new AbortController();
+    const reading = client.getPortfolio(
+      { wallets: names(23) },
+      { signal: controller.signal },
+    );
+    controller.abort();
+    await expect(reading).rejects.toThrow(/abort/i);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("polls each batch by its own revision and fills in the unchanged ones", async () => {
+    let calls = 0;
+    let current = () => "1";
+    const { client } = api(() => current());
+    const wallets = names(12);
+    const { revision } = await client.getPortfolio({ wallets, stored: true });
+    expect(await client.pollPortfolio(wallets, revision!)).toEqual({
+      unchanged: true,
+      revision,
+    });
+    // Fewer wallets than the revision covers is a change, not "unchanged".
+    const fewer = names(10);
+    expect(read(await client.pollPortfolio(fewer, revision!))).toEqual(fewer);
+    // The store changes between the two batches of one poll.
+    current = () => (calls++ ? "2" : "1");
+    const next = await client.pollPortfolio(wallets, revision!);
+    expect(read(next)).toEqual(wallets);
+    expect(next.revision).toBe("w0@2,w10@2");
+  });
+
+  it("pages the token inventory across batches without gaps or repeats", async () => {
+    const { client } = api();
+    const tokens: unknown[] = [];
+    for (let offset = 0; offset < 69; offset += 20) {
+      const page = await client.getPortfolioTokens({
+        wallets: names(23),
+        kind: "hidden",
+        offset,
+        limit: 20,
+      });
+      expect(page.total).toBe(69);
+      tokens.push(...page.rows.map((row) => row.token));
+    }
+    expect(tokens).toEqual(
+      names(23).flatMap((wallet) => [0, 1, 2].map((i) => `${wallet}-${i}`)),
+    );
+  });
+});
