@@ -171,7 +171,6 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             label="Agents"
             header={<ListHeader title="Agent" columns={AGENT_COLUMNS} chevron />}
             searchText={({ agent }) => [agent.id, agent.display_name]}
-            searchFrom={9}
             empty={<EmptyRow>No agents yet</EmptyRow>}
             renderItem={({ agent, detail }) => {
               const config = detail?.live?.manifest;

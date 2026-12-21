@@ -10,6 +10,7 @@ import {
   PackageIcon,
   PlugIcon,
   RobotIcon,
+  SparkleIcon,
 } from "@aomi-labs/widget/icons";
 
 type CommandItem = {
@@ -37,6 +38,14 @@ const COMMANDS: CommandItem[] = [
     href: "/agents",
     icon: RobotIcon,
     keywords: "agent release channel telegram",
+  },
+  {
+    id: "create",
+    label: "Create with AI",
+    hint: "Describe an idea or explore a template",
+    href: "/create",
+    icon: SparkleIcon,
+    keywords: "new build template generate",
   },
   {
     id: "keys",
@@ -71,7 +80,7 @@ const COMMANDS: CommandItem[] = [
   },
   {
     id: "providers",
-    label: "Model keys",
+    label: "Provider",
     hint: "LLM keys that fund your users",
     href: "/model-keys",
     icon: KeyIcon,

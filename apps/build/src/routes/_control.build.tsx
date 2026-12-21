@@ -4,7 +4,7 @@ export const Route = createFileRoute("/_control/build")({
   beforeLoad: ({ location }) => {
     throw redirect({
       href:
-        "/new" +
+        "/create" +
         location.searchStr +
         (location.hash ? "#" + location.hash : ""),
       statusCode: 307,

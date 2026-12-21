@@ -88,7 +88,7 @@ function SectionContent({ slug }: { slug: string }) {
             />
             <Destination
               href="/model-keys"
-              title="Model keys"
+              title="Provider"
               description="Manage provider keys and assignments"
             />
           </ListGroup>
@@ -111,18 +111,8 @@ function SectionContent({ slug }: { slug: string }) {
           />
           <Destination
             href="/model-keys"
-            title="Model keys"
+            title="Provider"
             description="Manage provider keys and assignments"
-          />
-        </ListGroup>
-      );
-    case "channels":
-      return (
-        <ListGroup>
-          <Destination
-            href="/channels"
-            title="Channels"
-            description="Set up Telegram bots for your agents"
           />
         </ListGroup>
       );

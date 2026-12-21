@@ -1096,7 +1096,7 @@ export function ProvidersView() {
   return (
     <div className={pageFrame}>
       <PageHeader
-        title="Model keys"
+        title="Provider"
         description={
           <>
             <p>

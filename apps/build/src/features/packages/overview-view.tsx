@@ -54,7 +54,7 @@ function Stat({
   return (
     <Link
       href={href}
-      className="hover:bg-aomi-hover before:bg-aomi-border lg:not-first:before:w-px relative flex min-w-0 flex-col gap-1 px-4 py-[18px] transition-colors before:absolute before:inset-y-[18px] before:left-0 even:before:w-px focus-visible:-outline-offset-2 sm:px-5"
+      className="hover:bg-aomi-hover before:bg-aomi-border lg:not-first:before:w-px relative flex min-w-0 flex-col gap-1 px-4 py-[18px] transition-colors before:absolute before:inset-y-0 before:left-0 even:before:w-px focus-visible:-outline-offset-2 sm:px-5"
     >
       <span className="type-meta text-aomi-muted">{label}</span>
       <span className="type-title-page truncate tabular-nums">{value}</span>
@@ -174,7 +174,6 @@ export function OverviewView() {
               noun="package"
               label="Your packages"
               searchText={({ pkg }) => [pkg.id, pkg.display_name]}
-              searchFrom={9}
               empty={<EmptyRow>No packages yet</EmptyRow>}
               renderItem={({ pkg, detail }) => {
                 const status = packageStatus(pkg);
@@ -225,18 +224,23 @@ export function OverviewView() {
             count={data.agents.length}
             action={<ViewAll href="/agents" />}
           >
-            {data.agents.length === 0 ? (
-              <EmptyRow>No agents yet</EmptyRow>
-            ) : (
-              data.agents.map((agent, index) => {
-                const status = agentRowStatus(agent, agents[index]);
-                const detail = agents[index];
+            <ListPanel
+              items={data.agents.map((agent, index) => ({
+                agent,
+                detail: agents[index],
+              }))}
+              itemKey={({ agent }) => agent.id}
+              noun="agent"
+              label="Your agents"
+              searchText={({ agent }) => [agent.id, agent.display_name]}
+              empty={<EmptyRow>No agents yet</EmptyRow>}
+              renderItem={({ agent, detail }) => {
+                const status = agentRowStatus(agent, detail);
                 const used = detail?.live
                   ? agentPackageIds(detail.live.manifest).length
                   : undefined;
                 return (
                   <Row
-                    key={agent.id}
                     leading={<AgentMark />}
                     label={
                       <Link
@@ -269,8 +273,8 @@ export function OverviewView() {
                     />
                   </Row>
                 );
-              })
-            )}
+              }}
+            />
           </Card>
         </div>
         <div className="flex min-w-0 flex-[1_1_320px] flex-col">

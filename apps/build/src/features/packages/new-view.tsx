@@ -88,7 +88,7 @@ export function NewView() {
             active={mode === item}
             onClick={() => setMode(item)}
           >
-            {item}
+            {item === "CLI" ? "New with CLI" : item}
           </NavigationTab>
         ))}
       </nav>
@@ -119,28 +119,74 @@ export function NewView() {
       )}
       {mode === "CLI" && (
         <>
-          <nav aria-label="Build workflow" className="flex flex-wrap gap-1">
-            {(Object.keys(paths) as Path[]).map((item) => (
-              <NavigationTab
-                key={item}
-                active={item === path}
-                onClick={() => choose(item)}
+          <section className="max-w-3xl space-y-3">
+            <h2 className="type-section-page">Install the Aomi CLI</h2>
+            <Command value="npm install -g @aomi-labs/cli@latest" />
+            <p className="type-row text-aomi-muted">
+              Want a working example?{" "}
+              <a
+                className="underline"
+                href="https://github.com/aomi-labs/example/tree/main/extend"
+                target="_blank"
+                rel="noreferrer"
               >
-                {item}
-              </NavigationTab>
+                View Savings Vault ↗
+              </a>{" "}
+              or{" "}
+              <a
+                className="underline"
+                href="https://github.com/aomi-labs/example/fork"
+                target="_blank"
+                rel="noreferrer"
+              >
+                fork the repository ↗
+              </a>
+              . Clone your fork and open <code>extend/</code>. In{" "}
+              <code>aomi.yaml</code>, replace <code>example</code> in the
+              publisher and agent package references with{" "}
+              {slug ? <code>{slug}</code> : "your publisher"}. Then choose{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => choose("Publish")}
+              >
+                Publish
+              </button>{" "}
+              below to check the project before uploading.
+            </p>
+          </section>
+          <fieldset className="flex flex-wrap gap-x-5 gap-y-3">
+            <legend className="type-section-page mb-3">Choose a task</legend>
+            {(Object.keys(paths) as Path[]).map((item) => (
+              <label
+                className="type-row flex cursor-pointer items-center gap-2"
+                key={item}
+              >
+                <input
+                  type="radio"
+                  name="workflow"
+                  checked={item === path}
+                  onChange={() => choose(item)}
+                />
+                {
+                  {
+                    Start: "Start a project",
+                    Package: "Add package",
+                    Agent: "Add agent",
+                    Migrate: "Migrate",
+                    Publish: "Publish",
+                  }[item]
+                }
+              </label>
             ))}
-          </nav>
+          </fieldset>
           <div className="max-w-3xl space-y-5" key={path}>
             <p>{paths[path]}</p>
-            <details className="type-control text-aomi-muted">
-              <summary className="cursor-pointer">Install the Aomi CLI</summary>
-              <Command value="npm install -g @aomi-labs/cli@latest" />
-            </details>
             {named && (
               <label className="flex flex-col gap-2">
                 {path === "Agent" ? "Agent" : "Package"} name
                 <input
-                  className={INPUT}
+                  className={INPUT + " min-h-10 w-full max-w-md"}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="market-data"

@@ -64,6 +64,7 @@ function renderWithQueries(ui: ReactNode) {
 it("lists the publisher's agents and packages apart", async () => {
   const agents = renderWithQueries(<InventoryView only="agents" />);
   expect(await screen.findByText("Hoodit")).toBeInTheDocument();
+  expect(screen.getByPlaceholderText("Search 2 agents")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Hoodit" })).toHaveAttribute(
     "href",
     "/agents/hoodit",
@@ -550,6 +551,17 @@ it("shows the real seven-day usage totals including zero billed calls", async ()
   expect(summary.getByRole("link", { name: "Tool calls 0 Last 7 days" })).toHaveAttribute("href", "/operate/usage");
 });
 
+it("keeps short Overview lists independently searchable", async () => {
+  renderWithQueries(<OverviewView />);
+  const packages = await screen.findByPlaceholderText("Search 2 packages");
+  const agents = screen.getByPlaceholderText("Search 2 agents");
+  fireEvent.change(agents, { target: { value: "no-such-agent" } });
+  expect(screen.queryByRole("link", { name: "Hoodit" })).toBeNull();
+  expect(packages).toHaveValue("");
+  fireEvent.change(agents, { target: { value: "hoodit" } });
+  expect(screen.getByRole("link", { name: "Hoodit" })).toHaveAttribute("href", "/agents/hoodit");
+});
+
 it("keeps the summary usable with a missing statement and null release digest", async () => {
   const first = packageReleasesFixture.releases[0];
   routes["GET /api/build/packages/trade/releases"] = {
@@ -565,13 +577,14 @@ it("keeps the summary usable with a missing statement and null release digest", 
 
 it("prepares real CLI commands for this publisher and environment", async () => {
   renderWithQueries(<NewView />);
-  fireEvent.click(screen.getByText("CLI"));
+  fireEvent.click(screen.getByText("New with CLI"));
+  expect(screen.getByText("npm install -g @aomi-labs/cli@latest")).toBeVisible();
   const field = screen.getByRole("textbox");
   fireEvent.change(field, {target: {value: "bad;name"}});
   expect(screen.queryByText(/build init/)).toBeNull();
   fireEvent.change(field, {target: {value: "prices"}});
   expect(await screen.findByText("aomi build init prices --publisher arixoneth && cd prices")).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole("navigation",{name:"Build workflow"})).getByText("Agent"));
+  fireEvent.click(screen.getByRole("radio",{name:"Add agent"}));
   expect(screen.getByText("aomi build new agent prices")).toBeInTheDocument();
   expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent prices`)).toBeInTheDocument();
   fireEvent.click(screen.getByText("Migrate"));

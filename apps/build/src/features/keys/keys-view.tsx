@@ -131,7 +131,7 @@ export function KeysView() {
         description={
           <p>
             Use builder keys for the CLI and CI. To pay for your agents’ model usage, open{" "}
-            <Link href="/model-keys" className="underline">Model keys</Link>.{" "}
+            <Link href="/model-keys" className="underline">Provider</Link>.{" "}
             Activation codes open private packages. Secrets a package&apos;s tools
             need are set under <Link href="/packages" className="underline">Packages</Link>.
           </p>
