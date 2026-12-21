@@ -11,7 +11,7 @@ import {
 import type { ScheduledThreadView } from "@aomi-labs/client";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import { useWidgetStorage } from "@/lib/widget-storage";
-import { requiresDecision, running } from "./model";
+import { running } from "./model";
 
 export type ScheduledViewProps = {
   signedIn: boolean;
@@ -113,7 +113,7 @@ function ScheduledSync({
     if (!run) continue;
     if (running(run)) {
       if (active) pollMs = 6_000;
-      if (!requiresDecision(run)) continue;
+      continue;
     }
     latest = Math.max(latest, run.last_active_at);
     if (

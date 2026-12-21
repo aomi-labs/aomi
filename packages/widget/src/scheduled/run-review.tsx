@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useState, type ReactNode } from "react";
 import {
   isMessageCommit,
   normalizeSolanaCluster,
@@ -57,12 +57,15 @@ function Batch({
   close,
   multiple,
   at,
+  children,
 }: {
   requests: Requests;
   thread: string;
   close: () => void;
   multiple: boolean;
   at: number;
+  /** The run's report, after what moved and before the transactions. */
+  children?: ReactNode;
 }) {
   const { commits } = useShellAomi();
   const first = requests[0]!;
@@ -109,13 +112,17 @@ function Batch({
   }, [syncing, handle]);
   if (error || state === "invalid") {
     return (
-      <div role="alert" className="flex items-center justify-between gap-2">
-        Couldn’t verify this transaction request.
-        <AomiButton onClick={retry}>Reload</AomiButton>
-      </div>
+      <>
+        <div role="alert" className="flex items-center justify-between gap-2">
+          Couldn’t verify this transaction request.
+          <AomiButton onClick={retry}>Reload</AomiButton>
+        </div>
+        {children}
+      </>
     );
   }
   if (!handle) return <ReviewLoading />;
+  const settled = handle.settlement.done;
   const chain = network(first.family, first.chain)!;
   const panel = (
     <div inert={syncing} aria-busy={syncing}>
@@ -139,16 +146,15 @@ function Batch({
           </AomiButton>
         </div>
       )}
-      {(multiple || handle.settlement.done) && (
+      {(multiple || settled) && (
         <h4 className="type-meta text-aomi-muted flex flex-wrap items-center justify-between gap-2">
           <Network chain={chain} />
           <SignerLabel address={first.signer} />
         </h4>
       )}
-      {handle.settlement.done && first.family === "evm" && (
-        <Settlement batch={handle.batch} chain={chain} at={at} />
-      )}
-      {handle.settlement.done ? (
+      {settled && <Settlement batch={handle.batch} chain={chain} at={at} />}
+      {settled && children}
+      {settled ? (
         <Disclosure
           title={
             <>
@@ -163,7 +169,10 @@ function Batch({
           {panel}
         </Disclosure>
       ) : (
-        panel
+        <>
+          {panel}
+          {children}
+        </>
       )}
     </div>
   );
@@ -172,9 +181,11 @@ function Batch({
 export function RunReview({
   run,
   close,
+  children,
 }: {
   run: WorkflowRun;
   close: () => void;
+  children?: ReactNode;
 }) {
   const batches = new Map<string, Requests>();
   for (const tx of run.transactions ?? []) {
@@ -184,7 +195,7 @@ export function RunReview({
   }
   const thread = run.source === "chat" ? run.parent_thread_id : run.thread_id;
   if (!thread || run.test || run.permission === "read") return null;
-  return [...batches].map(([key, requests]) => (
+  return [...batches].map(([key, requests], i) => (
     <Batch
       key={`${thread}:${key}:${requests[0]!.ref}`}
       requests={requests}
@@ -192,6 +203,8 @@ export function RunReview({
       close={close}
       multiple={batches.size > 1}
       at={run.last_active_at}
-    />
+    >
+      {i === batches.size - 1 && children}
+    </Batch>
   ));
 }

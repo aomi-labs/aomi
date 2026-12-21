@@ -35,7 +35,7 @@ export function deployment(input: WorkflowInput, values: Values) {
     : input.asset && values[input.asset.input];
 }
 
-function RegistryAsset({
+export function RegistryAsset({
   asset,
   children,
 }: {

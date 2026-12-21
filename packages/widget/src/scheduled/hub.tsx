@@ -3,7 +3,6 @@
 import { useContext, useState } from "react";
 import { type Workflow, type WorkflowRun } from "@aomi-labs/client";
 import { CalendarBlankIcon, ChatCircleIcon, PlayIcon } from "@/icons/ui-icons";
-import { cn } from "@/lib/cn";
 import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { AomiButton } from "@/ui/aomi/button";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
@@ -15,16 +14,22 @@ import { Write } from "./editor";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
 import { Launch } from "./launch";
 import { WorkflowLedger } from "./ledger";
+import { LoadState } from "./load-state";
 import {
   duration,
-  localTime,
+  fullTime,
   requiresDecision,
   runFilters,
   runState,
+  sources,
 } from "./model";
-import { Receipt, sources } from "./receipt";
+import { Mark } from "./mark";
+import { Receipt } from "./receipt";
 import { NewWorkflow, Saved } from "./saved";
+import { ScheduleDetail } from "./schedule-detail";
+import { ScheduleList } from "./schedules";
 import { useWorkflows } from "./use-workflows";
+import { When } from "./when";
 
 type Tab = "Saved" | "Scheduled" | "Runs";
 
@@ -39,22 +44,12 @@ const sourceIcons = {
   schedule: CalendarBlankIcon,
 };
 
-export function Hub({
-  page,
-  schedules,
-  scheduleDetail,
-  runThread,
-}: {
-  page: ScheduledViewProps;
-  schedules: React.ReactNode;
-  scheduleDetail: ((items: Workflow[]) => React.ReactNode) | null;
-  runThread: (id: string) => React.ReactNode;
-}) {
+export function Hub({ page }: { page: ScheduledViewProps }) {
   const { open, refresh, count, unread } = useContext(ScheduledContext)!;
   const [pending, setPending] = useState<{ id: string; name: string }>();
+  const runId = pending?.id ?? page.run;
   const { data, isError, refetch } = useWorkflows(page.owner, {
-    active: true,
-    runId: pending?.id,
+    active: !runId,
   });
   const [selected, select] = useState<Tab>(
     page.run ? "Runs" : page.id ? "Scheduled" : "Saved",
@@ -75,7 +70,10 @@ export function Hub({
   const receipt = runs.find((r) =>
     pending ? r.job_id === pending.id : r.thread_id === page.run,
   );
-  const runId = pending?.id ?? page.run;
+  const workflow = (id?: string | null) =>
+    data?.workflows.find((w) => w.id === id);
+  const task =
+    !runId && page.id ? page.tasks?.find((t) => t.id === page.id) : undefined;
   const dismiss = () => {
     setPanel(undefined);
     if (page.workflow) open();
@@ -93,8 +91,13 @@ export function Hub({
     refresh();
     void refetch();
   };
+  const chatFailure = failure && (
+    <p role="alert" className="type-meta text-aomi-danger px-5 py-2">
+      Couldn’t open a chat. Try again.
+    </p>
+  );
   const [linked, version] = page.workflow?.split("@") ?? [];
-  const linkedWorkflow = linked && data?.workflows.find((w) => w.id === linked);
+  const linkedWorkflow = workflow(linked);
   const detail =
     panel?.step === "detail"
       ? panel.item
@@ -106,11 +109,11 @@ export function Hub({
       key={page.owner + ":" + runId}
       id={runId}
       initial={receipt}
+      launching={!!pending}
+      workflow={(run) => workflow(run?.workflow_id)}
       restart={(run) => {
-        const item = data?.workflows.find(
-          (w) => w.id === run.workflow_id && w.version === run.workflow_version,
-        );
-        return item
+        const item = workflow(run.workflow_id);
+        return item && item.version === run.workflow_version
           ? () => {
               route("Runs");
               setPanel({ step: "launch", item, previous: run });
@@ -128,10 +131,15 @@ export function Hub({
         route("Runs");
         void refetch();
       }}
-      history={runThread}
     />
-  ) : tab === "Scheduled" && scheduleDetail ? (
-    scheduleDetail(data?.workflows ?? [])
+  ) : task ? (
+    <ScheduleDetail
+      key={task.id}
+      task={task}
+      workflow={workflow(task.workflow_id)}
+      runs={runs}
+      ask={ask}
+    />
   ) : panel?.step === "write" ? (
     <Write
       initial={panel.item}
@@ -191,7 +199,7 @@ export function Hub({
     </Dialog>
   ) : null;
   return (
-    <>
+    <TraceAttributionProvider>
       <div className="flex items-center justify-between gap-3">
         <h2 className="type-title-page">Workflows</h2>
         <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
@@ -211,23 +219,20 @@ export function Hub({
           }
         />
       </div>
-      {failure && <p role="alert">Couldn’t open a chat. Please try again.</p>}
+      {!sheet && chatFailure}
       {notice && (
         <p role="status" className="type-meta text-aomi-muted">
           {notice}
         </p>
       )}
       {tab === "Scheduled" ? (
-        schedules
-      ) : page.run && !receipt && (data || isError) ? (
-        runThread(page.run)
-      ) : isError && !data ? (
-        <div role="alert">
-          Couldn’t load workflows.{" "}
-          <AomiButton onClick={() => void refetch()}>Retry</AomiButton>
-        </div>
+        <ScheduleList page={page} workflows={data?.workflows} />
       ) : !data ? (
-        <p role="status">Loading workflows…</p>
+        <LoadState
+          what="your workflows"
+          failed={isError}
+          retry={() => void refetch()}
+        />
       ) : tab === "Saved" ? (
         <Saved
           workflows={data.workflows}
@@ -242,19 +247,28 @@ export function Hub({
           rows={runs.map((r) => {
             const Icon = sourceIcons[r.source];
             const status = runState(r);
+            const source = r.test ? "Test run" : sources[r.source];
             return {
               id: r.thread_id,
               name: r.name,
-              description: localTime(r.started_at),
-              source: r.test ? "Test run" : sources[r.source],
+              mark: <Mark workflow={workflow(r.workflow_id)} kind={r.kind} />,
+              description: <When at={r.started_at} />,
+              source,
               icon: <Icon size={16} />,
+              detail:
+                duration(r) === "—" ? source : `${source} · ${duration(r)}`,
               time: duration(r),
               status,
+              search: source + " " + fullTime(r.started_at),
               filters: [status.label],
               open: () => open(r.job_id, r.thread_id),
             };
           })}
-          empty="Your workflow runs and scheduled reports will appear here."
+          empty={{
+            icon: <PlayIcon />,
+            title: "No runs yet",
+            description: "Runs you start and scheduled reports appear here.",
+          }}
         />
       )}
       {sheet && (
@@ -262,14 +276,12 @@ export function Hub({
           onClose={
             runId ? () => route("Runs") : page.id ? () => open() : dismiss
           }
-          className={cn(
-            "ease-aomi duration-slow max-h-[min(820px,94dvh)] transition-[max-width] motion-reduce:transition-none",
-            (runId || !scheduleDetail) && "max-w-[480px]",
-          )}
+          className="max-h-[min(820px,94dvh)] max-w-[480px]"
         >
-          <TraceAttributionProvider>{sheet}</TraceAttributionProvider>
+          {sheet}
+          {chatFailure}
         </SheetStack>
       )}
-    </>
+    </TraceAttributionProvider>
   );
 }

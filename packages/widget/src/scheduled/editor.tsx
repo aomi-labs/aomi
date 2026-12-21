@@ -125,7 +125,8 @@ export function Write({
     const fields: Omit<WorkflowDraft, "id" | "version"> = {
       name: name.trim(),
       body: body.trim(),
-      description: body.trim().split("\n")[0].slice(0, 100),
+      description:
+        initial?.description || body.trim().split("\n")[0]!.slice(0, 100),
       kind: "instructions",
       intent,
       inputs: inputs.map((i) =>
@@ -153,7 +154,7 @@ export function Write({
       depth={initial ? 1 : 0}
       title={initial ? "Edit workflow" : "New workflow"}
       description="Instructions · Private"
-      leading={<Mark name={name} />}
+      leading={<Mark kind="instructions" />}
       close={close}
       actions={
         <>

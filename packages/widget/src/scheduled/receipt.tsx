@@ -1,54 +1,53 @@
 "use client";
-import { lazy, Suspense, useState, type ReactNode } from "react";
-import type { WorkflowRun } from "@aomi-labs/client";
+import { lazy, Suspense, useState } from "react";
+import type { ScheduledRun, Workflow, WorkflowRun } from "@aomi-labs/client";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
 import { useExpiry } from "@/commit/use-expiry";
 import { SearchField } from "@/ui/aomi/search-field";
 import { AomiButton } from "@/ui/aomi/button";
+import { EmptyState } from "@/ui/aomi/empty-state";
 import {
   ChatCircleIcon,
   CheckCircleIcon,
   CaretDownIcon,
-  InfoIcon,
   CheckIcon,
   CaretRightIcon,
 } from "@/icons/ui-icons";
-import { ReviewLoading, RunDetails, RunSummary } from "./run-details";
+import { ReviewLoading, RunDetails } from "./run-details";
 import { State } from "./ledger";
-import { localTime, requiresDecision, runState } from "./model";
+import { fullTime, requiresDecision, runState, shortTime } from "./model";
 import type { Ask } from "./ask";
 import { Dialog, Disclosure } from "./dialog";
-import { Mark } from "./mark";
+import { Mark, MarkTile } from "./mark";
 import { RunTrace } from "./run-trace";
 import { useRun } from "./use-run";
+import { When } from "./when";
 
 const RunReview = lazy(() =>
   import("./run-review").then((m) => ({ default: m.RunReview })),
 );
-export const sources = {
-  manual: "Run now",
-  chat: "In chat",
-  schedule: "Schedule",
-};
 
-function Report({ run }: { run: WorkflowRun }) {
+/** A run's result, with the references its own steps resolve. */
+export function Report({
+  run,
+}: {
+  run: Pick<ScheduledRun, "summary"> & Partial<Pick<WorkflowRun, "steps">>;
+}) {
   if (!run.summary) return null;
   return (
     <div className="type-row min-w-0 break-words">
-      <RunSummary text={run.summary}>
-        <TextMessagePartProvider text={run.summary}>
-          <MarkdownText
-            reply
-            replyTools={run.steps.map((step, i) => ({
-              type: "tool-call",
-              toolName: step.tool ?? step.label,
-              toolCallId: step.tool_call_id ?? String(step.index ?? i),
-              display: step.display ?? undefined,
-            }))}
-          />
-        </TextMessagePartProvider>
-      </RunSummary>
+      <TextMessagePartProvider text={run.summary}>
+        <MarkdownText
+          reply
+          replyTools={(run.steps ?? []).map((step, i) => ({
+            type: "tool-call",
+            toolName: step.tool ?? step.label,
+            toolCallId: step.tool_call_id ?? String(step.index ?? i),
+            display: step.display ?? undefined,
+          }))}
+        />
+      </TextMessagePartProvider>
     </div>
   );
 }
@@ -71,6 +70,31 @@ function ReviewCaption({ run }: { run: WorkflowRun }) {
   );
 }
 
+export function RunRow({
+  run,
+  current = false,
+  select,
+}: {
+  run: ScheduledRun;
+  current?: boolean;
+  select: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={current}
+      className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
+      onClick={select}
+    >
+      <span className="flex-1">
+        <When at={run.started_at} />
+      </span>
+      <State {...runState(run)} />
+      {current ? <CheckIcon size={14} /> : <CaretRightIcon size={14} />}
+    </button>
+  );
+}
+
 function RecentRuns({
   runs,
   current,
@@ -83,8 +107,8 @@ function RecentRuns({
   const [query, search] = useState("");
   const visible = runs.filter((r) =>
     [
-      localTime(r.started_at),
-      localTime(r.started_at, "second"),
+      shortTime(r.started_at),
+      fullTime(r.started_at),
       runState(r).label,
       r.summary,
     ]
@@ -102,32 +126,20 @@ function RecentRuns({
         shortcut={null}
         clearOnEscape
       />
-      <div>
-        {!visible.length && (
-          <p className="type-meta text-aomi-muted py-2 text-center">
-            No matching runs
-          </p>
-        )}
-        {visible.map((r) => (
-          <button
-            key={r.thread_id}
-            type="button"
-            aria-current={r.thread_id === current}
-            className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
-            onClick={() => select(r)}
-          >
-            <span className="flex-1 tabular-nums">
-              {localTime(r.started_at, "second")}
-            </span>
-            <State {...runState(r)} />
-            {r.thread_id === current ? (
-              <CheckIcon size={14} />
-            ) : (
-              <CaretRightIcon size={14} />
-            )}
-          </button>
-        ))}
-      </div>
+      {visible.length ? (
+        <div>
+          {visible.map((r) => (
+            <RunRow
+              key={r.thread_id}
+              run={r}
+              current={r.thread_id === current}
+              select={() => select(r)}
+            />
+          ))}
+        </div>
+      ) : (
+        <EmptyState compact title="No matching runs" />
+      )}
     </>
   );
 }
@@ -135,66 +147,53 @@ function RecentRuns({
 export function Receipt({
   id,
   name,
+  launching,
   initial,
+  workflow,
   ask,
   close,
-  history,
   runs,
   select,
   restart,
 }: {
   id: string;
   name: string;
+  /** Just launched. Its run may take a moment to appear. */
+  launching: boolean;
   initial?: WorkflowRun;
+  workflow: (run?: WorkflowRun) => Workflow | undefined;
   ask: Ask;
   close: () => void;
   restart: (run: WorkflowRun) => (() => void) | undefined;
-  history: (id: string) => ReactNode;
   runs: WorkflowRun[];
   select: (run: WorkflowRun) => void;
 }) {
-  const { run, live, failed, retry, prepare, opening, unavailable } = useRun(
-    id,
-    initial,
-  );
-  const [detail, openDetail] = useState<"info" | "history">();
-  const [show, setShow] = useState(false);
+  const { run, live, failed, missing, retry, prepare, opening, unavailable } =
+    useRun(id, initial, launching);
+  const [history, showHistory] = useState(false);
   const title = run?.name ?? name;
   const related = run?.workflow_id
     ? runs.filter((r) => r.workflow_id === run.workflow_id && !r.test)
     : [];
-  if (detail && run)
+  if (history && run)
     return (
       <Dialog
-        title={detail === "history" ? "Recent runs" : "Run details"}
+        title="Recent runs"
         description={title}
         depth={4}
         close={close}
         actions={
-          <AomiButton onClick={() => openDetail(undefined)}>Back</AomiButton>
+          <AomiButton onClick={() => showHistory(false)}>Back</AomiButton>
         }
       >
-        {detail === "history" ? (
-          <RecentRuns
-            runs={related}
-            current={run.thread_id}
-            select={(r) => {
-              openDetail(undefined);
-              if (r.thread_id !== run.thread_id) select(r);
-            }}
-          />
-        ) : (
-          <RunDetails data={run} source={sources[run.source]}>
-            {!run.parent_thread_id && run.kind !== "script" && (
-              <>
-                <AomiButton onClick={() => setShow(!show)}>
-                  {show ? "Hide messages" : "View messages"}
-                </AomiButton>
-                {show && history(run.thread_id)}
-              </>
-            )}
-          </RunDetails>
-        )}
+        <RecentRuns
+          runs={related}
+          current={run.thread_id}
+          select={(r) => {
+            showHistory(false);
+            if (r.thread_id !== run.thread_id) select(r);
+          }}
+        />
       </Dialog>
     );
   const state = run && runState(run);
@@ -212,16 +211,14 @@ export function Receipt({
       ? restart(run)
       : undefined;
   const partial = run?.status === "partial";
-  const when = run
-    ? (run.test ? "Test run · " : "") + localTime(run.started_at)
-    : "";
   const main = run && !live && !failed;
-  const caption =
-    review && state
-      ? state.label + " · " + when
-      : run?.status === "review"
-        ? "Reminder · " + when
-        : when;
+  const caption = run && (
+    <>
+      {(review || run.status === "review") && state!.label + " · "}
+      {run.test && "Test run · "}
+      <When at={run.started_at} />
+    </>
+  );
   const canBrowse = main && !run.test && !waiting && related.length > 1;
   return (
     <Dialog
@@ -235,7 +232,7 @@ export function Receipt({
             type="button"
             className="hover:text-aomi-fg inline-flex items-center gap-1"
             aria-label="Recent runs"
-            onClick={() => openDetail("history")}
+            onClick={() => showHistory(true)}
           >
             {caption} <CaretDownIcon size={12} />
           </button>
@@ -245,38 +242,24 @@ export function Receipt({
       }
       leading={
         confirmed ? (
-          <span className="rounded-control bg-aomi-success-tint text-aomi-success grid size-9 shrink-0 place-items-center">
+          <MarkTile className="bg-aomi-success-tint text-aomi-success">
             <CheckCircleIcon size={20} />
-          </span>
+          </MarkTile>
         ) : (
-          <Mark name={title} />
+          <Mark workflow={workflow(run)} kind={run?.kind} />
         )
       }
       close={close}
-      menu={
-        main &&
-        !waiting && (
-          <AomiButton
-            variant="ghost"
-            size="icon-sm"
-            title="Run details"
-            aria-label="Run details"
-            onClick={() => openDetail("info")}
-          >
-            <InfoIcon className="size-4" />
-          </AomiButton>
-        )
-      }
       actions={
-        waiting ? undefined : main && run ? (
+        waiting ? undefined : main ? (
           <>
             <AomiButton
               variant={run.status === "review" ? "ghost" : "primary"}
               onClick={() =>
                 ask(
                   partial
-                    ? `Check workflow run ${run.thread_id} and my current balances. Which transactions are still needed? Recheck and simulate only the unfinished steps. Skip confirmed or uncertain transactions. Don't rerun the workflow or submit anything.`
-                    : "Explain workflow run " + run.thread_id,
+                    ? `Check my current balances and the “${title}” run from ${fullTime(run.started_at)}. Which transactions are still needed? Recheck and simulate only the unfinished steps. Skip confirmed or uncertain transactions. Don't rerun the workflow or submit anything. Use`
+                    : `Explain the “${title}” run from ${fullTime(run.started_at)} with`,
                 )
               }
             >
@@ -299,6 +282,10 @@ export function Receipt({
               <AomiButton onClick={close}>Done</AomiButton>
             )}
           </>
+        ) : missing ? (
+          <AomiButton className="ml-auto" onClick={close}>
+            View runs
+          </AomiButton>
         ) : (
           <>
             <span className="type-meta text-aomi-muted">
@@ -311,33 +298,30 @@ export function Receipt({
     >
       {unavailable && (
         <p role="alert">
-          Couldn’t open this reminder. Check the latest run and whether the
-          schedule is still active.
+          Couldn’t open this run. Check the latest run and whether the schedule
+          is still active.
         </p>
       )}
-      {failed ? (
+      {missing ? (
+        <p role="status">This run is no longer available.</p>
+      ) : failed ? (
         <div role="alert" className="flex items-center justify-between gap-2">
           Couldn’t load the latest progress.{" "}
           <AomiButton onClick={retry}>Retry</AomiButton>
         </div>
       ) : null}
-      {main && run && (
+      {main && (
         <>
-          {review ? (
-            <Suspense fallback={<ReviewLoading />}>
-              <RunReview run={run} close={close} />
-            </Suspense>
-          ) : (
+          {!review &&
             ((run.status !== "complete" && run.status !== "review") ||
               run.test ||
               !run.summary) && (
               <div>
                 <State {...state!} />
               </div>
-            )
-          )}
+            )}
           {partial && (
-            <p className="type-row">
+            <p>
               {
                 run.transactions?.filter((tx) => tx.state === "confirmed")
                   .length
@@ -347,15 +331,15 @@ export function Receipt({
             </p>
           )}
           {interrupted && (
-            <p className="type-row">
-              Preparation stopped before wallet review. This reminder won’t run
+            <p>
+              Preparation stopped before wallet review. This run won’t start
               again.
               {again &&
                 " A manual run uses fresh inputs and skips the schedule trigger."}
             </p>
           )}
           {run.status === "interrupted" && !interrupted && (
-            <p className="type-row">
+            <p>
               The run stopped before saving its result.
               {run.permission !== "read" &&
                 !run.test &&
@@ -363,7 +347,7 @@ export function Receipt({
             </p>
           )}
           {declined && review && !run.can_prepare_again && (
-            <p className="type-row">
+            <p>
               Check your wallet activity before preparing another transaction.
             </p>
           )}
@@ -373,20 +357,31 @@ export function Receipt({
             </p>
           )}
           {run.status === "superseded" ? (
-            <p className="type-row">
-              Check the latest run. This reminder has been replaced, paused or
+            <p>
+              Check the latest run. This one has been replaced, paused or
               cancelled.
             </p>
-          ) : review && run.summary ? (
-            <Disclosure title="Report">
-              <Report run={run} />
-            </Disclosure>
+          ) : review ? (
+            <Suspense fallback={<ReviewLoading />}>
+              <RunReview run={run} close={close}>
+                {waiting && run.summary ? (
+                  <Disclosure title="Report">
+                    <Report run={run} />
+                  </Disclosure>
+                ) : (
+                  <Report run={run} />
+                )}
+              </RunReview>
+            </Suspense>
           ) : (
             <Report run={run} />
           )}
         </>
       )}
-      {!failed && <RunTrace run={run} live={live} />}
+      {!failed && !missing && <RunTrace run={run} live={live} />}
+      {main && !waiting && (
+        <RunDetails run={run} inputs={workflow(run)?.inputs} />
+      )}
     </Dialog>
   );
 }

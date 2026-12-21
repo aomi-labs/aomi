@@ -1,6 +1,6 @@
 "use client";
 
-import { type Workflow, shortAddress } from "@aomi-labs/client";
+import { type Workflow, shortAddress, walletRef } from "@aomi-labs/client";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -69,7 +69,7 @@ export function useLaunchWallets(scriptsCanSign: boolean) {
                   (c) => c.key === "portal" && c.ask_mode === "instant",
                 ) &&
                 w.addresses.some(
-                  (a) => a.wallet_id === "w_" + row.linkedWalletId,
+                  (a) => a.wallet_id === walletRef(row.linkedWalletId!),
                 ),
             ),
         );
@@ -109,7 +109,7 @@ export function InputFields({
   const walletId = (name: string) => {
     const linked = wallets.find((w) => w.id === values[name])?.row
       .linkedWalletId;
-    return linked ? "w_" + linked : undefined;
+    return linked ? walletRef(linked) : undefined;
   };
   return (
     <div className="grid gap-3">

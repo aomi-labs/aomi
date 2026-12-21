@@ -69,9 +69,29 @@ it("shows one signer, transfer counterparties and a priced shared receipt", asyn
   expect(
     view.container.querySelector('[data-wallet-brand="metamask"]'),
   ).toBeTruthy();
-  expect(screen.getByTitle(recipient).textContent).toBe("to 0x3333…3333");
+  expect(screen.getByTitle(recipient).textContent).toBe("Sent to 0x3333…3333");
   expect(view.container.textContent).not.toContain("0x0000");
   const fee = await screen.findByText("≈ $0.0034");
   fireEvent.click(fee);
   expect(fee.textContent).toBe("0.000002279328811629 ETH");
+});
+
+it("shows what a Solana run moved, keeping base58 addresses as they are", async () => {
+  const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const tx = {
+    state: "confirmed",
+    transaction_id: "sig",
+    effects: {
+      gas: { native_cost: "0.000005", symbol: "SOL" },
+      balance_changes: [
+        { asset: "native", direction: "out", amount: "0.5", symbol: "SOL" },
+        { asset: mint, direction: "in", amount: "68.42", symbol: mint },
+      ],
+    },
+  } as unknown as CommitView;
+  render(<Settlement chain="solana:mainnet" at={at} batch={[tx]} />);
+  expect(screen.getByText("−0.5")).toBeVisible();
+  expect(screen.getByText("+68.42")).toBeVisible();
+  expect(screen.getByTitle(mint)).toHaveTextContent("EPjF");
+  expect(screen.getByText("Network fee")).toBeVisible();
 });

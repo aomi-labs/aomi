@@ -56,9 +56,9 @@ function useSharedPoll(
 }
 
 /**
- * The viewer's workflows and runs. `active` keeps the list fresh while the Hub
- * is open and `runId` waits for one
- * receipt. All readers of a viewer share one poll.
+ * The viewer's workflows and runs. `active` keeps the list fresh while it is
+ * on screen and `runId` waits for one run to appear. An open receipt follows
+ * its own run instead. All readers of a viewer share one poll.
  */
 export function useWorkflows(
   viewer?: string,
@@ -85,14 +85,13 @@ export function useWorkflows(
     ? data?.runs.find((r) => r.thread_id === runId || r.job_id === runId)
     : undefined;
   const found = !!receipt;
-  const waiting = receipt && running(receipt);
   const [expired, setExpired] = useState<string>();
   useEffect(() => {
     if (!viewer || !runId || found) return;
     const timer = setTimeout(() => setExpired(runId), RECEIPT_WAIT);
     return () => clearTimeout(timer);
   }, [viewer, runId, found]);
-  const watching = !!runId && (found ? !!waiting : expired !== runId);
+  const watching = !!runId && !found && expired !== runId;
 
   useSharedPoll(
     viewer,

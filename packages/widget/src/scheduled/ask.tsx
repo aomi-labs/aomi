@@ -63,5 +63,5 @@ export function workflowError(e: unknown) {
     if (e.status === 400 || e.status === 422)
       return "Check your inputs and wallet access. Reopen the workflow if its version has changed.";
   }
-  return "Couldn’t complete the request. Check Runs and Scheduled before retrying.";
+  return "Couldn’t complete the request. Try again.";
 }

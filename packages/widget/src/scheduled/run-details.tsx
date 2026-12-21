@@ -2,20 +2,23 @@
 
 import { type ReactNode } from "react";
 import {
-  type WorkflowRun,
   parseAomiReference,
+  parseWalletRef,
   shortAddress,
   tokenChainLabel,
+  type WorkflowInput,
+  type WorkflowRun,
 } from "@aomi-labs/client";
 import { BrandMark } from "@/account/account-management/controls";
 import { walletName } from "@/account/account-management/wallet-model";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
+import { Fact } from "@/ui/aomi/fact";
 import { Skeleton } from "@/ui/skeleton";
 import { useAomiWalletKit } from "@/wallet/context";
 import { Disclosure } from "./dialog";
 import { inputLabel } from "./inputs";
-import { Pair } from "./launch-review";
-import { matchesWalletAddress, permissionLabel } from "./model";
+import { matchesWalletAddress, permissionLabel, sources } from "./model";
+import { amountUnit, deployment, RegistryAsset } from "./quantity";
 
 function walletFor(
   wallets: ReturnType<typeof walletPickerItems>,
@@ -60,7 +63,7 @@ export function SignerLabel({ address }: { address: string }) {
       {brand && (
         <>
           <BrandMark brand={brand} size={16} box={16} />
-          {brand}
+          {brand}{" "}
         </>
       )}
       {shortAddress(address)}
@@ -68,7 +71,14 @@ export function SignerLabel({ address }: { address: string }) {
   );
 }
 
-function RunFields({ fields }: { fields: Record<string, unknown> }) {
+export function RunFields({
+  fields,
+  inputs = [],
+}: {
+  fields: Record<string, unknown>;
+  /** The workflow's inputs, which name an amount's token. */
+  inputs?: WorkflowInput[];
+}) {
   const wallets = walletPickerItems(useAomiWalletKit().wallets);
   function display(value: unknown): ReactNode {
     if (value == null) return "—";
@@ -88,54 +98,38 @@ function RunFields({ fields }: { fields: Record<string, unknown> }) {
           {wallet.label}
         </span>
       );
-    if (/^w_\d+$/.test(value)) return "Unavailable wallet";
-    const token = parseAomiReference("token:" + value);
-    if (token?.kind === "token")
-      return (
-        <span title={value}>
-          {token.address === "native" ? "Native" : shortAddress(token.address)}{" "}
-          · {tokenChainLabel(token.chain)}
-        </span>
-      );
+    if (parseWalletRef(value)) return "Unavailable wallet";
     if (/^(eip155:\d+|solana:\w+)$/.test(value)) return tokenChainLabel(value);
+    if (parseAomiReference("token:" + value)?.kind === "token")
+      return (
+        <RegistryAsset asset={value}>
+          {(token) => (
+            <span title={value}>
+              {amountUnit(value, token)} ·{" "}
+              {tokenChainLabel(value.split("/")[0]!)}
+            </span>
+          )}
+        </RegistryAsset>
+      );
     return value;
   }
-  return Object.entries(fields).map(([key, value]) => (
-    <Pair key={key} name={inputLabel(key)} value={display(value)} />
-  ));
-}
-
-export function RunSummary({
-  text,
-  children,
-}: {
-  text: string;
-  children: ReactNode;
-}) {
-  // A script can return a record. Leave prose and reply references to Markdown.
-  if (!text.startsWith("{")) return children;
-  let fields: Record<string, unknown>;
-  try {
-    fields = JSON.parse(text);
-  } catch {
-    return children;
-  }
-  fields = Object.fromEntries(
-    Object.entries(fields).filter(
-      ([, v]) => v == null || typeof v !== "object",
-    ),
-  );
-  if (!Object.keys(fields).length)
+  return Object.entries(fields).map(([key, value]) => {
+    const input = inputs.find((i) => i.name === key);
+    const asset =
+      input?.type === "amount" &&
+      deployment(input, fields as Record<string, string>);
     return (
-      <p className="type-meta text-aomi-muted">
-        This run returned structured data.
-      </p>
+      <Fact key={key} label={inputLabel(key)}>
+        {asset ? (
+          <RegistryAsset asset={asset}>
+            {(token) => String(value) + " " + amountUnit(asset, token)}
+          </RegistryAsset>
+        ) : (
+          display(value)
+        )}
+      </Fact>
     );
-  return (
-    <div className="grid min-w-0 gap-2">
-      <RunFields fields={fields} />
-    </div>
-  );
+  });
 }
 
 function ReturnedData({ value }: { value: unknown }) {
@@ -156,50 +150,44 @@ function ReturnedData({ value }: { value: unknown }) {
   );
 }
 
-type Snapshot = {
-  inputs?: Record<string, string>;
-  permission?: string | null;
-  workflow_version?: number | null;
-  test_result?: WorkflowRun["test_result"];
-  data?: unknown;
-};
-
+/** Where the run came from, what it was given and what it returned. */
 export function RunDetails({
-  data,
-  source,
-  children,
+  run,
+  inputs,
 }: {
-  data: Snapshot;
-  children?: ReactNode;
-  source?: string;
+  run: WorkflowRun;
+  inputs?: WorkflowInput[];
 }) {
   return (
-    <>
-      {source && <Pair name="Source" value={source} />}
-      {data.workflow_version != null && (
-        <Pair name="Version" value={"v" + data.workflow_version} />
-      )}
-      {data.test_result?.pinned?.map((pin) =>
-        "chain_id" in pin ? (
-          <Pair
-            key={pin.chain_id}
-            name={tokenChainLabel("eip155:" + pin.chain_id)}
-            value={"Block " + pin.block.toLocaleString()}
-          />
-        ) : (
-          <Pair
-            key={pin.cluster}
-            name={tokenChainLabel("solana:" + pin.cluster)}
-            value={"Slot " + pin.slot.toLocaleString()}
-          />
-        ),
-      )}
-      {data.permission && (
-        <Pair name="Permission" value={permissionLabel(data.permission)} />
-      )}
-      {data.inputs && <RunFields fields={data.inputs} />}
-      {data.data != null && <ReturnedData value={data.data} />}
-      {children}
-    </>
+    <Disclosure title="Details">
+      <div>
+        <Fact label="Source">{sources[run.source]}</Fact>
+        {run.workflow_version != null && (
+          <Fact label="Version">v{run.workflow_version}</Fact>
+        )}
+        {run.test_result?.pinned?.map((pin) =>
+          "chain_id" in pin ? (
+            <Fact
+              key={pin.chain_id}
+              label={tokenChainLabel("eip155:" + pin.chain_id)}
+            >
+              Block {pin.block.toLocaleString()}
+            </Fact>
+          ) : (
+            <Fact
+              key={pin.cluster}
+              label={tokenChainLabel("solana:" + pin.cluster)}
+            >
+              Slot {pin.slot.toLocaleString()}
+            </Fact>
+          ),
+        )}
+        {run.permission && (
+          <Fact label="Permission">{permissionLabel(run.permission)}</Fact>
+        )}
+        <RunFields fields={run.inputs} inputs={inputs} />
+      </div>
+      {run.data != null && <ReturnedData value={run.data} />}
+    </Disclosure>
   );
 }

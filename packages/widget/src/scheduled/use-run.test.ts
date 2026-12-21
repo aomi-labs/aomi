@@ -71,7 +71,7 @@ it("follows a launch through replay and replaces temporary activity with the fin
       step(reading);
       step({ ...checked, index: 1 });
     });
-  const { result } = renderHook(() => useRun("job"));
+  const { result } = renderHook(() => useRun("job", undefined, true));
   await tick(0);
   expect(account.streamWorkflowRun).not.toHaveBeenCalled();
   await tick(300);
@@ -116,7 +116,7 @@ it("stops a disconnected stream and retries the same occurrence without posting 
   expect(result.current.run?.summary).toBe("Done");
 });
 
-it("refreshes a reminder opened elsewhere and never subscribes to a parent chat", async () => {
+it("refreshes a waiting run opened elsewhere and never subscribes to a parent chat", async () => {
   const reminder = {
     ...pending,
     source: "schedule",

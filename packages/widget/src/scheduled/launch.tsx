@@ -7,9 +7,10 @@ import {
   type WorkflowBinding,
   type WorkflowRun,
   type WorkflowSchedule,
+  walletRef,
 } from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
-import { ChatCircleIcon, FlaskIcon, ShieldCheckIcon } from "@/icons/ui-icons";
+import { FlaskIcon, ShieldCheckIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
@@ -23,8 +24,7 @@ import { Dialog } from "./dialog";
 import { InputFields, WalletField, useLaunchWallets } from "./launch-inputs";
 import { ReviewSummary } from "./launch-review";
 import { Mark } from "./mark";
-import { matchesWalletAddress } from "./model";
-import { sources } from "./receipt";
+import { askFirst, matchesWalletAddress } from "./model";
 import {
   ScheduleFields,
   nextTrigger,
@@ -77,7 +77,7 @@ export function Launch({
         const wallet = wallets.find(
           (w) =>
             matchesWalletAddress(w.id, last) ||
-            "w_" + w.row.linkedWalletId === last,
+            walletRef(w.row.linkedWalletId!) === last,
         );
         if (wallet) initial[input.name] = wallet.id;
       } else initial[input.name] = last;
@@ -91,7 +91,7 @@ export function Launch({
   }, []);
   const launch = useRef<{ key: string; id: string }>(undefined);
   const form = useScheduleForm();
-  const { trigger, frequency, date, time, day, reuse, repeat } = form;
+  const { frequency, date, time, day, reuse, repeat } = form;
   const [automatic, setAutomatic] = useState(false);
   const mode: Permission = !transactions
     ? "read"
@@ -104,29 +104,19 @@ export function Launch({
   const chainFields = workflow.inputs.filter((i) => i.type === "chain");
   const chainKey = chainFields.length === 1 ? chainFields[0]?.name : undefined;
   const chain = chainKey ? (values[chainKey] ?? "") : undefined;
-  const byCondition = scheduled && trigger === "Condition";
-  const compose = byCondition && !reuse?.condition_program;
   const previous = schedules.filter(
     (t) =>
       t.workflow_id === workflow.id &&
       t.workflow_version === workflow.version &&
       t.kind === "condition" &&
-      !!t.condition_program,
+      !!t.condition_program &&
+      !!t.condition_summary,
   );
   const sources = workflow.inputs.filter((i) => i.role === "source");
   const signers = available.filter((w) =>
     sources.every((i) => values[i.name] === w.id),
   );
   const [signer, setSigner] = useState("");
-  function composeCondition() {
-    ask(
-      "Compose a read-only condition in TypeScript using live reads for workflow " +
-        workflow.id +
-        " (version " +
-        workflow.version +
-        "). Ask for missing inputs and show me the program before scheduling. Run it when ",
-    );
-  }
   const setInputValue = (name: string, value: string) => {
     const next = { ...values, [name]: value };
     // A symbol on the old network must not authorize its namesake on the new one.
@@ -192,18 +182,16 @@ export function Launch({
       permission: mode,
     };
     if (!scheduled) return void submit(binding, test);
-    if (byCondition) {
-      if (!reuse?.condition_program)
-        return setError("Choose a condition first.");
+    if (reuse)
       return setReview({
         ...binding,
         condition: {
-          program: reuse.condition_program,
+          program: reuse.condition_program!,
+          summary: reuse.condition_summary!,
           packages: reuse.condition_packages ?? [],
           recurring: repeat === "Recurring",
         },
       });
-    }
     try {
       setReview({
         ...binding,
@@ -230,20 +218,19 @@ export function Launch({
     setBusy(true);
     setError("");
     try {
-      if ("condition" in binding || "trigger_at" in binding) {
-        const { id } = await account.scheduleWorkflow(workflow.id, binding);
-        done(id);
-      } else {
-        const key = JSON.stringify([workflow.id, binding, test]);
-        if (launch.current?.key !== key)
-          launch.current = { key, id: crypto.randomUUID() };
-        const { id } = await account.runWorkflow(workflow.id, {
-          ...binding,
-          request_id: launch.current.id,
-          ...(test && { test }),
-        });
-        done(id);
-      }
+      // A retry of the same request must not start or schedule it twice.
+      const key = JSON.stringify([binding, test]);
+      if (launch.current?.key !== key)
+        launch.current = { key, id: crypto.randomUUID() };
+      const request = { ...binding, request_id: launch.current.id };
+      const { id } =
+        "condition" in request || "trigger_at" in request
+          ? await account.scheduleWorkflow(workflow.id, request)
+          : await account.runWorkflow(workflow.id, {
+              ...request,
+              ...(test && { test }),
+            });
+      done(id);
     } catch (e) {
       setError(workflowError(e));
     } finally {
@@ -255,29 +242,19 @@ export function Launch({
     : scheduled
       ? "New schedule"
       : workflow.name;
-  const primary = busy ? (
-    scheduled ? (
-      "Saving…"
-    ) : (
-      "Starting…"
-    )
-  ) : compose && !review ? (
-    <>
-      <ChatCircleIcon size={16} /> Ask Aomi
-    </>
-  ) : review ? (
-    automatic ? (
-      "Enable and save"
-    ) : (
-      "Save schedule"
-    )
-  ) : scheduled ? (
-    "Review"
-  ) : transactions ? (
-    "Prepare transactions"
-  ) : (
-    "Run report"
-  );
+  const primary = busy
+    ? scheduled
+      ? "Saving…"
+      : "Starting…"
+    : review
+      ? automatic
+        ? "Enable and save"
+        : "Save schedule"
+      : scheduled
+        ? "Review"
+        : transactions
+          ? "Prepare transactions"
+          : "Run report";
   const resetPermission = () => setAutomatic(false);
   return (
     <Dialog
@@ -290,7 +267,7 @@ export function Launch({
             ? "Review in your wallet before sending"
             : "Report · No transactions"
       }
-      leading={<Mark name={workflow.name} />}
+      leading={<Mark workflow={workflow} />}
       close={close}
       actions={
         <>
@@ -314,13 +291,7 @@ export function Launch({
             <AomiButton
               variant="primary"
               disabled={busy}
-              onClick={
-                review
-                  ? () => void submit(review)
-                  : compose
-                    ? composeCondition
-                    : () => prepare()
-              }
+              onClick={review ? () => void submit(review) : () => prepare()}
             >
               {primary}
             </AomiButton>
@@ -333,7 +304,6 @@ export function Launch({
           review={review}
           wallets={wallets}
           workflow={workflow}
-          frequency={frequency}
           tokens={tokens}
         />
       ) : (
@@ -344,110 +314,107 @@ export function Launch({
               <ScheduleFields
                 form={form}
                 previous={previous}
-                resetPermission={resetPermission}
-                clearError={() => setError("")}
+                compose={() =>
+                  ask(`Run “${workflow.name}” on a condition with`)
+                }
               />
             </section>
           )}
-          {!compose && (
-            <>
-              {!workflow.intent && (
-                <div className="grid gap-1.5">
-                  <span className="type-meta text-aomi-muted">
-                    How should this version run?
-                  </span>
-                  <Segmented
-                    label="Run purpose"
-                    value={purpose}
-                    fullWidth
-                    onChange={(next) => {
-                      setPurpose(next);
-                      resetPermission();
-                      setError("");
-                    }}
-                    options={[
-                      { value: "report", label: "Report" },
-                      { value: "transaction", label: "Transactions" },
-                    ]}
-                  />
-                </div>
+          {!workflow.intent && (
+            <div className="grid gap-1.5">
+              <span className="type-meta text-aomi-muted">
+                How should this version run?
+              </span>
+              <Segmented
+                label="Run purpose"
+                value={purpose}
+                fullWidth
+                onChange={(next) => {
+                  setPurpose(next);
+                  resetPermission();
+                  setError("");
+                }}
+                options={[
+                  { value: "report", label: "Report" },
+                  { value: "transaction", label: "Transactions" },
+                ]}
+              />
+            </div>
+          )}
+          {workflow.inputs.length > 0 && (
+            <section
+              className={cn(
+                "flex flex-col gap-3",
+                scheduled && "border-aomi-border border-t pt-4",
               )}
-              {workflow.inputs.length > 0 && (
-                <section
-                  className={cn(
-                    "flex flex-col gap-3",
-                    scheduled && "border-aomi-border border-t pt-4",
-                  )}
-                >
-                  <InputFields
-                    scheduled={scheduled}
-                    onIssue={onIssue}
-                    workflow={workflow}
-                    values={values}
-                    wallets={wallets}
-                    networks={networks}
-                    chain={chain}
-                    tokens={tokens}
-                    onInput={setInputValue}
-                    onToken={(name, value, symbol) => {
-                      setTokens({ ...tokens, [name]: symbol });
-                      setInputValue(name, value);
-                    }}
-                  />
-                </section>
+            >
+              <InputFields
+                scheduled={scheduled}
+                onIssue={onIssue}
+                workflow={workflow}
+                values={values}
+                wallets={wallets}
+                networks={networks}
+                chain={chain}
+                tokens={tokens}
+                onInput={setInputValue}
+                onToken={(name, value, symbol) => {
+                  setTokens({ ...tokens, [name]: symbol });
+                  setInputValue(name, value);
+                }}
+              />
+            </section>
+          )}
+          {scheduled && transactions && (
+            <section className="border-aomi-border grid gap-2.5 border-t pt-4">
+              <h3>Signing</h3>
+              {scriptsCanSign && (signers.length > 0 || automatic) && (
+                <Segmented
+                  label="Signing"
+                  fullWidth
+                  value={mode}
+                  onChange={(v) => {
+                    setAutomatic(v === "automatic");
+                    setError("");
+                  }}
+                  options={[
+                    { value: "ask", label: "Review each run" },
+                    {
+                      value: "automatic",
+                      label: "Automatic",
+                      disabled: !signers.length,
+                    },
+                  ]}
+                />
               )}
-              {scheduled && transactions && (
-                <section className="border-aomi-border grid gap-2.5 border-t pt-4">
-                  <h3>Signing</h3>
-                  {scriptsCanSign && (signers.length > 0 || automatic) && (
-                    <Segmented
-                      label="Signing"
-                      fullWidth
-                      value={mode}
-                      onChange={(v) => {
-                        setAutomatic(v === "automatic");
-                        setError("");
-                      }}
-                      options={[
-                        { value: "ask", label: "Review each run" },
-                        {
-                          value: "automatic",
-                          label: "Automatic",
-                          disabled: !signers.length,
-                        },
-                      ]}
-                    />
-                  )}
-                  {automatic && (
-                    <WalletField
-                      label="Signing wallet"
-                      wallets={signers}
-                      value={signer}
-                      onChange={(value) => {
-                        setSigner(value);
-                        setError("");
-                      }}
-                    />
-                  )}
-                  <p className="type-meta text-aomi-muted flex items-center gap-2">
-                    <ShieldCheckIcon size={15} />
-                    {checking
-                      ? "Checking agent wallet access…"
-                      : automatic
-                        ? "Only this wallet can sign. Its rules still apply."
-                        : "Open each reminder to prepare and review the transactions."}
-                  </p>
-                </section>
+              {automatic && (
+                <WalletField
+                  label="Signing wallet"
+                  wallets={signers}
+                  value={signer}
+                  onChange={(value) => {
+                    setSigner(value);
+                    setError("");
+                  }}
+                />
               )}
-              {!scheduled && !workflow.inputs.length && (
-                <p>
-                  {workflow.description ||
-                    (transactions
-                      ? "Aomi will simulate the transactions before you review them."
-                      : "Aomi will check the latest data and show the result here.")}
-                </p>
-              )}
-            </>
+              <p className="type-meta text-aomi-muted flex items-center gap-2">
+                <ShieldCheckIcon size={15} />
+                {checking
+                  ? "Checking agent wallet access…"
+                  : automatic
+                    ? "Only this wallet can sign. Its rules still apply."
+                    : askFirst(workflow)}
+              </p>
+            </section>
+          )}
+          {!scheduled && !workflow.inputs.length && (
+            <p>
+              {workflow.description ||
+                (transactions
+                  ? "Aomi will simulate the transactions before you review them."
+                  : "Aomi will check the latest data and show the result here.")}
+            </p>
           )}
         </>
       )}

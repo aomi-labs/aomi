@@ -1,6 +1,8 @@
 import { formatEther, parseEther } from "viem";
 import { shortAddress, type CommitView } from "@aomi-labs/client";
 import { NetworkFeeValue } from "@/thread/reference-preview/network-fee";
+import { cn } from "@/lib/cn";
+import { Fact } from "@/ui/aomi/fact";
 import { ExactAmount } from "@/ui/exact-amount";
 import { asRecord, shownAmount } from "@aomi-labs/client/trace";
 import { gasToken } from "@/controls/network-metadata";
@@ -8,10 +10,17 @@ import {
   tokenMark,
   useRegistryToken,
 } from "@/composer/capability-composer/tokens";
-import { Pair } from "./launch-review";
 
 const decimal = (n: unknown): n is string =>
   typeof n === "string" && /^\d+(?:\.\d+)?$/.test(n);
+
+// Base58 is case sensitive. Only an EVM address folds.
+const address = (value: string) =>
+  /^(?:native|0x[\da-f]{40})$/i.test(value)
+    ? value.toLowerCase()
+    : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value)
+      ? value
+      : undefined;
 
 type Movement = {
   direction: "in" | "out";
@@ -52,21 +61,20 @@ export function confirmedEffects(batch: readonly CommitView[]) {
         !decimal(row.amount) ||
         (row.direction !== "out" && row.direction !== "in") ||
         typeof row.asset !== "string" ||
-        !/^(?:native|0x[\da-f]{40})$/i.test(row.asset)
+        !address(row.asset)
       )
         continue;
       changes.push({
-        address: row.asset.toLowerCase(),
+        address: address(row.asset)!,
         amount: row.amount,
         direction: row.direction,
         counterparty:
           typeof row.counterparty === "string" &&
-          /^0x[\da-f]{40}$/i.test(row.counterparty) &&
           !/^0x0{40}$/i.test(row.counterparty)
-            ? row.counterparty
+            ? address(row.counterparty)
             : undefined,
         symbol:
-          typeof row.symbol === "string" && !row.symbol.startsWith("0x")
+          typeof row.symbol === "string" && !address(row.symbol)
             ? row.symbol
             : undefined,
       });
@@ -84,28 +92,41 @@ function MovementRow({ change, chain }: { change: Movement; chain: string }) {
       ? (gasToken(chain) ?? "Native")
       : (change.symbol ?? shortAddress(address)));
   const Icon = tokenMark(token?.icon ?? null, symbol);
+  const received = direction === "in";
   return (
-    <Pair
-      name={
-        <>
-          {direction === "in" ? "Received" : "Sent"}
-          {counterparty && (
-            <span className="type-meta block" title={counterparty}>
-              {direction === "in" ? "from" : "to"} {shortAddress(counterparty)}
-            </span>
-          )}
-        </>
-      }
-      value={
-        <span
-          title={address}
-          className="inline-flex items-center gap-1.5 tabular-nums"
+    <div className="flex min-w-0 items-center gap-3 px-1 py-3">
+      <span
+        aria-hidden="true"
+        className="flex size-8 shrink-0 items-center justify-center"
+      >
+        <Icon className="size-6" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="type-control truncate font-medium" title={address}>
+          {symbol}
+        </p>
+        <p
+          className="type-meta text-aomi-muted mt-0.5 truncate"
+          title={counterparty}
         >
-          <Icon className="size-4" />
-          <ExactAmount shown={shownAmount(amount)} exact={amount} /> {symbol}
-        </span>
-      }
-    />
+          {received ? "Received" : "Sent"}
+          {counterparty &&
+            (received ? " from " : " to ") + shortAddress(counterparty)}
+        </p>
+      </div>
+      <p
+        className={cn(
+          "type-meta max-w-[60%] truncate text-right font-medium tabular-nums",
+          received ? "text-aomi-success" : "text-aomi-danger",
+        )}
+      >
+        <ExactAmount
+          sign={received ? "+" : "−"}
+          shown={shownAmount(amount)}
+          exact={amount}
+        />
+      </p>
+    </div>
   );
 }
 
@@ -120,22 +141,21 @@ export function Settlement({
 }) {
   const { changes, fee } = confirmedEffects(batch);
   return (
-    <>
+    <div>
       {changes.map((change, i) => (
         <MovementRow key={i} change={change} chain={chain} />
       ))}
       {fee !== undefined && gasToken(chain) && (
-        <Pair
-          name="Network fee"
-          value={
+        <div className="px-1">
+          <Fact label="Network fee">
             <NetworkFeeValue
               fee={fee + " " + gasToken(chain)}
               chain={chain}
               at={at}
             />
-          }
-        />
+          </Fact>
+        </div>
       )}
-    </>
+    </div>
   );
 }

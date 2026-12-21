@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import {
   AomiApiError,
   type ScheduledThreadView,
@@ -8,10 +8,7 @@ import {
   type WorkflowRun,
 } from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
-import {
-  ActionsMenu,
-  type MenuItem,
-} from "@/account/account-management/controls";
+import type { MenuItem } from "@/account/account-management/controls";
 import {
   CalendarBlankIcon,
   CaretRightIcon,
@@ -19,18 +16,19 @@ import {
   ClockIcon,
   PencilSimpleIcon,
   PlayIcon,
-  TrashIcon,
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
-import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
+import { Fact } from "@/ui/aomi/fact";
 import { type Ask } from "./ask";
 import { ConditionProgram, Dialog, Disclosure } from "./dialog";
 import { ScheduledContext } from "./frame";
 import { type Panel } from "./hub";
 import { InputTag, Instructions } from "./inputs";
-import { Pair } from "./launch-review";
 import { Mark } from "./mark";
-import { cadence, localTime, permissionLabel } from "./model";
+import { cadence, permissionLabel } from "./model";
+import { PackageNames, TriggerIcon, whenCondition } from "./plan";
+import { RemovalMenu } from "./removal-menu";
+import { When } from "./when";
 
 export function RemoveWorkflow({
   workflow,
@@ -42,72 +40,32 @@ export function RemoveWorkflow({
   onRemoved: () => void;
 }) {
   const { account } = useAomiRuntime();
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const remove = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await account.removeWorkflow(
-        workflow.id,
-        workflow.version,
-      );
-      if (!result.removed) throw new Error();
-      setOpen(false);
-      onRemoved();
-    } catch (error) {
-      setError(
-        error instanceof AomiApiError && error.status === 409
-          ? "This workflow changed. Reopen it before removing it."
-          : "Couldn’t remove the workflow. Refresh and try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
-    <>
-      <ActionsMenu
-        label="Workflow actions"
-        items={[
-          edit,
-          {
-            label: "Remove workflow",
-            icon: TrashIcon,
-            danger: true,
-            onSelect: () => {
-              setError("");
-              setOpen(true);
-            },
-          },
-        ]}
-      />
-      <ConfirmDialog
-        title="Remove workflow?"
-        description={
-          <>
-            Removing <strong className="break-words">{workflow.name}</strong>{" "}
-            cancels its schedules. Past runs stay in Runs.
-          </>
+    <RemovalMenu
+      subject="Workflow"
+      verb="Remove"
+      items={[edit]}
+      description={
+        <>
+          Removing <strong className="break-words">{workflow.name}</strong>{" "}
+          cancels its schedules. Past runs stay in Runs.
+        </>
+      }
+      remove={async () => {
+        try {
+          const { removed } = await account.removeWorkflow(
+            workflow.id,
+            workflow.version,
+          );
+          if (!removed) throw new Error();
+        } catch (error) {
+          return error instanceof AomiApiError && error.status === 409
+            ? "This workflow changed. Reopen it before removing it."
+            : "Couldn’t remove the workflow. Refresh and try again.";
         }
-        tone="danger"
-        confirmLabel="Remove"
-        busyLabel="Removing…"
-        closeOnConfirm={false}
-        open={open}
-        onOpenChange={setOpen}
-        busy={busy}
-        onConfirm={remove}
-      >
-        {error && (
-          <p role="alert" className="type-meta text-aomi-danger">
-            {error}
-          </p>
-        )}
-      </ConfirmDialog>
-    </>
+        onRemoved();
+      }}
+    />
   );
 }
 
@@ -139,7 +97,7 @@ export function Detail({
         item.version +
         " · Private"
       }
-      leading={<Mark name={item.name} />}
+      leading={<Mark workflow={item} />}
       close={close}
       menu={
         <RemoveWorkflow
@@ -150,15 +108,7 @@ export function Detail({
             icon: script ? ChatCircleIcon : PencilSimpleIcon,
             onSelect: () =>
               script
-                ? ask(
-                    "Edit the script for " +
-                      item.name +
-                      " (" +
-                      item.id +
-                      " version " +
-                      item.version +
-                      "). ",
-                  )
+                ? ask(`Edit the script “${item.name}” with`)
                 : change({ step: "write", item }),
           }}
         />
@@ -192,11 +142,11 @@ export function Detail({
           <span className="min-w-0 flex-1">
             <span className="block font-medium">
               {activeRun.status === "review"
-                ? "Open reminder"
-                : "Resume wallet review"}
+                ? "A run is ready to prepare"
+                : "A transaction is waiting for you"}
             </span>
             <span className="type-meta text-aomi-muted">
-              {localTime(activeRun.started_at)}
+              <When at={activeRun.started_at} />
             </span>
           </span>
           <CaretRightIcon size={14} />
@@ -220,13 +170,11 @@ export function Detail({
       {script && (
         <Disclosure title="View script" expanded={!item.description}>
           <ConditionProgram program={item.body} />
-          {item.packages?.map((id) => (
-            <Pair
-              key={id}
-              name={id}
-              value={item.digests?.[id]?.slice(0, 12) ?? ""}
-            />
-          ))}
+          {!!item.packages?.length && (
+            <Fact label="Packages">
+              <PackageNames ids={item.packages} />
+            </Fact>
+          )}
         </Disclosure>
       )}
       {tasks.length > 0 && (
@@ -242,10 +190,11 @@ export function Detail({
                 open(t.id);
               }}
             >
-              <ClockIcon className="size-4 shrink-0" />
+              <TriggerIcon kind={t.kind} />
               <span className="min-w-0 flex-1 truncate">
-                {t.condition_summary || cadence(t.recurrence_seconds)}
-                {t.next_run_at ? " · " + localTime(t.next_run_at) : ""}
+                {t.kind === "condition"
+                  ? whenCondition(t.condition_summary)
+                  : cadence(t)}
               </span>
               <span className="type-meta text-aomi-muted">
                 {t.paused

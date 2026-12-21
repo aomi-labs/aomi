@@ -15,6 +15,8 @@ import { useTraceAttribution } from "@/thread/trace-attribution";
 import { activityRows, RowView } from "@/thread/trace-burst";
 import { formatDuration } from "@/thread/working-trace";
 
+type Step = WorkflowRun["steps"][number];
+
 function Elapsed({ start }: { start: number }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -30,11 +32,25 @@ function Elapsed({ start }: { start: number }) {
   );
 }
 
+const failedStep = (step: Step) =>
+  ["error", "failed", "interrupted"].includes(step.status);
+
+/** Chat drops a failed program or read that a later step made good. A write,
+ * simulation or signature that failed always stays. */
+const recovered = (step: Step, i: number, steps: Step[]) =>
+  failedStep(step) &&
+  (step.tool === "run_code" || (step.display?.tier ?? 1) > 1) &&
+  steps
+    .slice(i + 1)
+    .some((next) => !failedStep(next) && next.status !== "running");
+
 export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [chosen, setChosen] = useState<boolean>();
   const { wallets } = useTraceAttribution();
-  const receipts = run?.steps ?? [];
+  const receipts = (run?.steps ?? []).filter(
+    (step, i, steps) => !recovered(step, i, steps),
+  );
   // Older receipts carry only a label. Every identified tool uses the chat row.
   const legacy = new Set(
     receipts.flatMap((step, i) =>
@@ -53,7 +69,7 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
         args: undefined,
         resultPreview: step.detail ?? "",
         running: step.status === "running",
-        failed: ["error", "failed", "interrupted"].includes(step.status),
+        failed: failedStep(step),
       })),
     ),
     wallets,

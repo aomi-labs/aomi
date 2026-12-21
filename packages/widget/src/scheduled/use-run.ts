@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAomiRuntime } from "@aomi-labs/react";
 import type { WorkflowRun } from "@aomi-labs/client";
-import { running } from "./model";
+import { requiresDecision, running } from "./model";
 
 type Step = WorkflowRun["steps"][number];
 
@@ -22,11 +22,12 @@ const working = (run: WorkflowRun) =>
 
 /** The job id comes back before the worker starts. Follow the first owned
  * occurrence by thread from then on, including after a reconnect. */
-export function useRun(id: string, initial?: WorkflowRun) {
+export function useRun(id: string, initial?: WorkflowRun, launching = false) {
   const { account } = useAomiRuntime();
   const [snapshot, setSnapshot] = useState<WorkflowRun>();
   const [steps, setSteps] = useState<Step[]>([]);
   const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [attempt, retry] = useState(0);
   const [opening, setOpening] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -58,7 +59,7 @@ export function useRun(id: string, initial?: WorkflowRun) {
       retry((v) => v + 1);
     }
   }
-  const live = !run || working(run);
+  const live = run ? working(run) : !missing;
   const thread = run?.thread_id;
   const streamable =
     !failed &&
@@ -82,15 +83,16 @@ export function useRun(id: string, initial?: WorkflowRun) {
         if (signal.aborted) return;
         failures = 0;
         if (!next) {
+          if (!launching) return setMissing(true);
           if (Date.now() - started > 45000) return setFailed(true);
           delay = Date.now() - started > 4000 ? 1500 : 300;
         } else {
           target.current = next.thread_id;
           setSnapshot(next);
-          // A reminder may be opened in another tab or superseded by a
+          // A waiting run may be opened in another tab or superseded by a
           // more recent occurrence while this sheet remains open.
           if (next.status === "review") delay = 15000;
-          else if (!running(next)) return;
+          else if (!running(next) && !requiresDecision(next)) return;
           else if (!working(next)) delay = 3000;
         }
       } catch {
@@ -104,7 +106,7 @@ export function useRun(id: string, initial?: WorkflowRun) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [account, attempt]);
+  }, [account, attempt, launching]);
   useEffect(() => {
     if (!streamable || !thread) return;
     const controller = new AbortController();
@@ -138,6 +140,7 @@ export function useRun(id: string, initial?: WorkflowRun) {
     run: run && activity.length ? { ...run, steps: activity } : run,
     live,
     failed,
+    missing: missing && !run,
     prepare,
     unavailable,
     opening,
