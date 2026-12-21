@@ -39,15 +39,10 @@ export class Assets {
     this.controller.abort();
   }
   private async load() {
-    const addresses = this.accounts().map((w) => w.address);
-    const rows: PortfolioWallet[] = [];
-    for (let i = 0; i < addresses.length; i += 10) {
-      const page = await this.client.raw.getPortfolio(
-        { wallets: addresses.slice(i, i + 10), stored: true },
-        { signal: this.controller.signal },
-      );
-      rows.push(...page.wallets);
-    }
+    const { wallets: rows } = await this.client.raw.getPortfolio(
+      { wallets: this.accounts().map((w) => w.address), stored: true },
+      { signal: this.controller.signal },
+    );
     for (const w of rows) {
       for (const token of w.tokens.valued)
         if (token.symbol)

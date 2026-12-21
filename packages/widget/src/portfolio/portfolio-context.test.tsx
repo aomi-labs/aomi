@@ -208,6 +208,34 @@ describe("portfolio reads across wallet changes", () => {
     }
   });
 
+  it("reads every linked and watched address, however many there are", () => {
+    owner = "many";
+    const linked = Array.from(
+      { length: 12 },
+      (_, i) => "0x" + (i + 1).toString(16).padStart(40, "0"),
+    );
+    kit.wallets = linked.map((address, i) => ({
+      address,
+      key: address,
+      family: "evm",
+      brand: "Rabby",
+      kind: "external",
+      linked: true,
+      linkedWalletId: String(i + 1),
+      connected: false,
+      operating: false,
+      actions: [],
+      state: "offline",
+      reason: "disconnected",
+    }));
+    mount();
+    act(() => {
+      expect(ctx.watch(A)).toBeNull();
+    });
+    act(() => ctx.openPage());
+    expect(calls.at(-1)!.addresses).toEqual([...linked, A]);
+  });
+
   it("remembers watches only for their signed-in account", () => {
     owner = "alice";
     const view = mount();
