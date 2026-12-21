@@ -59,13 +59,17 @@ describe("widget sign-in budgets", () => {
     });
   });
 
-  it("gives local test browsers sharing loopback the proof budget", async () => {
-    await consumeWidgetBudget(request("127.0.0.1"), WIDGET_BUDGETS.guest);
-    expect(consume).toHaveBeenLastCalledWith("widget:guest:203.0.113.20", {
-      window: 60,
-      max: 60,
-    });
-  });
+  it.each([WIDGET_BUDGETS.guest, WIDGET_BUDGETS.guestDaily])(
+    "isolates the local $name window from the same IP on a public host",
+    async (budget) => {
+      await consumeWidgetBudget(request("127.0.0.1"), budget);
+      await consumeWidgetBudget(request(), budget);
+      expect(consume.mock.calls).toEqual([
+        [`widget:local:${budget.name}:203.0.113.20`, { window: 60, max: 60 }],
+        [`widget:${budget.name}:203.0.113.20`, { window: budget.window, max: budget.max }],
+      ]);
+    },
+  );
 
   it("answers 429 with Retry-After and a readable origin", async () => {
     consume.mockResolvedValue({ allowed: false, retryAfter: 42 });
