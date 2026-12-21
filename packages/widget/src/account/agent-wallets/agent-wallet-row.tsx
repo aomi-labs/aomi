@@ -9,7 +9,9 @@ import {
   PlayIcon,
   SlidersHorizontalIcon,
 } from "@/icons/ui-icons";
-import type { AomiAgentWallet } from "@aomi-labs/client";
+import { serviceName } from "@/icons/service-mark";
+import { walletCapabilities } from "./agent-wallet-model";
+import { shortAddress, type AomiAgentWallet } from "@aomi-labs/client";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import {
@@ -40,6 +42,7 @@ function agentWalletItems(
   rename: () => void,
 ): MenuItem[] {
   const archived = wallet.archived_at !== null;
+  const can = walletCapabilities(wallet);
   const items: MenuItem[] = [
     {
       label: "Manage",
@@ -47,9 +50,10 @@ function agentWalletItems(
       onSelect: () => actions.onManage(wallet),
     },
   ];
-  if (!archived)
+  if (can.rename)
+    items.push({ label: "Rename", icon: PencilSimpleIcon, onSelect: rename });
+  if (can.pause)
     items.push(
-      { label: "Rename", icon: PencilSimpleIcon, onSelect: rename },
       wallet.paused
         ? {
             label: "Resume",
@@ -62,20 +66,21 @@ function agentWalletItems(
             onSelect: () => actions.onPause(wallet, true),
           },
     );
-  items.push(
-    archived
-      ? {
-          label: "Restore",
-          icon: BoxArrowUpIcon,
-          onSelect: () => actions.onArchive(wallet, false),
-        }
-      : {
-          label: "Archive",
-          icon: ArchiveIcon,
-          danger: true,
-          onSelect: () => actions.onArchive(wallet, true),
-        },
-  );
+  if (can.archive)
+    items.push(
+      archived
+        ? {
+            label: "Restore",
+            icon: BoxArrowUpIcon,
+            onSelect: () => actions.onArchive(wallet, false),
+          }
+        : {
+            label: "Archive",
+            icon: ArchiveIcon,
+            danger: true,
+            onSelect: () => actions.onArchive(wallet, true),
+          },
+    );
   return items;
 }
 
@@ -123,7 +128,13 @@ export function AgentWalletRow({
   const paused = wallet.paused || pausedAll;
   const busy = pending === `agent:${wallet.id}`;
   const items = agentWalletItems(wallet, actions, () => renameWallet(wallet));
-  const state = paused ? <PausedMeta /> : null;
+  const { delegation } = wallet;
+  const { attention } = walletCapabilities(wallet);
+  const state = attention ? (
+    <span className="type-meta text-aomi-muted">{attention}</span>
+  ) : paused ? (
+    <PausedMeta />
+  ) : null;
 
   const only = rows.length === 1 ? rows[0] : undefined;
   return (
@@ -148,19 +159,29 @@ export function AgentWalletRow({
       ) : (
         <ExpandableRow
           label={`${wallet.name} addresses`}
+          onSelect={
+            delegation && !pending ? () => actions.onManage(wallet) : undefined
+          }
           defaultOpen={rows.some((row) => row.active)}
           leading={
             <BrandMark
-              brand={AGENT_WALLET}
-              dot={paused ? "off" : "on"}
-              dim={paused}
+              brand={delegation ?? AGENT_WALLET}
+              dot={paused || attention ? "off" : "on"}
+              dim={paused || Boolean(attention)}
             />
           }
-          title={wallet.name}
+          title={delegation ? serviceName(delegation) : wallet.name}
           description={
-            <AddressSummary
-              families={wallet.addresses.map((entry) => entry.family)}
-            />
+            delegation ? (
+              <span title={delegation.owner}>
+                Owner {shortAddress(delegation.owner)}
+                {delegation.account && ` · Account ${delegation.account}`}
+              </span>
+            ) : (
+              <AddressSummary
+                families={wallet.addresses.map((entry) => entry.family)}
+              />
+            )
           }
           trailing={
             <>

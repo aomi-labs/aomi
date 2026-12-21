@@ -322,6 +322,47 @@ describe("card headings from the host's display", () => {
     expect(failed).toHaveTextContent("Failed");
   });
 
+  it.each([
+    ["applied", "Partially filled"],
+    ["unknown", "Unconfirmed"],
+    ["pending", "Pending"],
+    ["rejected", "Rejected"],
+  ])(
+    "shows the %s service result separately from authorization",
+    (outcome, word) => {
+      const { container } = render(
+        <HistoryRow
+          transaction={{
+            id: "service",
+            turnId: "turn",
+            family: "evm",
+            label: "Open ETH long",
+            kind: "message",
+            raw: {},
+            stage: "committed",
+            location: {
+              name: "Example",
+              network: "testnet",
+              package: "example/service",
+            },
+            commit: commit({
+              commit_id: "service",
+              state: "confirmed",
+              service_receipt: {
+                request_id: "service",
+                outcome,
+                presentation: { label: "Partially filled" },
+              },
+            }),
+          }}
+        />,
+      );
+      expect(container).toHaveTextContent(word);
+      if (outcome !== "applied")
+        expect(container).not.toHaveTextContent("Partially filled");
+    },
+  );
+
   it("G9: a commit failed only by its expired dependency reads Not sent", () => {
     const { container } = render(
       <HistoryRow

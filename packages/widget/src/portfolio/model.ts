@@ -9,6 +9,9 @@ import {
   formatUsd,
 } from "@aomi-labs/client/trace";
 import {
+  type AomiServiceLocation,
+  type PortfolioService,
+  type PortfolioServiceAccount,
   type PortfolioChain,
   type PortfolioKind,
   type PortfolioLeg,
@@ -33,6 +36,7 @@ export function hasHoldings(data: PortfolioResponse): boolean {
   return data.wallets.some(
     (wallet) =>
       wallet.tokens.valued.length > 0 ||
+      wallet.services?.some((service) => service.accounts.length > 0) ||
       wallet.packages.some((pkg) => pkg.positions.length > 0),
   );
 }
@@ -117,6 +121,7 @@ export function formatPrice(usd: number): string {
 /** A position with the wallet that holds it. */
 export type PositionRow = {
   position: PortfolioPosition;
+  accountLabel?: string;
   wallet: PortfolioWalletInfo;
   address: string;
 };
@@ -154,60 +159,30 @@ const perpMarkets = new Map([
   ["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "BTC"],
 ]);
 
-/** Venue equity already includes all open positions and uncommitted margin. */
-export function venueAccount(
-  position: Pick<PortfolioPosition, "kind" | "contract" | "id">,
-) {
-  if (position.kind !== "perp") return null;
-  const match = /^venue:(hyperliquid|lighter):(mainnet|testnet):(\d+)$/.exec(
-    position.contract,
-  );
-  if (!match) return null;
-  return {
-    venue: match[1],
-    network: match[2],
-    label: match[2] === "testnet" ? "Testnet" : "Mainnet",
-    account: match[3],
-    balance: position.id === "equity",
-  };
-}
+/** An opaque filter value. It is never passed to a chain API. */
+export const serviceKey = (location: AomiServiceLocation) =>
+  `service:${location.package}@${location.network}`;
 
-/** The reader chain is only a discovery anchor for a venue account.
- * Use its trading network in the local filter and leave the position key intact. */
 export function positionNetwork(position: PortfolioPosition) {
-  const account = venueAccount(position);
-  if (!account) return position.chain;
-  const name = account.venue === "hyperliquid" ? "Hyperliquid" : "Lighter";
-  return name + " " + account.label;
+  return position.location
+    ? serviceKey(position.location)
+    : (position.chain ?? "");
 }
 
-const venueMarketId = (id?: string | null) =>
-  /^(\d+):(long|short):([^/]+)$/.exec(id ?? "");
+export const networkLabel = (network: string) =>
+  network.charAt(0).toUpperCase() + network.slice(1);
 
-/** A closed position can outlive its Portfolio row in chat. Display only
- * its market, never a live valuation, owner badge or action. */
-export function venueReferenceTitle(key: string) {
-  const parts = key.split("/");
-  if (parts.length !== 4) return;
-  const [chain, contract, id, owner] = parts;
-  const venue = venueAccount({ kind: "perp", contract, id });
-  if (!venue || !/^0x[0-9a-f]{40}$/i.test(owner)) return;
-  if (chain !== (venue.venue === "hyperliquid" ? "eip155:42161" : "eip155:1"))
-    return;
-  if (venue.balance) return "Account equity";
-  const market = venueMarketId(id);
-  if (market && /^[A-Za-z0-9_.@#:-]{1,48}$/.test(market[3]))
-    return market[3] + " " + market[2];
-}
+export const positionPlace = (position: PortfolioPosition) =>
+  position.location
+    ? networkLabel(position.location.network)
+    : tokenChainLabel(position.chain ?? "");
 
 export function perpMarket(position: PortfolioPosition) {
   if (position.kind !== "perp") return null;
   const leg = position.legs.find(
     (l) => l.role === "long" || l.role === "short",
   );
-  const venue = venueAccount(position);
-  const fields = venue && venueMarketId(position.id);
-  if (!leg && !fields) return null;
+  if (!leg) return null;
   const quote = position.perp;
   const leverage =
     quote && quote.collateral_usd > 0
@@ -215,21 +190,22 @@ export function perpMarket(position: PortfolioPosition) {
       : null;
   return {
     leg,
-    symbol: leg ? (perpMarkets.get(leg.asset) ?? legSymbol(leg)) : fields![3],
-    side: leg?.role ?? fields![2],
-    amount: leg
-      ? leg.amount
-      : quote && quote.mark_usd > 0
-        ? quote.size_usd / quote.mark_usd
-        : null,
-    venue,
+    symbol: position.location
+      ? legSymbol(leg)
+      : (perpMarkets.get(leg.asset) ?? legSymbol(leg)),
+    side: leg.role,
+    amount: leg.amount,
+    location: position.location,
     leverage,
   };
 }
 
-export const activeLeg = (leg: PortfolioLeg) =>
+export const activeLeg = (position: PortfolioPosition, leg: PortfolioLeg) =>
   leg.raw !== "0" &&
-  (leg.sign !== 0 || leg.role === "long" || leg.role === "short");
+  (!!position.location ||
+    leg.sign !== 0 ||
+    leg.role === "long" ||
+    leg.role === "short");
 
 /** The legs counted in a position's value, fees included. */
 export const valueLegs = (position: PortfolioPosition) =>
@@ -257,7 +233,6 @@ export function positionTitle(
   position: PortfolioPosition,
   names?: ReadonlyMap<string, string>,
 ): string {
-  if (venueAccount(position)?.balance) return "Account equity";
   const market = perpMarket(position);
   if (market && (position.perp || !position.name))
     return `${market.symbol} ${market.side}`;
@@ -357,7 +332,7 @@ export function rangeState(
 export function positionState(
   position: PortfolioPosition,
 ): { text: string; tone: Tone } | null {
-  if (position.usd === null)
+  if (position.usd === null && !position.location)
     return {
       text: missingDebtPrice(position) ? "Debt unpriced" : "Not priced",
       tone: "warning",
@@ -412,14 +387,16 @@ const missingDebtPrice = (position: PortfolioPosition) =>
     (leg) => leg.sign < 0 && leg.raw !== "0" && leg.usd === null,
   );
 
-export const positionAmount = (position: PortfolioPosition) =>
-  venueAccount(position) && position.perp
-    ? position.id === "equity"
-      ? formatUsd(position.perp.equity_usd)
-      : formatUsd(position.perp.collateral_usd) + " margin"
-    : position.usd === null
-      ? "–"
-      : formatUsd(position.usd);
+export function positionAmount(position: PortfolioPosition) {
+  if (position.location) {
+    if (position.perp)
+      return formatUsd(position.perp.collateral_usd) + " margin";
+    const [leg] = position.legs;
+    if (position.legs.length === 1 && leg?.amount != null)
+      return formatAmount(leg.amount) + " " + legSymbol(leg);
+  }
+  return position.usd === null ? "–" : formatUsd(position.usd);
+}
 
 /** A leg that can be claimed now: a reward, fees, or a claim marked ready
  * (a claimable leg without a state is ready, as `positionState` reads it). */
@@ -503,7 +480,6 @@ export const positionValue = (position: PortfolioPosition) =>
 /** The kind's buttons for this position: Repay only with debt, Claim fees
  * only with fees, Claim only when something is ready. */
 export function positionVerbs(position: PortfolioPosition): Verb[] {
-  if (venueAccount(position)?.balance) return [];
   const verbs = knownKind(position.kind) ? KINDS[position.kind].verbs : [];
   return verbs.filter((verb) => {
     if (verb === "Repay")
@@ -556,7 +532,7 @@ export function verbPhrase(
 export type PortfolioFilter = {
   /** A wallet id, or "all". */
   wallet: string;
-  /** A CAIP-2 chain, or "all". */
+  /** A CAIP-2 chain, a service filter value, or "all". */
   chain: string;
 };
 
@@ -570,6 +546,36 @@ export type Holding = {
 };
 
 export type ChainHolding = Holding & { chain: string };
+
+export type ServiceRow = Pick<TokenRow, "wallet" | "address"> & {
+  location: AomiServiceLocation;
+  account: PortfolioServiceAccount;
+  token: Pick<
+    PortfolioToken,
+    "symbol" | "name" | "amount" | "usd" | "group" | "icon" | "updated_at"
+  >;
+  available: string | null;
+};
+
+export type ServiceAccountRow = Pick<TokenRow, "wallet" | "address"> & {
+  location: AomiServiceLocation;
+  account: PortfolioServiceAccount;
+  coverage: PortfolioService["coverage"];
+};
+
+/** A ticker alone never joins a service asset to a verified token.
+ * Test balances are separate even when their icon matches a live asset. */
+export function serviceGroup(
+  location: AomiServiceLocation,
+  asset: string | null,
+  id: string,
+) {
+  if (!asset) return serviceKey(location) + "/" + id;
+  return location.network === "mainnet"
+    ? asset
+    : location.network + ":" + asset;
+}
+
 export type WalletHolding = Holding & {
   wallet: PortfolioWalletInfo;
   /** The wallet's address holding the most of it. */
@@ -594,6 +600,8 @@ export type TokenGroup = {
   price: PortfolioPrice | null;
   /** Every balance, largest first, dust included. */
   rows: TokenRow[];
+  /** Read-only balances are never exposed as chain deployments. */
+  serviceRows: ServiceRow[];
   /** Where it is held, largest first; balances under a cent are left out. */
   chains: ChainHolding[];
   wallets: WalletHolding[];
@@ -705,10 +713,13 @@ export function positionTotals(rows: PositionRow[]) {
   return { supplied, borrowed, claimable };
 }
 
-function holdings<T extends Holding>(
-  rows: readonly TokenRow[],
-  key: (row: TokenRow) => string,
-  make: (row: TokenRow) => Omit<T, keyof Holding>,
+function holdings<
+  T extends Holding,
+  R extends TokenRow | ServiceRow = TokenRow,
+>(
+  rows: readonly R[],
+  key: (row: R) => string,
+  make: (row: R) => Omit<T, keyof Holding>,
 ): T[] {
   const by = new Map<string, T>();
   for (const row of rows) {
@@ -729,10 +740,13 @@ function holdings<T extends Holding>(
 
 /** Valued balances joined into one group per asset, largest first, an
  * unpriced group last. */
-export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
-  const by = new Map<string, TokenRow[]>();
-  for (const row of rows) {
-    const id = groupOf(row.token);
+export function tokenGroups(
+  rows: readonly TokenRow[],
+  services: readonly ServiceRow[] = [],
+): TokenGroup[] {
+  const by = new Map<string, (TokenRow | ServiceRow)[]>();
+  for (const row of [...rows, ...services]) {
+    const id = "location" in row ? row.token.group : groupOf(row.token);
     const group = by.get(id);
     if (group) group.push(row);
     else by.set(id, [row]);
@@ -745,7 +759,13 @@ export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
       ({ token }) => token.usd === null || token.usd >= DUST_USD,
     );
     const shown = listed.length ? listed : sorted;
-    const first = (pick: (token: PortfolioToken) => string | null) =>
+    const deployments = sorted.filter(
+      (row): row is TokenRow => !("location" in row),
+    );
+    const serviceRows = sorted.filter(
+      (row): row is ServiceRow => "location" in row,
+    );
+    const first = (pick: (token: ServiceRow["token"]) => string | null) =>
       sorted.map(({ token }) => pick(token)).find(Boolean) ?? null;
     const priced = sorted.every(({ token }) => token.usd !== null);
     return {
@@ -760,14 +780,15 @@ export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
       usd: priced
         ? sorted.reduce((sum, { token }) => sum + (token.usd ?? 0), 0)
         : null,
-      price: sorted.find(({ token }) => token.price)?.token.price ?? null,
-      rows: sorted,
+      price: deployments.find(({ token }) => token.price)?.token.price ?? null,
+      rows: deployments,
+      serviceRows,
       chains: holdings<ChainHolding>(
-        shown,
+        shown.filter((row): row is TokenRow => !("location" in row)),
         ({ token }) => token.chain,
         ({ token }) => ({ chain: token.chain }),
       ),
-      wallets: holdings<WalletHolding>(
+      wallets: holdings<WalletHolding, TokenRow | ServiceRow>(
         shown,
         ({ wallet }) => wallet.id,
         ({ wallet, address }) => ({ wallet, address }),
@@ -796,6 +817,9 @@ export type PortfolioView = {
   debt: number;
   /** The API's totals: valued tokens plus fully priced positions. */
   net: number;
+  accounts: ServiceAccountRow[];
+  failedServices: AomiServiceLocation[];
+  serviceTotal: number;
   hasPricedToken: boolean;
   hasPricedPosition: boolean;
   tokensTotal: number;
@@ -827,6 +851,9 @@ export function portfolioView(
     assets: 0,
     debt: 0,
     net: 0,
+    accounts: [],
+    failedServices: [],
+    serviceTotal: 0,
     hasPricedToken: false,
     hasPricedPosition: false,
     tokensTotal: 0,
@@ -844,6 +871,7 @@ export function portfolioView(
   const inChain = (chain: string) =>
     filter.chain === "all" || chain === filter.chain;
   const valued: TokenRow[] = [];
+  const balances: ServiceRow[] = [];
   for (const read of response.wallets) {
     const wallet = walletOf(read.wallet, wallets);
     if (filter.wallet !== "all" && wallet.id !== filter.wallet) continue;
@@ -863,6 +891,42 @@ export function portfolioView(
       }
       valued.push({ token, ...row });
     }
+    for (const service of read.services ?? []) {
+      const { location, coverage, updated_at } = service;
+      if (!inChain(serviceKey(location))) continue;
+      if (coverage === "failed") view.failedServices.push(location);
+      if (service.accounts.length)
+        view.updatedAt = oldest([view.updatedAt, updated_at]);
+      for (const account of service.accounts) {
+        view.accounts.push({ ...row, account, location, coverage });
+        if (location.network === "mainnet") {
+          view.serviceTotal += account.usd ?? 0;
+          view.assets += Math.max(account.usd ?? 0, 0);
+          view.debt += Math.max(-(account.usd ?? 0), 0);
+          view.unpriced += Math.max(
+            account.unpriced,
+            Number(account.usd === null),
+          );
+        }
+        for (const h of account.holdings) {
+          balances.push({
+            ...row,
+            location,
+            account,
+            available: h.available,
+            token: {
+              symbol: h.symbol,
+              name: null,
+              updated_at,
+              group: serviceGroup(location, h.asset, h.id),
+              icon: h.icon ?? null,
+              amount: Number(h.amount),
+              usd: null,
+            },
+          });
+        }
+      }
+    }
     for (const group of read.packages)
       for (const position of group.positions) {
         if (!inChain(positionNetwork(position))) continue;
@@ -870,7 +934,21 @@ export function portfolioView(
         const summary = addPosition(view.breakdown, position);
         view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
         const list = summary.dust ? view.dustPositions : view.positions;
-        list.push({ position, ...row });
+        const accountLabel = position.location
+          ? read.services
+              ?.find(
+                (service) =>
+                  serviceKey(service.location) === positionNetwork(position),
+              )
+              ?.accounts.find((account) => account.id === position.account)
+              ?.label
+          : null;
+        list.push({
+          position,
+          ...row,
+          accountLabel: accountLabel ?? undefined,
+        });
+        if (position.location) continue;
         if (position.usd === null) {
           view.unpriced += 1;
           if (missingDebtPrice(position)) view.unpricedDebt += 1;
@@ -883,8 +961,8 @@ export function portfolioView(
       }
   }
   // Dust and "not priced" count per asset, after the join.
-  for (const group of tokenGroups(valued)) {
-    if (group.usd === null) view.unpriced += 1;
+  for (const group of tokenGroups(valued, balances)) {
+    if (group.rows.some(({ token }) => token.usd == null)) view.unpriced += 1;
     if (group.usd !== null && group.usd < DUST_USD) view.dustTokens.push(group);
     else view.tokens.push(group);
   }
@@ -893,7 +971,7 @@ export function portfolioView(
     byValue(positionValue(a.position), positionValue(b.position)),
   );
   view.assets += view.tokensTotal;
-  view.net = view.tokensTotal + view.positionsTotal;
+  view.net = view.tokensTotal + view.positionsTotal + view.serviceTotal;
   return view;
 }
 
@@ -940,7 +1018,11 @@ export function inventoryCounts(
   return counts;
 }
 
-export type ChainValue = { chain: string; usd: number };
+export type ChainValue = {
+  chain: string;
+  usd: number;
+  location?: AomiServiceLocation;
+};
 
 /** The chain filter's rows: each chain holding value in the wallet filter
  * (priced tokens and positions, a cent or more), largest first. */
@@ -950,6 +1032,7 @@ export function chainValues(
   wallet: string,
 ): ChainValue[] {
   const values = new Map<string, number>();
+  const locations = new Map<string, AomiServiceLocation>();
   const inventory = new Set<string>();
   const add = (chain: string, usd: number | null) => {
     if (usd !== null) values.set(chain, (values.get(chain) ?? 0) + usd);
@@ -968,16 +1051,30 @@ export function chainValues(
       }
     }
     for (const token of read.tokens.valued) add(token.chain, token.usd);
+    for (const service of read.services ?? []) {
+      if (!service.accounts.length) continue;
+      const key = serviceKey(service.location);
+      locations.set(key, service.location);
+      inventory.add(key);
+      add(
+        key,
+        service.location.network === "mainnet"
+          ? service.accounts.reduce(
+              (sum, account) => sum + (account.usd ?? 0),
+              0,
+            )
+          : 0,
+      );
+    }
     for (const group of read.packages)
       for (const position of group.positions) {
         const network = positionNetwork(position);
-        if (network !== position.chain) inventory.add(network);
-        add(network, position.usd);
+        if (!position.location) add(network, position.usd);
       }
   }
   return [...values]
     .filter(([chain, usd]) => Math.abs(usd) >= DUST_USD || inventory.has(chain))
-    .map(([chain, usd]) => ({ chain, usd }))
+    .map(([chain, usd]) => ({ chain, usd, location: locations.get(chain) }))
     .sort((a, b) => b.usd - a.usd);
 }
 
@@ -992,6 +1089,9 @@ export function walletTotals(
     if (
       read.total_usd === 0 &&
       (read.unpriced > 0 ||
+        read.services?.some(
+          (s) => s.accounts.length > 0 || s.coverage === "failed",
+        ) ||
         read.chains.some((chain) => chain.coverage !== "full")) &&
       !read.tokens.valued.some((token) => token.usd !== null) &&
       !read.packages.some((pkg) =>
@@ -1023,8 +1123,10 @@ export function responseWallets(
 
 /** What a wallet holds on some chains, split off from the rest. */
 function onChains(wallet: PortfolioWallet, chains: ReadonlySet<string>) {
-  const on = <T extends { chain: string }>(rows: readonly T[], keep: boolean) =>
-    rows.filter((row) => chains.has(row.chain) === keep);
+  const on = <T extends { chain?: string }>(
+    rows: readonly T[],
+    keep: boolean,
+  ) => rows.filter((row) => chains.has(row.chain ?? "") === keep);
   const part = (keep: boolean) => {
     const valued = on(wallet.tokens.valued, keep);
     const packages = wallet.packages
@@ -1337,7 +1439,8 @@ export function pickerPositions(
       position.id,
       packageName(position.package, names),
       kindLabel(position.kind),
-      tokenChainLabel(positionNetwork(position)),
+      positionPlace(position),
+      position.location?.name,
       ...legs.map((leg) => leg.symbol ?? ""),
     ]
       .join(" ")
@@ -1355,6 +1458,9 @@ export function pickerTokens(
 ): TokenGroup[] {
   const needle = query.trim().toLowerCase();
   const held = groups
+    .flatMap((group) =>
+      group.serviceRows.length ? tokenGroups(group.rows) : [group],
+    )
     .filter((group) => group.usd !== null && group.usd >= DUST_USD)
     .sort((a, b) => byValue(a.usd!, b.usd!));
   if (!needle) return held.slice(0, 4);

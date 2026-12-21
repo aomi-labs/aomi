@@ -234,6 +234,103 @@ describe("buildEvmExecutionRuntime", () => {
     }
   });
 
+  describe("typed-message signing chain", () => {
+    const signer = "0x2222222222222222222222222222222222222222";
+    const payload = {
+      kind: "evm_message" as const,
+      chain_id: arbitrum.id,
+      signer,
+      digest: "reviewed",
+      message: {
+        format: "typed_data" as const,
+        typed_data: {
+          primaryType: "Authorization",
+          domain: { chainId: arbitrum.id },
+          types: {},
+          message: {},
+        },
+      },
+    };
+    function setup(cached: number = arbitrum.id) {
+      const connector = {
+        id: "io.metamask",
+        getChainId: vi.fn().mockResolvedValue(arbitrum.id),
+        getAccounts: vi.fn().mockResolvedValue(["0xother", signer]),
+      };
+      const switchChainAsync = vi.fn().mockResolvedValue(undefined);
+      const signTypedDataAsync = vi.fn().mockResolvedValue("0xsignature");
+      const signMessageAsync = vi.fn().mockResolvedValue("0xpersonal");
+      const runtime = buildEvmExecutionRuntime({
+        activeConnector: connector,
+        activeEvmConnection: { address: signer, chainId: cached },
+        chainsById: { [arbitrum.id]: arbitrum },
+        switchChainAsync,
+        signTypedDataAsync,
+        signMessageAsync,
+      } as unknown as EvmWalletRuntime);
+      return {
+        connector,
+        switchChainAsync,
+        signTypedDataAsync,
+        sign: runtime.signPreparedEvmMessage!,
+      };
+    }
+
+    it("switches the pinned connector when the cached network is stale and verifies the owner before signing", async () => {
+      const { connector, switchChainAsync, signTypedDataAsync, sign } = setup();
+      connector.getChainId.mockResolvedValueOnce(1);
+      await expect(sign(payload)).resolves.toBe("0xsignature");
+      expect(switchChainAsync).toHaveBeenCalledOnce();
+      expect(switchChainAsync).toHaveBeenCalledWith({
+        chainId: arbitrum.id,
+        connector,
+      });
+      expect(connector.getChainId).toHaveBeenCalledTimes(2);
+      expect(connector.getAccounts.mock.invocationCallOrder[0]).toBeLessThan(
+        signTypedDataAsync.mock.invocationCallOrder[0],
+      );
+      expect(signTypedDataAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          account: signer,
+          connector,
+          domain: payload.message.typed_data.domain,
+        }),
+      );
+    });
+
+    it("doesn't request another switch after the SDK already selected the network", async () => {
+      const { connector, switchChainAsync, signTypedDataAsync, sign } =
+        setup(1);
+      await expect(sign(payload)).resolves.toBe("0xsignature");
+      expect(switchChainAsync).not.toHaveBeenCalled();
+      expect(signTypedDataAsync).toHaveBeenCalledOnce();
+      connector.getChainId.mockResolvedValue(1);
+      await expect(sign(payload)).rejects.toThrow("Switch your wallet");
+      expect(switchChainAsync).not.toHaveBeenCalled();
+      expect(signTypedDataAsync).toHaveBeenCalledOnce();
+    });
+
+    it("won't prompt for a signature if the switch didn't stick or the selected owner disappeared", async () => {
+      const { connector, switchChainAsync, signTypedDataAsync, sign } = setup();
+      connector.getChainId.mockResolvedValue(1);
+      await expect(sign(payload)).rejects.toThrow("Switch your wallet");
+      expect(switchChainAsync).toHaveBeenCalledOnce();
+      connector.getChainId.mockResolvedValue(arbitrum.id);
+      connector.getAccounts.mockResolvedValue(["0xother"]);
+      await expect(sign(payload)).rejects.toThrow("selected account");
+      expect(signTypedDataAsync).not.toHaveBeenCalled();
+    });
+
+    it("leaves personal signing independent of the active chain", async () => {
+      const { connector, switchChainAsync, sign } = setup(1);
+      await expect(
+        sign({ ...payload, message: { format: "personal", message: "hello" } }),
+      ).resolves.toBe("0xpersonal");
+      expect(connector.getChainId).not.toHaveBeenCalled();
+      expect(switchChainAsync).not.toHaveBeenCalled();
+    });
+  });
+
   it("keeps prepared-send preflight local", async () => {
     const address = "0x2222222222222222222222222222222222222222";
     const switchChainAsync = vi.fn().mockResolvedValue(undefined);

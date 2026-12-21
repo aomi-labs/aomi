@@ -1,6 +1,7 @@
 "use client";
 
 import { formatChange } from "@/lib/format-change";
+import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -45,8 +46,8 @@ import {
   legLabel,
   legSymbol,
   perpMarket,
-  venueAccount,
-  positionAmount,
+  serviceKey,
+  type ChainValue,
   positionState,
   positionTitle,
   positionTotals,
@@ -133,7 +134,7 @@ export function PositionMarkIcon({
 }) {
   const Mark = positionMark(row.position);
   const market = perpMarket(row.position);
-  if (market?.leg && row.position.perp)
+  if (!row.position.location && market?.leg && row.position.perp)
     return <LegMark leg={market.leg} className={className} />;
   return <Mark aria-hidden className={className} />;
 }
@@ -172,7 +173,10 @@ export function PerpPnl({
   quote: PortfolioPerp;
   detailed?: boolean;
 }) {
-  const pnl = quote.equity_usd - quote.collateral_usd;
+  const pnl =
+    quote.unrealized_pnl_usd ??
+    (quote.equity_usd != null ? quote.equity_usd - quote.collateral_usd : null);
+  if (pnl === null) return null;
   return (
     <span
       className={cn(
@@ -193,11 +197,24 @@ export function PerpPnl({
 }
 
 export function networkIcon(network: string) {
-  const venue = /^(Hyperliquid|Lighter) (?:Mainnet|Testnet)$/.exec(network);
-  return traceIcon(
-    venue ? "package:aomi/" + venue[1].toLowerCase() : "chain:" + network,
-  );
+  return traceIcon("chain:" + network);
 }
+
+export const placeMark = ({
+  location,
+  chain,
+}: Pick<ChainValue, "location" | "chain">) =>
+  location ? (
+    <ServiceMark location={location} className="size-4" />
+  ) : (
+    chainMark(chain)
+  );
+
+export const placeName = ({
+  location,
+  chain,
+}: Pick<ChainValue, "location" | "chain">) =>
+  location ? serviceName(location) : tokenChainLabel(chain);
 
 export function ChainLabel({ chain }: { chain: string }) {
   const Mark = networkIcon(chain);
@@ -250,14 +267,55 @@ export const chainMark = (chain: string) => {
   return <Mark aria-hidden className="size-3" />;
 };
 
+export function GroupMark({
+  group,
+  className,
+}: {
+  group: TokenGroup;
+  className: string;
+}) {
+  const { serviceRows, rows, icon, symbol } = group;
+  const location = serviceRows[0]?.location;
+  if (
+    location &&
+    !rows.length &&
+    serviceRows.every((row) => row.location.package === location.package)
+  )
+    return (
+      <ServiceMark
+        location={location}
+        icon={icon}
+        symbol={symbol}
+        className={className}
+      />
+    );
+  return <TokenMark icon={icon} symbol={symbol} className={className} />;
+}
+
 export function GroupChains({ group }: { group: TokenGroup }) {
+  const services = new Map(
+    group.serviceRows.map(({ location }) => [serviceKey(location), location]),
+  );
   const [only] = group.chains;
-  if (group.chains.length === 1 && only)
-    return <ChainLabel chain={only.chain} />;
+  const count = group.chains.length + services.size;
+  if (count === 1 && only) return <ChainLabel chain={only.chain} />;
+  if (count === 1 && group.serviceRows[0])
+    return (
+      <span className="truncate">
+        {serviceName(group.serviceRows[0].location)}
+      </span>
+    );
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <MarkStack marks={group.chains.map((held) => chainMark(held.chain))} />
-      {plural(group.chains.length, "chain")}
+      <MarkStack
+        marks={[
+          ...group.chains.map((held) => chainMark(held.chain)),
+          ...[...services].map(([key, location]) => (
+            <ServiceMark key={key} location={location} className="size-3" />
+          )),
+        ]}
+      />
+      {plural(count, services.size ? "place" : "chain")}
     </span>
   );
 }
@@ -517,7 +575,7 @@ function PositionBalances({ group }: { group: PositionGroup }) {
       </div>
     );
   }
-  const active = group.legs.filter(activeLeg);
+  const active = group.legs.filter((leg) => activeLeg(position, leg));
   const fees = active.filter((leg) => leg.role === "fees");
   const legs = active.filter((leg) => leg.role !== "fees");
   if (position.kind === "lending") legs.sort((a, b) => b.sign - a.sign);
@@ -572,17 +630,13 @@ export function PositionDescription({
   names,
 }: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
   const protocol = packageName(position.package, names);
-  const venue = venueAccount(position);
+  if (position.location) return <span>{serviceName(position.location)}</span>;
   return (
     <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
       {!positionTitle(position, names).startsWith(protocol) && (
         <span>{protocol} ·</span>
       )}
-      {venue ? (
-        <span>{venue.label}</span>
-      ) : (
-        <ChainLabel chain={position.chain} />
-      )}
+      {position.chain && <ChainLabel chain={position.chain} />}
       {position.kind !== "perp" && (
         <span className="inline-flex items-center gap-1">
           · <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
@@ -609,8 +663,7 @@ export function PositionTile({
   const row = group.wallets[0];
   const { position } = row;
   const title = positionTitle(position, names);
-  const venue = venueAccount(position);
-  const exposure = venue && !venue.balance ? position.perp : null;
+  const exposure = position.location ? position.perp : null;
   const state =
     group.wallets.length > 1 ||
     (position.usd !== null &&
@@ -650,13 +703,11 @@ export function PositionTile({
         <span className="type-section tabular-nums">
           {exposure
             ? formatUsd(exposure.collateral_usd)
-            : venue?.balance
-              ? positionAmount(position)
-              : group.usd === null
-                ? "Not priced"
-                : formatUsd(group.usd)}
+            : group.usd === null
+              ? "Not priced"
+              : formatUsd(group.usd)}
         </span>
-        {position.perp && !venue?.balance ? (
+        {position.perp ? (
           <span className="type-meta">
             <PerpPnl quote={position.perp} />
           </span>
@@ -705,11 +756,7 @@ export function TokenTile({
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <TokenMark
-          icon={group.icon}
-          symbol={group.symbol}
-          className="size-7 shrink-0"
-        />
+        <GroupMark group={group} className="size-7 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="type-row truncate">{group.symbol}</div>
           <div className="text-aomi-muted type-meta truncate tabular-nums">
@@ -718,7 +765,11 @@ export function TokenTile({
         </div>
         <div className="flex shrink-0 flex-col items-end">
           <span className="type-row tabular-nums">
-            {group.usd === null ? "Not priced" : formatUsd(group.usd)}
+            {group.serviceRows.length
+              ? null
+              : group.usd === null
+                ? "Not priced"
+                : formatUsd(group.usd)}
           </span>
           <span className="type-meta">
             {group.usd === null ? null : (

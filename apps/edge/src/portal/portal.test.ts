@@ -1835,7 +1835,6 @@ describe("portal surface: the backend bearer says who is calling", () => {
 describe("portal surface: wallets, agent wallets and connection ask modes", () => {
   const READS = ["/v1/account/wallets", "/v1/account/agent-wallets", "/v1/account/agent-wallets/g-1/balances"];
   const PORTAL_ONLY = [
-    ["GET", "/v1/account/agent-wallets/g-1/trading-exposure"],
     ["POST", "/v1/account/agent-wallets/g-1/withdraw"],
     ["PUT", "/v1/account/pause-all"],
     ["PUT", "/v1/account/connection-settings/portal"],

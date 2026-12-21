@@ -147,6 +147,51 @@ function traceWithRetries(
   return traceItems;
 }
 
+/** Once a callback has started, only a new admission can ask again. */
+function walletPrompt(
+  ids: readonly string[],
+  events: readonly Event[],
+  wallet?: TurnInput["wallet"],
+) {
+  for (const id of ids) {
+    if (
+      events.some(
+        (event) => event.turn_id === id && event.type === "turn_state_changed",
+      )
+    )
+      continue;
+    const views = wallet?.commits?.filter(
+      (commit) =>
+        id ===
+        `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`,
+    );
+    if (!views?.length) {
+      // The admission and commit projection can travel in separate pages.
+      const admission = events.findLast(
+        (event) =>
+          event.type === "commit_admitted" &&
+          id === "broadcast-terminal:" + event.operation_id,
+      );
+      if (admission?.type !== "commit_admitted") return "signature";
+      if (admission.wait) return admission.wait;
+      continue;
+    }
+    for (const view of views) {
+      if (view.state === "awaiting_approval") return "approval";
+      if (
+        view.state === "needs_signature" &&
+        view.signing_mode !== "auto" &&
+        !view.approval &&
+        (!view.wallet_attempt ||
+          wallet?.commitController?.submissionPhase(view.commit_id) ===
+            "awaiting_wallet")
+      )
+        return "signature";
+    }
+  }
+  return undefined;
+}
+
 /**
  * One assistant message as a trace and an answer: whether its work is live,
  * how it ended, which parts are the trace and which one is the final answer.
@@ -199,10 +244,7 @@ export function turnParts({
     events,
     wallet,
   );
-  // A commit returns before wallet approval and the backend marks its model
-  // turn complete. Keep this trace live through the durable commit and its
-  // broadcast-terminal continuation. A later turn's processing state must not
-  // reanimate an unrelated completed trace.
+  // One logical turn can include several physical wallet callbacks.
   const live =
     !closed &&
     !ownStopped &&
@@ -211,19 +253,17 @@ export function turnParts({
         !ownTerminal &&
         (running ||
           ["processing", "awaiting_action"].includes(turnState ?? ""))));
-  // The model turn ended and its transaction needs the reader: nothing runs
-  // until a wallet callback starts.
-  const callbackRunning = continuationTurnIds.some((id) => {
-    const state = events.findLast(
-      (event) => event.type === "turn_state_changed" && event.turn_id === id,
-    );
-    return state?.type === "turn_state_changed" && state.state === "processing";
-  });
+  const prompt =
+    live && walletContinuation
+      ? walletPrompt(continuationTurnIds, events, wallet)
+      : undefined;
   const waiting =
     live &&
-    !callbackRunning &&
-    (ownStatus === "awaiting_action" ||
-      (walletContinuation && ownStatus === "complete"));
+    (Boolean(prompt) ||
+      ownStatus === "awaiting_action" ||
+      continuationTurnIds.some(
+        (id) => projectedContinuationStates?.[id] === "awaiting_action",
+      ));
   const outcome: WorkingTraceOutcome = live
     ? "running"
     : closed
@@ -321,7 +361,7 @@ export function turnParts({
     turnId,
     continuationTurnIds,
     live,
-    walletContinuation,
+    prompt,
     waiting,
     outcome,
     pausedAtWorkLimit,
@@ -350,7 +390,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     turnId,
     continuationTurnIds,
     live,
-    walletContinuation,
+    prompt,
     waiting,
     outcome,
     pausedAtWorkLimit,
@@ -410,29 +450,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
             continuationTurnIds.includes(action.turn_id)),
       )
     : undefined;
-  // The host can confirm before its callback reaches the trace. Once the
-  // wallet has finished, keep showing Working while the receipt arrives.
-  const related =
-    waiting && walletContinuation
-      ? runtime?.commits?.filter((commit) =>
-          continuationTurnIds.includes(
-            `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`,
-          ),
-        )
-      : undefined;
-  const waitingForApproval = related?.some(
-    (commit) => commit.state === "awaiting_approval",
-  );
-  const waitingForWallet =
-    walletContinuation &&
-    (!related?.length ||
-      waitingForApproval ||
-      related.some(
-        (commit) =>
-          (commit.state === "needs_signature" ||
-            commit.state === "awaiting_broadcast") &&
-          commit.approval?.state !== "approved",
-      ));
   const waitingForInput = pending?.some(
     (action) => action.request.type === "user_input",
   );
@@ -449,11 +466,11 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           paused={pausedAtWorkLimit}
           items={traceItems}
           collapseReady={!live}
-          waiting={waiting && (Boolean(pending?.length) || waitingForWallet)}
+          waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
           waitingLabel={
             waitingForInput
               ? "Waiting for your input"
-              : waitingForApproval
+              : prompt === "approval"
                 ? "Waiting for your approval"
                 : undefined
           }

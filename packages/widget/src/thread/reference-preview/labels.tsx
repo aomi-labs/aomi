@@ -15,7 +15,6 @@ import {
 import type { TraceToolPart } from "@aomi-labs/client/trace";
 import { CoinsIcon } from "@/icons/ui-icons";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
-import { venueReferenceTitle } from "@/portfolio/model";
 import {
   tokenMark,
   useRegistryToken,
@@ -245,23 +244,15 @@ function CatalogOwnedLabel({
     wallet?.walletAddresses?.[wallet.walletIds!.indexOf(id.slice(7))];
   const position = id.startsWith("position:");
   if (!name) {
-    const title = position
-      ? venueReferenceTitle(id.slice("position:".length))
-      : undefined;
     const loading =
       position && (portfolio?.updating || portfolio?.status === "loading");
     return (
-      <span
-        className="text-aomi-muted"
-        title={
-          title
-            ? loading
-              ? "Looking up this position…"
-              : "No matching live position"
-            : undefined
-        }
-      >
-        {title ?? (loading ? "Loading position…" : "Reference unavailable")}
+      <span className="text-aomi-muted">
+        {loading
+          ? "Loading position…"
+          : position
+            ? "No matching live position"
+            : "Reference unavailable"}
       </span>
     );
   }
@@ -293,7 +284,7 @@ function CatalogOwnedLabel({
           {ref.holding && (
             <div
               title={ref.exact}
-              className="type-title-page mt-3 font-medium tabular-nums tracking-tight"
+              className="type-title-page mt-3 font-medium tracking-tight tabular-nums"
             >
               {ref.holding}
             </div>

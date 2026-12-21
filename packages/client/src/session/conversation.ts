@@ -1,5 +1,4 @@
 import type { Event, MessageEvent } from "../agent/types";
-import { isMessageReview } from "../commit-lifecycle";
 import type { CommitController, CommitReview, CommitView } from "../commits";
 
 /** The admission owns a wallet callback. Later per-member receipts reuse
@@ -9,19 +8,29 @@ export function projectCommitEvent(
   owners: Map<string, string>,
   controller?: CommitController,
 ) {
+  if (event.type === "commit_admitted") {
+    if (event.turn_id)
+      owners.set("broadcast-terminal:" + event.operation_id, event.turn_id);
+    return;
+  }
+  if (
+    event.type === "turn_state_changed" &&
+    event.turn_id &&
+    event.parent_turn_id
+  ) {
+    if (!owners.has(event.turn_id))
+      owners.set(event.turn_id, event.parent_turn_id);
+    return;
+  }
+  // Old native commit tools predate typed admissions. Package display and
+  // tool output are never authoritative for wallet ownership.
   if (event.type !== "message" && event.type !== "tool_complete") return;
   const tool = event.tool_name?.split("::").at(-1) ?? "";
   const native =
     /^(?:run_workflow|commit_txs|(?:evm|svm)_commit_(?:txs|tx|ix|message))$/.test(
       tool,
     );
-  // A package keeps its own tool name. Only a host-rendered signing
-  // result can attach a package callback to this turn.
-  if (
-    !native &&
-    (event.type !== "message" || event.display?.icon !== "glyph:sign")
-  )
-    return;
+  if (!native) return;
   if (
     event.type === "message" &&
     (!event.tool_result || event.sender !== "agent")
@@ -45,21 +54,8 @@ export function projectCommitEvent(
     commit_id?: string;
   };
   if (admission.commits != null && !Array.isArray(admission.commits)) return;
-  if (!native) {
-    // Use the durable page for wallet state. Package JSON must never
-    // populate the controller or substitute its own review.
-    const view = admission.commits?.[0];
-    if (
-      admission.status !== "pending_approval" ||
-      admission.commits?.length !== 1 ||
-      !view ||
-      !isMessageReview(view.review?.request) ||
-      view.batch
-    )
-      return;
-  }
   if (Array.isArray(admission.commits)) {
-    if (native && controller) {
+    if (controller) {
       for (const [id, review] of Object.entries(admission.reviews ?? {}))
         controller.ingestReview(id, review);
       for (const view of admission.commits)
@@ -119,6 +115,13 @@ export function projectConversationEvents(events: readonly Event[]): Event[] {
       });
       continue;
     }
+    if (
+      event.type === "turn_state_changed" &&
+      event.turn_id &&
+      event.parent_turn_id &&
+      removedTurns.has(event.parent_turn_id)
+    )
+      removedTurns.add(event.turn_id);
     if (hidden(event)) continue;
     if (event.type === "turn_state_changed" && event.turn_id) {
       if (

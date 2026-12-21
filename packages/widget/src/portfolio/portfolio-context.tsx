@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
   type ReactNode,
+  lazy,
+  Suspense,
 } from "react";
 import type {
   Event,
@@ -23,6 +25,7 @@ import type {
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
 import { validIdentifier } from "@/thread/explorer-links";
+import { ServiceMark } from "@/icons/service-mark";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { useAomi } from "@/account/transport";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -36,7 +39,10 @@ import {
   usePackagePickerItems,
   walletPickerItems,
 } from "@/composer/capability-composer/catalog";
-import { requestCapabilityMention } from "@/composer/capability-composer/model";
+import {
+  requestCapabilityMention,
+  type PickerItem,
+} from "@/composer/capability-composer/model";
 import {
   heldTokenItem,
   positionPickerItem,
@@ -48,13 +54,18 @@ import {
 import {
   portfolioView,
   positionGroups,
+  tokenGroups,
   type PositionRow,
   type TokenGroup,
 } from "./model";
+import type { ServiceReference } from "./service-reference";
 import { MAX_WALLETS } from "./source";
 import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 
+const ServiceDetail = lazy(() => import("./service-detail"));
+
 export type PortfolioContextValue = {
+  inspectService?: (target: ServiceReference) => void;
   /** Whether the frame's main area shows the Portfolio page. */
   open: boolean;
   openPage: () => void;
@@ -182,9 +193,13 @@ function receiptKey(event?: Event) {
       return;
     }
   }
+  if (result && typeof result === "object" && "receipt" in result)
+    result = result.receipt;
   if (
     !result ||
     typeof result !== "object" ||
+    !("portfolio_changed" in result) ||
+    result.portfolio_changed !== true ||
     !("request_id" in result) ||
     !("status" in result)
   )
@@ -234,21 +249,18 @@ function WalletPortfolio({
     [wallets],
   );
   const [open, setOpen] = useState(false);
-  // A hosted signature can be confirmed before its order reaches the venue.
-  // Instant signatures can also arrive in their terminal state.
+  // Settlements and explicit receipt lookups report the same invalidation.
+  // Never infer effects from the tool's name.
   const [openedAt] = useState(() => Math.floor(Date.now() / 1000));
-  const venueEvent = runtime?.events?.findLast(
-    (event) =>
-      (event.type === "tool_complete" ||
-        (event.type === "message" && event.tool_result)) &&
-      /^(hyperliquid|lighter)_submit$/.test(
-        event.tool_name?.split("::").at(-1) ?? "",
-      ),
-  );
-  const venueReceipt =
-    venueEvent && venueEvent.occurred_at >= openedAt
-      ? receiptKey(venueEvent)
-      : undefined;
+  const serviceReceipt = useMemo(() => {
+    const events = runtime?.events ?? [];
+    for (let i = events.length - 1; i >= 0; i--) {
+      const event = events[i];
+      if (event.occurred_at < openedAt) continue;
+      const key = receiptKey(event);
+      if (key) return key;
+    }
+  }, [runtime?.events, openedAt]);
   const {
     data,
     status,
@@ -266,7 +278,7 @@ function WalletPortfolio({
     addresses,
     open,
     commits: runtime?.commits,
-    venueReceipt,
+    serviceReceipt,
   });
   const openPage = useCallback(() => {
     setOpen(true);
@@ -310,12 +322,38 @@ function WalletPortfolio({
       walletId?: string,
     ) => {
       if (!runtime) return;
-      const rows = Array.isArray(selection) ? selection : selection.rows;
-      const tags = Array.isArray(selection)
-        ? positionGroups(selection).map((market) =>
-            positionPickerItem(market, packageNames),
-          )
-        : [heldTokenItem(selection)];
+      const rows = Array.isArray(selection)
+        ? selection
+        : [...selection.rows, ...selection.serviceRows];
+      const tags: PickerItem[] = [];
+      if (Array.isArray(selection)) {
+        for (const market of positionGroups(selection))
+          tags.push(positionPickerItem(market, packageNames));
+      } else {
+        const chainGroup = tokenGroups(selection.rows)[0];
+        if (chainGroup) tags.push(heldTokenItem(chainGroup));
+        for (const { location } of selection.serviceRows) {
+          const id = location.package;
+          if (tags.some((tag) => tag.kind === "package" && tag.id === id))
+            continue;
+          tags.push({
+            key: "package:" + id,
+            kind: "package",
+            id,
+            label: location.name,
+            searchText: location.name,
+            Icon: ({ className }) => (
+              <ServiceMark location={location} className={className} />
+            ),
+          });
+        }
+        if (!chainGroup && !text) {
+          const symbol = /^[A-Za-z0-9._-]{1,24}$/.test(selection.symbol)
+            ? selection.symbol + " "
+            : "";
+          text = `Check the ${symbol}balance on`;
+        }
+      }
       const tag = tags[0];
       if (!tag) return;
       // A group can have only one eligible holding. Only an explicit wallet
@@ -427,11 +465,20 @@ function WalletPortfolio({
     [forget, saveWatches, watched],
   );
 
+  const [detail, setDetail] = useState<ServiceReference>();
+  const inspectService = useCallback(
+    (target: ServiceReference) => {
+      load();
+      setDetail(target);
+    },
+    [load],
+  );
   const value = useMemo<PortfolioContextValue>(
     () => ({
       open,
       openPage,
       closePage,
+      inspectService,
       wallets,
       data,
       status: restoring ? "loading" : status,
@@ -456,6 +503,7 @@ function WalletPortfolio({
       history,
       canRefresh,
       closePage,
+      inspectService,
       data,
       load,
       open,
@@ -481,6 +529,16 @@ function WalletPortfolio({
   return (
     <PortfolioContext.Provider value={value}>
       {children}
+      {detail && (
+        <Suspense fallback={null}>
+          <ServiceDetail
+            target={detail}
+            portfolio={value}
+            accounts={all?.accounts ?? []}
+            onClose={() => setDetail(undefined)}
+          />
+        </Suspense>
+      )}
     </PortfolioContext.Provider>
   );
 }

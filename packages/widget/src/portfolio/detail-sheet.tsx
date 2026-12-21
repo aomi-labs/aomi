@@ -64,7 +64,7 @@ function SheetPage({
   children,
 }: {
   wallet: boolean;
-  kind: "token" | "position";
+  kind: "token" | "position" | "account";
   children: ReactNode;
 }) {
   const present = useIsPresent();
@@ -145,7 +145,7 @@ export function DetailSheet({
   onAsk,
   onClose,
 }: {
-  kind: "token" | "position";
+  kind: "token" | "position" | "account";
   className?: string;
   mark: ReactNode;
   title: ReactNode;
@@ -185,7 +185,7 @@ export function DetailSheet({
       {onAsk && (
         <div
           data-testid="portfolio-sheet-actions"
-          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-sm:px-4 max-[350px]:gap-1 max-[350px]:px-3 [&>button]:h-[35px] max-sm:[&>button]:px-2.5 max-[350px]:[&>button]:px-2"
+          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-[350px]:gap-1 max-[350px]:px-3 max-sm:px-4 [&>button]:h-[35px] max-[350px]:[&>button]:px-2 max-sm:[&>button]:px-2.5"
         >
           <AomiButton
             variant="primary"

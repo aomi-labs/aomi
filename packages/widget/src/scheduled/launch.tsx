@@ -11,6 +11,7 @@ import {
   type ScheduledThreadView,
   type WorkflowSchedule,
 } from "@aomi-labs/client";
+import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
 import {
@@ -128,7 +129,7 @@ function useScheduleForm() {
 type ScheduleForm = ReturnType<typeof useScheduleForm>;
 
 /** Input choices and signing authorization are independent. */
-function useLaunchWallets(scriptsCanSign: boolean) {
+function useLaunchWallets(scriptsCanSign: boolean, workflow: Workflow) {
   const { account } = useAomiRuntime();
   const kit = useAomiWalletKit();
   const rows = kit.wallets.filter((w) => w.linked && w.linkedWalletId);
@@ -153,34 +154,64 @@ function useLaunchWallets(scriptsCanSign: boolean) {
         ]
       : [];
   });
+  const packages = workflow.packages ?? Object.keys(workflow.digests ?? {});
   const checkAccess =
-    scriptsCanSign && rows.some((row) => row.kind === "agent");
+    scriptsCanSign &&
+    (packages.length > 0 || rows.some((row) => row.kind === "agent"));
   const access = useDisplayQuery({
-    ...agentWalletsQuery({ account }),
+    ...agentWalletsQuery({ account }, true),
     enabled: checkAccess,
     staleTime: 0,
   });
-  const signers =
+  const authorized =
     !checkAccess ||
     access.isError ||
     access.isFetching ||
     access.data?.pause_all
       ? []
-      : wallets.filter(
-          ({ row }) =>
-            row.kind === "agent" &&
-            access.data?.wallets.some(
-              (w) =>
-                !w.paused &&
-                !w.archived_at &&
-                w.connections.some(
-                  (c) => c.key === "portal" && c.ask_mode === "instant",
-                ) &&
-                w.addresses.some(
-                  (a) => a.wallet_id === "w_" + row.linkedWalletId,
-                ),
+      : (access.data?.wallets ?? []).filter(
+          (w) =>
+            !w.paused &&
+            !w.archived_at &&
+            w.connections.some(
+              (c) => c.key === "portal" && c.ask_mode === "instant",
             ),
         );
+  // A scoped key can sign only for its owner and package. Never list that
+  // key as a funding address or a destination for an unrelated workflow.
+  const signers = wallets.filter(
+    ({ row }) =>
+      row.kind === "agent" &&
+      authorized.some(
+        (w) =>
+          !w.delegation &&
+          w.addresses.some((a) => a.wallet_id === "w_" + row.linkedWalletId),
+      ),
+  );
+  for (const wallet of authorized) {
+    const d = wallet.delegation;
+    if (
+      !d ||
+      d.ask_only ||
+      d.status !== "active" ||
+      d.expires_at_ms <= Date.now() ||
+      !packages.includes(d.package)
+    )
+      continue;
+    const owner = wallets.find(
+      (w) =>
+        w.row.family === "evm" && w.id.toLowerCase() === d.owner.toLowerCase(),
+    );
+    if (!owner) continue;
+    signers.push({
+      ...owner,
+      id: "delegation:" + wallet.id,
+      label: serviceName(d),
+      keywords: d.name + " " + owner.id,
+      leading: <ServiceMark location={d} className="size-4" />,
+      detail: "Owner " + shortAddress(owner.id),
+    });
+  }
   return { wallets, signers, checking: checkAccess && access.isFetching };
 }
 type Wallets = ReturnType<typeof useLaunchWallets>["wallets"];
@@ -216,7 +247,7 @@ export function Launch({
     wallets,
     signers: available,
     checking,
-  } = useLaunchWallets(scriptsCanSign);
+  } = useLaunchWallets(scriptsCanSign, workflow);
   const [tokens, setTokens] = useState<Record<string, ChosenToken>>({});
   const [values, setValues] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
@@ -265,7 +296,7 @@ export function Launch({
   );
   const sources = workflow.inputs.filter((i) => i.role === "source");
   const signers = available.filter((w) =>
-    sources.every((i) => values[i.name] === w.id),
+    sources.every((i) => values[i.name] === w.row.address),
   );
   const [signer, setSigner] = useState("");
   function composeCondition() {
@@ -481,7 +512,7 @@ export function Launch({
       {review ? (
         <ReviewSummary
           review={review}
-          wallets={wallets}
+          wallets={[...wallets, ...signers]}
           workflow={workflow}
           frequency={frequency}
           tokens={tokens}
@@ -613,9 +644,12 @@ export function Launch({
 function walletSummary(value: string, wallets: Wallets) {
   const wallet = wallets.find((w) => w.id === value);
   return (
-    <span title={value} className="inline-flex items-center gap-1.5">
+    <span
+      title={wallet?.row.address ?? value}
+      className="inline-flex items-center gap-1.5"
+    >
       {wallet?.leading}
-      {wallet?.label} {shortAddress(value)}
+      {wallet?.label} {wallet?.detail ?? shortAddress(value)}
     </span>
   );
 }

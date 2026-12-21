@@ -5,6 +5,7 @@ import {
   AomiApiError,
   POLICY_ERROR_CODES,
   type AomiAccountConnection,
+  type AomiAgentWallet,
   type AomiConnectionWalletsUpdate,
   type AomiAskMode,
   type AomiWalletPolicies,
@@ -35,22 +36,25 @@ export function useAccessWrite(
 
   const write = async (
     connection: AomiAccountConnection,
-    wallet: { id: string; name: string; trading?: { owner: string } },
+    wallet: Pick<AomiAgentWallet, "id" | "name" | "delegation">,
     askMode: AomiAskMode,
     /** The connection's name in the Instant prompt. */
     title: string,
   ) => {
     const { key } = connection;
-    if (saving[key]) return;
+    if (saving[key] || wallet.delegation?.ask_only) return;
     if (
       askMode === "instant" &&
       !(await confirm({
         title: "Sign without asking?",
-        description: wallet.trading
-          ? "Aomi can place trades on " +
-            wallet.name +
-            " without asking again. Trading can lose the account’s margin. You can switch back to Ask at any time."
-          : `Trades from ${title} with "${wallet.name}" will sign without asking.`,
+        description: wallet.delegation
+          ? [
+              `${title} can sign on ${wallet.delegation.name} without asking. You can switch back to Ask at any time.`,
+              wallet.delegation.note,
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : `${title} can sign with "${wallet.name}" without asking.`,
         confirmLabel: "Turn on",
       }))
     )
@@ -69,6 +73,7 @@ export function useAccessWrite(
       await refresh();
     } catch (caught) {
       if (
+        wallet.delegation ||
         !(caught instanceof AomiApiError) ||
         caught.code !== POLICY_ERROR_CODES.signatureRequired
       )

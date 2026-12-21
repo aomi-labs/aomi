@@ -84,6 +84,8 @@ export function chipIcon(chip: DisplayChip): string | undefined {
  * ticker the host sends, which the generic disc shows when there is no mark
  * (never a lookalike's copied ticker). */
 export function chipMark(chip: DisplayChip): TokenMark {
+  if (chip.kind === "asset")
+    return { badge: `package:${chip.package}`, symbol: chip.symbol };
   if (chip.kind === "token")
     return {
       badge: chip.badge,

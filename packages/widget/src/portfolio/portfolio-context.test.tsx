@@ -24,7 +24,11 @@ type Call = PortfolioRead & {
 let calls: Call[] = [];
 let owner: string | null = null;
 let runtime: {
-  commits: { commit_id: string; state: string }[];
+  commits: {
+    commit_id: string;
+    state: string;
+    continuation?: { state: string };
+  }[];
   events?: {
     event_id: string;
     type: string;
@@ -416,56 +420,92 @@ describe("when the stored answer is enough", () => {
     },
   );
 
-  it.each(["hyperliquid", "lighter"])(
-    "refreshes after %s settlement even with no signing transition",
-    async (venue) => {
-      const view = mount();
-      act(() => ctx.watch(A));
-      act(() => ctx.openPage());
-      await settle(calls[0], answer([A], "full"));
-      let seq = 0;
-      const rerender = (
-        tool_name: string,
-        request_id = "one",
-        status = "filled",
-        age = 0,
-      ) => {
-        runtime = {
-          commits: [],
-          events: [
-            {
-              type: "tool_complete",
-              event_id: String(++seq),
-              tool_name,
-              result: { request_id, status },
-              occurred_at: Date.now() / 1000 - age,
+  it("refreshes once per settlement revision even with no signing transition", async () => {
+    const view = mount();
+    act(() => ctx.watch(A));
+    act(() => ctx.openPage());
+    await settle(calls[0], answer([A], "full"));
+    let seq = 0;
+    const rerender = (
+      tool_name: string,
+      request_id = "one",
+      status = "filled",
+      age = 0,
+    ) => {
+      runtime = {
+        commits: [],
+        events: [
+          {
+            type: "tool_complete",
+            event_id: String(++seq),
+            tool_name,
+            result: {
+              request_id,
+              status,
+              portfolio_changed: tool_name === "check_receipt",
             },
-          ],
-        };
-        view.rerender(
-          <PortfolioProvider>
-            <Probe />
-          </PortfolioProvider>,
-        );
+            occurred_at: Date.now() / 1000 - age,
+          },
+        ],
       };
-      rerender(venue + "_market_data");
-      expect(calls).toHaveLength(1);
-      rerender("aomi::" + venue + "_submit");
-      expect(calls[1]).toMatchObject({
-        stored: false,
-        confirmed: true,
-        addresses: [A],
-      });
-      // Another thread, then a receipt-only poll of the first trade.
-      rerender("aomi::" + venue + "_submit", "old", "filled", 120);
-      rerender("aomi::" + venue + "_submit", "absent", "not_dispatched");
-      rerender("aomi::" + venue + "_submit");
-      expect(calls).toHaveLength(2);
-      rerender("aomi::" + venue + "_submit", "two", "pending");
-      rerender("aomi::" + venue + "_submit", "two", "filled");
-      expect(calls).toHaveLength(4);
-    },
-  );
+      view.rerender(
+        <PortfolioProvider>
+          <Probe />
+        </PortfolioProvider>,
+      );
+    };
+    rerender("unrelated_submit");
+    expect(calls).toHaveLength(1);
+    rerender("check_receipt");
+    expect(calls[1]).toMatchObject({
+      stored: false,
+      confirmed: true,
+      addresses: [A],
+    });
+    // Another thread, then a receipt-only poll of the first trade.
+    rerender("check_receipt", "old", "filled", 120);
+    rerender("check_receipt", "absent", "not_dispatched");
+    rerender("check_receipt");
+    expect(calls).toHaveLength(2);
+    rerender("check_receipt", "two", "pending");
+    rerender("check_receipt", "two", "filled");
+    expect(calls).toHaveLength(4);
+  });
+
+  it("refreshes again when an already signed action settles without a model tool", async () => {
+    runtime = {
+      commits: [
+        {
+          commit_id: "a",
+          state: "confirmed",
+          continuation: { state: "pending" },
+        },
+      ],
+    };
+    const view = mount();
+    act(() => ctx.watch(A));
+    act(() => ctx.openPage());
+    await settle(calls[0], answer([A], "full"));
+    runtime = {
+      commits: [
+        {
+          commit_id: "a",
+          state: "confirmed",
+          continuation: { state: "completed" },
+        },
+      ],
+    };
+    view.rerender(
+      <PortfolioProvider>
+        <Probe />
+      </PortfolioProvider>,
+    );
+    expect(calls[1]).toMatchObject({
+      stored: false,
+      confirmed: true,
+      addresses: [A],
+    });
+  });
 
   it("reads fresh after a transaction of this chat confirms", async () => {
     runtime = { commits: [{ commit_id: "c1", state: "submitted" }] };

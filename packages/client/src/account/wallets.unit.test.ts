@@ -246,38 +246,74 @@ describe("agent wallets", () => {
     ],
   };
 
-  it("only lists known trading keys in Manage and keeps them out of funded addresses", async () => {
-    const binding = {
-      package: "aomi/lighter",
+  it("keeps all delegated keys out of funded wallets and only lists supported states in Manage", async () => {
+    const delegation = {
+      package: "example/scheduler",
+      name: "Scheduler",
       status: "active",
-      network: "testnet",
-      owner: agent.address,
-      key_address: agent.address,
+      network: "sandbox",
+      owner: "owner-id",
+      key_address: "key-id",
       expires_at_ms: 1797816000000,
-      markets: [5],
       ask_only: false,
+      account: "007",
+      recovery_url: "https://example.com/access",
     };
-    const { client } = backend({
-      "GET /v1/account/agent-wallets": () =>
-        Response.json({
+    const seen: string[] = [];
+    const client = new AomiClient({
+      baseUrl: "https://api.example",
+      guest: false,
+      fetch: vi.fn(async (input: RequestInfo | URL) => {
+        seen.push(new URL(String(input)).search);
+        return Response.json({
           pause_all: false,
           wallets: [
             world,
-            { ...trading, trading: binding },
-            { ...trading, trading: { ...binding, status: "future" } },
-            { ...trading, trading: { ...binding, package: "aomi/new-venue" } },
+            { ...trading, delegation },
+            { ...trading, delegation: { ...delegation, status: "future" } },
+            { ...trading, delegation: { ...delegation, key_address: null } },
+            { ...trading, delegation: { ...delegation, owner: "" } },
+            { ...trading, trading: delegation },
           ],
-        }),
+        });
+      }) as typeof globalThis.fetch,
     });
     const wallets = client.account.wallets;
     const standard = await wallets.agentWallets();
     expect(standard.wallets.map((w) => w.id)).toEqual([world.id]);
-    const manage = await wallets.agentWallets({ includeTrading: true });
+    const manage = await wallets.agentWallets({ includeDelegations: true });
+    expect(seen).toEqual(["", "?include_delegations=true"]);
     expect(manage.wallets).toHaveLength(2);
-    expect(manage.wallets[1]).toMatchObject({
-      trading: binding,
-      addresses: [],
+    expect(manage.wallets[1]).toMatchObject({ delegation, addresses: [] });
+  });
+
+  it("keeps partial authorizations recoverable without untrusted links or implicit Instant", async () => {
+    const delegation = {
+      package: "example/service",
+      name: "Example",
+      network: "sandbox",
+      status: "restricted",
+      owner: "owner-id",
+      key_address: "key-id",
+      expires_at_ms: 1797816000000,
+      note: "Finish authorizing access",
+      recovery_url: "javascript:alert(1)",
+    };
+    const { client } = backend({
+      "GET /v1/account/agent-wallets": () =>
+        Response.json({
+          wallets: [{ ...trading, delegation }],
+        }),
     });
+    const { wallets } = await client.account.wallets.agentWallets({
+      includeDelegations: true,
+    });
+    expect(wallets[0].delegation).toMatchObject({
+      status: "restricted",
+      ask_only: true,
+      note: delegation.note,
+    });
+    expect(wallets[0].delegation?.recovery_url).toBeUndefined();
   });
 
   it("lists, creates, updates and withdraws with portal CSRF on writes", async () => {
@@ -358,31 +394,6 @@ describe("agent wallets", () => {
       ref: "c_1",
     });
     expect(calls.at(-1)).toMatchObject({ method: "POST", body: withdraw });
-  });
-
-  it("checks venue exposure and rejects an incomplete account snapshot", async () => {
-    const exposure = {
-      open_orders: 1,
-      pending_orders: 0,
-      positions: [{ market: "ETH", size: "1.5", side: "short" }],
-      allowed_markets: ["ETH"],
-    };
-    const { client } = backend({
-      "GET /v1/account/agent-wallets/g/trading-exposure": () =>
-        Response.json(exposure),
-      "GET /v1/account/agent-wallets/h/trading-exposure": () =>
-        Response.json({ ...exposure, open_orders: null }),
-      "GET /v1/account/agent-wallets/i/trading-exposure": () =>
-        Response.json({ ...exposure, positions: undefined }),
-    });
-    const wallets = client.account.wallets;
-    await expect(wallets.tradingExposure("g")).resolves.toEqual(exposure);
-    await expect(wallets.tradingExposure("h")).rejects.toThrow(
-      "invalid order count",
-    );
-    await expect(wallets.tradingExposure("i")).rejects.toThrow(
-      "missing trading exposure",
-    );
   });
 
   it("asks for one family's balances", async () => {

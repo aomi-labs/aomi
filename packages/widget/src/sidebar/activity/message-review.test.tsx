@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   CommitReview,
   CommitView,
+  Display,
   Event,
   MessageReview,
 } from "@aomi-labs/client";
+import { actionReview } from "@/test/message-action";
 import { TransactionReview } from "./transaction-review";
-import { TransactionCard } from "./transactions";
+import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
 import { selectActivity } from "./model";
 
 const SIGNER = "0x1111111111111111111111111111111111111111";
@@ -44,10 +46,10 @@ function review(
   };
 }
 
-function show(request: CommitReview) {
+function show(request: CommitReview, chips?: Display["chips"]) {
   return render(
     <TransactionReview
-      review={{ id: "cmt-message", revision: 1, request }}
+      review={{ id: "cmt-message", revision: 1, request, chips }}
       onApprove={vi.fn()}
       onReject={vi.fn()}
     />,
@@ -279,27 +281,30 @@ describe("message commit card", () => {
     expect(within(card).getByTitle("Signed")).toBeInTheDocument();
   });
 
-  it("labels the network only when the EIP-712 domain names it", () => {
-    const typed = {
-      ...commit,
-      review: {
-        ...commit.review!,
-        request: {
-          ...review({ kind: "generic", rows: [] }),
-          payloads: [
-            {
-              kind: "evm_typed_data",
-              typed_data: { domain: { chainId: 8453 }, message: {} },
-            },
-          ],
-        } as never,
-      },
-    };
-    const [tx] = selectActivity([], [], [typed]).transactions;
-    expect(tx.chainId).toBe(8453);
-    render(<TransactionCard transaction={tx!} executing={false} current />);
-    expect(screen.getByTitle("Base")).toBeInTheDocument();
-  });
+  it.each([8453, "0x2105"])(
+    "labels the EIP-712 domain network (%s)",
+    (chainId) => {
+      const typed = {
+        ...commit,
+        review: {
+          ...commit.review!,
+          request: {
+            ...review({ kind: "generic", rows: [] }),
+            payloads: [
+              {
+                kind: "evm_typed_data",
+                typed_data: { domain: { chainId }, message: {} },
+              },
+            ],
+          } as never,
+        },
+      };
+      const [tx] = selectActivity([], [], [typed]).transactions;
+      expect(tx.chainId).toBe(8453);
+      render(<TransactionCard transaction={tx!} executing={false} current />);
+      expect(screen.getByTitle("Base")).toBeInTheDocument();
+    },
+  );
 
   it("uses the signing call topic in history without replacing the review", () => {
     const topic = "Requested ETH authorization";
@@ -308,7 +313,7 @@ describe("message commit card", () => {
       sender: "agent",
       sequence: 1,
       turn_id: "turn",
-      tool_name: "lighter_connect",
+      tool_name: "authorize",
       display: { icon: "glyph:sign", title: { source: "model", done: topic } },
       tool_result: ["Sign", JSON.stringify({ commits: [commit] })],
     } as Event;
@@ -321,52 +326,183 @@ describe("message commit card", () => {
     expect(row.label).toBe("Allow USDC for Permit2");
   });
 
-  it("shows all venue terms and keeps the signing domain out of the network label", () => {
-    const text =
-      "Buy 0.02 ETH at up to 1900 USD · Hyperliquid testnet · " +
-      SIGNER +
-      ". Trades can use the USDC shared with spot.";
-    const request = {
-      ...review({ kind: "generic", rows: [{ kind: "text", text }] }, text),
-      transactionSafety: {
-        assessment: {
-          coverage: "supported",
-          limitations: [],
-          checks: [{ guardId: "perpetuals", state: "complete" }],
-        },
-        decision: { eligibility: "eligible", reasonCode: "eligible" },
-        authority: { eligibility: "eligible", reasonCode: "eligible" },
-      },
-      payloads: [
+  it("uses the verified service, topic and effects in the transaction card and history", () => {
+    const request = actionReview();
+    request.messageReview!.expires_at = 1_800_000_000;
+    const [tx] = selectActivity(
+      [],
+      [],
+      [
         {
-          kind: "evm_typed_data",
-          typed_data: { domain: { chainId: 1337 }, message: {} },
+          ...commit,
+          review: { ...commit.review!, request },
+          display: {
+            title: { source: "model", done: "Requested a transfer" },
+          } as never,
         },
       ],
-    } as never;
+    ).transactions;
+    expect(tx.chainId).toBeUndefined();
+    expect(tx.location?.package).toBe("demo/service");
+    render(
+      <ToSignWell>
+        <TransactionCard transaction={tx} executing={false} current />
+      </ToSignWell>,
+    );
+    const card = within(screen.getByTestId("activity-transaction"));
+    expect(card.getByText("Open ETH long")).toBeVisible();
+    expect(card.getByTitle("Example · Testnet")).toHaveTextContent(
+      "Example· testnet",
+    );
+    expect(card.queryByText(/Chain 1337|transfer/)).toBeNull();
+    render(<HistoryRow transaction={tx} />);
+    expect(
+      screen.getByRole("img", { name: "Example · Testnet" }),
+    ).toBeInTheDocument();
+
+    show(
+      request,
+      ["eth", "usdc"].map((asset) => ({
+        kind: "asset" as const,
+        label: asset,
+        symbol: asset.toUpperCase(),
+        asset,
+        package: "demo/service",
+        network: "testnet",
+        icon: "token:" + asset + "-r123456789abc",
+      })),
+    );
+    const panel = within(
+      screen.getByRole("region", { name: "Message impact" }),
+    );
+    expect(panel.getByText("Estimated changes")).toBeVisible();
+    const [position, margin] = panel.getAllByTestId("action-effect");
+    expect(position).toHaveTextContent("ETHLong 20× · Example+3.3238");
+    expect(margin).toHaveTextContent("USDCMargin used · Example≈ +248.75");
+    expect(
+      margin.querySelector(".text-aomi-danger, .text-aomi-success"),
+    ).toBeNull();
+    for (const [element, asset] of [
+      [position, "eth"],
+      [margin, "usdc"],
+    ] as const) {
+      const mark = element.querySelector("[data-token-mark]");
+      expect(mark).toHaveAttribute(
+        "data-token-mark",
+        expect.stringContaining(`/api/tokens/${asset}-r123456789abc/icon`),
+      );
+      expect(mark).toHaveAttribute(
+        "data-token-badge",
+        expect.stringContaining("/api/packages/demo%2Fservice/icon"),
+      );
+    }
+    expect(panel.getByText(/Up to \$1,504.28 per ETH/)).toBeVisible();
+    expect(screen.queryByText(/transaction fee|gas|network fee/i)).toBeNull();
+    expect(screen.getByText("Agent key")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Full message", { selector: "summary" }));
+    expect(screen.getByText("Agent key")).toBeVisible();
+    expect(screen.getByText(SIGNER)).toBeVisible();
+    expect(screen.getByText("007")).toBeVisible();
+    expect(screen.getByText("Request expires")).toBeVisible();
+    expect(
+      screen.getByText(new Date(1_800_000_000_000).toLocaleString()),
+    ).toBeVisible();
+    expect(screen.getByText(/"chainId": 1337/)).toBeVisible();
+  });
+
+  it("shows permission terms before an owner signs, with no fake balance changes", () => {
+    const request = actionReview({
+      signer: "owner",
+      action: "authorize",
+      title: "Authorize access",
+      terms: "Can place orders until 20 Jan 2027. Funds are at risk.",
+      effects: [],
+    });
+    show(request);
+    expect(screen.getByText("Permission changes")).toBeVisible();
+    expect(screen.getByText(/Funds are at risk/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Sign authorization" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByLabelText(`Signing wallet ${request.signer}`),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/Estimated changes|Signature only|Agent key/),
+    ).toBeNull();
+  });
+
+  it("keeps verified titles and terms for new service actions with a neutral button", () => {
+    const title = "Publish account update";
+    const terms = "Visible to everyone in the workspace.";
+    const request = actionReview({
+      signer: "owner",
+      action: "publish",
+      title,
+      terms,
+      effects: [],
+    });
     const [tx] = selectActivity(
       [],
       [],
       [{ ...commit, review: { ...commit.review!, request } }],
     ).transactions;
-    expect(tx.chainId).toBeUndefined();
+    expect(tx.label).toBe(title);
     show(request);
-    const panel = within(rows()[0]);
-    expect(panel.getByText("Hyperliquid testnet")).toBeInTheDocument();
-    expect(
-      panel.getByText("Buy 0.02 ETH at up to 1900 USD"),
-    ).toBeInTheDocument();
-    expect(
-      panel.getByText("Trades can use the USDC shared with spot."),
-    ).toBeInTheDocument();
-    const owner = panel.getByRole("button", { name: /Owner/ });
-    expect(owner).not.toHaveTextContent(SIGNER);
-    fireEvent.click(owner);
-    expect(owner).toHaveTextContent(SIGNER);
-    expect(
-      screen.getByText("Full message", { selector: "summary" }),
-    ).toBeInTheDocument();
+    expect(screen.getByText(terms)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign action" })).toBeEnabled();
   });
+
+  it("keeps an unknown token off the canonical icon route and doesn't parse labels as instructions", () => {
+    const request = actionReview({
+      action: "transfer",
+      effects: [
+        {
+          kind: "balance",
+          asset: "",
+          symbol: "ETH",
+          label: "Transfer",
+          amount: "-1.0000123456789",
+          estimated: false,
+        },
+      ],
+    });
+    show(request);
+    const effect = screen.getByTestId("action-effect");
+    const mark = effect.querySelector("[data-token-mark]");
+    expect(mark).toHaveAttribute("data-token-mark", "generic");
+    expect(mark).toHaveAttribute("data-token-symbol", "ET");
+    expect(mark).toHaveAttribute(
+      "data-token-badge",
+      expect.stringContaining("/api/packages/demo%2Fservice/icon"),
+    );
+    expect(effect.querySelector(".text-aomi-danger")).toBeTruthy();
+    fireEvent.click(within(effect).getByTitle("1.0000123456789"));
+    expect(effect).toHaveTextContent("−1.0000123456789");
+  });
+
+  it.each(["missing host check", "unsupported effect"])(
+    "reports an inconclusive review for a %s",
+    (issue) => {
+      const request = actionReview();
+      if (issue === "missing host check") {
+        request.transactionSafety!.assessment.checks = [];
+      } else {
+        const row = request.messageReview!.rows[0];
+        if (row.kind !== "action") throw new Error("Missing test action");
+        Object.assign(row.effects[0], { kind: "future" });
+      }
+      show(request);
+      expect(screen.queryByTestId("action-effect")).toBeNull();
+      expect(screen.queryByText("Check passed")).toBeNull();
+      expect(screen.getByText("Couldn’t verify this action.")).toBeVisible();
+      expect(screen.getByText("Check inconclusive")).toBeVisible();
+      expect(screen.queryByRole("button", { name: /^Sign/ })).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Reject request" }),
+      ).toBeEnabled();
+    },
+  );
 
   it("omits the network label when none is known", () => {
     const [tx] = selectActivity([], [], [commit]).transactions;

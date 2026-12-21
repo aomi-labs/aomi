@@ -64,6 +64,29 @@ describe("wallet adapter utilities", () => {
     });
   });
 
+  it.each(["42161", "0xa4b1", 42161])(
+    "keeps chain %s in viem's EIP-712 domain",
+    (chainId) => {
+      const domain = { name: "Example", chainId };
+      const args = toViemSignTypedDataArgs({
+        typed_data: { domain, primaryType: "Authorization" },
+      });
+      expect(args?.domain).toEqual({ name: "Example", chainId: 42161 });
+      expect(domain.chainId).toBe(chainId);
+    },
+  );
+
+  it("rejects a malformed signing chain instead of omitting it", () => {
+    expect(
+      toViemSignTypedDataArgs({
+        typed_data: {
+          domain: { chainId: "42161extra" },
+          primaryType: "Authorization",
+        },
+      }),
+    ).toBeNull();
+  });
+
   it("preserves hexadecimal personal-sign payloads as bytes", () => {
     expect(toViemSignMessageArgs({ non_typed_data: "0x0102" })).toEqual({
       message: { raw: "0x0102" },

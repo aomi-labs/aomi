@@ -905,7 +905,7 @@ export interface AomiAgentPackageResolution {
 
 // @public (undocumented)
 export type AomiAgentWallet = {
-    trading?: AomiTradingWallet;
+    delegation?: AomiAgentWalletDelegation;
     id: AgentWalletId;
     name: string;
     paused: boolean;
@@ -958,6 +958,18 @@ export type AomiAgentWalletCreate = {
     id?: string;
     name: string;
     families?: AomiWalletFamily[];
+};
+
+// @public
+export type AomiAgentWalletDelegation = AomiServiceLocation & {
+    owner: string;
+    key_address: string;
+    status: "pending" | "restricted" | "active" | "disabled" | "revoked";
+    expires_at_ms: number;
+    ask_only: boolean;
+    account?: string;
+    note?: string;
+    recovery_url?: string;
 };
 
 // @public (undocumented)
@@ -2151,6 +2163,13 @@ export interface AomiRequestOptions {
 export type AomiRequestQueryValue = string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
 
 // @public
+export type AomiServiceLocation = {
+    package: string;
+    name: string;
+    network: string;
+};
+
+// @public
 export type AomiSignableTypedData = NonNullable<WalletEip712Payload["typed_data"]>;
 
 // @public (undocumented)
@@ -2185,32 +2204,6 @@ export interface AomiSimulateResponse {
 // @public
 export type AomiThreadWallet = {
     active_wallet: AomiActiveWallet;
-};
-
-// @public
-export type AomiTradingExposure = {
-    open_orders: number;
-    pending_orders: number;
-    positions: {
-        market: string;
-        side: "long" | "short";
-        size: string;
-    }[];
-    allowed_markets: string[];
-};
-
-// @public
-export type AomiTradingWallet = {
-    package: "aomi/hyperliquid" | "aomi/lighter";
-    owner: string;
-    key_address: string | null;
-    network: "mainnet" | "testnet";
-    status: "pending" | "restricted" | "active" | "disabled" | "revoked";
-    expires_at_ms: number;
-    account: number | null;
-    slot: number | null;
-    markets: number[];
-    ask_only: boolean;
 };
 
 // @public
@@ -2772,6 +2765,9 @@ export const COMMIT_REF_ERROR_CODES: {
 
 // @public (undocumented)
 export type CommitAction = NonNullable<CommitView["action"]>;
+
+// @public (undocumented)
+export type CommitAdmittedEvent = Schemas$3["CommitAdmittedEvent"];
 
 // @public
 export class CommitApprovalForbiddenError extends AomiApiError {
@@ -3551,6 +3547,29 @@ export type MentionItem = {
 };
 
 // @public
+export type MessageActionEffect = {
+    kind: "position" | "margin" | "balance";
+    asset: string;
+    symbol: string;
+    amount: string;
+    label: string;
+    estimated: boolean;
+};
+
+// @public
+export type MessageActionReview = {
+    kind: "action";
+    location: AomiServiceLocation;
+    owner: string;
+    signer: "owner" | "delegate";
+    title: string;
+    action: string;
+    terms: string;
+    effects: MessageActionEffect[];
+    account?: string;
+};
+
+// @public
 export type MessageCommitReview = SignCommitReview & {
     executionKind: "evm_message" | "svm_message";
 };
@@ -3572,7 +3591,7 @@ export type MessageReview = {
 };
 
 // @public
-export type MessageReviewRow = {
+export type MessageReviewRow = MessageActionReview | {
     kind: "allowance";
     token: string;
     spender: string;
@@ -3991,7 +4010,8 @@ export type PortfolioPackageCoverage = {
 export type PortfolioPerp = {
     size_usd: number;
     collateral_usd: number;
-    equity_usd: number;
+    equity_usd?: number;
+    unrealized_pnl_usd?: number;
     entry_usd: number;
     mark_usd: number;
     liquidation_usd: number | null;
@@ -4001,13 +4021,15 @@ export type PortfolioPerp = {
 export type PortfolioPosition = {
     key: string;
     name?: string | null;
-    chain: string;
+    chain?: string;
+    location?: AomiServiceLocation;
+    account?: string;
     package: string;
     part: string | null;
     reader: string;
     kind: string;
     icon: string | null;
-    contract: string;
+    contract?: string;
     id: string | null;
     legs: PortfolioLeg[];
     health: PortfolioHealth | null;
@@ -4058,6 +4080,34 @@ export type PortfolioResponse = {
     revision?: string;
 };
 
+// @public (undocumented)
+export type PortfolioService = {
+    location: AomiServiceLocation;
+    coverage: PortfolioCoverage;
+    updated_at: number;
+    accounts: PortfolioServiceAccount[];
+};
+
+// @public (undocumented)
+export type PortfolioServiceAccount = {
+    id: string;
+    label: string | null;
+    holdings: PortfolioServiceHolding[];
+    equity_usd: string | null;
+    available_usd: string | null;
+    usd: number | null;
+    unpriced: number;
+};
+
+// @public
+export type PortfolioServiceHolding = {
+    id: string;
+    asset: string | null;
+    symbol: string;
+    amount: string;
+    available: string | null;
+};
+
 // @public
 export type PortfolioStage = "known" | "first_page" | "rest" | "done";
 
@@ -4100,6 +4150,7 @@ export type PortfolioWallet = {
     chains: PortfolioChain[];
     tokens: PortfolioTokens;
     packages: PortfolioPackage[];
+    services?: PortfolioService[];
     total_usd: number;
     unpriced: number;
     unpriced_debt?: number;
@@ -4689,7 +4740,7 @@ export function summarizeSimulation(value: unknown): {
 } | undefined;
 
 // @public (undocumented)
-export const SUPPORTED_CHAIN_IDS: (1 | 10 | 56 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 43114 | 137 | 42161 | 421614 | 8453 | 84532 | 11155111 | 59144 | 59141 | 999 | 31337)[];
+export const SUPPORTED_CHAIN_IDS: (10 | 1 | 56 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 43114 | 137 | 42161 | 421614 | 8453 | 84532 | 11155111 | 59144 | 59141 | 999 | 31337)[];
 
 // @public (undocumented)
 export const SUPPORTED_CHAINS: readonly [{
@@ -5112,6 +5163,9 @@ export interface VerifiedCall {
     to: string;
     value: bigint | null;
 }
+
+// @public
+export function verifiedMessageAction(request: ActionRequest | undefined): MessageActionReview | null | undefined;
 
 // @public (undocumented)
 export type ViemSignMessageArgs = {

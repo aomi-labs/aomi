@@ -16,8 +16,6 @@ import {
   agentWalletPaths,
   parseAgentWallet,
   parseAgentWalletBalances,
-  parseTradingExposure,
-  type AomiTradingExposure,
   parseAgentWallets,
   type AomiAgentWallet,
   type AomiAgentWalletBalances,
@@ -122,20 +120,20 @@ export class AccountWalletsTransport {
     return wallets.map(parseAccountWallet);
   }
 
-  /** General agent wallets by default. Portal Manage can also list scoped trading keys. */
+  /** General agent wallets by default. Portal Manage can also list delegated keys. */
   async agentWallets({
     signal,
-    includeTrading = false,
+    includeDelegations = false,
   }: {
     signal?: AbortSignal;
-    includeTrading?: boolean;
+    includeDelegations?: boolean;
   } = {}): Promise<AomiAgentWallets> {
     return parseAgentWallets(
       await this.request("GET", agentWalletPaths.list, {
         signal,
-        query: includeTrading ? { include_trading: true } : undefined,
+        query: includeDelegations ? { include_delegations: true } : undefined,
       }),
-      includeTrading,
+      includeDelegations,
     );
   }
 
@@ -166,16 +164,6 @@ export class AccountWalletsTransport {
       await this.request("PATCH", agentWalletPaths.wallet(id), {
         body: update,
       }),
-    );
-  }
-
-  /** Read the funded account even after local trading has been disabled. */
-  async tradingExposure(
-    id: string,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<AomiTradingExposure> {
-    return parseTradingExposure(
-      await this.request("GET", agentWalletPaths.exposure(id), options),
     );
   }
 

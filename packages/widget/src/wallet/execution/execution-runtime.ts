@@ -123,14 +123,34 @@ export function buildEvmExecutionRuntime(
     if (!address || address.toLowerCase() !== payload.signer.toLowerCase())
       throw new Error("Expected signing wallet is not active");
   };
+  // MetaMask can lock while the selected address is still cached. Other
+  // connectors may prompt just for reading accounts.
+  const checkConnectorAccess = async (signer: string) => {
+    if (!activeConnector || connectorWalletKey(identity) !== "metamask") return;
+    const hint =
+      "Unlock MetaMask and connect the selected account, then try again.";
+    const accounts = await walletRead(
+      activeConnector.getAccounts(),
+      hint,
+    ).catch((cause) => {
+      throw new Error(hint, { cause });
+    });
+    if (
+      !accounts.some(
+        (account) => account.toLowerCase() === signer.toLowerCase(),
+      )
+    )
+      throw new Error(hint);
+  };
   const selectExternalChain = async (
-    payload: PreparedTransaction,
+    payload: Pick<PreparedTransaction, "signer" | "chain_id">,
     onPhase?: Parameters<NonNullable<EvmWallet["sendPreparedTransaction"]>>[1],
+    currentChainId = runtime.currentChainId,
   ) => {
     assertActiveSignerAddress(payload);
     if (!activeConnector)
       throw new Error("Expected signing wallet is not connected");
-    if (runtime.currentChainId === payload.chain_id) return;
+    if (currentChainId === payload.chain_id) return;
     if (!switchChainAsync)
       throw new Error(`EVM wallet cannot switch to chain ${payload.chain_id}`);
     onPhase?.("switching_chain");
@@ -144,6 +164,23 @@ export function buildEvmExecutionRuntime(
         cause: error,
       });
     }
+  };
+  // The SDK switches before signing typed data. Check the pinned connector
+  // directly in case a stale selected network made that switch a no-op.
+  const checkSigningChain = async (
+    payload: Pick<PreparedTransaction, "signer" | "chain_id">,
+  ) => {
+    if (!activeConnector) return;
+    const chain = runtime.chainsById[payload.chain_id];
+    const hint = `Switch your wallet to ${chain?.name ?? `chain ${payload.chain_id}`} to sign this request.`;
+    const read = () => walletRead(activeConnector.getChainId(), hint);
+    const live = await read();
+    if (live === payload.chain_id) return;
+    // Never repeat a switch already requested by the SDK.
+    if (!chain || runtime.currentChainId !== payload.chain_id)
+      throw new Error(hint);
+    await selectExternalChain(payload, undefined, live);
+    if ((await read()) !== payload.chain_id) throw new Error(hint);
   };
   const signerClient = async (signer: string) => {
     const client = (
@@ -194,26 +231,7 @@ export function buildEvmExecutionRuntime(
               throw new Error(
                 `EVM wallet cannot switch to chain ${payload.chain_id}`,
               );
-            // MetaMask can lock while wagmi still has the selected account.
-            // Check access before reserving either a single or batch attempt.
-            // Other connectors may prompt just for reading accounts.
-            if (connectorWalletKey(identity) === "metamask") {
-              const hint =
-                "Unlock MetaMask and connect the selected account, then try again.";
-              const accounts = await walletRead(
-                activeConnector.getAccounts(),
-                hint,
-              ).catch((cause) => {
-                throw new Error(hint, { cause });
-              });
-              if (
-                !accounts.some(
-                  (account) =>
-                    account.toLowerCase() === payload.signer.toLowerCase(),
-                )
-              )
-                throw new Error(hint);
-            }
+            await checkConnectorAccess(payload.signer);
           }
         : undefined),
     sendPreparedEvmTransaction:
@@ -403,7 +421,11 @@ export function buildEvmExecutionRuntime(
                 : undefined;
             if (!typed && !personal)
               throw new Error("Message commit has nothing to sign");
-            if (activeConnector && signTypedDataAsync && signMessageAsync)
+            if (activeConnector && signTypedDataAsync && signMessageAsync) {
+              if (typed?.domain?.chainId !== undefined) {
+                await checkSigningChain(payload);
+                await checkConnectorAccess(payload.signer);
+              }
               return (
                 typed
                   ? signTypedDataAsync({
@@ -422,6 +444,7 @@ export function buildEvmExecutionRuntime(
                   { cause: error },
                 );
               });
+            }
             const local = walletClient?.account;
             if (!walletClient || local?.type !== "local")
               throw new Error("Expected signing wallet is not connected");

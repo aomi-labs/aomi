@@ -521,8 +521,8 @@ export async function listWalletsForUser(
        from public_keys pk
        left join auth_providers ap on ap.id = pk.auth_provider_id
        ${AGENT_WALLET_JOIN}
-      -- Archived agent wallets are hidden from every wallet list.
-      where pk.user_id = $1 and aw.archived_at is null
+      -- A service's signer is never an address the user can select.
+      where pk.user_id = $1 and aw.archived_at is null and aw.delegation is null
       order by pk.is_primary desc, pk.created_at asc`,
     [userId],
   );

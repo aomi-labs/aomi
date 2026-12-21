@@ -1,4 +1,5 @@
 "use client";
+import { serviceName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import type { RefObject } from "react";
 import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
@@ -133,10 +134,12 @@ export function TokenRowBody({
 }
 
 /** A "$" row for a portfolio position: its mark, title and "kind ·
- * package · value", its chain's mark at the end. No noun pill: the group
- * label says it. */
+ * package · value", with its location at the end. */
 function PositionRowBody({ item }: { item: PickerItem }) {
-  const Chain = traceIcon(`chain:${item.position!.chain}`);
+  const { chain, location } = item.position!;
+  const Place = traceIcon(
+    location ? `package:${location.package}` : `chain:${chain}`,
+  );
   return (
     <>
       <span className="text-aomi-fg flex size-7 shrink-0 items-center justify-center">
@@ -154,9 +157,9 @@ function PositionRowBody({ item }: { item: PickerItem }) {
       </span>
       <span
         className="text-aomi-muted ml-2 flex size-5 shrink-0 items-center justify-center"
-        title={tokenChainLabel(item.position!.chain)}
+        title={location ? serviceName(location) : tokenChainLabel(chain ?? "")}
       >
-        <Chain className="size-3" />
+        <Place className="size-3" />
       </span>
     </>
   );
@@ -215,7 +218,7 @@ export function CapabilityPicker({
           role="listbox"
           aria-label={`Search ${searched}`}
           ref={pickerRef}
-          className="aui-command-list min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pr-1"
+          className="aui-command-list min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pr-1"
         >
           {visibleGroups.map((group, groupIndex) => {
             const priorCount = visibleGroups
@@ -223,7 +226,7 @@ export function CapabilityPicker({
               .reduce((count, prior) => count + prior.items.length, 0);
             return (
               <section key={group.label} aria-label={group.label}>
-                <div className="text-aomi-muted type-eyebrow px-2.5 pb-1 pt-2 first:pt-1.5">
+                <div className="text-aomi-muted type-eyebrow px-2.5 pt-2 pb-1 first:pt-1.5">
                   {group.label}
                 </div>
                 <div className="flex flex-col gap-0.5">
@@ -301,7 +304,7 @@ export function CapabilityPicker({
           </div>
         </div>
       )}
-      <div className="border-aomi-border-soft text-aomi-muted type-label mt-1.5 flex min-h-8 shrink-0 items-center justify-between gap-3 border-t px-2.5 pb-0.5 pt-2">
+      <div className="border-aomi-border-soft text-aomi-muted type-label mt-1.5 flex min-h-8 shrink-0 items-center justify-between gap-3 border-t px-2.5 pt-2 pb-0.5">
         <span className="truncate">
           {trigger === "$"
             ? `Type a symbol or name to search ${searched}`

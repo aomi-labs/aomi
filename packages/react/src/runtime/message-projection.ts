@@ -177,7 +177,7 @@ export function conversationPendingActions(
 
 /** Commits made in turns an Edit or Rerun removed leave with those turns,
  * unless they went out: a sent transaction happened and stays in History.
- * A commit's maker is the first tool result in the ledger that names it;
+ * Use the durable admission, or a native tool result in older history;
  * commits no chat tool made (Pipeline, scheduled runs) stay. */
 export function conversationCommits<T extends { commit_id: string }>(
   commits: readonly T[],
@@ -189,8 +189,16 @@ export function conversationCommits<T extends { commit_id: string }>(
     ),
   );
   if (removed.size === 0 || commits.length === 0) return commits;
+  for (const [callback, parent] of commitContinuationOwners(ledger))
+    if (removed.has(parent)) removed.add(callback);
   const placed = new Set<string>();
   const hidden = new Set<string>();
+  for (const event of ledger) {
+    if (event.type !== "commit_admitted") continue;
+    placed.add(event.commit_id);
+    if (event.turn_id && removed.has(event.turn_id))
+      hidden.add(event.commit_id);
+  }
   for (const event of ledger) {
     if (event.type !== "message" || !event.tool_result) continue;
     const text = event.tool_result[1];
@@ -294,6 +302,16 @@ export function walletContinuationPending(
         candidate.turn_id === callbackId,
     );
     if (
+      wallet?.commits?.some(
+        (commit) =>
+          callbackId ===
+            `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}` &&
+          (commit.continuation?.state === "exhausted" ||
+            commit.continuation?.state === "assistant_recovery_required"),
+      )
+    )
+      return false;
+    if (
       !callbackState &&
       wallet?.commits?.some(
         (commit) =>
@@ -351,6 +369,7 @@ export function logicalTurnRunning(
             | undefined
         )?.aomiContinuationTurnIds
       : undefined;
+  if (state === "interrupted" || state === "failed") return false;
   return (
     state === "processing" ||
     state === "awaiting_action" ||
@@ -580,6 +599,12 @@ function projectVisibleEvents(
       continue;
     }
 
+    // Admission may precede the tool's display. Keep the same assistant
+    // row while the wallet is waiting and when its receipt arrives.
+    if (event.type === "commit_admitted") {
+      assistantTurn(event, index);
+      continue;
+    }
     // Context steps and typed tool progress.
     const entry = tracePart(event);
     if (entry) {
@@ -600,12 +625,10 @@ function projectVisibleEvents(
       const segmented =
         entry.message.id !== `turn:${root}` || entry.closedAt !== undefined;
       const callbackTurns = continuationTurnIds.get(root);
-      const callbackTerminalStates = Object.fromEntries(
+      const callbackStates = Object.fromEntries(
         (callbackTurns ?? []).flatMap((turnId) => {
           const state = terminalTurns.get(turnId)?.state;
-          return state && ["complete", "failed", "interrupted"].includes(state)
-            ? [[turnId, state]]
-            : [];
+          return state ? [[turnId, state]] : [];
         }),
       );
       return {
@@ -639,8 +662,8 @@ function projectVisibleEvents(
                   ...(callbackTurns
                     ? { aomiContinuationTurnIds: callbackTurns }
                     : {}),
-                  ...(Object.keys(callbackTerminalStates).length
-                    ? { aomiContinuationTurnStates: callbackTerminalStates }
+                  ...(Object.keys(callbackStates).length
+                    ? { aomiContinuationTurnStates: callbackStates }
                     : {}),
                   ...(noticeCodes.has(root)
                     ? { aomiNoticeCode: noticeCodes.get(root) }
@@ -653,7 +676,9 @@ function projectVisibleEvents(
     })
     .filter(
       (message) =>
-        typeof message.content === "string" || message.content.length > 0,
+        typeof message.content === "string" ||
+        message.content.length > 0 ||
+        Boolean(message.metadata?.custom?.aomiContinuationTurnIds),
     );
 }
 

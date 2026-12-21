@@ -6689,6 +6689,11 @@
           },
           "display": {
             "$ref": "#/components/schemas/Display"
+          },
+          "service_receipt": {
+            "type": "object",
+            "description": "The external action result, separate from approval of its message.",
+            "additionalProperties": true
           }
         }
       },
@@ -6983,6 +6988,10 @@
                 "type": "string"
               }
             }
+          },
+          "stream_epoch": {
+            "type": "string",
+            "description": "Generation of the event cursor. Refresh from the beginning when it changes. Cursors remain opaque."
           }
         }
       },
@@ -7023,6 +7032,10 @@
           },
           "type": {
             "type": "string"
+          },
+          "legacy": {
+            "type": "boolean",
+            "description": "A message recorded before the event ledger. These precede its sequence 1 and use a separate ordering."
           }
         }
       },
@@ -7036,6 +7049,9 @@
           },
           {
             "$ref": "#/components/schemas/TurnStateChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CommitAdmittedEvent"
           },
           {
             "$ref": "#/components/schemas/ToolUpdateEvent"
@@ -7091,7 +7107,8 @@
             "context_compacted": "#/components/schemas/ContextCompactedEvent",
             "tool_output_trimmed": "#/components/schemas/ToolOutputTrimmedEvent",
             "error": "#/components/schemas/ErrorEvent",
-            "action": "#/components/schemas/Action"
+            "action": "#/components/schemas/Action",
+            "commit_admitted": "#/components/schemas/CommitAdmittedEvent"
           }
         }
       },
@@ -7219,6 +7236,10 @@
                   "interrupted",
                   "failed"
                 ]
+              },
+              "parent_turn_id": {
+                "type": "string",
+                "description": "Original wallet request owner for a callback that predates commit_admitted."
               }
             }
           }
@@ -10555,6 +10576,89 @@
           {
             "type": "object",
             "additionalProperties": false,
+            "required": [
+              "icon",
+              "package",
+              "network",
+              "owner",
+              "kind",
+              "label"
+            ],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "package": {
+                "type": "string"
+              },
+              "network": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "account": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "account"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "icon",
+              "symbol",
+              "package",
+              "network",
+              "kind",
+              "label"
+            ],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "The token's icon key: `token:<id>`, or `token:generic` (the generic token mark: a neutral disc with up to three characters of `symbol`, `?` without one) when it has no mark of its own."
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "asset": {
+                "type": "string"
+              },
+              "package": {
+                "type": "string"
+              },
+              "network": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "usage": {
+                "type": "string"
+              },
+              "position": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "asset"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
             "required": ["amount", "kind", "label"],
             "properties": {
               "chain": {
@@ -11346,6 +11450,11 @@
           "can_approve": {
             "type": "boolean",
             "description": "The commit awaits approval and this caller may approve it: the owner's portal session, or the connection the trade came from when its ask mode on the signing wallet is \"Ask in\" that connection or Instant."
+          },
+          "service_receipt": {
+            "type": "object",
+            "description": "The external action result, separate from approval of its message.",
+            "additionalProperties": true
           }
         }
       },
@@ -11918,6 +12027,33 @@
             }
           }
         }
+      },
+      "CommitAdmittedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventMeta"
+          },
+          {
+            "type": "object",
+            "description": "The host linked this turn to a commit. Its current status and review come from EventPage.commits.",
+            "required": ["type", "commit_id", "operation_id", "wait"],
+            "properties": {
+              "type": {
+                "const": "commit_admitted"
+              },
+              "commit_id": {
+                "type": "string"
+              },
+              "operation_id": {
+                "type": "string",
+                "description": "The batch id or, for a single request, the commit id."
+              },
+              "wait": {
+                "enum": ["signature", "approval", null]
+              }
+            }
+          }
+        ]
       },
       "CreditBalance": {
         "properties": {
