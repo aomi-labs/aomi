@@ -487,6 +487,8 @@ export type {
 } from "./account/wallets";
 export type {
   AomiAgentWallet,
+  AomiTradingWallet,
+  AomiTradingExposure,
   AomiAgentWalletAddress,
   AomiAgentWalletAgent,
   AomiAgentWalletAsset,

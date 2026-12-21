@@ -25,7 +25,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
   const cache = useAomiDisplayCache();
   const signedIn = Boolean(adapter.accountUser && !adapter.accountGuest);
   const agentQuery = useDisplayQuery({
-    ...agentWalletsQuery(aomi),
+    ...agentWalletsQuery(aomi, true),
     enabled: signedIn,
   });
   const pendingRef = useRef(false);

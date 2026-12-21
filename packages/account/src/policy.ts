@@ -653,6 +653,9 @@ export const ROUTES: readonly Route[] = [
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/balances$/, {
     GET: "aomi:read",
   }),
+  wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/trading-exposure$/, {
+    GET: PORTAL_SESSION,
+  }),
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/withdraw$/, {
     POST: PORTAL_SESSION,
   }),
