@@ -54,6 +54,7 @@ export type {
   UserInputOption,
   UserInputRequest,
   WalletActionRequest,
+  CommitAdmittedEvent,
   ContextCompactedEvent,
   ContextCompactingEvent,
   Display,
@@ -442,6 +443,7 @@ export type {
   NormalizedSimulatedFee,
 } from "./aa";
 export { summarizeSimulation, SimulationApiError } from "./simulation";
+export type { AomiServiceLocation } from "./service-location";
 export * from "./commits";
 export * from "./mentions";
 export type * from "./portfolio";
@@ -487,8 +489,7 @@ export type {
 } from "./account/wallets";
 export type {
   AomiAgentWallet,
-  AomiTradingWallet,
-  AomiTradingExposure,
+  AomiAgentWalletDelegation,
   AomiAgentWalletAddress,
   AomiAgentWalletAgent,
   AomiAgentWalletAsset,

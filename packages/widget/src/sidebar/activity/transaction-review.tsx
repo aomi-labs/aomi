@@ -13,9 +13,11 @@ import type {
   ActionRequest,
   Display,
   MessageReview,
+  MessageActionReview,
 } from "@aomi-labs/client";
 import {
   isMessageReview,
+  verifiedMessageAction,
   reviewEligibility,
   shortAddress,
 } from "@aomi-labs/client";
@@ -38,8 +40,10 @@ import { resolveWalletBrandKey } from "@/wallet/wallet-brands";
 import { BrandMark } from "@/account/account-management/controls";
 import {
   AGENT_WALLET,
+  sameAccount,
   walletName,
 } from "@/account/account-management/wallet-model";
+import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { ImpactPanel } from "./wallet-impact";
 import {
   type SupportedChain,
@@ -70,12 +74,12 @@ function Fit({ full, short }: { full: string; short?: string }) {
     return <span className="min-w-0 truncate">{full}</span>;
   return (
     <>
-      <span className="@max-[17.5rem]/review:hidden min-w-0 truncate">
+      <span className="min-w-0 truncate @max-[17.5rem]/review:hidden">
         {full}
       </span>
       <span
         aria-hidden="true"
-        className="@max-[17.5rem]/review:inline hidden min-w-0 truncate"
+        className="hidden min-w-0 truncate @max-[17.5rem]/review:inline"
       >
         {short}
       </span>
@@ -115,9 +119,23 @@ export type TransactionReviewData = Pick<Action, "id" | "revision"> & {
 
 type WalletChip = Extract<Display["chips"][number], { kind: "wallet" }>;
 
-/** One account by its chain's rules: an EVM address in any case. */
-const sameAccount = (a: string, b: string) =>
-  a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
+/** Always show the verified title and terms. Keep button text app-owned. */
+export function actionNoun(action: string): string {
+  switch (action) {
+    case "order":
+    case "transfer":
+    case "update":
+      return action;
+    case "authorize":
+      return "authorization";
+    case "revoke":
+      return "revocation";
+    case "cancel":
+      return "cancellation";
+    default:
+      return "action";
+  }
+}
 
 type StatusLink = { label: string; href: string };
 
@@ -213,17 +231,25 @@ export function TransactionReview({
   }, [review.id, review.revision]);
   const request = review.request;
   if (request.type === "user_input") return null;
-  const simulation =
-    request.type === "sign" ? undefined : request.simulation;
+  const simulation = request.type === "sign" ? undefined : request.simulation;
   const eligibility = reviewEligibility(request);
   // A message commit: its decoded rows and its check stand in for the
   // simulation; nothing runs on chain.
   const message = isMessageReview(request) ? request : undefined;
+  const serviceAction = verifiedMessageAction(message);
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
+  const expiresAt =
+    message?.expiresAt ??
+    (messageReview?.expires_at != null
+      ? messageReview.expires_at * 1000
+      : undefined);
   const warnings = [
     ...notices,
+    ...(serviceAction === null && eligibility?.reason
+      ? [eligibility.reason]
+      : []),
     ...(messageReview
       ? messageReview.warning
         ? [messageReview.warning]
@@ -244,7 +270,12 @@ export function TransactionReview({
   const action: [string, string] = approveLabel
     ? [approveLabel, approveLabel]
     : signs
-      ? ["Sign message", "Sign"]
+      ? [
+          serviceAction
+            ? `Sign ${actionNoun(serviceAction.action)}`
+            : "Sign message",
+          "Sign",
+        ]
       : count > 1
         ? [`Send ${count} transactions`, `Send ${count}`]
         : ["Send transaction", "Send"];
@@ -295,15 +326,18 @@ export function TransactionReview({
           balanceChanges={ownChanges}
           approvals={simulation?.approvals ?? []}
           details={review.details}
-          message={messageReview}
+          chips={review.chips}
+          message={serviceAction === null ? undefined : messageReview}
+          action={serviceAction ?? undefined}
           supportedChains={supportedChains}
           showNetwork
           failed={simulationFailed ?? false}
         />
-        {request.type === "sign" ? (
+        {request.type === "sign" && !serviceAction ? (
           <SigningRequestMetadata request={request} />
         ) : null}
         <ReviewFacts
+          action={serviceAction ?? undefined}
           signers={[...new Set(signers)].filter(Boolean) as string[]}
           wallets={review.chips?.filter(
             (chip): chip is WalletChip => chip.kind === "wallet",
@@ -323,17 +357,19 @@ export function TransactionReview({
               : undefined
           }
           guard={
-            request.transactionSafety
-              ? request.transactionSafety.assessment.coverage === "supported"
-                ? "full"
-                : "limited"
-              : request.type === "sign"
-                ? undefined
-                : "none"
+            serviceAction === null
+              ? "inconclusive"
+              : request.transactionSafety
+                ? request.transactionSafety.assessment.coverage === "supported"
+                  ? "full"
+                  : "limited"
+                : request.type === "sign"
+                  ? undefined
+                  : "none"
           }
           networkFee={simulation?.networkFee}
           networkFeeUsd={simulation?.networkFeeUsd}
-          gas={simulationCostSummary(simulation)}
+          gas={message ? undefined : simulationCostSummary(simulation)}
           fee={
             simulation?.fees.length
               ? formatFeeSummary(simulation.fees, true)
@@ -356,7 +392,39 @@ export function TransactionReview({
           >
             {message ? "Full message" : "Signing request"}
           </summary>
-          <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all p-2">
+          {serviceAction && (
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dt>Service</dt>
+              <dd>{serviceName(serviceAction.location)}</dd>
+              {serviceAction.account && (
+                <>
+                  <dt>Account</dt>
+                  <dd className="break-all">{serviceAction.account}</dd>
+                </>
+              )}
+              <dt>Owner</dt>
+              <dd className="type-address break-all">{serviceAction.owner}</dd>
+              {serviceAction.signer === "delegate" && (
+                <>
+                  <dt>Agent key</dt>
+                  <dd className="type-address break-all">{request.signer}</dd>
+                </>
+              )}
+              {expiresAt !== undefined && (
+                <>
+                  <dt>Request expires</dt>
+                  <dd>{new Date(expiresAt).toLocaleString()}</dd>
+                </>
+              )}
+              {request.broadcaster && (
+                <>
+                  <dt>Submitted by</dt>
+                  <dd>{request.broadcaster}</dd>
+                </>
+              )}
+            </dl>
+          )}
+          <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto p-2 break-all whitespace-pre-wrap">
             {message
               ? message.payloads
                   .map((payload) =>
@@ -551,7 +619,7 @@ function SigningRequestMetadata({
     <dl className="border-aomi-border bg-aomi-raised rounded-card type-meta grid gap-2 border p-3">
       <div className="flex items-start justify-between gap-3">
         <dt className="text-aomi-muted">Submitted by</dt>
-        <dd className="max-w-[60%] break-words text-right font-medium">
+        <dd className="max-w-[60%] text-right font-medium break-words">
           {request.broadcaster}
         </dd>
       </div>
@@ -654,6 +722,7 @@ function Signer({ address, brand }: { address: string; brand?: string }) {
  * fee in full.
  */
 function ReviewFacts({
+  action,
   signers,
   wallets = [],
   check,
@@ -664,6 +733,7 @@ function ReviewFacts({
   gas,
   fee,
 }: {
+  action?: MessageActionReview;
   signers: string[];
   /** The person's wallets as the trace names them ("Rabby"). */
   wallets?: readonly WalletChip[];
@@ -671,12 +741,12 @@ function ReviewFacts({
   coverage?: string;
   /** How much of the request the guards check; shown beside the simulation
    * so the reader always sees it, not only when it is limited. */
-  guard?: "full" | "limited" | "none";
+  guard?: "full" | "limited" | "none" | "inconclusive";
   /** The host's network fee in the native coin (`0.0000014 ETH`), and in
    * USD when the coin has a price (`< $0.01`). */
   networkFee?: string;
   networkFeeUsd?: string;
-  gas: string;
+  gas?: string;
   /** The simulated fee exactly; `gas` rounds it. */
   fee?: string;
 }) {
@@ -695,19 +765,26 @@ function ReviewFacts({
         ? ["Simulation passed", "Passed"]
         : ["Simulation unavailable", "Unavailable"]
     : undefined;
+  const caution = shownGuard === "limited" || shownGuard === "inconclusive";
   const guardLabel: [string, string] | undefined =
-    shownGuard === "limited"
-      ? ["Limited coverage", "Limited"]
-      : shownGuard === "full"
-        ? ["Full coverage", "Full"]
-        : shownGuard === "none"
-          ? ["No guard coverage", "No guard"]
-          : undefined;
+    shownGuard === "inconclusive"
+      ? ["Check inconclusive", "Inconclusive"]
+      : shownGuard === "limited"
+        ? ["Limited coverage", "Limited"]
+        : shownGuard === "full"
+          ? ["Full coverage", "Full"]
+          : shownGuard === "none"
+            ? ["No guard coverage", "No guard"]
+            : undefined;
   const checksName =
     [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
   const rows = useAomiWalletKit().wallets;
   const one = signers.length === 1 ? signers[0]! : undefined;
-  const brand = one ? signerBrand(one, rows, wallets) : undefined;
+  const delegate = action?.signer === "delegate" ? action : undefined;
+  const brand = one
+    ? signerBrand(delegate?.owner ?? one, rows, wallets)
+    : undefined;
+  const expandable = Boolean(gas || action || reasons.length);
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
       {signers.length > 0 || networkFee ? (
@@ -715,7 +792,37 @@ function ReviewFacts({
         // address), then the network fee. The fee never shrinks: the address
         // drops characters first, then the name ellipsizes.
         <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-          {one ? (
+          {one && delegate ? (
+            <>
+              <span
+                className="flex min-w-0 items-center gap-1.5"
+                title={`Agent key ${one}`}
+              >
+                <ServiceMark
+                  location={delegate.location}
+                  className="size-3.5"
+                />
+                <span
+                  className="min-w-0 truncate font-medium"
+                  aria-label={`Signing wallet ${delegate.location.name} · ${one}`}
+                >
+                  {delegate.location.name}
+                </span>
+              </span>
+              <span
+                className="text-aomi-muted ml-auto flex shrink-0 items-center gap-1 tabular-nums"
+                title={`Owner ${delegate.owner}`}
+              >
+                Owner
+                <BrandMark brand={brand ?? ""} size={14} box={14} />
+                <span
+                  aria-label={`Owner ${brand ?? "wallet"} ${delegate.owner}`}
+                >
+                  {shortAddress(delegate.owner)}
+                </span>
+              </span>
+            </>
+          ) : one ? (
             <Signer address={one} brand={brand} />
           ) : signers.length ? (
             <>
@@ -743,14 +850,16 @@ function ReviewFacts({
       ) : null}
       <button
         type="button"
-        aria-expanded={open}
-        aria-controls={detailsId}
+        hidden={!checkLabel && !guardLabel && !expandable}
+        disabled={!expandable}
+        aria-expanded={expandable ? open : undefined}
+        aria-controls={expandable ? detailsId : undefined}
         aria-label={checksName}
         title={checksName}
         onClick={() => setOpen(!open)}
         className={cn(
           focusRing,
-          "rounded-control group/facts -mx-1 flex w-fit min-w-0 max-w-[calc(100%_+_0.5rem)] items-center gap-1.5 whitespace-nowrap px-1 text-left",
+          "rounded-control group/facts -mx-1 flex w-fit max-w-[calc(100%_+_0.5rem)] min-w-0 items-center gap-1.5 px-1 text-left whitespace-nowrap",
         )}
       >
         {checkLabel ? (
@@ -776,14 +885,14 @@ function ReviewFacts({
           <span
             className={cn(
               "inline-flex min-w-0 items-center gap-1.5",
-              shownGuard === "limited"
+              caution
                 ? "text-aomi-warning-ink"
                 : shownGuard === "full"
                   ? "text-aomi-success"
                   : "text-aomi-muted",
             )}
           >
-            {shownGuard === "limited" && !check ? (
+            {caution && !check ? (
               <Motif name="veil" layers={2} />
             ) : null}
             <Fit full={guardLabel[0]} short={guardLabel[1]} />
@@ -792,13 +901,15 @@ function ReviewFacts({
         {!checkLabel && !guardLabel ? (
           <span className="text-aomi-muted">Details</span>
         ) : null}
-        <CaretDownIcon
-          aria-hidden="true"
-          className={cn(
-            "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
-        />
+        {expandable && (
+          <CaretDownIcon
+            aria-hidden="true"
+            className={cn(
+              "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        )}
       </button>
       <div
         id={detailsId}
@@ -826,11 +937,21 @@ function ReviewFacts({
             })}
           </ul>
         ) : null}
-        <p className="flex items-center gap-1.5">
-          <GasPumpIcon className="size-3.5 shrink-0" />
-          {gas}
-          {fee ? <span className="type-figure">· simulated {fee}</span> : null}
-        </p>
+        {action && (
+          <p>
+            Checked the signing request for {serviceName(action.location)}
+            {action.account && ` · Account ${action.account}`}.
+          </p>
+        )}
+        {gas && (
+          <p className="flex items-center gap-1.5">
+            <GasPumpIcon className="size-3.5 shrink-0" />
+            {gas}
+            {fee ? (
+              <span className="type-figure">· simulated {fee}</span>
+            ) : null}
+          </p>
+        )}
       </div>
     </div>
   );

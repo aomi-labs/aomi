@@ -852,3 +852,355 @@ describe("ClientSession Stop terminal races", () => {
     session.close();
   });
 });
+
+describe("ClientSession merges Start, history and live delivery", () => {
+  const user: Event = {
+    ...meta(1),
+    type: "message",
+    sender: "user",
+    message_key: "request-1",
+    content: "Explain",
+  };
+  const admitted: Event = {
+    ...meta(3),
+    type: "commit_admitted",
+    operation_id: "one",
+    commit_id: "one",
+    wait: "approval",
+  };
+  const waiting = [
+    user,
+    state(2, "processing"),
+    admitted,
+    state(4, "awaiting_action"),
+  ];
+  const callback = "broadcast-terminal:one";
+  const nestedWaiting: Event[] = [
+    ...waiting,
+    state(5, "complete"),
+    state(6, "processing", callback),
+    {
+      ...admitted,
+      ...meta(7, callback),
+      commit_id: "two",
+      operation_id: "two",
+      wait: "signature",
+    },
+    state(8, "awaiting_action", callback),
+  ];
+  const durable = (events: Event[], extra: Partial<EventPage> = {}) =>
+    page(events, { stream_epoch: "first", ...extra });
+
+  it("binds an accepted Start after a faster history page without duplicating its user or rolling back Stop", async () => {
+    const { session, start, client } = setup();
+    const response = deferred<EventPage>();
+    start.mockReturnValueOnce(response.promise);
+    const sent = session.sendAsync("Explain");
+    await Promise.resolve();
+    expect(session.getSnapshot().pendingUserMessage).toBe("Explain");
+    vi.spyOn(client.agent, "poll").mockResolvedValueOnce(durable(waiting));
+    await session.sync();
+    expect(session.getSnapshot().pendingUserMessage).toBeUndefined();
+    const seen: string[] = [];
+    session.subscribe(() => seen.push(session.getSnapshot().turnState ?? ""));
+    response.resolve(
+      durable([user, state(2, "processing")], { started_turn_id: "turn-1" }),
+    );
+    await sent;
+    expect(seen).not.toContain("processing");
+    expect(session.getSnapshot()).toMatchObject({
+      turnId: "turn-1",
+      turnState: "awaiting_action",
+      isStreaming: true,
+      isStartUncertain: false,
+      cursor: "cursor-4",
+      messages: [user],
+      events: waiting,
+    });
+    expect(session.getSnapshot().pendingUserMessage).toBeUndefined();
+    expect(start).toHaveBeenCalledOnce();
+    session.close();
+  });
+
+  it.each(["pending", "uncertain"])(
+    "keeps Stop on a verified callback after a %s Start",
+    async (ack) => {
+      const { session, start, client, interrupt } = setup();
+      const poll = vi
+        .spyOn(client.agent, "poll")
+        .mockResolvedValueOnce(durable(nestedWaiting));
+      if (ack === "pending") {
+        const response = deferred<EventPage>();
+        start.mockReturnValueOnce(response.promise);
+        const sent = session.sendAsync("Explain");
+        await Promise.resolve();
+        await session.sync();
+        response.resolve(durable([user], { started_turn_id: "turn-1" }));
+        await sent;
+        expect(session.getSnapshot()).toMatchObject({
+          turnId: callback,
+          turnState: "awaiting_action",
+        });
+        expect(start).toHaveBeenCalledOnce();
+      } else {
+        start
+          .mockRejectedValueOnce(new TypeError("Lost Start"))
+          .mockResolvedValueOnce(durable([], { started_turn_id: "turn-1" }));
+        await expect(session.sendAsync("Explain")).rejects.toThrow(
+          "Lost Start",
+        );
+      }
+      interrupt.mockResolvedValueOnce(
+        durable([state(9, "interrupted", callback)], {
+          terminal_turn: { turn_id: callback, state: "interrupted" },
+        }),
+      );
+      await session.interrupt();
+      expect(poll).toHaveBeenCalledOnce();
+      expect(interrupt).toHaveBeenCalledExactlyOnceWith(sessionId, callback);
+      expect(
+        new Set(start.mock.calls.map(([, options]) => options?.idempotencyKey))
+          .size,
+      ).toBe(1);
+      expect(session.getSnapshot().isStartUncertain).toBe(false);
+      session.close();
+    },
+  );
+
+  it("does not give a different turn ownership of a same-text optimistic message", async () => {
+    const { session, start, client } = setup();
+    const response = deferred<EventPage>();
+    start.mockReturnValueOnce(response.promise);
+    const sent = session.sendAsync("Explain");
+    await Promise.resolve();
+    const poll = vi
+      .spyOn(client.agent, "poll")
+      .mockResolvedValueOnce(
+        durable([
+          { ...user, turn_id: "older", message_key: "different" },
+          state(2, "complete", "older"),
+        ]),
+      );
+    await session.fetchCurrentState();
+    response.resolve(durable([], { started_turn_id: "turn-1" }));
+    await sent;
+    expect(session.getSnapshot()).toMatchObject({
+      turnId: "turn-1",
+      pendingUserMessage: "Explain",
+    });
+    poll.mockResolvedValueOnce(durable([{ ...user, ...meta(3) }]));
+    await session.sync();
+    expect(session.getSnapshot().pendingUserMessage).toBeUndefined();
+    expect(session.getSnapshot().messages).toHaveLength(2);
+    session.close();
+  });
+
+  it("keeps historical message ids separate and one durable user echo on mixed/reordered pages", async () => {
+    const { session, start } = setup();
+    const history: Event = {
+      ...user,
+      event_id: "evt_legacy_6513",
+      legacy: true,
+      sequence: 6513,
+      turn_id: null,
+      message_key: "earlier",
+      content: "Before this conversation",
+    };
+    start.mockResolvedValueOnce(
+      durable([history, state(2, "processing"), user, user], {
+        started_turn_id: "turn-1",
+        cursor: "cursor-2",
+      }),
+    );
+    await session.sendAsync("Explain");
+    expect(session.getSnapshot()).toMatchObject({
+      events: [history, user, state(2, "processing")],
+      messages: [history, user],
+      cursor: "cursor-2",
+    });
+    expect(session.getSnapshot().pendingUserMessage).toBeUndefined();
+    expect(start).toHaveBeenCalledOnce();
+    session.close();
+  });
+
+  it("repairs a gap from the last contiguous cursor and ignores an in-flight poll after epoch rotation", async () => {
+    const { session, start, client } = setup();
+    start.mockResolvedValueOnce(durable([user], { started_turn_id: "turn-1" }));
+    await session.sendAsync("Explain");
+    const stale = deferred<EventPage>();
+    const poll = vi
+      .spyOn(client.agent, "poll")
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce(durable([admitted]))
+      .mockResolvedValueOnce(durable(waiting.slice(1)))
+      .mockResolvedValueOnce(
+        durable([state(5, "complete")], { stream_epoch: "rotated" }),
+      )
+      .mockResolvedValueOnce(
+        durable([...waiting, state(5, "complete")], {
+          stream_epoch: "rotated",
+          cursor: "fresh",
+        }),
+      );
+    const previous = session.sync();
+    await session.sync();
+    expect(session.getSnapshot().events).toEqual(waiting);
+    expect(poll.mock.calls[2]?.[1]).toEqual({ cursor: "cursor-1" });
+    await session.sync();
+    expect(poll.mock.calls[4]?.[1]).toBeUndefined();
+    stale.resolve(durable(waiting.slice(1)));
+    await previous;
+    expect(session.getSnapshot()).toMatchObject({
+      cursor: "fresh",
+      events: [...waiting, state(5, "complete")],
+      turnState: "complete",
+    });
+    expect(start).toHaveBeenCalledOnce();
+    session.close();
+  });
+
+  it("does not let an old poll interrupt a cursorless replay in progress", async () => {
+    const { session, client, start } = setup();
+    start.mockResolvedValueOnce(
+      durable(waiting, { started_turn_id: "turn-1" }),
+    );
+    await session.sendAsync("Explain");
+    const previous = deferred<EventPage>();
+    const replay = deferred<EventPage>();
+    const poll = vi
+      .spyOn(client.agent, "poll")
+      .mockReturnValueOnce(previous.promise)
+      .mockResolvedValueOnce(durable([], { stream_epoch: "fresh" }))
+      .mockReturnValueOnce(replay.promise);
+    const oldRead = session.sync();
+    const newRead = session.sync();
+    await vi.waitFor(() => expect(poll).toHaveBeenCalledTimes(3));
+    previous.resolve(durable([state(5, "interrupted")]));
+    await oldRead;
+    expect(session.getSnapshot().turnState).toBe("awaiting_action");
+    replay.resolve(
+      durable([...waiting, state(5, "complete")], { stream_epoch: "fresh" }),
+    );
+    await newRead;
+    expect(session.getSnapshot().turnState).toBe("complete");
+    session.close();
+  });
+
+  it("does not reopen an exhausted wallet delivery when its view is missing on reload", async () => {
+    const { session, client } = setup();
+    vi.spyOn(client.agent, "poll").mockResolvedValueOnce(
+      durable([...waiting, state(5, "failed")]),
+    );
+    await session.fetchCurrentState();
+    expect(session.getSnapshot()).toMatchObject({
+      turnId: "turn-1",
+      turnState: "failed",
+      isStreaming: false,
+    });
+    session.close();
+  });
+
+  it("follows a restored prompt through a nested signature without a provider answer between them", async () => {
+    vi.useFakeTimers();
+    const { session, client, start, streams, interrupt } = setup();
+    vi.spyOn(client.agent, "poll").mockResolvedValueOnce(durable(waiting));
+    await session.fetchCurrentState();
+    await vi.advanceTimersByTimeAsync(0);
+    streams[0]!("page", durable([state(5, "complete")]));
+    streams[0]!("page", durable(nestedWaiting.slice(5)));
+    // A replay, a trailing answer for the parent or an unrelated terminal
+    // notification must not supersede the active callback's second prompt.
+    streams[0]!(
+      "page",
+      durable([...nestedWaiting, answer(9), state(10, "complete", "other")]),
+    );
+    expect(session.getSnapshot()).toMatchObject({
+      turnId: callback,
+      turnState: "awaiting_action",
+      isStreaming: true,
+    });
+    interrupt.mockResolvedValueOnce(
+      durable([state(11, "interrupted", callback)], {
+        terminal_turn: { turn_id: callback, state: "interrupted" },
+      }),
+    );
+    await session.interrupt();
+    expect(interrupt).toHaveBeenCalledExactlyOnceWith(sessionId, callback);
+    expect(session.getSnapshot()).toMatchObject({
+      stoppedTurnId: callback,
+      isStreaming: false,
+    });
+    expect(start).not.toHaveBeenCalled();
+    session.close();
+  });
+
+  it("projects an action reply immediately without moving the durable cursor past other events", async () => {
+    const { session, client, start } = setup();
+    const pending: UserInputAction = {
+      ...meta(2),
+      type: "action",
+      id: "amount",
+      revision: 0,
+      state: "pending",
+      created_at: 1,
+      expires_at: 907,
+      result: null,
+      request: {
+        type: "user_input",
+        kind: "options",
+        call_id: "size",
+        prompt: "Choose",
+        options: [{ id: "half", label: "Half" }],
+      },
+    };
+    const resolution: UserInputAction = {
+      ...pending,
+      ...meta(5),
+      revision: 1,
+      state: "rejected",
+      result: { status: "rejected", reason: "Stop" },
+    };
+    const wait = state(3, "awaiting_action");
+    start.mockResolvedValueOnce(
+      durable([user, pending, wait], { started_turn_id: "turn-1" }),
+    );
+    await session.sendAsync("Explain");
+    const respond = vi
+      .spyOn(client.agent, "respondToAction")
+      .mockResolvedValueOnce(resolution);
+    await session.actions.reject("amount", "Stop");
+    expect(session.getSnapshot().cursor).toBe("cursor-3");
+    expect(session.getSnapshot().events[1]).toMatchObject({
+      state: "rejected",
+      sequence: 2,
+    });
+    const resume = state(4, "processing");
+    const reply = durable([resume, resolution]);
+    vi.spyOn(client.agent, "poll").mockResolvedValue(reply);
+    await session.sync();
+    await session.sync();
+    expect(session.getSnapshot().events).toEqual([
+      user,
+      wait,
+      resume,
+      resolution,
+    ]);
+    expect(respond).toHaveBeenCalledOnce();
+    expect(start).toHaveBeenCalledOnce();
+    session.close();
+
+    const restored = new Session(client, { sessionId });
+    const revisions: number[] = [];
+    restored.actions.subscribe(() => {
+      const current = restored.actions.get(pending.id);
+      if (current) revisions.push(current.revision);
+    });
+    vi.mocked(client.agent.poll).mockResolvedValueOnce(
+      durable([user, pending, wait, resume, resolution]),
+    );
+    await restored.sync();
+    expect(revisions).toEqual([1]);
+    expect(respond).toHaveBeenCalledOnce();
+    restored.close();
+  });
+});

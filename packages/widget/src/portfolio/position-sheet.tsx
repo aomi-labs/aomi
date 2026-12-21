@@ -34,7 +34,7 @@ import {
   positionSource,
   positionState,
   perpMarket,
-  venueAccount,
+  positionPlace,
   positionAmount,
   isAccountHolding,
   oldest,
@@ -334,7 +334,7 @@ function PositionBody({
   const { position } = row;
   const { kind, health, range, perp } = position;
   const market = perpMarket(position);
-  const venue = venueAccount(position);
+  const location = position.location;
   const [tab, setTab] = useState<
     "Holdings" | "Health" | "Range" | "Overview" | "What if" | "Details"
   >(range && kind === "concentrated" ? "Range" : "Holdings");
@@ -364,22 +364,24 @@ function PositionBody({
 
   return (
     <DetailBody
-      summary={!overview && !venue && <PositionSummary rows={[row]} />}
+      summary={!overview && !location && <PositionSummary rows={[row]} />}
       label={
         kind === "vault"
           ? "Deposited value"
-          : venue
-            ? venue.balance
-              ? "Account equity"
-              : "Position size"
+          : location
+            ? "Position size"
             : perp
               ? "Position equity"
               : "Net position"
       }
       value={
-        overview && venue ? formatUsd(perp.size_usd) : positionAmount(position)
+        overview && location
+          ? formatUsd(perp.size_usd)
+          : positionAmount(position)
       }
-      sideLabel={overview ? (venue ? "Unrealized P&L" : "Net P&L") : undefined}
+      sideLabel={
+        overview ? (location ? "Unrealized P&L" : "Net P&L") : undefined
+      }
       side={
         overview ? (
           <div className="type-meta ml-auto text-right">
@@ -417,7 +419,7 @@ function PositionBody({
         )
       }
     >
-      {position.usd === null && (
+      {!location && position.usd === null && (
         <p className="text-aomi-muted type-meta mb-2">
           Excluded from net worth.{" "}
           {collateralOnly
@@ -441,25 +443,15 @@ function PositionBody({
           onChange={setTab}
         />
       </div>
-      {active === "Holdings" && venue?.balance && (
-        <div className="type-meta flex flex-col gap-3 pt-4">
-          <WalletFact holder={row} onBack={onBack} />
-          <p className="text-aomi-muted">
-            Account equity includes available collateral and unrealized profit
-            or loss on open positions.{" "}
-            {venue.network === "testnet"
-              ? "Testnet balances are excluded from net worth."
-              : "It counts once toward net worth."}
-          </p>
-        </div>
-      )}
-      {active === "Holdings" && !venue && (
+      {active === "Holdings" && (
         <>
-          <ChainDistribution
-            holder={row}
-            onBack={onBack}
-            chains={[{ chain: position.chain, usd: position.usd }]}
-          />
+          {position.chain && (
+            <ChainDistribution
+              holder={row}
+              onBack={onBack}
+              chains={[{ chain: position.chain, usd: position.usd }]}
+            />
+          )}
           <div className="border-aomi-border-soft border-t">
             <Assets kind={kind} legs={position.legs} size={perp?.size_usd} />
             {kind === "vault" && <Shares legs={position.legs} />}
@@ -480,16 +472,18 @@ function PositionBody({
       {active === "Details" && (
         <div className="divide-aomi-border-soft divide-y pt-1">
           <WalletFact holder={row} onBack={onBack} />
-          {venue ? (
-            <Fact label="Network">
-              <span>{venue.label}</span>
-            </Fact>
+          {location ? (
+            <Fact label="Network">{positionPlace(position)}</Fact>
           ) : (
-            <Fact label="Chain">
-              <ChainLabel chain={position.chain} />
-            </Fact>
+            position.chain && (
+              <Fact label="Chain">
+                <ChainLabel chain={position.chain} />
+              </Fact>
+            )
           )}
-          <Fact label="Protocol">{packageName(position.package, names)}</Fact>
+          <Fact label="Protocol">
+            {location?.name ?? packageName(position.package, names)}
+          </Fact>
           {market?.leg && (
             <Fact label="Underlying token">
               {market.leg.symbol ?? shortAddress(market.leg.asset)}
@@ -508,21 +502,21 @@ function PositionBody({
               />
             </Fact>
           )}
-          {venue ? (
-            <Fact label="Venue account">
-              {venue.venue === "hyperliquid" ? "Standard" : "#" + venue.account}
-            </Fact>
+          {location && position.account ? (
+            <Fact label="Account">{row.accountLabel ?? position.account}</Fact>
           ) : (
-            <Fact label="Contract">
-              <span className="type-address">
-                {shortAddress(position.contract)}
-              </span>
-              <CopyButton
-                value={position.contract}
-                label="Copy contract address"
-                className="-my-1 -mr-1.5"
-              />
-            </Fact>
+            position.contract && (
+              <Fact label="Contract">
+                <span className="type-address">
+                  {shortAddress(position.contract)}
+                </span>
+                <CopyButton
+                  value={position.contract}
+                  label="Copy contract address"
+                  className="-my-1 -mr-1.5"
+                />
+              </Fact>
+            )
           )}
           <Fact label="Source">
             {positionSource(position.source)}

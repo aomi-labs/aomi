@@ -14,12 +14,12 @@ export const agentWalletsQuery = (
   aomi: {
     account: AccountTransport;
   },
-  includeTrading = false,
+  includeDelegations = false,
 ): DisplayQuery<AomiAgentWallets> => ({
   resource: "account-wallets",
-  parameters: [includeTrading ? "manage" : "agent"],
+  parameters: [includeDelegations ? "manage" : "agent"],
   fetcher: (signal) =>
-    aomi.account.wallets.agentWallets({ signal, includeTrading }),
+    aomi.account.wallets.agentWallets({ signal, includeDelegations }),
 });
 
 /** Every wallet the account has, one entry per address. */

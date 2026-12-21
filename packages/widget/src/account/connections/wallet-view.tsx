@@ -74,7 +74,7 @@ function askModeOptions(
       {
         id: "ask_client",
         label: "Ask",
-        description: "You approve each trade",
+        description: "You approve each action",
         Icon: UserCheckIcon,
       },
       instant,
@@ -83,13 +83,13 @@ function askModeOptions(
     {
       id: "ask_aomi",
       label: "Ask on Aomi",
-      description: "You approve each trade in Aomi",
+      description: "You approve each action in Aomi",
       Icon: UserCheckIcon,
     },
     {
       id: "ask_client",
       label: `Ask in ${client}`,
-      description: `${client} can approve its own trades`,
+      description: `${client} can approve its own actions`,
       Icon: SealCheckIcon,
     },
     instant,
@@ -117,7 +117,7 @@ export function AskModeSelect({
   client: string;
   askMode: AomiAskMode;
   portal?: boolean;
-  /** Every trade waits for the owner: the ask mode is fixed at Ask on Aomi. */
+  /** Every action waits for the owner: the ask mode is fixed at Ask on Aomi. */
   askOnly?: boolean;
   disabled?: boolean;
   onChange: (askMode: AomiAskMode) => void;
@@ -165,7 +165,7 @@ export function AskModeSelect({
         // Above the sheet it opens in, like the rows' ⋯ menus.
         className={cn(controlMenuContentClass, "z-popover")}
       >
-        <ControlMenuTitle>Trades from {wallet}</ControlMenuTitle>
+        <ControlMenuTitle>Approvals for {wallet}</ControlMenuTitle>
         <div className="space-y-0.5">
           {options.map((item) => (
             <button
@@ -182,10 +182,10 @@ export function AskModeSelect({
                 <item.Icon className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block type-meta font-medium">
+                <span className="type-meta block font-medium">
                   {item.label}
                 </span>
-                <span className="text-aomi-muted block type-label">
+                <span className="text-aomi-muted type-label block">
                   {item.description}
                 </span>
               </span>
@@ -344,7 +344,7 @@ export function WalletView({
         }
       />
       {rows.length > SEARCH_FROM ? (
-        <label className="bg-aomi-surface flex h-8 items-center gap-[7px] rounded-control px-2.5">
+        <label className="bg-aomi-surface rounded-control flex h-8 items-center gap-[7px] px-2.5">
           <MagnifyingGlassIcon className="text-aomi-muted size-3.5 shrink-0" />
           <input
             value={query}
@@ -354,7 +354,7 @@ export function WalletView({
             }}
             aria-label="Search wallets"
             placeholder="Search wallets or addresses..."
-            className="placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent type-control outline-none"
+            className="placeholder:text-aomi-muted type-control min-w-0 flex-1 bg-transparent outline-none"
           />
         </label>
       ) : null}

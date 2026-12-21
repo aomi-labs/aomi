@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { CommitView } from "./commits";
-import { projectCommitLifecycle, reviewEligibility } from "./commit-lifecycle";
+import type { CommitView, MessageCommitReview } from "./commits";
+import {
+  projectCommitLifecycle,
+  reviewEligibility,
+  verifiedMessageAction,
+} from "./commit-lifecycle";
 
 const ready: CommitView = {
   version: 1,
@@ -36,6 +40,76 @@ const ready: CommitView = {
     },
   },
 };
+
+describe("service action review", () => {
+  const change = {
+    kind: "balance",
+    asset: "eth",
+    symbol: "ETH",
+    amount: "-0.012345678901234567",
+    label: "Transfer",
+    estimated: false,
+  };
+  const action = {
+    kind: "action",
+    title: "Send ETH",
+    terms: "To account 007",
+    location: {
+      package: "example/service",
+      name: "Example",
+      network: "sandbox",
+    },
+    signer: "delegate",
+    owner: "account-holder",
+    action: "transfer",
+    effects: [change],
+  };
+  function request(
+    rows: unknown[],
+    checks: unknown[] = [{ guardId: "managed_action", state: "complete" }],
+  ) {
+    return {
+      type: "sign",
+      executionKind: "evm_message",
+      chainFamily: "evm",
+      signer: "agent-key",
+      messageReview: { kind: "generic", rows },
+      transactionSafety: {
+        assessment: { coverage: "supported", limitations: [], checks },
+        authority: { eligibility: "eligible" },
+        decision: { eligibility: "eligible" },
+      },
+    } as MessageCommitReview;
+  }
+  it("uses the checked action without rounding its amounts or inferring the asset", () => {
+    const review = request([action]);
+    expect(verifiedMessageAction(review)).toEqual(action);
+    expect(reviewEligibility(review)?.state).toBe("eligible");
+  });
+  it("blocks malformed, mixed, and unverified actions but leaves ordinary messages alone", () => {
+    const text = { kind: "text", text: "Send ETH" };
+    for (const review of [
+      request([action], []),
+      request([null]),
+      request([{ ...action, signer: "owner" }]),
+      request([action], [{ guardId: "managed_action", state: "failed" }]),
+      request([text]),
+      request([text, action]),
+      request([{ ...action, signer: "unknown" }]),
+      request([{ ...action, location: {} }]),
+      request([{ ...action, action: 42 }]),
+      request([{ ...action, effects: [], terms: "" }]),
+      request([{ ...action, effects: [{ ...change, kind: "future" }] }]),
+      request([{ ...action, effects: [{ ...change, amount: "1e6" }] }]),
+    ]) {
+      expect(verifiedMessageAction(review)).toBeNull();
+      expect(reviewEligibility(review)?.state).toBe("blocked");
+    }
+    const regular = request([text], []);
+    expect(verifiedMessageAction(regular)).toBeUndefined();
+    expect(reviewEligibility(regular)?.state).toBe("eligible");
+  });
+});
 
 describe("commit lifecycle projection", () => {
   it("keeps terminal chain outcome separate from assistant recovery", () => {

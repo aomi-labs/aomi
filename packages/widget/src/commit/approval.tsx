@@ -13,6 +13,7 @@ import {
   CommitExpiredError,
   CommitStaleError,
   isMessageCommit,
+  verifiedMessageAction,
   type AomiPolicyChangeRequest,
   type CommitHandle,
   type CommitView,
@@ -20,7 +21,10 @@ import {
 import { requestSettingsOpen } from "@/account/settings-events";
 import { useShellAomi } from "@/account/transport";
 import { useAomiWalletKit } from "@/wallet/context";
-import { TransactionReview } from "@/sidebar/activity/transaction-review";
+import {
+  actionNoun,
+  TransactionReview,
+} from "@/sidebar/activity/transaction-review";
 import { useApprovalAuthority } from "./approval-authority";
 import { useSignHref, useSignUrl } from "./sign-href";
 
@@ -41,6 +45,8 @@ export function accountChangeNotices(commit: CommitView): string[] {
 }
 
 export function approveLabel(commit: CommitView): string {
+  const action = verifiedMessageAction(commit.review?.request);
+  if (action) return `Approve ${actionNoun(action.action)}`;
   if (isMessageCommit(commit)) return "Approve message";
   const legs = commit.batch?.ordered_commit_ids.length ?? 1;
   return legs > 1 ? `Approve ${legs} transactions` : "Approve transaction";
@@ -144,6 +150,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
         revision: commit.review?.revision ?? commit.version,
         request,
         details: commit.display?.details,
+        chips: commit.display?.chips,
       }}
       supportedChains={supportedChains}
       approving={busy}
@@ -275,6 +282,7 @@ export function CommitApprovePanel({
         revision: view.review?.revision ?? view.version,
         request: review,
         details: view.display?.details,
+        chips: view.display?.chips,
       }}
       supportedChains={supportedChains}
       approving={busy || signing}

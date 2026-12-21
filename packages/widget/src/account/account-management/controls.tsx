@@ -1,3 +1,5 @@
+import type { AomiServiceLocation } from "@aomi-labs/client";
+import { ServiceMark } from "@/icons/service-mark";
 import { cn } from "@/lib/cn";
 import {
   CheckIcon,
@@ -25,7 +27,7 @@ export function BrandMark({
   box = 32,
   dim = false,
 }: {
-  brand: string;
+  brand: string | AomiServiceLocation;
   dot?: "on" | "off";
   /** Greyed out, e.g. a paused wallet. */
   dim?: boolean;
@@ -33,7 +35,8 @@ export function BrandMark({
   box?: number;
 }) {
   const agent = brand === AGENT_WALLET;
-  const key = agent ? null : resolveWalletBrandKey(brand);
+  const key =
+    agent || typeof brand !== "string" ? null : resolveWalletBrandKey(brand);
   return (
     <span
       className={cn(
@@ -43,7 +46,14 @@ export function BrandMark({
       style={{ width: box, height: box }}
       data-wallet-brand={agent ? "agent" : (key ?? undefined)}
     >
-      {agent ? (
+      {typeof brand !== "string" ? (
+        <span
+          className={cn("flex", dim && "opacity-40")}
+          style={{ width: size, height: size }}
+        >
+          <ServiceMark location={brand} className="size-full" />
+        </span>
+      ) : agent ? (
         <AomiMark size={Math.max(12, size - 2)} className="text-aomi-fg" />
       ) : key ? (
         <WalletMark name={key} size={size} />
@@ -170,7 +180,7 @@ export function ActionsMenu({
         type="button"
         role="menuitem"
         className={cn(
-          "aomi-menu-row focus:bg-aomi-hover flex min-h-[34px] w-full items-center gap-2.5 px-2.5 py-1.5 text-left type-control font-medium leading-5 outline-none",
+          "aomi-menu-row focus:bg-aomi-hover type-control flex min-h-[34px] w-full items-center gap-2.5 px-2.5 py-1.5 text-left leading-5 font-medium outline-none",
           item.danger ? "text-aomi-danger" : "text-aomi-fg",
         )}
         onClick={() => {
@@ -211,7 +221,7 @@ export function ActionsMenu({
         aria-label={label}
         align="end"
         sideOffset={5}
-        className="aomi-menu-panel z-popover w-max min-w-48 max-w-[calc(100vw-2rem)] p-1"
+        className="aomi-menu-panel z-popover w-max max-w-[calc(100vw-2rem)] min-w-48 p-1"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
           if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key))
@@ -275,7 +285,7 @@ export function Divider({
   return (
     <div
       data-band
-      className="border-aomi-border bg-aomi-surface flex items-baseline gap-2 border-y py-1.5 pl-[30px] pr-3.5"
+      className="border-aomi-border bg-aomi-surface flex items-baseline gap-2 border-y py-1.5 pr-3.5 pl-[30px]"
     >
       <span className="type-meta text-aomi-fg shrink-0 font-medium">
         {title}

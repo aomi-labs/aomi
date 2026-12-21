@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
   type ReactNode,
+  lazy,
+  Suspense,
 } from "react";
 import type {
   Event,
@@ -23,6 +25,7 @@ import type {
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
 import { validIdentifier } from "@/thread/explorer-links";
+import { ServiceMark } from "@/icons/service-mark";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { useAomi } from "@/account/transport";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -36,7 +39,10 @@ import {
   usePackagePickerItems,
   walletPickerItems,
 } from "@/composer/capability-composer/catalog";
-import { requestCapabilityMention } from "@/composer/capability-composer/model";
+import {
+  requestCapabilityMention,
+  type PickerItem,
+} from "@/composer/capability-composer/model";
 import {
   heldTokenItem,
   positionPickerItem,
@@ -48,12 +54,17 @@ import {
 import {
   portfolioView,
   positionGroups,
+  tokenGroups,
   type PositionRow,
   type TokenGroup,
 } from "./model";
+import type { ServiceReference } from "./service-reference";
 import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 
+const ServiceDetail = lazy(() => import("./service-detail"));
+
 export type PortfolioContextValue = {
+  inspectService?: (target: ServiceReference) => void;
   /** The account's wallets, then watched
    * addresses. */
   wallets: PortfolioWalletInfo[];
@@ -150,9 +161,13 @@ function receiptKey(event?: Event) {
       return;
     }
   }
+  if (result && typeof result === "object" && "receipt" in result)
+    result = result.receipt;
   if (
     !result ||
     typeof result !== "object" ||
+    !("portfolio_changed" in result) ||
+    result.portfolio_changed !== true ||
     !("request_id" in result) ||
     !("status" in result)
   )
@@ -214,21 +229,18 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   );
   const { page, navigate } = useFrameNavigation();
   const open = page.name === "portfolio";
-  // A hosted signature can be confirmed before its order reaches the venue.
-  // Instant signatures can also arrive in their terminal state.
+  // Settlements and explicit receipt lookups report the same invalidation.
+  // Never infer effects from the tool's name.
   const [openedAt] = useState(() => Math.floor(Date.now() / 1000));
-  const venueEvent = runtime?.events?.findLast(
-    (event) =>
-      (event.type === "tool_complete" ||
-        (event.type === "message" && event.tool_result)) &&
-      /^(hyperliquid|lighter)_submit$/.test(
-        event.tool_name?.split("::").at(-1) ?? "",
-      ),
-  );
-  const venueReceipt =
-    venueEvent && venueEvent.occurred_at >= openedAt
-      ? receiptKey(venueEvent)
-      : undefined;
+  const serviceReceipt = useMemo(() => {
+    const events = runtime?.events ?? [];
+    for (let i = events.length - 1; i >= 0; i--) {
+      const event = events[i];
+      if (event.occurred_at < openedAt) continue;
+      const key = receiptKey(event);
+      if (key) return key;
+    }
+  }, [runtime?.events, openedAt]);
   const {
     data,
     status,
@@ -247,7 +259,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     addresses,
     open,
     commits: runtime?.commits,
-    venueReceipt,
+    serviceReceipt,
   });
   const opened = useRef(onOpen);
   opened.current = onOpen;
@@ -283,12 +295,38 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       walletId?: string,
     ) => {
       if (!runtime) return;
-      const rows = Array.isArray(selection) ? selection : selection.rows;
-      const tags = Array.isArray(selection)
-        ? positionGroups(selection).map((market) =>
-            positionPickerItem(market, packageNames),
-          )
-        : [heldTokenItem(selection)];
+      const rows = Array.isArray(selection)
+        ? selection
+        : [...selection.rows, ...selection.serviceRows];
+      const tags: PickerItem[] = [];
+      if (Array.isArray(selection)) {
+        for (const market of positionGroups(selection))
+          tags.push(positionPickerItem(market, packageNames));
+      } else {
+        const chainGroup = tokenGroups(selection.rows)[0];
+        if (chainGroup) tags.push(heldTokenItem(chainGroup));
+        for (const { location } of selection.serviceRows) {
+          const id = location.package;
+          if (tags.some((tag) => tag.kind === "package" && tag.id === id))
+            continue;
+          tags.push({
+            key: "package:" + id,
+            kind: "package",
+            id,
+            label: location.name,
+            searchText: location.name,
+            Icon: ({ className }) => (
+              <ServiceMark location={location} className={className} />
+            ),
+          });
+        }
+        if (!chainGroup && !text) {
+          const symbol = /^[A-Za-z0-9._-]{1,24}$/.test(selection.symbol)
+            ? selection.symbol + " "
+            : "";
+          text = `Check the ${symbol}balance on`;
+        }
+      }
       const tag = tags[0];
       if (!tag) return;
       // A group can have only one eligible holding. Only an explicit wallet
@@ -400,8 +438,17 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [forget, saveWatches, watched],
   );
 
+  const [detail, setDetail] = useState<ServiceReference>();
+  const inspectService = useCallback(
+    (target: ServiceReference) => {
+      load();
+      setDetail(target);
+    },
+    [load],
+  );
   const value = useMemo<PortfolioContextValue>(
     () => ({
+      inspectService,
       wallets,
       data,
       status: restoring ? "loading" : status,
@@ -425,6 +472,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       ask,
       history,
       canRefresh,
+      inspectService,
       data,
       load,
       packageNames,
@@ -448,6 +496,16 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   return (
     <PortfolioContext.Provider value={value}>
       {children}
+      {detail && (
+        <Suspense fallback={null}>
+          <ServiceDetail
+            target={detail}
+            portfolio={value}
+            accounts={all?.accounts ?? []}
+            onClose={() => setDetail(undefined)}
+          />
+        </Suspense>
+      )}
     </PortfolioContext.Provider>
   );
 }

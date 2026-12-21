@@ -34,9 +34,6 @@ describe("an MCP grant's budget", () => {
 
 describe("portfolio inventory", () => {
   const methods = (url: string) => ROUTES.find(({ path }) => path.test(url))?.methods;
-  it("reserves the trading wallet exposure read for the Portal owner", () => {
-    expect(methods("/v1/account/agent-wallets/id/trading-exposure")).toEqual({ GET: "portal_session" });
-  });
   it("allows guest reads and reserves token choices for signed-in accounts", () => {
     expect(methods("/v1/portfolio/tokens")).toEqual({ GET: { capability: "chat", anonymous: true } });
     expect(methods("/v1/portfolio/token-choice")).toEqual({ POST: { capability: "account" } });

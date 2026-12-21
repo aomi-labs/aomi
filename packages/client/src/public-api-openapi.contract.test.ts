@@ -161,9 +161,13 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       oneOf: expect.arrayContaining([
         { $ref: "#/components/schemas/MessageEvent" },
         { $ref: "#/components/schemas/TurnStateChangedEvent" },
+        { $ref: "#/components/schemas/CommitAdmittedEvent" },
         { $ref: "#/components/schemas/Action" },
       ]),
     });
+    expect(schemas.ConcreteEvent.discriminator.mapping.commit_admitted).toBe(
+      "#/components/schemas/CommitAdmittedEvent",
+    );
     expect(schemas.ConcreteEvent.discriminator.mapping.action).toBe(
       "#/components/schemas/Action",
     );
@@ -171,6 +175,7 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       required: ["session_id", "cursor", "events", "has_more"],
       additionalProperties: false,
       properties: {
+        stream_epoch: { type: "string" },
         events: {
           type: "array",
           items: { $ref: "#/components/schemas/ConcreteEvent" },
@@ -189,7 +194,12 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
         ? variant.properties.type.const
         : variant.allOf[1].properties.type.const,
     );
-    expect(requestTypes).toEqual(["execute_evm", "execute_svm", "sign", "user_input"]);
+    expect(requestTypes).toEqual([
+      "execute_evm",
+      "execute_svm",
+      "sign",
+      "user_input",
+    ]);
     expect(schemas.AssembledEvmTransaction.required).toEqual([
       "chain_id",
       "from",

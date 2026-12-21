@@ -1,5 +1,4 @@
 import type {
-  SessionAction as Action,
   AgentTarget,
   Event,
   EventPage,
@@ -7,6 +6,7 @@ import type {
   StartTurnIntent,
   TurnState,
 } from "../agent/types";
+import { EventLedger } from "./ledger";
 import { ActionHandler } from "../actions";
 import { CommitController, isTerminalCommit } from "../commits";
 import { AgentApiError } from "../agent/transport";
@@ -116,7 +116,8 @@ export class ClientSession {
     replaces?: string;
   };
   private events: Event[] = [];
-  private eventIds = new Set<string>();
+  private readonly ledger = new EventLedger();
+  private replaying = false;
   private messages: MessageEvent[] = [];
   private storeVersion = 0;
   private cachedStore?: {
@@ -189,7 +190,7 @@ export class ClientSession {
         for (const view of this.commits.all()) {
           if (!isTerminalCommit(view)) this.pendingCommits.add(view.commit_id);
           else if (this.pendingCommits.delete(view.commit_id)) {
-            this.commitDrainAfter = this.events.at(-1)?.sequence ?? 0;
+            this.commitDrainAfter = this.ledger.head;
             this.terminalTurnId = this.turnId;
             this.terminalDrainUntil = Date.now() + TERMINAL_EVENT_DRAIN_MS;
             this.startStreaming();
@@ -221,8 +222,11 @@ export class ClientSession {
       this.actions.subscribe(() => {
         if (!this.applyingPage) this.publish();
       }),
-      this.actions.on("resolved", (action) => {
-        this.applyResolvedAction(action);
+      this.actions.on("resolved", () => {
+        // The reply can race ahead of intervening events. Project its state
+        // in place until the ordered page delivers the revision.
+        this.storeVersion += 1;
+        this.publish();
         this.startStreaming();
       }),
     );
@@ -258,7 +262,11 @@ export class ClientSession {
       // The drain may still be polling for the trailing final message /
       // title; only a finished drain has the complete result in hand.
       if (!this.streamingActive) return this.result();
-    } else if (this.turnState !== "awaiting_action" || page.has_more) {
+    } else if (
+      this.turnState !== "awaiting_action" ||
+      this.hasWalletWait() ||
+      page.has_more
+    ) {
       this.startStreaming();
     }
     // A high-level run may hand off a durable commit and close this session
@@ -281,7 +289,11 @@ export class ClientSession {
       this.drainTerminalPage(page);
       return page;
     }
-    if (this.turnState !== "awaiting_action" || page.has_more) {
+    if (
+      this.turnState !== "awaiting_action" ||
+      this.hasWalletWait() ||
+      page.has_more
+    ) {
       this.startStreaming();
     }
     return page;
@@ -408,7 +420,14 @@ export class ClientSession {
       if (outcome === "interrupted") this.acknowledgedInterrupts.add(turnId);
       else this.acknowledgedInterrupts.delete(turnId);
       try {
-        this.applyEventPage(page, this.turnId === turnId ? undefined : turnId);
+        const result = this.applyEventPage(
+          page,
+          this.turnId === turnId ? undefined : turnId,
+        );
+        if (result === "gap" || result === "resync") {
+          if (result === "resync") this.resetCursor();
+          await this.fetchPage();
+        }
       } catch (error) {
         if (priorOutcome)
           this.terminalAcknowledgments.set(turnId, priorOutcome);
@@ -480,7 +499,9 @@ export class ClientSession {
 
   async fetchCurrentState(): Promise<void> {
     const page = await this.sync();
-    if (this.isTerminal()) this.finish();
+    // An older history completion cannot settle a still-unacknowledged send.
+    if (this.isSubmitting || this.startOperation?.uncertain) return;
+    if (this.isTerminal() && !this.hasWalletWait()) this.finish();
     else if (this.turnState) {
       // A restored question can expire or be answered in another tab.
       // Keep listening for the action revision and the following turn state.
@@ -489,6 +510,7 @@ export class ClientSession {
       );
       if (
         this.turnState !== "awaiting_action" ||
+        this.hasWalletWait() ||
         (lastAction?.type === "action" &&
           lastAction.request.type === "user_input")
       )
@@ -497,11 +519,41 @@ export class ClientSession {
     if (page.has_more) this.startStreaming();
   }
 
+  private hasWalletWait(turnId = this.turnId): boolean {
+    if (
+      !turnId ||
+      this.acknowledgedInterrupts.has(turnId) ||
+      (this.turnId === turnId && this.turnState === "failed")
+    )
+      return false;
+    return this.events.some((event) => {
+      if (
+        event.type !== "commit_admitted" ||
+        !event.wait ||
+        event.turn_id !== turnId
+      )
+        return false;
+      const callback = "broadcast-terminal:" + event.operation_id;
+      const delivery = this.commits
+        .all()
+        .find((view) => view.commit_id === event.commit_id)
+        ?.continuation?.state;
+      return (
+        delivery !== "assistant_recovery_required" &&
+        delivery !== "exhausted" &&
+        !this.events.some(
+          (item) =>
+            item.type === "turn_state_changed" && item.turn_id === callback,
+        )
+      );
+    });
+  }
+
   startStreaming(): void {
     if (this.streamingActive || this.closed) return;
     this.streamingActive = true;
     this.logger?.debug("[session] streaming started", this.sessionId);
-    this.publish();
+    if (!this.applyingPage) this.publish();
     this.scheduleReconnect(0);
   }
 
@@ -597,7 +649,7 @@ export class ClientSession {
             packages: options.packages,
             apiKey: options.apiKey,
             idempotencyKey: `idem_${crypto.randomUUID().replaceAll("-", "")}`,
-            sinceSequence: this.events.at(-1)?.sequence ?? 0,
+            sinceSequence: this.ledger.head,
           };
     this.startOperation = operation;
     this.terminalDrainUntil = undefined;
@@ -612,7 +664,7 @@ export class ClientSession {
     // cleared the moment the server's own user message event lands.
     this.pendingUserMessage = {
       content: text,
-      sinceSequence: this.events.at(-1)?.sequence ?? 0,
+      sinceSequence: this.ledger.head,
       replaces: this.replacedUserMessageKey(options),
     };
     this.error = undefined;
@@ -650,6 +702,7 @@ export class ClientSession {
       // intent must replay byte-for-byte on an uncertain start. The server
       // strips it before hashing, so sending it never changes idempotency.
       requested = true;
+      const requestedCursor = this.cursor;
       const page = await this.client.agent.start(
         {
           ...operation.intent,
@@ -669,44 +722,12 @@ export class ClientSession {
         );
       }
       operation.uncertain = false;
-      if (page.started_turn_id) {
-        // Bind the accepted identity before reducing a bounded historical page:
-        // only its own user event may clear the pending echo.
-        this.acceptedTurnId = page.started_turn_id;
-        this.turnId = page.started_turn_id;
-        this.timingTurnId = page.started_turn_id;
-        this.turnState = this.acknowledgedInterrupts.has(page.started_turn_id)
-          ? "interrupted"
-          : "processing";
-        this.terminalTurnId = undefined;
-        if (this.pendingUserMessage)
-          this.pendingUserMessage.turnId = page.started_turn_id;
-      }
-      this.applyEventPage(page);
-      if (page.started_turn_id) {
-        // A bounded start page may carry historical events only. Its accepted
-        // identity keeps Stop on the new run until its own events catch up.
-        this.acceptedTurnId = page.started_turn_id;
-        this.turnId = page.started_turn_id;
-        this.timingTurnId = page.started_turn_id;
-        const ownState = this.events.findLast(
-          (event) =>
-            event.type === "turn_state_changed" &&
-            event.turn_id === page.started_turn_id,
-        );
-        this.turnState =
-          ownState?.type === "turn_state_changed" &&
-          TERMINAL_TURN_STATES.has(ownState.state)
-            ? ownState.state
-            : this.acknowledgedInterrupts.has(page.started_turn_id)
-              ? "interrupted"
-              : ownState?.type === "turn_state_changed"
-                ? ownState.state
-                : "processing";
-        this.terminalTurnId = this.isTerminal()
-          ? page.started_turn_id
-          : undefined;
-        this.terminalDrainUntil = undefined;
+      if (page.started_turn_id)
+        this.bindAcceptedStart(page.started_turn_id, operation.sinceSequence);
+      const result = this.applyEventPage(page, undefined, requestedCursor);
+      if (result === "gap" || result === "resync") {
+        // Start succeeded. Repair only the read side, never repeat the POST.
+        this.reconnectForReplay(result);
       }
       this.startOperation = undefined;
       return page;
@@ -725,6 +746,43 @@ export class ClientSession {
       this.resumeCompletedCallbacks();
       this.publish();
     }
+  }
+
+  // A bounded Start page may contain only older history, or arrive after
+  // SSE has already parked or completed this run. Bind before publishing
+  // the page and keep any newer state for the accepted turn.
+  private bindAcceptedStart(turnId: string, sinceSequence: number): void {
+    this.acceptedTurnId = turnId;
+    this.timingTurnId = turnId;
+    if (
+      this.messages.some(
+        (event) =>
+          event.sender === "user" &&
+          event.turn_id === turnId &&
+          !event.message_key?.includes(":steer:") &&
+          event.sequence > sinceSequence,
+      )
+    )
+      this.pendingUserMessage = undefined;
+    else if (this.pendingUserMessage) this.pendingUserMessage.turnId = turnId;
+    const latest = this.events.findLast(
+      (event) =>
+        event.type === "turn_state_changed" &&
+        event.turn_id &&
+        (event.turn_id === turnId ||
+          (!this.acknowledgedInterrupts.has(turnId) &&
+            this.callbackOwnsTurn(event.turn_id, turnId))),
+    );
+    this.turnId = latest?.turn_id ?? turnId;
+    const state =
+      latest?.type === "turn_state_changed" ? latest.state : "processing";
+    this.turnState =
+      this.acknowledgedInterrupts.has(this.turnId) &&
+      !TERMINAL_TURN_STATES.has(state)
+        ? "interrupted"
+        : state;
+    this.terminalTurnId = this.isTerminal() ? this.turnId : undefined;
+    this.terminalDrainUntil = undefined;
   }
 
   private async recoverUncertainStart(
@@ -787,31 +845,20 @@ export class ClientSession {
     );
     if (page.session_id !== this.sessionId || !page.started_turn_id)
       throw new TypeError("Unable to confirm the pending request's turn");
-    this.applyEventPage(page, page.started_turn_id);
+    const result = this.applyEventPage(page, page.started_turn_id);
+    if (result === "gap" || result === "resync")
+      this.reconnectForReplay(result);
     operation.turnId = page.started_turn_id;
-    if (!this.turnId || this.isTerminal() || this.turnId === operation.turnId) {
-      this.acceptedTurnId = operation.turnId;
-      this.turnId = operation.turnId;
-      const ownState = this.events.findLast(
-        (event) =>
-          event.type === "turn_state_changed" &&
-          event.turn_id === operation.turnId,
-      );
-      this.turnState =
-        ownState?.type === "turn_state_changed" ? ownState.state : "processing";
-      if (this.pendingUserMessage)
-        this.pendingUserMessage.turnId = operation.turnId;
-    }
     if (
-      this.events.some(
-        (event) =>
-          event.type === "message" &&
-          event.sender === "user" &&
-          event.turn_id === operation.turnId &&
-          event.sequence > operation.sinceSequence,
-      )
-    )
-      this.pendingUserMessage = undefined;
+      !this.turnId ||
+      this.isTerminal() ||
+      this.turnId === operation.turnId ||
+      this.callbackOwnsTurn(this.turnId, operation.turnId)
+    ) {
+      this.bindAcceptedStart(operation.turnId, operation.sinceSequence);
+      // The exact admission can already be waiting on its next signature.
+      operation.turnId = this.turnId ?? operation.turnId;
+    }
     if (!this.isTerminal()) this.startStreaming();
     return operation.turnId;
   }
@@ -855,60 +902,76 @@ export class ClientSession {
   }
 
   private async fetchPage(): Promise<EventPage> {
-    try {
-      const page = await this.client.agent.poll(this.sessionId, {
-        cursor: this.cursor,
-      });
-      this.applyEventPage(page);
-      return page;
-    } catch (error) {
-      if (
-        !(error instanceof AgentApiError) ||
-        !["invalid_cursor", "cursor_expired"].includes(error.code)
-      ) {
-        throw error;
+    let cursor = this.cursor;
+    for (let attempt = 0; ; attempt++) {
+      let page: EventPage;
+      try {
+        page =
+          attempt && !cursor
+            ? await this.client.agent.poll(this.sessionId)
+            : await this.client.agent.poll(this.sessionId, { cursor });
+      } catch (error) {
+        if (
+          attempt ||
+          !(error instanceof AgentApiError) ||
+          !["invalid_cursor", "cursor_expired"].includes(error.code)
+        )
+          throw error;
+        if (cursor === this.cursor) this.resetCursor();
+        cursor = this.cursor;
+        continue;
       }
-      this.cursor = undefined;
-      const page = await this.client.agent.poll(this.sessionId);
-      this.applyEventPage(page);
-      return page;
+      const result = this.applyEventPage(page, undefined, cursor);
+      if (result !== "gap" && result !== "resync") return page;
+      if (attempt) throw new TypeError("Agent event history is incomplete");
+      if (result === "resync") this.resetCursor();
+      cursor = this.cursor;
     }
   }
 
-  private applyEventPage(page: EventPage, inactiveTurnId?: string): void {
+  private resetCursor(): void {
+    this.cursor = undefined;
+    this.replaying = true;
+    this.streamAbort?.abort();
+  }
+
+  private reconnectForReplay(reason: "gap" | "resync"): void {
+    if (reason === "resync") this.resetCursor();
+    else this.streamAbort?.abort();
+    this.startStreaming();
+  }
+
+  private applyEventPage(
+    page: EventPage,
+    inactiveTurnId?: string,
+    requestedCursor?: string,
+  ) {
     if (page.session_id !== this.sessionId) {
       throw new TypeError("Agent response session does not match the request");
     }
+    const result = this.ledger.accept(
+      page,
+      requestedCursor === this.cursor,
+      this.replaying,
+    );
+    if (result.kind !== "accepted") return result.kind;
     this.guestOwner ??= this.client.guestIdentity?.() ?? null;
     this.applyingPage = true;
-    this.lastPageNewEvents = 0;
+    this.lastPageNewEvents = result.events.length;
     try {
       for (const view of page.commits ?? []) this.commits.ingest(view);
-      this.adoptActiveWallet(activeWalletOf(page.active_wallet));
-      for (const event of page.events) {
-        if (event.type === "action" && this.replaceActionEvent(event)) {
-          this.actions.ingest(event);
-          this.lastPageNewEvents += 1;
-          if (
-            (!inactiveTurnId || event.turn_id !== inactiveTurnId) &&
-            this.canOwnActiveTurn(event)
-          ) {
-            this.turnId = event.turn_id ?? this.turnId;
-          }
-          continue;
+      if (result.advance)
+        this.adoptActiveWallet(activeWalletOf(page.active_wallet));
+      for (const event of result.events) {
+        if (event.type === "action") {
+          const index = this.events.findIndex(
+            (previous) =>
+              previous.type === "action" && previous.id === event.id,
+          );
+          if (index >= 0) this.events.splice(index, 1);
         }
-        if (this.eventIds.has(event.event_id)) {
-          if (event.type === "action") this.actions.ingest(event);
-          continue;
-        }
-        const previous = this.events.at(-1);
-        if (previous && event.sequence <= previous.sequence) {
-          throw new TypeError("Agent events are not monotonically ordered");
-        }
-        this.eventIds.add(event.event_id);
         this.events.push(event);
         this.storeVersion += 1;
-        this.lastPageNewEvents += 1;
         projectCommitEvent(event, this.callbackOwners, this.commits);
         const ownsActiveTurn =
           (!inactiveTurnId || event.turn_id !== inactiveTurnId) &&
@@ -944,10 +1007,16 @@ export class ClientSession {
             if (
               event.sender === "user" &&
               ownsActiveTurn &&
+              !event.message_key?.includes(":steer:") &&
+              event.turn_id &&
               !this.startOperation?.uncertain &&
               this.pendingUserMessage &&
-              (!this.pendingUserMessage.turnId ||
-                event.turn_id === this.pendingUserMessage.turnId) &&
+              (this.pendingUserMessage.turnId
+                ? event.turn_id === this.pendingUserMessage.turnId
+                : !this.isSubmitting ||
+                  (this.startOperation?.uncertain === false &&
+                    event.content.trim() ===
+                      this.pendingUserMessage.content)) &&
               event.sequence > this.pendingUserMessage.sinceSequence
             ) {
               this.timingTurnId = event.turn_id ?? undefined;
@@ -994,7 +1063,10 @@ export class ClientSession {
               this.acceptedTurnId = event.turn_id ?? undefined;
             // Branches from the first release kept the user message and sent
             // no new user event, so nothing else would clear the echo.
-            if (!event.removed_message_keys.includes(event.user_message_key))
+            if (
+              ownsActiveTurn &&
+              !event.removed_message_keys.includes(event.user_message_key)
+            )
               this.pendingUserMessage = undefined;
             // The branch is itself an accepted run acknowledgment. Its
             // processing event can be behind a page boundary, so retire the
@@ -1009,7 +1081,7 @@ export class ClientSession {
             }
             for (const turnId of event.removed_turn_ids)
               this.supersededTurns.add(turnId);
-            this.timingTurnId = event.turn_id ?? undefined;
+            if (ownsActiveTurn) this.timingTurnId = event.turn_id ?? undefined;
             for (const [key, message] of this.liveMessages) {
               if (
                 event.removed_message_keys.includes(key) ||
@@ -1029,12 +1101,16 @@ export class ClientSession {
             break;
         }
       }
-      this.cursor = page.cursor;
-      this.error = undefined;
+      if (result.advance) {
+        this.cursor = page.cursor;
+        this.replaying &&= page.has_more;
+        this.error = undefined;
+      }
     } finally {
       this.applyingPage = false;
     }
     this.publish();
+    return result.kind;
   }
 
   /** The user message an Edit or Rerun replaces, for its optimistic echo. */
@@ -1053,12 +1129,44 @@ export class ClientSession {
     );
   }
 
+  private callbackOwnsTurn(turnId: string | undefined, root: string): boolean {
+    const seen = new Set<string>();
+    while (turnId && !seen.has(turnId)) {
+      seen.add(turnId);
+      turnId = this.callbackOwners.get(turnId);
+      if (turnId === root) return true;
+    }
+    return false;
+  }
+
   /** Keep late wallet delivery in the audit ledger without changing Stop's target. */
   private canOwnActiveTurn(event: Event): boolean {
     const turnId = event.turn_id;
-    if (!turnId || event.type === "branch") return true;
+    if (!turnId) return true;
+    if (event.type === "branch")
+      return (
+        !this.pendingUserMessage?.turnId ||
+        this.pendingUserMessage.turnId === turnId
+      );
     if (this.supersededTurns.has(turnId)) return false;
     if (turnId === this.turnId) return true;
+    if (this.turnId && this.callbackOwnsTurn(this.turnId, turnId)) return false;
+    if (
+      this.turnState === "awaiting_action" &&
+      this.turnId &&
+      !turnId.startsWith("broadcast-terminal:") &&
+      !(event.type === "message" && event.sender === "user") &&
+      !(event.type === "turn_state_changed" && event.state === "processing")
+    )
+      return false;
+    if (
+      turnId.startsWith("broadcast-terminal:") &&
+      this.turnId &&
+      (this.acknowledgedInterrupts.has(this.turnId) ||
+        (this.callbackOwners.has(turnId) &&
+          !this.callbackOwnsTurn(turnId, this.turnId)))
+    )
+      return false;
     if (
       this.turnId &&
       (turnId.startsWith("broadcast-terminal:") ||
@@ -1075,7 +1183,7 @@ export class ClientSession {
         !this.pendingUserMessage &&
         (!this.isSubmitting || this.timingTurnId === this.turnId) &&
         turnId.startsWith("broadcast-terminal:") &&
-        this.callbackOwners.get(turnId) === this.turnId
+        this.callbackOwnsTurn(turnId, this.turnId)
       );
     }
     return true;
@@ -1090,42 +1198,6 @@ export class ClientSession {
     else this.messages.push(event);
   }
 
-  private applyResolvedAction(action: Action): void {
-    if (this.replaceActionEvent(action)) {
-      this.publish();
-      return;
-    }
-    if (this.eventIds.has(action.event_id)) return;
-    const previous = this.events.at(-1);
-    if (previous && action.sequence <= previous.sequence) return;
-    this.eventIds.add(action.event_id);
-    this.events.push(action);
-    this.storeVersion += 1;
-    this.publish();
-  }
-
-  private replaceActionEvent(action: Action): boolean {
-    const index = this.events.findIndex(
-      (event) => event.type === "action" && event.id === action.id,
-    );
-    if (index < 0) return false;
-    const current = this.events[index];
-    if (current?.type !== "action" || current.revision >= action.revision) {
-      return false;
-    }
-    this.events.splice(index, 1);
-    // Only the latest revision is displayed. Stop and cursor recovery replay
-    // earlier revisions, so their durable event IDs must remain seen.
-    const insertion = this.events.findIndex(
-      (event) => event.sequence > action.sequence,
-    );
-    if (insertion < 0) this.events.push(action);
-    else this.events.splice(insertion, 0, action);
-    this.eventIds.add(action.event_id);
-    this.storeVersion += 1;
-    return true;
-  }
-
   private async connectStream(): Promise<void> {
     if (!this.streamingActive || this.streamInFlight) return;
     this.reconnectTimer = null;
@@ -1133,6 +1205,7 @@ export class ClientSession {
     try {
       const streamAbort = new AbortController();
       this.streamAbort = streamAbort;
+      let requestedCursor = this.cursor;
       await this.client.agent.stream(
         this.sessionId,
         { cursor: this.cursor, signal: this.streamAbort.signal },
@@ -1140,14 +1213,24 @@ export class ClientSession {
           if (!this.streamingActive || streamAbort.signal.aborted) return;
           if (kind === "page") {
             const page = data as EventPage;
-            this.applyEventPage(page);
+            const result = this.applyEventPage(
+              page,
+              undefined,
+              requestedCursor,
+            );
+            requestedCursor = page.cursor;
+            if (result === "stale") return;
+            if (result === "gap" || result === "resync") {
+              this.streamFailureCount += 1;
+              this.reconnectForReplay(result);
+              return;
+            }
             this.streamFailureCount = 0;
             if (this.isTerminal()) this.drainTerminalPage(page);
           } else if (kind === "message") {
             this.applyLiveMessage(data);
           } else if (kind === "resync") {
-            this.cursor = undefined;
-            this.streamAbort?.abort();
+            this.resetCursor();
           }
         },
       );
@@ -1157,7 +1240,7 @@ export class ClientSession {
         error instanceof AgentApiError &&
         ["invalid_cursor", "cursor_expired"].includes(error.code)
       )
-        this.cursor = undefined;
+        this.resetCursor();
       else if (
         error instanceof AgentApiError &&
         (!error.retryable || error.status === 501)
@@ -1285,7 +1368,7 @@ export class ClientSession {
     if (this.hasCompletedCallback(turnId)) return true;
     // Delivery polling carries metadata only. Wake the existing bounded drain
     // once when known delivery finishes beyond the original event window.
-    this.commitDrainAfter = this.events.at(-1)?.sequence ?? 0;
+    this.commitDrainAfter = this.ledger.head;
     this.terminalTurnId = turnId;
     this.terminalDrainUntil = Date.now() + TERMINAL_EVENT_DRAIN_MS;
     this.startStreaming();
@@ -1351,6 +1434,7 @@ export class ClientSession {
   }
 
   private drainTerminalPage(page: EventPage): void {
+    if (this.isSubmitting || this.startOperation?.uncertain) return;
     // A turn's final answer can trail its terminal state. Finish only after
     // the current terminal turn has a settled, non-tool agent message and the
     // current page is fully drained. Titles are asynchronous thread metadata:
@@ -1374,6 +1458,9 @@ export class ClientSession {
   private hasTerminalAnswer(): boolean {
     const turnId = this.terminalTurnId;
     if (!turnId) return false;
+    // A producer can complete a page before its callback starts. Earlier
+    // narration is not a terminal answer to a waiting wallet operation.
+    if (this.hasWalletWait(turnId)) return false;
     if (turnId.startsWith("broadcast-terminal:")) {
       const latestState = this.events.findLast(
         (event) =>
@@ -1430,10 +1517,32 @@ export class ClientSession {
     if (!this.cachedStore || this.cachedStore.version !== this.storeVersion) {
       this.cachedStore = {
         version: this.storeVersion,
-        events: [...this.events],
+        events: this.events.map((event) => {
+          if (event.type !== "action") return event;
+          const latest = this.actions.get(event.id);
+          return latest && latest.revision > event.revision
+            ? { ...latest, event_id: event.event_id, sequence: event.sequence }
+            : event;
+        }),
         messages: conversationMessages(this.events),
       };
     }
+    // A concurrent read can deliver the user message before Start returns
+    // the accepted turn id. Hide the duplicate temporarily without assigning
+    // ownership by text, which other clients can repeat in the same thread.
+    const pending = this.pendingUserMessage;
+    const echoed =
+      pending &&
+      !pending.turnId &&
+      this.isSubmitting &&
+      this.cachedStore.messages.some(
+        (event) =>
+          event.sender === "user" &&
+          event.turn_id &&
+          !event.message_key?.includes(":steer:") &&
+          event.sequence > pending.sinceSequence &&
+          event.content.trim() === pending.content,
+      );
     const previous = this.snapshot;
     let liveMessages = previous?.liveMessages;
     if (
@@ -1477,11 +1586,9 @@ export class ClientSession {
       this.acknowledgedInterrupts.has(this.turnId)
         ? { stoppedTurnId: this.turnId }
         : {}),
-      ...(this.pendingUserMessage
-        ? { pendingUserMessage: this.pendingUserMessage.content }
-        : {}),
-      ...(this.pendingUserMessage?.replaces
-        ? { pendingReplacesMessageKey: this.pendingUserMessage.replaces }
+      ...(pending && !echoed ? { pendingUserMessage: pending.content } : {}),
+      ...(pending?.replaces && !echoed
+        ? { pendingReplacesMessageKey: pending.replaces }
         : {}),
       ...(this.pendingSteers.length
         ? { pendingSteers: [...this.pendingSteers] }

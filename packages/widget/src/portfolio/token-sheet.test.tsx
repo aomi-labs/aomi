@@ -50,6 +50,81 @@ const history: PriceHistoryResponse = {
   fetched_at: 1_765_411_260,
 };
 
+describe("service holdings", () => {
+  const location = {
+    package: "example/service",
+    name: "Service",
+    network: "mainnet",
+  };
+  const row = eth.rows[0]!;
+  const account = {
+    id: "7",
+    label: null,
+    unpriced: 0,
+    holdings: [],
+    equity_usd: "2000",
+    available_usd: "1500",
+    usd: 2000,
+  };
+  const held = {
+    location,
+    account,
+    wallet: row.wallet,
+    address: row.address,
+    available: "0.5",
+    token: {
+      symbol: "ETH",
+      group: "eth",
+      icon: "token:eth",
+      name: null,
+      amount: 1,
+      usd: null,
+    },
+  };
+  it("service funds have no chain, contract, transfer actions or price history", () => {
+    const onAccount = vi.fn();
+    const group = tokenGroups([], [held])[0]!;
+    render(
+      <TokenSheet
+        group={group}
+        onAccount={onAccount}
+        balancesAt={1}
+        history={vi.fn()}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Held on")).toBeVisible();
+    expect(screen.getByText("Service · Mainnet")).toBeVisible();
+    expect(screen.getByText("0.5 available")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Service · Mainnet/ }));
+    expect(onAccount).toHaveBeenCalledWith(held);
+    for (const name of ["Send", "Swap", "Bridge", "Price", "Contracts"])
+      expect(screen.queryByText(name)).toBeNull();
+  });
+  it("combines verified live holdings but hands only deployments to Send", () => {
+    const group = tokenGroups([row], [held])[0]!;
+    const ask = vi.fn();
+    render(
+      <TokenSheet
+        group={group}
+        balancesAt={1}
+        history={vi.fn()}
+        onAsk={ask}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Service · Mainnet")).toBeVisible();
+    expect(group.amount).toBe((row.token.amount ?? 0) + 1);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(ask.mock.calls[0]?.[0]).toMatchObject({
+      amount: row.token.amount,
+      rows: [row],
+      serviceRows: [],
+    });
+  });
+});
+
 describe("token tile", () => {
   it("shows the total, the 24h change, its chains and its wallets", () => {
     const onOpen = vi.fn();
@@ -214,7 +289,7 @@ describe("token sheet", () => {
         .map((row) => row.address),
     );
     click(/^Safe/);
-    await waitFor(() => expect(screen.getByText("By chain")).toBeVisible());
+    await waitFor(() => expect(screen.getByText("Held on")).toBeVisible());
     expect(screen.getByText("Base")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Base/ })).toBeNull();
     expect(screen.queryByText("Native token")).toBeNull();
@@ -344,7 +419,7 @@ describe("token sheet", () => {
       />,
     );
     const holdings = screen.getByRole("region", { name: "Holdings" });
-    expect(within(holdings).getByText("By chain")).toBeVisible();
+    expect(within(holdings).getByText("Held on")).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Back to holdings" }),
     ).toBeNull();

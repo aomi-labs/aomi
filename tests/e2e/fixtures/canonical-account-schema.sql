@@ -113,6 +113,7 @@ create table if not exists agent_wallets (
   subject text not null unique,
   provider text,
   provider_instance text,
+  delegation jsonb,
   paused boolean not null default false,
   archived_at bigint,
   created_by_agent_id bigint references agents(id),

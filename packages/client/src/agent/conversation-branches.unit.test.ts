@@ -57,7 +57,7 @@ const branch: Event = {
 };
 
 describe("durable conversation branches", () => {
-  it("only links a pending package signature and never imports wallet state from package JSON", () => {
+  it("links the host admission and ignores package JSON and display icons", () => {
     const owners = new Map<string, string>();
     const event: MessageEvent = {
       ...message(5, "selected", "agent", ""),
@@ -87,6 +87,17 @@ describe("durable conversation branches", () => {
     };
     // An empty controller would throw if this path attempted to ingest.
     projectCommitEvent(event, owners, {} as never);
+    expect(owners.size).toBe(0);
+    projectCommitEvent(
+      {
+        ...event,
+        type: "commit_admitted",
+        commit_id: "a",
+        operation_id: "a",
+        wait: "signature",
+      },
+      owners,
+    );
     expect(owners.get("broadcast-terminal:a")).toBe("selected");
     projectCommitEvent(
       {

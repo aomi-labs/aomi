@@ -1,3 +1,4 @@
+import { serviceName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import {
   parseAomiReference,
@@ -13,12 +14,7 @@ import {
   walletTitle,
   packageName,
 } from "@aomi-labs/client/trace";
-import {
-  formatAmount,
-  positionTitle,
-  positionAmount,
-  venueAccount,
-} from "@/portfolio/model";
+import { formatAmount, positionTitle, positionAmount } from "@/portfolio/model";
 import { LegMark } from "@/portfolio/parts";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";
@@ -58,7 +54,7 @@ export function resolveReference(
     );
     if (!row) return {};
     const { position, wallet } = row;
-    const venue = venueAccount(position);
+    const location = position.location;
     const assets = position.legs.filter((leg) => leg.role === "underlying");
     return {
       Icon:
@@ -75,14 +71,16 @@ export function resolveReference(
               catalog.filter((item) => item.kind === "package"),
             ),
       label: positionTitle(position),
-      chain: venue ? undefined : position.chain,
+      chain: position.chain,
       owner: row.address,
       wallet: walletTitle(wallet),
-      description: [packageName(position.package), venue?.label]
-        .filter(Boolean)
-        .join(" · "),
+      description: location
+        ? serviceName(location)
+        : packageName(position.package),
       holding:
-        position.usd == null && !venue ? undefined : positionAmount(position),
+        position.usd == null && !location
+          ? undefined
+          : positionAmount(position),
     };
   }
   const match = unique(
@@ -169,6 +167,7 @@ export function resolveReference(
             : position.legs
                 .filter(
                   (leg) =>
+                    !!position.chain &&
                     leg.role === "held" &&
                     sameDeployment({
                       chain: position.chain,

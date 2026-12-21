@@ -127,8 +127,14 @@ it("keeps both Lighter signatures and the order in one waiting trace", () => {
         JSON.stringify({ status: "pending_approval", commits: [commit] }),
       ],
     });
-    add(turn, { type: "turn_state_changed", state: "complete" });
-    transport.turnState = "complete";
+    add(turn, {
+      type: "commit_admitted",
+      operation_id: id,
+      commit_id: id,
+      wait: trade ? "approval" : "signature",
+    });
+    add(turn, { type: "turn_state_changed", state: "awaiting_action" });
+    transport.turnState = "awaiting_action";
     if (!view) view = render(<Fixture />);
     else view.rerender(<Fixture />);
     expect(screen.getAllByTestId("assistant-row")).toHaveLength(1);
@@ -144,6 +150,7 @@ it("keeps both Lighter signatures and the order in one waiting trace", () => {
     }));
     view.rerender(<Fixture />);
     expect(screen.getByText("Working")).toBeTruthy();
+    add(turn, { type: "turn_state_changed", state: "complete" });
     turn = "broadcast-terminal:" + id;
     add(turn, { type: "turn_state_changed", state: "processing" });
     transport.turnState = "processing";

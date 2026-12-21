@@ -1,5 +1,7 @@
 import type {
   ActionRequest,
+  AomiServiceLocation,
+  MessageCommitReview,
   SessionAction as Action,
   CommitController,
   CommitView,
@@ -8,6 +10,8 @@ import type {
 } from "@aomi-labs/client";
 import {
   isMessageReview,
+  parseChainId,
+  verifiedMessageAction,
   normalizeSolanaCluster,
   summarizeSimulation,
 } from "@aomi-labs/client";
@@ -28,6 +32,7 @@ export type ActivityTransaction = {
   face?: { title: string; icon?: string };
   /** The staging step's display, when that step staged only this card. */
   display?: Display;
+  location?: AomiServiceLocation;
   chainId?: number;
   cluster?: string;
   raw: RecordValue;
@@ -136,18 +141,18 @@ function unwrapResult(value: unknown): RecordValue | undefined {
 const packageOf = (id: string): string =>
   id.split("/").length === 3 ? id.slice(0, id.lastIndexOf("/")) : id;
 
-/** Only the host's completed check identifies a reconstructed venue action.
- * A venue's EIP-712 domain can name a different chain than the account. */
-export function isTradingMessage(request: ActionRequest): boolean {
-  return (
-    request.type === "sign" &&
-    request.executionKind === "evm_message" &&
-    Boolean(
-      request.transactionSafety?.assessment.checks?.some(
-        (check) => check.guardId === "perpetuals" && check.state === "complete",
-      ),
-    )
-  );
+/** Shared by the chat sidebar and standalone sign page. */
+export function messageCard(review: MessageCommitReview, view: CommitView) {
+  const action = verifiedMessageAction(review);
+  return {
+    kind: "message",
+    label: action?.title ?? (review.description || "Sign message"),
+    ...(action
+      ? { location: action.location }
+      : view.chain_family === "svm"
+        ? { cluster: view.chain_ref }
+        : { chainId: messageChainId(review) }),
+  };
 }
 
 /**
@@ -155,14 +160,11 @@ export function isTradingMessage(request: ActionRequest): boolean {
  * it: an EIP-712 `domain.chainId`. A commit's own chain id is the wallet's
  * active chain for a plain-text message, so it never counts.
  */
-function messageChainId(commit: CommitView): number | undefined {
-  const payloads = record(record(commit.review)?.request)?.payloads;
+function messageChainId({ payloads }: MessageCommitReview): number | undefined {
   for (const payload of Array.isArray(payloads) ? payloads : []) {
     const raw = record(record(record(payload)?.typed_data)?.domain)?.chainId;
-    const chainId =
-      typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
-    if (typeof chainId === "number" && Number.isSafeInteger(chainId) && chainId)
-      return chainId;
+    const chainId = parseChainId(raw);
+    if (chainId) return chainId;
   }
   return undefined;
 }
@@ -676,17 +678,8 @@ export function selectActivity(
     if (isMessageReview(review)) {
       transactions.push({
         ...row,
-        label: review.description || "Sign message",
+        ...messageCard(review, commit),
         display: origin?.display,
-        kind: "message",
-        // Only a chain the message names; the commit's own is the wallet's.
-        ...(commit.chain_family === "svm"
-          ? { cluster: commit.chain_ref }
-          : {
-              chainId: isTradingMessage(review)
-                ? undefined
-                : messageChainId(commit),
-            }),
         raw: {},
       });
       continue;
@@ -742,12 +735,13 @@ export function faceOf(
   tx: ActivityTransaction,
   ownsCommit: boolean,
 ): NonNullable<ActivityTransaction["face"]> {
-  // Message commits have no staged transaction description. The signing
-  // tool owns the topic, while the review below owns the actual terms.
+  // The host's verified action has priority over the tool's chat topic.
+  if (tx.location) return { title: tx.label };
   if (tx.kind === "message" && tx.display?.title.source === "model")
     return { title: tx.display.title.done, icon: tx.display.icon };
   const commit = ownsCommit ? tx.commit?.display : undefined;
-  if (commit) return { title: commit.title.done, icon: commit.icon };
+  if (commit && (tx.kind !== "message" || commit.title.source === "model"))
+    return { title: commit.title.done, icon: commit.icon };
   const label = tx.label.split("\n")[0]!.trim();
   return {
     title: label || tx.display?.title.done || "",

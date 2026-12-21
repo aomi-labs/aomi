@@ -32,6 +32,22 @@ export function BackToHoldings({
   );
 }
 
+export function Fact({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="type-meta flex min-h-8 items-center justify-between gap-3 py-1">
+      <span className="text-aomi-muted shrink-0">{label}</span>
+      <div className="flex min-w-0 items-center justify-end gap-1.5 text-right [overflow-wrap:anywhere]">
+        {children}
+      </div>
+    </div>
+  );
+}
 export function DetailBody({
   label,
   value,
@@ -79,7 +95,7 @@ export function DetailSheet({
   onAsk,
   onClose,
 }: {
-  kind: "token" | "position";
+  kind: "token" | "position" | "account";
   className?: string;
   mark: ReactNode;
   title: ReactNode;
