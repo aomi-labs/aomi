@@ -2256,6 +2256,7 @@ describe("send_calls bundles", () => {
     atomic = true,
     walletSendCalls = vi.fn().mockResolvedValue(["0xbundle"]),
     current = views(leader, member),
+    reportFailure,
     walletCallsStatus,
     walletSendPreflight = vi.fn(),
   }: {
@@ -2264,6 +2265,7 @@ describe("send_calls bundles", () => {
     atomic?: boolean;
     walletSendCalls?: NonNullable<CommitCapabilities["walletSendCalls"]>;
     current?: Map<string, CommitView>;
+    reportFailure?: { error: Error; saved: CommitView };
   } = {}) {
     const recovery = recoveryStore();
     const walletSend = vi.fn().mockResolvedValue("0xsingle");
@@ -2288,6 +2290,10 @@ describe("send_calls bundles", () => {
         body: options.body,
         saved: recovery.records.get(id),
       });
+      if (reportFailure) {
+        current.set(id, reportFailure.saved);
+        throw reportFailure.error;
+      }
       const next =
         options.body.kind === "rejected"
           ? { ...leader, version: 2, state: "rejected" as const, action: null }
@@ -2319,6 +2325,48 @@ describe("send_calls bundles", () => {
       attempts,
     };
   }
+
+  it("recovers a persisted bundle after HTTP 500 without another send or report", async () => {
+    const { controller, recovery, walletSendCalls, reports } = setup({
+      reportFailure: {
+        error: new Error('HTTP 500: {"code":"commit_internal_error"}'),
+        saved: { ...reported("0xBUNDLE"), state: "confirmed" },
+      },
+    });
+    controller.ingest(leader);
+    controller.ingest(member);
+    await expect(controller.execute(leader.commit_id)).resolves.toMatchObject({
+      state: "confirmed",
+    });
+    expect(walletSendCalls).toHaveBeenCalledTimes(1);
+    expect(reports).toHaveLength(1);
+    expect(recovery.records.size).toBe(0);
+    controller.close();
+  });
+
+  it.each([
+    { status: 500, hashes: ["0xother"] },
+    { status: 500, hashes: ["0xfirst", "0xbundle"] },
+    { status: 409, hashes: ["0xbundle"] },
+  ])(
+    "retains unresolved hashes $hashes after HTTP $status",
+    async ({ status, hashes }) => {
+      const error = new Error(`HTTP ${status}: report failed`);
+      const walletSendCalls = vi.fn().mockResolvedValue(hashes);
+      const { controller, recovery } = setup({
+        walletSendCalls,
+        reportFailure: { error, saved: reported("0xbundle") },
+      });
+      controller.ingest(leader);
+      controller.ingest(member);
+      await expect(controller.execute(leader.commit_id)).rejects.toBe(error);
+      expect(walletSendCalls).toHaveBeenCalledTimes(1);
+      expect(recovery.records.get(leader.commit_id)?.transactionIds).toEqual(
+        hashes,
+      );
+      controller.close();
+    },
+  );
 
   it("sends every batch member as one bundle and reports its hashes", async () => {
     const walletSendCalls = vi.fn().mockResolvedValue(["0xbundle"]);

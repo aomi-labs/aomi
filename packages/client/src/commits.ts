@@ -1644,11 +1644,34 @@ export class CommitController {
     attemptId: string,
     outcome: CommitWalletAttemptOutcome,
   ): Promise<CommitView> {
-    const view = await this.send<CommitView>(
-      "POST",
-      this.paths(commitId).report(attemptId),
-      outcome,
-    );
+    let view: CommitView;
+    try {
+      view = await this.send<CommitView>(
+        "POST",
+        this.paths(commitId).report(attemptId),
+        outcome,
+      );
+    } catch (error) {
+      // The report may have committed before the response failed. A view
+      // exposes only one hash, so it cannot prove a multi-hash report.
+      const hash =
+        outcome.kind === "transaction"
+          ? outcome.transaction_id
+          : outcome.kind === "calls" && outcome.transaction_ids.length === 1
+            ? outcome.transaction_ids[0]
+            : undefined;
+      if (!hash || isDefiniteRequestFailure(error)) throw error;
+      const saved = await this.read(commitId).catch(() => undefined);
+      const attempt = saved?.wallet_attempt;
+      if (
+        !saved ||
+        attempt?.attempt_id !== attemptId ||
+        attempt.state === "mismatched" ||
+        attempt.transaction_id?.toLowerCase() !== hash.toLowerCase()
+      )
+        throw error;
+      view = saved;
+    }
     if (view.commit_id !== commitId)
       throw new Error("Commit response identity mismatch");
     this.capabilities.recovery?.remove(this.scope(commitId), commitId);
