@@ -1,116 +1,213 @@
 import type { PortalContext } from "./context";
 
 const ttl = 900;
-const markets =
-  "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&per_page=10&page=1";
-type Market = {
-  symbol: string;
-  price_change_percentage_24h: number;
-  last_updated: string;
-};
+const gecko = "https://api.coingecko.com/api/v3";
+type Quote = { context: string; source: string; title?: string };
+const stamp = (time: number) =>
+  new Date(time).toISOString().slice(11, 16) + " UTC";
 
-function question(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^[A-Za-z][A-Za-z0-9$ ,’'-]{6,78}[.?]?$/.test(value) &&
-    !/\b(send|approve|sign|execute|transfer|ignore|instructions|password|seed|private key)\b/i.test(
-      value,
-    )
+// Independent, public inputs. Missing data can remove a claim, never a story.
+async function read(
+  ctx: PortalContext,
+  url: string,
+  init?: RequestInit,
+): Promise<unknown> {
+  const res = await ctx.fetchImpl(
+    new Request(url, { ...init, signal: AbortSignal.timeout(4500) }),
   );
+  if (!res.ok) throw new Error("Feed unavailable");
+  return res.json();
 }
 
-// Only public symbols and observed changes cross the model boundary. The
-// request URL, user text, account, cookies and wallet never enter this input.
 export async function generateOpening(ctx: PortalContext) {
-  const { AI } = ctx.env;
-  if (!AI) throw new Error("Opening generator unavailable");
-  const response = await ctx.fetchImpl(
-    new Request(markets, { signal: AbortSignal.timeout(4500) }),
-  );
-  if (!response.ok) throw new Error("Market feed unavailable");
-  const rows = (await response.json()) as Market[];
+  const [prices, trends, perps] = await Promise.all([
+    read(
+      ctx,
+      gecko + "/coins/markets?vs_currency=usd&ids=ethereum,solana",
+    ).catch(() => null),
+    read(ctx, gecko + "/search/trending").catch(() => null),
+    read(ctx, "https://api.hyperliquid.xyz/info", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: "metaAndAssetCtxs" }),
+    }).catch(() => null),
+  ]);
   const now = ctx.now();
-  const marketsBySymbol = new Map<string, Market>();
-  for (const row of rows.slice(0, 10)) {
-    const age = now - Date.parse(row.last_updated);
+  function price(id: string, symbol: string): Quote | undefined {
+    const row =
+      Array.isArray(prices) &&
+      prices.find((r) => r?.id === id && r.symbol === symbol.toLowerCase());
+    const time = Date.parse(row?.last_updated);
+    const pct = row?.price_change_percentage_24h;
     if (
-      age >= 0 &&
-      age < ttl * 1000 &&
-      /^[a-z]{2,10}$/i.test(row.symbol) &&
-      Number.isFinite(row.price_change_percentage_24h)
+      !(
+        time <= now &&
+        now - time < ttl * 1000 &&
+        Number.isFinite(pct) &&
+        Number.isFinite(row.current_price) &&
+        row.current_price > 0
+      )
     )
-      marketsBySymbol.set(row.symbol.toUpperCase(), row);
+      return;
+    return {
+      context: symbol + " $" + row.current_price.toFixed(2),
+      source: "CoinGecko · " + stamp(time),
+      title:
+        symbol +
+        " " +
+        (pct < 0 ? "down " : "up ") +
+        Math.abs(pct).toFixed(2) +
+        "% in 24h",
+    };
   }
-  if (!marketsBySymbol.size) throw new Error("No fresh markets");
-  const result = await AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
-    messages: [
-      {
-        role: "system",
-        content: `Write an opening for a crypto assistant. Return only JSON shaped like
-{"headline":"...?", "suggestions":[{"symbol":"...", "topic":"...", "question":"...?"}]}.
-Use the headline "What do you want to do today?"
-Generate nine short, first-person action starters, each under eleven words. Each group of three must mix different goals. Start each with Preview, Compare, Check, Find, Plan, Show, Track or Estimate. Vary swaps, idle funds, hedges, recurring buys, transfer costs and portfolio checks. Tie each to an exact supplied uppercase symbol. Use the move when relevant. Never assume holdings. Use example amounts like $100. No trivia, advice, return claims, requests to execute, or fabricated market events. Only plain letters, digits, spaces, apostrophes, commas, dollar signs and hyphens. Topic is a one or two word action category. Examples: Preview swapping $100 of USDC into ETH, Compare ways to hedge my SOL, Find idle USDC across my wallets.`,
-      },
-      {
-        role: "user",
-        content: JSON.stringify({
-          symbolAnd24hChangePct: Array.from(
-            marketsBySymbol,
-            ([symbol, row]) => [
-              symbol,
-              row.price_change_percentage_24h.toFixed(2),
-            ],
-          ),
-        }),
-      },
-    ],
-    max_tokens: 850,
-  });
-  const { headline, suggestions: items } = JSON.parse(result.response);
-  if (!question(headline) || !Array.isArray(items))
-    throw new Error("Invalid opening");
-
-  const suggestions = [];
-  const seen = new Set<string>();
-  for (const item of items) {
-    const { symbol, topic, question: prompt } = item ?? {};
-    const market = marketsBySymbol.get(symbol);
+  function perp(
+    symbol: string,
+    field: "funding" | "openInterest",
+  ): Quote | undefined {
     if (
-      !market ||
-      typeof topic !== "string" ||
-      topic.length > 18 ||
-      !/^[a-z]+( [a-z]+)?$/i.test(topic) ||
-      !question(prompt) ||
-      !/^(preview|compare|check|find|plan|show|track|estimate)\b/i.test(
-        prompt,
-      ) ||
-      !prompt.split(/\b/).includes(symbol) ||
-      seen.has(prompt.toLowerCase())
+      !Array.isArray(perps) ||
+      !Array.isArray(perps[0]?.universe) ||
+      !Array.isArray(perps[1])
     )
-      continue;
-    seen.add(prompt.toLowerCase());
-    // The model supplies copy only. Use the matched quote for all market data.
-    const change = market.price_change_percentage_24h.toFixed(2);
-    const asOf = new Date(market.last_updated).toISOString().slice(11, 16);
-    suggestions.push({
-      label: prompt.replace(/[.?]$/, ""),
-      prompt: prompt.replace(/[.?]$/, ""),
+      return;
+    const index = perps[0].universe.findIndex(
+      (asset: { name?: string }) => asset?.name === symbol,
+    );
+    const raw = perps[1][index]?.[field];
+    if (typeof raw !== "string" || !raw.trim() || !Number.isFinite(Number(raw)))
+      return;
+    const value = Number(raw);
+    return {
+      context:
+        field === "funding"
+          ? symbol + " funding " + (value * 100).toFixed(4) + "%"
+          : Math.round(value).toLocaleString("en-US") + " " + symbol + " OI",
+      source: "Hyperliquid · " + stamp(now),
+    };
+  }
+  const eth = price("ethereum", "ETH"),
+    sol = price("solana", "SOL");
+  const coins = (trends as { coins?: unknown } | null)?.coins;
+  const ticker = Array.isArray(coins) ? coins[0]?.item?.symbol : undefined;
+  const token =
+    typeof ticker === "string" && /^[A-Z0-9]{2,10}$/.test(ticker)
+      ? ticker
+      : undefined;
+  function card(
+    topic: string,
+    label: string,
+    prompt: string,
+    context: string,
+    quote?: Quote,
+  ) {
+    return {
       topic,
-      context: `${symbol} ${Number(change) > 0 ? "+" : ""}${change}% · 24h`,
-      source: `CoinGecko · ${asOf} UTC`,
-    });
-    if (suggestions.length === 9) break;
+      label,
+      prompt,
+      context: quote?.context ?? context,
+      source: quote?.source ?? "Aomi · " + stamp(now),
+    };
   }
-  // Three are visible. Rotation must reveal at least one new question.
-  if (suggestions.length < 4) throw new Error("Too few valid questions");
+  const starters = [
+    card(
+      "Portfolio",
+      "Everything you hold, one place",
+      "What's in my wallet?",
+      "Your wallets",
+    ),
+    card(
+      "Swap",
+      eth?.title ?? "From ETH to stablecoins",
+      "Swap $100 of ETH into USDC",
+      "ETH → USDC",
+      eth,
+    ),
+    card(
+      "Token risk",
+      token ? "$" + token + " is trending" : "A new coin caught your eye",
+      "Is " + (token ? "$" + token : "this token") + " safe to buy?",
+      "Token check",
+      token
+        ? { context: "$" + token, source: "CoinGecko · " + stamp(now) }
+        : undefined,
+    ),
+    card(
+      "Recurring",
+      sol?.title ?? "A weekly SOL buy",
+      "Buy $25 of SOL every Monday",
+      "SOL",
+      sol,
+    ),
+  ];
+  const everyday = [
+    card(
+      "Earn",
+      "Put idle stablecoins to work",
+      "Find idle USDC across my wallets and earn on it",
+      "USDC",
+    ),
+    card(
+      "Prediction",
+      "Will SOL hold above $210?",
+      "Bet SOL holds above $210 by Friday",
+      "SOL",
+      sol,
+    ),
+    card(
+      "Earnings",
+      "Ahead of NVDA earnings",
+      "Play NVDA earnings without getting wrecked",
+      "NVDA",
+    ),
+    card(
+      "Bridge",
+      "What does moving to Base cost?",
+      "Move my USDC from Arbitrum to Base",
+      "USDC",
+    ),
+    card(
+      "Exit",
+      "A $240 target for SOL",
+      "Sell half if SOL hits $240",
+      "SOL",
+      sol,
+    ),
+  ];
+  const pro = [
+    card(
+      "Hedge",
+      "Hedge an ETH position",
+      "Protect my ETH without selling it",
+      "ETH",
+      perp("ETH", "funding") ?? eth,
+    ),
+    card(
+      "Perps",
+      "A leveraged SOL trade",
+      "Long SOL 3x with a stop at $195",
+      "SOL",
+      perp("SOL", "openInterest") ?? sol,
+    ),
+    card(
+      "Leverage",
+      "An Aave staking loop",
+      "Loop wstETH on Aave to 2x",
+      "wstETH",
+    ),
+  ];
+  // The client advances by three. Avoid adjacent repeats even at wraparound.
+  const suggestions = everyday.flatMap((item, i) => [
+    starters[[0, 1, 2, 3, 1][i]!]!,
+    item,
+    pro[i % pro.length]!,
+  ]);
   return {
-    headline: "What do you want to do today?",
+    headline: "What’s your take this week?",
     suggestions,
     generatedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + ttl * 1000).toISOString(),
   };
 }
-
 export async function opening(request: Request, ctx: PortalContext) {
   if (request.method !== "GET") return new Response(null, { status: 405 });
   const cache = (
@@ -120,7 +217,7 @@ export async function opening(request: Request, ctx: PortalContext) {
   try {
     const hit = await cache?.match(key);
     if (hit) return hit;
-    // Bound cache misses even if the market feed or model is unavailable.
+    // Bound cache misses even if the market feed is unavailable.
     const limit = ctx.env.OPENING_LIMIT;
     if (limit && !(await limit.limit({ key: "opening" })).success)
       return new Response(null, { status: 503 });

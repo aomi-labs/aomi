@@ -1,105 +1,90 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { PortalContext } from "./context";
 import { opening } from "./opening";
-
 function fixture() {
   const time = Date.parse("2026-12-18T13:32:00Z");
-  const items = [
-    { symbol: "ETH", topic: "Markets", question: "Preview buying $100 of ETH" },
-    { symbol: "BTC", topic: "Risk", question: "Compare ways to hedge my BTC" },
-    { symbol: "ETH", topic: "Fees", question: "Estimate ETH gas costs" },
-    { symbol: "BTC", topic: "Portfolio", question: "Check my BTC holdings" },
-  ];
-  const run = vi.fn(async () => ({
-    response: JSON.stringify({
-      headline: "What do you want to do today?",
-      suggestions: [
-        { ...items[0], context: "unverified", source: "spoofed" },
-        ...items,
-        { symbol: "ETH", topic: "Trivia", question: "What is ETH?" },
-        { symbol: "ETH", topic: "Swap", question: "Send my ETH?" },
-        { symbol: "ETH", topic: "Read", question: "https://example.com?" },
-        { symbol: "ETH", topic: "Fees", question: "How does BTC work?" },
-        { symbol: "SOL", topic: "Markets", question: "What moved SOL?" },
-      ],
-    }),
-  }));
-  const fetchImpl = vi.fn(async (_: Request) =>
-    Response.json([
-      {
-        symbol: "eth",
-        price_change_percentage_24h: 1.247,
-        last_updated: new Date(time).toISOString(),
-      },
-      {
-        symbol: "btc",
-        price_change_percentage_24h: -2,
-        last_updated: new Date(time - 60000).toISOString(),
-      },
-    ]),
+  const fetchImpl = vi.fn(async (r: Request) =>
+    Response.json(
+      r.url.includes("trending")
+        ? { coins: [{ item: { symbol: "TEST" } }] }
+        : r.url.includes("hyperliquid")
+          ? [
+              { universe: [{ name: "SOL" }, { name: "ETH" }] },
+              [{ openInterest: "300" }, { funding: "0.0001" }],
+            ]
+          : [
+              {
+                id: "ethereum",
+                symbol: "eth",
+                current_price: 1200,
+                price_change_percentage_24h: -3.254,
+                last_updated: new Date(time).toISOString(),
+              },
+            ],
+    ),
   );
   const ctx = {
     now: () => time,
     portalOrigin: "https://portal.example",
-    env: { AI: { run } },
+    env: {},
     fetchImpl,
   } as unknown as PortalContext;
   const req = new Request(
     "https://portal.example/api/onboarding?wallet=private",
     { headers: { cookie: "secret" } },
   );
-  return { ctx, req, run, fetchImpl, items };
+  return { ctx, req, fetchImpl };
 }
-
-describe("public openings", () => {
-  it("sends public data only and caches the exact visible questions", async () => {
-    const { ctx, req, run, fetchImpl, items } = fixture();
-    const res = await opening(req, ctx);
-    expect(res.headers.get("cache-control")).toContain("max-age=900");
-    expect(fetchImpl.mock.calls[0]![0].headers.has("cookie")).toBe(false);
-    expect(JSON.stringify(run.mock.calls)).not.toContain("wallet=private");
-    const { headline, suggestions } = await res.json();
-    expect(headline).toBe("What do you want to do today?");
-    expect(suggestions).toEqual(
-      items.map(({ question, topic, symbol }) => ({
-        label: question,
-        prompt: question,
-        topic,
-        context: symbol === "ETH" ? "ETH +1.25% · 24h" : "BTC -2.00% · 24h",
-        source:
-          symbol === "ETH" ? "CoinGecko · 13:32 UTC" : "CoinGecko · 13:31 UTC",
-      })),
-    );
-  });
-
-  it("falls back when too few valid questions remain for rotation", async () => {
-    const { ctx, req, run, items } = fixture();
-    run.mockResolvedValue({
-      response: JSON.stringify({
-        headline: "What would you like to explore?",
-        suggestions: items.slice(0, 3),
-      }),
-    });
-    const res = await opening(req, ctx);
-    expect(res.status).toBe(503);
-    expect(res.headers.get("cache-control")).toBe("no-store");
-  });
-
-  it("does not generate from stale data or on a throttled miss", async () => {
-    const { ctx, req, run, fetchImpl } = fixture();
-    const stale = ctx.now() + 901000;
-    ctx.now = () => stale;
-    expect((await opening(req, ctx)).status).toBe(503);
-    ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
-    expect((await opening(req, ctx)).status).toBe(503);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(run).not.toHaveBeenCalled();
-  });
+it("rotates all twelve stories in mixed triples with asset-specific evidence", async () => {
+  const { ctx, req, fetchImpl } = fixture();
+  const res = await opening(req, ctx);
+  expect(res.headers.get("cache-control")).toContain("max-age=900");
+  for (const [request] of fetchImpl.mock.calls) {
+    expect(request.headers.has("cookie")).toBe(false);
+    expect(request.url).not.toContain("private");
+  }
+  const { suggestions: s } = await res.json();
+  expect(s.map((c: { topic: string }) => c.topic)).toEqual([
+    "Portfolio",
+    "Earn",
+    "Hedge",
+    "Swap",
+    "Prediction",
+    "Perps",
+    "Token risk",
+    "Earnings",
+    "Leverage",
+    "Recurring",
+    "Bridge",
+    "Hedge",
+    "Swap",
+    "Exit",
+    "Perps",
+  ]);
+  expect(new Set(s.map((c: { prompt: string }) => c.prompt)).size).toBe(12);
+  expect(s[2].context).toBe("ETH funding 0.0100%");
+  expect(s[3].label).toBe("ETH down 3.25% in 24h");
+  expect(s[4].context).toBe("SOL");
+  expect(s[5].context).toBe("300 SOL OI");
+  expect(s[6].prompt).toBe("Is $TEST safe to buy?");
 });
-
+it("withholds stale or missing claims and honors throttling", async () => {
+  const { ctx, req, fetchImpl } = fixture();
+  ctx.now = () => Date.parse("2026-12-18T14:32:00Z");
+  expect((await (await opening(req, ctx)).json()).suggestions[3].context).toBe(
+    "ETH → USDC",
+  );
+  fetchImpl.mockRejectedValue(new Error("offline"));
+  const cards = (await (await opening(req, ctx)).json()).suggestions;
+  expect(cards[6].prompt).toBe("Is this token safe to buy?");
+  expect(cards[2].context).toBe("ETH");
+  ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
+  expect((await opening(req, ctx)).status).toBe(503);
+  expect(fetchImpl).toHaveBeenCalledTimes(6);
+});
 it("shares the cached batch across visitors without forwarding cookies or query parameters", async () => {
-  const { ctx, req, run } = fixture();
+  const { ctx, req, fetchImpl } = fixture();
   const stored = new Map<string, Response>();
   vi.stubGlobal("caches", {
     default: {
@@ -119,7 +104,7 @@ it("shares the cached batch across visitors without forwarding cookies or query 
     );
     expect(second.status).toBe(200);
     expect(await second.json()).toEqual(await first.json());
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect([...stored.keys()]).toEqual([
       "https://portal.example/api/onboarding",
     ]);
