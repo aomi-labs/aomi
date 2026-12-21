@@ -189,6 +189,8 @@ export type CommitCapabilities = {
     onPhase?: (phase: Exclude<CommitSubmissionPhase, "preparing">) => void,
     onAccepted?: (callsId: string) => void,
   ) => Promise<string[]>;
+  /** Hashes an accepted bundle landed; empty when the wallet says it never
+   * went out, undefined while that is unknown. */
   walletCallsStatus?: (
     commit: CommitView,
     callsId: string,
@@ -336,7 +338,10 @@ function walletRejection(phase?: WalletRejection["phase"]): WalletRejection {
 function recordedOutcome(
   record: CommitRecoveryRecord,
 ): CommitWalletAttemptOutcome {
-  if (record.notSubmitted) return { kind: "not_submitted" };
+  if (record.notSubmitted)
+    return record.callsId
+      ? { kind: "calls_not_submitted", calls_id: record.callsId }
+      : { kind: "not_submitted" };
   if (record.transactionIds?.length)
     return { kind: "calls", transaction_ids: record.transactionIds };
   return record.transactionId
@@ -350,12 +355,22 @@ const hasRecordedOutcome = (record: CommitRecoveryRecord): boolean =>
     record.rejected ||
     record.notSubmitted,
   );
+/** The server's own refusal `code`, over either transport. */
+const isRefusal = (error: unknown, code: string): boolean =>
+  isAomiError(error, code) ||
+  (error instanceof Error &&
+    error.message.startsWith("HTTP 4") &&
+    error.message.includes(`"${code}"`));
 /** A 4xx answer proves the attempt was not admitted; 408 stays ambiguous. */
 function isDefiniteRequestFailure(error: unknown): boolean {
-  const status = /^HTTP (4\d\d)\b/.exec(
-    error instanceof Error ? error.message : "",
-  )?.[1];
-  return status !== undefined && status !== "408";
+  const status = isAomiError(error)
+    ? error.status
+    : Number(
+        /^HTTP (4\d\d)\b/.exec(
+          error instanceof Error ? error.message : "",
+        )?.[1],
+      );
+  return Boolean(status && status >= 400 && status < 500 && status !== 408);
 }
 
 /** A 4001 before the wallet accepted anything: once it answered a call id,
@@ -712,6 +727,9 @@ export class CommitController {
   private polling = false;
   private reads = new Map<string, Promise<CommitView>>();
   private retries = new Map<string, { delay: number; after: number }>();
+  /** Wallet outcomes being recovered now, and when to ask again. */
+  private recoveries = new Map<string, Promise<CommitView>>();
+  private outcomeChecks = new Map<string, { delay: number; after: number }>();
   private capabilityChangeScheduled = false;
   private walletDecisions = "";
   private closed = false;
@@ -815,6 +833,8 @@ export class CommitController {
     if (availabilityChanged || decisions !== this.walletDecisions)
       this.scheduleCapabilityChange();
     this.walletDecisions = decisions;
+    // A wallet that just connected can answer for an earlier session's send.
+    this.schedule();
   }
   setWalletCapabilities(
     capabilities: Pick<CommitCapabilities, "sign" | "walletBroadcast">,
@@ -1257,14 +1277,10 @@ export class CommitController {
           );
     } catch (error) {
       // An explicitly refused signature cannot land. On the next user
-      // attempt renew the blockhash instead of replaying the rejected bytes.
+      // attempt sign again instead of replaying the rejected bytes.
       if (
         body.kind === "signed" &&
-        this.views.get(id)?.chain_family === "svm" &&
-        (isAomiError(error, "commit_envelope_mismatch") ||
-          (error instanceof Error &&
-            error.message.startsWith("HTTP 422:") &&
-            error.message.includes('"commit_envelope_mismatch"')))
+        isRefusal(error, "commit_envelope_mismatch")
       )
         this.pending.delete(id);
       throw error;
@@ -1315,13 +1331,8 @@ export class CommitController {
       if (view.review && review.expectedReviewDigest === undefined)
         throw new Error("Commit review digest is required for execution");
     }
-    // A wallet hash saved here may outlive the commit's deadline: report it
-    // so Commit Service verifies it on chain and reconciles the expired
-    // commit. Only a hash; nothing else reopens a terminal commit.
-    if (this.hasLateWalletHash(view))
+    if (this.hasUnreportedOutcome(view))
       view = await this.recoverWalletOutcome(view);
-    if (isTerminalCommit(view) || view.state === "submitted") return view;
-    view = await this.recoverWalletOutcome(view);
     if (isTerminalCommit(view) || view.state === "submitted") return view;
     // The leader's bundle carries this member; it settles with the leader.
     if (this.bundled(view)) return view;
@@ -1452,21 +1463,68 @@ export class CommitController {
         "Commit review changed; refresh and review it again",
       );
   }
-  private hasLateWalletHash(view: CommitView): boolean {
+  /** This browser knows, or can ask the wallet, how an attempt Commit Service
+   * is still waiting on ended. A sent transaction outlives the commit's
+   * deadline: only its hash reopens an expired commit. */
+  private hasUnreportedOutcome(view: CommitView): boolean {
+    const attempt = view.wallet_attempt;
     if (
-      view.state !== "expired" ||
-      !view.wallet_attempt ||
-      view.wallet_attempt.transaction_id ||
-      view.transaction_id
+      !attempt ||
+      attempt.transaction_id ||
+      attempt.state === "mismatched" ||
+      view.transaction_id ||
+      (view.state !== "expired" && view.state !== "needs_signature")
     )
       return false;
-    const record = this.capabilities.recovery?.load(
-      this.scope(view.commit_id),
-      view.commit_id,
+    const record = this.recoveryRecord(view.commit_id);
+    if (
+      !record ||
+      (record.attemptId && record.attemptId !== attempt.attempt_id)
+    )
+      return false;
+    return Boolean(
+      record.transactionId ||
+      record.transactionIds?.length ||
+      (view.state !== "expired" && hasRecordedOutcome(record)) ||
+      (record.callsId &&
+        !hasRecordedOutcome(record) &&
+        attempt.transport === "send_calls" &&
+        this.available.walletCallsStatus),
     );
-    return Boolean(record?.transactionId || record?.transactionIds?.length);
   }
-  private async recoverWalletOutcome(view: CommitView): Promise<CommitView> {
+  /** Settle an earlier session's send without a click. */
+  private async checkWalletOutcome(view: CommitView): Promise<void> {
+    const id = view.commit_id;
+    const previous = this.outcomeChecks.get(id);
+    if (
+      this.attempts.has(id) ||
+      (previous?.after ?? 0) > Date.now() ||
+      !this.hasUnreportedOutcome(view)
+    )
+      return;
+    const delay = Math.min(60_000, (previous?.delay ?? 1000) * 2);
+    this.outcomeChecks.set(id, { delay, after: Date.now() + delay });
+    try {
+      await this.recoverWalletOutcome(view);
+    } catch (error) {
+      // Refused for good, such as a batch reported after its deadline.
+      if (
+        isDefiniteRequestFailure(error) &&
+        !isRefusal(error, "commit_wallet_transaction_pending")
+      )
+        this.outcomeChecks.set(id, { delay, after: Infinity });
+    }
+  }
+  private recoverWalletOutcome(view: CommitView): Promise<CommitView> {
+    const running = this.recoveries.get(view.commit_id);
+    if (running) return running;
+    const recovery = this.readWalletOutcome(view).finally(() =>
+      this.recoveries.delete(view.commit_id),
+    );
+    this.recoveries.set(view.commit_id, recovery);
+    return recovery;
+  }
+  private async readWalletOutcome(view: CommitView): Promise<CommitView> {
     const recovery = this.capabilities.recovery;
     const attempt = view.wallet_attempt;
     const record = recovery?.load(this.scope(view.commit_id), view.commit_id);
@@ -1493,8 +1551,10 @@ export class CommitController {
         view,
         recovered.callsId,
       );
-      if (!transactionIds?.length) return view;
-      recovered = { ...recovered, transactionIds };
+      if (!transactionIds) return view;
+      if (transactionIds.length) recovered = { ...recovered, transactionIds };
+      else if (view.state === "expired") return view;
+      else recovered = { ...recovered, notSubmitted: true };
       recovery.save(this.scope(view.commit_id), view.commit_id, recovered);
     }
     return this.reportWalletOutcome(
@@ -1696,12 +1756,19 @@ export class CommitController {
     this.schedule();
     return current;
   }
+  private needsPoll(view: CommitView): boolean {
+    return (
+      needsCommitRefresh(view) ||
+      (this.outcomeChecks.get(view.commit_id)?.after !== Infinity &&
+        this.hasUnreportedOutcome(view))
+    );
+  }
   private schedule(): void {
     if (
       this.closed ||
       this.timer ||
       this.polling ||
-      !this.snapshot.some(needsCommitRefresh)
+      !this.snapshot.some((view) => this.needsPoll(view))
     )
       return;
     this.timer = setTimeout(() => {
@@ -1709,14 +1776,17 @@ export class CommitController {
       this.polling = true;
       void Promise.all(
         this.snapshot
-          .filter(needsCommitRefresh)
+          .filter((view) => this.needsPoll(view))
           .filter(
             ({ commit_id }) =>
               (this.retries.get(commit_id)?.after ?? 0) <= Date.now(),
           )
-          .map(async ({ commit_id }) => {
+          .map(async (view) => {
+            const { commit_id } = view;
             try {
-              await this.refresh(commit_id);
+              await this.checkWalletOutcome(
+                needsCommitRefresh(view) ? await this.refresh(commit_id) : view,
+              );
             } catch {
               if (this.closed) return;
               const previous = this.retries.get(commit_id);

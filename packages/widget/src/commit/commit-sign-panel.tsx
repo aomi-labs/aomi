@@ -451,7 +451,10 @@ export function CommitSignPanel({
   if (settled.failed?.state === "expired")
     return done(
       "This request expired",
-      goBack ?? "Nothing was signed. Ask again in the chat.",
+      // The wallet was asked: what it did may still land.
+      handle.members.some((member) => member.view.wallet_attempt)
+        ? "We couldn’t confirm what your wallet did. Check its activity before you ask again."
+        : (goBack ?? "Nothing was signed. Ask again in the chat."),
       <ClockIcon className="text-aomi-muted size-12" />,
       backButton(false),
     );

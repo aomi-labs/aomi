@@ -305,6 +305,28 @@ describe("CommitSignPanel", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
+  it("never says nothing was signed once the wallet was asked", async () => {
+    const { handle } = await open(
+      view({
+        state: "expired",
+        failure_code: "commit_expired",
+        action: null,
+        wallet_attempt: {
+          attempt_id: "attempt-1",
+          transport: "send_calls",
+          state: "awaiting_wallet",
+          transaction_id: null,
+          failure_code: null,
+        },
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      screen.getByText(/couldn’t confirm what your wallet did/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Nothing was signed/)).toBeNull();
+  });
+
   it("follows Commit Service, not the wallet's receipt, until it confirms", async () => {
     const hash = `0x${"cd".repeat(32)}`;
     const initial = view({

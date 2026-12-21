@@ -2325,8 +2325,17 @@ describe("send_calls bundles", () => {
         throw reportFailure.error;
       }
       const next =
-        options.body.kind === "rejected"
-          ? { ...leader, version: 2, state: "rejected" as const, action: null }
+        options.body.kind === "rejected" ||
+        options.body.kind === "calls_not_submitted"
+          ? {
+              ...leader,
+              version: 2,
+              state:
+                options.body.kind === "rejected"
+                  ? ("rejected" as const)
+                  : ("failed" as const),
+              action: null,
+            }
           : options.body.kind === "calls"
             ? reported(options.body.transaction_ids.at(-1))
             : reported(options.body.transaction_id, "browser_send");
@@ -2783,6 +2792,49 @@ describe("send_calls bundles", () => {
     expect(recovery.records.size).toBe(0);
     controller.close();
   });
+
+  it.each([
+    ["the hashes it landed", ["0xlanded"], "submitted"],
+    ["that it never went out", [], "failed"],
+  ])(
+    "asks the wallet about an accepted bundle after a reload: %s",
+    async (_, hashes, state) => {
+      vi.useFakeTimers();
+      try {
+        const reloaded = {
+          ...leader,
+          action: null,
+          wallet_attempt: leaderAttempt,
+        };
+        const { controller, recovery, reports, walletSendCalls } = setup({
+          current: views(reloaded, member),
+          walletCallsStatus: vi
+            .fn()
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValue(hashes),
+        });
+        recovery.store.save(leader.thread_id, leader.commit_id, {
+          clientRequestId: "req",
+          attemptId: leaderAttempt.attempt_id,
+          callsId: "0xid",
+        });
+        controller.ingest(reloaded);
+        await vi.advanceTimersByTimeAsync(6_000);
+        expect(controller.all()[0].state).toBe(state);
+        expect(
+          reports.map((report) => (report as { body: unknown }).body),
+        ).toEqual([
+          hashes.length
+            ? { kind: "calls", transaction_ids: hashes }
+            : { kind: "calls_not_submitted", calls_id: "0xid" },
+        ]);
+        expect(walletSendCalls).not.toHaveBeenCalled();
+        controller.close();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("never reads a failure after an accepted bundle as a rejection", async () => {
     const walletSendCalls: NonNullable<CommitCapabilities["walletSendCalls"]> =
@@ -3496,6 +3548,7 @@ describe("an expired commit with an unresolved wallet attempt", () => {
     },
   };
 
+  const getCallsStatus = vi.fn();
   function setup(record?: CommitRecoveryRecord) {
     const recovery = recoveryStore();
     if (record)
@@ -3519,6 +3572,7 @@ describe("an expired commit with an unresolved wallet attempt", () => {
             address: external.signer,
             signTransaction,
             sendPreparedCalls,
+            getCallsStatus,
             preparePreparedTransaction: vi.fn(),
             sendPreparedTransaction: vi.fn(),
           },
@@ -3546,6 +3600,27 @@ describe("an expired commit with an unresolved wallet attempt", () => {
     expect(sendPreparedCalls).not.toHaveBeenCalled();
     expect(signTransaction).not.toHaveBeenCalled();
     controller.close();
+  });
+
+  it("asks the wallet about an accepted bundle on load, without a click", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, writes } = setup({
+        clientRequestId: "req",
+        attemptId: "c04aa830",
+        callsId: "0xid",
+      });
+      getCallsStatus.mockResolvedValue(["0xlate"]);
+      controller.ingest(expired);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(controller.all()[0].state).toBe("submitted");
+      expect(writes).toMatchObject([
+        { body: { kind: "calls", transaction_ids: ["0xlate"] } },
+      ]);
+      controller.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stays blocked without evidence: no report, no wallet, no restage", async () => {

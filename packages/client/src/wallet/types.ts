@@ -41,7 +41,8 @@ export interface EvmWallet {
     ) => void,
     onAccepted?: (callsId: string) => void,
   ) => Promise<string[]>;
-  /** Read an existing wallet batch. No receipts yet means the outcome is unknown. */
+  /** Read an existing wallet batch: its hashes, none when it never went out,
+   * undefined while the outcome is unknown. */
   getCallsStatus?: (
     id: string,
     chainId: number,

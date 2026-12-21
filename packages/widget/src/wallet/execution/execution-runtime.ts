@@ -1,10 +1,10 @@
 "use client";
 
 import {
-  extractBatchTransactionHashes,
   toViemSignMessageArgs,
   toViemSignTypedDataArgs,
 } from "@aomi-labs/client";
+import { settledCalls } from "@aomi-labs/client/viem";
 import { walletDebug } from "@/wallet/wallet-debug";
 import type { EvmExecutionRuntime } from "@/wallet/composer/types";
 import type { EvmWalletRuntime } from "@/wallet/runtime/evm/wallet-runtime";
@@ -296,15 +296,7 @@ export function buildEvmExecutionRuntime(
               ),
               "Wallet status unavailable. Check your wallet before trying again.",
             );
-            if (
-              // Older EIP-5792 responses omit chainId. Only accept those
-              // from the active signer on the requested network.
-              (status.chainId ?? runtime.currentChainId) !== chainId ||
-              status.status === "pending" ||
-              !status.receipts?.length
-            )
-              return;
-            return extractBatchTransactionHashes(status);
+            return settledCalls(status, chainId, runtime.currentChainId);
           }
         : undefined),
     sendPreparedEvmCalls:
