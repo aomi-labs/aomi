@@ -1,16 +1,9 @@
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { KeyIcon } from "@aomi-labs/widget/icons";
+
 
 import { UrlLink as Link } from "@/components/url-link";
-import { modelKeysFetch } from "@/features/operate/client";
-import {
-  PROVIDERS,
-  PROVIDER_LABELS,
-  type ProvidersPayload,
-} from "@/features/operate/providers-view";
-
 import {
   ErrorPanel,
   LoadingPanel,
@@ -119,56 +112,6 @@ function NewKey() {
   );
 }
 
-/** The builder's model keys per provider; they are added and changed on Model keys. */
-function ModelKeys() {
-  const { data } = useQuery({
-    queryKey: ["build", "model-keys"],
-    queryFn: () => modelKeysFetch<ProvidersPayload>(),
-  });
-  return (
-    <Card
-      title="Model keys"
-      help="A model key pays the model cost for people using your agents. With no model key, people pay from their own Aomi balance."
-    >
-      {PROVIDERS.map((provider) => {
-        const key = data?.keys?.find((row) => row.provider === provider);
-        return (
-          <Row
-            key={provider}
-            leading={
-              <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-8 shrink-0 items-center justify-center">
-                <KeyIcon className="size-4" aria-hidden />
-              </span>
-            }
-            label={
-              key?.label
-                ? `${PROVIDER_LABELS[provider]} · ${key.label}`
-                : PROVIDER_LABELS[provider]
-            }
-            hint={key ? <Mono>{key.keyPrefix}…</Mono> : "No key"}
-          >
-            <Cell width={132}>
-              {key ? (
-                <StatusPill tone="success" dot>
-                  Active
-                </StatusPill>
-              ) : (
-                <StatusPill>Not set</StatusPill>
-              )}
-            </Cell>
-            <Cell width={96} end>
-              <Link href="/model-keys" className={aomiButton({ size: "sm" })}>
-                {key ? "Manage" : "Add key"}
-              </Link>
-            </Cell>
-          </Row>
-        );
-      })}
-    </Card>
-  );
-}
-
-/** Model keys, builder keys (CLI and CI), and activation codes for private packages. */
 export function KeysView() {
   const queries = useQueryClient();
   const { data, error, isPending } = useQuery({
@@ -187,13 +130,13 @@ export function KeysView() {
         title="Keys"
         description={
           <p>
-            Model keys pay for the model. Builder keys are for the CLI and CI.
+            Use builder keys for the CLI and CI. To pay for your agents’ model usage, open{" "}
+            <Link href="/model-keys" className="underline">Model keys</Link>.{" "}
             Activation codes open private packages. Secrets a package&apos;s tools
-            need are set on the package.
+            need are set under <Link href="/packages" className="underline">Packages</Link>.
           </p>
         }
       />
-      <ModelKeys />
       <Card
         title="Builder keys"
         count={data.keys.length || undefined}
