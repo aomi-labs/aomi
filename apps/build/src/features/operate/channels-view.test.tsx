@@ -20,6 +20,10 @@ vi.mock("@/components/control-plane/github-session-context", () => ({
   }),
 }));
 
+vi.mock("@/features/packages/hooks", () => ({
+  usePublisher: () => ({ data: {agents: [...AGENTS.map(agent => ({id: agent.slug, status: "active", live_release: 1})), {id: "octocat/old", status: "needs_rebuild", live_release: 1}]} }),
+}));
+
 vi.mock("./client", () => ({
   operateFetch: vi.fn(),
 }));
@@ -102,7 +106,7 @@ describe("ChannelsView", () => {
     render(<ChannelsView />);
     expect(await screen.findByText("Trading assistant")).toBeInTheDocument();
     expect(screen.getByText("@chico_chico_bot")).toBeInTheDocument();
-    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Connected")).toBeInTheDocument();
     expect(screen.getByText(/8184083135:•/)).toBeInTheDocument();
     expect(screen.getByText("1 channel")).toBeInTheDocument();
   });
@@ -649,4 +653,16 @@ describe("ChannelsView", () => {
     );
     expect(screen.getByRole("button", { name: /^save/i })).toBeDisabled();
   });
+});
+
+it("blocks migrated agents even when a configuration is selected", async () => {
+  mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
+  const migrated = {id: 93, label: "Migrated", slug: "octocat/old", projectId: null};
+
+    mockedOperateFetch.mockResolvedValue({agents: [migrated], channels: []});
+    render(<ChannelsView />);
+    fireEvent.click(await screen.findByRole("button", {name: /add channel/i}));
+    expect(screen.getByRole("radio", {name: /Select Migrated/})).toBeDisabled();
+    expect(screen.getByText("Needs a rebuild")).toBeInTheDocument();
+
 });

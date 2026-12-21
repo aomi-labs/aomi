@@ -1,3 +1,5 @@
+import { usePublisher } from "@/features/packages/hooks";
+import { agentRowStatus } from "@/features/packages/inventory-view";
 import type {
   Channel,
   ChannelAgent,
@@ -56,6 +58,7 @@ type WebhookCheck = {
 };
 
 type AgentOption = {
+  blocked: string | null;
   agentId: number;
   name: string;
   slug: string;
@@ -192,8 +195,15 @@ function AgentTable({
   ghost?: ChannelAgent | null;
   disabled?: boolean;
 }) {
+  const publisher = usePublisher();
   return (
     <div className={dataTable.frame}>
+      {options.every(option => option.blocked) && !publisher.isPending && (
+        <p className="type-meta p-3">
+          {publisher.isError ? <button type="button" className="underline" onClick={() => void publisher.refetch()}>Retry readiness check</button> :
+            <a className="underline" href="/agents" target="_blank" rel="noreferrer">Review agent readiness (new tab)</a>}
+        </p>
+      )}
       <table className={cn(dataTable.table, "table-fixed")}>
         <thead className={dataTable.head}>
           <tr>
@@ -220,15 +230,16 @@ function AgentTable({
                     className="sr-only"
                     name="channel-agent"
                     checked={agentId === agent.agentId}
-                    disabled={disabled}
+                    disabled={disabled || !!agent.blocked}
                     onChange={() => onChange(agent.agentId)}
                     aria-label={`Select ${agent.name} (${agent.slug})`}
                   />
-                  <RadioGlyph checked={agentId === agent.agentId} />
+                  <RadioGlyph checked={agentId === agent.agentId} disabled={!!agent.blocked} />
                 </label>
               </td>
               <td className={cn(dataTable.td, "text-aomi-fg truncate")}>
                 {agent.name}
+                {agent.blocked && <span className="block whitespace-normal text-aomi-muted type-meta">{agent.blocked}</span>}
               </td>
               <td
                 className={cn(
@@ -421,7 +432,7 @@ function ChannelStatus({ status }: { status: string }) {
   const active = status === "active";
   return (
     <StatusPill tone={statusTone(status)} dot={active}>
-      {active ? "Active" : status}
+      {active ? "Connected" : status}
     </StatusPill>
   );
 }
@@ -479,7 +490,9 @@ function ChannelCard({
   const ghost = options.some((option) => option.agentId === channel.agent.id)
     ? null
     : channel.agent;
+  const assigned = options.find(option => option.agentId === channel.agentId);
   const canSave =
+    options.some(option => option.agentId === agentId && !option.blocked) &&
     agentId !== ghost?.id &&
     (commandList(commandDraft.commands).length === 0 ||
       commandDraft.commandEndpoint.trim().length > 0) &&
@@ -508,11 +521,13 @@ function ChannelCard({
             {maskedToken(channel)}
           </div>
         </div>
-        <div className="ml-auto flex items-center gap-2.5">
+        <div className="ml-auto flex flex-wrap items-center gap-2.5">
           <span className="text-aomi-muted type-meta">
             {threadModeLabel(channel.threadMode)}
           </span>
           <ChannelStatus status={channel.status} />
+          {!assigned && <span className="type-meta">Agent unavailable · choose another agent</span>}
+          {assigned?.blocked && <span className="type-meta">Agent · {assigned.blocked}</span>}
           {editing ? (
             <span className="text-aomi-accent type-meta font-medium">
               Editing
@@ -804,7 +819,7 @@ function AddChannelCard({
   const canRegister =
     !busy &&
     token.trim().length > 0 &&
-    agentId !== null &&
+    options.some(option => option.agentId === agentId && !option.blocked) &&
     (commandList(commandDraft.commands).length === 0 ||
       commandDraft.commandEndpoint.trim().length > 0);
 
@@ -943,15 +958,19 @@ export function ChannelsView() {
   const agents = useMemo(() => payload?.agents ?? [], [payload?.agents]);
   const channels = useMemo(() => payload?.channels ?? [], [payload?.channels]);
 
-  const options = useMemo<AgentOption[]>(
-    () =>
-      agents.map((agent) => ({
-        agentId: agent.id,
-        name: agent.label,
-        slug: agent.slug,
-      })),
-    [agents],
-  );
+  const publisher = usePublisher();
+  const options = useMemo<AgentOption[]>(() => agents.map(agent => {
+    const row = publisher.data?.agents.find(item => item.id === agent.slug);
+    const state = row && agentRowStatus(row, undefined);
+    return {
+      agentId: agent.id,
+      name: agent.label,
+      slug: agent.slug,
+      blocked: publisher.isPending ? "Checking readiness…" :
+        !state || publisher.isError ? "Readiness unavailable" :
+        state.tone === "success" ? null : state.label,
+    };
+  }), [agents, publisher.data, publisher.isPending, publisher.isError]);
 
   const handleRegister = useCallback(
     async (input: {
