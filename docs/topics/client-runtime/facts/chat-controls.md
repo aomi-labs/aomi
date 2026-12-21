@@ -222,6 +222,10 @@ saved report only if the wallet attempt and hash match and the server has
 not flagged a mismatch. A single visible hash cannot verify a multi-hash
 report. Recovery never asks the wallet to send again.
 
+After Commit Service explicitly refuses a changed Solana message, the next
+user retry renews its blockhash and requests a new signature. A lost response
+keeps the original signature for reconciliation.
+
 Schedules pin the reviewed binding and run at a time or when a read-only
 condition first evaluates to true. A recurring condition re-arms after a false
 observation. Aomi composes the condition in chat. The schedule shows the exact

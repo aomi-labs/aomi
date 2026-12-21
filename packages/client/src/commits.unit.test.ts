@@ -1987,6 +1987,36 @@ describe("Commit view surfaces", () => {
       controller.close();
     },
   );
+  it("renews and asks the wallet again only on user retry after a refused Solana signature", async () => {
+    const order: string[] = [];
+    const request = vi.fn(async (method: string, _path: string, options) => {
+      if (method === "GET") return unsigned;
+      order.push(options.body.kind);
+      if (options.body.kind === "renew") return unsigned;
+      if (options.body.payloads[0] === "refused")
+        throw new Error('HTTP 422: {"code":"commit_envelope_mismatch"}');
+      return submitted;
+    });
+    const sign = vi
+      .fn()
+      .mockResolvedValueOnce(["refused"])
+      .mockResolvedValueOnce(["fresh"]);
+    const controller = new CommitController(
+      { request } as unknown as AomiClient,
+      "thread",
+      { sign },
+    );
+    await expect(controller.execute(unsigned.commit_id)).rejects.toThrow(
+      "commit_envelope_mismatch",
+    );
+    expect(sign).toHaveBeenCalledTimes(1);
+    await expect(controller.execute(unsigned.commit_id)).resolves.toMatchObject(
+      { state: "submitted" },
+    );
+    expect(order).toEqual(["renew", "signed", "renew", "signed"]);
+    expect(sign).toHaveBeenCalledTimes(2);
+    controller.close();
+  });
   it("retries the signed payload after a lost POST without signing again", async () => {
     let attempts = 0;
     const renew = (options?: { body?: { kind: string } }) =>

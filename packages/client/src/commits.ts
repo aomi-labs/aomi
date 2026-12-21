@@ -1,4 +1,5 @@
 import type { AomiClient } from "./client";
+import { isAomiError } from "./api-error";
 import { normalizeEvmWalletTarget } from "./wallet/target";
 import type { EvmWallet, Wallets } from "./wallet/types";
 import type { components } from "./generated/agent-v1/types";
@@ -1241,17 +1242,33 @@ export class CommitController {
     // A renew is asked again at its current version on the next attempt,
     // never replayed: a lost response must not pin a stale version.
     if (body.kind !== "renew") this.pending.set(id, body);
-    const view = this.threadBound
-      ? await this.send<CommitView>(
-          "POST",
-          `${this.paths(id).view}/manual`,
-          body,
-        )
-      : await this.manualByRef(
-          id,
-          body,
-          basis ?? this.views.get(id) ?? (await this.refresh(id)),
-        );
+    let view: CommitView;
+    try {
+      view = this.threadBound
+        ? await this.send<CommitView>(
+            "POST",
+            `${this.paths(id).view}/manual`,
+            body,
+          )
+        : await this.manualByRef(
+            id,
+            body,
+            basis ?? this.views.get(id) ?? (await this.refresh(id)),
+          );
+    } catch (error) {
+      // An explicitly refused signature cannot land. On the next user
+      // attempt renew the blockhash instead of replaying the rejected bytes.
+      if (
+        body.kind === "signed" &&
+        this.views.get(id)?.chain_family === "svm" &&
+        (isAomiError(error, "commit_envelope_mismatch") ||
+          (error instanceof Error &&
+            error.message.startsWith("HTTP 422:") &&
+            error.message.includes('"commit_envelope_mismatch"')))
+      )
+        this.pending.delete(id);
+      throw error;
+    }
     if (view.commit_id !== id)
       throw new Error("Commit response identity mismatch");
     this.pending.delete(id);
