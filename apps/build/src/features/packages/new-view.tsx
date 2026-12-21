@@ -1,7 +1,9 @@
 import { BrowserBuild } from "./browser-build";
 import { useState } from "react";
 import { NavigationTab } from "@aomi-labs/widget/controls";
+import { cn } from "@aomi-labs/widget";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
+import { GithubLogoIcon, SparkleIcon } from "@aomi-labs/widget/icons";
 import { UrlLink as Link } from "@/components/url-link";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import { usePublisher } from "./hooks";
@@ -21,6 +23,13 @@ const paths = {
     "Check an existing repository from the folder containing its root aomi.yaml.",
 };
 type Path = keyof typeof paths;
+const modes = {
+  Starter: "Start from example",
+  Package: "Package",
+  Agent: "Agent",
+  CLI: "New with CLI",
+};
+const example = "https://github.com/aomi-labs/example";
 
 function Command({ value }: { value: string }) {
   const [message, setMessage] = useState("");
@@ -51,7 +60,7 @@ function Command({ value }: { value: string }) {
 }
 
 export function NewView() {
-  const [mode, setMode] = useState<"Package" | "Agent" | "CLI">("Package");
+  const [mode, setMode] = useState<keyof typeof modes>("Starter");
   const [path, choose] = useState<Path>("Start");
   const [name, setName] = useState("");
   const publisher = usePublisher();
@@ -70,28 +79,127 @@ export function NewView() {
   const kind = path === "Agent" ? "agent" : named ? "package" : undefined;
   const publish =
     typeof window === "undefined" ? "" : publishCommand(kind, name);
+  const step = "type-section-page";
+  const keyNote = (
+    <p>
+      Set AOMI_BUILDER_KEY in your terminal using a{" "}
+      <a className="underline" href="/keys" target="_blank" rel="noreferrer">
+        builder key (new tab)
+      </a>{" "}
+      for this environment. Uploading leaves the current release unchanged.
+    </p>
+  );
   return (
     <div className={pageFrame}>
       <PageHeader
         title="New"
         description={
           <p>
-            Build a package or agent here, or work from your repository with the
-            CLI.
+            Fork a working example, build a package or agent in the browser, or
+            start from your own repository with the CLI.
           </p>
+        }
+        actions={
+          <Link href="/create" className={aomiButton()}>
+            <SparkleIcon />
+            Create with AI
+          </Link>
         }
       />
       <nav aria-label="Create with" className="flex flex-wrap gap-1">
-        {(["Package", "Agent", "CLI"] as const).map((item) => (
+        {(Object.keys(modes) as (keyof typeof modes)[]).map((item) => (
           <NavigationTab
             key={item}
             active={mode === item}
             onClick={() => setMode(item)}
           >
-            {item === "CLI" ? "New with CLI" : item}
+            {modes[item]}
           </NavigationTab>
         ))}
       </nav>
+      {mode === "Starter" && (
+        <div className="max-w-3xl space-y-6">
+          <section className="bg-aomi-surface-2 rounded-control space-y-3 p-5">
+            <div>
+              <h2 className="type-section-page">Savings Vault</h2>
+              <p className="type-meta text-aomi-muted">
+                Package and agent · aomi-labs/example/extend
+              </p>
+            </div>
+            <p>
+              A package that reads a USDC vault on Base and allows one guarded
+              withdrawal, plus Saver, a public agent that uses it. Fork it, make
+              it yours and publish.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <a
+                className={aomiButton({ variant: "primary" })}
+                href={example + "/fork"}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <GithubLogoIcon />
+                Fork on GitHub ↗
+              </a>
+              <a
+                className={aomiButton()}
+                href={example + "/tree/main/extend"}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View source ↗
+              </a>
+            </div>
+          </section>
+          <ol className="space-y-6">
+            <li className="space-y-3">
+              <h3 className={step}>1. Clone your fork</h3>
+              <Command value="git clone https://github.com/YOUR_GITHUB_USER/example.git && cd example/extend" />
+              <p className="type-meta text-aomi-muted">
+                Replace YOUR_GITHUB_USER with the account you forked into.
+              </p>
+            </li>
+            <li className="space-y-3">
+              <h3 className={step}>2. Make it yours</h3>
+              <p>
+                In <code>aomi.yaml</code>, replace <code>example</code> with{" "}
+                {slug ? <code>{slug}</code> : "your publisher"} in{" "}
+                <code>publisher: example</code> and in Saver&rsquo;s{" "}
+                <code>example/savings-vault</code> package reference.
+              </p>
+              {slug ? (
+                <Command
+                  value={`perl -pi -e 's/\\bexample\\b/${slug}/g' aomi.yaml`}
+                />
+              ) : (
+                <p role="status">
+                  {publisher.isPending
+                    ? "Loading publisher…"
+                    : "Sign in or refresh to load your publisher."}
+                </p>
+              )}
+            </li>
+            <li className="space-y-3">
+              <h3 className={step}>3. Install the CLI and check</h3>
+              <Command value="npm install -g @aomi-labs/cli@latest" />
+              <Command value="aomi build doctor && aomi build test" />
+            </li>
+            <li className="space-y-3">
+              <h3 className={step}>4. Publish the package, then Saver</h3>
+              {keyNote}
+              <Command value={publishCommand("package", "savings-vault")} />
+              <p>
+                Promote savings-vault in{" "}
+                <Link href="/releases" className="underline">
+                  Releases
+                </Link>
+                , then upload the agent that depends on it.
+              </p>
+              <Command value={publishCommand("agent", "saver")} />
+            </li>
+          </ol>
+        </div>
+      )}
       {publisher.data?.publisher ? (
         (["Package", "Agent"] as const).map((kind) => (
           <div
@@ -104,7 +212,7 @@ export function NewView() {
             />
           </div>
         ))
-      ) : mode === "CLI" ? null : publisher.isPending ? (
+      ) : mode === "CLI" || mode === "Starter" ? null : publisher.isPending ? (
         <p role="status">Loading publisher…</p>
       ) : (
         <p role="alert">
@@ -123,36 +231,14 @@ export function NewView() {
             <h2 className="type-section-page">Install the Aomi CLI</h2>
             <Command value="npm install -g @aomi-labs/cli@latest" />
             <p className="type-row text-aomi-muted">
-              Want a working example?{" "}
-              <a
-                className="underline"
-                href="https://github.com/aomi-labs/example/tree/main/extend"
-                target="_blank"
-                rel="noreferrer"
-              >
-                View Savings Vault ↗
-              </a>{" "}
-              or{" "}
-              <a
-                className="underline"
-                href="https://github.com/aomi-labs/example/fork"
-                target="_blank"
-                rel="noreferrer"
-              >
-                fork the repository ↗
-              </a>
-              . Clone your fork and open <code>extend/</code>. In{" "}
-              <code>aomi.yaml</code>, replace <code>example</code> in the
-              publisher and agent package references with{" "}
-              {slug ? <code>{slug}</code> : "your publisher"}. Then choose{" "}
+              New to Aomi?{" "}
               <button
                 type="button"
                 className="underline"
-                onClick={() => choose("Publish")}
+                onClick={() => setMode("Starter")}
               >
-                Publish
-              </button>{" "}
-              below to check the project before uploading.
+                Start from the Savings Vault example
+              </button>
             </p>
           </section>
           <fieldset className="flex flex-wrap gap-x-5 gap-y-3">
@@ -186,7 +272,7 @@ export function NewView() {
               <label className="flex flex-col gap-2">
                 {path === "Agent" ? "Agent" : "Package"} name
                 <input
-                  className={INPUT + " min-h-10 w-full max-w-md"}
+                  className={cn(INPUT, "w-full max-w-md flex-none")}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="market-data"
@@ -217,19 +303,7 @@ export function NewView() {
                   Upload {kind ? "this " + kind : "all packages and agents"} for
                   review
                 </h2>
-                <p>
-                  Set AOMI_BUILDER_KEY in your terminal using a{" "}
-                  <a
-                    className="underline"
-                    href="/keys"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    builder key (new tab)
-                  </a>{" "}
-                  for this environment. Uploading leaves the current release
-                  unchanged.
-                </p>
+                {keyNote}
                 {kind !== "package" && (
                   <p>
                     {kind === "agent"

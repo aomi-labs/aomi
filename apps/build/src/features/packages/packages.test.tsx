@@ -615,8 +615,20 @@ it("only suggests publishing missing dependencies owned by this publisher", asyn
   expect(screen.queryByText(/live since/)).toBeNull();
 });
 
+it("opens on the Savings Vault starter with fork, rename and publish steps", async () => {
+  renderWithQueries(<NewView />);
+  expect(screen.getByRole("link",{name:/Fork on GitHub/})).toHaveAttribute("href","https://github.com/aomi-labs/example/fork");
+  expect(screen.getByRole("link",{name:"Create with AI"})).toHaveAttribute("href","/create");
+  expect(screen.getByText(/git clone .*&& cd example\/extend/)).toBeVisible();
+  expect(await screen.findByText("perl -pi -e 's/\\bexample\\b/arixoneth/g' aomi.yaml")).toBeVisible();
+  expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --package savings-vault`)).toBeVisible();
+  expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent saver`)).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
 it("preserves drafts between tabs and invalidates the bundle after edits", async () => {
   renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Package"));
   const name = await screen.findByRole("textbox",{name:"Package name"});
   fireEvent.change(name,{target:{value:"ticker"}});
   fireEvent.change(screen.getByRole("textbox",{name:"Description"}),{target:{value:"Market notes"}});
