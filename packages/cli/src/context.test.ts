@@ -427,6 +427,7 @@ it("pins the package vocabulary's EVM words to their chain IDs", () => {
     ethereum: 1,
     sepolia: 11155111,
     arbitrum: 42161,
+    "arbitrum-sepolia": 421614,
     optimism: 10,
     polygon: 137,
     base: 8453,
