@@ -195,7 +195,7 @@
       "cap": false,
       "price": "rate_limited",
       "summary": "Run TypeScript",
-      "description": "Public and free. Use revision 1 and a TypeScript function body, e.g. `return units.parse('1.25', 6)`. Look up fields using aomi_search. Use decimal strings for atomic units. In analyze mode, inspect inputs offline. In build mode, return approved intents. A standalone Build may be staged only. For effects, fees and policy, simulate the returned steps in order, e.g. `await tools.evm_simulate({steps:x.steps})`. Returns `value` and `builds`: one preview per Build (bld_ id, chain, digest, summary, `price`, `review_url`), never transaction bytes. Without a token the reply carries `cap`: keep it private and pass it to aomi_read and aomi_retrieve. Finish a Build with aomi_retrieve, aomi_commit, or its review_url.",
+      "description": "Public and free. Use revision 1 and a TypeScript function body, e.g. `return units.parse('1.25', 6)`. Look up fields using aomi_search. Use decimal strings for atomic units. A standalone Build may be staged only. For effects, fees and policy, simulate the returned steps in order, e.g. `await tools.evm_simulate({steps:x.steps})`. Returns `value` and `builds`: one preview per Build (bld_ id, chain, digest, summary, `price`, `review_url`), never transaction bytes. Without a token the reply carries `cap`: keep it private and pass it to aomi_read and aomi_retrieve. Finish a Build with aomi_retrieve, aomi_commit, or its review_url.",
       "inputSchema": {
         "type": "object",
         "required": ["revision", "code"],
@@ -213,7 +213,8 @@
           "mode": {
             "type": "string",
             "enum": ["execute", "analyze", "build"],
-            "default": "execute"
+            "default": "execute",
+            "description": "analyze inspects inputs offline. build returns approved intents. It needs operator layouts, which not every deployment has."
           },
           "evidence": {
             "type": "object",
@@ -3091,7 +3092,8 @@
                   "mode": {
                     "type": "string",
                     "enum": ["execute", "analyze", "build"],
-                    "default": "execute"
+                    "default": "execute",
+                    "description": "analyze inspects inputs offline. build returns approved intents. It needs operator layouts, which not every deployment has."
                   },
                   "evidence": {
                     "type": "object",
