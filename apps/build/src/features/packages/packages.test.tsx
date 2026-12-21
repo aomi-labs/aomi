@@ -292,13 +292,9 @@ it("tells the builder an agent carried over from an earlier deployment needs a r
   const notice = await screen.findByText(
     /Needs a rebuild: this agent was carried over/,
   );
-  // Packages first, then the agent: `--agent` alone publishes no package.
-  expect(
-    within(notice).getAllByRole("listitem").map((item) => item.textContent),
-  ).toEqual([
-    "aomi build publish --promote --package <package> for each package it lists",
-    "aomi build publish --promote --agent dottie",
-  ]);
+  expect(notice).toHaveTextContent("Check package releases first");
+  expect(notice).toHaveTextContent(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --promote --agent dottie`);
+  expect(notice).not.toHaveTextContent("<package>");
   expect(
     screen.queryByRole("button", { name: /save/i }),
   ).not.toBeInTheDocument();
@@ -351,7 +347,7 @@ it("offers a republish when the agent it extends has moved on", async () => {
     ),
   ).toHaveTextContent("Built on aomi/main release 3");
   expect(
-    screen.getByText("aomi build publish --promote --agent dottie"),
+    screen.getByText(/aomi build publish --promote --agent dottie/),
   ).toBeInTheDocument();
 });
 
@@ -591,4 +587,16 @@ it("explains unavailable package content before promotion", async () => {
   }
   fireEvent.click(screen.getByText("View releases"));
   expect(await screen.findByRole("list", {name: "Releases"})).toBeInTheDocument();
+});
+
+it("only suggests publishing missing dependencies owned by this publisher", async () => {
+  routes["GET /api/build/agents/dottie"] = { body: {
+    ...needsRebuildAgentFixture,
+    live: {...agentFixture.live!, manifest: {...agentFixture.live!.manifest,
+      packages: ["arixoneth/trade", "arixoneth/token-notes", "aomi/swap"]}},
+  }};
+  renderWithQueries(<AgentDetailView name="dottie" />);
+  expect(await screen.findByText(/--package token-notes/)).toBeInTheDocument();
+  expect(screen.queryByText(/--package (trade|swap)/)).toBeNull();
+  expect(screen.queryByText(/live since/)).toBeNull();
 });

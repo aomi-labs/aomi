@@ -69,7 +69,7 @@ export function ReleaseHistory({
       help={
         kind === "package"
           ? "Upload a release locally or from CI. Which one is live is set here."
-          : "Publish releases from aomi.yaml and choose which one is live here."
+          : "Publish releases from aomi.yaml and choose a configuration here. Agent readiness is shown above."
       }
       footer={
         refusal ? (
@@ -111,8 +111,8 @@ export function ReleaseHistory({
             }
             trailing={
               release.number === data.live ? (
-                <StatusPill tone="success" dot>
-                  Live
+                <StatusPill tone={kind === "agent" ? "neutral" : "success"} dot={kind === "package"}>
+                  {kind === "agent" ? "Selected" : "Live"}
                 </StatusPill>
               ) : (
                 <button

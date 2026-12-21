@@ -1,3 +1,4 @@
+import { publishCommand } from "./commands";
 import {
   DetailRow,
   ListRow,
@@ -14,7 +15,7 @@ import {
 
 import { AgentPackages, agentPackageRows } from "./agent-packages";
 import { Chains } from "./chains";
-import { agentPackageIds, releaseLabel, type Agent } from "./client";
+import { agentPackageIds, releaseLabel, shortName, type Agent } from "./client";
 import { useAgent, usePackageCatalog, usePublisher } from "./hooks";
 import { ReleaseHistory } from "./release-history";
 import { agentStatus, ChannelMark } from "./inventory-view";
@@ -41,28 +42,20 @@ const CHANNEL_KIND: Record<string, string> = {
   api: "API",
 };
 
-function StatusNotice({ agent, name }: { agent: Agent; name: string }) {
+function StatusNotice({ agent, name, missing, dependencyNote }: { agent: Agent; name: string; missing: string[]; dependencyNote?: string }) {
   const { status } = agent.agent;
   if (status === "needs_rebuild")
     return (
       <Notice>
         Needs a rebuild: this agent was carried over from an earlier deployment
-        and its packages have no live release yet. From your repo, publish and
-        promote the packages first, then the agent:
+        and cannot answer yet. Check package releases first. Promote existing uploads or publish missing packages from their repositories.
+        {dependencyNote && <p role="status">{dependencyNote}</p>}
         <ol className="mt-1.5 list-decimal pl-5">
-          <li>
-            <code className="font-mono">
-              aomi build publish --promote --package &lt;package&gt;
-            </code>{" "}
-            for each package it lists
-          </li>
-          <li>
-            <code className="font-mono">
-              aomi build publish --promote --agent {name}
-            </code>
+          {missing.map(pkg => <li key={pkg}><code className="font-mono break-all">{publishCommand("package", pkg, true)}</code></li>)}
+          <li>Once dependencies are live, publish and promote the agent from its repository.
+            <code className="block font-mono break-all">{publishCommand("agent", name, true)}</code>
           </li>
         </ol>
-        Promoting the agent turns it back on.
       </Notice>
     );
   if (status === "retired")
@@ -80,8 +73,8 @@ function StatusNotice({ agent, name }: { agent: Agent; name: string }) {
   if (!agent.live)
     return (
       <Notice>
-        No release is live yet. Publish it with{" "}
-        <code className="font-mono">aomi build publish --agent {name}</code>,
+        Check Releases for an existing configuration to promote. If none exists, publish with{" "}
+        <code className="font-mono break-all">{publishCommand("agent", name)}</code>,
         then promote it below.
       </Notice>
     );
@@ -96,8 +89,8 @@ function BaseNotice({ agent, name }: { agent: Agent; name: string }) {
     <Notice>
       Built on <Mono>{base.agent}</Mono> release {base.pinned}; release{" "}
       {base.live} is live now. Republish to take its packages:{" "}
-      <code className="font-mono">
-        aomi build publish --promote --agent {name}
+      <code className="font-mono break-all">
+        {publishCommand("agent", name, true)}
       </code>
     </Notice>
   );
@@ -247,7 +240,7 @@ function AgentChannels({ channels }: { channels: Agent["channels"] }) {
                   tone={channel.live ? "success" : "neutral"}
                   dot={channel.live}
                 >
-                  {channel.live ? "Active" : "Off"}
+                  {channel.live ? "Connected" : "Off"}
                 </StatusPill>
               }
             />
@@ -294,7 +287,7 @@ export function AgentDetailView({ name }: { name: string }) {
                   </>
                 )}
                 {plural(data.channels.length, "channel")} · release{" "}
-                <Mono>{releaseLabel(live)}</Mono> live since{" "}
+                <Mono>{releaseLabel(live)}</Mono> selected · recorded{" "}
                 {formatTime(live.created_at)}
               </p>
               <SourceStrip repo={live.source_repo} commit={live.commit} />
@@ -302,7 +295,9 @@ export function AgentDetailView({ name }: { name: string }) {
           ) : null
         }
       />
-      <StatusNotice agent={data} name={name} />
+      <StatusNotice agent={data} name={name} dependencyNote={!manifest || publisher.isError ? "Dependency details unavailable. Check aomi.yaml before publishing." : publisher.isPending ? "Loading package releases…" : undefined} missing={(publisher.data?.packages ?? [])
+        .filter(pkg => ids.includes(pkg.id) && pkg.live_release == null)
+        .map(pkg => shortName(pkg.id))} />
       <BaseNotice agent={data} name={name} />
       <Columns
         main={
