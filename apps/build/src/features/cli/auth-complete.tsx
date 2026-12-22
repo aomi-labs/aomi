@@ -17,11 +17,7 @@ export default function CliAuthCompletePage({
 
   return (
     <main className="bg-aomi-bg text-aomi-fg relative flex min-h-screen items-center justify-center overflow-hidden p-6">
-      <div
-        aria-hidden="true"
-        className="bg-aomi-surface-2 pointer-events-none absolute -top-32 h-72 w-72 rounded-full blur-3xl"
-      />
-      <section className="border-aomi-border bg-aomi-raised animate-fade-up relative w-full max-w-md overflow-hidden rounded-shell border p-8 text-center shadow-popover">
+      <section className="border-aomi-border bg-aomi-raised animate-fade-up relative w-full max-w-md overflow-hidden rounded-shell border p-8 text-center">
         <div className="flex justify-center">
           <BuildLogo />
         </div>

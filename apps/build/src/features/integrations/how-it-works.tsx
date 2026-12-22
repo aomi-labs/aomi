@@ -37,7 +37,7 @@ function BotFatherGuide({ commands }: { commands: string }) {
     "ml-auto w-fit max-w-[80%] rounded-shell rounded-br-control bg-[#2b5278] px-3.5 py-2 text-[#f5f5f5]";
 
   return (
-    <div className="overflow-hidden rounded-control bg-[#0e1621] type-meta">
+    <div className="overflow-hidden rounded-card bg-[#0e1621] type-meta">
       <div className="flex items-center gap-3 bg-[#17212b] px-4 py-2.5">
         <span className="flex size-8 items-center justify-center rounded-full bg-[#3390ec]">
           <RobotIcon className="size-4.5 text-white" aria-hidden />
@@ -65,7 +65,7 @@ function BotFatherGuide({ commands }: { commands: string }) {
           <span className="font-mono">command1 - Description</span>
         </div>
         <div className={cn(outgoing, "relative max-w-[85%] py-2.5")}>
-          <pre className="type-address leading-5">{commands}</pre>
+          <pre className="type-address leading-5 whitespace-pre-wrap">{commands}</pre>
           <button
             type="button"
             onClick={() => {
@@ -97,7 +97,7 @@ export function TelegramHowItWorks() {
             href="https://core.telegram.org/bots#how-do-i-create-a-bot"
             target="_blank"
             rel="noreferrer"
-            className="text-aomi-fg inline-flex items-center gap-1 underline underline-offset-4"
+            className="text-aomi-accent-strong inline-flex items-center gap-1 underline underline-offset-4"
           >
             BotFather guide
             <ArrowSquareOutIcon className="size-3" aria-hidden />

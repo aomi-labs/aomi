@@ -38,7 +38,7 @@ const sample = JSON.stringify(
   2,
 );
 const area =
-  "w-full rounded-control border border-aomi-border bg-aomi-raised p-3 type-row";
+  "w-full rounded-card border border-aomi-border bg-aomi-raised p-3 type-row";
 const field = "flex flex-col gap-2";
 type Artifact = Awaited<ReturnType<typeof buildBundle>>;
 
@@ -298,7 +298,7 @@ export function BrowserBuild({
         )}
       </fieldset>
       {artifact && (
-        <div className="bg-aomi-surface-2 rounded-control space-y-2 p-4">
+        <div className="bg-aomi-surface-2 rounded-card space-y-2 p-4">
           <p role="status">
             Checks passed ·{" "}
             {artifact.tests
@@ -306,7 +306,7 @@ export function BrowserBuild({
               : "Skill only, no fixtures"}{" "}
             · {Math.ceil(artifact.bundle.size / 1024)} KB
           </p>
-          <p className="type-meta break-all">Digest {artifact.digest}</p>
+          <p className="type-meta font-mono break-all">Digest {artifact.digest}</p>
           <button className="underline" onClick={download}>
             Download bundle
           </button>

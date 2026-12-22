@@ -62,7 +62,7 @@ export function agentPackageRows(
 }
 
 const ROW =
-  "rounded-control flex min-h-14 items-center gap-3 px-2.5 py-2 outline-none";
+  "rounded-control flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-2 outline-none max-sm:[&>:first-child]:basis-full";
 
 /** A package as a Library row; a link to its Build page when it is the publisher's own. */
 export function PackageItem({

@@ -164,14 +164,14 @@ function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
         <span className="text-aomi-fg">
           <Mono>{releaseLabel({ number: live.release, digest: live.digest })}</Mono>
         </span>{" "}
-        · Uploaded {formatTime(live.created_at)}
+        · Uploaded <Mono>{formatTime(live.created_at)}</Mono>
       </span>
       {live.source_repo ? (
         <a
           href={`${repoUrl(live.source_repo)}/blob/${live.commit ?? "HEAD"}/aomi.yaml`}
           target="_blank"
           rel="noreferrer"
-          className="text-aomi-muted hover:text-aomi-fg ml-auto flex items-center gap-1"
+          className="text-aomi-accent-strong hover:underline ml-auto flex items-center gap-1"
         >
           View on GitHub
           <ArrowSquareOutIcon className="size-3" aria-hidden />
@@ -384,7 +384,7 @@ export function PackageDetailView({ name }: { name: string }) {
                       </Mono>
                     </Field>
                     {live.engine && <Field label="Engine"><Mono>{live.engine}</Mono></Field>}
-                    <Field label="Uploaded">{formatTime(live.created_at)}</Field>
+                    <Field label="Uploaded"><Mono>{formatTime(live.created_at)}</Mono></Field>
                     <Field label="Runs in">Sandbox</Field>
                   </Card>
                   <Notice>One file runs on every host. Built for the sandbox.</Notice>

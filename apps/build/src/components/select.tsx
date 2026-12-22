@@ -18,7 +18,7 @@ export type SelectOption<T extends string> = {
 };
 
 /**
- * The form select: a control-styled field (36px, hairline, 10px corner, the
+ * The form select: a control-styled field (36px, hairline, pill shape, the
  * same as `INPUT`) that opens the shared menu panel with `aomi-menu-row`
  * rows. Filters and pick-one toolbar menus use `PillDropdown` instead.
  */
@@ -43,7 +43,7 @@ export function Select<T extends string>({
       <PopoverTrigger
         aria-label={label}
         className={cn(
-          "border-aomi-border bg-aomi-raised text-aomi-fg rounded-control hover:border-aomi-muted-soft data-[state=open]:border-aomi-muted-soft inline-flex h-9 min-w-0 shrink-0 items-center gap-1.5 border pl-3 pr-2.5 type-control transition-colors",
+          "border-aomi-border bg-aomi-raised text-aomi-fg rounded-pill hover:border-aomi-muted-soft data-[state=open]:border-aomi-muted-soft inline-flex h-9 min-w-0 shrink-0 items-center gap-1.5 border pl-3 pr-2.5 type-control transition-colors",
           className,
         )}
       >

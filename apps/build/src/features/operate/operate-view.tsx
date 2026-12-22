@@ -195,7 +195,7 @@ function TrendTile({
   return (
     <div className="min-w-0">
       <div className="text-aomi-muted">{label}</div>
-      <div className="text-aomi-fg type-section tabular-nums">
+      <div className="text-aomi-fg type-section font-mono tabular-nums">
         {countLabel(count)}
       </div>
       {series?.length ? <Sparkline points={series} /> : null}
@@ -360,26 +360,26 @@ function Rows({
           <div className="border-aomi-border bg-aomi-raised rounded-card type-meta grid grid-cols-2 gap-3 border px-4 py-3 lg:grid-cols-4">
             <div>
               <div className="text-aomi-muted">Priced calls</div>
-              <div className="text-aomi-fg type-section tabular-nums">
+              <div className="text-aomi-fg type-section font-mono tabular-nums">
                 {countLabel(paymentSummary?.pricedCalls)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Accrued</div>
-              <div className="text-aomi-fg type-section tabular-nums">
+              <div className="text-aomi-fg type-section font-mono tabular-nums">
                 {usdLabel(paymentSummary?.accruedUsd)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Settled</div>
-              <div className="text-aomi-fg type-section tabular-nums">
+              <div className="text-aomi-fg type-section font-mono tabular-nums">
                 {usdLabel(paymentSummary?.settledUsd)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Outstanding</div>
               <div
-                className={`type-section tabular-nums ${
+                className={`type-section font-mono tabular-nums ${
                   Number(paymentSummary?.outstandingUsd ?? 0) > 0
                     ? "text-aomi-warning"
                     : "text-aomi-success"
@@ -399,7 +399,7 @@ function Rows({
           title="Agents"
           count={agents.length}
         />
-        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {agents.map((agent) => {
             const metrics = agent.metrics ?? {};
             const hasTrend =
@@ -461,7 +461,7 @@ function Rows({
                   {hasTrend ? null : (
                     <div>
                       <div className="text-aomi-muted">Requests/min</div>
-                      <div className="text-aomi-fg font-medium">
+                      <div className="text-aomi-fg font-mono font-medium">
                         {numberLabel(metrics.requestsPerMinute)}
                       </div>
                     </div>
@@ -470,7 +470,7 @@ function Rows({
                     <div className="text-aomi-muted">
                       {hasErrorSplit ? "Chat errors" : "Error rate"}
                     </div>
-                    <div className="text-aomi-fg font-medium">
+                    <div className="text-aomi-fg font-mono font-medium">
                       {percentLabel(metrics.errorRate)}
                     </div>
                   </div>
@@ -478,13 +478,13 @@ function Rows({
                     <>
                       <div>
                         <div className="text-aomi-muted">Tool errors</div>
-                        <div className="text-aomi-fg font-medium">
+                        <div className="text-aomi-fg font-mono font-medium">
                           {percentLabel(metrics.toolErrorRate)}
                         </div>
                       </div>
                       <div>
                         <div className="text-aomi-muted">Tx failures</div>
-                        <div className="text-aomi-fg font-medium">
+                        <div className="text-aomi-fg font-mono font-medium">
                           {percentLabel(metrics.txErrorRate)}
                         </div>
                       </div>
@@ -492,13 +492,13 @@ function Rows({
                   ) : null}
                   <div>
                     <div className="text-aomi-muted">P95 latency</div>
-                    <div className="text-aomi-fg font-medium">
+                    <div className="text-aomi-fg font-mono font-medium">
                       {unitLabel(metrics.p95LatencyMs, "ms", 0)}
                     </div>
                   </div>
                   <div>
                     <div className="text-aomi-muted">Inflight</div>
-                    <div className="text-aomi-fg font-medium">
+                    <div className="text-aomi-fg font-mono font-medium">
                       {numberLabel(metrics.inflightRequests, 0)}
                     </div>
                   </div>

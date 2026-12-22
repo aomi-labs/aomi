@@ -114,7 +114,7 @@ function Code({
         hint={
           <>
             <Mono>#{code.id}</Mono> · for {code.agent ?? "anyone who adds it"} ·
-            created {formatTime(code.created_at)}
+            created <Mono>{formatTime(code.created_at)}</Mono>
           </>
         }
       >
@@ -158,7 +158,7 @@ function Code({
               </>
             )
           }
-          hint={`Added ${formatTime(grant.created_at)}`}
+          hint={<>Added <Mono>{formatTime(grant.created_at)}</Mono></>}
         >
           <Cell width={96} end>
             <button

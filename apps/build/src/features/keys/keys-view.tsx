@@ -170,9 +170,8 @@ export function KeysView() {
               hint={
                 <>
                   <Mono>{key.prefix}…</Mono> ·{" "}
-                  {key.lastUsedAt
-                    ? `last used ${formatTime(key.lastUsedAt)}`
-                    : `created ${formatTime(key.createdAt)}`}
+                  {key.lastUsedAt ? "last used" : "created"}{" "}
+                  <Mono>{formatTime(key.lastUsedAt || key.createdAt)}</Mono>
                 </>
               }
             >

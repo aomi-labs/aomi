@@ -42,7 +42,7 @@ export function SmithersNodes({
               {node.status === "done" ? (
                 <CheckIcon className="text-aomi-success size-3.5" />
               ) : node.status === "active" ? (
-                <CircleNotchIcon className="text-aomi-warning size-3.5 animate-spin" />
+                <CircleNotchIcon className="text-aomi-accent-strong size-3.5 animate-spin" />
               ) : (
                 <CircleIcon className="text-aomi-muted size-3" />
               )}
@@ -66,7 +66,7 @@ export function SmithersNodes({
               className={cn(
                 "shrink-0 self-start type-label capitalize",
                 node.status === "active"
-                  ? "text-aomi-warning"
+                  ? "text-aomi-accent-strong"
                   : node.status === "done"
                     ? "text-aomi-success"
                     : "text-aomi-muted",

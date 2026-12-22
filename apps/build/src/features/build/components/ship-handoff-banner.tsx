@@ -30,7 +30,7 @@ export function ShipHandoffBanner({
         <button
           type="button"
           onClick={onDownload}
-          className="border-aomi-border text-aomi-fg hover:bg-aomi-hover rounded-control type-control inline-flex h-8 items-center gap-1.5 border px-3 font-medium"
+          className="border-aomi-border text-aomi-fg hover:bg-aomi-hover rounded-pill type-control inline-flex h-8 items-center gap-1.5 border px-3 font-medium"
         >
           <DownloadSimpleIcon className="size-3.5" />
           {archive ? "Download code" : "Download file list"}

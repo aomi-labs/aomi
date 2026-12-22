@@ -222,7 +222,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             href="https://aomi.dev/docs"
             target="_blank"
             rel="noreferrer"
-            className="text-aomi-fg font-medium hover:underline"
+            className="text-aomi-accent-strong font-medium hover:underline"
           >
             How agents are configured
           </a>

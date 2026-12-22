@@ -38,7 +38,7 @@ export function SignInScreen() {
         <h1 className="type-display text-center">
           What will you build?
         </h1>
-        <div className="border-aomi-border bg-aomi-raised rounded-shell shadow-modal w-full max-w-[400px] border">
+        <div className="border-aomi-border bg-aomi-raised rounded-shell w-full max-w-[400px] border">
           <div className="flex flex-col gap-1 px-5 pb-3 pt-5">
             <h2 className="type-title">Sign in to Aomi Build</h2>
             <p className="type-meta text-aomi-muted">
@@ -71,7 +71,7 @@ export function SignInScreen() {
           href="https://aomi.dev/docs"
           target="_blank"
           rel="noreferrer"
-          className="hover:text-aomi-fg"
+          className="text-aomi-accent-strong hover:underline"
         >
           Docs
         </a>

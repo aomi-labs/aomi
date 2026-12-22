@@ -380,7 +380,7 @@ function ChannelCommandFields({
         value={draft[key]}
         disabled={disabled}
         onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
-        className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
+        className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-pill border px-3 type-meta"
       />
       <p className="text-aomi-muted type-label">{help}</p>
     </div>
@@ -610,7 +610,7 @@ function ChannelCard({
                     value={secret}
                     aria-label="Command secret"
                     onFocus={(event) => event.currentTarget.select()}
-                    className="border-aomi-border bg-aomi-raised text-aomi-fg h-8 min-w-0 flex-1 rounded-control border px-3 type-address"
+                    className="border-aomi-border bg-aomi-raised text-aomi-fg h-8 min-w-0 flex-1 rounded-pill border px-3 type-address"
                   />
                 ) : (
                   <span className="text-aomi-muted type-label">
@@ -836,7 +836,7 @@ function AddChannelCard({
               onChange={(e) => setToken(e.target.value)}
               placeholder="Paste BotFather token"
               disabled={busy}
-              className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
+              className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-pill border px-3 type-meta"
             />
           </label>
           <label className="block space-y-2 type-meta">
@@ -847,7 +847,7 @@ function AddChannelCard({
               onChange={(e) => setLabel(e.target.value)}
               placeholder="Trading assistant"
               disabled={busy}
-              className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
+              className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-pill border px-3 type-meta"
             />
           </label>
         </div>

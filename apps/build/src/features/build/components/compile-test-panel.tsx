@@ -55,7 +55,7 @@ export function CompileTestPanel({
           onClick={onTest}
           disabled={!compileDone || testDone || busy !== null}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 type-control font-medium transition-colors",
+            "inline-flex h-8 items-center gap-1.5 rounded-pill border px-3 type-control font-medium transition-colors",
             testDone
               ? "border-aomi-success-line text-aomi-success"
               : "border-aomi-border text-aomi-fg hover:bg-aomi-hover disabled:opacity-40",

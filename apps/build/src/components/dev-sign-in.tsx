@@ -8,7 +8,7 @@ export function DevSignIn() {
   return (
     <a
       href={API_PATHS.build.auth.github.devSignIn}
-      className="border-aomi-border text-aomi-muted hover:text-aomi-fg rounded-control type-control flex h-10 items-center justify-center border border-dashed"
+      className="border-aomi-border text-aomi-muted hover:text-aomi-fg rounded-pill type-control flex h-10 items-center justify-center border border-dashed"
     >
       Sign in as test builder (local)
     </a>

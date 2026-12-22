@@ -124,7 +124,7 @@ export function TemplateGallery({ templates, onSelect }: TemplateGalleryProps) {
               <button
                 type="button"
                 onClick={() => setBrowseOpen(false)}
-                className="text-aomi-muted hover:text-aomi-fg inline-flex size-8 items-center justify-center rounded-control"
+                className="text-aomi-muted hover:text-aomi-fg inline-flex size-8 items-center justify-center rounded-pill"
                 aria-label="Close"
               >
                 <XIcon className="size-4" />

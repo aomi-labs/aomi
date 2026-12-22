@@ -103,7 +103,7 @@ export function SettingsBillingPanel() {
         </div>
         {position && position.debt_microusd > 0 && (
           <p role="alert" className="mb-4 text-aomi-danger">
-            Pay {dollars(position.debt_microusd)} to restore new deployments and
+            Pay <span className="font-mono">{dollars(position.debt_microusd)}</span> to restore new deployments and
             paid executions. Retry blocked work after funding.
           </p>
         )}
@@ -114,7 +114,7 @@ export function SettingsBillingPanel() {
           Add credits
         </button>
         <p className="text-aomi-muted mt-3 type-meta">
-          Hosting: $10 per active agent each month.
+          Hosting: <span className="font-mono">$10</span> per active agent each month.
         </p>
       </div>
       {error && (
@@ -139,11 +139,11 @@ export function SettingsBillingPanel() {
             >
               <span>
                 {entry.entry_kind.replaceAll("_", " ")}
-                <small className="text-aomi-muted block">
+                <small className="text-aomi-muted block font-mono">
                   {new Date(entry.created_at * 1000).toLocaleString()}
                 </small>
               </span>
-              <span>{dollars(entry.amount_microusd)}</span>
+              <span className="font-mono">{dollars(entry.amount_microusd)}</span>
             </li>
           ))}
         </ul>
@@ -155,7 +155,7 @@ export function SettingsBillingPanel() {
           Historical uncollected charges do not reduce your balance.
         </p>
         {statement?.range && (
-          <p className="text-aomi-muted mt-2 type-meta">
+          <p className="text-aomi-muted mt-2 type-meta font-mono">
             {statement.range.fromDate} – {statement.range.toDate}
           </p>
         )}
@@ -179,13 +179,13 @@ export function SettingsBillingPanel() {
                   {charge.agent} · {charge.events} charges
                 </small>
               </span>
-              <span>{dollars(charge.amount * 1_000_000)}</span>
+              <span className="font-mono">{dollars(charge.amount * 1_000_000)}</span>
             </li>
           ))}
         </ul>
         <a
           href="/operate/usage"
-          className="mt-3 inline-block type-row font-normal underline"
+          className="text-aomi-accent-strong mt-3 inline-block type-row font-normal underline underline-offset-4"
         >
           View usage and statements
         </a>

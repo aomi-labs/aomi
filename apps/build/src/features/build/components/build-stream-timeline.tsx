@@ -38,7 +38,7 @@ export function BuildStreamTimeline({
               {event.status === "done" ? (
                 <CheckIcon className="text-aomi-success size-3.5" />
               ) : event.status === "active" ? (
-                <CircleNotchIcon className="text-aomi-warning size-3.5 animate-spin" />
+                <CircleNotchIcon className="text-aomi-accent-strong size-3.5 animate-spin" />
               ) : (
                 <CircleIcon className="text-aomi-muted size-3" />
               )}
@@ -49,10 +49,10 @@ export function BuildStreamTimeline({
                   {STREAM_STAGE_LABELS[event.stage]}
                 </span>
                 {event.status === "active" ? (
-                  <span className="text-aomi-warning type-label">Running</span>
+                  <span className="text-aomi-accent-strong type-label">Running</span>
                 ) : null}
                 {event.time ? (
-                  <span className="text-aomi-muted type-label">{event.time}</span>
+                  <span className="text-aomi-muted type-label font-mono">{event.time}</span>
                 ) : null}
               </div>
               <p className="text-aomi-muted mt-0.5 type-meta">{event.message}</p>

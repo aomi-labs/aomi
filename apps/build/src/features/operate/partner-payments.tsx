@@ -66,7 +66,7 @@ function SummaryTiles({
           className="border-aomi-border bg-aomi-raised rounded-card border px-4 py-3"
         >
           <div className="text-aomi-muted type-meta">{tile.label}</div>
-          <div className={`type-section-page tabular-nums ${tile.valueClass}`}>
+          <div className={`type-section-page font-mono tabular-nums ${tile.valueClass}`}>
             {tile.value}
           </div>
           <div className="text-aomi-muted type-meta">{tile.sub}</div>
@@ -138,7 +138,7 @@ function PaymentActivity({ events }: { events: Row[] }) {
           <tbody className={dataTable.body}>
             {events.map((event) => (
               <tr key={event.id}>
-                <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap type-meta`}>
+                <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap type-meta font-mono`}>
                   {secondsLabel(event.occurredAt)}
                 </td>
                 <td className={dataTable.td}>
