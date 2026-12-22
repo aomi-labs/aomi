@@ -665,7 +665,7 @@ export const CapabilityMentionInput: FC<{
               }}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              className="col-start-1 row-start-1 min-h-[30px] w-full min-w-0 outline-none [overflow-wrap:anywhere]"
+              className="col-start-1 row-start-1 min-h-[30px] w-full min-w-0 focus-visible:outline-none [overflow-wrap:anywhere]"
             />
           </div>
         </div>

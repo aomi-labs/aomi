@@ -27,7 +27,7 @@ export function ReplyPrompts({ source }: { source: string }) {
           <button
             key={line}
             type="button"
-            className="group/prompt rounded-check hover:bg-aomi-hover focus-visible:outline-aomi-ring type-row -mx-1.5 flex min-h-8 max-w-full items-start gap-2 px-1.5 py-1.5 text-left font-normal transition-colors focus-visible:outline-2 max-sm:min-h-10 max-sm:py-2.5"
+            className="group/prompt rounded-control hover:bg-aomi-accent-subtle focus-visible:outline-aomi-ring type-row -mx-1.5 flex min-h-8 max-w-full items-start gap-2 px-1.5 py-1.5 text-left font-normal transition-colors focus-visible:outline-2 max-sm:min-h-10 max-sm:py-2.5"
             onClick={() => {
               setSent(true);
               thread.append({
@@ -38,7 +38,7 @@ export function ReplyPrompts({ source }: { source: string }) {
           >
             <ArrowUpRightIcon
               aria-hidden="true"
-              className="text-aomi-muted group-hover/prompt:text-aomi-fg mt-[3px] size-3.5 shrink-0 transition-colors"
+              className="text-aomi-accent mt-[3px] size-3.5 shrink-0 transition-colors"
             />
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {label}

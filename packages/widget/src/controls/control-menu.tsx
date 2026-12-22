@@ -9,17 +9,17 @@ export const controlSelectTriggerClass =
 
 export const composerSelectTriggerClass = cn(
   controlSelectTriggerClass,
-  "group/composer-select w-auto justify-start",
+  "group/composer-select w-auto justify-start rounded-full aria-expanded:bg-aomi-accent-subtle",
 );
 
 export const composerSelectLabelClass =
-  "text-aomi-muted group-hover/composer-select:text-aomi-fg group-focus-visible/composer-select:text-aomi-fg group-aria-expanded/composer-select:text-aomi-fg truncate transition-colors";
+  "text-aomi-muted group-hover/composer-select:text-aomi-fg group-focus-visible/composer-select:text-aomi-fg group-aria-expanded/composer-select:text-aomi-accent-strong truncate transition-colors";
 
 export const controlMenuContentClass =
   "aomi-menu-panel w-[248px] overflow-hidden p-2";
 
 export const controlMenuCommandClass =
-  "bg-transparent rounded-control [&_[cmdk-input-wrapper]]:bg-aomi-surface [&_[cmdk-input-wrapper]]:mb-1.5 [&_[cmdk-input-wrapper]]:rounded-control [&_[cmdk-input-wrapper]]:border-0 [&_[cmdk-input-wrapper]]:px-2.5 [&_[cmdk-input-wrapper]_svg]:mr-[7px] [&_[cmdk-input-wrapper]_svg]:size-3.5 [&_[cmdk-input]]:h-8 [&_[cmdk-input]]:py-1 [&_[cmdk-input]]:type-meta";
+  "bg-transparent rounded-control [&_[cmdk-input-wrapper]]:bg-aomi-well [&_[cmdk-input-wrapper]]:mb-1.5 [&_[cmdk-input-wrapper]]:rounded-full [&_[cmdk-input-wrapper]]:border-0 [&_[cmdk-input-wrapper]]:px-2.5 [&_[cmdk-input-wrapper]_svg]:mr-[7px] [&_[cmdk-input-wrapper]_svg]:size-3.5 [&_[cmdk-input]]:h-8 [&_[cmdk-input]]:py-1 [&_[cmdk-input]]:type-meta";
 
 export const controlMenuListClass =
   "max-h-[240px] overscroll-contain overflow-y-auto overflow-x-hidden p-0 pr-1";
@@ -33,7 +33,7 @@ export const controlMenuItemClass =
 export const controlMenuIconClass =
   "text-aomi-muted flex size-6 shrink-0 items-center justify-center";
 
-export const controlMenuCheckClass = "text-aomi-fg size-4 shrink-0";
+export const controlMenuCheckClass = "text-aomi-accent size-4 shrink-0";
 
 export const ControlMenuCheck: FC<{ selected: boolean }> = ({ selected }) => (
   <span
