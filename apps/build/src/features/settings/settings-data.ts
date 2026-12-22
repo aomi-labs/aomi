@@ -7,7 +7,6 @@ import {
   KeyIcon,
   PaletteIcon,
   PulseIcon,
-  RobotIcon,
   ShieldWarningIcon,
   UserIcon,
 } from "@aomi-labs/widget/icons";
@@ -35,7 +34,6 @@ export const settingsSections: SettingsSection[] = [
     icon: GearSixIcon,
     group: "account",
   },
-  { slug: "channels", title: "Bot setup", icon: RobotIcon, group: "related" },
   { slug: "wallets", title: "Wallets", icon: CardholderIcon, group: "related" },
   {
     slug: "observability",

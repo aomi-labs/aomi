@@ -358,7 +358,7 @@ export function BuildView() {
   const stageIndex = JOURNEY_STAGES.findIndex((s) => s.id === displayStageId);
   const composerBlocked =
     awaitingVerify && !shipReady
-      ? "Finish Compile → smoke test below, or start a new build (⌘N)."
+      ? "Finish compilation and the smoke test above, or start a new build (⌘N)."
       : undefined;
 
   /** Plan steps in-thread on lg+ only — mobile already shows Progress. */
@@ -450,11 +450,12 @@ export function BuildView() {
             leading={
               <HammerIcon className="text-aomi-muted mt-1 size-5" aria-hidden />
             }
-            title="Build"
+            title="Create with AI"
             description={
               <p className="max-w-3xl">
-                Describe an agent, review the plan and files, compile,
-                smoke-test, then ship to Projects.
+                {BUILD_ENGINE_ACTIVE
+                  ? "Describe your idea, review the plan and test the generated package."
+                  : "Preview the workflow with a sample build. Generation and tests are simulated. Nothing is published."}
               </p>
             }
           />
@@ -533,7 +534,7 @@ export function BuildView() {
                   ) : null}
 
                   {shipReady ? (
-                    <ShipHandoffBanner onDownload={handleDownload} />
+                    <ShipHandoffBanner archive={!!engineRunId && BUILD_ENGINE_ACTIVE} onDownload={handleDownload} />
                   ) : null}
 
                   {isGenerating && !streamingMessageId ? (
@@ -567,7 +568,7 @@ export function BuildView() {
                     onActionPillClick={handleActionPill}
                     placeholder={
                       awaitingVerify && !shipReady
-                        ? "Verify below, or ⌘N for a new build…"
+                        ? "Verify above, or ⌘N for a new build…"
                         : "Refine or start another build…"
                     }
                   />

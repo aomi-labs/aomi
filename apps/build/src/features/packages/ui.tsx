@@ -290,7 +290,7 @@ export function SourceStrip({
   return (
     <p className="text-aomi-muted flex flex-wrap items-center gap-x-1.5 type-meta">
       <GithubLogoIcon className="size-3.5 shrink-0" aria-hidden />
-      From <Mono>{file}</Mono>
+      {(repo || commit) && <>From <Mono>{file}</Mono></>}
       {commit ? (
         <>
           at{" "}
@@ -299,7 +299,7 @@ export function SourceStrip({
           </span>
         </>
       ) : null}
-      <span aria-hidden>·</span>
+      {(repo || commit) && <span aria-hidden>·</span>}
       {repo ? (
         <a
           href={`${repoUrl(repo)}/blob/${commit ?? "HEAD"}/${file}`}

@@ -34,7 +34,6 @@ const env: EdgeEnv = {
   BACKEND_ORIGINS: BACKEND,
   API_SERVER_ORIGIN: "https://agent.example",
   PAYMENT_ORIGIN: PAYMENT,
-  BUILD_DEFAULT_PLATFORM: "web",
   EDGE_TOPOLOGY: "default",
   EDGE_SERVICE_PRIVATE_KEY: DEV_PRIVATE_KEY,
 };
@@ -566,7 +565,7 @@ describe("build surface: builder credits", () => {
 });
 
 describe("build surface: install start and passthrough", () => {
-  it("forwards the GitHub App install start anonymously with the default platform", async () => {
+  it("forwards the GitHub App install start anonymously", async () => {
     const response = await build(
       "/api/integrations/github-app/oauth/start?repo=x",
       {
@@ -581,7 +580,6 @@ describe("build surface: install start and passthrough", () => {
     );
     expect(Object.fromEntries(url.searchParams)).toEqual({
       repo: "x",
-      platform: "web",
     });
     expect(backend.headers.authorization).toBeUndefined();
     expect(backend.headers.cookie).toBeUndefined();

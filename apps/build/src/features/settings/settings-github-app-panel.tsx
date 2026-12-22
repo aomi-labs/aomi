@@ -1,3 +1,4 @@
+import { UrlLink as Link } from "@/components/url-link";
 import { useState } from "react";
 import {
   ArrowCounterClockwiseIcon,
@@ -62,10 +63,9 @@ function RepositoryRow({
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-aomi-fg truncate font-mono type-row font-normal">
+          <div className="text-aomi-fg break-all font-mono type-row font-normal">
             {repository.githubRepo}
           </div>
-          <div className="text-aomi-muted mt-1 type-meta">{repository.platform}</div>
           <p className="text-aomi-muted mt-1 type-meta">{accessDescription[repository.status]}</p>
         </div>
         <StatusPill tone={accessTone(repository.status)}>
@@ -113,7 +113,6 @@ export function SettingsGitHubAppPanel() {
     try {
       window.location.assign(
         await launch.githubAppInstallUrl({
-          platform: repository.platform,
           repo: repository.githubRepo,
           returnTo: `${window.location.origin}/settings/general#github-app`,
         }),
@@ -132,8 +131,9 @@ export function SettingsGitHubAppPanel() {
             GitHub repository access
           </h2>
           <p className="text-aomi-muted type-row font-normal leading-6">
-            Aomi checks only repositories connected as your projects. Deployment
-            infrastructure is managed by Aomi.
+            Review GitHub access for connected repositories. You can publish
+            from your terminal or CI with a <Link href="/keys" className="underline">builder key</Link>.{" "}
+            <Link href="/new" className="underline">Get publishing instructions</Link>
           </p>
         </div>
         {state.status !== "loading" && state.status !== "signed_out" && (
@@ -164,7 +164,7 @@ export function SettingsGitHubAppPanel() {
           <EmptyState
             compact
             title="No repositories are connected yet"
-            description="Access is requested when you create or import an agent."
+            description="You can publish a package or agent without connecting GitHub here."
           />
         </div>
       )}

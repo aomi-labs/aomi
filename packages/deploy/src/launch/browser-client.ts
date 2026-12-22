@@ -10,8 +10,7 @@ export const DEFAULT_GITHUB_AUTH_BASE_PATH = "/api/build/auth/github";
 
 /**
  * Every launch BFF route returns the payload on success or `{ error }` on
- * failure; this carries the status and body so hosts can branch on them
- * (e.g. 404 from an exact-platform lookup means "no such platform").
+ * failure; this carries the status and body so hosts can branch on them.
  */
 export class LaunchRequestError extends Error {
   readonly status: number;
@@ -74,13 +73,6 @@ export type LaunchClientOptions = {
   /** Where the GitHub auth routes are mounted. Default `/api/build/auth/github`. */
   authBasePath?: string;
   /**
-   * The platform for calls made BEFORE a project exists — project creation,
-   * the wizard's status polls, and explicit platform-filtered lists. A
-   * partner integration binds its exact platform here once. Project-scoped
-   * calls never send a platform: the BFF derives the project's bound one.
-   */
-  platform?: string;
-  /**
    * Fetch that reaches the Aomi backend (for `githubAppInstallUrl`, which calls
    * `/api/integrations/github-app/oauth/start`). Hosts running the widget
    * proxy pass a same-origin fetcher here; defaults to a plain same-origin
@@ -91,7 +83,7 @@ export type LaunchClientOptions = {
   fetch?: typeof fetch;
 };
 
-function createBaseClient(options: LaunchClientOptions) {
+export function createLaunchClient(options: LaunchClientOptions = {}) {
   const deploymentsPath = (
     options.deploymentsBasePath ?? DEFAULT_DEPLOYMENTS_BASE_PATH
   ).replace(/\/+$/, "");
@@ -100,7 +92,6 @@ function createBaseClient(options: LaunchClientOptions) {
   ).replace(/\/+$/, "");
   const doFetch: typeof fetch =
     options.fetch ?? ((...args) => globalThis.fetch(...args));
-  const boundPlatform = options.platform?.trim() || undefined;
 
   // Every launch BFF route returns the payload on success or `{ error }` on
   // failure. Centralize that contract so each call site stays a one-liner.
@@ -123,25 +114,6 @@ function createBaseClient(options: LaunchClientOptions) {
     return json;
   }
 
-  /** A call's own platform wins; otherwise the client's bound one. */
-  function platformOf(explicit?: string): string | undefined {
-    return explicit?.trim() || boundPlatform;
-  }
-
-  function query(
-    parts: Record<string, string | number | undefined>,
-    platform?: string,
-  ): string {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(parts)) {
-      if (value !== undefined) params.set(key, String(value));
-    }
-    const resolved = platformOf(platform);
-    if (resolved) params.set("platform", resolved);
-    const search = `${params}`;
-    return search ? `?${search}` : "";
-  }
-
   const backendFetch =
     options.backendFetch ??
     (<T>(path: string) => launchFetch<T>(path, "backend request"));
@@ -149,10 +121,11 @@ function createBaseClient(options: LaunchClientOptions) {
   /** The project console — `/api/build/deployments/*`. */
   const deployments = {
     projects(
-      input: { platform?: string; projectId?: number } = {},
+      input: { projectId?: number } = {},
     ): Promise<DeploymentProjectsResult> {
+      const query = input.projectId === undefined ? "" : `?projectId=${input.projectId}`;
       return launchFetch(
-        `${deploymentsPath}/projects${query({ projectId: input.projectId }, input.platform)}`,
+        `${deploymentsPath}/projects${query}`,
         "deployment projects",
       );
     },
@@ -166,7 +139,6 @@ function createBaseClient(options: LaunchClientOptions) {
 
   return {
     githubSigninUrl: `${authBasePath}/login`,
-    platform: boundPlatform,
     async fetchGitHubSession(): Promise<GitHubSessionInfo> {
       try {
         const res = await doFetch(`${authBasePath}/status`, {
@@ -183,7 +155,6 @@ function createBaseClient(options: LaunchClientOptions) {
     },
     deployments,
     async githubAppInstallUrl(args: {
-      platform?: string;
       repo?: string;
       mode?: "install" | "authorize";
       app?: number;
@@ -191,8 +162,6 @@ function createBaseClient(options: LaunchClientOptions) {
       returnTo?: string;
     }): Promise<string> {
       const params = new URLSearchParams();
-      const platform = platformOf(args.platform);
-      if (platform) params.set("platform", platform);
       const repo = args.repo ? normalizeRepo(args.repo) : null;
       if (repo) params.set("repo", repo);
       if (args.mode === "authorize") params.set("mode", "authorize");
@@ -213,23 +182,4 @@ function createBaseClient(options: LaunchClientOptions) {
   };
 }
 
-type LaunchClientBase = ReturnType<typeof createBaseClient>;
-
-export interface LaunchClient extends LaunchClientBase {
-  /**
-   * The same client scoped to a different platform. Cheap — switching
-   * platforms is an explicit, greppable act rather than a parameter you might
-   * forget on one call out of fifteen.
-   */
-  forPlatform(platform: string): LaunchClient;
-}
-
-export function createLaunchClient(
-  options: LaunchClientOptions = {},
-): LaunchClient {
-  return {
-    ...createBaseClient(options),
-    forPlatform: (platform: string) =>
-      createLaunchClient({ ...options, platform }),
-  };
-}
+export type LaunchClient = ReturnType<typeof createLaunchClient>;

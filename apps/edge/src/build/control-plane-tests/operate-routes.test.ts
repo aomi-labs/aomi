@@ -12,6 +12,7 @@ import {
   operateChannelsWebhookRoute,
   operateLogsRoute,
   operateModelKeysRoute,
+  operateModelKeyTestRoute,
   operateObservabilityRoute,
   operatePaymentsRoute,
   operateTransactionsRoute,
@@ -28,6 +29,7 @@ const client = {
   checkUserChannelWebhook: vi.fn(),
   deleteUserChannel: vi.fn(),
   listBuilderModelKeys: vi.fn(),
+  testBuilderModelKey: vi.fn(),
   getUserObservability: vi.fn(),
   getUserPayments: vi.fn(),
   getBuilderAgentDetail: vi.fn(),
@@ -120,8 +122,8 @@ describe("operateChannelsRoute", () => {
   it("lists the builder's channels with the agents its publisher owns", async () => {
     setSession({ githubUserId: "gh-1" });
     const agents = [
-      { id: 77, slug: "alice/world", label: "World", projectId: 42 },
-      { id: 78, slug: "alice/solo", label: "Solo", projectId: null },
+      { id: 77, slug: "alice/world", label: "World", projectId: 42, ready: true, status: "active" },
+      { id: 78, slug: "alice/solo", label: "Solo", projectId: null, ready: false, status: "needs_rebuild" },
     ];
     client.listUserChannels.mockResolvedValue({
       channels: [{ id: "b1", platformUsername: "mybot" }],
@@ -520,7 +522,6 @@ const operateReq = (name: string, qs = "") =>
 
 const PROJECT = {
   project: { id: 42, repositoryLink: "o/world" },
-  platform: "community",
 };
 
 function payments(events: unknown[] = []) {
@@ -582,7 +583,6 @@ const soloTx = {
   agentId: 78,
   createdAt: 1_700_000_100,
   projectId: null,
-  platform: null,
 };
 
 describe("operate reads are one account result", () => {
@@ -601,7 +601,6 @@ describe("operate reads are one account result", () => {
         { agentId: 78, agent: "solo", slug: "alice/solo", projectId: null },
       ],
       dashboardLinks: [],
-      platformMetrics: [],
     };
     client.getUserObservability.mockResolvedValue(snapshot);
     const res = await operateObservabilityRoute(operateReq("observability"));
@@ -755,7 +754,6 @@ describe("operate reads are one account result", () => {
           agent: "solo",
           agentId: 78,
           projectId: null,
-          platform: null,
         },
       ],
       nextCursor: null,
@@ -777,16 +775,26 @@ describe("operate reads are one account result", () => {
     );
   });
 
+  it("scopes funded tests to the session and rejects partial grants", async () => {
+    const test = (body: unknown) => operateModelKeyTestRoute(new Request(
+      "http://localhost:3000/api/build/operate/model-keys/test", postJson(body),
+    ));
+    expect((await test({ keyId: 7, agentId: 1 })).status).toBe(400);
+    expect(client.testBuilderModelKey).not.toHaveBeenCalled();
+    client.testBuilderModelKey.mockResolvedValue({ ok: true });
+    expect((await test({ keyId: 7, agentId: 1, modelId: "demo" })).status).toBe(200);
+    expect(client.testBuilderModelKey).toHaveBeenCalledWith({githubUserId: "gh-1", keyId: 7, agentId: 1, modelId: "demo"});
+  });
+
   it("lists model keys with the agents a key can fund", async () => {
     const agents = [
-      { id: 78, slug: "alice/solo", label: "Solo", projectId: null },
+      { id: 78, slug: "alice/solo", label: "Solo", projectId: null, ready: false, status: "needs_rebuild" },
     ];
     client.listBuilderModelKeys.mockResolvedValue({ keys: [], agents });
     const res = await operateModelKeysRoute(operateReq("model-keys"));
     await expect(res.json()).resolves.toEqual({ keys: [], agents });
     expect(client.listBuilderModelKeys).toHaveBeenCalledWith({
       githubUserId: "gh-1",
-      platform: "community",
     });
   });
 });
@@ -796,7 +804,6 @@ describe("operateAgentDetailRoute", () => {
 
   const detail = (windowSeconds = 86400) => ({
     project: null,
-    platform: null,
     windowSeconds,
     agent: { agentId: 78, name: "solo", slug: "alice/solo" },
   });

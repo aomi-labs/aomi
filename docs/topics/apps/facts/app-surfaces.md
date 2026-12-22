@@ -24,6 +24,8 @@ The app surfaces in `apps/` are the main product and validation targets for pack
 - `apps/build` is the Aomi Build control plane (TanStack Start).
 - `apps/edge` is the Cloudflare Worker that serves auth, account, the proxy and the Build BFF.
 
+Build opens `/new` on the [Savings Vault starter](https://github.com/aomi-labs/example/tree/main/extend). Forking opens GitHub and reveals setup instructions. The Package and Agent tabs retain browser drafts while switching tabs. New with CLI shows the install command and task-specific commands.
+
 Build and the Chat Library show family-wide support with a family icon and “All EVM chains” or “All Solana chains”. Library network filters include packages declaring the selected chain’s family. The Build agent page shows the resolved chains.
 
 Build lists each live agent’s required packages first, followed by its optional defaults in published order. The pinned config supplies membership, and the publisher inventory and public catalog supply package names and logos. The agent page lists them as Library rows (the widget's shared `PackageSummary`) in a searchable list that scrolls in place, with an All / Always on / Optional filter.

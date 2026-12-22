@@ -60,3 +60,4 @@ export const operatePaymentsRoute = at("GET", operate("payments"));
 export const operateTransactionsRoute = at("GET", operate("transactions"));
 export const operateUsageRoute = at("GET", operate("usage"));
 export const operateModelKeysRoute = at("GET", operate("model-keys"));
+export const operateModelKeyTestRoute = at("POST", operate("model-keys/test"));

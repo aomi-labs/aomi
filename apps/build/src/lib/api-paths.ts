@@ -22,6 +22,7 @@ export const API_PATHS = {
       exchange: `${BUILD_API}/cli/exchange`,
       status: `${BUILD_API}/cli/status`,
     },
+    compile: `${BUILD_API}/runs/compile`,
     publisher: `${BUILD_API}/publishers/me`,
     agent: (name: string) => `${BUILD_API}/agents/${encodeURIComponent(name)}`,
     agentReleases: (name: string) =>
