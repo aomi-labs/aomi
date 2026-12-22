@@ -233,7 +233,7 @@ const ThreadScrollToBottom: FC = () => {
 const ThreadWelcome: FC = () => {
   const isLoading = useThread((t) => t.isLoading);
   const runtime = useOptionalAomiRuntime();
-  const { welcomeTitle = "What should happen on-chain?", opening } =
+  const { welcomeTitle = "What should happen on‑chain?", opening } =
     useComposerControl();
 
   // A saved chat on its way in shows nothing rather than a new chat.
@@ -250,8 +250,8 @@ const ThreadWelcome: FC = () => {
         exit={{ opacity: 0, y: 10 }}
         className="aui-thread-welcome-message flex flex-col items-center gap-4"
       >
-        <AomiMark size={52} className="text-aomi-fg" />
-        <h1 className="aui-thread-welcome-title text-aomi-fg type-display text-center">
+        <AomiMark size={52} />
+        <h1 className="aui-thread-welcome-title text-aomi-fg type-display text-balance text-center">
           {welcomeTitle}
         </h1>
       </m.div>
@@ -414,7 +414,7 @@ const ThreadSuggestions: FC = () => {
                       className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control flex h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-[11px] transition-colors @max-md:type-meta @max-md:gap-1 @max-md:px-2"
                       aria-label={suggestedAction.action}
                     >
-                      <suggestedAction.icon className="size-4 shrink-0" />
+                      <suggestedAction.icon className="text-aomi-accent size-4 shrink-0" />
                       {suggestedAction.label}
                     </button>
                   </ThreadPrimitive.Suggestion>
@@ -454,7 +454,7 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
     });
   };
   return (
-    <div className="border-aomi-border bg-aomi-well rounded-card shadow-lift duration-base ease-aomi focus-within:shadow-popover relative flex w-full flex-col border transition-shadow">
+    <div className="border-aomi-border bg-aomi-raised rounded-card shadow-lift duration-base ease-aomi focus-within:border-aomi-field-ring relative flex w-full flex-col border transition-colors">
       <QuestionDock
         references={
           mentions?.length
@@ -566,7 +566,7 @@ const CapabilityPickerButton: FC = () => {
       title={label}
       onMouseDown={(event) => event.preventDefault()}
       onClick={openCapabilityPicker}
-      className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control flex size-8 shrink-0 items-center justify-center transition-colors"
+      className="text-aomi-accent hover:bg-aomi-accent-subtle rounded-full flex size-8 shrink-0 items-center justify-center transition-colors"
     >
       <PlusIcon className="size-4" />
     </button>
@@ -620,7 +620,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
               variant="default"
               size="icon"
               data-testid={testIds.send}
-              className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) duration-fast mr-2 size-8 shrink-0 rounded-full p-1 transition-colors md:mr-2.5"
+              className="aui-composer-send bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast mr-2 size-8 shrink-0 rounded-full p-1 transition-colors md:mr-2.5"
               aria-label="Send message"
               // Focus stays in the input. Send swaps this button for Stop, and
               // removing the focused element restyles the page inside the click.
@@ -648,7 +648,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
                 "aui-composer-cancel mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5",
                 answering
                   ? "bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-hover"
-                  : "bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover)",
+                  : "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
               )}
               aria-label={
                 aomiRuntime?.isStopping
@@ -684,7 +684,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
             size="icon"
             aria-label="Submit answer"
             disabled={Boolean(aomiRuntime?.isStopping)}
-            className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
+            className="aui-composer-send bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
           >
             <ArrowUpIcon className="size-4" />
           </Button>
@@ -943,7 +943,7 @@ const MessageTime: FC = () => {
   return (
     <time
       dateTime={new Date(at).toISOString()}
-      className="type-meta tabular-nums"
+      className="type-meta font-mono tabular-nums"
       suppressHydrationWarning
     >
       {new Date(at).toLocaleTimeString([], {
@@ -978,7 +978,7 @@ const UserMessage: FC = () => {
           <div
             ref={content}
             onCopy={(event) => copySelection(event, scope)}
-            className="aui-user-message-content font-display bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]"
+            className="aui-user-message-content font-display bg-aomi-accent-subtle text-aomi-fg rounded-card type-body px-[15px] py-[11px] [overflow-wrap:anywhere]"
           >
             {isEmpty ? (
               <Skeleton className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
@@ -1062,13 +1062,13 @@ const EditComposer: FC = () => {
   return (
     <div className="aui-edit-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-4 px-2 first:mt-4">
       <EditCapabilityComposerProvider>
-        <ComposerPrimitive.Root className="aui-edit-composer-root border-aomi-border bg-aomi-surface-2 max-w-7/8 rounded-card ml-auto flex w-full flex-col border pt-3">
+        <ComposerPrimitive.Root className="aui-edit-composer-root border-aomi-border bg-aomi-raised focus-within:border-aomi-field-ring max-w-7/8 rounded-card ml-auto flex w-full flex-col border pt-3">
           <CapabilityMentionInput
             placeholder=""
             ariaLabel="Edit message"
             originalHints={originalHints}
             testId={testIds.editComposerInput}
-            className="aui-edit-composer-input text-aomi-fg placeholder:text-aomi-muted type-control min-h-[60px] w-full resize-none whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 outline-none"
+            className="aui-edit-composer-input font-display text-aomi-fg placeholder:text-aomi-muted type-control min-h-[60px] w-full resize-none whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 outline-none"
             autoFocus
           />
 

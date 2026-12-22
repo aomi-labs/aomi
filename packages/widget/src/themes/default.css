@@ -238,9 +238,13 @@
 /* A dropdown or menu surface, and a row inside it. */
 @utility aomi-menu-panel {
   @apply rounded-card border-aomi-border bg-aomi-raised text-aomi-fg shadow-popover border;
+
+  & .aomi-menu-row:is([aria-selected="true"], [aria-pressed="true"], [data-chosen="true"]) {
+    background-color: var(--aomi-accent-subtle);
+  }
 }
 
-/* A checkmark identifies the chosen option. Only hover and focus fill a row. */
+/* Menus with a persistent selection set its fill on the row. */
 @utility aomi-menu-row {
   @apply rounded-control;
 
@@ -472,7 +476,7 @@
   /* surfaces */
   --aomi-bg: var(--aomi-paper);
   --aomi-raised: var(--aomi-panel); /* menus, modals, panels */
-  --aomi-well: var(--aomi-g0); /* sidebars, chat input and transaction steps */
+  --aomi-well: var(--aomi-g0); /* sidebars and transaction steps */
   --aomi-surface: var(--aomi-g1); /* messages, bands and tonal fills */
   --aomi-surface-2: var(--aomi-g1); /* fills that sit on a panel */
   --aomi-border: var(--aomi-line); /* hairlines: never a fill grey */

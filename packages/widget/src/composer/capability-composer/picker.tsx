@@ -97,7 +97,7 @@ export function TokenRowBody({
       </span>
       <span className="ml-2 flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap">
         {item.holding ? (
-          <span className="text-aomi-muted type-label tabular-nums">
+          <span className="text-aomi-muted type-label font-mono tabular-nums">
             {item.holding}
           </span>
         ) : null}
@@ -106,7 +106,7 @@ export function TokenRowBody({
             {scoped.address !== NATIVE ? (
               <span
                 title={scoped.address}
-                className="text-aomi-muted type-label tabular-nums"
+                className="text-aomi-muted type-label font-mono tabular-nums"
               >
                 {shortAddress(scoped.address)}
               </span>
@@ -242,7 +242,7 @@ export function CapabilityPicker({
                         onMouseDown={(event) => event.preventDefault()}
                         onPointerMove={() => onHighlight(index)}
                         onClick={() => onSelect(item)}
-                        className="hover:bg-aomi-hover aria-selected:bg-aomi-hover rounded-control flex min-h-11 w-full items-center gap-2.5 px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                        className="hover:bg-aomi-hover aria-selected:bg-aomi-accent-subtle rounded-control flex min-h-11 w-full items-center gap-2.5 px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {item.token ? (
                           <TokenRowBody item={item} token={item.token} />

@@ -184,6 +184,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
             <CommandGroup className={controlMenuGroupClass}>
               <CommandItem
                 value="auto"
+                data-chosen={isAuto}
                 disabled={isRunning}
                 onSelect={handleAutoSelect}
                 className={controlMenuItemClass}
@@ -216,6 +217,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
                     <CommandItem
                       key={model}
                       value={model}
+                      data-chosen={!isAuto && selectedModel === model}
                       disabled={isRunning}
                       onSelect={() => handleSelect(model)}
                       className={controlMenuItemClass}
