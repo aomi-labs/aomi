@@ -293,7 +293,7 @@
   inset: 4px auto 4px 4px;
   width: calc((100% - 8px) / 2);
   border-radius: 999px;
-  background: var(--landing-blue);
+  background: var(--landing-blue-soft);
   box-shadow: none;
   content: "";
   pointer-events: none;
@@ -324,7 +324,7 @@
 }
 
 .mandateTabs button[aria-selected="true"] {
-  color: var(--landing-on-accent);
+  color: var(--landing-blue);
 }
 
 .mandateBody {
@@ -1217,8 +1217,8 @@
   align-items: center;
   margin: 0 calc(-1 * var(--landing-page-inset));
   padding: 52px var(--landing-page-inset);
-  color: #fff;
-  background: var(--landing-blue);
+  color: #faf6ee;
+  background: #233d69;
 }
 
 .caseOutcome span {
@@ -3009,16 +3009,10 @@
   background-color: var(--landing-paper);
 }
 
-.fintechHero {
-  background: var(--landing-paper);
-}
-
-.tradingHero {
-  background:
-    linear-gradient(var(--landing-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--landing-grid) 1px, transparent 1px),
-    var(--landing-paper);
-  background-size: 52px 52px;
+.fintechHero,
+.tradingHero,
+.walletsHero {
+  background: var(--landing-atmosphere);
 }
 
 .tradingHero .sectorHeroCopy h1 span {
@@ -3565,6 +3559,7 @@
 }
 
 .metaMaskAomiLogoMark {
+  color: #233d69;
   width: 28px;
   height: 28px;
 }

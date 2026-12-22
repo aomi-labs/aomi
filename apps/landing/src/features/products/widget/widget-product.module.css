@@ -12,6 +12,7 @@
 }
 
 .hero {
+  background: var(--landing-atmosphere);
   padding: clamp(72px, 8vw, 118px) 0 72px;
   overflow: hidden;
 }
@@ -410,7 +411,7 @@
   inset: 4px auto 4px 4px;
   width: calc((100% - 8px) / 2);
   border-radius: 999px;
-  background: var(--landing-blue);
+  background: var(--landing-blue-soft);
   box-shadow: none;
   content: "";
   pointer-events: none;
@@ -443,7 +444,7 @@
 }
 
 .installModeSwitch button[aria-selected="true"] {
-  color: white;
+  color: var(--landing-blue);
 }
 
 .installCodeDescription {
@@ -772,7 +773,7 @@
   --product-bg: var(--landing-paper);
   --product-bg-muted: var(--landing-wash);
   --product-border: var(--landing-border);
-  --product-card: var(--landing-paper);
+  --product-card: var(--landing-raised);
   --product-card-muted: var(--landing-wash);
   --product-fg: var(--landing-copy);
   --product-fg-subtle: var(--landing-muted);
@@ -998,12 +999,14 @@
 
 .marketingTokens .primaryButton,
 .marketingTokens .primaryButton:hover {
-  color: #fff;
+  color: var(--landing-paper);
+  background: var(--landing-ink);
 }
 
 .marketingTokens .finalPrimary,
 .marketingTokens .finalPrimary:hover {
-  color: #fff;
+  color: var(--landing-paper);
+  background: var(--landing-ink);
 }
 
 .marketingTokens .choiceHeading h2,

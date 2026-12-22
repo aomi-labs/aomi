@@ -1,23 +1,20 @@
 .page {
-  --ink: #09090b;
-  --paper: #fff;
-  --soft: #f7f7f8;
-  --line: #dedee2;
-  --muted: #65656f;
-  --sky: #5288c2;
-  --sky-soft: #eaf2f9;
+  --ink: #1c171d;
+  --paper: #faf6ee;
+  --soft: #f4e3d9;
+  --line: #d8d2cc;
+  --muted: #625962;
+  --sky: #233d69;
+  --sky-soft: #e3edf6;
   --pink: #df5d90;
-  --font-pt-serif: "PT Serif";
   min-height: 100vh;
   background: var(--paper);
   color: var(--ink);
-  font-family: "Geist", "Inter", Arial, sans-serif;
+  font-family: var(--landing-sans);
   font-size: 17px;
   line-height: 1.72;
 }
 
-/* One white ground, no floating sheet: the hairline and the tinted gutter only
-   made sense while the page sat on grey. */
 .paper {
   width: min(1120px, calc(100% - 40px));
   margin: 0 auto;
@@ -37,7 +34,7 @@
   justify-content: space-between;
   gap: 20px;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -88,7 +85,7 @@
 .series {
   margin: 82px 0 18px;
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.15em;
@@ -97,7 +94,7 @@
 .header h1 {
   max-width: 900px;
   margin: 0;
-  font-family: "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: var(--landing-h1);
   font-weight: 400;
   letter-spacing: -0.045em;
@@ -107,7 +104,7 @@
   max-width: 760px;
   margin: 28px 0 40px;
   color: #4f4f58;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 25px;
   font-style: italic;
   line-height: 1.4;
@@ -117,7 +114,7 @@
   flex-wrap: wrap;
   gap: 10px 24px;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -135,7 +132,7 @@
 }
 .abstract h2 {
   margin: 0 0 12px;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 13px;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -164,7 +161,7 @@
 }
 .contents > b {
   grid-row: span 5;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -181,7 +178,7 @@
 }
 .contents a span {
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
 }
 
@@ -196,7 +193,7 @@
   gap: 16px;
   margin-bottom: 20px;
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -212,7 +209,7 @@
 .references h2 {
   max-width: 790px;
   margin: 0 0 32px;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: clamp(36px, 4.6vw, 54px);
   font-weight: 400;
   letter-spacing: -0.035em;
@@ -221,7 +218,7 @@
 .section h3 {
   max-width: 760px;
   margin: 42px auto 14px;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 26px;
   font-weight: 600;
   line-height: 1.25;
@@ -233,13 +230,13 @@
 }
 .section .lead {
   margin-bottom: 28px;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 24px;
   line-height: 1.5;
 }
 .cite {
   margin-left: 2px;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   line-height: 0;
 }
@@ -256,14 +253,14 @@
   border-bottom: 1px solid var(--line);
 }
 .thesisBox > b {
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .thesisBox p {
   margin: 10px 0 0;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 23px;
   line-height: 1.48;
 }
@@ -281,7 +278,7 @@
   border-bottom: 1px solid var(--line);
 }
 .methodGrid b {
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -318,7 +315,7 @@
 .posAxis {
   grid-column: 1 / -1;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.16em;
   text-align: center;
@@ -342,7 +339,7 @@
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -350,7 +347,7 @@
   display: block;
   margin-top: 6px;
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 9.5px;
   font-style: normal;
   letter-spacing: 0.1em;
@@ -370,7 +367,7 @@
 }
 .posAomi b {
   color: #416cac;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 21px;
   font-weight: 400;
 }
@@ -378,7 +375,7 @@
   display: block;
   margin-top: 3px;
   color: #5b83b3;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
 }
 .posFoot {
@@ -391,7 +388,7 @@
   padding-top: 12px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -405,7 +402,7 @@
   background: var(--soft);
 }
 .posPartners b {
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -414,7 +411,7 @@
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
 }
 
@@ -430,7 +427,7 @@
 }
 .dataNote strong {
   color: var(--sky);
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 58px;
   font-weight: 400;
   line-height: 1;
@@ -462,7 +459,7 @@
 }
 .figureTopline span {
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -522,7 +519,7 @@
 .paymentsDomain b,
 .commerceDomain b {
   display: block;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 18px;
   line-height: 1.15;
 }
@@ -586,7 +583,7 @@
   bottom: 4px;
   display: flex;
   gap: 7px;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -621,7 +618,7 @@
   width: 100%;
   height: auto;
   overflow: visible;
-  font-family: "Geist", "Inter", Arial, sans-serif;
+  font-family: var(--landing-sans);
 }
 .mgrid {
   stroke: var(--line);
@@ -633,7 +630,7 @@
 }
 .mband {
   fill: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -644,7 +641,7 @@
 }
 .maxisTitle {
   fill: var(--ink);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -661,7 +658,7 @@
 }
 .mrailA text,
 .mrailB text {
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -686,7 +683,7 @@
 }
 .mptExpanding {
   --bubbleFill: #e6f0f9;
-  --bubbleLine: #5288c2;
+  --bubbleLine: #233d69;
 }
 .mptEmerging {
   --bubbleFill: #fbf1dd;
@@ -715,7 +712,7 @@
 }
 .mlegend text {
   fill: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 9.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -743,11 +740,11 @@
 }
 .layer > span {
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
 }
 .layer b {
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 17px;
   line-height: 1.2;
 }
@@ -816,7 +813,7 @@
 }
 .assurance b {
   margin-bottom: 5px;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   line-height: 1.35;
@@ -865,14 +862,14 @@
   display: block;
   margin-bottom: 16px;
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
 }
 .tstepExt > span {
   color: #b8742a;
 }
 .tstep b {
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 17px;
 }
 .tstep p {
@@ -885,7 +882,7 @@
   display: block;
   margin-top: 10px;
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 9px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -898,7 +895,7 @@
   display: flex;
   grid-column: 1;
   align-items: center;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   line-height: 1.4;
@@ -920,7 +917,7 @@
   justify-content: center;
   border: 1px dashed #dcc6a8;
   color: #b8742a;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -945,11 +942,11 @@
   display: block;
   margin-bottom: 22px;
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
 }
 .lifecycle b {
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 17px;
 }
 .lifecycle p {
@@ -962,7 +959,7 @@
   display: block;
   margin-top: 10px;
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 9px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -972,7 +969,7 @@
   grid-template-columns: 3fr 4fr;
   margin-top: 8px;
   color: white;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 9px;
   letter-spacing: 0.07em;
   text-align: center;
@@ -1001,7 +998,7 @@
 .tableWrap caption {
   padding: 0 0 12px;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   text-align: left;
@@ -1012,7 +1009,7 @@
   border-top: 1px solid var(--ink);
   border-bottom: 1px solid var(--ink);
   background: var(--soft);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.06em;
   text-align: left;
@@ -1046,13 +1043,13 @@
   display: block;
   margin-bottom: 9px;
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .benchmark b {
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 21px;
 }
 .benchmark p {
@@ -1064,7 +1061,7 @@
 .versus {
   align-self: center;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 9px;
   line-height: 1.4;
   text-align: center;
@@ -1083,7 +1080,7 @@
 }
 .formula b {
   color: #8db4db;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1131,7 +1128,7 @@
 }
 .serviceCard h4 {
   margin: 0;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 19px;
   line-height: 1.3;
 }
@@ -1144,7 +1141,7 @@
 .serviceCard small {
   display: block;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -1168,7 +1165,7 @@
 .aomiBoundary span {
   display: block;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 9px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1176,7 +1173,7 @@
 .aomiBoundary b {
   display: block;
   margin-top: 9px;
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 17px;
 }
 .aomiBoundary p {
@@ -1210,7 +1207,7 @@
   background: #fcf3f7;
 }
 .disclosure b {
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1223,7 +1220,7 @@
 .conclusion {
   padding-top: 24px;
   border-top: 1px solid var(--ink);
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 25px;
   line-height: 1.5;
 }
@@ -1248,7 +1245,7 @@
 }
 .references li > span {
   color: var(--sky);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 10px;
 }
 .references li p {

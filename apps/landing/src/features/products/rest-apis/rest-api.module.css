@@ -13,13 +13,7 @@
 
 .hero {
   padding: clamp(74px, 8vw, 120px) 0 76px;
-  /* Grid ground, matching .fintechHero / .tradingHero and the editorial
-     routes, so every hero in the system stands on the same paper. */
-  background:
-    linear-gradient(var(--landing-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--landing-grid) 1px, transparent 1px),
-    var(--product-bg);
-  background-size: 54px 54px;
+  background: var(--landing-atmosphere);
 }
 
 .hero .shell {
@@ -1733,7 +1727,7 @@
   --product-bg: var(--landing-paper);
   --product-bg-muted: var(--landing-wash);
   --product-border: var(--landing-border);
-  --product-card: var(--landing-paper);
+  --product-card: var(--landing-raised);
   --product-card-muted: var(--landing-wash);
   --product-fg: var(--landing-copy);
   --product-fg-subtle: var(--landing-muted);
@@ -2187,8 +2181,8 @@
 
 .marketingTokens .codeTabActive {
   border: 0 !important;
-  background: var(--landing-blue) !important;
-  color: #fff !important;
+  background: var(--landing-blue-soft) !important;
+  color: var(--landing-blue) !important;
 }
 
 .codeBody {
@@ -2311,12 +2305,14 @@
 
 .marketingTokens .primaryButton,
 .marketingTokens .primaryButton:hover {
-  color: #fff;
+  color: var(--landing-paper);
+  background: var(--landing-ink);
 }
 
 .marketingTokens .finalPrimary,
 .marketingTokens .finalPrimary:hover {
-  color: #fff;
+  color: var(--landing-paper);
+  background: var(--landing-ink);
 }
 
 .marketingTokens .contractCopy h2,
