@@ -418,7 +418,7 @@ export function PolicyChangePanel({
       <PolicyChangeCard
         change={change}
         client={client}
-        className="w-full"
+        className="w-full [&_h4]:whitespace-normal [&_h4]:[overflow-wrap:anywhere]"
         onDecided={(_, outcome) =>
           // A decision that lands after the page moved to another change is
           // that other change's, not this one's.
