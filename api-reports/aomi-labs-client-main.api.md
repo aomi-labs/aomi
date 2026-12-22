@@ -910,6 +910,7 @@ export type AomiAgentWalletConnection = {
 
 // @public (undocumented)
 export type AomiAgentWalletCreate = {
+    askMode?: "instant";
     id?: string;
     name: string;
     families?: AomiWalletFamily[];
