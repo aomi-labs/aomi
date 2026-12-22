@@ -61,6 +61,15 @@ export function projectCommitEvent(
   }
 }
 
+/** Map each wallet callback turn (`broadcast-terminal:<id>`) to its admitting turn. */
+export function commitCallbackOwners(
+  events: readonly Event[],
+): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const event of events) projectCommitEvent(event, owners);
+  return owners;
+}
+
 /** A rerun also removes wallet callbacks, including callbacks that
  * spawned another commit or arrived after the branch. Keep the raw ledger. */
 export function removedTurnIds(events: readonly Event[]): Set<string> {
@@ -69,8 +78,7 @@ export function removedTurnIds(events: readonly Event[]): Set<string> {
     if (event.type === "branch")
       for (const turn of event.removed_turn_ids) removed.add(turn);
   if (!removed.size) return removed;
-  const owners = new Map<string, string>();
-  for (const event of events) projectCommitEvent(event, owners);
+  const owners = commitCallbackOwners(events);
   const children = new Map<string, string[]>();
   for (const [callback, parent] of owners) {
     const list = children.get(parent) ?? [];
