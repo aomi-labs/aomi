@@ -745,6 +745,10 @@ export function SheetHeader(input: {
 export type SheetPurpose = {
     icon?: ReactNode;
     text: string;
+    plan?: {
+        label: string;
+        value: string;
+    }[];
 };
 
 // @public (undocumented)
