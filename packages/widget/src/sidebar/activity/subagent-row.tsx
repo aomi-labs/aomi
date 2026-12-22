@@ -101,7 +101,7 @@ function SubagentStatus({
       {status === "completed" ? null : status === "running" ? (
         <CircleNotchIcon
           aria-hidden="true"
-          className="size-4 animate-spin motion-reduce:animate-none"
+          className="text-aomi-accent size-4 animate-spin motion-reduce:animate-none"
         />
       ) : (
         <WarningCircleIcon aria-hidden="true" className="size-4" />
