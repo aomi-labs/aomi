@@ -1,0 +1,175 @@
+1
+00:00:03,400 --> 00:00:06,320
+You ask an agent to swap 500 USDC.
+
+2
+00:00:06,400 --> 00:00:09,320
+That request is your intent.
+
+3
+00:00:09,400 --> 00:00:12,320
+The model makes one typed call to Aomi.
+
+4
+00:00:12,400 --> 00:00:15,320
+Only the harness reads the chain directly.
+
+5
+00:00:15,400 --> 00:00:18,320
+It stages, simulates and commits the transaction.
+
+6
+00:00:18,400 --> 00:00:21,320
+Both agents start with intent and build something.
+
+7
+00:00:21,400 --> 00:00:24,320
+Code goes through review and tests before deployment.
+
+8
+00:00:24,400 --> 00:00:27,320
+A signature alone can’t catch every mistake or attack.
+
+9
+00:00:27,400 --> 00:00:30,320
+A valid transaction can still be wrong for you.
+
+10
+00:00:30,400 --> 00:00:33,320
+Once it settles, it’s final.
+
+11
+00:00:33,400 --> 00:00:36,320
+We start checking while the agent is building.
+
+12
+00:00:36,400 --> 00:00:39,320
+We simulate the swap on a fork of the live chain.
+
+13
+00:00:39,400 --> 00:00:42,320
+If it fails, the model gets the error.
+
+14
+00:00:42,400 --> 00:00:45,320
+The model fixes the transaction and tries again.
+
+15
+00:00:45,400 --> 00:00:48,320
+The harness commits only a transaction that passes.
+
+16
+00:00:48,400 --> 00:00:51,320
+The agent never holds your signing key.
+
+17
+00:00:51,400 --> 00:00:54,320
+It sends a request to a separate wallet module.
+
+18
+00:00:54,400 --> 00:00:57,320
+The key stays inside a secure enclave.
+
+19
+00:00:57,400 --> 00:01:00,320
+The wallet checks the request against your policy.
+
+20
+00:01:00,400 --> 00:01:03,320
+Only then does it sign.
+
+21
+00:01:03,400 --> 00:01:06,320
+Your account has its own guard contract onchain.
+
+22
+00:01:06,400 --> 00:01:09,320
+It checks every transaction against your rules.
+
+23
+00:01:09,400 --> 00:01:12,320
+You can block sanctioned recipients or cap spending.
+
+24
+00:01:12,400 --> 00:01:15,320
+Break a rule and the guard reverts the transaction.
+
+25
+00:01:15,400 --> 00:01:18,320
+Even a valid signature can’t override that check.
+
+26
+00:01:18,400 --> 00:01:21,320
+The signed swap waits in the mempool.
+
+27
+00:01:21,400 --> 00:01:24,320
+A builder selects transactions for the next block.
+
+28
+00:01:24,400 --> 00:01:27,320
+It checks each one against the protocol’s assertions.
+
+29
+00:01:27,400 --> 00:01:30,320
+It removes any that fail before sealing the block.
+
+30
+00:01:30,400 --> 00:01:33,320
+The network adds the block to the chain.
+
+31
+00:01:33,400 --> 00:01:36,320
+Your swap has settled.
+
+32
+00:01:36,400 --> 00:01:39,320
+The build check catches wrong decimals and stale routes.
+
+33
+00:01:39,400 --> 00:01:42,320
+Signing policy can catch a swapped payload.
+
+34
+00:01:42,400 --> 00:01:45,320
+The guard can block a sanctioned recipient.
+
+35
+00:01:45,400 --> 00:01:48,320
+The builder can drop a sandwich attack.
+
+36
+00:01:48,400 --> 00:01:51,320
+Only a transaction that passes every gate settles.
+
+37
+00:01:51,400 --> 00:01:54,320
+Your identity persists across workflows.
+
+38
+00:01:54,400 --> 00:01:57,320
+Your account holds the money.
+
+39
+00:01:57,400 --> 00:02:00,320
+You decide what each agent can access.
+
+40
+00:02:00,400 --> 00:02:03,320
+You can set a different limit for each session.
+
+41
+00:02:03,400 --> 00:02:06,320
+Each session’s authority expires.
+
+42
+00:02:06,400 --> 00:02:09,320
+The same checks apply beyond onchain accounts.
+
+43
+00:02:09,400 --> 00:02:12,320
+They can also govern bank and exchange access.
+
+44
+00:02:12,400 --> 00:02:15,320
+Think of it as OAuth for money.

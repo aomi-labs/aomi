@@ -1,0 +1,15 @@
+kit
+  ok    kit.js mark matches assets/logo/aomi-mark.svg
+  ok    colours match src/tokens/tokens.css
+
+intent-atlas
+  ok    kit copy is current
+  ok    film.html use the kit
+  ok    1920×1080
+  ok    30 fps
+  ok    140.0 s (fits X's 140 s)
+  ok    -15.9 LUFS
+  ok    ends on paper (the lockup), not black
+  ok    preview 14.7 MB
+
+all good
