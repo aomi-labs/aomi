@@ -123,7 +123,7 @@ export function TokenDetail({
       )}
       <Rows>
         {held?.amount != null && (
-          <Row label="Wallet balance">
+          <Row label="Wallet balance" mono>
             {formatAmount(held.amount)} {symbol}
             {held.usd != null && (
               <span className="text-aomi-muted font-normal">
@@ -134,7 +134,7 @@ export function TokenDetail({
           </Row>
         )}
         {address && address !== "native" && (
-          <Row label="Address">
+          <Row label="Address" mono>
             {href ? (
               <a
                 className="text-aomi-accent-strong hover:underline"
@@ -242,10 +242,14 @@ export function WalletDetail({
       <Header
         Icon={Icon}
         title={name}
-        detail={<span title={address}>{shortAddress(address)}</span>}
+        detail={
+          <span className="font-mono" title={address}>
+            {shortAddress(address)}
+          </span>
+        }
       />
       {total != null && (
-        <div className="type-title-page mt-2 font-medium tabular-nums tracking-tight">
+        <div className="type-title-page mt-2 font-mono font-medium tracking-tight tabular-nums">
           {formatUsd(total)}
           {!!read &&
             (read.unpriced > 0 ||
@@ -263,6 +267,7 @@ export function WalletDetail({
             t.amount != null && (
               <Row
                 key={t.group}
+                mono
                 label={
                   <span className="inline-flex items-center gap-1">
                     <Coin className="size-3.5" />

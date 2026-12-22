@@ -86,7 +86,7 @@ export function OnchainLink({
       <a
         href={safeHref}
         className={cn(
-          "aui-md-a text-primary hover:text-primary/80 underline underline-offset-2",
+          "aui-md-a text-aomi-accent hover:text-aomi-accent-strong underline underline-offset-2",
           className,
         )}
         {...props}

@@ -214,10 +214,10 @@ export function Trend({
         </span>
       </div>
       <div className="flex items-baseline justify-between gap-3">
-        <b className="type-title-page font-semibold">
+        <b className="type-title-page font-mono font-semibold">
           {formatValue(point.c, metric)}
         </b>
-        <span className="text-aomi-muted type-meta text-right">
+        <span className="text-aomi-muted type-meta text-right font-mono">
           {!active ? (
             <>
               <span className="text-aomi-fg font-medium">{change}</span>
@@ -348,7 +348,7 @@ export function Trend({
         </div>
         <div
           aria-hidden
-          className="text-aomi-muted type-label relative w-14 shrink-0 font-normal"
+          className="text-aomi-muted type-label font-mono relative w-14 shrink-0 font-normal"
         >
           {ticks.map((tick) => (
             <span
@@ -363,7 +363,7 @@ export function Trend({
       </div>
       <div
         aria-hidden
-        className="text-aomi-muted type-label mr-16 flex justify-between font-normal"
+        className="text-aomi-muted type-label mr-16 font-mono flex justify-between font-normal"
       >
         {stops.map((stop, order) => (
           <span
@@ -380,7 +380,7 @@ export function Trend({
         <div className="text-aomi-muted type-meta flex flex-wrap gap-x-3 gap-y-1">
           {facts.map(([name, value]) => (
             <span key={name}>
-              {name} <b className="text-aomi-fg font-medium">{value}</b>
+              {name} <b className="text-aomi-fg font-mono font-medium">{value}</b>
             </span>
           ))}
         </div>

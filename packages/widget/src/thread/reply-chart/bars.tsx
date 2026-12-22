@@ -93,7 +93,7 @@ export function Bars({ chart, label }: { chart: BarChart; label: Label }) {
             </span>
             <b
               className={cn(
-                "type-row font-semibold",
+                "type-row font-mono font-semibold",
                 vertical &&
                   "@[32rem]:col-start-1 @[32rem]:row-start-1 @[32rem]:mb-[calc(var(--rise)*140px+6px)] @[32rem]:self-end",
               )}

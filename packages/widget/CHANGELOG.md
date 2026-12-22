@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.56
+
+- Align amounts in reply tables, charts and quotes. Show report status beside the title.
+
 ## 6.0.55
 
 - Keep the transaction step still while awaiting a signature and distinguish wallet outcomes in history.
