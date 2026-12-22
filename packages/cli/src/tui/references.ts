@@ -93,7 +93,7 @@ export class References {
       details.join(" · ") ||
       (ref.kind === "out" ? (fact?.entity ?? "Reported by this turn") : id);
     this.seen.set(id, { label, detail: plain(detail) });
-    return paint.cyan(label);
+    return paint.accent(label);
   };
   text = (text: string) =>
     text.replace(/\{\{([^{}\n]{1,240})\}\}/gu, (_, id: string) =>

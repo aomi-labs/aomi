@@ -146,8 +146,8 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   const terminal = new ProcessTerminal();
   const tui = new TuiAltScreen(terminal);
   const listTheme = {
-    selectedPrefix: paint.cyan,
-    selectedText: paint.cyan,
+    selectedPrefix: paint.accent,
+    selectedText: paint.accent,
     description: paint.dim,
     scrollInfo: paint.dim,
     noMatch: paint.dim,
@@ -256,7 +256,8 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     invalidate() {},
     render(width) {
       const lines = [
-        paint.dim(`aomi ${packageJson.version} · thread "${plain(title)}"`),
+        paint.brand(`aomi ${packageJson.version}`) +
+          paint.dim(` · thread "${plain(title)}"`),
       ];
       if (lastWidth !== width) {
         lastWidth = width;
@@ -294,7 +295,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
           "",
           paint.dim("ctrl+g  ") +
             latest.rendered.prompts
-              .map((p) => paint.cyan(p.split("|")[0]!))
+              .map((p) => paint.accent(p.split("|")[0]!))
               .join("    "),
         );
       }
@@ -1164,19 +1165,19 @@ function signInBox(
   const size = Math.min(width, Math.max(48, visibleWidth(prompt.url) + 12));
   const inner = size - 4;
   const row = (text: string) =>
-    `${paint.cyan("│")} ${truncateToWidth(text, inner, "…", true)} ${paint.cyan("│")}`;
+    `${paint.accent("│")} ${truncateToWidth(text, inner, "…", true)} ${paint.accent("│")}`;
   const titleText = "┌ Sign in to Aomi ";
   return [
-    paint.cyan(
+    paint.accent(
       `${titleText}${"─".repeat(Math.max(0, size - visibleWidth(titleText) - 1))}┐`,
     ),
     row(`${paint.dim("Open ")} ${plain(prompt.url)}`),
     row(`${paint.dim("Code ")} ${paint.bold(plain(prompt.code))}`),
     row(""),
     row(
-      `${paint.yellow("◐")} Waiting for approval   ${paint.cyan(paint.bold("o"))} Open in browser`,
+      `${paint.yellow("◐")} Waiting for approval   ${paint.accent(paint.bold("o"))} Open in browser`,
     ),
-    paint.cyan(`└${"─".repeat(size - 2)}┘`),
+    paint.accent(`└${"─".repeat(size - 2)}┘`),
   ];
 }
 
@@ -1197,7 +1198,7 @@ function commitBox(card: Card, local: boolean, width: number): string[] {
       ? paint.red
       : paint.yellow;
   const key = (letter: string, label: string) =>
-    `${paint.cyan(paint.bold(letter))} ${label}`;
+    `${paint.accent(paint.bold(letter))} ${label}`;
   return [
     paint.yellow(
       `${titleText}${"─".repeat(Math.max(0, width - visibleWidth(titleText) - 1))}┐`,

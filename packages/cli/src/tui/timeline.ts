@@ -251,7 +251,7 @@ export function timeline(
   const refs = new References(facts, labels);
   const groups = new Map<string, string>();
   const lines: string[] = [];
-  if (turn.text) lines.push(paint.cyan("›") + " " + plainText(turn.text), "");
+  if (turn.text) lines.push(paint.accent("›") + " " + plainText(turn.text), "");
   const visible = items.flatMap<Item>((item) => {
     if (item.kind !== "tool") return [item];
     const { tool } = item;
@@ -303,7 +303,7 @@ export function timeline(
       (seconds % 60) +
       "s";
     const mark = live
-      ? paint.cyan("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[Math.floor(now / 100) % 10]!)
+      ? paint.accent("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[Math.floor(now / 100) % 10]!)
       : paint.dim(open ? "⌄" : "›");
     const header =
       mark +

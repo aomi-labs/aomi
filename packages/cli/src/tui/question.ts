@@ -76,7 +76,7 @@ export class Question {
     const f = this.field;
     const r = this.action.request;
     const lines = [
-      paint.cyan("◆ ") +
+      paint.accent("◆ ") +
         paint.bold(plain(r.kind === "form" ? r.title : f.label)) +
         paint.dim("  " + (this.index + 1) + "/" + this.fields.length),
     ];
@@ -104,7 +104,7 @@ export class Question {
       if (i < start || i >= start + 7) continue;
       const selected = Array.isArray(selections) && selections.includes(o.id);
       lines.push(
-        (i === this.cursor ? paint.cyan(" › ") : "   ") +
+        (i === this.cursor ? paint.accent(" › ") : "   ") +
           (f.field_type === "multi_select"
             ? selected
               ? "[✓] "
