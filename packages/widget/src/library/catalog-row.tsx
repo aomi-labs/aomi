@@ -28,7 +28,7 @@ export function VerificationMark({ verified }: { verified: boolean }) {
     <SealCheckIcon
       role="img"
       aria-label="Verified"
-      className="text-aomi-accent-strong inline size-3.5 shrink-0 align-[-2px]"
+      className="text-aomi-fg inline size-3.5 shrink-0 align-[-2px]"
     />
   ) : (
     <StatusPill tone="warning">Unverified</StatusPill>
@@ -115,7 +115,7 @@ function ActionLabel({ children }: { children: string }) {
 }
 
 const ROW_ACTION =
-  "text-aomi-muted group-data-selected:text-aomi-accent-strong gap-0 h-8 px-2 max-md:h-9 max-md:px-[11px]";
+  "text-aomi-fg gap-0 h-8 px-2 max-md:h-9 max-md:px-[11px]";
 
 function RowAction({
   row,
@@ -229,7 +229,7 @@ export function CatalogRow({
               <LockIcon
                 role="img"
                 aria-label="Private"
-                className="text-aomi-muted size-3.5 shrink-0"
+                className="text-aomi-fg size-3.5 shrink-0"
               />
             ) : null
           }
