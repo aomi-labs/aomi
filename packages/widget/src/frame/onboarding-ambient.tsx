@@ -35,26 +35,80 @@ function usePrices(asset?: string) {
   return read && read.asset === asset ? read.prices : undefined;
 }
 
-function SceneChart({ scene }: { scene: Scene }) {
+/** One line that splits into what the bet pays and what it costs, to scale. */
+function OutcomeChart({ win, lose, side }: NonNullable<Scene["outcome"]>) {
+  const top = (value: number) => 82 - (70 * (value + lose)) / (win + lose);
+  const branch = (value: number) =>
+    `M58 ${top(0)}C76 ${top(0)} 74 ${top(value)} 88 ${top(value)}`;
+  const other = side === "YES" ? "NO" : "YES";
+  return (
+    <div className="aomi-scene-chart">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path className="aomi-scene-fill" d={`${branch(win)}V${top(0)}Z`} />
+        <path
+          className="aomi-scene-line"
+          d={`M0 ${top(0)}H58${branch(win).slice(branch(win).indexOf("C"))}`}
+        />
+        <path className="aomi-scene-line" data-quiet d={branch(-lose)} />
+      </svg>
+      <span
+        className="aomi-scene-end"
+        style={{ left: "88%", top: `${top(win)}%` }}
+      >
+        {side ?? "Win"} +{formatUsd(win)}
+      </span>
+      <span
+        className="aomi-scene-end"
+        data-quiet
+        style={{ left: "88%", top: `${top(-lose)}%` }}
+      >
+        {side ? other : "Lose"} −{formatUsd(lose)}
+      </span>
+    </div>
+  );
+}
+
+function RouteChart({ from, to, receive }: NonNullable<Scene["route"]>) {
+  return (
+    <div className="aomi-scene-chart">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path className="aomi-scene-fill" d="M12 70C35 8 65 8 88 70Z" />
+        <path className="aomi-scene-line" d="M12 70C35 8 65 8 88 70" />
+      </svg>
+      <span className="aomi-scene-stop" style={{ left: "12%" }}>
+        {from}
+      </span>
+      <span className="aomi-scene-stop" style={{ left: "88%" }}>
+        {to}
+        {receive && ` · ${receive}`}
+      </span>
+    </div>
+  );
+}
+
+function PriceChart({ scene }: { scene: Scene }) {
   const prices = usePrices(scene.asset);
-  const { growth } = scene;
+  const { growth, liquidation } = scene;
+  const latest = prices?.at(-1);
+  const near = (value?: number) =>
+    !!value && !!latest && value > latest / 2 && value < latest * 2;
   const points = growth
     ? Array.from(
         { length: 13 },
         (_, month) => growth.from * (1 + growth.apy / 100) ** (month / 12),
       )
     : prices && prices.length > 1
-      ? prices
+      ? [...prices, ...(near(scene.now) ? [scene.now!] : [])]
       : undefined;
   const last = points?.at(-1);
   // A dollar figure far from the price is an amount, not a price to watch.
   const level =
-    scene.asset &&
-    scene.level &&
-    !(last && scene.level.value > last / 2 && scene.level.value < last * 2)
-      ? undefined
-      : scene.level;
-  const values = [...(points ?? []), ...(level ? [level.value] : [])];
+    scene.asset && !near(scene.level?.value) ? undefined : scene.level;
+  const values = [
+    ...(points ?? []),
+    ...(level ? [level.value] : []),
+    ...(points && liquidation ? [liquidation] : []),
+  ];
   const low = Math.min(...values);
   const span = Math.max(...values) - low || 1;
   const top = (value: number) =>
@@ -68,41 +122,59 @@ function SceneChart({ scene }: { scene: Scene }) {
     )
     .join("L");
   return (
+    <div className="aomi-scene-chart">
+      {line && (
+        <svg
+          key={growth ? "growth" : scene.asset}
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          <path className="aomi-scene-fill" d={`M${line}L${end} 100L0 100Z`} />
+          <path className="aomi-scene-line" pathLength={1} d={`M${line}`} />
+        </svg>
+      )}
+      {level && (
+        <span
+          className="aomi-scene-level"
+          data-below={growth ? true : undefined}
+          style={{ top: `${top(level.value)}%` }}
+        >
+          <span>{level.label}</span>
+        </span>
+      )}
+      {points && liquidation && (
+        <span
+          className="aomi-scene-level"
+          data-risk
+          style={{ top: `${top(liquidation)}%` }}
+        >
+          <span>Liquidation · {formatUsd(liquidation)}</span>
+        </span>
+      )}
+      {last !== undefined && (
+        <span
+          className="aomi-scene-end"
+          style={{ left: `${end}%`, top: `${top(last)}%` }}
+        >
+          {formatUsd(last)}
+          {growth && " in a year"}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function SceneChart({ scene }: { scene: Scene }) {
+  return (
     <>
       {scene.token && <span className="aomi-scene-word">{scene.token}</span>}
-      <div className="aomi-scene-chart">
-        {line && (
-          <svg
-            key={growth ? "growth" : scene.asset}
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-          >
-            <path
-              className="aomi-scene-fill"
-              d={`M${line}L${end} 100L0 100Z`}
-            />
-            <path className="aomi-scene-line" pathLength={1} d={`M${line}`} />
-          </svg>
-        )}
-        {level && (
-          <span
-            className="aomi-scene-level"
-            data-below={growth ? true : undefined}
-            style={{ top: `${top(level.value)}%` }}
-          >
-            <span>{level.label}</span>
-          </span>
-        )}
-        {last !== undefined && (
-          <span
-            className="aomi-scene-end"
-            style={{ left: `${end}%`, top: `${top(last)}%` }}
-          >
-            {formatUsd(last)}
-            {growth && " in a year"}
-          </span>
-        )}
-      </div>
+      {scene.outcome ? (
+        <OutcomeChart {...scene.outcome} />
+      ) : scene.route ? (
+        <RouteChart {...scene.route} />
+      ) : (
+        <PriceChart scene={scene} />
+      )}
     </>
   );
 }

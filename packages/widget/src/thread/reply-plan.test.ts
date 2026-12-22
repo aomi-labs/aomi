@@ -30,3 +30,10 @@ it.each([
 ])("rejects malformed or interactive content %s", (note) =>
   expect(planRows("Margin | $50 | " + note)).toEqual([]),
 );
+
+it("shortens long token amounts and leaves prices alone", () =>
+  expect(
+    planRows(
+      "Receive | 498.697585 USDC\nETH | 0.033832 ETH\nEntry | $57.549",
+    ).map((row) => row.value),
+  ).toEqual(["498.69 USDC", "0.033832 ETH", "$57.549"]));

@@ -257,8 +257,10 @@ composer stay in place as the foreground moves. History arrows appear after
 the first exchange. There are no stage labels, page totals or final scene.
 Left and right arrow keys navigate history outside text entry and interactive controls.
 The background names the asset, then adds the visitor's figure and a chart from
-the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). It
-stays abstract until a figure exists. Quotes stay on the cards.
+the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). A bet
+draws its two endings to scale, a leveraged trade its entry and any stated
+liquidation price, and a transfer the two networks it joins. It stays abstract
+until a figure exists, and fades behind the reading column.
 A wallet that `portfolio_read` read for a guest is watched in memory, so forms
 and the background show its public balances. The activity panel is not mounted.
 Reduced motion disables the ambient transitions and page slides.

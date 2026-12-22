@@ -2,6 +2,14 @@ import { cn } from "@/lib/cn";
 
 export type PlanRow = { label: string; value: string; note?: string };
 
+/** Cuts a token amount to what a card can show. Never rounds it up. */
+const short = (value: string) =>
+  value.replace(
+    /^(~?)([1-9][\d,]*)\.(\d+)(?= [A-Za-z])/,
+    (_, about: string, whole: string, cents: string) =>
+      `${about}${whole}.${cents.slice(0, whole.length > 2 ? 2 : 4)}`,
+  );
+
 /** Up to three "label | value | note" lines. A malformed plan draws nothing. */
 export function planRows(body: string): PlanRow[] {
   // Plan cards and the sign-in sheet both render plain text. Decode only
@@ -20,11 +28,14 @@ export function planRows(body: string): PlanRow[] {
       label &&
       value &&
       !/[<>{}]/.test(line)
-      ? { label, value, note: note || undefined }
+      ? { label, value: short(value), note: note || undefined }
       : null;
   });
   return rows.length <= 3 && rows.every((row) => row !== null) ? rows : [];
 }
+
+/** "USDC" after an amount, set smaller so the figure keeps its line. */
+const UNIT = /(?<=\d) [A-Za-z]{2,6}$/;
 
 /** The plan's figures, one big number per card. */
 export function PlanCards({ rows }: { rows: PlanRow[] }) {
@@ -45,7 +56,8 @@ export function PlanCards({ rows }: { rows: PlanRow[] }) {
           <dt className="type-meta text-aomi-muted">{label}</dt>
           <dd className="m-0 min-w-0">
             <span className="type-amount block [overflow-wrap:anywhere]">
-              {value}
+              {value.replace(UNIT, "")}
+              <span className="type-body">{UNIT.exec(value)?.[0]}</span>
             </span>
             {note && (
               <span className="type-meta text-aomi-muted block">{note}</span>

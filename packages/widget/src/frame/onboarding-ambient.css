@@ -99,6 +99,13 @@
   color: var(--aomi-accent-strong);
   opacity: 0.4;
   transition: opacity 1.2s ease;
+  /* Loud beside the reading column, faint behind it. */
+  mask-image: linear-gradient(
+    to right,
+    black calc(50% - 26rem),
+    rgb(0 0 0 / 0.15) calc(50% - 21rem) calc(50% + 21rem),
+    black calc(50% + 26rem)
+  );
 }
 .aomi-ambient[data-plan] .aomi-scene-chart {
   opacity: 1;
@@ -150,11 +157,47 @@
   background: var(--aomi-fg);
   color: var(--aomi-bg);
 }
+/* The ending or price the visitor does not want is quieter, not hidden. */
+.aomi-scene-line[data-quiet] {
+  stroke-dasharray: 6 6;
+  opacity: 0.6;
+}
+.aomi-scene-end[data-quiet] {
+  background: var(--aomi-bg);
+  color: var(--aomi-fg);
+  box-shadow: inset 0 0 0 1px var(--aomi-border);
+}
+.aomi-scene-level[data-risk] {
+  color: var(--aomi-danger);
+}
+.aomi-scene-stop {
+  position: absolute;
+  top: 70%;
+  transform: translateX(-50%);
+  padding-top: 0.875rem;
+  font: 500 0.75rem/1rem var(--font-geist-mono, ui-monospace, monospace);
+  white-space: nowrap;
+}
+.aomi-scene-stop::before {
+  content: "";
+  position: absolute;
+  top: -0.3125rem;
+  left: calc(50% - 0.3125rem);
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: currentColor;
+}
 /* On a phone the text covers the whole width, so the picture stays behind it. */
 @media (max-width: 40rem) {
-  .aomi-ambient[data-plan] .aomi-scene-chart {
-    opacity: 0.3;
+  .aomi-scene-chart {
+    mask-image: none;
   }
+  .aomi-ambient[data-plan] .aomi-scene-chart {
+    opacity: 0.22;
+  }
+  .aomi-scene-level > span,
+  .aomi-scene-stop,
   .aomi-scene-end {
     display: none;
   }
