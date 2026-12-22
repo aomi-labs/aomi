@@ -738,10 +738,16 @@ it("keeps the approved revision visible after editing a scheduled workflow", asy
 });
 
 it("reuses just the program from the same version and requires fresh bindings at review", async () => {
-  openWorkflows({ ...workflow, inputs: [{ name: "amount", type: "amount" }] }, [
-    conditionJob,
-    { ...conditionJob, id: "old", workflow_version: 1 },
-  ]);
+  openWorkflows(
+    {
+      ...workflow,
+      inputs: [
+        { name: "amount", type: "amount" },
+        { name: "note", type: "text" },
+      ],
+    },
+    [conditionJob, { ...conditionJob, id: "old", workflow_version: 1 }],
+  );
   runtime.account.scheduleWorkflow
     .mockRejectedValueOnce(new Error("lost response"))
     .mockResolvedValue({ id: "new-watch" });
@@ -749,6 +755,9 @@ it("reuses just the program from the same version and requires fresh bindings at
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
   fireEvent.click(await screen.findByText("Use condition"));
   expect(screen.getByText("When Balance is positive")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("note"), {
+    target: { value: "w_123" },
+  });
   expect(screen.getByLabelText("amount")).toHaveValue("");
   fireEvent.change(screen.getByLabelText("amount"), {
     target: { value: "42.50" },
@@ -759,6 +768,7 @@ it("reuses just the program from the same version and requires fresh bindings at
   expect(screen.getByText("View code").closest("details")).not.toHaveAttribute(
     "open",
   );
+  expect(screen.getByText("w_123")).toBeVisible();
   expect(screen.getByText("42.50")).toBeTruthy();
   fireEvent.click(await screen.findByText("Save schedule"));
   await screen.findByRole("alert");
@@ -771,7 +781,7 @@ it("reuses just the program from the same version and requires fresh bindings at
   await waitFor(() =>
     expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(workflow.id, {
       version: 2,
-      inputs: { amount: "42.50" },
+      inputs: { amount: "42.50", note: "w_123" },
       permission: "read",
       request_id: expect.any(String),
       condition: {
@@ -1038,6 +1048,8 @@ it.each(["Time", "Condition"])(
     fireEvent.click(await screen.findByText("Trading wallet"));
     fireEvent.click(screen.getByText("Review"));
     expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+    expect(screen.getByText(/Trading wallet/)).toBeVisible();
+    expect(screen.getByText(/Savings/)).toBeVisible();
     fireEvent.click(await screen.findByText("Enable and save"));
     await waitFor(() =>
       expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(

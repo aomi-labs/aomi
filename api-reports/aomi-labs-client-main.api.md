@@ -4105,6 +4105,9 @@ export type PriceHistoryResponse = {
 export type PriceHistorySpan = "7d" | "30d" | "1y";
 
 // @public
+export function projectCommitEvent(event: Event_2, owners: Map<string, string>, controller?: CommitController): void;
+
+// @public
 export function projectCommitLifecycle(view: CommitView, phase?: CommitSubmissionPhase, recovery?: CommitRecoveryRecord, onChain?: OnChainOutcome): CommitPresentation;
 
 // @public

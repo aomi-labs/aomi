@@ -34,6 +34,7 @@ export { AomiCreditApiError } from "./account/credits";
 export { AgentApiError, AgentTransport } from "./agent/transport";
 export type { AgentAccessErrorCode } from "./agent/transport";
 export {
+  projectCommitEvent,
   projectConversationEvents,
   commitCallbackOwners,
   removedTurnIds,

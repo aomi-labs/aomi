@@ -54,7 +54,7 @@ export function SignerLabel({ address }: { address: string }) {
       {brand && (
         <>
           <BrandMark brand={brand} size={16} box={16} />
-          {brand}{" "}
+          {row?.label || brand}{" "}
         </>
       )}
       {shortAddress(address)}
@@ -83,6 +83,7 @@ export function RunFields({
       return value.length + (value.length === 1 ? " item" : " items");
     if (typeof value === "object") return Object.keys(value).length + " fields";
     if (typeof value !== "string") return String(value);
+    if (input?.type === "text" || input?.type === "choice") return value;
     if (input?.type === "split" && input.options?.length === 2)
       return `${input.options[0]} ${value}% · ${input.options[1]} ${100 - Number(value)}%`;
     const wallet = wallets.find(
