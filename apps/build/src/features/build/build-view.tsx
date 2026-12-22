@@ -389,7 +389,7 @@ export function BuildView() {
             <button
               type="button"
               onClick={toggleRecentRail}
-              className="icon-button inline-flex size-7 shrink-0 items-center justify-center rounded-control transition-colors"
+              className="icon-button inline-flex size-7 shrink-0 items-center justify-center rounded-pill transition-colors"
               title={recentOpen ? "Hide Recent (⌘B)" : "Show Recent (⌘B)"}
               aria-label={recentOpen ? "Hide Recent" : "Show Recent"}
               aria-pressed={recentOpen}
@@ -427,7 +427,7 @@ export function BuildView() {
               <button
                 type="button"
                 onClick={handleStop}
-                className="border-aomi-border text-aomi-fg hover:bg-aomi-hover inline-flex h-7 items-center gap-1 rounded-control border px-2 type-label"
+                className="border-aomi-border text-aomi-fg hover:bg-aomi-hover inline-flex h-7 items-center gap-1 rounded-pill border px-2 type-label"
               >
                 <SquareIcon weight="fill" className="size-2.5" />
                 Stop
@@ -436,7 +436,7 @@ export function BuildView() {
             <button
               type="button"
               onClick={handleNewSession}
-              className="border-aomi-border text-aomi-fg hover:bg-aomi-hover inline-flex h-7 items-center gap-1 rounded-control border px-2 type-label"
+              className="border-aomi-border text-aomi-fg hover:bg-aomi-hover inline-flex h-7 items-center gap-1 rounded-pill border px-2 type-label"
               title="New session (⌘N)"
             >
               <PlusIcon className="size-3" />

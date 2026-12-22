@@ -181,7 +181,7 @@ function Tile({
     <div className="border-aomi-border bg-aomi-raised rounded-card border px-4 py-3">
       <div className="text-aomi-muted type-meta">{label}</div>
       <div
-        className={`type-section-page tabular-nums ${tone === "bad" ? "text-aomi-danger" : tone === "warn" ? "text-aomi-warning" : "text-aomi-fg"}`}
+        className={`type-section-page font-mono tabular-nums ${tone === "bad" ? "text-aomi-danger" : tone === "warn" ? "text-aomi-warning" : "text-aomi-fg"}`}
       >
         {value}
       </div>
@@ -322,7 +322,7 @@ export function AgentHealthView({
 
       {/* Funnel */}
       <Panel title={`Conversion funnel · ${window}`}>
-        <div className="flex flex-wrap items-stretch gap-0">
+        <div className="flex flex-wrap items-stretch gap-y-2">
           {detail.funnel.map((stage, i) => {
             const prev = i > 0 ? detail.funnel[i - 1].value : null;
             const conv =
@@ -332,13 +332,13 @@ export function AgentHealthView({
             return (
               <div key={stage.label} className="flex items-center">
                 {i > 0 ? (
-                  <div className="text-aomi-muted px-3 text-center type-meta">
+                  <div className="text-aomi-muted px-3 text-center type-meta font-mono">
                     <div>→</div>
                     <div>{prev ? `${conv}%` : "—"}</div>
                   </div>
                 ) : null}
-                <div className="bg-aomi-surface-2 min-w-28 rounded-control px-4 py-3 text-center">
-                  <div className="type-title-page tabular-nums">
+                <div className="bg-aomi-surface-2 min-w-28 rounded-card px-4 py-3 text-center">
+                  <div className="type-title-page font-mono tabular-nums">
                     {stage.value ?? "—"}
                   </div>
                   <div className="text-aomi-muted type-meta">{stage.label}</div>
@@ -392,7 +392,7 @@ export function AgentHealthView({
               { values: detail.chatsHourly, className: "fill-aomi-success" },
             ]}
           />
-          <div className="text-aomi-muted mt-1 flex justify-between type-label">
+          <div className="text-aomi-muted mt-1 flex justify-between type-label font-mono">
             {[1, 0.75, 0.5, 0.25, 0]
               .map((fraction) => ago(seconds * fraction))
               .map((label) => (
@@ -405,7 +405,7 @@ export function AgentHealthView({
           right={<span className="text-aomi-muted type-meta">seconds · {window}</span>}
         >
           <LatencyChart values={detail.p95Hourly} window={window} />
-          <div className="text-aomi-muted mt-1 flex justify-between type-label">
+          <div className="text-aomi-muted mt-1 flex justify-between type-label font-mono">
             <span>{ago((seconds * 23) / 24)}</span>
             <span>
               peak{" "}
@@ -435,7 +435,7 @@ export function AgentHealthView({
               },
             ]}
           />
-          <div className="text-aomi-muted mt-1 flex justify-between type-label">
+          <div className="text-aomi-muted mt-1 flex justify-between type-label font-mono">
             <span>{detail.creditsDaily.days[0] ?? "—"}</span>
             <span>
               {detail.creditsDaily.days.at(-1) ?? "—"} ·{" "}
@@ -475,15 +475,15 @@ export function AgentHealthView({
                     className={dataTable.rowInteractive}
                   >
                     <td className={`${dataTable.td} type-address`}>{row.tool}</td>
-                    <td className={dataTable.td}>{row.calls ?? "—"}</td>
-                    <td className={dataTable.td}>{row.errors ?? "—"}</td>
+                    <td className={`${dataTable.td} font-mono`}>{row.calls ?? "—"}</td>
+                    <td className={`${dataTable.td} font-mono`}>{row.errors ?? "—"}</td>
                     <td
-                      className={`${dataTable.td} font-medium ${row.bad ? "text-aomi-danger" : ""}`}
+                      className={`${dataTable.td} font-mono font-medium ${row.bad ? "text-aomi-danger" : ""}`}
                     >
                       {row.errorRate}
                     </td>
-                    <td className={dataTable.td}>{row.p95}</td>
-                    <td className={`${dataTable.td} text-aomi-muted type-meta`}>{row.last}</td>
+                    <td className={`${dataTable.td} font-mono`}>{row.p95}</td>
+                    <td className={`${dataTable.td} text-aomi-muted type-meta font-mono`}>{row.last}</td>
                   </tr>
                 ))
               ) : (
@@ -527,7 +527,7 @@ export function AgentHealthView({
                       onClick={() => onOpenTx(tx.id)}
                       className={dataTable.rowInteractive}
                     >
-                      <td className={`${dataTable.td} text-aomi-muted type-meta`}>
+                      <td className={`${dataTable.td} text-aomi-muted type-meta font-mono`}>
                         {clockOf(tx)}
                       </td>
                       <td className={`${dataTable.td} max-w-64 truncate`}>
@@ -580,7 +580,7 @@ export function AgentHealthView({
                     <span className="min-w-0 truncate type-address">
                       {release.tag}
                     </span>
-                    <span className="text-aomi-muted type-meta">{release.when}</span>
+                    <span className="text-aomi-muted type-meta font-mono">{release.when}</span>
                     {release.current ? (
                       <StatusPill tone="success">current</StatusPill>
                     ) : (
@@ -618,7 +618,7 @@ export function AgentHealthView({
                   {entry.summary}
                 </span>
                 <span className="text-aomi-muted shrink-0 type-meta">
-                  {entry.eventType} · {entry.at}
+                  {entry.eventType} · <span className="font-mono">{entry.at}</span>
                 </span>
               </div>
             ))

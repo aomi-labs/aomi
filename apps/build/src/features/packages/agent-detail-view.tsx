@@ -288,7 +288,7 @@ export function AgentDetailView({ name }: { name: string }) {
                 )}
                 {plural(data.channels.length, "channel")} · release{" "}
                 <Mono>{releaseLabel(live)}</Mono> selected · recorded{" "}
-                {formatTime(live.created_at)}
+                <Mono>{formatTime(live.created_at)}</Mono>
               </p>
               <SourceStrip repo={live.source_repo} commit={live.commit} />
             </>

@@ -374,7 +374,7 @@ function TopBarTitle({ pathname }: { pathname: string }) {
 }
 
 const TOP_BUTTON =
-  "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control flex size-8 items-center justify-center transition-colors [&_svg]:size-4.5";
+  "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-pill flex size-8 items-center justify-center transition-colors [&_svg]:size-4.5";
 
 export function ControlPlaneShell({ children }: { children: React.ReactNode }) {
   return (

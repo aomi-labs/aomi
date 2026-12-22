@@ -57,7 +57,7 @@ function Stat({
       className="hover:bg-aomi-hover before:bg-aomi-border lg:not-first:before:w-px relative flex min-w-0 flex-col gap-1 px-4 py-[18px] transition-colors before:absolute before:inset-y-0 before:left-0 even:before:w-px focus-visible:-outline-offset-2 sm:px-5"
     >
       <span className="type-meta text-aomi-muted">{label}</span>
-      <span className="type-title-page truncate tabular-nums">{value}</span>
+      <span className="type-title-page truncate font-mono tabular-nums">{value}</span>
       <span className="type-meta text-aomi-muted truncate">{hint}</span>
     </Link>
   );
@@ -149,7 +149,7 @@ export function OverviewView() {
         />
       </section>
       {blocked.length > 0 && (
-        <section className="rounded-card border border-aomi-border p-4 space-y-2">
+        <section className="bg-aomi-raised rounded-card border border-aomi-border p-4 space-y-2">
           <h2 className="type-row">{blocked.length === 1 ? "1 agent needs a rebuild" : `${blocked.length} agents need a rebuild`}</h2>
           <p className="type-control text-aomi-muted">These agents cannot answer yet. Open an agent to check its packages and restore service.</p>
           <div className="flex flex-wrap gap-3">
@@ -297,14 +297,16 @@ export function OverviewView() {
                     )
                   }
                   title={`${entry.kind === "agent" ? entry.name : shortName(entry.id)} #${entry.release.number}`}
-                  description={new Date(
-                    entry.release.created_at,
-                  ).toLocaleString("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  description={
+                    <Mono>
+                      {new Date(entry.release.created_at).toLocaleString("en-GB", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </Mono>
+                  }
                   trailing={
                     <StatusPill
                       tone={entry.live && entry.kind === "package" ? "success" : "neutral"}

@@ -43,6 +43,10 @@
     touch-action: manipulation;
   }
 
+  :where(a, button).underline {
+    @apply text-aomi-accent-strong underline-offset-4;
+  }
+
   /* The Portal's scrollbar: a thumb with no track, shown on hover. */
   ::-webkit-scrollbar {
     width: 6px;
@@ -90,12 +94,12 @@
   @apply bg-aomi-hover;
 }
 .composer-surface {
-  @apply border-aomi-border bg-aomi-raised rounded-shell duration-fast border transition-shadow;
+  @apply border-aomi-border bg-aomi-raised rounded-shell duration-fast border transition-colors;
 }
 .composer-surface:focus-within {
-  @apply shadow-popover;
+  @apply border-aomi-ring;
 }
-/* The composer shadow signals text focus. Keep keyboard rings on its controls. */
+/* The composer border signals text focus. Keep keyboard rings on its controls. */
 .composer-surface textarea:focus-visible {
   outline: none;
 }
@@ -103,7 +107,7 @@
 /* A selectable row in a panel (settings nav, Create with AI rail): the
    shared nav row, grey on hover and blue when selected. */
 .interactive-item {
-  @apply aomi-nav-row text-aomi-muted rounded-control flex items-center gap-2 px-2.5 py-1.5 type-control duration-fast transition-colors;
+  @apply aomi-nav-row text-aomi-muted rounded-pill flex items-center gap-2 px-2.5 py-1.5 type-control duration-fast transition-colors;
 }
 .interactive-item:hover {
   @apply text-aomi-fg;
@@ -128,7 +132,7 @@
 }
 
 .context-chip {
-  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control inline-flex items-center gap-1 px-2 py-1 type-control duration-fast transition-colors;
+  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-pill inline-flex items-center gap-1 px-2 py-1 type-control duration-fast transition-colors;
 }
 .context-chip:focus-visible {
   @apply text-aomi-fg;
@@ -164,7 +168,7 @@
   @apply bg-aomi-surface-2 rounded-chip type-address px-1 py-0.5;
 }
 .md-thread pre {
-  @apply border-aomi-border bg-aomi-surface-2 rounded-control type-address mb-3 overflow-x-auto border p-3 leading-relaxed;
+  @apply border-aomi-border bg-aomi-surface-2 rounded-card type-address mb-3 overflow-x-auto border p-3 leading-relaxed;
 }
 .md-thread pre code {
   @apply bg-transparent p-0;

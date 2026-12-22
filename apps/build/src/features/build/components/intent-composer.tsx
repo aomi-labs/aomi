@@ -132,7 +132,7 @@ export const IntentComposer = forwardRef<
           placeholder={isLoading ? "Building… Esc to stop" : placeholder}
           rows={compact ? 2 : 3}
           className={cn(
-            "text-aomi-fg placeholder:text-aomi-muted w-full resize-none bg-transparent type-control leading-relaxed outline-none disabled:opacity-50",
+            "text-aomi-fg font-display placeholder:font-sans placeholder:text-aomi-muted w-full resize-none bg-transparent type-control leading-relaxed outline-none disabled:opacity-50",
             compact ? "min-h-[48px]" : "min-h-[72px]",
           )}
         />
@@ -141,7 +141,7 @@ export const IntentComposer = forwardRef<
           <div className="flex min-w-0 items-center gap-1.5">
             <ComposerModelPicker disabled={isLoading} />
             <span
-              className="context-chip pointer-events-none cursor-default opacity-80"
+              className="context-chip pointer-events-none cursor-default"
               title="Preview build — timers until remote generate is connected"
             >
               <LaptopIcon className="size-3.5 opacity-70" />

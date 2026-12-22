@@ -295,7 +295,7 @@ export function ReleasesView() {
                       </Cell>
                     ) : null}
                     <Cell width={120}>
-                      <span className="type-meta">
+                      <span className="type-meta font-mono">
                         {uploaded(release.created_at)}
                       </span>
                     </Cell>

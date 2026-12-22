@@ -110,7 +110,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
         {tx.block || tx.slot ? (
           <Field label={svm ? "Slot" : "Block"}>
             <Mono>{tx.block ?? tx.slot}</Mono>
-            <span className="text-aomi-muted ml-2 type-meta">
+            <span className="text-aomi-muted ml-2 type-meta font-mono">
               {secondsLabel(tx.createdAt)}
             </span>
           </Field>
@@ -147,15 +147,15 @@ function TxDetail({ tx }: { tx: TxRow }) {
           </Field>
         ) : null}
         <Field label={payout ? "Settlement amount" : "Value"}>
-          <span className="font-medium">{valueLabel(tx.value)}</span>
+          <span className="font-mono font-medium">{valueLabel(tx.value)}</span>
           {tx.valueUsd ? (
-            <span className="text-aomi-muted ml-2 type-meta">{tx.valueUsd}</span>
+            <span className="text-aomi-muted ml-2 type-meta font-mono">{tx.valueUsd}</span>
           ) : null}
         </Field>
         {tx.txFee ? (
           <Field label="Transaction fee">
-            <span className="font-medium">{tx.txFee}</span>
-            <span className="text-aomi-muted ml-2 type-meta">
+            <span className="font-mono font-medium">{tx.txFee}</span>
+            <span className="text-aomi-muted ml-2 type-meta font-mono">
               {svm
                 ? [
                     tx.computeUnits &&
@@ -176,7 +176,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
         ) : null}
         {tx.platformFee ? (
           <Field label="Platform fee">
-            <span className="font-medium">{tx.platformFee}</span>
+            <span className="font-mono font-medium">{tx.platformFee}</span>
           </Field>
         ) : null}
         {tx.nonce != null && !svm ? (
@@ -314,14 +314,14 @@ export function TransactionRows({
           <thead className={`${dataTable.head} sticky top-0 z-10`}>
             <tr>
               <th className={`${dataTable.th} w-10`} aria-label="expand" />
-              <th className={`${dataTable.th} w-44`}>Time</th>
+              <th className={`${dataTable.th} w-52`}>Time</th>
               <th className={`${dataTable.th} w-44`}>Agent</th>
               <th className={`${dataTable.th} w-28`}>Status</th>
               <th className={`${dataTable.th} w-28`}>Chain</th>
               <th className={`${dataTable.th} w-28`}>From</th>
               {show.to ? <th className={`${dataTable.th} w-28`}>To</th> : null}
               {show.value ? <th className={`${dataTable.th} w-24`}>Value</th> : null}
-              {show.description ? <th className={dataTable.th}>Description</th> : null}
+              {show.description ? <th className={`${dataTable.th} w-40`}>Description</th> : null}
               <th className={`${dataTable.th} w-28`}>Hash</th>
             </tr>
           </thead>
@@ -341,7 +341,7 @@ export function TransactionRows({
                         <CaretRightIcon className="size-3.5" />
                       )}
                     </td>
-                    <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap`}>
+                    <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap font-mono`}>
                       {secondsLabel(tx.createdAt)}
                     </td>
                     <td className={`${dataTable.td} min-w-0`}>

@@ -195,7 +195,7 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
         role="dialog"
         aria-label="Command palette"
         /* z-10: local stacking, the palette above its backdrop. */
-        className="border-aomi-border bg-aomi-raised relative z-10 w-full max-w-lg overflow-hidden rounded-card border shadow-modal"
+        className="border-aomi-border bg-aomi-raised relative z-10 w-full max-w-lg overflow-hidden rounded-shell border shadow-modal"
       >
         <div className="border-aomi-border border-b px-3 py-2">
           <input

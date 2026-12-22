@@ -79,7 +79,7 @@ function NewKey() {
       <input
         aria-label="Key name"
         placeholder="Key name, e.g. CI publish"
-        className={INPUT}
+        className={`${INPUT} max-sm:basis-full`}
         value={label}
         onChange={(event) => setLabel(event.target.value)}
       />
@@ -170,9 +170,8 @@ export function KeysView() {
               hint={
                 <>
                   <Mono>{key.prefix}…</Mono> ·{" "}
-                  {key.lastUsedAt
-                    ? `last used ${formatTime(key.lastUsedAt)}`
-                    : `created ${formatTime(key.createdAt)}`}
+                  {key.lastUsedAt ? "last used" : "created"}{" "}
+                  <Mono>{formatTime(key.lastUsedAt || key.createdAt)}</Mono>
                 </>
               }
             >

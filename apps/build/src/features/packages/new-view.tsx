@@ -34,7 +34,7 @@ const example = "https://github.com/aomi-labs/example";
 function Command({ value }: { value: string }) {
   const [message, setMessage] = useState("");
   return (
-    <div className="bg-aomi-surface-2 rounded-control flex flex-wrap items-center gap-3 p-3">
+    <div className="bg-aomi-surface-2 rounded-card flex flex-wrap items-center gap-3 p-3">
       <pre className="w-full min-w-0 type-control break-all whitespace-pre-wrap sm:w-auto sm:flex-1">
         <code>{value}</code>
       </pre>
@@ -127,7 +127,7 @@ export function NewView() {
       </nav>
       {mode === "Starter" && (
         <div className="max-w-3xl space-y-6">
-          <section className="bg-aomi-surface-2 rounded-control space-y-3 p-5">
+          <section className="bg-aomi-raised border-aomi-border rounded-card space-y-3 border p-5">
             <div>
               <h2 className="type-section-page">Savings Vault</h2>
               <p className="type-meta text-aomi-muted">

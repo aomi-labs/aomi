@@ -106,7 +106,7 @@ export function ReleaseHistory({
                 {"size" in release && `Release #${release.number} · `}
                 <Mono>{digestLabel(release.digest)}</Mono>
                 {" · "}
-                {formatTime(release.created_at)}
+                <Mono>{formatTime(release.created_at)}</Mono>
               </>
             }
             trailing={

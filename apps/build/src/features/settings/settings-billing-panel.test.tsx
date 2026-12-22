@@ -48,7 +48,7 @@ it("uses builder ownership and refreshes debt after shared checkout succeeds", a
       <SettingsBillingPanel />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText(/Pay \$10.00 to restore/)).toBeInTheDocument();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Pay $10.00 to restore");
   state.get.mockResolvedValue({
     balance_microusd: 0,
     debt_microusd: 0,
@@ -57,7 +57,7 @@ it("uses builder ownership and refreshes debt after shared checkout succeeds", a
   fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm test funding" }));
   expect(await screen.findByText("$0.00")).toBeInTheDocument();
-  expect(screen.queryByText(/Pay \$10.00 to restore/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   // The shell's debt banner reads this cache entry.
   expect(queryClient.getQueryData(["builder-credits"])).toMatchObject({
     debt_microusd: 0,

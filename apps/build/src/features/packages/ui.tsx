@@ -17,7 +17,7 @@ import {
 
 /** The kit's text input (h36, r10, 14px). */
 export const INPUT =
-  "border-aomi-border bg-aomi-raised text-aomi-fg rounded-control h-9 min-w-0 flex-1 border px-3 type-row font-normal";
+  "border-aomi-border bg-aomi-raised text-aomi-fg rounded-pill h-9 min-w-0 flex-1 border px-3 type-row font-normal";
 
 /**
  * A fixed-width trailing cell, so the cells of one list line up as columns.
@@ -305,7 +305,7 @@ export function SourceStrip({
           href={`${repoUrl(repo)}/blob/${commit ?? "HEAD"}/${file}`}
           target="_blank"
           rel="noreferrer"
-          className="text-aomi-fg font-medium hover:underline"
+          className="text-aomi-accent-strong font-medium hover:underline"
         >
           Edit in GitHub
         </a>
@@ -333,7 +333,7 @@ export function Notice({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
-      className="bg-aomi-surface-2 text-aomi-fg rounded-control flex items-center gap-2.5 px-3 py-2.5 type-meta"
+      className="bg-aomi-surface-2 text-aomi-fg rounded-card flex items-center gap-2.5 px-3 py-2.5 type-meta"
     >
       <InfoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
       <div className="min-w-0">{children}</div>

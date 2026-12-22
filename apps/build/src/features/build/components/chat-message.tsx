@@ -27,7 +27,7 @@ export function ChatMessage({
   if (role === "system") {
     return (
       <div className="mx-auto max-w-3xl px-1 py-1.5">
-        <div className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-control border px-3 py-1.5 text-center type-meta leading-5">
+        <div className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-card border px-3 py-1.5 text-center type-meta leading-5">
           {content}
         </div>
       </div>
@@ -78,7 +78,7 @@ export function ChatMessage({
             type="button"
             onClick={onStop}
             className={cn(
-              "border-aomi-border bg-aomi-raised text-aomi-muted hover:text-aomi-fg mt-2 inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 type-label transition-colors",
+              "border-aomi-border bg-aomi-raised text-aomi-muted hover:text-aomi-fg mt-2 inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-1 type-label transition-colors",
             )}
           >
             <SquareIcon weight="fill" className="size-2.5" />

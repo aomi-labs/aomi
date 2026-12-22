@@ -94,12 +94,12 @@ function CallCells({ detail }: { detail: Package | undefined }) {
     <>
       <Cell width={140}>
         <span className="flex flex-col">
-          <span className="type-meta">{label.count}</span>
+          <span className="type-meta font-mono">{label.count}</span>
           {label.note ? <span className="type-meta text-aomi-muted">{label.note}</span> : null}
         </span>
       </Cell>
       <Cell width={130}>
-        <span className="type-meta">
+        <span className="type-meta font-mono">
           {p95 == null ? "—" : `${Math.round(p95).toLocaleString("en-US")} ms`}
         </span>
       </Cell>
@@ -198,7 +198,7 @@ export function UsageView() {
                   </span>
                 </Cell>
                 <Cell width={120}>
-                  <span className="type-meta">
+                  <span className="type-meta font-mono">
                     {usage.data
                       ? `${creditsOf([agent.display_name, shortName(agent.id), agent.id]).toLocaleString("en-US")} credits`
                       : "—"}
@@ -286,7 +286,7 @@ export function UsageView() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div className="flex flex-col gap-0.5">
-            <span className="type-title-page tabular-nums">
+            <span className="type-title-page font-mono tabular-nums">
               {credits.data ? usd(credits.data.balance_microusd) : "—"}
             </span>
             <span className="type-meta text-aomi-muted">

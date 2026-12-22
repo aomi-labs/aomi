@@ -131,7 +131,7 @@ const OUTLINE_BTN = aomiButton({ size: "sm" });
 const GHOST_BTN = aomiButton({ variant: "ghost" });
 const DANGER_BTN = aomiButton({ variant: "danger-fill" });
 const INPUT =
-  "bg-aomi-raised text-aomi-fg placeholder:text-aomi-muted h-8 rounded-control border border-aomi-border px-2.5 type-control";
+  "bg-aomi-raised text-aomi-fg placeholder:text-aomi-muted h-8 rounded-pill border border-aomi-border px-2.5 type-control";
 
 function StatusBadge({ agentCount }: { agentCount: number }) {
   return agentCount > 0 ? (
@@ -259,8 +259,8 @@ function FundingSummary({
 
       <div className="text-aomi-muted type-label flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
         <span className="font-mono">{keyRow.keyPrefix}…</span>
-        <span>Added {formatTs(keyRow.createdAt)}</span>
-        {rotated ? <span>Rotated {formatTs(keyRow.updatedAt)}</span> : null}
+        <span>Added <span className="font-mono">{formatTs(keyRow.createdAt)}</span></span>
+        {rotated ? <span>Rotated <span className="font-mono">{formatTs(keyRow.updatedAt)}</span></span> : null}
         <span className="ml-auto">Usage totals · all time</span>
       </div>
     </section>
@@ -644,7 +644,7 @@ function KeyRow({
       {open ? (
         <div className="space-y-3.5 px-6 pb-5">
           {unresolved.length > 0 && (
-            <div className="rounded-control border-aomi-border space-y-2 border p-3">
+            <div className="rounded-card border-aomi-border space-y-2 border p-3">
               <p>
                 Some saved assignments no longer match an available agent. To
                 edit grants, select all unavailable assignments for removal or
@@ -692,7 +692,7 @@ function KeyRow({
             <KeyCheck key={keyRow.updatedAt} row={keyRow} agents={options} />
           )}
           {flow === "rotate" ? (
-            <div className="border-aomi-accent-outline bg-aomi-accent-subtle rounded-control border p-3">
+            <div className="border-aomi-accent-outline bg-aomi-accent-subtle rounded-card border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="password"
@@ -725,7 +725,7 @@ function KeyRow({
               </div>
             </div>
           ) : flow === "remove" ? (
-            <div className="border-aomi-danger-line bg-aomi-danger-tint rounded-control border p-3">
+            <div className="border-aomi-danger-line bg-aomi-danger-tint rounded-card border p-3">
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-aomi-muted type-meta min-w-0 flex-1 leading-snug">
                   Removing this key permanently deletes all its assignments (
