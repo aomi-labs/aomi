@@ -1,9 +1,9 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
@@ -320,14 +320,14 @@ export function PortalAomiFrame() {
     [],
   );
   const { revision, clearThreadUrl } = accountFrameScope;
-  const linked = useRef(false);
-  linked.current = page.name === "chat" && !!page.thread;
+  const leaveLinkedChat = useEffectEvent(() => {
+    if (page.name === "chat" && page.thread) go({ name: "chat" }, true);
+  });
   useLayoutEffect(() => {
     // Account teardown already closed these chats. Do not restore their URL
     // under the new guest or account and report an intentional reset as an error.
-    if (revision && clearThreadUrl && linked.current)
-      go({ name: "chat" }, true);
-  }, [revision, clearThreadUrl, go]);
+    if (revision && clearThreadUrl) leaveLinkedChat();
+  }, [revision, clearThreadUrl]);
   // While the URL's chat is confirmed, a reload shows nothing instead of
   // flashing the new-chat screen, and Send cannot start a different chat.
   const opening =

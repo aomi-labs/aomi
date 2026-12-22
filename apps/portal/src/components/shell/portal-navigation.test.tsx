@@ -1,5 +1,5 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { useReducer, useState } from "react";
+import { useLayoutEffect, useReducer, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   ChatUrl,
@@ -41,9 +41,13 @@ let changed = () => {};
 let go: ReturnType<typeof useGoToPage>;
 function Frame() {
   const page = usePortalPage();
-  go = useGoToPage();
+  const goToPage = useGoToPage();
   const [opened, onOpened] = useState<OpenedChat>();
-  [, changed] = useReducer((n: number) => n + 1, 0);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  useLayoutEffect(() => {
+    go = goToPage;
+    changed = rerender;
+  }, [goToPage]);
   return (
     <>
       <output>{JSON.stringify(page)}</output>
