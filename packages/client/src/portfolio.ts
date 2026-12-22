@@ -240,7 +240,7 @@ export type PortfolioInventory = {
 };
 export type PortfolioPositionResponse = { position: PortfolioPosition };
 
-/** What `GET /v1/portfolio` takes: up to ten wallet ids or addresses. */
+/** What `getPortfolio` takes: any number of wallet ids or addresses. */
 export type PortfolioQuery = {
   wallets: readonly string[];
   /** Wait for every stage of a fresh read. Otherwise known holdings may
