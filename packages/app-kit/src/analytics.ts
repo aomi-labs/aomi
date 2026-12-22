@@ -11,7 +11,7 @@
  * after consent. No
  * autocapture (element text is free text), no session recording, no surveys,
  * no feature flags. Every URL leaves with its fragment removed and only its
- * `utm_*` query parameters kept.
+ * campaign parameters kept, and never names a page excluded from capture.
  */
 import type { CaptureResult, PostHog } from "posthog-js";
 import { useCallback, useEffect, useState } from "react";
@@ -86,13 +86,17 @@ export function useCookieConsent() {
   };
 }
 
-/** A URL with its fragment and every non-`utm_*` query parameter removed. */
+// Anyone can write a link's campaign: only the standard names pass, cut short.
+const CAMPAIGN = /^utm_(?:source|medium|campaign|term|content|id)$/;
+const CAMPAIGN_LENGTH = 200;
+
+/** A URL with its fragment and every query parameter but the campaign removed. */
 export function analyticsUrl(value: string): string {
   try {
     const url = new URL(value);
     const kept = new URLSearchParams();
     for (const [key, entry] of url.searchParams)
-      if (key.startsWith("utm_")) kept.append(key, entry);
+      if (CAMPAIGN.test(key)) kept.append(key, entry.slice(0, CAMPAIGN_LENGTH));
     url.search = kept.toString();
     url.hash = "";
     url.username = "";
@@ -103,12 +107,12 @@ export function analyticsUrl(value: string): string {
   }
 }
 
-/** A query string's `utm_*` parameters, or null when it has none. */
+/** A query string's campaign parameters, or null when it has none. */
 export function campaignOf(search: string): Record<string, string> | null {
   const campaign: Record<string, string> = {};
   for (const [key, value] of new URLSearchParams(search))
-    if (key.startsWith("utm_") && value && !(key in campaign))
-      campaign[key] = value.slice(0, 200);
+    if (CAMPAIGN.test(key) && value && !(key in campaign))
+      campaign[key] = value.slice(0, CAMPAIGN_LENGTH);
   return Object.keys(campaign).length ? campaign : null;
 }
 
@@ -153,15 +157,41 @@ export function forwardCampaign(hosts: readonly string[]): () => void {
 // The SDK derives several properties from one URL ($current_url,
 // $initial_current_url, $session_entry_url, ...), so match the family by name.
 const URL_PROPERTY = /^\$.*(?:url|referrer)$/;
+const PATH_PROPERTY = /^\$.*pathname$/;
+// `utm_source`, `$initial_utm_source`, `$session_entry_utm_source`, ...
+const CAMPAIGN_PROPERTY = /(?:^|_)utm_[a-z]+$/;
+
+type Excluded = (location: Location) => boolean;
+
+/** Whether `value`, a URL or a path on this site, is a page never captured. */
+function namesExcluded(value: string, excluded: Excluded): boolean {
+  try {
+    const url = new URL(value, window.location.origin);
+    return (
+      url.origin === window.location.origin &&
+      excluded(url as unknown as Location)
+    );
+  } catch {
+    return false;
+  }
+}
 
 type UrlProperties = Record<string, unknown> | undefined;
 
-function cleanUrls(properties: UrlProperties) {
+function cleanUrls(properties: UrlProperties, excluded: Excluded) {
   if (!properties) return;
   for (const key of Object.keys(properties)) {
     const value = properties[key];
-    if (URL_PROPERTY.test(key) && typeof value === "string")
-      properties[key] = value.startsWith("http") ? analyticsUrl(value) : value;
+    if (typeof value !== "string") continue;
+    // An earlier page can be an excluded one: its path is the capability.
+    if (URL_PROPERTY.test(key) && value.startsWith("http"))
+      properties[key] = namesExcluded(value, excluded)
+        ? `${window.location.origin}/`
+        : analyticsUrl(value);
+    else if (PATH_PROPERTY.test(key) && namesExcluded(value, excluded))
+      properties[key] = "/";
+    else if (CAMPAIGN_PROPERTY.test(key))
+      properties[key] = value.slice(0, CAMPAIGN_LENGTH);
     // Person properties hold only attribution (utm, referrer, url), never
     // anything a page put there.
   }
@@ -169,21 +199,22 @@ function cleanUrls(properties: UrlProperties) {
 
 /**
  * PostHog's `before_send`: drop the event on an excluded page, otherwise
- * strip every URL down to origin, path and `utm_*` parameters.
+ * strip every URL down to origin, path and campaign parameters, and to the
+ * origin alone where it names an excluded page.
  */
 export function sanitizeCapture(
   capture: CaptureResult | null,
-  excluded: (location: Location) => boolean,
+  excluded: Excluded,
 ): CaptureResult | null {
   if (!capture) return null;
   if (excluded(window.location)) return null;
-  cleanUrls(capture.properties);
-  cleanUrls(capture.$set as UrlProperties);
-  cleanUrls(capture.$set_once as UrlProperties);
+  cleanUrls(capture.properties, excluded);
+  cleanUrls(capture.$set as UrlProperties, excluded);
+  cleanUrls(capture.$set_once as UrlProperties, excluded);
   for (const nested of ["$set", "$set_once"] as const) {
     const inner = capture.properties?.[nested];
     if (inner && typeof inner === "object")
-      cleanUrls(inner as Record<string, unknown>);
+      cleanUrls(inner as Record<string, unknown>, excluded);
   }
   return capture;
 }
