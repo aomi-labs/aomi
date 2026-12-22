@@ -64,8 +64,8 @@ React chat widget and for first-party host composition.
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
 - Rows and popups carry the logo of the workflow's first package, else of its
-  main token, else an icon per kind. Templates show while nothing is saved,
-  later behind New workflow.
+  main token, else an icon per kind. Template cards sit above
+  the saved workflows; New workflow offers chat or writing by hand.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the

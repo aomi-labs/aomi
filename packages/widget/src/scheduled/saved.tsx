@@ -62,10 +62,7 @@ export function NewWorkflow({ ask, write }: { ask: Ask; write: () => void }) {
       }
       className="bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover data-[state=open]:bg-aomi-action-primary-hover h-8 gap-1.5 font-medium"
       contentClassName="w-[280px] p-1"
-      onChange={(choice) => {
-        if (choice === "write") write();
-        else ask(templates.find((t) => t.name === choice)?.prompt);
-      }}
+      onChange={(choice) => (choice === "write" ? write() : ask())}
     >
       {(select) => {
         const row = (
@@ -101,14 +98,6 @@ export function NewWorkflow({ ask, write }: { ask: Ask; write: () => void }) {
               "Write manually",
               "Save plain-text instructions.",
             )}
-            <div className="border-aomi-border-soft mt-1 border-t pt-1">
-              <p className="type-meta text-aomi-muted px-3 pt-2 pb-1">
-                Templates
-              </p>
-              {templates.map(({ name, hint, Icon }) =>
-                row(name, <Icon size={18} className="shrink-0" />, name, hint),
-              )}
-            </div>
           </>
         );
       }}
@@ -167,15 +156,16 @@ export function Saved({
   ask: Ask;
 }) {
   const [query, search] = useState("");
-  if (!workflows.length) return <Templates ask={ask} />;
   const visible = workflows.filter((w) =>
     (w.name + " " + w.description)
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
+  if (!workflows.length) return <Templates ask={ask} />;
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
+      <Templates ask={ask} />
+      <div className="mt-3 flex items-center justify-between gap-2">
         <h3 className="type-row shrink-0 font-medium">
           Your workflows{" "}
           <span className="text-aomi-muted ml-1">{workflows.length}</span>
