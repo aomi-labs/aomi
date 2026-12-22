@@ -150,13 +150,9 @@ export function forwardCampaign(hosts: readonly string[]): () => void {
   return () => document.removeEventListener("click", onClick, true);
 }
 
-const URL_PROPERTIES = new Set([
-  "$current_url",
-  "$referrer",
-  "$initial_current_url",
-  "$initial_referrer",
-  "$prev_pageview_pathname",
-]);
+// The SDK derives several properties from one URL ($current_url,
+// $initial_current_url, $session_entry_url, ...), so match the family by name.
+const URL_PROPERTY = /^\$.*(?:url|referrer)$/;
 
 type UrlProperties = Record<string, unknown> | undefined;
 
@@ -164,7 +160,7 @@ function cleanUrls(properties: UrlProperties) {
   if (!properties) return;
   for (const key of Object.keys(properties)) {
     const value = properties[key];
-    if (URL_PROPERTIES.has(key) && typeof value === "string")
+    if (URL_PROPERTY.test(key) && typeof value === "string")
       properties[key] = value.startsWith("http") ? analyticsUrl(value) : value;
     // Person properties hold only attribution (utm, referrer, url), never
     // anything a page put there.
@@ -312,10 +308,15 @@ export function useProductAnalytics(input: {
           disable_capture_url_hashes: true,
           mask_personal_data_properties: true,
           custom_personal_data_properties: CREDENTIAL_PARAMS,
-          before_send: (capture) => sanitizeCapture(capture, excluded),
+          before_send: (capture) => {
+            const clean = sanitizeCapture(capture, excluded);
+            // Set here, not registered: a sign-out's reset() drops registered
+            // properties. Never geolocated, like Edge's and Backend's events.
+            if (clean)
+              Object.assign(clean.properties, { app, $geoip_disable: true });
+            return clean;
+          },
         });
-        // Never geolocated, like Edge's and the Backend's events.
-        posthog.register({ app, $geoip_disable: true });
         // First touch: the campaign the visitor arrived with, kept once.
         if (firstTouch)
           posthog.register_once({
