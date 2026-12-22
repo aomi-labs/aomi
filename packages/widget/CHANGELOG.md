@@ -1,5 +1,17 @@
 # @aomi-labs/widget
 
+## 6.0.55
+
+- Keep the transaction step still while awaiting a signature and distinguish wallet outcomes in history.
+
+## 6.0.54
+
+- Show activity and interruption with compact icons. Stop motion when a trace reaches review.
+
+## 6.0.53
+
+- Keep the mobile welcome question together, raise the chat composer and use cobalt for selections in dark menus.
+
 ## 6.0.49
 
 - Show liquidity price bands, token mix and vault shares in the portfolio. Show perpetual direction, leverage, size, net P&L and distance to liquidation. Perpetual positions contribute their quoted equity to net worth.
