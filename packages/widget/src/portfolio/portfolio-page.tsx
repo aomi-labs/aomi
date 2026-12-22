@@ -319,7 +319,7 @@ function PortfolioContents() {
                   size="page"
                   count={tokens.length}
                   action={
-                    <span className="text-aomi-muted type-meta tabular-nums">
+                    <span className="text-aomi-muted type-meta font-mono tabular-nums">
                       {subtotal(
                         tokens,
                         view.hasPricedToken ? view.tokensTotal : null,
@@ -363,7 +363,7 @@ function PortfolioContents() {
                   size="page"
                   count={positions.length}
                   action={
-                    <span className="text-aomi-muted type-meta tabular-nums">
+                    <span className="text-aomi-muted type-meta font-mono tabular-nums">
                       {subtotal(
                         positions,
                         view.hasPricedPosition ? view.positionsTotal : null,
@@ -790,7 +790,7 @@ function BalanceDetails({
                   />
                   <span className="flex flex-1 items-center justify-between gap-2">
                     {title}
-                    <span className="tabular-nums">
+                    <span className="font-mono tabular-nums">
                       {count.toLocaleString("en-US")}
                     </span>
                   </span>
@@ -1024,7 +1024,7 @@ function WalletSwitcher({
                   : "Tracked address",
                 keywords: wallet.addresses.join(" "),
                 trailing: (
-                  <span className="type-meta tabular-nums">
+                  <span className="type-meta font-mono tabular-nums">
                     {totals.has(wallet.id)
                       ? formatUsd(totals.get(wallet.id)!, true)
                       : "–"}
@@ -1341,7 +1341,7 @@ function Ledger({
                       </span>
                     </span>
                     {market && position?.perp ? (
-                      <span className="flex flex-wrap gap-x-1 tabular-nums">
+                      <span className="flex flex-wrap gap-x-1 font-mono tabular-nums">
                         {market.leg.amount != null && (
                           <span>
                             {formatAmount(market.leg.amount)} {market.symbol} ·
@@ -1378,7 +1378,7 @@ function Ledger({
                   {status}
                 </span>
                 <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                  <span className="text-aomi-fg type-row">{value}</span>
+                  <span className="text-aomi-fg type-row font-mono">{value}</span>
                   <span className="max-w-32 text-right @[36rem]:hidden">
                     {status}
                   </span>
