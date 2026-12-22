@@ -16,6 +16,7 @@ const runtime = vi.hoisted(() => ({
   saved: new Set<string>(),
   chats: new Map<string, unknown>(),
   loading: false,
+  failed: false,
   notify: undefined as unknown as ReturnType<typeof vi.fn>,
   select: undefined as unknown as ReturnType<typeof vi.fn>,
   create: undefined as unknown as ReturnType<typeof vi.fn>,
@@ -29,7 +30,7 @@ vi.mock("@aomi-labs/react", () => ({
     getThreadMetadata: (id: string) => runtime.chats.get(id),
     threadListLoading: false,
     threadListRevalidating: runtime.loading,
-    threadListError: false,
+    threadListError: runtime.failed,
     showNotification: runtime.notify,
     events: [],
     isRemoteThread: (id: string) => runtime.saved.has(id),
@@ -75,6 +76,7 @@ beforeEach(() => {
   ready = true;
   runtime.current = "new";
   runtime.loading = false;
+  runtime.failed = false;
   runtime.saved = new Set();
   runtime.chats = new Map([["new", { title: "", status: "regular" }]]);
   runtime.notify = vi.fn();
@@ -179,6 +181,19 @@ it("walks back through a page, a saved chat and New chat", async () => {
   await waitFor(() => expect(runtime.current).toBe("new-2"));
   expect(url()).toBe("/?agent=x");
   expect(runtime.create).toHaveBeenCalledOnce();
+});
+
+it("goes back to a listed chat after a later list page failed", async () => {
+  save("a");
+  save("b");
+  await start("/chat/a");
+  await act(async () => go({ name: "chat", thread: "b" }));
+  await waitFor(() => expect(runtime.current).toBe("b"));
+  runtime.failed = true;
+  await view.rerender();
+  await back();
+  await waitFor(() => expect(runtime.current).toBe("a"));
+  expect(url()).toBe("/chat/a");
 });
 
 it("drops an archived open chat from the URL", async () => {

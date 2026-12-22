@@ -129,7 +129,7 @@ export function ChatUrl({
           void createThread();
         return onOpened(null);
       }
-      if (!ready || threadListError) return;
+      if (!ready) return;
       // The list can publish its store before this render's map catches up. A
       // chat opens as soon as any list page has it; only "unavailable" needs
       // every page.
@@ -138,7 +138,7 @@ export function ChatUrl({
         if (thread !== currentThreadId) selectThread(thread);
         return;
       }
-      if (listLoading) return;
+      if (listLoading || threadListError) return;
       showNotification({
         type: "error",
         title: "Conversation unavailable",

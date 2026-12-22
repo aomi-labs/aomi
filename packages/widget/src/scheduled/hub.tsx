@@ -201,6 +201,7 @@ export function Hub({
         ask={ask}
         change={setPanel}
         onRemoved={() => {
+          setSaved(undefined);
           close();
           refresh();
           void refetch();

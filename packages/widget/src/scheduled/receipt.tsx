@@ -219,6 +219,10 @@ export function Receipt({
       : undefined;
   const partial = run?.status === "partial";
   const main = run && !live && !failed;
+  // Another version may give the same input another token.
+  const definition = workflow(run);
+  const ran =
+    definition?.version === run?.workflow_version ? definition : undefined;
   const when = run && (
     <>
       {run.test && "Test run · "}
@@ -251,7 +255,7 @@ export function Receipt({
           </span>
         )
       }
-      leading={<Mark workflow={workflow(run)} kind={run?.kind} />}
+      leading={<Mark workflow={definition} kind={run?.kind} />}
       close={close}
       actions={
         waiting ? undefined : main ? (
@@ -371,9 +375,7 @@ export function Receipt({
             </Disclosure>
           )}
           <RunTrace run={run} live={false} />
-          {main && !waiting && (
-            <RunDetails run={run} inputs={workflow(run)?.inputs} />
-          )}
+          {main && !waiting && <RunDetails run={run} inputs={ran?.inputs} />}
         </Folds>
       )}
     </Dialog>

@@ -261,6 +261,8 @@ describe("PortalAomiFrame account bootstrap", () => {
     runtimeState.current.threadListLoading = false;
     runtimeState.current.threadListRevalidating = undefined;
     runtimeState.current.isRunning = false;
+    runtimeState.current.threadListError = false;
+    runtimeState.current.isRemoteThread.mockReturnValue(false);
     analytics.identifyAccount.mockClear();
   });
 
@@ -529,6 +531,24 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
       "data-account-session-available",
       "false",
+    );
+  });
+
+  it.each([
+    ["sends from New chat", false],
+    ["holds Send in another saved chat", true],
+  ])("when the list fails on a linked chat, it %s", async (_, saved) => {
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountUser: { id: "acct-a" },
+    };
+    window.history.replaceState({}, "", "/chat/unlisted");
+    runtimeState.current.threadListError = true;
+    runtimeState.current.isRemoteThread.mockReturnValue(saved);
+    await show();
+    expect(screen.getByTestId("composer")).toHaveAttribute(
+      "data-send-disabled",
+      String(saved),
     );
   });
 

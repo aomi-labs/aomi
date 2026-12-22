@@ -69,7 +69,9 @@ function PortalComposer({
   opening: boolean;
 }) {
   // A list that failed never confirms the link; the new chat is usable then.
-  const { threadListError } = useAomiRuntime();
+  // A saved chat is not: the URL names a different one.
+  const { threadListError, currentThreadId, isRemoteThread } = useAomiRuntime();
+  const usable = threadListError && !isRemoteThread?.(currentThreadId);
   const routing = useMemo<AomiRoutingConfig>(
     () => (lockedAgent ? { defaultAgent: lockedAgent } : MAIN_ROUTING),
     [lockedAgent],
@@ -77,8 +79,8 @@ function PortalComposer({
   return (
     <AomiFrame.Composer
       withControl
-      sendDisabled={sendDisabled && !threadListError}
-      opening={opening && !threadListError}
+      sendDisabled={sendDisabled && !usable}
+      opening={opening && !usable}
       controlBarProps={{
         hideApiKey: true,
         routing,

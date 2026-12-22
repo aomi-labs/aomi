@@ -102,6 +102,8 @@ export function ScheduleDetail({
     workflow &&
     !!task.workflow_version &&
     task.workflow_version < workflow.version;
+  // Another version may give the same input another token.
+  const pinned = outdated ? undefined : workflow;
   const next = !task.paused && !task.retired && task.next_run_at;
   const show = (run: { thread_id: string }) => open("runs", run.thread_id);
   const act = async (work: () => Promise<unknown>) => {
@@ -293,7 +295,7 @@ export function ScheduleDetail({
         {task.permission && task.permission !== "read" && (
           <Fact label="Signing">{permissionLabel(task.permission)}</Fact>
         )}
-        <RunFields fields={task.inputs ?? {}} inputs={workflow?.inputs} />
+        <RunFields fields={task.inputs ?? {}} inputs={pinned?.inputs} />
       </Facts>
       <Section label="History">
         {!history ? (

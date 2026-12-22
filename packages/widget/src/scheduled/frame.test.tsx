@@ -1076,6 +1076,48 @@ it("calculates future local schedules and rejects a past one-off", () => {
   );
 });
 
+it("names an amount's token only from the version a schedule uses", async () => {
+  const address = "0x" + "fa".repeat(20);
+  searchTokens.mockResolvedValue({
+    results: [
+      {
+        name: "USD Coin",
+        symbol: "USDC",
+        icon: null,
+        deployments: [{ chain: "eip155:8453", address, decimals: 6 }],
+      },
+    ],
+  });
+  openWorkflows(
+    {
+      ...workflow,
+      inputs: [
+        { type: "amount", name: "supply", asset: "eip155:8453/" + address },
+      ],
+    },
+    [
+      { ...conditionJob, workflow_version: 1, inputs: { supply: "5" } },
+      {
+        ...conditionJob,
+        id: "current",
+        intent: "Current version",
+        workflow_version: workflow.version,
+        inputs: { supply: "6" },
+      },
+    ],
+  );
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText("Current version"));
+  expect(await screen.findByText("6 USDC")).toBeVisible();
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getAllByRole("button", {
+      name: "Close",
+    })[0]!,
+  );
+  fireEvent.click(await screen.findByText(conditionJob.intent));
+  expect(await screen.findByText("5")).toBeVisible();
+});
+
 it("confirms removal of the inspected version and explains what happens to schedules and receipts", async () => {
   const onRemoved = vi.fn();
   const item = { ...workflow, kind: "instructions" as const };
