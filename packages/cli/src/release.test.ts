@@ -1548,7 +1548,7 @@ describe("aomi build rollback", () => {
     });
     const { code, stdout } = await cli("build", "releases", "agent", "hoodit");
     expect(code).toBe(0);
-    expect(stdout).toBe("   1  migrated  2026-11-11T14:02:00Z  live\n");
+    expect(stdout).toBe("   1  migrated  2026-11-11T14:02:00Z  selected\n");
   });
 
   it("names the moved pointer when the live release changed", async () => {

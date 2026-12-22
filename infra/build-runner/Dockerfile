@@ -59,8 +59,7 @@ WORKDIR /workspace
 # ship: keep both executables under target/release plus the crate download
 # cache, and drop the rest
 # of the build artifacts inside this same RUN so the layer stays small.
-# In-sandbox package compiles start colder for it — revisit if validate gets
-# slow enough to matter.
+# The offline draft smoke test below warms only the WASI package dependencies.
 # No default: the caller passes the host's aomi-sdk pin (product-mono
 # ci/images.py runner-sdk), so this file never holds a copy that drifts.
 ARG AOMI_SDK_REF
@@ -118,8 +117,14 @@ RUN bun /workspace/aomi/packages/smither/dist/cli.js --help >/dev/null \
 COPY sidecar.ts /workspace/sidecar.ts
 COPY compile.ts /workspace/compile.ts
 COPY compile.test.ts /workspace/compile.test.ts
-RUN bun test /workspace/compile.test.ts
+ENV AOMI_SDK_ROOT=/workspace/aomi-sdk
+# Build a real draft with the pinned engine. Reuse only these trusted image
+# artifacts, copied into a fresh target per Rust request.
+RUN --network=none AOMI_BAKE_TARGET=/opt/aomi-target bun test /workspace/compile.test.ts \
+    && test -d /opt/aomi-target/wasm32-wasip2/release/deps \
+    && cd /opt/aomi-target/wasm32-wasip2/release \
+    && rm -rf quote_review.* deps/quote_review.* .fingerprint/quote-review-* /root/.cargo/registry/src
+ENV AOMI_TARGET_SEED=/opt/aomi-target
 COPY container.ts /workspace/container.ts
 
-ENV AOMI_SDK_ROOT=/workspace/aomi-sdk
 WORKDIR /workspace/aomi/packages/smither
