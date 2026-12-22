@@ -132,7 +132,7 @@ export function AgentWalletManage({
                 onClick={() => setReceive(addresses[0].family)}
                 className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 text-left outline-none after:absolute after:inset-0 after:content-['']"
               >
-                <span className="text-aomi-muted flex size-8 shrink-0 items-center justify-center">
+                <span className="text-aomi-fg flex size-8 shrink-0 items-center justify-center">
                   <QrCodeIcon className="size-4.5" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -171,7 +171,7 @@ export function AgentWalletManage({
               )}
               <CaretRightIcon
                 aria-hidden
-                className="text-aomi-muted pointer-events-none size-4 shrink-0"
+                className="text-aomi-fg pointer-events-none size-4 shrink-0"
               />
             </div>
           </ListGroup>
@@ -218,7 +218,7 @@ export function AgentWalletManage({
             <ListRow
               leading={
                 <span className="flex size-8 shrink-0 items-center justify-center">
-                  <PauseIcon className="text-aomi-muted size-4" />
+                  <PauseIcon className="text-aomi-fg size-4" />
                 </span>
               }
               title={<span className="type-row font-normal">Pause</span>}
