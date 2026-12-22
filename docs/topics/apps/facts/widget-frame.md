@@ -254,13 +254,14 @@ can show the invitation. Dismissal is scoped to the current thread. Read after
 sign-in, a named button sends its label as a normal message.
 
 A reply may carry one `~~~plan` block of up to three `label | figure | note`
-lines. The page draws them as cards, and the sign-in sheet repeats them. Neither the hint nor the marker authorizes an
-action. The service owns the guest allowance. There is no page-count gate.
+lines. The page draws them as cards, and the sign-in sheet repeats them.
+Neither the hint nor the marker authorizes an action. The service owns the guest allowance. There is no page-count gate.
 
 Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
-composer stay in place as the foreground moves. History arrows appear after
-the first exchange. There are no stage labels, page totals or final scene.
-Left and right arrow keys navigate history outside text entry and interactive controls.
+composer stay in place as the foreground moves. Up to three earlier exchanges
+stay above the current one. There are no stage labels, page totals or final
+scene. A horizontal swipe or the left and right arrow keys step through history
+outside text entry and interactive controls.
 The background names the asset, then adds the visitor's figure and a chart from
 the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). A bet
 draws its two endings to scale, a leveraged trade its entry and any stated

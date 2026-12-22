@@ -104,7 +104,7 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
   await button(page, label).click();
   await at(page, 1);
   await page.locator("body").press("ArrowLeft");
-  await at(page, 0);
+  await at(page, 0, 2);
   await page.locator("body").press("ArrowRight");
   await at(page, 1);
   await button(page, "Compare options").click();
@@ -297,12 +297,16 @@ test("guests can go past five turns, revisit history and restore the active thre
     await widget.sendAndSettle(prompt);
     await at(page, i + 1);
   }
-  await button(page, "Previous page").click();
+  // Earlier exchanges stay above the newest one, and the keys step through them.
+  await expect(
+    widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
+  ).toBeAttached();
+  await page.locator("body").press("ArrowLeft");
   await at(page, 5, 7);
   await expect(
     widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
   ).toBeInViewport();
-  await button(page, "Next page").click();
+  await page.locator("body").press("ArrowRight");
   await at(page, 6);
   await page.reload();
   await widget.ready();

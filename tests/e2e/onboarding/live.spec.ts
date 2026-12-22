@@ -127,7 +127,7 @@ if (evalFile) {
       "How can I sign in to connect my own wallet? Do not prepare anything.",
     );
     await widget.replies
-      .getByRole("button", { name: "Sign in", exact: true })
+      .locator('button:has(+ button:text-is("Keep exploring"))')
       .click();
     await expect(
       page.getByRole("dialog", { name: "Sign in to Aomi" }),
@@ -146,7 +146,7 @@ if (evalFile) {
     ]) {
       await turn(widget, prompt);
     }
-    await page.getByRole("button", { name: "Previous page" }).click();
+    await page.locator("body").press("ArrowLeft");
     await expect(widget.messageList).toHaveAttribute("data-page", "5");
   });
   test.describe("Mobile", () => {
@@ -161,7 +161,7 @@ if (evalFile) {
       const prompt = "How do I sign in with my browser wallet?";
       await turn(widget, prompt);
       await widget.replies
-        .getByRole("button", { name: "Sign in", exact: true })
+        .locator('button:has(+ button:text-is("Keep exploring"))')
         .click();
       const verified = page.waitForResponse(
         (r) =>

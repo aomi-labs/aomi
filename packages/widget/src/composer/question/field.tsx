@@ -513,9 +513,9 @@ export function QuestionField(props: Props) {
                   0,
                   3 - Math.ceil(Math.log10(field.max! - field.min!)),
                 );
-                const rounded = Number(n.toFixed(places));
+                const nearest = Number(n.toFixed(places));
                 change(
-                  String(Math.min(field.max!, Math.max(field.min!, rounded))),
+                  String(Math.min(field.max!, Math.max(field.min!, nearest))),
                 );
               }}
             />

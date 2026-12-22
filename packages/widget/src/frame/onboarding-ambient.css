@@ -103,7 +103,8 @@
   mask-image: linear-gradient(
     to right,
     black calc(50% - 26rem),
-    rgb(0 0 0 / 0.15) calc(50% - 21rem) calc(50% + 21rem),
+    color-mix(in srgb, black 15%, transparent) calc(50% - 21rem)
+      calc(50% + 21rem),
     black calc(50% + 26rem)
   );
 }
