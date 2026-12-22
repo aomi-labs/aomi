@@ -1115,6 +1115,30 @@ export async function listOAuthConnections(
   }));
 }
 
+/** Bind consent to the displayed account and its saved client restrictions in one snapshot. */
+export async function verifyConsentAccount(
+  subject: string | undefined,
+  expected: unknown,
+  restriction?: { clientId: string; agent?: string; askOnly: boolean },
+) {
+  if (expected === undefined && !restriction) return;
+  if (!subject || (expected !== undefined && typeof expected !== "string"))
+    return "account_changed";
+  const { rows } = await getPool().query(
+    `select p.user_id, case when $2::text is not null then exists (
+       select 1 from account_connections c left join agents a on a.id = c.agent_id
+        where c.user_id = p.user_id and c.key = $2
+          and ($3::text is null or a.publisher || '/' || a.name = $3)
+          and (not $4::boolean or c.ask_only)
+     ) end as allowed from auth_providers p
+     where p.provider = 'betterauth' and p.issuer_environment = 'aomi'
+       and p.tenant_id = 'portal' and p.subject = $1`,
+    [subject, restriction && `oauth:${restriction.clientId}`, restriction?.agent, restriction?.askOnly],
+  );
+  if (expected !== undefined && rows[0]?.user_id !== expected) return "account_changed";
+  if (restriction && !rows[0]?.allowed) return "wallet_policy_required";
+}
+
 /**
  * The account's own connection settings: label, last use, the agent it is
  * locked to, whether it may only Ask, and the agent wallets it may use. Pairs of archived

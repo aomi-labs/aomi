@@ -277,20 +277,19 @@ describe("OAuth account gate and wallet sheet", () => {
     );
   });
 
-  it.each([signedOut, { ...account, user: { id: "other" } }])(
-    "blocks a rejected or changed session after exchange",
-    async (cookie) => {
-      await emailLogin();
-      mocks.getAccount
-        .mockResolvedValueOnce(signedOut)
-        .mockResolvedValue(cookie);
-      await complete();
-      await screen.findByText(
-        cookie.user ? /account changed/i : /check your cookies/i,
-      );
-      expect(replace).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    signedOut,
+    { ...account, user: { id: "other" } },
+    { ...account, linkedAccounts: [{ provider: "privy", subject: "other" }] },
+  ])("blocks a rejected or changed session after exchange", async (cookie) => {
+    await emailLogin();
+    mocks.getAccount.mockResolvedValueOnce(signedOut).mockResolvedValue(cookie);
+    await complete();
+    await screen.findByText(
+      cookie.user ? /account changed/i : /check your cookies/i,
+    );
+    expect(replace).not.toHaveBeenCalled();
+  });
 
   it("lets a cancelled Google login retry by email and ignores its late completion", async () => {
     mount();

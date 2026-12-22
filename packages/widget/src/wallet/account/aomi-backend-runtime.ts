@@ -103,6 +103,14 @@ export function useAomiBackendAccountRuntime(input: {
     input.enabled ? (widgetSignedOut ? "ready" : "loading") : "disabled",
   );
   const [errorVersion, setErrorVersion] = useState(0);
+  const activeEvmAddress =
+    input.evm.activeEvmConnection?.address ?? input.evm.activeAccount?.address;
+  const activeEvmChainId =
+    input.evm.activeEvmConnection?.chainId ?? input.evm.activeAccount?.chainId;
+  const activeSvmIdentity = input.svm?.identity(Date.now());
+  const activeSvmAccount = input.svm?.activeAccount;
+  const activeSvmAddress =
+    activeSvmAccount?.address ?? activeSvmIdentity?.address;
   const refreshContextKey = JSON.stringify([
     input.enabled,
     input.widgetAuth?.mode ?? "native",
@@ -113,97 +121,60 @@ export function useAomiBackendAccountRuntime(input: {
     input.auth.subject ?? "",
     input.evm.activeEvmConnection?.address ?? "",
     input.evm.activeEvmConnection?.chainId ?? "",
-    input.svm?.identity(Date.now())?.address ?? "",
+    activeSvmIdentity?.address ?? "",
+    input.widgetAuth && activeEvmAddress,
+    input.widgetAuth && activeSvmAddress,
     input.svm?.selectedNetwork?.cluster ?? "",
   ]);
-  const latestRefreshContext = useRef({ accountClient, refreshContextKey });
-  latestRefreshContext.current = { accountClient, refreshContextKey };
-  const refreshInFlight = useRef<{
-    accountClient: typeof accountClient;
-    contextKey: string;
-    promise: Promise<void>;
-  } | null>(null);
+  // Share one pending read per identity. A switch away and back still starts
+  // a fresh read, even when the new account has the same provider subject.
+  const context = useMemo(
+    () => ({
+      accountClient,
+      refreshContextKey,
+      widgetSignedOut,
+      pending: undefined as Promise<void> | undefined,
+    }),
+    [accountClient, refreshContextKey, widgetSignedOut],
+  );
+  const latest = useRef(context);
+  latest.current = context;
 
   const refresh = useCallback(async () => {
-    if (!input.enabled) return;
-    // Widget mode cannot mint a WST before it has a usable credential source
-    // (provider: host login; wallet: a connected external signer). Treat that
-    // as the normal signed-out state instead of asking the account client for
-    // authorization and surfacing a boot error.
-    if (widgetSignedOut) {
-      refreshInFlight.current = null;
+    if (!input.enabled || latest.current !== context) return;
+    if (context.widgetSignedOut) {
       setAccount(null);
       setStatus("ready");
       return;
     }
-    // Two mount effects both trigger the initial fetch; coalesce concurrent
-    // calls for the same account and client onto one request.
-    const existing = refreshInFlight.current;
-    if (
-      existing?.accountClient === accountClient &&
-      existing.contextKey === refreshContextKey
-    ) {
-      return existing.promise;
-    }
-    const entry: NonNullable<typeof refreshInFlight.current> = {
-      accountClient,
-      contextKey: refreshContextKey,
-      promise: Promise.resolve(),
-    };
-    const run = (async () => {
-      setStatus((current) => (current === "ready" ? current : "loading"));
-      // Let the entry become visible before invoking the client, including if a
-      // test double or future client implementation throws synchronously.
-      await Promise.resolve();
+    if (context.pending) return context.pending;
+    setStatus((status) => (status === "ready" ? status : "loading"));
+    context.pending = Promise.resolve().then(async () => {
       try {
-        const next = await accountClient.getAccount();
-        const latest = latestRefreshContext.current;
-        if (
-          latest.accountClient !== accountClient ||
-          latest.refreshContextKey !== refreshContextKey
-        ) {
-          return;
-        }
+        const next = await context.accountClient.getAccount();
+        if (latest.current !== context) return;
         setAccount(next);
         setStatus("ready");
       } catch (error) {
-        const latest = latestRefreshContext.current;
-        if (
-          latest.accountClient !== accountClient ||
-          latest.refreshContextKey !== refreshContextKey
-        ) {
-          return;
-        }
+        if (latest.current !== context) return;
         if (error instanceof WalletSignInRequiredError) {
           setAccount(null);
           setStatus("ready");
-          return;
+        } else {
+          setStatus("error");
+          setErrorVersion((version) => version + 1);
         }
-        setStatus("error");
-        setErrorVersion((version) => version + 1);
       } finally {
-        if (refreshInFlight.current === entry) {
-          refreshInFlight.current = null;
-        }
+        context.pending = undefined;
       }
-    })();
-    entry.promise = run;
-    refreshInFlight.current = entry;
-    return run;
-  }, [accountClient, input.enabled, refreshContextKey, widgetSignedOut]);
+    });
+    return context.pending;
+  }, [input.enabled, context]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const activeEvmAddress =
-    input.evm.activeEvmConnection?.address ?? input.evm.activeAccount?.address;
-  const activeEvmChainId =
-    input.evm.activeEvmConnection?.chainId ?? input.evm.activeAccount?.chainId;
-  const activeSvmIdentity = input.svm?.identity(Date.now());
-  const activeSvmAccount = input.svm?.activeAccount;
-  const activeSvmAddress =
-    activeSvmAccount?.address ?? activeSvmIdentity?.address;
   const activeSvmCluster =
     input.svm?.selectedNetwork?.cluster ??
     activeSvmIdentity?.cluster ??
@@ -218,17 +189,6 @@ export function useAomiBackendAccountRuntime(input: {
     activeSvmIdentity?.walletSource !== "embedded",
   );
   const signSolanaMessage = input.svm?.execution.signSolanaMessage;
-
-  useEffect(() => {
-    if (input.widgetAuth) void refresh();
-  }, [
-    activeEvmAddress,
-    activeSvmAddress,
-    input.auth.status,
-    input.auth.subject,
-    input.widgetAuth?.mode,
-    refresh,
-  ]);
 
   const exchange = useProviderCredentialExchange({
     enabled: input.enabled && !input.widgetAuth,

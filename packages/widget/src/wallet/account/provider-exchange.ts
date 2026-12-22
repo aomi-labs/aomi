@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthRuntime } from "../composer/types";
-import { AccountGraphApiError, type AomiAccount } from "@aomi-labs/client";
+import {
+  AccountGraphApiError,
+  exchangeProviderSession,
+  type AomiAccount,
+} from "@aomi-labs/client";
 import {
   mergeOfferFrom,
   type AccountConflict,
@@ -148,7 +152,8 @@ export function useProviderCredentialExchange(input: {
         signedOutCredential.current === `${signedInAs(auth)}:${key}`
       )
         return;
-      const hasAccount = Boolean(account?.user) && account?.guest !== true;
+      const linkAccountId = account?.guest ? undefined : account?.user?.id;
+      const hasAccount = linkAccountId !== undefined;
       // One attempt per login, not per token: Privy hands over an access
       // token and then an identity token for the same login, and a second
       // exchange would mint a second merge offer for the same account.
@@ -172,14 +177,13 @@ export function useProviderCredentialExchange(input: {
         intent.expiresAt > Date.now(),
       );
       if (!explicitLink) setPendingLink(null);
-      const linked = (value: AomiBackendAccountResponse) =>
-        value.linkedAccounts.some(
+      if (hasAccount && account) {
+        const linked = account.linkedAccounts.some(
           (link) =>
             link.provider.toLowerCase() === auth.provider.toLowerCase() &&
             link.subject === auth.subject,
         );
-      if (hasAccount && account) {
-        if (linked(account)) {
+        if (linked) {
           exchanged.current = attempt;
           return;
         }
@@ -206,23 +210,15 @@ export function useProviderCredentialExchange(input: {
       try {
         setError(undefined);
         setConflict(undefined);
-        const result = await accountClient.exchangeProviderCredential(
-          !hasAccount && auth.provider === "privy"
-            ? { ...credential, expectedSubject: auth.subject }
-            : credential,
-          { newSession: !hasAccount },
+        if (credential.provider !== auth.provider)
+          throw new Error("Provider changed");
+        const verified = await exchangeProviderSession(
+          accountClient,
+          credential,
+          { subject: auth.subject, linkAccountId, current },
         );
-        if (!current()) return;
-        if (result.status !== "linked" || !result.account?.user)
-          throw new Error("Invalid provider session");
-        const verified = await accountClient.getAccount();
-        if (!current()) return;
-        if (
-          verified.guest ||
-          (auth.provider === "privy" && !linked(verified)) ||
-          verified.user?.id !== result.account.user.id ||
-          (hasAccount && verified.user.id !== account?.user?.id)
-        )
+        if (!verified || !current()) return;
+        if (typeof verified === "string")
           throw new Error("Invalid provider session");
         exchanged.current = attempt;
         latest.current.onAccount(verified);
