@@ -27,7 +27,9 @@ const CONSENT_EVENT = "aomi-cookie-consent-change";
 /**
  * Set while the choice is `accepted`, absent otherwise. Edge reads it
  * (`analyticsAccepted` in apps/edge/src/kernel/posthog.ts) so that server
- * events follow the same choice; localStorage never reaches a server.
+ * events follow the same choice; localStorage never reaches a server. On HTTPS
+ * its name is prefixed `__Host-`: a browser then takes it from this host only,
+ * so no sibling subdomain can accept on the visitor's behalf.
  */
 const CONSENT_COOKIE = "aomi-analytics-consent";
 
@@ -51,8 +53,9 @@ function readConsent(): ConsentStatus {
 
 function tellServer(value: ConsentStatus) {
   const accepted = value === "accepted";
-  const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${CONSENT_COOKIE}=${accepted ? "accepted" : ""}; Path=/; Max-Age=${accepted ? 180 * 24 * 60 * 60 : 0}; SameSite=Lax${secure}`;
+  const https = window.location.protocol === "https:";
+  const name = https ? `__Host-${CONSENT_COOKIE}` : CONSENT_COOKIE;
+  document.cookie = `${name}=${accepted ? "accepted" : ""}; Path=/; Max-Age=${accepted ? 180 * 24 * 60 * 60 : 0}; SameSite=Lax${https ? "; Secure" : ""}`;
 }
 
 function writeConsent(value: ConsentStatus) {

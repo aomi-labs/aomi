@@ -12,11 +12,12 @@ const signedIn = {
 
 describe("PostHog account events", () => {
   it.each([
-    ["aomi-analytics-consent=accepted", true],
-    ["session=1; aomi-analytics-consent=accepted", true],
-    ["aomi-analytics-consent=declined", false],
-    ["aomi-analytics-consent=", false],
-    ["not-aomi-analytics-consent=accepted", false],
+    ["__Host-aomi-analytics-consent=accepted", true],
+    ["session=1; __Host-aomi-analytics-consent=accepted", true],
+    ["__Host-aomi-analytics-consent=declined", false],
+    ["__Host-aomi-analytics-consent=", false],
+    // What a sibling subdomain could set for this host.
+    ["aomi-analytics-consent=accepted", false],
     [undefined, false],
   ])("reads consent from the cookie %s as %s", (cookie, accepted) => {
     const request = new Request("https://aomi.chat/", { headers: cookie ? { cookie } : {} });

@@ -370,11 +370,12 @@ describe("portal surface: sessions", () => {
       expect(response.status).toBe(200);
       return seen.at(-1)!.headers["x-aomi-analytics-consent"];
     };
-    const accepted = "aomi-analytics-consent=accepted";
+    const accepted = "__Host-aomi-analytics-consent=accepted";
     expect(await consent({ cookie: `session=user; ${accepted}` })).toBe("accepted");
     expect(await consent({ cookie: `session=guest; ${accepted}` })).toBe("accepted");
     expect(await consent({ cookie: "session=user" })).toBeUndefined();
-    // A client cannot claim it for itself.
+    // Neither a sibling subdomain's cookie nor a client's own header counts.
+    expect(await consent({ cookie: "session=user; aomi-analytics-consent=accepted" })).toBeUndefined();
     expect(await consent({ cookie: "session=user", "x-aomi-analytics-consent": "accepted" })).toBeUndefined();
   });
 
@@ -1090,7 +1091,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       // An MCP client never saw the banner: its choice is unknown, so nothing is sent.
       await call(bearer, "aomi_wallet", { label: "private" });
       expect(seen.some(({ url }) => url.startsWith(POSTHOG_HOST))).toBe(false);
-      const cookie = "aomi-analytics-consent=accepted";
+      const cookie = "__Host-aomi-analytics-consent=accepted";
       await call(bearer, "aomi_wallet", { label: "private" }, cookie);
       await call(bearer, "aomi_wallet_set", {}, cookie);
       await call(null, "aomi_wallet", {}, cookie);

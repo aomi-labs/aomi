@@ -8,11 +8,13 @@ export const POSTHOG_HOST = "https://us.i.posthog.com";
 
 /**
  * Whether this browser accepted analytics (`@aomi-labs/app-kit/analytics` keeps
- * the cookie). Only an explicit accept counts: a declined or unanswered banner,
+ * the cookie, host-locked on HTTPS). Only an explicit accept counts: a declined or unanswered banner,
  * an MCP client, the CLI and an embedded widget all send no such cookie.
  */
 export function analyticsAccepted(request: Request): boolean {
-  return readCookie(request, "aomi-analytics-consent") === "accepted";
+  const https = new URL(request.url).protocol === "https:";
+  const name = `${https ? "__Host-" : ""}aomi-analytics-consent`;
+  return readCookie(request, name) === "accepted";
 }
 
 /**
