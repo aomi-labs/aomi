@@ -28,7 +28,7 @@ export const controlMenuGroupClass =
   "p-0 [&_[cmdk-group-heading]]:text-aomi-muted [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:type-label [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]: [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col [&_[cmdk-group-items]]:gap-0.5";
 
 export const controlMenuItemClass =
-  "aomi-menu-row text-aomi-fg aria-selected:bg-aomi-accent-subtle aria-pressed:bg-aomi-accent-subtle data-[chosen=true]:bg-aomi-accent-subtle flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
+  "aomi-menu-row text-aomi-fg aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
 
 export const controlMenuIconClass =
   "text-aomi-muted flex size-6 shrink-0 items-center justify-center";
