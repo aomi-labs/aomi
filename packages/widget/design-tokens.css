@@ -136,18 +136,19 @@
 }
 
 .dark {
-  --aomi-paper: #1c171d;
-  --aomi-panel: #25222e;
+  /* Ink ground with cobalt in the raised surfaces and dividers. */
+  --aomi-paper: #171b26;
+  --aomi-panel: #202c40;
   --aomi-ink: #faf6ee;
-  --aomi-g0: #201d27;
-  --aomi-g1: #302c39;
-  --aomi-g1-soft: #2a2632;
-  --aomi-g2: #3b3745;
-  --aomi-line: #514c5c;
-  --aomi-g3: #c4b8b8;
+  --aomi-g0: #1b2232;
+  --aomi-g1: #26354d;
+  --aomi-g1-soft: #233048;
+  --aomi-g2: #31415b;
+  --aomi-line: #455572;
+  --aomi-g3: #bec8d8;
   --aomi-g4: #faf6ee;
   --aomi-g4-hover: #f4e3d9;
-  --aomi-segment-fill: #4a4556;
+  --aomi-segment-fill: #405377;
   --aomi-tip: #454545;
 
   --aomi-b2: #273953;

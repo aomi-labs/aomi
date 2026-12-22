@@ -10,18 +10,18 @@ utilities. Components use roles and utilities, never palette names or literals.
 
 | Name | Light | Dark | Used for |
 | --- | --- | --- | --- |
-| `paper` | #faf6ee | #1c171d | page ground |
-| `panel` | #ffffff | #25222e | raised cards, sheets and menus |
+| `paper` | #faf6ee | #171b26 | page ground |
+| `panel` | #ffffff | #202c40 | raised cards, Chat composer, sheets and menus |
 | `ink` | #1c171d | #faf6ee | primary text |
 | `brand-blue` | #233d69 | #faf6ee | logo mark and wordmark |
-| `g0` | #f5eee6 | #201d27 | `well` for sidebars, the Chat input and transaction steps |
-| `g1` | #efe6de | #302c39 | `surface` and `surface-2` for bands, bubbles, secondary actions and tags |
-| `g1-soft` | #f4ebe3 | #2a2632 | `hover` for rows and icon buttons |
-| `g2` | #e7dbd2 | #3b3745 | `fill-hover` for controls with a gray fill |
-| `line` | #d9d5cf | #514c5c | `border` for hairlines and dividers |
-| `g3` | #5c5257 | #c4b8b8 | `muted` for secondary text |
+| `g0` | #f5eee6 | #1b2232 | `well` for sidebars and transaction steps |
+| `g1` | #efe6de | #26354d | `surface` and `surface-2` for bands, secondary actions and tags |
+| `g1-soft` | #f4ebe3 | #233048 | `hover` for rows and icon buttons |
+| `g2` | #e7dbd2 | #31415b | `fill-hover` for controls with a gray fill |
+| `line` | #d9d5cf | #455572 | `border` for hairlines and dividers |
+| `g3` | #5c5257 | #bec8d8 | `muted` for secondary text |
 | `g4` | #1c171d | #faf6ee | `action-primary` for the main action |
-| `b2` | #e3edf6 | #273953 | `accent-subtle` for selected rows |
+| `b2` | #e3edf6 | #273953 | `accent-subtle` for selected rows and user messages |
 | `sky-strong` | #233d69 | #82b5d1 | `accent-strong` for links, focus, selection, switches and verification |
 | `sky` | #233d69 | #82b5d1 | `accent` for progress and charts |
 | `tip` | #333333 | #454545 | `tooltip`: every tooltip fill, white ink |
@@ -39,7 +39,7 @@ Every alias is re-declared under `.dark`. Status boxes use `*-tint` (fill) and
 - **Borders are their own hairline** (`border-aomi-border`). Never use `g1` for a
   border: in dark mode it disappears on filled rows.
 - **Navigation** uses b2 and blue ink for the current destination (`aomi-nav-row`).
-  **Dropdowns** use a neutral checkmark for the chosen option (`aomi-menu-row`).
+  **Composer menus** use b2 for selection with an accent checkmark for the chosen model or policy.
   Hover uses g1-soft, or g2 on controls already filled with grey.
 - **Backdrop**: `bg-aomi-backdrop backdrop-blur-aomi` behind every modal, sheet
   and drawer (30% black light, 55% dark, 3 px blur). A confirm inside a sheet
@@ -96,7 +96,7 @@ The title rule: **24 on a full page, 20 inside a panel or modal.** Fields keep
   inline `zIndex`. Small local stacking (`z-10` inside a card) is fine.
 - Focus: one 2 px `aomi-ring` outline with a 2 px offset, set by the base
   rule. Text fields use a 1 px `aomi-field-ring` on the field or its wrapper.
-  Chat and Build composers keep their neutral border and raise the shadow on focus.
+  Chat uses the field ring on its raised composer. Build raises its composer shadow on focus.
 - Motion: `duration-fast` 120, `duration-base` 180, `duration-slow` 240, one
   curve `ease-aomi`. Loops: `--aomi-loop-pulse` 2 s, `--aomi-loop-progress`
   1.3 s, `--aomi-loop-working` 3.4 s, `--aomi-loop-spin` 0.9 s; stagger

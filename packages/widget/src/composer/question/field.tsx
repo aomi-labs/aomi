@@ -138,7 +138,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               {description && (
                 <div className="type-meta text-aomi-muted">{description}</div>
               )}
-              <div className="type-title mt-2 tabular-nums">
+              <div className="type-title mt-2 font-mono tabular-nums">
                 {i ? 100 - percent : percent}%
               </div>
               {shares && (
@@ -242,7 +242,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               }}
               style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
               className={cn(
-                "focus:border-aomi-field-ring [field-sizing:content] min-w-0 border-b border-transparent bg-transparent tabular-nums outline-none supports-[field-sizing:content]:!w-auto",
+                "focus:border-aomi-field-ring [field-sizing:content] min-w-0 border-b border-transparent bg-transparent font-mono tabular-nums outline-none supports-[field-sizing:content]:!w-auto",
                 hint && "text-aomi-danger",
                 display.length > 10 ? "type-title" : "type-amount",
               )}
@@ -260,7 +260,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               {hint}
             </span>
           ) : usd != null && Number.isFinite(usd) && usd > 0 ? (
-            <span className="type-body text-aomi-muted max-w-full truncate tabular-nums">
+            <span className="type-body text-aomi-muted max-w-full truncate font-mono tabular-nums">
               {usd < 0.01 ? "<$0.01" : "≈ " + formatUsd(usd)}
             </span>
           ) : null}
@@ -297,7 +297,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               setUnits(n === steps || stepped <= min ? raw : stepped);
             }}
           />
-          <div className="type-meta text-aomi-muted grid grid-cols-[1fr_auto_1fr] items-center tabular-nums">
+          <div className="type-meta text-aomi-muted grid grid-cols-[1fr_auto_1fr] items-center font-mono tabular-nums">
             <span title={q.min ?? undefined}>
               {q.min ? shownAmount(q.min, "up") : "0"}
             </span>
@@ -377,7 +377,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
                 "rounded-control duration-fast ease-aomi flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 px-2.5 py-2 text-left transition-colors motion-reduce:transition-none",
                 grid && "border-aomi-border border",
                 grid && active && "border-aomi-fg",
-                active ? "bg-aomi-surface-2" : "hover:bg-aomi-hover",
+                active ? "bg-aomi-accent-subtle" : "hover:bg-aomi-hover",
               )}
             >
               {Icon && <Icon className="size-5 shrink-0" />}
@@ -415,7 +415,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
                 )}
               </span>
               {holding && (
-                <span className="type-row max-w-[46%] text-right [overflow-wrap:anywhere] tabular-nums">
+                <span className="type-row max-w-[46%] text-right [overflow-wrap:anywhere] font-mono tabular-nums">
                   {holding}
                   {usd && (
                     <span className="type-meta text-aomi-muted block">

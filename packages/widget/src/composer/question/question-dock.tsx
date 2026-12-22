@@ -188,7 +188,7 @@ function Question({
         exit={{ height: 0, opacity: 0, y: 6 }}
         transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="border-aomi-border bg-aomi-bg border-b px-4 py-3">
+        <div className="border-aomi-border bg-aomi-raised border-b px-4 py-3">
           <div className="flex items-center gap-2">
             {step > 0 && !collapsed && (
               <AomiButton
