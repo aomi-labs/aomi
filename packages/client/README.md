@@ -331,8 +331,8 @@ An integrator that runs several agents for one person can give each agent its
 own Aomi agent wallet. An OAuth client holding `aomi:act` (the default sign-in
 asks for it) creates, renames and archives agent wallets. Every trade from a
 wallet it made waits for the owner's approval on Aomi until the owner sets the
-connection Instant in Settings › Connections. Pause, resume, restore and
-withdraw stay with the owner's portal session.
+connection Instant during onboarding or in Settings › Connections. Pause,
+resume, restore and withdraw stay with the owner's portal session.
 
 ```ts
 import { Aomi, oauth } from "@aomi-labs/client";
@@ -358,6 +358,30 @@ await thread.send("Swap 10 USDC to ETH on Base");
 // An existing thread moves over with one call.
 await aomi.account.wallets.use(mine, { thread: existingThreadId });
 ```
+
+To request Instant during onboarding, create the wallet with `askMode: "instant"`
+and show the owner the returned link. Use your configured portal origin if you
+override the default.
+
+```ts
+const wallet = await aomi.account.wallets.createAgentWallet({
+  id: storedWalletId,
+  name: "Trading bot",
+  askMode: "instant",
+});
+if (wallet.approvalPath) {
+  const review = new URL(wallet.approvalPath, "https://aomi.chat");
+  // Show review.href to the wallet admin for approval.
+}
+```
+
+The OAuth connection needs `aomi:act`. Only that connection can gain Instant
+on this wallet, and only after the admin approves. Wallet rules still apply.
+Creation and the proposal are separate requests. If the proposal fails after
+creation, the wallet still exists. Use
+`await aomi.account.wallets.requestInstant(storedWalletId)` to get a new
+approval path for an existing wallet. A new proposal can replace a pending
+agent proposal, so keep the original link while awaiting approval.
 
 The thread's wallet is the one the agent trades from by default. When the
 account holds more than one wallet of a family, the agent names the wallet on
