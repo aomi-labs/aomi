@@ -8,7 +8,7 @@
 
 Identify the parent tool on live task starts and show workflow runs separately from subagents in chat activity.
 
-**Breaking (client, CLI).** A run is checked TypeScript. `program` strings and JSON `plan`s are gone from the run SDK, `/v1/run` and `aomi pipeline run`. Pass `code`, the body of an async function that calls `tools` and returns a value (raw HTTP callers also send `revision: 1`). The catalog's `dsl` guide is now one entry per code helper.
+**Breaking (client, CLI).** A run is checked TypeScript. `program` strings and JSON `plan`s are gone from the run SDK, `/v1/run` and `aomi pipeline run`. Pass `code`, the body of an async function that calls `tools` and returns a value (raw HTTP callers also send `revision: 1`). The catalog's `dsl` guide is now one entry per code helper. `CapabilityHint.ownership`, `CapabilitySelection.ownership`, and `PortfolioWalletInfo.controlled` are removed; signing permissions are no longer inferred from portfolio tags.
 
 ```ts
 // before

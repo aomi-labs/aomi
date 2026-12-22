@@ -78,7 +78,7 @@ export class AccountCredentialUnavailableError extends Error {
 
 // @public (undocumented)
 export class AccountCreditsTransport {
-    constructor(requestResponse: RequestResponse$1, basePath?: string);
+    constructor(requestResponse: RequestResponse, basePath?: string);
     // (undocumented)
     beginFunding(input: {
         amountMicrousd: number;
@@ -179,7 +179,7 @@ export type AccountGraphResponse = {
 
 // @public
 export class AccountGraphTransport {
-    constructor(transport: RequestResponse);
+    constructor(transport: RequestResponse$3);
     // (undocumented)
     deleteAccount(): Promise<AccountGraphDeleteResponse>;
     exchangeProviderCredential(credential: unknown, options?: {
@@ -213,7 +213,7 @@ export class AccountGraphTransport {
         chainId: string;
     }): Promise<AccountNonce>;
     // (undocumented)
-    protected readonly transport: RequestResponse;
+    protected readonly transport: RequestResponse$3;
     // (undocumented)
     unlinkIdentity(identityId: string): Promise<unknown>;
     // (undocumented)
@@ -313,7 +313,7 @@ export type AccountNonce = {
 
 // @public
 export class AccountPolicyTransport {
-    constructor(requestResponse: RequestResponse$3);
+    constructor(requestResponse: RequestResponse$2);
     approveChange(changeId: string, options?: {
         signature?: string;
     }): Promise<AomiWalletPolicies>;
@@ -365,15 +365,69 @@ export type AccountSessionSigner = {
 };
 
 // @public (undocumented)
-export class AccountTransport extends WorkflowTransport {
-    constructor(requestResponse: RequestResponse$1);
+export class AccountTransport extends AccountGraphTransport {
+    constructor(requestResponse: RequestResponse);
     readonly connections: AccountConnectionsTransport;
     // (undocumented)
     readonly credits: AccountCreditsTransport;
+    // (undocumented)
+    deleteScheduled(id: string): Promise<{
+        deleted: boolean;
+    }>;
+    // (undocumented)
+    getScheduled(id: string, signal?: AbortSignal): Promise<ScheduledThreadView>;
+    // (undocumented)
+    getWorkflowRun(id: string, signal?: AbortSignal): Promise<{
+        run: WorkflowRun | null;
+    }>;
     readonly keys: AccountKeysTransport;
     readonly link: AccountLinkTransport;
+    // (undocumented)
+    listScheduled(signal?: AbortSignal): Promise<{
+        scheduled_threads: ScheduledThreadView[];
+    }>;
+    // (undocumented)
+    listScheduledRuns(id: string, signal?: AbortSignal): Promise<{
+        runs: ScheduledRun[];
+    }>;
+    // (undocumented)
+    listWorkflows(signal?: AbortSignal): Promise<{
+        workflows: Workflow[];
+        runs: WorkflowRun[];
+    }>;
+    // (undocumented)
+    pauseScheduled(id: string, paused: boolean): Promise<{
+        paused: boolean;
+    }>;
     readonly policy: AccountPolicyTransport;
+    // (undocumented)
+    prepareWorkflowRun(threadId: string): Promise<{
+        id: string;
+    }>;
+    // (undocumented)
+    removeWorkflow(id: string, version: number): Promise<{
+        removed: true;
+    }>;
+    // (undocumented)
+    runWorkflow(id: string, binding: WorkflowBinding & {
+        test?: boolean;
+    }): Promise<{
+        id: string;
+    }>;
+    // (undocumented)
+    saveWorkflow(draft: WorkflowDraft): Promise<Workflow>;
+    // (undocumented)
+    scheduleWorkflow(id: string, schedule: WorkflowSchedule): Promise<{
+        id: string;
+    }>;
+    // (undocumented)
+    streamWorkflowRun(threadId: string, signal: AbortSignal, onStep: (step: WorkflowRun["steps"][number]) => void): Promise<void>;
     readonly wallets: AccountWalletsTransport;
+    // (undocumented)
+    workflowBalance(wallet: string, asset: string, signal?: AbortSignal): Promise<{
+        balance: string;
+        decimals: number;
+    }>;
 }
 
 // @public (undocumented)
@@ -2694,6 +2748,9 @@ export type CommitAction = NonNullable<CommitView["action"]>;
 export class CommitApprovalForbiddenError extends AomiApiError {
     constructor(message: string, requestId?: string, details?: unknown);
 }
+
+// @public
+export function commitCallbackOwners(events: readonly Event_2[]): Map<string, string>;
 
 // @public
 export type CommitCapabilities = {

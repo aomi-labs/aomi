@@ -10,9 +10,10 @@ import {
   walletRef,
 } from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
-import { FlaskIcon, ShieldCheckIcon } from "@/icons/ui-icons";
+import { FlaskIcon, LightningIcon, ShieldCheckIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
+import { Fact } from "@/ui/aomi/fact";
 import { Segmented } from "@/ui/aomi/segmented";
 import { type Ask, workflowError } from "./ask";
 import {
@@ -20,16 +21,31 @@ import {
   useWorkflowNetworks,
   validDeployment,
 } from "./assets";
-import { Dialog } from "./dialog";
+import {
+  ConditionProgram,
+  Dialog,
+  Disclosure,
+  Facts,
+  Folds,
+  Section,
+  Statement,
+} from "./dialog";
 import { InputFields, WalletField, useLaunchWallets } from "./launch-inputs";
-import { ReviewSummary } from "./launch-review";
 import { Mark } from "./mark";
-import { askFirst, matchesWalletAddress } from "./model";
+import {
+  askFirst,
+  cadence,
+  matchesWalletAddress,
+  permissionLabel,
+} from "./model";
+import { PackageNames, repeats, whenCondition } from "./plan";
+import { RunFields, SignerLabel } from "./run-details";
 import {
   ScheduleFields,
   nextTrigger,
   useScheduleForm,
 } from "./schedule-fields";
+import { When } from "./when";
 
 type Permission = WorkflowBinding["permission"];
 
@@ -300,12 +316,70 @@ export function Launch({
       }
     >
       {review ? (
-        <ReviewSummary
-          review={review}
-          wallets={wallets}
-          workflow={workflow}
-          tokens={tokens}
-        />
+        <>
+          <Section label="Starts">
+            {review.condition ? (
+              <Statement detail={repeats(review.condition.recurring)}>
+                {whenCondition(review.condition.summary)}
+              </Statement>
+            ) : (
+              <Statement
+                detail={
+                  <>
+                    First run <When at={review.trigger_at} inline />
+                  </>
+                }
+              >
+                {cadence({ recurrence_seconds: null, ...review }) ?? "Once"}
+              </Statement>
+            )}
+          </Section>
+          <Facts>
+            <RunFields
+              fields={review.inputs}
+              inputs={workflow.inputs}
+              tokens={tokens}
+              detailed
+            />
+            {!!workflow.packages?.length && (
+              <Fact
+                label={workflow.packages.length === 1 ? "Package" : "Packages"}
+              >
+                <PackageNames ids={workflow.packages} />
+              </Fact>
+            )}
+            {review.permission === "automatic" && review.wallet && (
+              <Fact label="Signing wallet">
+                <SignerLabel address={review.wallet} />
+              </Fact>
+            )}
+            {review.permission !== "read" && (
+              <Fact label="Signing">{permissionLabel(review.permission)}</Fact>
+            )}
+          </Facts>
+          {review.permission === "automatic" && (
+            <p className="type-row flex gap-2">
+              <LightningIcon className="mt-0.5 size-4 shrink-0" />
+              Allow this version and inputs to run without asking when your
+              agent wallet allows Instant. Wallet Rules still apply at signing.
+            </p>
+          )}
+          <p className="text-aomi-muted">
+            {review.permission === "ask"
+              ? askFirst(workflow) + " Nothing is sent until you sign."
+              : review.permission === "automatic"
+                ? "Saving enables future runs. Nothing is sent now."
+                : "Each report will appear in Runs."}
+            {review.condition && " The original schedule stays unchanged."}
+          </p>
+          {review.condition && (
+            <Folds>
+              <Disclosure title="View code">
+                <ConditionProgram program={review.condition.program} />
+              </Disclosure>
+            </Folds>
+          )}
+        </>
       ) : (
         <>
           {scheduled && (
