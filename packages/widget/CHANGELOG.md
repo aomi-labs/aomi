@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.55
+
+- Keep the transaction step still while awaiting a signature and distinguish wallet outcomes in history.
+
 ## 6.0.54
 
 - Show activity and interruption with compact icons. Stop motion when a trace reaches review.
