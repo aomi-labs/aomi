@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.57
+
+- Show wallet, credit and interruption states beside their labels and respect reduced motion during chart loading.
+
 ## 6.0.56
 
 - Align amounts in reply tables, charts and quotes. Show report status beside the title.
