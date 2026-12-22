@@ -138,10 +138,10 @@ export function UsageView() {
       <PageHeader
         title="Usage"
         description={
-          <p>
-            Chats and model cost are counted per agent. Tool calls, fees and
-            hosting are counted per package, wherever it is used; calls in
-            other builders&apos; agents show as totals only.
+          <p className="max-w-prose lg:pr-8">
+            Chats and model costs are counted per agent. Tool calls, fees and
+            hosting are counted per package. Calls from other builders&apos;
+            agents appear only in totals.
           </p>
         }
         actions={

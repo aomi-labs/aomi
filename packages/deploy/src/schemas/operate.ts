@@ -21,8 +21,8 @@ import {
   wire,
 } from "./wire";
 
-/** A row tagged with the project and platform it came from; both null for a project-less agent. */
-const tagged = { projectId: maybeNum, platform: maybeText };
+/** A row tagged with the project it came from, null for a project-less agent. */
+const tagged = { projectId: maybeNum };
 
 // ── Transactions ──────────────────────────────────────────────────────────
 
@@ -81,8 +81,8 @@ export type OperateTransactionCursor = NonNullable<
   z.output<typeof OperateTransactionCursor>
 >;
 
-/** A real project among the agents in scope and the platform it resolves under. */
-export const UserProjectRef = wire({ project: Project, platform: text() });
+/** A real project among the agents in scope. */
+export const UserProjectRef = wire({ project: Project });
 export type UserProjectRef = z.output<typeof UserProjectRef>;
 
 const scope = {
@@ -335,17 +335,6 @@ export const OperateObservabilityResult = wire({
   ),
   agents: list(OperateAgentHealth),
   dashboardLinks: list(wire({ label: text(), url: text(), scope: text() })),
-  platformMetrics: list(
-    wire({
-      label: text(),
-      value: maybeNum,
-      unit: text(),
-      scope: text(),
-      description: z
-        .unknown()
-        .transform((value) => (typeof value === "string" ? value : undefined)),
-    }),
-  ),
 });
 export type OperateObservabilityResult = z.output<
   typeof OperateObservabilityResult
@@ -373,7 +362,6 @@ export const OperateAgentDetailResult = wire({
     }),
   ),
   project: maybe(Project),
-  platform: maybeText,
   windowSeconds: num(0),
   agent: wire({
     agentId: num(0),

@@ -1,3 +1,4 @@
+import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import { NavigationTab } from "@aomi-labs/widget/controls";
 import {
@@ -276,7 +277,7 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
       footer="The repo lists which secrets the package needs. Values are typed here and never shown again."
     >
       {data.slots.length === 0 ? (
-        <EmptyRow>No secrets declared</EmptyRow>
+        <EmptyRow>{data.live ? "No secrets declared" : "Promote a release to inspect its secret requirements."}</EmptyRow>
       ) : (
         data.slots.map((slot) => (
           <SecretRow key={slot.name} name={name} slot={slot} />
@@ -341,8 +342,8 @@ export function PackageDetailView({ name }: { name: string }) {
         <ReleaseStrip live={live} />
       ) : (
         <Notice>
-          No release is live. Publish one with{" "}
-          <code className="font-mono">aomi build publish --package {name}</code> and
+          No release is live. Check Releases for an upload to promote. If none is available, run{" "}
+          <code className="font-mono break-all">{publishCommand("package", name)}</code> and
           promote it under Releases.
         </Notice>
       )}
@@ -397,7 +398,7 @@ export function PackageDetailView({ name }: { name: string }) {
                     {data.package.listing === "delisted"
                       ? "Removed by Aomi"
                       : data.package.listed
-                        ? "Listed in the Library"
+                        ? live ? "Listed in the Library" : "Listing enabled · awaiting a live release"
                         : "Unlisted"}
                   </span>
                   {data.package.delisted && (
@@ -423,6 +424,12 @@ export function PackageDetailView({ name }: { name: string }) {
           }
         />
       ) : null}
+      {!live && (tab === "Skills" || tab === "Tools" || tab === "Guards") && (
+        <Card title={tab} origin="repo">
+          <EmptyRow>Promote a release to inspect its {tab.toLowerCase()}.</EmptyRow>
+          <button className={aomiButton({size: "sm"})} onClick={() => setTab("Releases")}>View releases</button>
+        </Card>
+      )}
       {tab === "Skills" && live ? <SkillsCard live={live} /> : null}
       {tab === "Tools" && live ? <ToolsCard live={live} /> : null}
       {tab === "Guards" && live ? <GuardsCards live={live} /> : null}

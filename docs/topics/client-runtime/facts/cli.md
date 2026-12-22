@@ -71,7 +71,7 @@ verification are independent.
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
 - Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
-- Before a local package build, the CLI generates the descriptor and TypeScript bindings from contracts and token definitions declared in `aomi.yaml`, including on a fresh checkout.
+- Before a local package build, Build Core generates the descriptor and TypeScript bindings from contracts and token definitions declared in `aomi.yaml`, including on a fresh checkout.
 - PR CI and both native npm platform builds compile the same pinned public
   `aomi-labs/aomi-sdk` commit in `.github/actions/build-core/action.yml` with its tracked
   `Cargo.lock` and `--locked`.
@@ -80,7 +80,7 @@ verification are independent.
   (`--no-build`; `--wasm <name>=<path>` names the component), then pack and
   check it with the core. `test` runs `fixtures/<stem>.json` in the sandbox. Repeat
   `--case <stem>` to select cases. `--json` prints the core’s object for each
-  package, including case results on exit 1. `publish` uploads the bundle, then posts each
+  package, including case results on exit 1. `pack` skips fixtures. `publish` runs all fixtures and uploads that same checked bundle only on success, then posts each
   agent's root text and voice file. `--package` and `--agent` select;
   `--promote` promotes each new release with the live number the upload
   answered.

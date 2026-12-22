@@ -18,6 +18,7 @@ import { EdgeError, minted } from "../kernel/errors";
 import { proxy, target } from "../kernel/proxy";
 import { BACKEND_API_HEADERS } from "../portal/headers";
 import { RELEASE_CAPABILITIES } from "./api-keys";
+import { bounded } from "./bounded";
 import { authorize } from "./auth";
 import type { BuildContext } from "./context";
 import type { BuildRoute, Handler, Method } from "./endpoint";
@@ -36,24 +37,6 @@ const HEADERS = {
   ]),
 };
 
-/** The body, refused with 413 past the release limit whatever its declared length. */
-async function bounded(request: Request): Promise<Blob> {
-  if (Number(request.headers.get("content-length")) > RELEASE_MAX_BYTES) throw new EdgeError(413, "too_large");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  for (let read = await reader?.read(); read && !read.done; read = await reader!.read()) {
-    size += read.value.byteLength;
-    if (size > RELEASE_MAX_BYTES) {
-      await reader!.cancel();
-      throw new EdgeError(413, "too_large");
-    }
-    chunks.push(read.value);
-  }
-  // Stream chunks own their buffers.
-  return new Blob(chunks as Uint8Array<ArrayBuffer>[]);
-}
-
 /** A key is held to `capability`; reads need none. A CLI bearer needs `cliScope`. */
 function forward(capability: Capability | null, cliScope: GitHubCliScope): Handler {
   return async (request: Request, ctx: BuildContext) => {
@@ -61,7 +44,7 @@ function forward(capability: Capability | null, cliScope: GitHubCliScope): Handl
     const caller = await authorize(request, ctx, { write: !read, cliScope });
     if (caller.key && capability && !caller.key.capabilities.includes(capability))
       throw new EdgeError(403, "insufficient_scope");
-    const body = read ? undefined : await bounded(request);
+    const body = read ? undefined : await bounded(request, RELEASE_MAX_BYTES);
     const { accessToken } = await minted(() =>
       caller.key
         ? builderBearer(ctx, caller.key.builderId, caller.key.capabilities, caller.key.publisher, "api_key")

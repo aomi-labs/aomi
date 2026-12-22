@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createLaunchClient } from "./browser-client";
 
 /** Capture the URL + body of every request the client makes. */
-function recordingClient(platform?: string) {
+function recordingClient() {
   const calls: { url: string; body?: unknown }[] = [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({
@@ -14,32 +14,19 @@ function recordingClient(platform?: string) {
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   });
   const client = createLaunchClient({
-    platform,
     fetch: fetchMock as unknown as typeof fetch,
   });
   return { client, calls };
 }
 
 describe("project client", () => {
-  it("narrows lists with the bound platform", async () => {
-    const { client, calls } = recordingClient("somm.finance");
+  it("reads the account or one project", async () => {
+    const { client, calls } = recordingClient();
     await client.deployments.projects();
-    expect(calls[0]?.url).toBe(
-      "/api/build/deployments/projects?platform=somm.finance",
-    );
-  });
-  it("lets a per-call platform narrow the list", async () => {
-    const { client, calls } = recordingClient("somm.finance");
-    await client.deployments.projects({ platform: "community" });
-    expect(calls[0]?.url).toContain("platform=community");
-  });
-  it("keeps a derived client's platform independent", async () => {
-    const { client, calls } = recordingClient("somm.finance");
-    await client.forPlatform("community").deployments.projects();
-    await client.deployments.projects();
+    await client.deployments.projects({ projectId: 42 });
     expect(calls.map(({ url }) => url)).toEqual([
-      "/api/build/deployments/projects?platform=community",
-      "/api/build/deployments/projects?platform=somm.finance",
+      "/api/build/deployments/projects",
+      "/api/build/deployments/projects?projectId=42",
     ]);
   });
   it("does not expose removed native lifecycle methods", () => {

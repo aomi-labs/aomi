@@ -135,8 +135,8 @@ the same object.
 `aomi build publish` builds packages that have a `src/` directory with
 `cargo build --release --target wasm32-wasip2`. Text-only packages ship their
 manifest and listed files. The CLI uses the platform's optional
-`@aomi-labs/build-core-<platform>-<arch>` binary to pack and check each upload,
-then publishes the root's agents. That binary ships for linux-x64 and
+`@aomi-labs/build-core-<platform>-<arch>` binary to compile, pack and check each package.
+It uploads the exact bundle that passed the fixture suite, then publishes the root's agents. That binary ships for linux-x64 and
 darwin-arm64; elsewhere, or for a local build, `AOMI_BUILD_CORE` points to the
 executable. Set `AOMI_BUILDER_KEY` or pass `--key-file`. Create the key at
 https://aomi.build → **Keys** → **New builder key**, with the **Publish and

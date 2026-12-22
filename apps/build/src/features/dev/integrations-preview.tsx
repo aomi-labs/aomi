@@ -24,39 +24,26 @@ const SESSION = {
   installationId: 1,
 };
 
-const SOURCES = [
-  {
-    id: 1,
-    repositoryLink: "ceciliaz030/local-8",
-    agents: [
-      { id: 11, name: "playground-example" },
-      { id: 12, name: "goal-digger" },
-    ],
-  },
-  {
-    id: 2,
-    repositoryLink: "ceciliaz030/local-6",
-    agents: [{ id: 21, name: "playground-example" }],
-  },
-  {
-    id: 3,
-    repositoryLink: "ceciliaz030/local-7",
-    agents: [{ id: 22, name: "somm-agent" }],
-  },
-];
+const AGENTS = [
+  { id: 11, label: "playground-example", projectId: 1 },
+  { id: 12, label: "goal-digger", projectId: 1 },
+  { id: 21, label: "example", projectId: 2 },
+  { id: 22, label: "somm-agent", projectId: 3 },
+].map((agent) => ({
+  ...agent,
+  slug: `${SESSION.githubLogin}/${agent.label}`,
+  ready: true,
+  status: "active",
+}));
 
 function agentFor(id: number) {
-  const source = SOURCES.find((source) =>
-    source.agents.some((agent) => agent.id === id),
-  );
-  const agent = source?.agents.find((agent) => agent.id === id);
+  const agent = AGENTS.find((agent) => agent.id === id);
   return {
     id,
-    projectId: source?.id ?? null,
-    projectLabel: source?.repositoryLink ?? null,
-    name: agent?.name ?? "gone-agent",
-    displayName: agent?.name ?? "gone-agent",
-    platform: "community",
+    projectId: agent?.projectId ?? null,
+    projectLabel: null,
+    name: agent?.slug ?? "gone-agent",
+    displayName: agent?.label ?? "gone-agent",
   };
 }
 
@@ -124,7 +111,7 @@ function stubFetch() {
           },
         });
       if (method === "GET")
-        return Response.json({ projects: SOURCES, channels: CHANNELS });
+        return Response.json({ agents: AGENTS, channels: CHANNELS });
       if (method === "POST") {
         const body = JSON.parse(String(init?.body ?? "{}")) as {
           label?: string;
