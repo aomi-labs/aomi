@@ -91,7 +91,7 @@ export const ThreadList: FC = () => {
     return () => observer.disconnect();
   }, []);
   const fade =
-    "from-aomi-well duration-base pointer-events-none absolute inset-x-0 z-10 to-transparent transition-opacity motion-reduce:transition-none";
+    "from-aomi-raised duration-base pointer-events-none absolute inset-x-0 z-10 to-transparent transition-opacity motion-reduce:transition-none";
   return (
     <ThreadListPrimitive.Root
       data-testid={testIds.threadList}
