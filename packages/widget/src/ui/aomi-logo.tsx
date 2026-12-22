@@ -17,7 +17,7 @@ export function AomiLogo({
 }: AomiLogoProps) {
   return (
     <span
-      className={cn("inline-flex items-center gap-[0.34em]", className)}
+      className={cn("inline-flex items-center gap-[0.34em]", className, "text-aomi-logo")}
       {...props}
     >
       <AomiMark className={cn("size-[1em] shrink-0", markClassName)} />

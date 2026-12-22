@@ -5,9 +5,6 @@
 @import "../../../../packages/widget/src/themes/default.css";
 @source "../../../../packages/widget/src/**/*.{ts,tsx}";
 
-@theme inline {
-  --font-display: var(--font-pt-serif);
-}
 
 @layer base {
   body {

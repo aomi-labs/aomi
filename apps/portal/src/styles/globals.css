@@ -90,7 +90,7 @@
     padding-top: var(--aomi-safe-top);
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
-    background: var(--background);
+    background: var(--aomi-bg);
   }
 
   /* Scrollbars stay invisible (lists that need one, like the command list,
@@ -154,11 +154,4 @@
   --apkt-tokens-core-backgroundAccentPrimary: var(--muted) !important;
   --apkt-tokens-core-backgroundAccentSecondary: var(--accent) !important;
   --apkt-tokens-core-foregroundPrimary: var(--foreground) !important;
-}
-
-/* Aomi design-system `aomi-*` tokens + utilities come from the workspace
-   theme source imported above. */
-@theme inline {
-  /* PT Serif display face (loaded in app/layout) — portal-only. */
-  --font-display: var(--font-pt-serif);
 }

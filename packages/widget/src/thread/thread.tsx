@@ -978,7 +978,7 @@ const UserMessage: FC = () => {
           <div
             ref={content}
             onCopy={(event) => copySelection(event, scope)}
-            className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]"
+            className="aui-user-message-content font-display bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]"
           >
             {isEmpty ? (
               <Skeleton className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
