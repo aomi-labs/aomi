@@ -1,12 +1,12 @@
 .page {
-  --ink: #17202a;
-  --muted: #5a6673;
-  --line: #dce2e8;
-  --sky: #477ead;
-  background: #fff;
+  --ink: #1c171d;
+  --muted: #625962;
+  --line: #d8d2cc;
+  --sky: #233d69;
+  background: #faf6ee;
   color: var(--ink);
   min-height: 100vh;
-  font-family: "Geist", "Inter", Arial, sans-serif;
+  font-family: var(--landing-sans);
 }
 
 .page::selection,
@@ -32,7 +32,7 @@
 .summary > span,
 .contents > span,
 .footer {
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   text-transform: uppercase;
   letter-spacing: 0.09em;
   font-size: 11px;
@@ -68,7 +68,7 @@
 .header h1 {
   max-width: 850px;
   margin: 0;
-  font: 400 clamp(47px, 6vw, 77px)/1.02 "PT Serif", Georgia, serif;
+  font: 400 clamp(47px, 6vw, 77px)/1.02 var(--landing-serif);
   letter-spacing: -0.048em;
 }
 
@@ -76,7 +76,7 @@
   max-width: 760px;
   margin: 29px 0 36px;
   color: #4d5965;
-  font: italic 24px/1.45 "PT Serif", Georgia, serif;
+  font: italic 24px/1.45 var(--landing-serif);
 }
 
 .summary {
@@ -155,7 +155,7 @@
 .body {
   max-width: 806px;
   margin: 0 auto;
-  font-family: "PT Serif", Georgia, serif;
+  font-family: var(--landing-serif);
   font-size: 18px;
   line-height: 1.78;
 }
@@ -171,7 +171,7 @@
   border: 1px solid #e4e9ee;
   border-radius: 8px;
   background: #f8f9fb;
-  font: 13.5px/1.6 var(--font-geist-mono), monospace;
+  font: 13.5px/1.6 var(--landing-mono);
   color: var(--ink);
 }
 
@@ -182,7 +182,7 @@
 }
 
 .body :not(pre) > code {
-  font: 0.9em var(--font-geist-mono), monospace;
+  font: 0.9em var(--landing-mono);
   background: #eef2f6;
   padding: 1px 5px;
   border-radius: 4px;
@@ -211,7 +211,7 @@
   margin: 89px 0 29px;
   padding-top: 23px;
   border-top: 1px solid var(--ink);
-  font: 400 clamp(33px, 4vw, 45px)/1.15 "PT Serif", Georgia, serif;
+  font: 400 clamp(33px, 4vw, 45px)/1.15 var(--landing-serif);
   letter-spacing: -0.035em;
 }
 
@@ -222,7 +222,7 @@
 .subheading {
   scroll-margin-top: 100px;
   margin: 43px 0 17px;
-  font: 500 26px/1.25 "PT Serif", Georgia, serif;
+  font: 500 26px/1.25 var(--landing-serif);
   letter-spacing: -0.02em;
 }
 
@@ -245,7 +245,7 @@
 .body .caption {
   margin: 0 0 42px;
   color: var(--muted);
-  font: 13px/1.55 var(--font-geist-mono), monospace;
+  font: 13px/1.55 var(--landing-mono);
 }
 
 .tableWrap {
@@ -268,7 +268,7 @@
   width: 100%;
   min-width: 760px;
   border-collapse: collapse;
-  font-family: "Geist", "Inter", Arial, sans-serif;
+  font-family: var(--landing-sans);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -288,7 +288,7 @@
 .tableScroll th {
   background: #f5f8fa;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--landing-mono);
   font-size: 11px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -335,7 +335,7 @@
     display: block;
     padding: 0 0 8px;
     color: var(--muted);
-    font: 11px/1.4 var(--font-geist-mono), monospace;
+    font: 11px/1.4 var(--landing-mono);
     letter-spacing: 0.06em;
     text-align: right;
     text-transform: uppercase;

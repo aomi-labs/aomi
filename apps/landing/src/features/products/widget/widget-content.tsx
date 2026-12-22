@@ -211,7 +211,7 @@ export function WidgetProductPageContent({
                 Install the packaged widget, bind one agent ID, and choose the
                 authentication and wallets that already belong in your product.
               </p>
-              <div className={pageStyles.commandBox} data-liquid-glass>
+              <div className={pageStyles.commandBox}>
                 <Code2 aria-hidden className="size-4" />
                 <code>{INSTALL_COMMAND}</code>
               </div>

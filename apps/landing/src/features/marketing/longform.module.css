@@ -16,17 +16,11 @@
   color: var(--landing-ink);
 }
 
-/* Matches the editorial-route unification in marketing.module.css: one grid
-   paper hero for every text-led URL, character from composition instead of a
-   per-page pastel. */
 .hero {
-  padding: 180px var(--landing-page-inset) 96px;
+  padding: 160px var(--landing-page-inset) 88px;
   color: var(--landing-ink);
-  background:
-    linear-gradient(var(--landing-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--landing-grid) 1px, transparent 1px),
-    var(--landing-paper);
-  background-size: 56px 56px;
+  background: var(--landing-atmosphere);
+  border-bottom: 1px solid var(--landing-border);
 }
 
 .eyebrow {
@@ -44,7 +38,7 @@
   margin: 22px 0 0;
   font-family: var(--landing-serif);
   font-size: var(--landing-h1);
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--landing-h1-ls);
   line-height: var(--landing-h1-lh);
   text-wrap: balance;

@@ -294,7 +294,7 @@
   inset: 4px auto 4px 4px;
   width: calc((100% - 8px) / 2);
   border-radius: 999px;
-  background: var(--landing-blue);
+  background: var(--landing-blue-soft);
   box-shadow: none;
   content: "";
   pointer-events: none;
@@ -325,7 +325,7 @@
 }
 
 .worldTabs button[aria-selected="true"] {
-  color: var(--landing-on-accent);
+  color: var(--landing-blue);
 }
 
 .worldPanelCopy {
@@ -667,7 +667,7 @@
 /* Match the Fintech hero's quiet paper canvas. */
 .hero {
   color: var(--landing-ink);
-  background: var(--landing-paper);
+  background: var(--landing-atmosphere);
 }
 
 .lede {
@@ -735,8 +735,8 @@
 
 .flowTabs button[aria-selected="true"] {
   border-color: var(--landing-blue);
-  color: #fff;
-  background: var(--landing-blue);
+  color: var(--landing-blue);
+  background: var(--landing-blue-soft);
 }
 
 .seqCard > header {
@@ -987,8 +987,8 @@
   border: 1px solid var(--landing-blue);
   border-radius: 999px;
   padding: var(--landing-btn-pad);
-  color: #fff;
-  background: var(--landing-blue);
+  color: var(--landing-paper);
+  background: var(--landing-ink);
   font-size: var(--landing-btn);
   font-weight: 600;
   cursor: pointer;

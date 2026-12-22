@@ -16,12 +16,15 @@ export function AomiLogo({
     <span
       className={`inline-flex items-center gap-[0.34em] ${className}`}
       {...props}
+      style={{ color: "var(--aomi-brand-blue)", ...props.style }}
     >
-      <img
-        src="/assets/images/bubble.svg"
-        alt=""
+      <span
         aria-hidden="true"
         className={`shrink-0 ${markClassName}`}
+        style={{
+          backgroundColor: "currentColor",
+          mask: "url(/assets/images/bubble.svg) center / contain no-repeat",
+        }}
       />
       <span
         className={`leading-none font-semibold tracking-[-0.025em] ${wordmarkClassName}`}

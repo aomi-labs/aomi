@@ -1196,7 +1196,7 @@
   --product-bg: var(--landing-paper);
   --product-bg-muted: var(--landing-wash);
   --product-border: var(--landing-border);
-  --product-card: var(--landing-paper);
+  --product-card: var(--landing-raised);
   --product-card-muted: var(--landing-wash);
   --product-fg: var(--landing-copy);
   --product-fg-subtle: var(--landing-muted);
@@ -1210,14 +1210,8 @@
   width: var(--landing-page-width);
 }
 
-/* Grid ground, matching .fintechHero / .tradingHero and /products/rest-apis
-   so every hero in the system stands on the same paper. */
 .marketingTokens .hero {
-  background:
-    linear-gradient(var(--landing-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--landing-grid) 1px, transparent 1px),
-    var(--landing-paper);
-  background-size: 54px 54px;
+  background: var(--landing-atmosphere);
 }
 
 .marketingTokens .surfaceSection {
@@ -1245,7 +1239,7 @@
   inset: 3px auto 3px 3px;
   width: calc((100% - 6px) / 3);
   border-radius: 999px;
-  background: var(--landing-blue);
+  background: var(--landing-blue-soft);
   box-shadow: none;
   content: "";
   pointer-events: none;
@@ -1288,7 +1282,7 @@
 .marketingTokens .mainTabs[role="tablist"] button.activeTab {
   background: transparent;
   box-shadow: none;
-  color: #ffffff;
+  color: var(--landing-blue);
 }
 
 @media (max-width: 680px) {
@@ -1393,7 +1387,8 @@
 
 .marketingTokens .primaryButton,
 .marketingTokens .primaryButton:hover {
-  color: #fff;
+  color: var(--landing-paper);
+  background: var(--landing-ink);
 }
 
 .marketingTokens .finalCta h2,
