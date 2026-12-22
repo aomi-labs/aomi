@@ -6,6 +6,7 @@
  * once something is waiting.
  */
 import { useState } from "react";
+import { ShieldIcon } from "@/icons/ui-icons";
 import { useAomiRuntime } from "@aomi-labs/react";
 import {
   AomiApiError,
@@ -210,6 +211,7 @@ export function ScheduledApproval({ refs }: { refs: readonly string[] }) {
       role="status"
       className="border-aomi-border bg-aomi-raised rounded-card type-meta mt-3 flex items-center justify-between gap-3 border p-3"
     >
+      <ShieldIcon aria-hidden className="text-aomi-warning size-4 shrink-0" />
       <span className="text-aomi-muted">
         A scheduled run is waiting for your approval
       </span>
@@ -217,7 +219,7 @@ export function ScheduledApproval({ refs }: { refs: readonly string[] }) {
         <a
           href={href}
           {...(authority ? {} : { target: "_blank", rel: "noreferrer" })}
-          className="text-aomi-fg font-medium hover:underline"
+          className="text-aomi-accent font-medium hover:underline"
         >
           Review
         </a>

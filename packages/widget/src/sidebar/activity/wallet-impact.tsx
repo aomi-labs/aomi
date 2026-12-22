@@ -75,7 +75,7 @@ function ReviewPager({
       >
         <CaretLeftIcon className="size-3" />
       </button>
-      <span className="text-aomi-muted type-label min-w-[66px] text-center tabular-nums">
+      <span className="text-aomi-muted type-label min-w-[66px] text-center font-mono tabular-nums">
         {label || `${current + 1} of ${total}`}
       </span>
       <button
@@ -369,7 +369,7 @@ function AssetChange({
         </p>
         <p
           className={cn(
-            "type-control truncate font-medium tabular-nums",
+            "type-control truncate font-mono font-medium tabular-nums",
             TONE[tone],
           )}
         >
@@ -430,7 +430,7 @@ function ChangeRow({
       </div>
       <p
         className={cn(
-          "type-meta max-w-[60%] truncate text-right font-medium whitespace-nowrap tabular-nums",
+          "type-meta max-w-[60%] truncate text-right font-mono font-medium whitespace-nowrap tabular-nums",
           TONE[tone],
         )}
         aria-label={valueLabel}
@@ -657,7 +657,7 @@ function MessageEffect({
         </div>
         <p
           className={cn(
-            "type-meta max-w-[60%] truncate text-right font-medium whitespace-nowrap tabular-nums",
+            "type-meta max-w-[60%] truncate text-right font-mono font-medium whitespace-nowrap tabular-nums",
             incoming ? "text-aomi-success" : "text-aomi-danger",
           )}
           title={groupedExact(exact)}

@@ -276,6 +276,7 @@ describe("active transaction presentation", () => {
     expect(
       card("Supply USDC").querySelector('[title="Commit"] [data-active-phase]'),
     ).not.toBeNull();
+    expect(card("Approve USDC").querySelector(".animate-phase-sweep")).toBeNull();
     runtime.commitController = {
       review: () => undefined,
       submissionPhase: () => "awaiting_wallet",
