@@ -591,6 +591,7 @@ export function AomiWalletKitComposer({
             sendPreparedEvmTransaction:
               execution.evm.sendPreparedEvmTransaction,
             sendPreparedEvmCalls: execution.evm.sendPreparedEvmCalls,
+            getEvmCallsStatus: execution.evm.getEvmCallsStatus,
             waitForEvmReceipt: execution.evm.waitForEvmReceipt,
             supportsAtomicEvmBatch: execution.evm.supportsAtomicEvmBatch,
             signEvmTransaction: execution.evm.signEvmTransaction,

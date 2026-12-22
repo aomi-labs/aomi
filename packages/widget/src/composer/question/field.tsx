@@ -92,14 +92,14 @@ function Slider({
           <i
             key={n}
             className={cn(
-              "-translate-1/2 absolute top-1/2 size-[3px] rounded-full",
+              "absolute top-1/2 size-[3px] -translate-1/2 rounded-full",
               progress >= n ? "bg-aomi-bg" : "bg-aomi-muted",
             )}
             style={{ left: n + "%" }}
           />
         ))}
         <b
-          className="border-aomi-accent-strong bg-aomi-bg -translate-1/2 absolute top-1/2 size-4 rounded-full border-[4px] shadow-sm"
+          className="border-aomi-accent-strong bg-aomi-bg absolute top-1/2 size-4 -translate-1/2 rounded-full border-[4px] shadow-sm"
           style={{ left: progress + "%" }}
         />
       </div>
@@ -122,7 +122,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
   const symbol = q.token.replace(/^(?:asset|token):/, "");
   if (split) {
     const percent = typeof draft === "number" ? draft : 50;
-    const shares = splitShares(q, percent);
+    const shares = q.max ? splitShares(q, percent) : undefined;
     return (
       <>
         <div className="divide-aomi-border grid grid-cols-2 divide-x">
@@ -141,9 +141,11 @@ function QuantityField({ field, draft, change, choices }: Props) {
               <div className="type-title mt-2 tabular-nums">
                 {i ? 100 - percent : percent}%
               </div>
-              <div className="type-meta text-aomi-muted break-all">
-                {shares[i]} {symbol}
-              </div>
+              {shares && (
+                <div className="type-meta text-aomi-muted break-all">
+                  {shares[i]} {symbol}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -218,8 +220,8 @@ function QuantityField({ field, draft, change, choices }: Props) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1">
-          <label className="flex min-h-10 min-w-0 max-w-full items-center gap-2">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <label className="flex min-h-10 max-w-full min-w-0 items-center gap-2">
             {Icon && <Icon className="size-6 shrink-0" />}
             <input
               ref={input}
@@ -240,7 +242,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               }}
               style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
               className={cn(
-                "focus:border-aomi-field-ring min-w-0 border-b border-transparent bg-transparent tabular-nums outline-none [field-sizing:content] supports-[field-sizing:content]:!w-auto",
+                "focus:border-aomi-field-ring [field-sizing:content] min-w-0 border-b border-transparent bg-transparent tabular-nums outline-none supports-[field-sizing:content]:!w-auto",
                 hint && "text-aomi-danger",
                 display.length > 10 ? "type-title" : "type-amount",
               )}
@@ -334,7 +336,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
     <div
       className={cn(
         "grid grid-cols-1 gap-0.5",
-        grid && "@min-[22rem]:grid-cols-2 gap-2",
+        grid && "gap-2 @min-[22rem]:grid-cols-2",
       )}
     >
       {choices.map(
@@ -413,7 +415,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
                 )}
               </span>
               {holding && (
-                <span className="type-row max-w-[46%] text-right tabular-nums [overflow-wrap:anywhere]">
+                <span className="type-row max-w-[46%] text-right [overflow-wrap:anywhere] tabular-nums">
                   {holding}
                   {usd && (
                     <span className="type-meta text-aomi-muted block">
@@ -460,7 +462,7 @@ function Suggestions({ choices, draft, change }: Props) {
         <AomiButton
           key={id}
           size="sm"
-          className="h-auto whitespace-normal py-1"
+          className="h-auto py-1 whitespace-normal"
           onClick={() => change([draft, label].filter(Boolean).join(" "))}
         >
           {Icon && <Icon className="size-4 shrink-0" />}

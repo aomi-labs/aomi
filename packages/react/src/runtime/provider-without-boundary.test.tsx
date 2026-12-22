@@ -84,7 +84,10 @@ describe("AomiRuntimeProvider without AomiChatBoundary", () => {
     await waitFor(() =>
       expect(screen.getByText("answer to first")).toBeInTheDocument(),
     );
-    await act(() => runtime.createThread());
+    const first = runtime.currentThreadId;
+    const created = await act(() => runtime.createThread());
+    expect(created).not.toBe(first);
+    expect(created).toBe(runtime.currentThreadId);
     await act(() => runtime.sendMessage("second"));
     await waitFor(() =>
       expect(screen.getByText("answer to second")).toBeInTheDocument(),

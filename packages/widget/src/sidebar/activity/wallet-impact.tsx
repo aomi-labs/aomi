@@ -153,7 +153,7 @@ export function ImpactPanel({
       data-approval-count={approvals.length}
       className="flex min-w-0 flex-col"
     >
-      <div className="mb-2 flex items-center gap-2 px-1">
+      <div className="mb-2 flex items-center gap-2">
         <p className="type-meta text-aomi-muted flex-1 font-medium">
           {heading}
         </p>
@@ -176,7 +176,7 @@ export function ImpactPanel({
         (change) => change.direction === "out" && !change.debt,
       ) ? (
         <p
-          className="type-meta text-aomi-muted -mt-1 mb-2 truncate px-1"
+          className="type-meta text-aomi-muted -mt-1 mb-2 truncate"
           title={addressOf(recipient)}
         >
           To {chipName(recipient)}
@@ -217,7 +217,7 @@ export function ImpactPanel({
           ),
         )}
         {shown.length === 0 ? (
-          <div className="flex items-start gap-3 px-1 py-2">
+          <div className="flex items-start gap-3 py-2">
             <span className="border-aomi-border bg-aomi-raised text-aomi-muted flex size-8 shrink-0 items-center justify-center rounded-full border">
               <InfoIcon className="size-3.5" />
             </span>
@@ -355,14 +355,14 @@ function AssetChange({
   return (
     <div
       data-testid="asset-effect"
-      className="flex min-w-0 items-center gap-3 px-1 py-3"
+      className="flex min-w-0 items-center gap-3 py-3"
     >
       {mark}
       <div className="min-w-0 flex-1">
         <p className="type-eyebrow text-aomi-muted">
           {presentation.verb}
           {context ? (
-            <span className="ml-1 normal-case tracking-normal">
+            <span className="ml-1 tracking-normal normal-case">
               · {context}
             </span>
           ) : null}
@@ -415,10 +415,7 @@ function ChangeRow({
   children: ReactNode;
 }) {
   return (
-    <div
-      data-testid={testId}
-      className="flex min-w-0 items-center gap-3 px-1 py-3"
-    >
+    <div data-testid={testId} className="flex min-w-0 items-center gap-3 py-3">
       {mark}
       <div className="min-w-0 flex-1">
         <p className="type-control truncate font-medium" title={title}>
@@ -433,7 +430,7 @@ function ChangeRow({
       </div>
       <p
         className={cn(
-          "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
+          "type-meta max-w-[60%] truncate text-right font-medium whitespace-nowrap tabular-nums",
           TONE[tone],
         )}
         aria-label={valueLabel}
@@ -487,7 +484,7 @@ function AssetMark({
       {Corner ? (
         <span
           data-mark-corner
-          className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
+          className="bg-aomi-raised ring-aomi-raised absolute -right-0.5 -bottom-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
         >
           <Corner className="size-2.5" />
         </span>
@@ -646,7 +643,7 @@ function MessageEffect({
       <div
         data-testid="message-effect"
         data-kind={row.kind}
-        className="flex min-w-0 items-center gap-3 px-1 py-3"
+        className="flex min-w-0 items-center gap-3 py-3"
       >
         <AssetMark />
         <div className="min-w-0 flex-1">
@@ -660,7 +657,7 @@ function MessageEffect({
         </div>
         <p
           className={cn(
-            "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
+            "type-meta max-w-[60%] truncate text-right font-medium whitespace-nowrap tabular-nums",
             incoming ? "text-aomi-success" : "text-aomi-danger",
           )}
           title={groupedExact(exact)}
@@ -707,7 +704,7 @@ function MessageEffect({
     <div
       data-testid="message-effect"
       data-kind={row.kind}
-      className="flex min-w-0 items-center gap-3 px-1 py-3"
+      className="flex min-w-0 items-center gap-3 py-3"
     >
       <span
         aria-hidden="true"

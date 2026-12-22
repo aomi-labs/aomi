@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   trailingTool: false,
   isLast: true,
   messageId: "turn:turn-1",
+  turnId: undefined as string | undefined,
   events: [] as unknown[],
   finalAnswerStartIndex: undefined as number | undefined,
   continuationTurnIds: [] as string[],
@@ -89,6 +90,7 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@aomi-labs/react")>()),
   useOptionalAomiRuntime: () => ({
     turnState: state.turnState,
+    turnId: state.turnId,
     events: state.events,
     pendingActions: state.pendingActions,
   }),
@@ -131,12 +133,42 @@ beforeEach(() => {
   state.trailingTool = false;
   state.isLast = true;
   state.messageId = "turn:turn-1";
+  state.turnId = undefined;
   state.events = [];
   state.finalAnswerStartIndex = undefined;
   state.continuationTurnIds = [];
 });
 
 describe("AssistantTurnParts lifecycle", () => {
+  it("resets the reused message slot and times a rerun from its own processing event", () => {
+    vi.useFakeTimers();
+    try {
+      state.includeTool = false;
+      const view = render(<AssistantTurnParts />);
+      vi.setSystemTime(Date.now() + 133000);
+      state.messageId = "placeholder";
+      view.rerender(<AssistantTurnParts />);
+      act(() => vi.advanceTimersByTime(2000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^2s$/);
+      state.turnId = "rerun";
+      state.events = [
+        {
+          type: "turn_state_changed",
+          turn_id: "rerun",
+          state: "processing",
+          occurred_at: Date.now() - 7000,
+        },
+      ];
+      view.rerender(<AssistantTurnParts />);
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^7s$/);
+      state.messageId = "turn:rerun";
+      view.rerender(<AssistantTurnParts />);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^8s$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("omits internal tool lookup before grouping without moving the answer or hiding a failure", () => {
     const search = {
       type: "tool-call",
@@ -821,6 +853,14 @@ it("keeps earlier work under one child when it resumes, without folding across a
     taskRuns: selectTaskRuns(events),
   };
   expect(turnParts(placeholder).traceItems).toEqual([]);
+  expect(turnParts(placeholder).traceTurnId).toBeUndefined();
+  expect(turnParts({ ...placeholder, activeTurnId: "next" }).traceTurnId).toBe(
+    "next",
+  );
+  expect(
+    turnParts({ ...placeholder, messageId: "turn:next", activeTurnId: "t" })
+      .traceTurnId,
+  ).toBe("next");
   expect(
     turnParts({ ...placeholder, activeTurnId: "next" }).traceItems,
   ).toEqual([]);

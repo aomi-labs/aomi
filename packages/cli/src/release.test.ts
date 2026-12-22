@@ -903,23 +903,9 @@ agents:
     expect(code).toBe(0);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.auth).toBeNull();
-    const { plan } = JSON.parse(new TextDecoder().decode(sent[0]!.body));
-    expect(plan.stmts[0].pipeline[0]).toMatchObject({
-      tool: "evm_get_contract",
-      args: expect.arrayContaining([
-        {
-          key: "address",
-          value: { arg: "expr", value: { expr: "str", value: "0xa0b8" } },
-        },
-        {
-          key: "chain_id",
-          value: { arg: "expr", value: { expr: "number", value: "1" } },
-        },
-        {
-          key: "mode",
-          value: { arg: "expr", value: { expr: "str", value: "abi" } },
-        },
-      ]),
+    expect(JSON.parse(new TextDecoder().decode(sent[0]!.body))).toMatchObject({
+      revision: 1,
+      code: 'return await tools["evm_get_contract"]({"address":"0xa0b8","chain_id":1,"mode":"abi","auto_resolve_proxy":true})',
     });
     expect(JSON.parse(readFileSync(join(root, "lookup.json"), "utf8"))).toEqual(
       found,
@@ -979,10 +965,12 @@ agents:
         "price",
       );
       expect(stderr).toBe("");
-      expect(
-        JSON.parse(new TextDecoder().decode(sent[0]!.body)).plan.stmts[0]
-          .pipeline[0].tool,
-      ).toBe("svm_get_program");
+      expect(JSON.parse(new TextDecoder().decode(sent[0]!.body))).toMatchObject(
+        {
+          revision: 1,
+          code: 'return await tools["svm_get_program"]({"program_id":"JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4","mode":"idl"})',
+        },
+      );
       expect(code).toBe(0);
     },
   );

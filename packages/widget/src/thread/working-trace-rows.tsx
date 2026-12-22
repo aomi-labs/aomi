@@ -19,6 +19,7 @@ import {
   memberChips,
   statusLabel,
   type StepView,
+  type TraceToolPart,
 } from "@aomi-labs/client/trace";
 import { testIds } from "@/test-ids";
 
@@ -397,14 +398,17 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
  * not in the answer). `active` makes it the single live signal.
  */
 export const WorkingNote: FC<{
+  tools?: readonly TraceToolPart[];
   text: string;
   animate: boolean;
   active?: boolean;
 }> = memo(function WorkingNote({
+  tools,
   text,
   animate,
   active = false,
 }: {
+  tools?: readonly TraceToolPart[];
   text: string;
   animate: boolean;
   active?: boolean;
@@ -430,7 +434,7 @@ export const WorkingNote: FC<{
         )}
       >
         <TextMessagePartProvider text={text}>
-          <MarkdownText />
+          <MarkdownText reply={!!tools} replyTools={tools} />
         </TextMessagePartProvider>
       </div>
     </div>

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   isMethodNotFound,
+  markNoBatch,
+  knownNoBatch,
+  subscribeBatchAvailability,
   normalizeCapabilityKeys,
   probeWalletCapabilities,
 } from "./capability-probe";
@@ -9,6 +12,24 @@ const address = "0xda65d415cc9d5ddc2a08bdffc996750755fc3cf0";
 const base = { "0x2105": { atomic: { status: "ready" } } };
 
 describe("probeWalletCapabilities", () => {
+  it("publishes a refusal and its expiry only for the affected wallet", () => {
+    vi.useFakeTimers();
+    const update = vi.fn();
+    const stop = subscribeBatchAvailability(update);
+    try {
+      markNoBatch("mm", 8453, address);
+      expect(knownNoBatch("mm", 8453, address)).toBe(true);
+      expect(knownNoBatch("rabby", 8453, address)).toBe(false);
+      expect(knownNoBatch("mm", 1, address)).toBe(false);
+      vi.advanceTimersByTime(30_000);
+      expect(knownNoBatch("mm", 8453, address)).toBe(false);
+      expect(update).toHaveBeenCalledTimes(2);
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+
   it("asks the provider it is given with the EIP-5792 v2 params", async () => {
     const request = vi.fn(async () => base);
     const probe = await probeWalletCapabilities({

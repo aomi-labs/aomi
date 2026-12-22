@@ -1,4 +1,5 @@
 "use client";
+import { SectionTabs } from "@/ui/aomi/section-tabs";
 
 import { useState } from "react";
 import {
@@ -18,7 +19,8 @@ import {
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/account/account-management/controls";
-import { DetailSheet, DetailBody, Fact, PortfolioTabs } from "./detail-sheet";
+import { Fact } from "@/ui/aomi/fact";
+import { DetailSheet, DetailBody } from "./detail-sheet";
 import { PerpOverview, PoolRange, Shares } from "./position-facts";
 import {
   ago,
@@ -30,7 +32,7 @@ import {
   positionState,
   perpMarket,
   positionAmount,
-  isControlled,
+  isAccountHolding,
   oldest,
   positionVerbs,
   verbPhrase,
@@ -199,7 +201,7 @@ type AskPosition = (
 ) => void;
 
 function positionActions(rows: PositionRow[], ask: AskPosition) {
-  const linked = rows.filter(isControlled);
+  const linked = rows.filter(isAccountHolding);
   if (!linked.length) return null;
   const verbs = new Set(linked.flatMap((row) => positionVerbs(row.position)));
   return [...verbs].map((verb) => {
@@ -285,7 +287,7 @@ export function MarketSheet({
           summary={<PositionSummary rows={wallets} />}
         >
           <div className="border-aomi-border border-b">
-            <PortfolioTabs
+            <SectionTabs
               label="Position"
               items={["Holdings", "Assets"]}
               value={tab}
@@ -413,7 +415,7 @@ function PositionBody({
         </p>
       )}
       <div className="border-aomi-border border-b">
-        <PortfolioTabs
+        <SectionTabs
           label="Position"
           items={
             overview

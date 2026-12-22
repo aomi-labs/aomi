@@ -4,9 +4,9 @@ import { cn } from "@/lib/cn";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import type { DisplayChip } from "@aomi-labs/client";
-import type { DisplayToolPart } from "./trace-burst";
+import { activityRows, RowView, type DisplayToolPart } from "./trace-burst";
 import { TraceLine } from "./trace-line";
-import { Fold } from "./trace-motion";
+import { Fold, Grow } from "./trace-motion";
 import {
   useChatViewFlag,
   type TaskRunState,
@@ -14,12 +14,8 @@ import {
   type TaskRunStep,
 } from "@aomi-labs/react";
 import { useTraceAttribution } from "./trace-attribution";
-import {
-  showToolStep,
-  placeMoves,
-  type StepView,
-} from "@aomi-labs/client/trace";
-import { stepView, traceArgs } from "./trace-display";
+import { showToolStep, type StepView } from "@aomi-labs/client/trace";
+import { activityItems, stepView } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 
 /**
@@ -201,16 +197,45 @@ export function transcriptAgent(
         ) ?? batch)
     : batch;
 
+  const workflow = tool?.toolName === "run_workflow";
   const status: TaskRunStatus =
-    toStatus(result?.status) ?? (tool ? "completed" : "running");
+    (workflow && batch?.status === "failed" ? "failed" : undefined) ??
+    toStatus(result?.status) ??
+    (workflow
+      ? tool.result === undefined
+        ? "running"
+        : result?.error
+          ? "failed"
+          : "completed"
+      : tool
+        ? "completed"
+        : "running");
+  const steps: TaskRunStep[] = [];
+  if (workflow && Array.isArray(result?.steps)) {
+    for (const raw of result.steps) {
+      const step = asRecord(raw);
+      const toolName = asText(step?.tool);
+      if (!toolName) continue;
+      steps.push({
+        kind: "tool_call",
+        toolName,
+        args: {},
+        resultPreview: step?.ok === false ? "Failed" : "Completed",
+        failed: step?.ok === false,
+        childSeq: steps.length + 1,
+      });
+    }
+  }
   return {
     agentId,
     status,
-    agent: "",
+    agent: workflow ? "workflow" : "",
     callId: tool?.toolCallId ?? "",
     startedAt: 0,
-    steps: [],
-    label: asText(readArgs(tool, agentId, run)?.label) ?? "",
+    steps,
+    label: workflow
+      ? (asText(batch?.workflow_name) ?? "Run workflow")
+      : (asText(readArgs(tool, agentId, run)?.label) ?? ""),
     stagedCount: asCount(result?.staged_count),
   };
 }
@@ -245,7 +270,10 @@ const terminalReturnNote = (run?: TaskRunState): TerminalNote | undefined => {
  * The child steps the row actually shows. Protocol `thread_return` stays
  * hidden, but its resulting message is humanized and kept as the final note.
  */
-export const visibleAgentSteps = (run?: TaskRunState): TaskRunStep[] => {
+export const visibleAgentSteps = (
+  run?: TaskRunState,
+  workflow = run?.toolName === "run_workflow" || run?.agent === "workflow",
+): TaskRunStep[] => {
   const source = run?.steps ?? [];
   const terminal = terminalReturnNote(run);
   const visible: TaskRunStep[] = [];
@@ -254,7 +282,8 @@ export const visibleAgentSteps = (run?: TaskRunState): TaskRunStep[] => {
     if (step.kind === "tool_call") {
       if (
         step.toolName !== "thread_return" &&
-        showToolStep(step.toolName, step.display, step.resultPreview)
+        (step.failed ||
+          showToolStep(step.toolName, step.display, step.resultPreview))
       )
         visible.push(step);
       return;
@@ -272,11 +301,21 @@ export const visibleAgentSteps = (run?: TaskRunState): TaskRunStep[] => {
 
   const finalMessage = terminal?.text ?? completionSummary(run?.message);
   const last = visible[visible.length - 1];
-  if (
-    finalMessage &&
-    terminal === undefined &&
-    !(last?.kind === "note" && last.text.trim() === finalMessage.trim())
-  ) {
+  const report = workflow && run?.status === "completed";
+  if (finalMessage && last?.kind === "note") {
+    const note = last.text.trim();
+    // The two channels clip at different lengths. Only the parent renders
+    // the workflow report. For other tasks keep the longer copy.
+    const coversMessage =
+      note === finalMessage ||
+      (finalMessage.endsWith("…") &&
+        note.startsWith(finalMessage.slice(0, -1)));
+    const clippedNote =
+      note.endsWith("…") && finalMessage.startsWith(note.slice(0, -1));
+    if (coversMessage && !report) return visible;
+    if (coversMessage || clippedNote) visible.pop();
+  }
+  if (finalMessage && terminal === undefined && !report) {
     visible.push({
       kind: "note",
       text: finalMessage,
@@ -297,8 +336,9 @@ export const agentStepCount = (run?: AgentRun): number => {
     (total, attempt) =>
       total +
       (attempt.steps.length
-        ? visibleAgentSteps(attempt).filter((step) => step.kind === "tool_call")
-            .length
+        ? activityItems(visibleAgentSteps(attempt)).filter(
+            (item) => item.kind !== "note",
+          ).length
         : (attempt.stepCount ?? 0)),
     0,
   );
@@ -399,7 +439,6 @@ function agentHeader(
 export type WorkingAgentProps = {
   review?: DisplayToolPart;
   viewKey: string;
-  onTouch?: () => void;
   agentId: string;
   /** Reconstructed from task events when available. */
   run?: AgentRun;
@@ -417,51 +456,62 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   tool,
   review,
   viewKey,
-  onTouch,
   active,
   animate,
 }) => {
   const { wallets } = useTraceAttribution();
-  const fallback = transcriptAgent(agentId, tool, run);
-  const status = run?.status ?? fallback.status;
+  const fallback = useMemo(
+    () => transcriptAgent(agentId, tool, run),
+    [agentId, tool, run],
+  );
+  const workflow =
+    tool?.toolName === "run_workflow" ||
+    run?.toolName === "run_workflow" ||
+    run?.agent === "workflow";
+  const status =
+    workflow && fallback.status === "failed"
+      ? "failed"
+      : (run?.status ?? fallback.status);
   const live = status === "running";
-  const label = asText(run?.label) || fallback.label || "Subagent";
+  const label =
+    asText(asRecord(tool?.result)?.workflow_name) ||
+    asText(run?.label) ||
+    fallback.label ||
+    (workflow ? "Run workflow" : "Subagent");
 
   const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
-  // Resolve each simulation in isolation. Its movements stay with the
-  // simulation that produced them, even on a retry with new transaction IDs.
-  const { rows, current } = useMemo(() => {
+  // Draft IDs belong to one attempt. A retry may use the same IDs.
+  const { rows, current, childTools } = useMemo(() => {
     const renderSteps = (attempt: TaskRunState) =>
-      visibleAgentSteps(attempt).map((step) => {
-        const key = `${attempt.callId}:${step.kind}:${step.childSeq}`;
-        if (step.kind === "note") return { step, key, view: undefined };
-        const view = stepView(
-          step.toolName,
-          step.display,
-          true,
-          step.resultPreview,
-          wallets,
-        );
-        return {
-          step,
-          key,
-          view:
-            view.icon === "glyph:simulate"
-              ? placeMoves([{ view }])[0]!.view
-              : view,
-        };
-      });
-    const current = run ? renderSteps(run) : [];
+      activityRows(
+        activityItems(visibleAgentSteps(attempt, workflow)),
+        wallets,
+        `${viewKey}:${attempt.callId}`,
+      );
+    const current = renderSteps(
+      run && (run.steps.length || !fallback.steps.length) ? run : fallback,
+    );
     const rows = run?.earlier
-      ? [...run.earlier.flatMap(renderSteps), ...current]
-      : current;
-    return { rows, current };
-  }, [run, wallets]);
+      ? [
+          ...run.earlier.flatMap((attempt) => renderSteps(attempt).rows),
+          ...current.rows,
+        ]
+      : current.rows;
+    const childTools = workflow
+      ? current.steps.flatMap(({ item }) =>
+          item.kind === "tool" ? [item.tool] : [],
+        )
+      : undefined;
+    return { rows, current, childTools };
+  }, [run, wallets, fallback, workflow, viewKey]);
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
   const open = expandable && expanded;
+  // A recovered tool error belongs to its own row, not the workflow outcome.
   const { heading, chips, failed, lineId } = agentHeader(
-    current,
+    workflow && status === "completed"
+      ? current.steps.filter(({ view }) => view.outcome !== "failed")
+      : current.steps,
     label,
     status,
     stagedCount,
@@ -476,13 +526,12 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     animatedCount.current = Math.max(animatedCount.current, rows.length);
   }, [animate, rows.length]);
 
-  const now = useNow(live && open);
+  const showIdle = !workflow && live && open;
+  const now = useNow(showIdle);
   // Between steps the child is waiting on its model or a tool; say so once the
   // quiet outlasts a normal step, so a long reply never reads as a hang.
   const idleSeconds =
-    live && open && run?.lastActivityAt
-      ? secondsSince(now, run.lastActivityAt)
-      : 0;
+    showIdle && run?.lastActivityAt ? secondsSince(now, run.lastActivityAt) : 0;
   const idleHint =
     idleSeconds >= IDLE_HINT_SECONDS
       ? `working · last step ${idleSeconds}s ago`
@@ -501,8 +550,8 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     >
       <TraceLine
         lineId={lineId}
-        icon="glyph:agent"
-        heading={heading}
+        icon={workflow ? "glyph:workflow" : "glyph:agent"}
+        heading={workflow ? label : heading}
         chips={chips}
         failed={failed}
         open={open}
@@ -514,41 +563,35 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         }}
         animate={animate}
         onToggle={() => {
-          onTouch?.();
           setOpen(!open);
         }}
       />
       <Fold open={open}>
-        <div className="aui-working-agent-rail border-aomi-border mb-1.5 ml-[7px] mt-0.5 flex flex-col gap-0.5 border-l pl-[17px]">
-          {rows.map(({ step, key, view }, i) => {
+        <div className="aui-working-agent-rail border-aomi-border mt-0.5 mb-1.5 ml-[7px] flex flex-col gap-0.5 border-l pl-[17px]">
+          {rows.map((entry, i) => {
             const newest =
-              current.length > 0 && i === rows.length - 1 && !idleHint;
+              current.rows.length > 0 && i === rows.length - 1 && !idleHint;
             const childActive = active && live && open && newest;
             const childAnimate = i >= animatedCount.current;
-            if (step.kind === "note") {
+            if ("text" in entry) {
               return (
                 <WorkingNote
-                  key={key}
-                  text={step.text}
+                  key={entry.key}
+                  text={entry.text}
+                  tools={childTools}
                   animate={childAnimate}
                   active={childActive}
                 />
               );
             }
-            const argsText =
-              step.args == null
-                ? undefined
-                : traceArgs(step.toolName, JSON.stringify(step.args, null, 2));
             return (
-              <ToolStepRow
-                key={key}
-                viewKey={`${viewKey}:${key}`}
-                view={view!}
-                argsText={argsText}
-                detailText={step.resultPreview}
-                active={childActive}
-                animate={childAnimate}
-              />
+              <Grow key={entry.key} animate={childAnimate}>
+                <RowView
+                  row={entry.row}
+                  active={childActive}
+                  live={live && open}
+                />
+              </Grow>
             );
           })}
           {review && (

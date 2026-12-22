@@ -11,6 +11,7 @@ import {
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react";
+import { FrameNavigationProvider } from "@/frame/navigation";
 import { ScheduledProvider } from "@/scheduled/frame";
 import { ThreadList, ThreadOriginBadge } from "./thread-list";
 
@@ -56,7 +57,7 @@ function Harness() {
   );
 }
 
-it("hides Scheduled and Portfolio from a guest", () => {
+it("hides Workflows and Portfolio from a guest", () => {
   walletKit.accountGuest = true;
   try {
     render(
@@ -64,7 +65,7 @@ it("hides Scheduled and Portfolio from a guest", () => {
         <Harness />
       </ScheduledProvider>,
     );
-    expect(screen.queryByRole("button", { name: "Scheduled" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Workflows" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Portfolio" })).toBeNull();
     expect(screen.getByText("Original title")).toBeTruthy();
   } finally {
@@ -72,13 +73,15 @@ it("hides Scheduled and Portfolio from a guest", () => {
   }
 });
 
-it("opens Scheduled for a signed-in viewer and leaves it when selecting a chat", () => {
+it("opens Workflows for a signed-in viewer and leaves it when selecting a chat", () => {
   render(
-    <ScheduledProvider>
-      <Harness />
-    </ScheduledProvider>,
+    <FrameNavigationProvider>
+      <ScheduledProvider>
+        <Harness />
+      </ScheduledProvider>
+    </FrameNavigationProvider>,
   );
-  const scheduled = screen.getByRole("button", { name: "Scheduled" });
+  const scheduled = screen.getByRole("button", { name: "Workflows" });
   fireEvent.click(scheduled);
   expect(scheduled).toHaveAttribute("aria-current", "page");
   fireEvent.click(screen.getByText("Original title"));
@@ -259,7 +262,7 @@ describe("chat Rename", () => {
   it("shows the thread's origin as a small icon in its row", () => {
     actions.getThreadMetadata.mockReturnValue({ origin: "cron" });
     render(<Harness />);
-    expect(screen.getByRole("img", { name: "Scheduled task" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Schedule" })).toBeTruthy();
     actions.getThreadMetadata.mockReset();
   });
 
@@ -283,7 +286,7 @@ describe("chat Rename", () => {
 
 describe("ThreadOriginBadge", () => {
   it.each([
-    ["cron", "Scheduled task"],
+    ["cron", "Schedule"],
     ["mcp", "Started over MCP"],
     ["api", "Started over the API"],
     ["cli", "Started from the CLI"],

@@ -1,7 +1,6 @@
-import type { ScheduledRun, ScheduledThreadView } from "./scheduled";
 import type { components } from "../generated/agent-v1/types";
 import { AomiApiError } from "../api-error";
-import { AccountGraphTransport } from "./graph";
+import { WorkflowTransport } from "./scheduled";
 import { AccountWalletsTransport } from "./wallets";
 import { AccountPolicyTransport } from "./policy";
 import { AccountConnectionsTransport } from "./connections";
@@ -174,35 +173,7 @@ export class AccountCreditsTransport {
   }
 }
 
-export class AccountTransport extends AccountGraphTransport {
-  listScheduled(signal?: AbortSignal) {
-    return this.request<{ scheduled_threads: ScheduledThreadView[] }>(
-      "/api/account/scheduled-intents",
-      { signal },
-    );
-  }
-
-  getScheduled(id: string, signal?: AbortSignal) {
-    return this.request<ScheduledThreadView>(
-      `/api/account/scheduled-intents/${encodeURIComponent(id)}`,
-      { signal },
-    );
-  }
-
-  listScheduledRuns(id: string, signal?: AbortSignal) {
-    return this.request<{ runs: ScheduledRun[] }>(
-      `/api/account/scheduled-intents/${encodeURIComponent(id)}/runs`,
-      { signal },
-    );
-  }
-
-  deleteScheduled(id: string) {
-    return this.request<{ deleted: boolean }>(
-      `/api/account/scheduled-intents/${encodeURIComponent(id)}`,
-      { method: "DELETE" },
-    );
-  }
-
+export class AccountTransport extends WorkflowTransport {
   readonly credits: AccountCreditsTransport;
   /** The wallet list, agent wallets, balances and the thread switch. */
   readonly wallets: AccountWalletsTransport;

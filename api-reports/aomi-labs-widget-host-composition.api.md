@@ -146,6 +146,22 @@ export const AomiMark: (input: {
     className?: string;
 }) => JSX.Element;
 
+// @public
+export type AomiPage =
+/** `thread` is the saved chat the person picked. Without one it is New chat. */
+    {
+    name: "chat";
+    thread?: string;
+} | {
+    name: "portfolio";
+}
+/** `id` opens that workflow (`<id>` or `<id>@<version>`), schedule or run. */
+| {
+    name: "workflows";
+    tab?: WorkflowsTab;
+    id?: string;
+};
+
 // @public (undocumented)
 export type AomiSessionIdentity = {
     status: AomiSessionStatus;
@@ -251,6 +267,7 @@ export type AomiWalletKit = {
     sendTransaction?: (payload: WalletTxPayload, execution?: AomiTransactionExecution) => Promise<AomiTxResult>;
     sendPreparedEvmTransaction?: EvmWallet["sendPreparedTransaction"];
     preparePreparedEvmTransaction?: EvmWallet["preparePreparedTransaction"];
+    getEvmCallsStatus?: EvmWallet["getCallsStatus"];
     sendPreparedEvmCalls?: EvmWallet["sendPreparedCalls"];
     waitForEvmReceipt?: EvmWallet["waitForReceipt"];
     supportsAtomicEvmBatch?: EvmWallet["supportsAtomicBatch"];
@@ -664,6 +681,7 @@ export function requestWalletPickerOpen(): void;
 // @public
 export function SearchField(input: {
     query: string;
+    compact?: boolean;
     onQueryChange: (query: string) => void;
     searchRef?: RefObject<HTMLInputElement | null>;
     label?: string;
@@ -714,6 +732,8 @@ export function sessionScopedFetch<T>(path: string, options?: RequestInit & {
 export function SettingsModal(input: {
     onClose: () => void;
     initialTab?: SettingsTab;
+    tab?: SettingsTab;
+    onTabChange?: (tab: SettingsTab) => void;
     policyFocus?: PolicyFocus;
     accountOnly?: boolean;
     initialTopUp?: boolean;
@@ -738,6 +758,7 @@ export function SheetHeader(input: {
     title: ReactNode;
     description?: ReactNode;
     leading?: ReactNode;
+    actions?: ReactNode;
     onClose: () => void;
 }): JSX.Element;
 
@@ -946,13 +967,6 @@ export function usePortalWalletAccountMenu(onOpenSettings: () => void, onManageA
 }): WalletAccountMenuOptions | undefined;
 
 // @public
-export function usePortfolioNavigation(): {
-    open: boolean;
-    openPage: () => void;
-    closePage: () => void;
-} | null;
-
-// @public
 export function useRuntimeAccount(): RuntimeAccount | null | undefined;
 
 // @public (undocumented)
@@ -1025,6 +1039,9 @@ export function WidgetScope(input: {
     children: ReactNode;
     className?: string;
 }): JSX.Element;
+
+// @public (undocumented)
+export type WorkflowsTab = "saved" | "schedules" | "runs";
 
 // (No @packageDocumentation comment for this package)
 

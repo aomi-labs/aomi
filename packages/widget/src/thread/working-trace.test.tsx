@@ -44,6 +44,7 @@ import {
   wallet,
 } from "@/test/trace-fixtures";
 import { stepView } from "./trace-display";
+import { RunTrace } from "../scheduled/run-trace";
 
 const text = (icon: string, label: string): DisplayChip => ({
   kind: "text",
@@ -125,6 +126,124 @@ const run = (steps: TaskRunState["steps"]): TaskRunState => ({
 });
 
 describe("WorkingTrace", () => {
+  it("renders the same holdings row for chat, a clipped subagent, and instruction and script runs", () => {
+    const display = step("Checked", "holdings", {
+      icon: "glyph:wallet",
+      chips: [count(2, "wallets"), count(3, "tokens"), count(2, "positions")],
+      details: ["first", "second"].map((id) => ({
+        label: "Wallet",
+        chip: wallet("wallet", id, id),
+      })),
+    });
+    const wallets = ["first", "second"].map((id) => ({
+      id,
+      name: id,
+      brand: "MetaMask",
+      addresses: [id],
+    }));
+    const read = {
+      ...tool("read", "portfolio_read", { wallets: [] }),
+      display,
+    };
+    const page = {
+      kind: "tool_call" as const,
+      toolName: "read_tool_output",
+      sourceCallId: "read",
+      childSeq: 2,
+      resultPreview: '{"slice":"clipped…',
+      args: {},
+    };
+    const child = (agent: string) => ({
+      ...run([
+        {
+          kind: "tool_call",
+          childSeq: 1,
+          args: undefined,
+          display,
+          toolName: read.toolName,
+          toolCallId: "read",
+          ...(agent === "program"
+            ? { codeStep: 0, resultPreview: "" }
+            : { resultPreview: '{"wallets":[…' }),
+        },
+        ...(agent === "program" ? [] : [page]),
+      ]),
+      agent,
+      agentId: agent,
+      callId: agent,
+      toolName: agent === "child" ? "task" : "run_workflow",
+    });
+    const { container } = render(
+      <TraceAttributionContext.Provider value={{ wallets }}>
+        <ChatViewContext.Provider
+          value={{ threadId: "test", store: createChatViewStore() }}
+        >
+          <WorkingTrace
+            running
+            items={buildTraceItems(
+              [read],
+              ["child", "workflow", "program"].map(child),
+            )}
+          />
+          {(["instructions", "script"] as const).map((kind) => (
+            <RunTrace
+              key={kind}
+              live
+              run={{
+                kind,
+                source: "manual",
+                job_id: "job",
+                thread_id: kind,
+                inputs: {},
+                name: "Holdings",
+                started_at: 1,
+                last_active_at: 2,
+                summary: null,
+                status: "processing",
+                steps: [
+                  {
+                    tool: read.toolName,
+                    tool_call_id: "read",
+                    display,
+                    label: "Holdings",
+                    status: "ok",
+                  },
+                  ...(kind === "instructions"
+                    ? [
+                        {
+                          tool: page.toolName,
+                          source_call_id: "read",
+                          label: "Read tool output",
+                          status: "ok",
+                        },
+                      ]
+                    : []),
+                ],
+              }}
+            />
+          ))}
+        </ChatViewContext.Provider>
+      </TraceAttributionContext.Provider>,
+    );
+    for (const toggle of container.querySelectorAll(
+      ".aui-trace-burst > button, .aui-working-agent-header",
+    ))
+      fireEvent.click(toggle);
+    const rows = [...container.querySelectorAll(".aui-working-step")];
+    expect(rows).toHaveLength(6);
+    expect(rows[0]).toHaveTextContent("Checked holdings");
+    expect(rows[0]).toHaveTextContent("2 wallets");
+    expect(rows[0]).toHaveTextContent("3 tokens");
+    expect(rows[0]).toHaveTextContent("2 positions");
+    expect(container).not.toHaveTextContent("Read tool output");
+    const chips = rows.map(
+      (row) => row.querySelector(".aui-working-step-chips")?.innerHTML,
+    );
+    expect(chips[0]).toBeTruthy();
+    expect(rows[0]!.querySelector("[data-wallet-pile]")).toBeTruthy();
+    for (const rendered of chips.slice(1)) expect(rendered).toEqual(chips[0]);
+  });
+
   it.each([
     ["evm_commit_txs", "glyph:sign", "Asked to sign"],
     ["evm_simulate", "glyph:simulate", "Simulated"],
@@ -633,6 +752,39 @@ describe("WorkingTrace", () => {
     }
   });
 
+  it("folds after inspection ends and keeps later manual reopens", () => {
+    const items = buildTraceItems(
+      [tool("id", "evm_call"), tool("id2", "evm_call")],
+      [],
+    );
+    const { container, rerender } = render(
+      <WorkingTrace running items={items} />,
+    );
+    const header = container.querySelector(".aui-working-trace-header")!;
+    const child = container.querySelector(".aui-trace-burst > button")!;
+    fireEvent.pointerOver(child, { pointerType: "mouse" });
+    fireEvent.click(child);
+    rerender(<WorkingTrace running={false} items={items} />);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    fireEvent.pointerOut(child);
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(child).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps a pending signature and a failed turn open", () => {
+    const items = [note("Checking the request")];
+    const { container, rerender } = render(
+      <WorkingTrace running items={items} />,
+    );
+    const header = container.querySelector(".aui-working-trace-header")!;
+    rerender(<WorkingTrace running={false} waiting items={items} />);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    rerender(<WorkingTrace running={false} outcome="failed" items={items} />);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("reflects new live burst steps immediately without artificial dwell", () => {
     const first = buildTraceItems([tool("tool-1", "get_chain_context")], []);
     const second = buildTraceItems(
@@ -784,7 +936,7 @@ describe("WorkingTrace", () => {
     ).toHaveTextContent("evm_call");
   });
 
-  it("keeps an opened child visible when the final message remounts the trace", () => {
+  it("remembers the open child inside the folded final trace after a remount", () => {
     const view = { threadId: "chat", store: createChatViewStore() };
     const trace = (live: boolean) => (
       <ChatViewContext.Provider value={view}>
@@ -809,7 +961,8 @@ describe("WorkingTrace", () => {
     fireEvent.click(container.querySelector(".aui-working-agent-header")!);
     rerender(trace(false));
     const parent = container.querySelector(".aui-working-trace-header")!;
-    expect(parent).toHaveAttribute("aria-expanded", "true");
+    expect(parent).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(parent);
     expect(
       container.querySelector(".aui-working-agent-header"),
     ).toHaveAttribute("aria-expanded", "true");

@@ -28,6 +28,7 @@ import { BrandMark, SheetHeader } from "@/wallet/picker/sheet-parts";
 import { useAomiWalletKit } from "@/wallet/context";
 import { walletKey } from "@/wallet/wallet-utils";
 import { useCommitCapabilities } from "@/wallet/use-action-capabilities";
+import { useExpiry } from "./use-expiry";
 import { useShellAomi } from "@/account/transport";
 import { connectionsQuery } from "@/account/account-queries";
 import {
@@ -58,7 +59,7 @@ const ORIGIN_LABELS: Record<ThreadOrigin, string> = {
   mcp: "MCP",
   api: "API",
   telegram: "Telegram",
-  cron: "Scheduled task",
+  cron: "Schedule",
 };
 
 /** `created_at` (unix seconds) relative to `now` (milliseconds). */
@@ -79,19 +80,6 @@ export function commitRelativeTime(
     if (Math.abs(seconds) >= size)
       return format.format(Math.round(seconds / size), unit);
   return "just now";
-}
-
-/** `expires in 8:41`, ticking. */
-function useExpiry(expiresAt: number | undefined): string | undefined {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (expiresAt === undefined) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [expiresAt]);
-  if (expiresAt === undefined) return undefined;
-  const left = Math.max(0, Math.round(expiresAt - now / 1000));
-  return `expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
 }
 
 /** The connection that asked, from the commit's `notify` (else `initiator`) key. */
@@ -117,7 +105,12 @@ export type CommitSignPanelProps = {
  * or a refusal. Asks for exactly the commit's signer, then signs through the
  * handle; an agent-wallet commit only needs Approve.
  */
-export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
+export function CommitSignPanel({
+  handle,
+  onClose,
+  embedded,
+  syncing = false,
+}: CommitSignPanelProps & { embedded?: boolean; syncing?: boolean }) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   useEffect(() => handle.subscribe(rerender), [handle]);
   const wallet = useAomiWalletKit();
@@ -144,7 +137,9 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
     leg.recoveryRecord,
   );
   const expiry = useExpiry(
-    view.state === "awaiting_approval" ? view.approval?.expires_at : undefined,
+    !embedded && view.state === "awaiting_approval"
+      ? view.approval?.expires_at
+      : undefined,
   );
   const family = view.chain_family === "evm" ? "evm" : "svm";
   const signer = walletKey(family, view.signer);
@@ -179,6 +174,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
     );
   const awaitingWallet = Boolean(view.action) && !terminal && !parkedOrSigning;
   const canSign = connected && leg.canSign(capabilities);
+  const checking = lifecycle.phase === "checking_submission";
   const signerRow = wallet.wallets.find(
     (row) => walletKey(row.family, row.address) === signer,
   );
@@ -189,7 +185,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
     step: () => Promise<unknown>,
     action: "reject" | "proceed" = "proceed",
   ) => {
-    if (busy) return false;
+    if (busy || syncing) return false;
     setPending(action);
     setError(undefined);
     setOlderRef(undefined);
@@ -221,7 +217,18 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
   const sent = useRef(new Set<string>());
   const approved = useRef(new Map<string, string | undefined>());
   const step = `${leg.ref}@${view.version}`;
+  const sign = (member: CommitHandle) =>
+    member.sign(capabilities, {
+      expectedVersion: member.view.version,
+      expectedReviewDigest: member.view.review?.digest,
+    });
   const approve = () => {
+    if (checking) {
+      void run(() =>
+        canSign && view.wallet_attempt ? sign(leg) : handle.refresh(),
+      );
+      return;
+    }
     approved.current = new Map(
       handle.members.map((member) => [member.ref, member.view.review?.digest]),
     );
@@ -230,24 +237,150 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
   const send = (next: CommitHandle) => {
     sent.current.add(`${next.ref}@${next.view.version}`);
     setSending(true);
-    void run(() =>
-      next.sign(capabilities, {
-        expectedVersion: next.view.version,
-        expectedReviewDigest: next.view.review?.digest,
-      }),
-    ).then((ok) => {
+    void run(() => sign(next)).then((ok) => {
       if (!ok) setSending(false);
     });
   };
   useEffect(() => {
-    if (!sending || busy || !awaitingWallet || !canSign) return;
+    if (syncing || checking || !sending || busy || !awaitingWallet || !canSign)
+      return;
     if (sent.current.has(step)) return;
     const digest = view.review?.digest;
     if (digest && digest === approved.current.get(leg.ref)) send(leg);
     else setSending(false);
   });
   // A wallet that can't take the next step (switched away) gets its button back.
-  const sendingBatch = sending && !terminal && (!awaitingWallet || canSign);
+  const sendingBatch =
+    sending && !checking && !terminal && (!awaitingWallet || canSign);
+
+  const remaining = handle.batch.filter(
+    (member) => !isTerminalCommit(member) && !commitSent(member),
+  ).length;
+  const request = (
+    <section
+      aria-label={message ? "Signature request" : "Transaction request"}
+      data-commit-ref={leg.ref}
+      data-commit-state={view.state}
+      className={
+        embedded
+          ? "flex flex-col"
+          : "flex min-h-0 flex-col overflow-y-auto px-5 pb-5"
+      }
+    >
+      {review ? <CommitTransactions handle={handle} review={review} /> : null}
+      {pendingLabel && !review && (
+        <p role="status" className="type-meta mt-2">
+          {pendingLabel}
+        </p>
+      )}
+      {parkedOrSigning ? (
+        <Suspense fallback={null}>
+          <CommitApprovePanel handle={handle} signing={inFlight} />
+        </Suspense>
+      ) : null}
+      {!parkedOrSigning && review ? (
+        <TransactionReview
+          // The batch's review: it stays put while its members go out.
+          review={{
+            id: handle.ref,
+            revision: handle.view.review?.revision ?? handle.view.version,
+            request: review,
+            details: handle.view.display?.details,
+            chips: handle.view.display?.chips,
+          }}
+          supportedChains={wallet.supportedChains}
+          approving={
+            busy ||
+            sendingBatch ||
+            inFlight ||
+            ["preparing", "switching_chain", "awaiting_wallet"].includes(
+              lifecycle.phase,
+            )
+          }
+          approveDisabled={(!canSign && !checking) || syncing}
+          rejectDisabled={syncing || checking}
+          pendingLabel={checking ? "Checking…" : undefined}
+          approveLabel={
+            checking
+              ? "Check status"
+              : !message && remaining > 0 && remaining < handle.batch.length
+                ? remaining === 1
+                  ? "Send transaction"
+                  : `Send ${remaining} transactions`
+                : undefined
+          }
+          connect={
+            awaitingWallet && !checking && !connected
+              ? {
+                  label: (
+                    <>
+                      {signerRow?.brand ? (
+                        <BrandMark brand={signerRow.brand} size={16} />
+                      ) : (
+                        <WalletIcon />
+                      )}
+                      {/* A wallet the account already has is only switched to. */}
+                      {signerRow
+                        ? `Use ${signerRow.brand ?? "this wallet"}`
+                        : "Connect wallet"}
+                    </>
+                  ),
+                  disabled: busy || (!signerRow && !wallet.canConnect),
+                  onClick: () =>
+                    void run(async () => {
+                      if (signerRow && wallet.activateWallet)
+                        await wallet.activateWallet(signerRow.key);
+                      else await wallet.connect({ family });
+                    }),
+                }
+              : undefined
+          }
+          // As the panel: only outcomes that need attention get a line.
+          status={
+            error ??
+            (checking || lifecycle.phase === "failed"
+              ? lifecycle.label
+              : undefined)
+          }
+          statusIsError={Boolean(error) || lifecycle.phase === "failed"}
+          statusAction={olderReviewLink(
+            olderRef && `/sign/${encodeURIComponent(olderRef)}`,
+          )}
+          recoveringExistingAttempt={Boolean(
+            view.wallet_attempt || leg.recoveryRecord?.attemptId,
+          )}
+          onApprove={approve}
+          rejecting={pending === "reject"}
+          onReject={() => void run(() => leg.reject(), "reject")}
+        />
+      ) : null}
+      {awaitingWallet && !review ? (
+        <p role="status" className="type-meta text-aomi-muted mt-3">
+          This request has no review to show yet.
+        </p>
+      ) : null}
+    </section>
+  );
+  if (embedded) {
+    if (terminal || allSent)
+      return (
+        <>
+          {review && (
+            <CommitTransactions
+              handle={handle}
+              review={review}
+              history={terminal}
+            />
+          )}
+          {!terminal && (
+            <p role="status" className="type-meta text-aomi-muted">
+              {SENT_LABEL}
+            </p>
+          )}
+        </>
+      );
+    return request;
+  }
 
   // Where "back" goes once the trade is done or gone.
   const telegramBack =
@@ -271,7 +404,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
       </a>
     ) : !goBack && view.origin !== "telegram" ? (
       <a
-        href={`/?thread=${encodeURIComponent(view.thread_id)}`}
+        href={`/chat/${encodeURIComponent(view.thread_id)}`}
         className={`${aomiButton({ variant: "secondary" })} h-10 w-full`}
       >
         Open the chat
@@ -318,7 +451,10 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
   if (settled.failed?.state === "expired")
     return done(
       "This request expired",
-      goBack ?? "Nothing was signed. Ask again in the chat.",
+      // The wallet was asked: what it did may still land.
+      handle.members.some((member) => member.view.wallet_attempt)
+        ? "We couldn’t confirm what your wallet did. Check its activity before you ask again."
+        : (goBack ?? "Nothing was signed. Ask again in the chat."),
       <ClockIcon className="text-aomi-muted size-12" />,
       backButton(false),
     );
@@ -354,95 +490,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
           .join(" · ")}
         onClose={onClose}
       />
-      <section
-        aria-label={message ? "Signature request" : "Transaction request"}
-        data-commit-ref={leg.ref}
-        data-commit-state={view.state}
-        className="flex min-h-0 flex-col overflow-y-auto px-5 pb-5"
-      >
-        {review ? <CommitTransactions handle={handle} review={review} /> : null}
-        {pendingLabel && !review && (
-          <p role="status" className="type-meta mt-2">
-            {pendingLabel}
-          </p>
-        )}
-        {parkedOrSigning ? (
-          <Suspense fallback={null}>
-            <CommitApprovePanel handle={handle} signing={inFlight} />
-          </Suspense>
-        ) : null}
-        {!parkedOrSigning && review ? (
-          <TransactionReview
-            // The batch's review: it stays put while its members go out.
-            review={{
-              id: handle.ref,
-              revision: handle.view.review?.revision ?? handle.view.version,
-              request: review,
-              details: handle.view.display?.details,
-              chips: handle.view.display?.chips,
-            }}
-            supportedChains={wallet.supportedChains}
-            approving={
-              busy ||
-              sendingBatch ||
-              inFlight ||
-              ["preparing", "switching_chain", "awaiting_wallet"].includes(
-                lifecycle.phase,
-              )
-            }
-            approveDisabled={!canSign}
-            connect={
-              awaitingWallet && !connected
-                ? {
-                    label: (
-                      <>
-                        {signerRow?.brand ? (
-                          <BrandMark brand={signerRow.brand} size={16} />
-                        ) : (
-                          <WalletIcon />
-                        )}
-                        {/* A wallet the account already has is only switched to. */}
-                        {signerRow
-                          ? `Use ${signerRow.brand ?? "this wallet"}`
-                          : "Connect wallet"}
-                      </>
-                    ),
-                    disabled: busy || (!signerRow && !wallet.canConnect),
-                    onClick: () =>
-                      void run(async () => {
-                        if (signerRow && wallet.activateWallet)
-                          await wallet.activateWallet(signerRow.key);
-                        else await wallet.connect({ family });
-                      }),
-                  }
-                : undefined
-            }
-            // As the panel: only outcomes that need attention get a line.
-            status={
-              error ??
-              (lifecycle.phase === "checking_submission" ||
-              lifecycle.phase === "failed"
-                ? lifecycle.label
-                : undefined)
-            }
-            statusIsError={Boolean(error) || lifecycle.phase === "failed"}
-            statusAction={olderReviewLink(
-              olderRef && `/sign/${encodeURIComponent(olderRef)}`,
-            )}
-            recoveringExistingAttempt={Boolean(
-              view.wallet_attempt || leg.recoveryRecord?.attemptId,
-            )}
-            onApprove={approve}
-            rejecting={pending === "reject"}
-            onReject={() => void run(() => leg.reject(), "reject")}
-          />
-        ) : null}
-        {awaitingWallet && !review ? (
-          <p role="status" className="type-meta text-aomi-muted mt-3">
-            This request has no review to show yet.
-          </p>
-        ) : null}
-      </section>
+      {request}
     </AomiSheet>
   );
 }

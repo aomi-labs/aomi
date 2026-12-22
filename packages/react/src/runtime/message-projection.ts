@@ -2,11 +2,13 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 
 import {
   projectConversationEvents,
+  removedTurnIds,
   type SessionAction as Action,
   type Event,
   type MessageEvent,
   type SessionSnapshot,
-  type ToolCompleteEvent,
+  type CommitController,
+  projectCommitEvent,
   type TurnState,
   extractCapabilityHints,
   stripCapabilityHints,
@@ -157,55 +159,7 @@ function commitContinuationOwners(
   events: readonly Event[],
 ): Map<string, string> {
   const owners = new Map<string, string>();
-  for (const event of events) {
-    if (!event.turn_id) continue;
-    const toolName =
-      (event.type === "message" || event.type === "tool_complete") &&
-      event.tool_name?.split("::").at(-1);
-    const isCommit = /^(evm|svm)_commit_(txs|tx|ix|message)$/.test(
-      toolName || "",
-    );
-    const isInlineCommit =
-      event.type === "message" && event.sender === "agent" && isCommit;
-    const isTypedCommit = event.type === "tool_complete" && isCommit;
-    if (!isInlineCommit && !isTypedCommit) continue;
-    try {
-      const raw = isInlineCommit
-        ? JSON.parse((event as MessageEvent).tool_result?.[1] ?? "null")
-        : (event as ToolCompleteEvent).result;
-      if (!raw || typeof raw !== "object") continue;
-      const result = raw as {
-        commits?: unknown;
-        commit_id?: unknown;
-        batch?: { batch_id?: unknown };
-        status?: unknown;
-      };
-      // A terminal wallet receipt reuses the commit tool name and carries a
-      // member commit_id, but only the accepting event starts a continuation.
-      const commits = Array.isArray(result.commits)
-        ? result.commits
-        : result.status === undefined ||
-            result.status === "pending_approval" ||
-            result.status === "commit_staged"
-          ? [result]
-          : [];
-      for (const entry of commits) {
-        if (!entry || typeof entry !== "object") continue;
-        const commit = entry as {
-          commit_id?: unknown;
-          batch?: { batch_id?: unknown };
-        };
-        const operationId = commit.batch?.batch_id ?? commit.commit_id;
-        if (typeof operationId === "string" && operationId.length > 0) {
-          const callbackTurn = `broadcast-terminal:${operationId}`;
-          if (!owners.has(callbackTurn))
-            owners.set(callbackTurn, event.turn_id);
-        }
-      }
-    } catch {
-      // A failed or malformed tool has no continuation to group.
-    }
-  }
+  for (const event of events) projectCommitEvent(event, owners);
   return owners;
 }
 
@@ -222,36 +176,28 @@ export function conversationPendingActions(
   return kept.length === pending.length ? pending : kept;
 }
 
-/** Commits made in turns an Edit or Rerun removed leave with those turns,
- * unless they went out: a sent transaction happened and stays in History.
- * A commit's maker is the first tool result in the ledger that names it;
- * commits no chat tool made (Pipeline, scheduled runs) stay. */
-export function conversationCommits<T extends { commit_id: string }>(
+type CallbackCommit = {
+  commit_id: string;
+  batch?: { batch_id: string } | null;
+};
+
+function callbackTurn(commit: CallbackCommit) {
+  return `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`;
+}
+
+/** Keep sent history. Hide unsigned work only when its admitting turn was
+ * removed, even if the live completion arrived ahead of the stored message. */
+export function conversationCommits<T extends CallbackCommit>(
   commits: readonly T[],
   ledger: readonly Event[],
 ): readonly T[] {
-  const removed = new Set(
-    ledger.flatMap((event) =>
-      event.type === "branch" ? event.removed_turn_ids : [],
-    ),
+  if (!commits.length) return commits;
+  const removed = removedTurnIds(ledger);
+  if (!removed.size) return commits;
+  const kept = commits.filter(
+    (commit) => wentOut(commit) || !removed.has(callbackTurn(commit)),
   );
-  if (removed.size === 0 || commits.length === 0) return commits;
-  const placed = new Set<string>();
-  const hidden = new Set<string>();
-  for (const event of ledger) {
-    if (event.type !== "message" || !event.tool_result) continue;
-    const text = event.tool_result[1];
-    for (const { commit_id: id } of commits) {
-      if (placed.has(id) || !text.includes(id)) continue;
-      placed.add(id);
-      if (event.turn_id && removed.has(event.turn_id)) hidden.add(id);
-    }
-  }
-  for (const commit of commits)
-    if (wentOut(commit)) hidden.delete(commit.commit_id);
-  return hidden.size === 0
-    ? commits
-    : commits.filter((commit) => !hidden.has(commit.commit_id));
+  return kept.length === commits.length ? commits : kept;
 }
 
 /**
@@ -263,11 +209,7 @@ export function retainedActivityEvents(
   commits: readonly object[],
   ledger: readonly Event[],
 ): readonly Event[] {
-  const removed = new Set(
-    ledger.flatMap((event) =>
-      event.type === "branch" ? event.removed_turn_ids : [],
-    ),
-  );
+  const removed = removedTurnIds(ledger);
   if (removed.size === 0) return [];
   const sent = commits.filter(wentOut) as {
     commit_id: string;
@@ -290,7 +232,8 @@ export function retainedActivityEvents(
     if (event.type !== "message" || !event.tool_result) return false;
     if (!event.turn_id || !removed.has(event.turn_id)) return false;
     const text = event.tool_result[1];
-    if (sent.some((commit) => text.includes(commit.commit_id))) return true;
+    if (sent.some((commit) => text.includes(JSON.stringify(commit.commit_id))))
+      return true;
     try {
       const result = JSON.parse(text) as Record<string, unknown>;
       const id = result.pending_tx_id;
@@ -322,10 +265,17 @@ function wentOut(commit: object): boolean {
   );
 }
 
-/** The logical turn stays open while its wallet callback has not finished. */
+type WalletProgress = {
+  commits?: SessionSnapshot["commits"];
+  commitController?: Pick<CommitController, "submissionPhase">;
+};
+
+/** A wallet outcome with no live prompt and no callback cannot be stopped
+ * by cancelling generation. Release the composer while it reconciles. */
 export function walletContinuationPending(
   continuationTurnIds: readonly string[],
   events: readonly Event[],
+  wallet?: WalletProgress,
 ): boolean {
   return continuationTurnIds.some((callbackId) => {
     const callbackState = events.findLast(
@@ -333,6 +283,18 @@ export function walletContinuationPending(
         candidate.type === "turn_state_changed" &&
         candidate.turn_id === callbackId,
     );
+    if (
+      !callbackState &&
+      wallet?.commits?.some(
+        (commit) =>
+          commit.state === "needs_signature" &&
+          commit.wallet_attempt &&
+          !commit.wallet_attempt.transaction_id &&
+          callbackId === callbackTurn(commit) &&
+          !wallet.commitController?.submissionPhase(commit.commit_id),
+      )
+    )
+      return false;
     return !(
       callbackState?.type === "turn_state_changed" &&
       ["complete", "failed", "interrupted"].includes(callbackState.state)
@@ -347,6 +309,7 @@ export function logicalTurnRunning(
   turnState?: TurnState,
   isSubmitting = false,
   pendingUserMessage?: string,
+  wallet?: WalletProgress,
 ): boolean {
   events = projectConversationEvents(events);
   // An accepted start can precede its durable user event in a later page.
@@ -380,7 +343,7 @@ export function logicalTurnRunning(
   return (
     state === "processing" ||
     state === "awaiting_action" ||
-    walletContinuationPending(continuationTurnIds ?? [], events)
+    walletContinuationPending(continuationTurnIds ?? [], events, wallet)
   );
 }
 
@@ -725,7 +688,10 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 function countUsers(messages: readonly ThreadMessageLike[]) {
-  return messages.reduce((n, message) => n + Number(message.role === "user"), 0);
+  return messages.reduce(
+    (n, message) => n + Number(message.role === "user"),
+    0,
+  );
 }
 
 function spliceLiveMessages(
@@ -760,14 +726,13 @@ export function projectDurableRuntimeState(
   terminalTurns: SessionSnapshot["terminalTurns"] = [],
 ) {
   const storedKeys = new Set<string>();
-  const hiddenTurns = new Set<string>();
+  const hiddenTurns = removedTurnIds(events);
   const hiddenKeys = new Set<string>();
   const interruptedAtSequence = new Map<string, number>();
   for (const event of events) {
     if (event.type === "message" && !event.is_streaming && event.message_key) {
       storedKeys.add(event.message_key);
     } else if (event.type === "branch") {
-      for (const turnId of event.removed_turn_ids) hiddenTurns.add(turnId);
       for (const key of event.removed_message_keys) hiddenKeys.add(key);
     } else if (
       event.type === "turn_state_changed" &&
@@ -830,7 +795,8 @@ export function projectDurableRuntimeState(
       ),
   );
   const owners = commitContinuationOwners(history);
-  const root = ({ turn_id }: Event) => turn_id ? rootTurn(turn_id, owners) : undefined;
+  const root = ({ turn_id }: Event) =>
+    turn_id ? rootTurn(turn_id, owners) : undefined;
   const messages = projectVisibleEvents(history, 0, owners);
   const userCount = countUsers(messages);
 
@@ -839,10 +805,14 @@ export function projectDurableRuntimeState(
   const known = new Set(roots);
   const last = roots.at(-1);
   const start = last !== undefined ? roots.indexOf(last) : -1;
-  const tail = start >= 0 && roots.slice(start).every(id => id === last)
-    ? history.slice(start) : [];
+  const tail =
+    start >= 0 && roots.slice(start).every((id) => id === last)
+      ? history.slice(start)
+      : [];
   const tailMessages = tail.length ? projectVisibleEvents(tail) : [];
-  const prefix = tail.length ? messages.slice(0, messages.length - tailMessages.length) : [];
+  const prefix = tail.length
+    ? messages.slice(0, messages.length - tailMessages.length)
+    : [];
   const prefixUsers = userCount - countUsers(tailMessages);
 
   function active(message: MessageEvent) {
@@ -851,19 +821,36 @@ export function projectDurableRuntimeState(
     if (storedKeys.has(key) || hiddenKeys.has(key)) return false;
     if (!turn) return true;
     // The stored wallet response also retires its draft and trace frames.
-    if (hiddenTurns.has(turn) || (key.startsWith(`${turn}:`) && storedKeys.has(`${turn}:response`)))
+    if (
+      hiddenTurns.has(turn) ||
+      (key.startsWith(`${turn}:`) && storedKeys.has(`${turn}:response`))
+    )
       return false;
     const stop = interruptedAtSequence.get(turn);
-    return !(message.is_streaming && stop !== undefined && message.sequence >= stop);
+    return !(
+      message.is_streaming &&
+      stop !== undefined &&
+      message.sequence >= stop
+    );
   }
 
   function overlay(frames: readonly MessageEvent[]) {
     const live = frames.filter(active);
     if (!live.length) return [...messages];
-    if (tail.length && live.every(m => root(m) === last))
-      return [...prefix, ...projectVisibleEvents(spliceLiveMessages(tail, live), prefixUsers)];
-    if (live.every(m => m.turn_id && m.sequence >= lastSequence && !known.has(root(m))))
-      return [...messages, ...projectVisibleEvents(spliceLiveMessages([], live), userCount)];
+    if (tail.length && live.every((m) => root(m) === last))
+      return [
+        ...prefix,
+        ...projectVisibleEvents(spliceLiveMessages(tail, live), prefixUsers),
+      ];
+    if (
+      live.every(
+        (m) => m.turn_id && m.sequence >= lastSequence && !known.has(root(m)),
+      )
+    )
+      return [
+        ...messages,
+        ...projectVisibleEvents(spliceLiveMessages([], live), userCount),
+      ];
     return projectVisibleEvents(spliceLiveMessages(history, live));
   }
 
@@ -878,7 +865,8 @@ export function projectLiveRuntimeMessages(
   pendingSteers: readonly string[] = [],
 ): ThreadMessageLike[] {
   const projected = durable.overlay(liveMessages);
-  if (pendingUserMessage === undefined && !pendingSteers.length) return projected;
+  if (pendingUserMessage === undefined && !pendingSteers.length)
+    return projected;
   const pending = [...pendingSteers];
   if (pendingUserMessage !== undefined) {
     // Edit and Rerun replace the conversation from this user message onward.

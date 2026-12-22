@@ -667,7 +667,7 @@ it("shows an edited message's tags as tags and sends only what is left", async (
   });
 });
 
-it("restores a held token from the edited message and downgrades a missing signer", async () => {
+it("restores a held token from the edited message without inferring who can sign", async () => {
   const deployment = "solana:mainnet-beta/native";
   const wallet = "53sn1RqNpVa9UtGvkBhsRqNJZSvBKnwDiLWzMS8ES3vh";
   fixture.text = "what do I hold in $SOL";
@@ -682,7 +682,7 @@ it("restores a held token from the edited message and downgrades a missing signe
               kind: "token",
               id: deployment,
               label: "SOL",
-              holdings: [{ deployment, wallet, ownership: "controlled" }],
+              holdings: [{ deployment, wallet }],
             },
           ]}
         />
@@ -695,7 +695,7 @@ it("restores a held token from the edited message and downgrades a missing signe
       {
         kind: "token",
         id: deployment,
-        holdings: [{ deployment, wallet, ownership: "watched" }],
+        holdings: [{ deployment, wallet }],
       },
     ],
   });
@@ -706,7 +706,6 @@ it("restores both holders from a single grouped position chip on edit", async ()
     kind: "position" as const,
     id: "eip155:8453/pool/" + address,
     label: "Aave",
-    ownership: "watched" as const,
   }));
   fixture.text = "Review ◆ Aave";
   render(
@@ -721,20 +720,17 @@ it("restores both holders from a single grouped position chip on edit", async ()
     </CapabilityComposerProvider>,
   );
   await act(async () => {});
-  expect(screen.getAllByLabelText("Position Aave · Watch only")).toHaveLength(
-    1,
-  );
+  expect(screen.getAllByLabelText("Position Aave")).toHaveLength(1);
   expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
     capabilities: hints,
   });
 });
 
-it("keeps both watched position keys when two edited tags share a label", async () => {
+it("keeps both position keys when two edited tags share a label", async () => {
   const hints = ["first", "second"].map((id) => ({
     kind: "position" as const,
     id,
     label: "Aave",
-    ownership: "watched" as const,
   }));
   fixture.text = "compare ◆ Aave and ◆ Aave";
   render(
@@ -752,9 +748,7 @@ it("keeps both watched position keys when two edited tags share a label", async 
   expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
     capabilities: hints,
   });
-  expect(screen.getAllByLabelText("Position Aave · Watch only")).toHaveLength(
-    2,
-  );
+  expect(screen.getAllByLabelText("Position Aave")).toHaveLength(2);
 });
 
 it("pre-tags a host-requested agent once, like a + picker choice", async () => {
@@ -803,7 +797,40 @@ describe("the Library's Use in chat", () => {
       requestCapabilityMention({ kind: "package", id: aave.id }, frame),
     );
 
-  it("keeps an Ask tag controlled before a portfolio reload, then removes control when the wallet is unlinked", async () => {
+  it("delivers a Workflow tag only to the new chat even before the catalog loads", async () => {
+    const view = render(<Harness />);
+    const id = "aomi/workflows";
+    const tag = {
+      ...aave,
+      key: "package:" + id,
+      id,
+      label: "Workflow",
+      searchText: id,
+    };
+    await act(async () =>
+      requestCapabilityMention(
+        {
+          kind: "package",
+          id,
+          thread: "new-workflow-chat",
+          tags: [tag],
+          replace: true,
+        },
+        fixture.frame,
+      ),
+    );
+    expect(tags()).toHaveLength(0);
+    fixture.threadId = "new-workflow-chat";
+    await act(async () => view.rerender(<Harness />));
+    expect(editor().textContent).toBe("Workflow ");
+    expect(tags()).toHaveLength(1);
+    expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
+      capabilities: [{ kind: "package", id }],
+    });
+    expect(fixture.sent).toHaveLength(0);
+  });
+
+  it("keeps the original position key when the wallet list changes", async () => {
     const address = "0x00000000000000000000000000000000000000aB";
     const id = `eip155:8453/aave/${address.toLowerCase()}`;
     const tag: PickerItem = {
@@ -811,14 +838,13 @@ describe("the Library's Use in chat", () => {
       kind: "position",
       key: `position:${id}`,
       id,
-      ownership: "controlled",
     };
     fixture.wallets = [
       {
         id: "other",
         addresses: ["0x1111111111111111111111111111111111111111"],
       },
-      { id: "rabby", addresses: [address], controlled: [address] },
+      { id: "rabby", addresses: [address], walletIds: ["w_1"] },
     ];
     const view = render(<Harness />);
     const ask = (item: PickerItem) =>
@@ -840,17 +866,12 @@ describe("the Library's Use in chat", () => {
         fixture.runConfig.custom.aomiCapabilityHints,
       );
     await ask(tag);
-    expect(prompt()).toContain(`Controlled positions: ${id}.`);
+    const initial = prompt();
+    expect(initial).toContain(id);
+    expect(initial).not.toMatch(/watched|controlled|read-only/i);
     fixture.wallets = [];
     await act(async () => view.rerender(<Harness />));
-    expect(prompt()).toContain(`Watched positions: ${id}.`);
-    fixture.wallets = [
-      { id: "rabby", addresses: [address], controlled: [address] },
-    ];
-    await act(async () => view.rerender(<Harness />));
-    await ask({ ...tag, ownership: "watched" });
-    expect(prompt()).toContain(`Watched positions: ${id}.`);
-    expect(prompt()).not.toContain("Controlled positions:");
+    expect(prompt()).toBe(initial);
   });
 
   it.each(["position", "token"] as const)(
@@ -918,7 +939,7 @@ describe("the Library's Use in chat", () => {
     },
   );
 
-  it("replaces a draft with all selected holdings and keeps the watched position read-only", async () => {
+  it("replaces a draft with all selected holdings and preserves the position package", async () => {
     fixture.text = "earlier draft";
     render(<Harness />);
     const selected: PickerItem[] = [
@@ -936,7 +957,6 @@ describe("the Library's Use in chat", () => {
         id: "position-key",
         key: "position:position-key",
         package: "aomi/aave",
-        ownership: "watched",
       },
     ];
     await act(async () =>
@@ -960,7 +980,6 @@ describe("the Library's Use in chat", () => {
           kind: "position",
           id: "position-key",
           package: "aomi/aave",
-          ownership: "watched",
         },
       ],
     });

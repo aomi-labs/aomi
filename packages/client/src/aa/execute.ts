@@ -433,6 +433,22 @@ export function errorChain(error: unknown): ErrorLink[] {
   return chain;
 }
 
+/** Some injected wallets serialize RPC codes as decimal strings. Keep
+ * unknown codes in the chain so they still prevent a second send. */
+export function walletErrorCodes(error: unknown): unknown[] {
+  return errorChain(error).flatMap(({ code }) =>
+    code === undefined
+      ? []
+      : [
+          typeof code === "string" &&
+          /^-?[0-9]+$/.test(code) &&
+          String(Number(code)) === code
+            ? Number(code)
+            : code,
+        ],
+  );
+}
+
 /** The wallet answered a call id (`callsId`) somewhere in `error`'s chain:
  * the calls may be out, whatever failed after. */
 export const callsAccepted = (error: unknown): boolean =>
@@ -453,9 +469,7 @@ function canFallbackToSequentialWalletSends(
   error: unknown,
   requiresSponsoredSendCalls: boolean,
 ): boolean {
-  const codes = errorChain(error).flatMap(({ code }) =>
-    code === undefined ? [] : [code],
-  );
+  const codes = walletErrorCodes(error);
   return (
     !requiresSponsoredSendCalls &&
     !callsAccepted(error) &&

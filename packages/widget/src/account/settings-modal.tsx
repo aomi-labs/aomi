@@ -168,20 +168,26 @@ function GateNotice({
 export function SettingsModal({
   onClose,
   initialTab = "general",
+  tab: controlled,
+  onTabChange,
   accountOnly = false,
   initialTopUp = false,
   policyFocus,
 }: {
   onClose: () => void;
   initialTab?: SettingsTab;
+  /** The open tab, for a host that keeps it in its URL. */
+  tab?: SettingsTab;
+  onTabChange?: (tab: SettingsTab) => void;
   /** The wallet and policy the Policies tab opens on. */
   policyFocus?: PolicyFocus;
   accountOnly?: boolean;
   initialTopUp?: boolean;
 }) {
-  const [tab, setTab] = useState<SettingsTab>(
+  const [own, setOwn] = useState<SettingsTab>(
     accountOnly ? "account" : initialTab,
   );
+  const tab = controlled ?? own;
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) onClose();
@@ -191,12 +197,11 @@ export function SettingsModal({
   }, [onClose]);
   const { status, retry } = useAomiSession();
   const adapter = useAomiWalletKit();
-  const [visited, setVisited] = useState<SettingsTab[]>([
-    accountOnly ? "account" : initialTab,
-  ]);
+  const [visited, setVisited] = useState<SettingsTab[]>([tab]);
+  if (!visited.includes(tab)) setVisited([...visited, tab]);
   const selectTab = (next: SettingsTab) => {
-    setTab(next);
-    setVisited((tabs) => (tabs.includes(next) ? tabs : [...tabs, next]));
+    setOwn(next);
+    onTabChange?.(next);
   };
   const hadSession = useRef(status === "ready");
   useEffect(() => {
@@ -228,7 +233,7 @@ export function SettingsModal({
       // their own width.
       <div
         data-settings-column
-        className="flex w-full flex-1 flex-col px-4 pb-6 pt-1 md:px-6"
+        className="flex w-full flex-1 flex-col px-4 pt-1 pb-6 md:px-6"
         key={adapter.accountUser?.id ?? "session"}
       >
         {status === "error" && (
@@ -288,10 +293,7 @@ export function SettingsModal({
       closeLabel="Close settings"
       onClose={onClose}
     >
-      <ModalSidebar
-        title="Settings"
-        titleId="settings-title"
-      >
+      <ModalSidebar title="Settings" titleId="settings-title">
         <ModalNav label="Settings sections" className="mt-2 md:mt-[17px]">
           {NAV.filter((item) => !accountOnly || item.id === "account").map(
             ({ id, label, Icon }) => (

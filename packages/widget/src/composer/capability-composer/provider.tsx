@@ -20,10 +20,7 @@ import {
   useThreadContext,
 } from "@aomi-labs/react";
 import { capabilityHintPayload } from "@aomi-labs/client";
-import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
-import { expandPositions, holder } from "./positions";
-import { isControlled } from "@/portfolio/model";
-import { walletOf } from "@aomi-labs/client/trace";
+import { expandPositions } from "./positions";
 import {
   normalizeAomiRouting,
   routedAgent,
@@ -57,6 +54,11 @@ type CapabilityComposerContextValue = {
 
 const CapabilityComposerContext =
   createContext<CapabilityComposerContextValue | null>(null);
+
+/** The composer state, or null where the chat composer is not mounted. */
+export function useOptionalCapabilityComposer(): CapabilityComposerContextValue | null {
+  return useContext(CapabilityComposerContext);
+}
 
 export function useCapabilityComposer(): CapabilityComposerContextValue {
   const value = useContext(CapabilityComposerContext);
@@ -305,43 +307,17 @@ function useHintRunConfig(
   edit = false,
 ) {
   const composerRuntime = useComposerRuntime();
-  const { wallets } = useOptionalPortfolio() ?? {};
   useEffect(() => {
     const current = composerRuntime.getState().runConfig;
     const custom = { ...(current.custom ?? {}) };
-    // A draft can outlive a linked wallet. Never elevate a watch-only selection.
-    const currentMentions = expandPositions(mentions).map((mention) => {
-      if (mention.kind === "token" && mention.holdings) {
-        return {
-          ...mention,
-          holdings: mention.holdings.map((holding) => {
-            if (holding.ownership === "watched") return holding;
-            const address = holding.wallet;
-            const wallet = walletOf(address, wallets ?? []);
-            return isControlled({ wallet, address })
-              ? holding
-              : { ...holding, ownership: "watched" as const };
-          }),
-        };
-      }
-      if (mention.kind !== "position" || mention.ownership !== "controlled")
-        return mention;
-      // A reopened chat may not have loaded the portfolio yet. The last
-      // component of a position key is its holder, as checked by the server.
-      const address = holder(mention.id);
-      const wallet = walletOf(address, wallets ?? []);
-      return isControlled({ wallet, address })
-        ? mention
-        : { ...mention, ownership: "watched" as const };
-    });
     const payload = hintsEnabled
-      ? (capabilityHintPayload(currentMentions) ??
+      ? (capabilityHintPayload(expandPositions(mentions)) ??
         (edit ? { capabilities: [] } : undefined))
       : undefined;
     if (payload) custom.aomiCapabilityHints = payload;
     else delete custom.aomiCapabilityHints;
     composerRuntime.setRunConfig({ ...current, custom });
-  }, [composerRuntime, edit, hintsEnabled, mentions, wallets]);
+  }, [composerRuntime, edit, hintsEnabled, mentions]);
 }
 
 const noop = () => {};

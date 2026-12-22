@@ -33,6 +33,9 @@ export type Quantity = NonNullable<Field["quantity"]>;
 // @public
 export function questionReceipt(action: UserInputAction): Display;
 
+// @public
+export function settledCalls(calls: Awaited<ReturnType<WalletClient["getCallsStatus"]>>, chainId: number, connectedChainId?: number): string[] | undefined;
+
 // @public (undocumented)
 export function splitShares(q: Quantity, percent: number): string[];
 
