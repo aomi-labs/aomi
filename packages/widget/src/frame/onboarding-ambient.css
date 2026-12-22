@@ -150,9 +150,13 @@
   background: var(--aomi-fg);
   color: var(--aomi-bg);
 }
+/* On a phone the text covers the whole width, so the picture stays behind it. */
 @media (max-width: 40rem) {
+  .aomi-ambient[data-plan] .aomi-scene-chart {
+    opacity: 0.3;
+  }
   .aomi-scene-end {
-    transform: translate(-85%, calc(-100% - 0.625rem));
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
