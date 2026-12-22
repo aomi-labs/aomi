@@ -97,7 +97,7 @@ export function usedLabel(at: number, now = Date.now()): string {
 const botMark = (
   <span
     aria-hidden
-    className="text-aomi-muted flex size-8 shrink-0 items-center justify-center"
+    className="text-aomi-fg flex size-8 shrink-0 items-center justify-center"
   >
     <RobotIcon className="size-4.5" />
   </span>
@@ -136,18 +136,15 @@ function description(row: AomiAccountConnection): ReactNode {
   const instant = liveWallets(row).filter(
     (wallet) => wallet.ask_mode === "instant",
   ).length;
-  const rest = [
-    instant ? `Instant on ${plural(instant, "wallet")}` : null,
-    used,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const mode = instant ? `Instant on ${plural(instant, "wallet")}` : null;
   return (
     <>
       {lead}
       {telegram ? null : withAgent(row.agent)}
-      {lead && rest ? " · " : null}
-      {rest}
+      {lead && (mode || used) ? " · " : null}
+      {mode}
+      {mode && used ? " · " : null}
+      {used && <span className="font-mono">{used}</span>}
     </>
   );
 }

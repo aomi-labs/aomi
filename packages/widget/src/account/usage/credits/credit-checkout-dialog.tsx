@@ -434,7 +434,7 @@ export function CreditCheckoutDialog({
     body = (
       <div className="flex flex-col items-center gap-3 py-2 text-center">
         <CheckCircleIcon className="text-aomi-success size-9" />
-        <p className="type-title tabular-nums">
+        <p className="type-title font-mono tabular-nums">
           {formatDollars(fundingEvent.amount_microusd / 1_000_000)} added
         </p>
         <AomiButton variant="primary" className="h-10 w-full" onClick={close}>
@@ -520,7 +520,7 @@ export function CreditCheckoutDialog({
             <span className="type-meta text-aomi-muted">
               Added balance after
             </span>
-            <span className="type-meta tabular-nums">
+            <span className="type-meta font-mono tabular-nums">
               <span className="text-aomi-muted">
                 {formatDollars(balanceUsd)} →
               </span>{" "}
@@ -650,7 +650,7 @@ export function CreditCheckoutDialog({
         <div className="border-aomi-border rounded-card flex items-center gap-3 border px-3.5 py-3">
           <UsdcMark size={36} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="type-section-page tabular-nums">
+            <span className="type-section-page font-mono tabular-nums">
               {usdc}
             </span>
             {selected ? (
@@ -661,7 +661,7 @@ export function CreditCheckoutDialog({
             ) : null}
           </div>
           <div className="flex shrink-0 flex-col items-end gap-0.5">
-            <span className="type-section tabular-nums">
+            <span className="type-section font-mono tabular-nums">
               +{usd}
             </span>
             <span className="type-meta text-aomi-muted">to your balance</span>
@@ -736,7 +736,7 @@ export function CreditCheckoutDialog({
                     </span>
                     <span
                       className={cn(
-                        "type-meta shrink-0 tabular-nums",
+                        "type-meta shrink-0 font-mono tabular-nums",
                         held !== undefined && held < BigInt(amount)
                           ? "text-aomi-muted"
                           : "text-aomi-fg",
