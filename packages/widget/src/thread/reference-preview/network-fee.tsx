@@ -22,7 +22,7 @@ type FeeProps = {
 
 export function NetworkFee(props: FeeProps) {
   return (
-    <Row label="Network fee">
+    <Row label="Network fee" mono>
       <NetworkFeeValue {...props} />
     </Row>
   );
