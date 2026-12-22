@@ -1,16 +1,12 @@
 # Landing homepage
 
-The `/` homepage is served directly by `src/server/home.ts` from the files under
-`public/assets/landing/home/`. Product, solution, pricing, and resource pages
-use the React marketing layout.
+The `/` handler serves `public/assets/landing/home/index.html` directly.
+Product, solution, pricing and resource pages use the React marketing layout.
 
-The homepage bundle contains:
+Keep the homepage HTML readable without JavaScript. The local scripts enhance
+navigation, switch examples, open the installer and pause motion. The example
+stops at review. A visitor can expand the illustrative result without a wallet.
 
-- `index.html` — the page markup and local font declarations;
-- `component-source.js` — the homepage interaction state machine;
-- `resources.js` — semantic asset-name mappings used by the state machine;
-- `fonts/`, `logos/`, and `vendor/` — named, cacheable runtime dependencies.
-
-The bundle is production source. Keep dependencies named, retain only the
-Latin font subsets used by the English site, and compare `/` at desktop and
-mobile widths after changing markup, styles, assets, or interactions.
+The standalone stylesheet mirrors the light and dark values in the widget's
+design tokens. Check both system themes at desktop and mobile widths after
+changing the homepage. Use the local Latin font subsets and named WebP files.
