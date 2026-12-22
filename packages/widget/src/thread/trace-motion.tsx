@@ -364,7 +364,7 @@ export const StepWindow: FC<{
             className={cn(
               "py-1",
               !flat &&
-                "border-aomi-border ml-[7px] border-l-[1.5px] pl-[17.5px]",
+                "border-aomi-accent-outline ml-[7px] border-l-[1.5px] pl-[17.5px]",
             )}
           >
             {children}

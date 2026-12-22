@@ -48,7 +48,7 @@ export const toDetailString = (result: unknown): string =>
  * answer below it — far down the page.
  */
 export const DETAIL_BOX_CLASS =
-  "border-aomi-border bg-aomi-surface text-aomi-muted max-h-[26rem] overflow-auto whitespace-pre-wrap break-words rounded-control border p-2 type-address leading-relaxed";
+  "border-aomi-border bg-aomi-raised text-aomi-muted max-h-[26rem] overflow-auto whitespace-pre-wrap break-words rounded-control border p-2 type-address leading-relaxed";
 
 /** A key per chip that survives reordering: what it names, and an
  * occurrence number for exact repeats. */
@@ -116,7 +116,7 @@ const hasDetailOf = (view: StepView, argsText?: string, detailText?: string) =>
 const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
   <dl
     data-testid="trace-details"
-    className="border-aomi-border bg-aomi-surface rounded-control type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 border p-2"
+    className="border-aomi-border bg-aomi-raised rounded-control type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 border p-2"
   >
     {details.map(({ label, value, chip }, index) => (
       <div key={index} className="contents">
@@ -166,7 +166,7 @@ export type GroupMember = {
  * click-to-open detail (decoded fields, else raw args/result), or a group's
  * members. The title is one line; every pill shows on the line under it.
  *
- * `active` is the single live signal: the title shimmers while it is set.
+ * `active` is the single live signal: the title uses the accent while it is set.
  */
 export const ToolStepRow: FC<{
   viewKey?: string;
@@ -236,7 +236,7 @@ export const ToolStepRow: FC<{
           className={cn(
             "type-meta min-w-0 flex-1 truncate",
             active
-              ? "aui-working-shimmer"
+              ? "text-aomi-accent"
               : view.quiet
                 ? "text-aomi-muted"
                 : "text-aomi-fg",
@@ -289,7 +289,7 @@ export const ToolStepRow: FC<{
           {members ? (
             <div
               data-testid="trace-group-members"
-              className="border-aomi-border bg-aomi-surface rounded-control divide-aomi-border-soft divide-y border px-2"
+              className="border-aomi-border bg-aomi-raised rounded-control divide-aomi-border-soft divide-y border px-2"
             >
               {members.map((member) => (
                 <GroupMemberRow key={member.key} member={member} group={view} />
@@ -362,7 +362,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
             key={index}
             data-member-chip={chip.kind}
             title={chipTitle(chip)}
-            className="min-w-0 max-w-[45%] shrink truncate whitespace-nowrap text-right tabular-nums"
+            className="min-w-0 max-w-[45%] shrink truncate whitespace-nowrap text-right font-mono tabular-nums"
           >
             {chipLabel(chip)}
           </span>
@@ -430,7 +430,7 @@ export const WorkingNote: FC<{
       <div
         className={cn(
           "type-meta min-w-0 flex-1 leading-5 [&_p+p]:mt-2 [&_p]:my-0",
-          active ? "aui-working-shimmer font-medium" : "text-aomi-muted",
+          active ? "text-aomi-accent font-medium" : "text-aomi-muted",
         )}
       >
         <TextMessagePartProvider text={text}>
