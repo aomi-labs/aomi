@@ -123,7 +123,7 @@ export function FactLabel({
               detail={<Network chain={chain} />}
             />
             <Rows>
-              <Row label="Contract">
+              <Row label="Contract" mono>
                 <OnchainLink href={linkFor(chain, address, "address")}>
                   {shortAddress(address)}
                 </OnchainLink>
@@ -264,17 +264,17 @@ function CatalogOwnedLabel({
           {ref.holding && (
             <div
               title={ref.exact}
-              className="type-title-page mt-3 font-medium tabular-nums tracking-tight"
+              className="type-title-page mt-3 font-mono font-medium tabular-nums tracking-tight"
             >
               {ref.holding}
             </div>
           )}
           <Rows>
-            {ref.usd && <Row label="Value">{ref.usd}</Row>}
+            {ref.usd && <Row label="Value" mono>{ref.usd}</Row>}
             {ref.description && <Row label="Protocol">{ref.description}</Row>}
             {ref.wallet && <Row label="Wallet">{ref.wallet}</Row>}
             {address && (
-              <Row label="Address">
+              <Row label="Address" mono>
                 <span title={address}>{shortAddress(address)}</span>
               </Row>
             )}

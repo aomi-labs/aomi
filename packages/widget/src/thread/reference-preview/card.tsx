@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/ui/popover";
 import { tokenChainLabel } from "@aomi-labs/client";
+import { cn } from "@/lib/cn";
 import { traceIcon } from "../trace-icons";
 
 export type Mark = ComponentType<{ className?: string }>;
@@ -111,7 +112,7 @@ export function Preview({
         onPointerLeave={leave}
         onFocus={cancel}
         onBlur={leave}
-        className="rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] [@media(max-height:480px)]:py-2"
+        className="rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] [@media(max-height:480px)]:py-2"
       >
         {card}
       </PopoverContent>
@@ -131,7 +132,7 @@ export function Header({
   return (
     <div className="flex items-center gap-1.5">
       {Icon && <Icon className="size-5 shrink-0" />}
-      <span className="type-row">{title}</span>
+      <span className="type-row font-display">{title}</span>
       {detail && (
         <span className="text-aomi-muted ml-auto shrink-0">{detail}</span>
       )}
@@ -160,14 +161,23 @@ export function Rows({ children }: { children: ReactNode }) {
 export function Row({
   label,
   children,
+  mono,
 }: {
   label: ReactNode;
   children: ReactNode;
+  mono?: boolean;
 }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
       <span className="text-aomi-muted shrink-0">{label}</span>
-      <span className="text-right font-medium tabular-nums">{children}</span>
+      <span
+        className={cn(
+          "text-right font-medium tabular-nums",
+          mono && "font-mono",
+        )}
+      >
+        {children}
+      </span>
     </div>
   );
 }

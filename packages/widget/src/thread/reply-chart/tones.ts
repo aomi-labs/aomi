@@ -1,9 +1,5 @@
-/**
- * Series colours. Each reads its `--aomi-chart-N` token when the theme
- * defines one; until then a stepped ramp of the accent stands in, so light
- * and dark both follow the theme.
- */
-const RAMP = [100, 86, 73, 61, 50, 41, 34, 28];
+/** Alternate lighter and darker accent steps unless the host supplies series colours. */
+const RAMP = [100, 57, 81, 40, 68, 32, 90, 48];
 
 export const TONES = RAMP.map(
   (share, index) =>
@@ -14,7 +10,7 @@ export const TONES = RAMP.map(
 export const TONE = TONES[0]!;
 
 /** Every other bar: the same hue, stepped back. */
-export const TONE_QUIET = `color-mix(in oklab, ${TONE} 54%, var(--aomi-bg))`;
+export const TONE_QUIET = `color-mix(in oklab, ${TONE} 68%, var(--aomi-bg))`;
 
 /** A value typed in the reply beside saved ones: hatched, not solid. */
 export const HATCH =

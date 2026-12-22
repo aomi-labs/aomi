@@ -81,8 +81,8 @@ export function ReplyLabel({ id }: { id: string }) {
         <span
           className={
             ref.value.startsWith("+")
-              ? "text-aomi-success tabular-nums"
-              : "text-aomi-danger tabular-nums"
+              ? "text-aomi-success font-mono tabular-nums"
+              : "text-aomi-danger font-mono tabular-nums"
           }
         >
           {ref.value.replace("USD", " USD")}
@@ -133,13 +133,13 @@ export function ReplyLabel({ id }: { id: string }) {
             ref.kind === "tx" ? "tx" : "address",
           )}
         >
-          {shortAddress(ref.address)}
+          <span className="font-mono">{shortAddress(ref.address)}</span>
         </ReplyLink>
       );
     }
     case "out":
       return (
-        <span className="text-muted-foreground">Reference unavailable</span>
+        <span className="text-aomi-muted">Reference unavailable</span>
       );
   }
 }
@@ -214,7 +214,7 @@ export function ReplyBlock({
   if (language.startsWith("chart"))
     return <ChartBlock language={language} body={body} resolve={resolve} />;
   const fallback = body.includes("out:") ? (
-    <p className="text-muted-foreground type-meta">
+    <p className="text-aomi-muted type-meta">
       The source data could not be matched to this visual.
     </p>
   ) : (
