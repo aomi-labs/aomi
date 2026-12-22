@@ -92,14 +92,14 @@ function Slider({
           <i
             key={n}
             className={cn(
-              "absolute top-1/2 size-[3px] -translate-1/2 rounded-full",
+              "-translate-1/2 absolute top-1/2 size-[3px] rounded-full",
               progress >= n ? "bg-aomi-bg" : "bg-aomi-muted",
             )}
             style={{ left: n + "%" }}
           />
         ))}
         <b
-          className="border-aomi-accent-strong bg-aomi-bg absolute top-1/2 size-4 -translate-1/2 rounded-full border-[4px] shadow-sm"
+          className="border-aomi-accent-strong bg-aomi-bg -translate-1/2 absolute top-1/2 size-4 rounded-full border-[4px] shadow-sm"
           style={{ left: progress + "%" }}
         />
       </div>
@@ -224,8 +224,8 @@ function QuantityField({ field, draft, change, choices }: Props) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <label className="flex min-h-10 max-w-full min-w-0 items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+          <label className="flex min-h-10 min-w-0 max-w-full items-center gap-2">
             {Icon && <Icon className="size-6 shrink-0" />}
             <input
               ref={input}
@@ -246,7 +246,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               }}
               style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
               className={cn(
-                "focus:border-aomi-field-ring [field-sizing:content] min-w-0 border-b border-transparent bg-transparent tabular-nums outline-none supports-[field-sizing:content]:!w-auto",
+                "focus:border-aomi-field-ring min-w-0 border-b border-transparent bg-transparent tabular-nums outline-none [field-sizing:content] supports-[field-sizing:content]:!w-auto",
                 hint && "text-aomi-danger",
                 display.length > 10 ? "type-title" : "type-amount",
               )}
@@ -340,7 +340,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
     <div
       className={cn(
         "grid grid-cols-1 gap-0.5",
-        grid && "gap-2 @min-[22rem]:grid-cols-2",
+        grid && "@min-[22rem]:grid-cols-2 gap-2",
       )}
     >
       {choices.map(
@@ -419,7 +419,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
                 )}
               </span>
               {holding && (
-                <span className="type-row max-w-[46%] text-right [overflow-wrap:anywhere] tabular-nums">
+                <span className="type-row max-w-[46%] text-right tabular-nums [overflow-wrap:anywhere]">
                   {holding}
                   {usd && (
                     <span className="type-meta text-aomi-muted block">
@@ -466,7 +466,7 @@ function Suggestions({ choices, change }: Props) {
         <AomiButton
           key={id}
           size="sm"
-          className="h-auto py-1 whitespace-normal"
+          className="h-auto whitespace-normal py-1"
           onClick={() => change(label)}
         >
           {Icon && <Icon className="size-4 shrink-0" />}
