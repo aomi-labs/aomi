@@ -1,5 +1,9 @@
 # @aomi-labs/smither
 
+## 0.3.2
+
+- Fit the intake conversation, run picker and approval controls on narrow screens. Honor reduced motion during composition and stop the stage pulse during review.
+
 ## 0.3.0
 
 - Generate SDK 8 packages with `aomi-openapi` and validate their WASI components and fixture cases with the matching `aomi-build-core`.
