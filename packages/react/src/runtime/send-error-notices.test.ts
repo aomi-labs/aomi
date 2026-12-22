@@ -126,9 +126,14 @@ describe("send failure notices", () => {
   });
 
   it.each([
-    ["model_not_sponsored", "Model not available"],
-    ["sponsorship_unavailable", "Agent unavailable"],
-  ])("blames the builder's sponsorship, not the user, for %s", (code, title) => {
+    ["model_not_sponsored", "Model not available", /Your own balance isn’t affected/],
+    [
+      "sponsorship_unavailable",
+      "Agent unavailable",
+      // The live release may have moved to person-pays since.
+      /wasn’t charged for this attempt.*Check who pays.*before you send again/,
+    ],
+  ])("blames the builder's sponsorship, not the user, for %s", (code, title, balance) => {
     // 403 is what the API sends; 402 must not open the payment modal either.
     for (const status of [403, 402])
       for (const directAgent of [true, false]) {
@@ -139,7 +144,7 @@ describe("send failure notices", () => {
         );
         expect(notice.kind).toBeUndefined();
         expect(notice.title).toBe(title);
-        expect(notice.message).toMatch(/builder.*Your own balance isn’t affected/);
+        expect(notice.message).toMatch(balance);
       }
   });
 

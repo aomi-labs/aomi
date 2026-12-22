@@ -86,7 +86,7 @@ export function describeSendFailure(
         type: "error",
         title: "Agent unavailable",
         message:
-          "The model access this Agent’s builder pays for is no longer available. Send your message again, or contact the builder if this continues. Your own balance isn’t affected.",
+          "The model access this Agent’s builder pays for is no longer available. Your own balance wasn’t charged for this attempt. Check who pays for this Agent before you send again, because a new message could use your balance.",
       },
     };
   // Too many guest sign-ins from this network; the message was never sent.
