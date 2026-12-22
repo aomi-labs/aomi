@@ -55,7 +55,7 @@ export function DetailBody({
       </div>
       <div className="mb-4 flex flex-col gap-1">
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <span className="type-amount max-sm:type-title-page min-w-0 leading-tight! break-words">
+          <span className="type-amount max-sm:type-title-page max-sm:font-mono min-w-0 leading-tight! break-words">
             {value}
           </span>
           {side}

@@ -174,18 +174,18 @@ export function PerpPnl({
   return (
     <span
       className={cn(
-        "flex flex-wrap items-baseline justify-end gap-x-1 tabular-nums",
+        "flex flex-wrap items-baseline justify-end gap-x-1 font-mono tabular-nums",
         toneText[changeTone(pnl)],
       )}
     >
-      <span className={detailed ? "type-section-page" : undefined}>
+      <span className={detailed ? "type-section-page font-mono" : undefined}>
         {pnl >= 0.005 && "+"}
         {formatUsd(pnl)}
       </span>
       {detailed && quote.collateral_usd > 0 && (
         <span>({formatChange((100 * pnl) / quote.collateral_usd)})</span>
       )}
-      {!detailed && <span>P&amp;L</span>}
+      {!detailed && <span className="font-sans">P&amp;L</span>}
     </span>
   );
 }
@@ -322,7 +322,7 @@ export function ShowMoreButton({
             {usd !== null && (
               <>
                 <span aria-hidden>·</span>
-                <span className="tabular-nums">{formatUsd(usd)}</span>
+                <span className="font-mono tabular-nums">{formatUsd(usd)}</span>
               </>
             )}
             <CaretDownIcon aria-hidden className="size-3 shrink-0" />
@@ -337,7 +337,7 @@ export function ShowMoreButton({
 export function Change({ percent }: { percent?: number | null }) {
   if (percent == null) return null;
   return (
-    <span className={cn("tabular-nums", toneText[changeTone(percent)])}>
+    <span className={cn("font-mono tabular-nums", toneText[changeTone(percent)])}>
       {formatChange(percent)}
     </span>
   );
@@ -440,7 +440,7 @@ export function PortfolioSummary({ totals }: { totals: PositionBreakdown }) {
             >
               <span className="inline-flex items-center gap-1">
                 <Icon aria-hidden className="size-3.5 shrink-0" />
-                <span className="text-aomi-fg tabular-nums">
+                <span className="text-aomi-fg font-mono tabular-nums">
                   {formatUsd(usd)}
                 </span>
               </span>
@@ -476,7 +476,7 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
             )}
           >
             <Icon aria-hidden className="text-aomi-muted size-3.5 shrink-0" />
-            <span className="text-aomi-fg col-span-2 row-start-1 tabular-nums">
+            <span className="text-aomi-fg col-span-2 row-start-1 font-mono tabular-nums">
               {usd === null
                 ? "Not priced"
                 : usd > 0 && usd < 0.01
@@ -540,7 +540,7 @@ function PositionBalances({ group }: { group: PositionGroup }) {
                 {legLabel(position.kind, leg, false)}
               </span>
             </span>
-            <span className="flex min-w-0 items-center gap-1.5 tabular-nums">
+            <span className="flex min-w-0 items-center gap-1.5 font-mono tabular-nums">
               <LegMark leg={leg} className="size-4 shrink-0" />
               <span className="truncate">
                 {leg.amount === null
@@ -629,7 +629,7 @@ export function PositionTile({
         {position.perp && (
           <span className="text-aomi-muted type-label">Equity</span>
         )}
-        <span className="type-section tabular-nums">
+        <span className="type-section font-mono tabular-nums">
           {group.usd === null ? "Not priced" : formatUsd(group.usd)}
         </span>
         {position.perp ? (
@@ -688,12 +688,12 @@ export function TokenTile({
         />
         <div className="min-w-0 flex-1">
           <div className="type-row truncate">{group.symbol}</div>
-          <div className="text-aomi-muted type-meta truncate tabular-nums">
+          <div className="text-aomi-muted type-meta truncate font-mono tabular-nums">
             {groupAmount(group)}
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end">
-          <span className="type-row tabular-nums">
+          <span className="type-row font-mono tabular-nums">
             {group.usd === null ? "Not priced" : formatUsd(group.usd)}
           </span>
           <span className="type-meta">
@@ -756,11 +756,11 @@ export function TokenLine({
         </MetaLine>
       </div>
       <div className="flex shrink-0 flex-col items-end">
-        <span className="type-row tabular-nums">
+        <span className="type-row font-mono tabular-nums">
           {value ??
             (token.usd === null ? "USD unavailable" : formatUsd(token.usd))}
         </span>
-        <span className="text-aomi-muted type-meta tabular-nums">
+        <span className="text-aomi-muted type-meta font-mono tabular-nums">
           {amount ?? tokenAmount(token)}
         </span>
       </div>

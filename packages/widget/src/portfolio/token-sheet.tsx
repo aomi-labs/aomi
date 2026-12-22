@@ -146,7 +146,7 @@ export function PriceBlock({
         data-testid="token-price"
         className={
           compact
-            ? "type-title font-medium tabular-nums tracking-tight"
+            ? "type-title font-medium font-mono tabular-nums tracking-tight"
             : "type-amount tabular-nums"
         }
       >
@@ -159,14 +159,14 @@ export function PriceBlock({
               : "Not priced"}
       </span>
       {compact && current && chart ? null : point && first && first[1] > 0 ? (
-        <span className="type-meta flex items-center gap-2 tabular-nums">
+        <span className="type-meta flex items-center gap-2 font-mono tabular-nums">
           <ChangePill percent={(point[1] / first[1] - 1) * 100} />
           <span className="text-aomi-muted">
             {pointDate(point[0], current!.span)}
           </span>
         </span>
       ) : price?.change_24h != null ? (
-        <span className="type-meta flex items-center gap-2 tabular-nums">
+        <span className="type-meta flex items-center gap-2 font-mono tabular-nums">
           <ChangePill percent={price.change_24h} />
           <span className="text-aomi-muted">24h</span>
         </span>
@@ -255,7 +255,7 @@ export function PriceBlock({
       <div className="flex flex-col gap-2">
         {!compact && (
           <div className="flex items-center justify-between gap-3">
-            <span className="type-meta tabular-nums">
+            <span className="type-meta font-mono tabular-nums">
               <span className={toneText[changeTone(change)]}>
                 {Number.isFinite(change) ? formatChange(change) : "—"}
               </span>
@@ -321,7 +321,7 @@ export function PriceBlock({
           />
         </div>
         {!compact && (
-          <div className="text-aomi-muted type-label flex flex-wrap justify-between gap-2 tabular-nums">
+          <div className="text-aomi-muted type-label flex flex-wrap justify-between gap-2 font-mono tabular-nums">
             <span>{shortDate(points[0]![0], year)}</span>
             <span>
               High {formatPrice(high)} · Low {formatPrice(low)}
@@ -460,7 +460,7 @@ export function TokenSheet({
         label="Balance"
         value={group.usd === null ? "Not priced" : formatUsd(group.usd)}
         side={
-          <span className="type-meta text-aomi-muted break-words tabular-nums">
+          <span className="type-meta text-aomi-muted break-words font-mono tabular-nums">
             {groupAmount(group)}
           </span>
         }
