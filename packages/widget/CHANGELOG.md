@@ -1,5 +1,33 @@
 # @aomi-labs/widget
 
+## 6.0.66
+
+- Align sign-in, consent and approval screens. Wrap long policy headings and use monospace for signer details.
+
+## 6.0.65
+
+- Align the sidebar, account menu and network controls with the chat header.
+
+## 6.0.64
+
+- Separate Library navigation and package details from the catalog.
+
+## 6.0.63
+
+- Align titles, schedules and run times in Workflows.
+
+## 6.0.62
+
+- Use monospace for Portfolio balances and token detail amounts.
+
+## 6.0.61
+
+- Align agent wallet access controls with the wallet management sheet.
+
+## 6.0.60
+
+- Separate Settings cards from the page and align billing figures.
+
 ## 6.0.57
 
 - Show wallet, credit and interruption states beside their labels and respect reduced motion during chart loading.
@@ -19,6 +47,10 @@
 ## 6.0.53
 
 - Keep the mobile welcome question together, raise the chat composer and use cobalt for selections in dark menus.
+
+## 6.0.52
+
+- Use cobalt accents on paper in light mode and cyan accents on ink in dark mode. Keep existing theme variable names for embeds.
 
 ## 6.0.49
 
