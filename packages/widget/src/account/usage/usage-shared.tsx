@@ -170,7 +170,7 @@ export function MatrixTable({
                       : undefined
                   }
                 />
-                <span className="text-right type-meta font-semibold tabular-nums">
+                <span className="text-right type-meta font-semibold font-mono tabular-nums">
                   {usd(row.totalUsd)}
                 </span>
               </div>
@@ -184,16 +184,16 @@ export function MatrixTable({
               )}
             >
               <span className="type-meta font-semibold">Total</span>
-              <span className="text-right type-meta font-semibold tabular-nums">
+              <span className="text-right type-meta font-semibold font-mono tabular-nums">
                 {usd(month.columnTotals.modelUsd)}
               </span>
-              <span className="text-right type-meta font-semibold tabular-nums">
+              <span className="text-right type-meta font-semibold font-mono tabular-nums">
                 {usd(month.columnTotals.toolUsd)}
               </span>
-              <span className="text-right type-meta font-semibold tabular-nums">
+              <span className="text-right type-meta font-semibold font-mono tabular-nums">
                 {usd(month.columnTotals.outcomeUsd)}
               </span>
-              <span className="text-right type-meta font-semibold tabular-nums">
+              <span className="text-right type-meta font-semibold font-mono tabular-nums">
                 {usd(month.columnTotals.totalUsd)}
               </span>
             </div>
@@ -218,7 +218,7 @@ function MatrixCell({
   }
   return (
     <div className="group relative flex justify-end">
-      <span className="flex items-center gap-1.5 text-right type-meta tabular-nums">
+      <span className="flex items-center gap-1.5 text-right type-meta font-mono tabular-nums">
         {usd(value)}
         {chip && (
           <Tag>{chip}</Tag>
@@ -259,7 +259,7 @@ export function StatementSection({
           <span className="type-meta font-semibold">{title}</span>
           <span className="text-aomi-muted type-label">{subtitle}</span>
         </div>
-        <span className="type-meta font-semibold tabular-nums">{total}</span>
+        <span className="type-meta font-semibold font-mono tabular-nums">{total}</span>
       </div>
       {children}
     </div>
@@ -355,11 +355,11 @@ export function ModelRow({
           in {formatTokens(row.inputTokens)} · out{" "}
           {formatTokens(row.outputTokens)}
         </span>
-        <span className="text-aomi-muted text-right type-meta tabular-nums">
+        <span className="text-aomi-muted text-right type-meta font-mono tabular-nums">
           {row.turns}
         </span>
         <span
-          className={`text-right type-meta tabular-nums ${isByok ? "text-aomi-muted" : ""}`}
+          className={`text-right type-meta font-mono tabular-nums ${isByok ? "text-aomi-muted" : ""}`}
         >
           {usd(row.baseUsd)}
         </span>
@@ -368,7 +368,7 @@ export function ModelRow({
             <span className="text-aomi-success type-meta">free</span>
           ) : (
             <>
-              <span className="type-meta font-medium tabular-nums">
+              <span className="type-meta font-medium font-mono tabular-nums">
                 {usd(row.chargedUsd)}
               </span>
               {hasMarkup && (
@@ -401,7 +401,7 @@ export function ToolRow({ item }: { item: AgentToolItem }) {
       <span className="text-aomi-muted text-right type-meta">
         {item.unitCredits} cr
       </span>
-      <span className="text-right type-meta tabular-nums">
+      <span className="text-right type-meta font-mono tabular-nums">
         {usd(item.usd)}
       </span>
     </div>
@@ -442,13 +442,13 @@ export function OutcomeTable({
             <span className="truncate type-meta">
               {agent.name} · {item.action}
             </span>
-            <span className="text-right type-meta tabular-nums">
+            <span className="text-right type-meta font-mono tabular-nums">
               {item.flow}
             </span>
             <span className="text-aomi-muted text-right type-meta">
               {item.bps} bps
             </span>
-            <span className="text-right type-meta tabular-nums">
+            <span className="text-right type-meta font-mono tabular-nums">
               {item.feeToken}
               <span className="text-aomi-muted block type-label">
                 {usd(item.usd)}
@@ -488,7 +488,7 @@ export function StatTile({
     <div className="border-aomi-border bg-aomi-raised flex min-w-0 flex-col gap-1 rounded-card border px-3 py-3 sm:px-4 sm:py-3.5">
       <span className="text-aomi-muted truncate type-meta">{label}</span>
       <span
-        className={`truncate tabular-nums ${
+        className={`truncate font-mono tabular-nums ${
           primary ? "type-title" : "type-section-page"
         } ${muted ? "text-aomi-muted-soft" : ""}`}
       >
@@ -538,7 +538,7 @@ export function PeriodTotalHero({
         </span>
       </div>
       <div className="shrink-0 text-right">
-        <span className="type-title tabular-nums">
+        <span className="type-title font-mono tabular-nums">
           {usd(totalUsd)}
         </span>
         <span className="text-aomi-muted mt-1 block type-label">
@@ -682,7 +682,7 @@ export function AllowanceSettlementSection({
             <span className="text-aomi-fg type-meta font-medium">
               Monthly allowance
             </span>
-            <span className="text-aomi-muted type-meta tabular-nums">
+            <span className="text-aomi-muted type-meta font-mono tabular-nums">
               <span className="text-aomi-fg font-medium">
                 {usd(
                   Math.max(

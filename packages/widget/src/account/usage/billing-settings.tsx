@@ -160,7 +160,7 @@ function AllowanceCard({ billing, plan }: { billing: Billing; plan: string }) {
         <div className="flex items-center gap-4 pb-1">
           <AllowanceRing left={billing.allowanceLeft} size={56} />
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="type-title tabular-nums">
+            <span className="type-title font-mono tabular-nums">
               {formatDollars(billing.allowanceLeftUsd)}{" "}
               <span className="text-aomi-muted whitespace-nowrap type-meta font-medium">
                 of {formatDollars(billing.allowanceUsd)} left
@@ -232,7 +232,7 @@ function MonthSoFar({
     <section className="flex flex-col gap-2.5">
       <SectionHeader
         title={`${month.period.periodLabel.split(" ")[0]} so far`}
-        detail={`${usd(summary.totalUsd)} spent`}
+        detail={<span className="font-mono">{usd(summary.totalUsd)} spent</span>}
         action={
           <AomiButton size="sm" onClick={onSeeUsage}>
             See usage

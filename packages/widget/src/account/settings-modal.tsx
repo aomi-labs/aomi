@@ -293,7 +293,11 @@ export function SettingsModal({
       closeLabel="Close settings"
       onClose={onClose}
     >
-      <ModalSidebar title="Settings" titleId="settings-title">
+      <ModalSidebar
+        title="Settings"
+        titleId="settings-title"
+        className="bg-aomi-raised"
+      >
         <ModalNav label="Settings sections" className="mt-2 md:mt-[17px]">
           {NAV.filter((item) => !accountOnly || item.id === "account").map(
             ({ id, label, Icon }) => (
@@ -309,7 +313,7 @@ export function SettingsModal({
         </ModalNav>
       </ModalSidebar>
 
-      <section className="flex min-h-0 min-w-0 flex-col">
+      <section className="bg-aomi-bg flex min-h-0 min-w-0 flex-col">
         <ModalHeader title={activeNav.label} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
