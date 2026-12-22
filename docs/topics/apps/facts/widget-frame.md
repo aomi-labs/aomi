@@ -232,14 +232,19 @@ stay on the same page. Paging projects the existing assistant-ui messages and
 action history. Back and forward never send a message. The composer remains
 available when suggestions fail.
 
-Portal requests public questions from `GET /api/onboarding` without credentials.
-The Edge sends only recent CoinGecko market symbols and changes to Workers AI
-and caches validated questions for 15 minutes under one key per origin at the
-serving location. Local Wrangler has no inference binding. The browser journeys
-supply a controlled opening. Workers AI drafts verb-led action previews and topic labels for a stable opening headline. Edge matches each symbol to the feed and formats the 24-hour
-change and observation time. The frame shows three cards at a time. New ideas
-rotates the cached questions without starting a turn. Each question sends its
-displayed text.
+Portal fetches public opportunities from `GET /api/onboarding` without
+credentials. The edge reads Kalshi decision contracts, CoinGecko spot moves
+and Hyperliquid funding. It builds versioned templates with sourced, expiring
+instances, choices for a view, dollar sizes and a review request for each
+side. The prediction template requires two-sided Friday quotes or all five
+outcomes of one Fed decision. It rejects insufficient displayed depth and
+near-close contracts. Spot and perpetual prices give market context only.
+The signed-in review still has to verify account-specific terms.
+
+New ideas rotates the 15-minute batch by three. Each complete group includes
+one prediction, one spot and one isolated perpetual opportunity. Missing
+feeds leave cells empty. The card selection establishes neither suitability
+nor permission to transact. Free-form chat remains available.
 
 The frame sets `userState.ext.onboarding` for guest turns. A completed answer
 may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
