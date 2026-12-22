@@ -278,7 +278,7 @@ export function BrowserBuild({
                 never falls back to the person’s balance.
               </p>
             )}
-            {publisher.agents.some((a) => a.id === id) && (
+            {!published && publisher.agents.some((a) => a.id === id) && (
               <p className="type-meta">
                 {id} already exists. This adds a release to it, and promoting
                 that release applies the payer chosen here.
