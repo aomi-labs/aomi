@@ -326,13 +326,13 @@ export function LibraryDetailPanel({
                 <div className="flex items-center gap-1.5">
                   <Publisher row={row} />
                   {account && !account.listed && account.listing !== "delisted" && (
-                    <LockIcon role="img" aria-label="Private" className="text-aomi-muted size-3.5" />
+                    <LockIcon role="img" aria-label="Private" className="text-aomi-fg size-3.5" />
                   )}
                 </div>
                 {account?.listing === "delisted" && <RemovedMark />}
               </div>
             </div>
-            <p className="type-control text-aomi-muted mt-3">
+            <p className="type-meta text-aomi-muted mt-3">
               {row.description}
             </p>
           </header>
@@ -391,7 +391,7 @@ export function LibraryDetailPanel({
             <Section title="Instructions" count={row.skills.length}>
               {row.skills.map((skill) => (
                 <div key={skill.id} className="type-meta flex gap-2.5 py-0.5">
-                  <span className="text-aomi-muted flex h-[18px] w-4 shrink-0 items-center justify-center">
+                  <span className="text-aomi-fg flex h-[18px] w-4 shrink-0 items-center justify-center">
                     <FileTextIcon className="size-4" />
                   </span>
                   <span className="flex min-w-0 flex-col gap-0.5">
