@@ -78,7 +78,7 @@ export class AccountCredentialUnavailableError extends Error {
 
 // @public (undocumented)
 export class AccountCreditsTransport {
-    constructor(requestResponse: RequestResponse, basePath?: string);
+    constructor(requestResponse: RequestResponse$1, basePath?: string);
     // (undocumented)
     beginFunding(input: {
         amountMicrousd: number;
@@ -179,7 +179,7 @@ export type AccountGraphResponse = {
 
 // @public
 export class AccountGraphTransport {
-    constructor(transport: RequestResponse$3);
+    constructor(transport: RequestResponse);
     // (undocumented)
     deleteAccount(): Promise<AccountGraphDeleteResponse>;
     exchangeProviderCredential(credential: unknown, options?: {
@@ -213,7 +213,7 @@ export class AccountGraphTransport {
         chainId: string;
     }): Promise<AccountNonce>;
     // (undocumented)
-    protected readonly transport: RequestResponse$3;
+    protected readonly transport: RequestResponse;
     // (undocumented)
     unlinkIdentity(identityId: string): Promise<unknown>;
     // (undocumented)
@@ -313,7 +313,7 @@ export type AccountNonce = {
 
 // @public
 export class AccountPolicyTransport {
-    constructor(requestResponse: RequestResponse$2);
+    constructor(requestResponse: RequestResponse$3);
     approveChange(changeId: string, options?: {
         signature?: string;
     }): Promise<AomiWalletPolicies>;
@@ -365,71 +365,15 @@ export type AccountSessionSigner = {
 };
 
 // @public (undocumented)
-export class AccountTransport extends AccountGraphTransport {
-    constructor(requestResponse: RequestResponse);
+export class AccountTransport extends WorkflowTransport {
+    constructor(requestResponse: RequestResponse$1);
     readonly connections: AccountConnectionsTransport;
     // (undocumented)
     readonly credits: AccountCreditsTransport;
-    // (undocumented)
-    deleteScheduled(id: string): Promise<{
-        deleted: boolean;
-    }>;
-    // (undocumented)
-    getScheduled(id: string, signal?: AbortSignal): Promise<ScheduledThreadView>;
-    // (undocumented)
-    getWorkflowRun(id: string, signal?: AbortSignal): Promise<{
-        run: WorkflowRun | null;
-    }>;
     readonly keys: AccountKeysTransport;
     readonly link: AccountLinkTransport;
-    // (undocumented)
-    listScheduled(signal?: AbortSignal): Promise<{
-        scheduled_threads: ScheduledThreadView[];
-    }>;
-    // (undocumented)
-    listScheduledRuns(id: string, signal?: AbortSignal): Promise<{
-        runs: ScheduledRun[];
-    }>;
-    // (undocumented)
-    listWorkflows(signal?: AbortSignal): Promise<{
-        workflows: Workflow[];
-        runs: WorkflowRun[];
-    }>;
-    // (undocumented)
-    pauseScheduled(id: string, paused: boolean): Promise<{
-        paused: boolean;
-    }>;
     readonly policy: AccountPolicyTransport;
-    // (undocumented)
-    prepareWorkflowRun(threadId: string): Promise<{
-        id: string;
-    }>;
-    // (undocumented)
-    removeWorkflow(id: string, version: number): Promise<{
-        removed: true;
-    }>;
-    // (undocumented)
-    runWorkflow(id: string, binding: WorkflowBinding & {
-        test?: boolean;
-        request_id?: string;
-    }): Promise<{
-        id: string;
-    }>;
-    // (undocumented)
-    saveWorkflow(draft: WorkflowDraft): Promise<Workflow>;
-    // (undocumented)
-    scheduleWorkflow(id: string, schedule: WorkflowSchedule): Promise<{
-        id: string;
-    }>;
-    // (undocumented)
-    streamWorkflowRun(threadId: string, signal: AbortSignal, onStep: (step: WorkflowRun["steps"][number]) => void): Promise<void>;
     readonly wallets: AccountWalletsTransport;
-    // (undocumented)
-    workflowBalance(wallet: string, asset: string, signal?: AbortSignal): Promise<{
-        balance: string;
-        balance_raw: string;
-        decimals: number;
-    }>;
 }
 
 // @public (undocumented)
@@ -4337,6 +4281,8 @@ export type ScheduledThreadView = {
     condition_program?: string | null;
     condition_packages?: string[];
     condition_recurring?: boolean | null;
+    last_checked_at?: number | null;
+    last_observed?: string | null;
     last_error?: string | null;
 };
 
@@ -5290,6 +5236,7 @@ export type WorkflowBinding = {
     inputs: Record<string, string>;
     wallet?: string;
     permission: "ask" | "automatic" | "read";
+    request_id?: string;
 };
 
 // @public (undocumented)
@@ -5334,14 +5281,9 @@ export type WorkflowRun = ScheduledRun & {
     }[];
     parent_thread_id?: string | null;
     data?: unknown;
-    staged_count?: number;
     test?: boolean;
     test_result?: {
-        version: number;
-        runtime: "typescript-v1" | "instructions";
-        tested_at: number;
         outcome: "completed_without_staging" | "simulation_passed" | "simulation_blocked" | "failed";
-        simulated_count: number;
         pinned?: ({
             chain_id: number;
             block: number;
@@ -5349,10 +5291,6 @@ export type WorkflowRun = ScheduledRun & {
             cluster: string;
             slot: number;
         })[];
-        authority: "none";
-        permission: "read" | "prepare";
-        digests: Record<string, string>;
-        tools: string[];
     } | null;
     workflow_id?: string | null;
     workflow_version?: number | null;
@@ -5363,7 +5301,7 @@ export type WorkflowRun = ScheduledRun & {
     steps: {
         index?: number;
         label: string;
-        tool?: string;
+        tool: string;
         tool_call_id?: string;
         source_call_id?: string;
         display?: Display;
@@ -5382,6 +5320,7 @@ export type WorkflowSchedule = WorkflowBinding & ({
 } | {
     condition: {
         program: string;
+        summary: string;
         packages?: string[];
         recurring?: boolean;
     };

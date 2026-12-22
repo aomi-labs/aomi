@@ -1,17 +1,15 @@
 "use client";
-import { useEffect, useReducer, useState, type ReactNode } from "react";
+import { useEffect, useReducer, useState } from "react";
 import {
   isMessageCommit,
   normalizeSolanaCluster,
   type CommitHandle,
   type WorkflowRun,
 } from "@aomi-labs/client";
-import { Network } from "@/thread/reference-preview/card";
 import { useShellAomi } from "@/account/transport";
 import { CommitSignPanel } from "@/commit/commit-sign-panel";
 import { AomiButton } from "@/ui/aomi/button";
-import { Disclosure } from "./dialog";
-import { ReviewLoading, SignerLabel } from "./run-details";
+import { ReviewLoading } from "./run-details";
 import { Settlement } from "./settlement";
 
 type Requests = NonNullable<WorkflowRun["transactions"]>;
@@ -57,15 +55,12 @@ function Batch({
   close,
   multiple,
   at,
-  children,
 }: {
   requests: Requests;
   thread: string;
   close: () => void;
   multiple: boolean;
   at: number;
-  /** The run's report, after what moved and before the transactions. */
-  children?: ReactNode;
 }) {
   const { commits } = useShellAomi();
   const first = requests[0]!;
@@ -112,20 +107,21 @@ function Batch({
   }, [syncing, handle]);
   if (error || state === "invalid") {
     return (
-      <>
-        <div role="alert" className="flex items-center justify-between gap-2">
-          Couldn’t verify this transaction request.
-          <AomiButton onClick={retry}>Reload</AomiButton>
-        </div>
-        {children}
-      </>
+      <div role="alert" className="flex items-center justify-between gap-2">
+        Couldn’t verify this transaction request.
+        <AomiButton onClick={retry}>Reload</AomiButton>
+      </div>
     );
   }
   if (!handle) return <ReviewLoading />;
   const settled = handle.settlement.done;
   const chain = network(first.family, first.chain)!;
   const panel = (
-    <div inert={syncing} aria-busy={syncing}>
+    <div
+      inert={syncing}
+      aria-busy={syncing}
+      className="[&_[data-card-title]]:type-row"
+    >
       <CommitSignPanel
         embedded
         syncing={syncing}
@@ -135,7 +131,7 @@ function Batch({
     </div>
   );
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-4">
       {syncing && delayed && (
         <div role="status" className="flex items-center justify-between gap-2">
           Waiting for the latest wallet status.
@@ -146,34 +142,16 @@ function Batch({
           </AomiButton>
         </div>
       )}
+      {settled && panel}
       {(multiple || settled) && (
-        <h4 className="type-meta text-aomi-muted flex flex-wrap items-center justify-between gap-2">
-          <Network chain={chain} />
-          <SignerLabel address={first.signer} />
-        </h4>
+        <Settlement
+          batch={handle.batch}
+          chain={chain}
+          signer={first.signer}
+          at={at}
+        />
       )}
-      {settled && <Settlement batch={handle.batch} chain={chain} at={at} />}
-      {settled && children}
-      {settled ? (
-        <Disclosure
-          title={
-            <>
-              Transactions{" "}
-              <span className="text-aomi-muted font-normal">
-                {requests.length}
-              </span>
-            </>
-          }
-          expanded={!handle.settlement.confirmed}
-        >
-          {panel}
-        </Disclosure>
-      ) : (
-        <>
-          {panel}
-          {children}
-        </>
-      )}
+      {!settled && panel}
     </div>
   );
 }
@@ -181,11 +159,9 @@ function Batch({
 export function RunReview({
   run,
   close,
-  children,
 }: {
   run: WorkflowRun;
   close: () => void;
-  children?: ReactNode;
 }) {
   const batches = new Map<string, Requests>();
   for (const tx of run.transactions ?? []) {
@@ -195,7 +171,7 @@ export function RunReview({
   }
   const thread = run.source === "chat" ? run.parent_thread_id : run.thread_id;
   if (!thread || run.test || run.permission === "read") return null;
-  return [...batches].map(([key, requests], i) => (
+  return [...batches].map(([key, requests]) => (
     <Batch
       key={`${thread}:${key}:${requests[0]!.ref}`}
       requests={requests}
@@ -203,8 +179,6 @@ export function RunReview({
       close={close}
       multiple={batches.size > 1}
       at={run.last_active_at}
-    >
-      {i === batches.size - 1 && children}
-    </Batch>
+    />
   ));
 }

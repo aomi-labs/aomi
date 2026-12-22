@@ -66,7 +66,16 @@ React chat widget and for first-party host composition.
 - Rows and popups carry the logo of the workflow's first package, else of its
   main token, else an icon per kind. Templates show while nothing is saved,
   later behind New workflow.
-- A schedule popup states when it runs (the cadence, or the condition's
+- Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
+  on the same left and right edge, facts are one ruled table, and long or
+  technical text (instructions, scripts, code, steps) is in closed rows at the
+  end. A workflow popup leads with its description, never its instructions.
+- A wallet's logo keeps its brand colour when it stands alone in a row and
+  takes the text colour inside a sentence. Token, chain and package marks
+  always take the text colour.
+- A confirm opened from a popup slides up inside that popup's card
+  (`SheetCardContext`). Elsewhere it is its own dialog.
+- A schedule popup states when it starts (the cadence, or the condition's
   plain summary) and what it does, then its last and next check. An older
   condition without a summary reads “When its saved condition is met”.
   Condition code sits behind View code. A failed refresh keeps the data on
@@ -74,9 +83,10 @@ React chat widget and for first-party host composition.
 - Conditions are prepared in chat and reviewed before saving. The New
   schedule form sets times only. Scheduling sends one `request_id` per
   review, so a retry reuses the first schedule.
-- A run receipt with transactions leads with their status and settlement,
-  then the report, activity and run details in one popup. The full list is
-  not polled while a receipt is open. Known wallet references display their
+- A run receipt with transactions leads with each transaction, what moved, the
+  wallet, network and fee. The report behind it was written before signing, so
+  it sits in a closed row named for that. Steps and run details follow. The
+  full list is not polled while a receipt is open. Known wallet references display their
   wallet names.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules

@@ -10,11 +10,18 @@ import { tokenMark } from "@/composer/capability-composer/tokens";
 import { LightningIcon } from "@/icons/ui-icons";
 import { Fact } from "@/ui/aomi/fact";
 import { type ChosenToken } from "./assets";
-import { ConditionProgram, Disclosure } from "./dialog";
+import {
+  ConditionProgram,
+  Disclosure,
+  Facts,
+  Folds,
+  Section,
+  Statement,
+} from "./dialog";
 import { inputLabel } from "./inputs";
 import { type Wallets } from "./launch-inputs";
 import { askFirst, cadence, permissionLabel } from "./model";
-import { PackageNames, Plan, repeats, whenCondition } from "./plan";
+import { PackageNames, repeats, whenCondition } from "./plan";
 import { AmountAsset, amountUnit, deployment } from "./quantity";
 import { When } from "./when";
 
@@ -41,24 +48,24 @@ export function ReviewSummary({
 }) {
   return (
     <>
-      {review.condition ? (
-        <Plan
-          kind="condition"
-          title={whenCondition(review.condition.summary)}
-          detail={repeats(review.condition.recurring)}
-        />
-      ) : (
-        <Plan
-          kind="cron"
-          title={cadence({ recurrence_seconds: null, ...review }) ?? "Once"}
-          detail={
-            <>
-              First run <When at={review.trigger_at} inline />
-            </>
-          }
-        />
-      )}
-      <div className="empty:hidden">
+      <Section label="Starts">
+        {review.condition ? (
+          <Statement detail={repeats(review.condition.recurring)}>
+            {whenCondition(review.condition.summary)}
+          </Statement>
+        ) : (
+          <Statement
+            detail={
+              <>
+                First run <When at={review.trigger_at} inline />
+              </>
+            }
+          >
+            {cadence({ recurrence_seconds: null, ...review }) ?? "Once"}
+          </Statement>
+        )}
+      </Section>
+      <Facts>
         {workflow.inputs.map((i) => {
           const value = review.inputs[i.name];
           return (
@@ -125,7 +132,7 @@ export function ReviewSummary({
         {review.permission !== "read" && (
           <Fact label="Signing">{permissionLabel(review.permission)}</Fact>
         )}
-      </div>
+      </Facts>
       {review.permission === "automatic" && (
         <p className="type-row flex gap-2">
           <LightningIcon className="mt-0.5 size-4 shrink-0" />
@@ -133,7 +140,7 @@ export function ReviewSummary({
           wallet allows Instant. Wallet Rules still apply at signing.
         </p>
       )}
-      <p className="type-meta text-aomi-muted">
+      <p className="text-aomi-muted">
         {review.permission === "ask"
           ? askFirst(workflow) + " Nothing is sent until you sign."
           : review.permission === "automatic"
@@ -142,9 +149,11 @@ export function ReviewSummary({
         {review.condition && " The original schedule stays unchanged."}
       </p>
       {review.condition && (
-        <Disclosure title="View code">
-          <ConditionProgram program={review.condition.program} />
-        </Disclosure>
+        <Folds>
+          <Disclosure title="View code">
+            <ConditionProgram program={review.condition.program} />
+          </Disclosure>
+        </Folds>
       )}
     </>
   );

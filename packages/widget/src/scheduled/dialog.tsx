@@ -5,6 +5,66 @@ import { CaretDownIcon } from "@/icons/ui-icons";
 import { SheetPage } from "@/ui/aomi/sheet-stack";
 import { SheetHeader } from "@/wallet/picker/sheet-parts";
 
+/** A row that opens something. Its hover fill hangs outside the sheet's two
+ * edges, so its text lines up with everything above and below. */
+export const rowButton =
+  "aomi-menu-row -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 px-2 py-2 text-left";
+
+/** A named part of a sheet. */
+export function Section({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <section>
+      <h3 className="type-meta text-aomi-muted mb-1">{label}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** What a schedule or run does, with an optional line below it. */
+export function Statement({
+  children,
+  detail,
+}: {
+  children: ReactNode;
+  detail?: ReactNode;
+}) {
+  return (
+    <>
+      <div className="type-body font-medium [overflow-wrap:anywhere]">
+        {children}
+      </div>
+      {detail && <p className="text-aomi-muted mt-0.5">{detail}</p>}
+    </>
+  );
+}
+
+/** `Fact` lines as one ruled table. */
+export function Facts({ children }: { children: ReactNode }) {
+  return (
+    <div className="divide-aomi-border-soft *:type-row divide-y *:min-h-10 empty:hidden">
+      {children}
+    </div>
+  );
+}
+
+/** The sheet's closing list of `Disclosure` rows, down to its bottom edge. */
+export function Folds({ children }: { children: ReactNode }) {
+  return (
+    <div className="border-aomi-border divide-aomi-border -mb-5 divide-y border-t empty:hidden">
+      {children}
+    </div>
+  );
+}
+
+export const foldRow =
+  "type-row flex min-h-12 w-full items-center gap-2 text-left font-medium";
+
 export function Disclosure({
   title,
   children,
@@ -15,18 +75,20 @@ export function Disclosure({
   expanded?: boolean;
 }) {
   return (
-    <details
-      open={expanded}
-      className="border-aomi-border-soft group border-t pt-3"
-    >
-      <summary className="type-row flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+    <details open={expanded} className="group">
+      <summary
+        className={
+          foldRow +
+          " cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+        }
+      >
         {title}
         <CaretDownIcon
           className="text-aomi-muted ml-auto group-open:rotate-180"
           size={14}
         />
       </summary>
-      <div className="mt-3 grid grid-cols-1 gap-2.5">{children}</div>
+      <div className="grid grid-cols-1 gap-3 pb-5">{children}</div>
     </details>
   );
 }
@@ -61,17 +123,21 @@ export function Dialog({
   return (
     <SheetPage depth={depth}>
       <SheetHeader
-        title={title}
+        title={
+          <span className="type-title block text-balance [overflow-wrap:anywhere]">
+            {title}
+          </span>
+        }
         description={description}
         leading={leading}
         actions={menu}
         onClose={close}
       />
-      <div className="type-row flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">
+      <div className="type-row flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
         {children}
       </div>
       {actions && (
-        <footer className="border-aomi-border mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+        <footer className="border-aomi-border mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-5 py-4">
           {actions}
         </footer>
       )}

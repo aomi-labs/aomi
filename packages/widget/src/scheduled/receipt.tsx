@@ -9,7 +9,6 @@ import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import {
   ChatCircleIcon,
-  CheckCircleIcon,
   CaretDownIcon,
   CheckIcon,
   CaretRightIcon,
@@ -18,8 +17,8 @@ import { ReviewLoading, RunDetails } from "./run-details";
 import { State } from "./ledger";
 import { fullTime, requiresDecision, runState, shortTime } from "./model";
 import type { Ask } from "./ask";
-import { Dialog, Disclosure } from "./dialog";
-import { Mark, MarkTile } from "./mark";
+import { Dialog, Disclosure, Folds, rowButton } from "./dialog";
+import { Mark } from "./mark";
 import { RunTrace } from "./run-trace";
 import { useRun } from "./use-run";
 import { When } from "./when";
@@ -64,7 +63,7 @@ function ReviewCaption({ run }: { run: WorkflowRun }) {
   const count = requests.length;
   return (
     <span className="tabular-nums">
-      Review {count} {count === 1 ? "transaction" : "transactions"}
+      {count} {count === 1 ? "transaction" : "transactions"}
       {expiry && " · " + expiry}
     </span>
   );
@@ -83,7 +82,7 @@ export function RunRow({
     <button
       type="button"
       aria-current={current}
-      className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
+      className={rowButton}
       onClick={select}
     >
       <span className="flex-1">
@@ -206,11 +205,9 @@ export function Receipt({
         />
       </Dialog>
     );
-  const state = run && runState(run);
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
   const waiting = review && requiresDecision(run);
-  const confirmed = review && run.status === "confirmed";
   // A new launch always rechecks balances, dependencies and the simulation.
   // Never replay a batch with a leg that may already have moved funds.
   const interrupted =
@@ -222,9 +219,8 @@ export function Receipt({
       : undefined;
   const partial = run?.status === "partial";
   const main = run && !live && !failed;
-  const caption = run && (
+  const when = run && (
     <>
-      {(review || run.status === "review") && state!.label + " · "}
       {run.test && "Test run · "}
       <When at={run.started_at} />
     </>
@@ -235,30 +231,27 @@ export function Receipt({
       depth={review ? 3 : 2}
       title={title}
       description={
-        waiting ? (
-          <ReviewCaption run={run} />
-        ) : canBrowse ? (
-          <button
-            type="button"
-            className="hover:text-aomi-fg inline-flex items-center gap-1"
-            aria-label="Recent runs"
-            onClick={() => showHistory(true)}
-          >
-            {caption} <CaretDownIcon size={12} />
-          </button>
-        ) : (
-          caption
+        run && (
+          <span className="flex flex-wrap items-center gap-x-2">
+            <State {...runState(run)} />
+            {waiting ? (
+              <ReviewCaption run={run} />
+            ) : canBrowse ? (
+              <button
+                type="button"
+                className="hover:text-aomi-fg inline-flex items-center gap-1"
+                aria-label="Recent runs"
+                onClick={() => showHistory(true)}
+              >
+                {when} <CaretDownIcon size={12} />
+              </button>
+            ) : (
+              <span>{when}</span>
+            )}
+          </span>
         )
       }
-      leading={
-        confirmed ? (
-          <MarkTile className="bg-aomi-success-tint text-aomi-success">
-            <CheckCircleIcon size={20} />
-          </MarkTile>
-        ) : (
-          <Mark workflow={workflow(run)} kind={run?.kind} />
-        )
-      }
+      leading={<Mark workflow={workflow(run)} kind={run?.kind} />}
       close={close}
       actions={
         waiting ? undefined : main ? (
@@ -288,9 +281,7 @@ export function Receipt({
               >
                 {opening ? "Starting…" : "Prepare transactions"}
               </AomiButton>
-            ) : (
-              <AomiButton onClick={close}>Done</AomiButton>
-            )}
+            ) : null}
           </>
         ) : missing ? (
           <AomiButton className="ml-auto" onClick={close}>
@@ -298,7 +289,7 @@ export function Receipt({
           </AomiButton>
         ) : (
           <>
-            <span className="type-meta text-aomi-muted">
+            <span className="type-row text-aomi-muted">
               You can return to this run later.
             </span>
             <AomiButton onClick={close}>View runs</AomiButton>
@@ -322,14 +313,6 @@ export function Receipt({
       ) : null}
       {main && (
         <>
-          {!review &&
-            ((run.status !== "complete" && run.status !== "review") ||
-              run.test ||
-              !run.summary) && (
-              <div>
-                <State {...state!} />
-              </div>
-            )}
           {partial && (
             <p>
               {
@@ -362,9 +345,7 @@ export function Receipt({
             </p>
           )}
           {run.test_result?.outcome === "completed_without_staging" && (
-            <p className="type-meta text-aomi-muted">
-              No transactions were prepared for these inputs.
-            </p>
+            <p>No transactions were prepared for these inputs.</p>
           )}
           {run.status === "superseded" ? (
             <p>
@@ -373,24 +354,27 @@ export function Receipt({
             </p>
           ) : review ? (
             <Suspense fallback={<ReviewLoading />}>
-              <RunReview run={run} close={close}>
-                {waiting && run.summary ? (
-                  <Disclosure title="Report">
-                    <Report run={run} />
-                  </Disclosure>
-                ) : (
-                  <Report run={run} />
-                )}
-              </RunReview>
+              <RunReview run={run} close={close} />
             </Suspense>
           ) : (
             <Report run={run} />
           )}
         </>
       )}
-      {!failed && !missing && <RunTrace run={run} live={live} />}
-      {main && !waiting && (
-        <RunDetails run={run} inputs={workflow(run)?.inputs} />
+      {live && !failed && !missing && <RunTrace run={run} live />}
+      {!live && !failed && !missing && (
+        <Folds>
+          {/* Written before the signature, so never the run's result. */}
+          {review && run.summary && (
+            <Disclosure title="Report before signing">
+              <Report run={run} />
+            </Disclosure>
+          )}
+          <RunTrace run={run} live={false} />
+          {main && !waiting && (
+            <RunDetails run={run} inputs={workflow(run)?.inputs} />
+          )}
+        </Folds>
       )}
     </Dialog>
   );

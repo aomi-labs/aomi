@@ -258,7 +258,7 @@ it("opens a report outside the recent list, and says so once it is gone", async 
     "child",
     expect.any(AbortSignal),
   );
-  fireEvent.click(screen.getByText("Done"));
+  fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
   fireEvent.click(screen.getByText("Open report"));
   expect(
     await screen.findByText("This run is no longer available."),
@@ -729,7 +729,11 @@ it("keeps the approved revision visible after editing a scheduled workflow", asy
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(await screen.findByText(conditionJob.intent));
   expect(await screen.findByText(/Uses v1, the latest is v2/)).toBeTruthy();
-  fireEvent.click(screen.getByText("Run " + workflow.name));
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: workflow.name,
+    }),
+  );
   expect(await screen.findByText(/Instructions · v2/)).toBeTruthy();
 });
 

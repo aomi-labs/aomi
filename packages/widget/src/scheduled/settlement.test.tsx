@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { CommitView } from "@aomi-labs/client";
 import { Settlement } from "./settlement";
-import { SignerLabel } from "./run-details";
 
 const signer = "0x" + "1".repeat(40);
 const at = Math.floor(Date.now() / 1000);
@@ -60,10 +59,7 @@ it("shows one signer, transfer counterparties and a priced shared receipt", asyn
     },
   } as unknown as CommitView;
   const view = render(
-    <>
-      <SignerLabel address={signer} />
-      <Settlement chain={chain} at={at} batch={[tx, tx]} />
-    </>,
+    <Settlement chain={chain} at={at} signer={signer} batch={[tx, tx]} />,
   );
   expect(view.container.textContent?.match(/0x1111…1111/g)).toHaveLength(1);
   expect(
@@ -89,7 +85,9 @@ it("shows what a Solana run moved, keeping base58 addresses as they are", async 
       ],
     },
   } as unknown as CommitView;
-  render(<Settlement chain="solana:mainnet" at={at} batch={[tx]} />);
+  render(
+    <Settlement chain="solana:mainnet" at={at} signer={signer} batch={[tx]} />,
+  );
   expect(screen.getByText("−0.5")).toBeVisible();
   expect(screen.getByText("+68.42")).toBeVisible();
   expect(screen.getByTitle(mint)).toHaveTextContent("EPjF");

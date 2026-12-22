@@ -12,20 +12,27 @@ import {
   CalendarBlankIcon,
   CaretRightIcon,
   ChatCircleIcon,
-  ClockIcon,
   PencilSimpleIcon,
   PlayIcon,
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { type Ask } from "./ask";
-import { ConditionProgram, Dialog, Disclosure } from "./dialog";
+import {
+  ConditionProgram,
+  Dialog,
+  Disclosure,
+  Facts,
+  Folds,
+  rowButton,
+  Section,
+} from "./dialog";
 import { useOpenWorkflows } from "./frame";
 import { type Panel } from "./hub";
-import { InputTag, Instructions } from "./inputs";
+import { inputLabel, Instructions } from "./inputs";
 import { Mark } from "./mark";
 import { cadence, permissionLabel } from "./model";
-import { PackageNames, TriggerIcon, whenCondition } from "./plan";
+import { PackageNames, whenCondition } from "./plan";
 import { RemovalMenu } from "./removal-menu";
 import { When } from "./when";
 
@@ -90,12 +97,7 @@ export function Detail({
   return (
     <Dialog
       title={item.name}
-      description={
-        (script ? "Script" : "Instructions") +
-        " · v" +
-        item.version +
-        " · Private"
-      }
+      description={(script ? "Script" : "Instructions") + " · v" + item.version}
       leading={<Mark workflow={item} />}
       close={close}
       menu={
@@ -131,87 +133,87 @@ export function Detail({
       {activeRun && (
         <button
           type="button"
-          className="aomi-menu-row bg-aomi-surface-2 rounded-control flex w-full items-center gap-2 p-3 text-left"
+          className="bg-aomi-surface-2 hover:bg-aomi-hover rounded-card flex w-full items-center gap-3 px-4 py-3 text-left"
           onClick={() => open("runs", activeRun.thread_id)}
         >
-          <ClockIcon size={16} />
           <span className="min-w-0 flex-1">
             <span className="block font-medium">
               {activeRun.status === "review"
                 ? "A run is ready to prepare"
                 : "A transaction is waiting for you"}
             </span>
-            <span className="type-meta text-aomi-muted">
+            <span className="text-aomi-muted">
               <When at={activeRun.started_at} />
             </span>
           </span>
           <CaretRightIcon size={14} />
         </button>
       )}
-      {script ? (
-        item.description && <p>{item.description}</p>
-      ) : (
-        <Instructions body={item.body} inputs={item.inputs} />
-      )}
-      {item.inputs.length > 0 && (
-        <div className="border-aomi-border-soft border-t pt-3">
-          <h4 className="type-meta text-aomi-muted mb-2">Inputs</h4>
-          <div className="flex flex-wrap gap-2">
-            {item.inputs.map((i) => (
-              <InputTag input={i} key={i.name} />
-            ))}
-          </div>
-        </div>
-      )}
-      {script && (
-        <Disclosure title="View script" expanded={!item.description}>
-          <ConditionProgram program={item.body} />
-          {!!item.packages?.length && (
-            <Fact label="Packages">
-              <PackageNames ids={item.packages} />
-            </Fact>
-          )}
-        </Disclosure>
-      )}
+      {item.description && <p className="type-body">{item.description}</p>}
+      <Facts>
+        {item.intent && (
+          <Fact label="Purpose">
+            {item.intent === "transaction"
+              ? "Prepares transactions"
+              : "Report, read only"}
+          </Fact>
+        )}
+        {item.inputs.length > 0 && (
+          <Fact label={item.inputs.length === 1 ? "Input" : "Inputs"}>
+            {item.inputs.map((i) => inputLabel(i.name)).join(", ")}
+          </Fact>
+        )}
+        {!!item.packages?.length && (
+          <Fact label={item.packages.length === 1 ? "Package" : "Packages"}>
+            <PackageNames ids={item.packages} />
+          </Fact>
+        )}
+      </Facts>
       {tasks.length > 0 && (
-        <div>
-          <h4 className="type-meta text-aomi-muted mb-1">Schedules</h4>
+        <Section label="Schedules">
           {tasks.map((t) => (
             <button
               type="button"
-              className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
+              className={rowButton}
               key={t.id}
               onClick={() => open("schedules", t.id)}
             >
-              <TriggerIcon kind={t.kind} />
-              <span className="min-w-0 flex-1 truncate">
-                {t.kind === "condition"
-                  ? whenCondition(t.condition_summary)
-                  : cadence(t)}
-              </span>
-              <span className="type-meta text-aomi-muted">
-                {t.paused
-                  ? "Paused"
-                  : t.permission && permissionLabel(t.permission)}{" "}
-                · v{t.workflow_version}
-                {t.workflow_version && t.workflow_version < item.version
-                  ? " (earlier)"
-                  : ""}
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium [overflow-wrap:anywhere]">
+                  {t.kind === "condition"
+                    ? whenCondition(t.condition_summary)
+                    : cadence(t)}
+                </span>
+                <span className="text-aomi-muted">
+                  {[
+                    t.paused
+                      ? "Paused"
+                      : t.permission && permissionLabel(t.permission),
+                    t.workflow_version &&
+                      t.workflow_version < item.version &&
+                      `Uses v${t.workflow_version}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
               </span>
               <CaretRightIcon size={14} />
             </button>
           ))}
-        </div>
+        </Section>
       )}
-      <p className="type-meta text-aomi-muted">
-        {item.intent === "transaction"
-          ? "You’ll review the transactions before signing."
-          : item.intent === "report"
-            ? "This workflow only reads data."
-            : script
-              ? "The script runs without an agent. Ask Aomi to change its steps."
-              : "Aomi follows these instructions in an isolated run."}
-      </p>
+      <Folds>
+        <Disclosure
+          title={script ? "View script" : "View instructions"}
+          expanded={!item.description}
+        >
+          {script ? (
+            <ConditionProgram program={item.body} />
+          ) : (
+            <Instructions body={item.body} inputs={item.inputs} />
+          )}
+        </Disclosure>
+      </Folds>
     </Dialog>
   );
 }

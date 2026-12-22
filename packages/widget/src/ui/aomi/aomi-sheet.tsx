@@ -1,17 +1,16 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { createContext, useRef, type ReactNode } from "react";
+import { createContext, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ModalBackdrop } from "@/ui/modal-backdrop";
 import { useWidgetOverlay } from "@/ui/widget-scope";
 
 /**
- * True inside an `AomiSheet`. A dialog opened from a sheet already sits on
- * the sheet's backdrop, so it adds only a light dim instead of a second
- * dark, blurred one.
+ * The card of the `AomiSheet` around this content. A dialog opened from a
+ * sheet slides up inside that card instead of stacking a second one on it.
  */
-export const InSheetContext = createContext(false);
+export const SheetCardContext = createContext<HTMLElement | null>(null);
 
 /**
  * The wallet popup's card: every Aomi popup and standalone page (connect,
@@ -34,6 +33,7 @@ export function AomiSheet({
   className?: string;
 }) {
   const overlay = useWidgetOverlay();
+  const [card, setCard] = useState<HTMLElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   return (
     <Dialog.Root
@@ -73,19 +73,22 @@ export function AomiSheet({
             <ModalBackdrop
               aria-label="Close"
               onClick={onClose}
-              className="starting:bg-transparent duration-fast transition-colors motion-reduce:transition-none"
+              className="duration-fast transition-colors motion-reduce:transition-none starting:bg-transparent"
             />
           ) : null}
           {/* z-10: local stacking, the sheet above its backdrop. */}
           <div
+            ref={setCard}
             className={cn(
-              "border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal animate-in zoom-in-98 fade-in-0 duration-(--aomi-duration-base) ease-aomi pointer-events-auto relative z-10 flex max-h-[min(720px,92vh)] w-full max-w-[422px] flex-col overflow-hidden border text-left motion-reduce:animate-none",
+              "border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal animate-in zoom-in-98 fade-in-0 ease-aomi pointer-events-auto relative z-10 flex max-h-[min(720px,92vh)] w-full max-w-[422px] flex-col overflow-hidden border text-left duration-(--aomi-duration-base) motion-reduce:animate-none",
               className,
               fullMobile &&
-                "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:pt-[env(safe-area-inset-top)]",
+                "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]",
             )}
           >
-            <InSheetContext.Provider value>{children}</InSheetContext.Provider>
+            <SheetCardContext.Provider value={card}>
+              {children}
+            </SheetCardContext.Provider>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
