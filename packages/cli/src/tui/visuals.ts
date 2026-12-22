@@ -33,7 +33,7 @@ function plot(chart: Chart, refs: References, width: number) {
       Math.max(...chart.rows.map((row) => Math.abs(row.value))) || 1;
     const rows = chart.rows.map((row, i) => {
       const length = Math.round((span * Math.abs(row.value)) / limit);
-      const bar = (row.value < 0 ? paint.red : paint.cyan)("━".repeat(length));
+      const bar = (row.value < 0 ? paint.red : paint.accent)("━".repeat(length));
       return (
         names[i]! +
         " ".repeat(size - visibleWidth(names[i]!) + 2) +
@@ -70,7 +70,7 @@ function plot(chart: Chart, refs: References, width: number) {
     ]
       .filter(Boolean)
       .join("  "),
-    paint.cyan(line),
+    paint.accent(line),
     paint.dim(
       (chart.kind === "candles" ? "Close · " : "") +
         "Low " +

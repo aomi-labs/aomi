@@ -9,6 +9,7 @@ import {
   type CommandContext,
   type RouteMap,
 } from "@stricli/core";
+import { paint } from "./trace";
 import packageJson from "../package.json";
 import * as account from "./commands/account";
 import * as build from "./commands/build";
@@ -1084,32 +1085,31 @@ const SETTINGS: (keyof typeof BRIEFS)[] = [
 
 /** `aomi --help`: the command tree grouped by purpose. */
 export function rootHelp(color = Boolean(process.stdout.isTTY)): string {
-  const [b, c, d] = color
-    ? ["\u001b[1m", "\u001b[36m", "\u001b[2m"].map(
-        (on) => (s: string) => `${on}${s}\u001b[0m`,
-      )
-    : [(s: string) => s, (s: string) => s, (s: string) => s];
+  const plain = (text: string) => text;
+  const { bold, accent, dim, brand } = color
+    ? paint
+    : { bold: plain, accent: plain, dim: plain, brand: plain };
   const lines = [
-    `${b!(`aomi ${packageJson.version}`)}  the Aomi agent in your terminal`,
+    `${brand(`aomi ${packageJson.version}`)}  the Aomi agent in your terminal`,
     "",
-    b!("USAGE"),
+    bold("USAGE"),
     "  aomi                    Open the chat",
     '  aomi -p "<message>"     Ask once, print the answer',
     "  aomi <command> [flags]",
   ];
   for (const [group, names] of GROUPS) {
-    lines.push("", b!(group));
+    lines.push("", bold(group));
     for (const name of names) {
-      const row = `  ${c!(name.padEnd(10))} ${BRIEFS[name]}`;
+      const row = `  ${accent(name.padEnd(10))} ${BRIEFS[name]}`;
       lines.push(row);
     }
   }
   lines.push(
     "",
-    b!("SETTINGS"),
-    `  ${SETTINGS.map((name) => `${c!(name)}`).join("  ")}`,
+    bold("SETTINGS"),
+    `  ${SETTINGS.map(accent).join("  ")}`,
     "",
-    d!("aomi <command> --help for flags"),
+    dim("aomi <command> --help for flags"),
   );
   return `${lines.join("\n")}\n`;
 }
@@ -1157,7 +1157,13 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (argv.length === 1 && ["-h", "--help"].includes(argv[0]!)) {
-    process.stdout.write(rootHelp());
+    const help = rootHelp();
+    if (process.stdout.isTTY && process.stdout.columns) {
+      const { wrapTextWithAnsi } = await import("@earendil-works/pi-tui");
+      process.stdout.write(wrapTextWithAnsi(help, process.stdout.columns).join("\n"));
+    } else {
+      process.stdout.write(help);
+    }
     return 0;
   }
   if (argv.length === 1 && ["-v", "--version"].includes(argv[0]!)) {

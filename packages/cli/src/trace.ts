@@ -23,13 +23,30 @@ export const statusGlyph = (status: StepOutcome): string =>
         : paint.dim(GLYPHS.unknown);
 
 const ESC = "\u001b[";
+// Use RGB only when the terminal reports both truecolor and a known
+// background. Otherwise let the user's ANSI palette handle contrast.
+const background = process.stdout.hasColors?.(1 << 24)
+  ? process.env.COLORFGBG?.split(";").at(-1)
+  : undefined;
+const light = background === "7" || background === "15";
+const dark = background === "0" || background === "8";
+
+function foreground(day: string, night: string, ansi: number) {
+  const code = light || dark ? `38;2;${light ? day : night}` : ansi;
+  return (text: string) => `${ESC}${code}m${text}${ESC}39m`;
+}
+
+const wordmark = foreground("35;61;105", "250;246;238", 39);
 export const paint = {
-  dim: (text: string) => `${ESC}2m${text}${ESC}22m`,
+  brand: (text: string) => wordmark(paint.bold(text)),
+  accent: foreground("35;61;105", "130;181;209", 36),
+  dim: light || dark
+    ? foreground("92;82;87", "196;184;184", 39)
+    : (text: string) => `${ESC}2m${text}${ESC}22m`,
   bold: (text: string) => `${ESC}1m${text}${ESC}22m`,
-  yellow: (text: string) => `${ESC}33m${text}${ESC}39m`,
-  green: (text: string) => `${ESC}32m${text}${ESC}39m`,
-  red: (text: string) => `${ESC}31m${text}${ESC}39m`,
-  cyan: (text: string) => `${ESC}36m${text}${ESC}39m`,
+  yellow: foreground("128;74;8", "242;191;115", 33),
+  green: foreground("20;99;68", "121;219;175", 32),
+  red: foreground("159;45;67", "255;153;166", 31),
   italic: (text: string) => `${ESC}3m${text}${ESC}23m`,
   underline: (text: string) => `${ESC}4m${text}${ESC}24m`,
   strike: (text: string) => `${ESC}9m${text}${ESC}29m`,
