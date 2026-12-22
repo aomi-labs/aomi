@@ -30,7 +30,7 @@ ARG BUN_VERSION=1.3.5
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-      git build-essential libssl-dev pkg-config \
+      util-linux git build-essential libssl-dev pkg-config \
       curl ca-certificates tar gzip unzip \
     && rm -rf /var/lib/apt/lists/*
 
@@ -46,10 +46,11 @@ RUN NODE_TAR=$(curl -fsSL "https://nodejs.org/dist/latest-v${NODE_VERSION}.x/" \
     && curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s "bun-v${BUN_VERSION}"
 
 # Rust toolchain for the WASI component build and package curation.
+ENV CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup
 RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
       | sh -s -- -y --default-toolchain "${RUST_VERSION}" --profile minimal \
            --component rustfmt --component clippy --target wasm32-wasip2
-ENV PATH="/root/.cargo/bin:${PATH}"
+ENV PATH="/opt/cargo/bin:${PATH}"
 
 WORKDIR /workspace
 
@@ -76,7 +77,7 @@ RUN --mount=type=secret,id=gh_token \
          -p aomi-openapi -p aomi-build-core \
     && mkdir -p /tmp/bin-keep \
     && cp aomi-sdk/target/release/aomi-openapi aomi-sdk/target/release/aomi-build-core /tmp/bin-keep/ \
-    && rm -rf aomi-sdk/target /root/.cargo/registry/src /root/.cargo/git \
+    && rm -rf aomi-sdk/target /opt/cargo/registry/src /opt/cargo/git \
     && mkdir -p aomi-sdk/target/release \
     && mv /tmp/bin-keep/* aomi-sdk/target/release/ \
     && rmdir /tmp/bin-keep
@@ -123,8 +124,11 @@ ENV AOMI_SDK_ROOT=/workspace/aomi-sdk
 RUN --network=none AOMI_BAKE_TARGET=/opt/aomi-target bun test /workspace/compile.test.ts \
     && test -d /opt/aomi-target/wasm32-wasip2/release/deps \
     && cd /opt/aomi-target/wasm32-wasip2/release \
-    && rm -rf quote_review.* deps/quote_review.* .fingerprint/quote-review-* /root/.cargo/registry/src
+    && rm -rf quote_review.* deps/quote_review.* .fingerprint/quote-review-* \
+    && chown 65534:65534 /opt/cargo /opt/cargo/.package-cache* /opt/cargo/.global-cache \
+    && test "$(du -sm /opt/aomi-target | cut -f1)" -lt 500
 ENV AOMI_TARGET_SEED=/opt/aomi-target
+RUN --network=none AOMI_COMPILE_ONLY=1 bun test /workspace/compile.test.ts
 COPY container.ts /workspace/container.ts
 
 WORKDIR /workspace/aomi/packages/smither

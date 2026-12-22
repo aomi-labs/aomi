@@ -89,7 +89,12 @@ Bun.serve({
       return new Response(null, { status: 403 });
     }
     const path = new URL(req.url).pathname;
-    if (req.method === "POST" && path === "/compile" && process.env.AOMI_COMPILE_ONLY === "1") return compile(req);
+    if (process.env.AOMI_COMPILE_ONLY === "1") {
+      if (req.method !== "POST" || path !== "/compile") return new Response(null, { status: 404 });
+      if (status !== "idle") return new Response(null, { status: 409 });
+      status = "running";
+      return compile(req);
+    }
     if (req.method === "POST" && path === "/start") {
       const input = await req.json().catch(() => null);
       if (!input || typeof input.app !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(input.app) ||

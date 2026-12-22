@@ -24,17 +24,30 @@ export async function compile(request: Request) {
         recursive: true,
         preserveTimestamps: true,
       });
+    // rustc can read files during compilation. Keep it outside the supervisor UID.
+    const isolated = process.env.AOMI_COMPILE_ONLY === "1";
+    if (isolated) await exec("chown", ["-R", "65534:65534", root]);
+    const args = ["build", "--draft", "-", "--offline", "--out", file];
     const job = exec(
-      binary,
-      ["build", "--draft", "-", "--offline", "--out", file],
+      isolated ? "setpriv" : binary,
+      isolated
+        ? [
+            "--reuid=65534",
+            "--regid=65534",
+            "--clear-groups",
+            "--no-new-privs",
+            binary,
+            ...args,
+          ]
+        : args,
       {
         cwd: root,
-        timeout: 90000,
+        timeout: process.env.AOMI_BAKE_TARGET ? 300000 : 90000,
         maxBuffer: 512 * 1024,
         env: {
           // The untrusted crate must never see the container run capability.
           PATH: process.env.PATH,
-          HOME: process.env.HOME,
+          HOME: isolated ? root : process.env.HOME,
           RUSTUP_HOME: process.env.RUSTUP_HOME,
           RUSTUP_TOOLCHAIN: process.env.RUSTUP_TOOLCHAIN,
           CARGO_HOME: process.env.CARGO_HOME,
@@ -62,7 +75,15 @@ export async function compile(request: Request) {
     const failure = error as { stdout?: string; stderr?: string };
     const output = (failure.stdout || failure.stderr || "").trim();
     try {
-      return bad(JSON.parse(output).error.message.slice(0, 1500));
+      const { error, cases } = JSON.parse(output);
+      const detail = cases?.find(
+        (c: { result: string }) => c.result === "fail",
+      )?.message;
+      return bad(
+        detail
+          ? (error.message + " — " + detail).slice(0, 1500)
+          : error.message.slice(-1500),
+      );
     } catch {
       return bad(
         output.slice(-1500) || "Build failed. Check your source and retry.",

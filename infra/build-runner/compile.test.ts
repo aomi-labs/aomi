@@ -64,23 +64,27 @@ const fixture = {
   expect: { data: { query: "hello" } },
 };
 
-test("returns the tested Rust archive and refuses a failing fixture", async () => {
-  const response = await build({ ...draft, rust, fixture });
-  if (!response.ok) throw new Error(await response.text());
-  expect(response.headers.get("x-aomi-tests")).toBe("1");
-  const bytes = Buffer.from(await response.arrayBuffer());
-  expect(response.headers.get("x-aomi-digest")).toBe(
-    createHash("sha256").update(bytes).digest("hex"),
-  );
+test(
+  "returns the tested Rust archive and refuses a failing fixture",
+  async () => {
+    const response = await build({ ...draft, rust, fixture });
+    if (!response.ok) throw new Error(await response.text());
+    expect(response.headers.get("x-aomi-tests")).toBe("1");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    expect(response.headers.get("x-aomi-digest")).toBe(
+      createHash("sha256").update(bytes).digest("hex"),
+    );
 
-  const failed = await build({
-    ...draft,
-    rust,
-    fixture: { ...fixture, expect: { data: { query: "wrong" } } },
-  });
-  expect(failed.status).toBe(422);
-  expect(failed.headers.get("x-aomi-digest")).toBeNull();
-  expect(await failed.json()).toMatchObject({
-    error: expect.stringMatching(/failed/i),
-  });
-}, 190000);
+    const failed = await build({
+      ...draft,
+      rust,
+      fixture: { ...fixture, expect: { data: { query: "wrong" } } },
+    });
+    expect(failed.status).toBe(422);
+    expect(failed.headers.get("x-aomi-digest")).toBeNull();
+    expect(await failed.json()).toMatchObject({
+      error: expect.stringMatching(/failed/i),
+    });
+  },
+  process.env.AOMI_BAKE_TARGET ? 620000 : 190000,
+);

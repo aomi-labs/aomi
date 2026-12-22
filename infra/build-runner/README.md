@@ -21,7 +21,7 @@ and its release component is checked and fixture-tested before download.
 
 ## Offline browser compilation
 
-The compile-only container sends draft JSON to `aomi-build-core build --draft - --offline --out <file>`. Build Core owns validation, scaffolding, compilation and fixture checks. The adapter returns the tested archive with its SHA-256 and fixture count. The image build runs skill and Rust fixture tests without network access, seeding a Cargo target directory. Each Rust request gets a private copy and deletes it after use.
+The compile-only container sends draft JSON to `aomi-build-core build --draft - --offline --out <file>`. Build Core owns validation, scaffolding, compilation and fixture checks. The adapter returns the tested archive with its SHA-256 and fixture count. The image build runs skill and Rust fixture tests without network access, seeding a Cargo target directory. Each Rust request gets a private copy and deletes it after use. Compile-only containers accept a single compile request. The compiler runs without the supervisor’s user ID or run credentials. The image build repeats the tests under that user with networking disabled.
 
 ## Build & push to Vercel Container Registry
 
