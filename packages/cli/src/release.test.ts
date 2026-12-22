@@ -790,7 +790,7 @@ agents:
         expect.objectContaining({
           kind: "package",
           name: "nodesc",
-          phase: "pack",
+          phase: "build",
           message: expect.stringMatching(/^manifest_invalid: .*description/),
         }),
       ]);
