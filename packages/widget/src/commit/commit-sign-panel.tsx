@@ -404,7 +404,7 @@ export function CommitSignPanel({
       </a>
     ) : !goBack && view.origin !== "telegram" ? (
       <a
-        href={`/?thread=${encodeURIComponent(view.thread_id)}`}
+        href={`/chat/${encodeURIComponent(view.thread_id)}`}
         className={`${aomiButton({ variant: "secondary" })} h-10 w-full`}
       >
         Open the chat

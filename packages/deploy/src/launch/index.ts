@@ -16,4 +16,3 @@ export {
 } from "./browser-client";
 
 export type { DeploymentProjectsResult } from "./contracts";
-export { platformParam } from "./state";

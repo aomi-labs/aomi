@@ -42,7 +42,6 @@ function render(ui: ReactElement) {
 const payload = {
   detail: {
     project: { id: 1586, repositoryLink: "https://github.com/aomi/demo" },
-    platform: "community",
     windowSeconds: 86400,
     agent: {
       agentId: 77,
@@ -206,7 +205,7 @@ describe("AgentDetailPage", () => {
   it("shows a project-less agent and drills down without a project", async () => {
     operateAgentDetailFetch.mockResolvedValue({
       ...payload,
-      detail: { ...payload.detail, project: null, platform: null },
+      detail: { ...payload.detail, project: null },
     });
     render(<AgentDetailPage agentId={77} />);
 

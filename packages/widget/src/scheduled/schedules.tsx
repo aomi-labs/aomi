@@ -3,7 +3,7 @@
 import { useContext } from "react";
 import type { ScheduledThreadView, Workflow } from "@aomi-labs/client";
 import { CalendarBlankIcon } from "@/icons/ui-icons";
-import { ScheduledContext, type ScheduledViewProps } from "./frame";
+import { ScheduledContext, useOpenWorkflows } from "./frame";
 import { WorkflowLedger, type StateLabel } from "./ledger";
 import { LoadState } from "./load-state";
 import { Mark } from "./mark";
@@ -33,21 +33,19 @@ export function scheduleStatus(task: ScheduledThreadView): StateLabel {
 }
 
 export function ScheduleList({
-  page,
+  id,
   workflows,
 }: {
-  page: ScheduledViewProps;
+  id?: string;
   workflows?: Workflow[];
 }) {
-  const { open, refresh } = useContext(ScheduledContext)!;
-  const { tasks, id } = page;
+  const { tasks, error, fetching, refresh } = useContext(ScheduledContext)!;
+  const open = useOpenWorkflows();
   if (!tasks)
-    return (
-      <LoadState what="your schedules" failed={page.error} retry={refresh} />
-    );
+    return <LoadState what="your schedules" failed={error} retry={refresh} />;
   return (
     <>
-      {id && !page.fetching && !tasks.some((t) => t.id === id) && (
+      {id && !fetching && !tasks.some((t) => t.id === id) && (
         <p role="status" className="type-row text-aomi-muted">
           This schedule is no longer available.
         </p>
@@ -89,7 +87,7 @@ export function ScheduleList({
                 : t.paused
                   ? [source, "Paused"]
                   : [source],
-              open: () => open(t.id),
+              open: () => open("schedules", t.id),
             };
           })}
         empty={{

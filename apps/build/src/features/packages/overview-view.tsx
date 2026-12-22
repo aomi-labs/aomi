@@ -1,3 +1,4 @@
+import { releaseState } from "@aomi-labs/internal/release-format";
 import {
   ArrowUpRightIcon,
   CaretRightIcon,
@@ -53,7 +54,7 @@ function Stat({
   return (
     <Link
       href={href}
-      className="hover:bg-aomi-hover before:bg-aomi-border lg:not-first:before:w-px relative flex min-w-0 flex-col gap-1 px-4 py-[18px] transition-colors before:absolute before:inset-y-[18px] before:left-0 even:before:w-px focus-visible:-outline-offset-2 sm:px-5"
+      className="hover:bg-aomi-hover before:bg-aomi-border lg:not-first:before:w-px relative flex min-w-0 flex-col gap-1 px-4 py-[18px] transition-colors before:absolute before:inset-y-0 before:left-0 even:before:w-px focus-visible:-outline-offset-2 sm:px-5"
     >
       <span className="type-meta text-aomi-muted">{label}</span>
       <span className="type-title-page truncate tabular-nums">{value}</span>
@@ -97,8 +98,9 @@ export function OverviewView() {
     (pkg) => packageStatus(pkg).tone === "success",
   ).length;
   const liveAgents = data.agents.filter(
-    (agent) => agent.status === "active",
+    (agent) => agent.ready,
   ).length;
+  const blocked = data.agents.filter(agent => agent.status === "needs_rebuild");
   const credits = usage.data?.daily?.reduce(
     (sum, day) => sum + (day.creditsUsed ?? 0),
     0,
@@ -146,6 +148,16 @@ export function OverviewView() {
           hint={calls == null ? missing : "Last 7 days"}
         />
       </section>
+      {blocked.length > 0 && (
+        <section className="rounded-card border border-aomi-border p-4 space-y-2">
+          <h2 className="type-row">{blocked.length === 1 ? "1 agent needs a rebuild" : `${blocked.length} agents need a rebuild`}</h2>
+          <p className="type-control text-aomi-muted">These agents cannot answer yet. Open an agent to check its packages and restore service.</p>
+          <div className="flex flex-wrap gap-3">
+            {blocked.slice(0, 3).map(agent => <Link key={agent.id} className="underline break-all" href={`/agents/${shortName(agent.id)}`}>{agent.display_name}{blocked.some(other => other.id !== agent.id && other.display_name === agent.display_name) ? ` (${shortName(agent.id)})` : ""}</Link>)}
+            {blocked.length > 3 && <Link href="/agents" className="underline">View all agents</Link>}
+          </div>
+        </section>
+      )}
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-5">
           <Card
@@ -162,7 +174,6 @@ export function OverviewView() {
               noun="package"
               label="Your packages"
               searchText={({ pkg }) => [pkg.id, pkg.display_name]}
-              searchFrom={9}
               empty={<EmptyRow>No packages yet</EmptyRow>}
               renderItem={({ pkg, detail }) => {
                 const status = packageStatus(pkg);
@@ -180,7 +191,7 @@ export function OverviewView() {
                     }
                     hint={
                       pkg.live_release == null
-                        ? "Awaiting first release"
+                        ? releases.entries.some(row => row.kind === "package" && row.id === pkg.id) ? "Uploaded" : "—"
                         : counts(detail)
                     }
                   >
@@ -213,18 +224,23 @@ export function OverviewView() {
             count={data.agents.length}
             action={<ViewAll href="/agents" />}
           >
-            {data.agents.length === 0 ? (
-              <EmptyRow>No agents yet</EmptyRow>
-            ) : (
-              data.agents.map((agent, index) => {
-                const status = agentStatus(agent.status);
-                const detail = agents[index];
+            <ListPanel
+              items={data.agents.map((agent, index) => ({
+                agent,
+                detail: agents[index],
+              }))}
+              itemKey={({ agent }) => agent.id}
+              noun="agent"
+              label="Your agents"
+              searchText={({ agent }) => [agent.id, agent.display_name]}
+              empty={<EmptyRow>No agents yet</EmptyRow>}
+              renderItem={({ agent, detail }) => {
+                const status = agentStatus(agent);
                 const used = detail?.live
                   ? agentPackageIds(detail.live.manifest).length
                   : undefined;
                 return (
                   <Row
-                    key={agent.id}
                     leading={<AgentMark />}
                     label={
                       <Link
@@ -257,8 +273,8 @@ export function OverviewView() {
                     />
                   </Row>
                 );
-              })
-            )}
+              }}
+            />
           </Card>
         </div>
         <div className="flex min-w-0 flex-[1_1_320px] flex-col">
@@ -291,10 +307,10 @@ export function OverviewView() {
                   })}
                   trailing={
                     <StatusPill
-                      tone={entry.live ? "success" : "neutral"}
-                      dot={entry.live}
+                      tone={entry.live && entry.kind === "package" ? "success" : "neutral"}
+                      dot={entry.live && entry.kind === "package"}
                     >
-                      {entry.live ? "Current" : "Previous"}
+                      {releaseState(entry.kind, entry.release.number, entry.liveNumber)}
                     </StatusPill>
                   }
                 />

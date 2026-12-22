@@ -30,12 +30,12 @@ export const JOURNEY_STAGES: JourneyStage[] = [
   {
     id: "compile_test",
     title: "Compile & test",
-    detail: "Compile, then run a smoke test before you ship.",
+    detail: "Compile, then run a smoke test.",
   },
   {
     id: "ship",
-    title: "Ship",
-    detail: "Download, connect GitHub, then deploy from Projects.",
+    title: "Review",
+    detail: "Review the result and choose your next step.",
   },
 ];
 
@@ -120,7 +120,7 @@ export const STREAM_STAGE_LABELS: Record<BuildStreamStage, string> = {
   plan: "Plan",
   generate: "Generate",
   validate: "Compile & test",
-  ready: "Ship",
+  ready: "Review",
 };
 
 /**
@@ -188,7 +188,7 @@ export const defaultStreamTemplate: BuildStreamEvent[] = [
   {
     time: "",
     stage: "ready",
-    message: "Waiting for compile + smoke test before ship.",
+    message: "Waiting for compilation and the smoke test.",
     status: "pending",
   },
 ];
@@ -285,7 +285,7 @@ export const mockBuildResponse = `Tool layer is ready. Here's what was generated
 - \`src/lib.rs\` — Package manifest and preamble
 - \`test.json\` — Seed scenario for the smoke test
 
-Next: **Compile**, then run a **smoke test**, then ship to Projects.`;
+Next: **Compile**, then run a **smoke test**, then review the result.`;
 
 /** Derive mock plan nodes from the user prompt (product labels only). */
 export function deriveSmithersNodes(prompt: string): SmithersNode[] {
@@ -372,7 +372,7 @@ export const seedBuildSessions: BuildSession[] = [
 - \`src/lib.rs\` — Package manifest and preamble with risk guardrails
 - \`test.json\` — Seed scenario for the smoke test
 
-All checks passed. Ready to ship toward Projects.`,
+Simulated checks passed. Preview complete.`,
         timestamp: "12:03",
         model: "Aomi",
       },
@@ -399,7 +399,7 @@ All checks passed. Ready to ship toward Projects.`,
       {
         time: "12:03:02",
         stage: "ready",
-        message: "Ready to ship — open Projects or download files.",
+        message: "Preview complete. Download the file list or start a package in New.",
         status: "done",
       },
     ],

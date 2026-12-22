@@ -1,3 +1,4 @@
+import { shortName, type Publisher } from "@/features/packages/client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import {
@@ -9,6 +10,7 @@ import {
   PackageIcon,
   PlugIcon,
   RobotIcon,
+  SparkleIcon,
 } from "@aomi-labs/widget/icons";
 
 type CommandItem = {
@@ -36,6 +38,14 @@ const COMMANDS: CommandItem[] = [
     href: "/agents",
     icon: RobotIcon,
     keywords: "agent release channel telegram",
+  },
+  {
+    id: "create",
+    label: "Create with AI",
+    hint: "Describe an idea or explore a template",
+    href: "/create",
+    icon: SparkleIcon,
+    keywords: "new build template generate",
   },
   {
     id: "keys",
@@ -70,7 +80,7 @@ const COMMANDS: CommandItem[] = [
   },
   {
     id: "providers",
-    label: "Model keys",
+    label: "Provider",
     hint: "LLM keys that fund your users",
     href: "/model-keys",
     icon: KeyIcon,
@@ -98,14 +108,31 @@ function matches(item: CommandItem, query: string) {
   return hay.includes(query.toLowerCase());
 }
 
-export function CommandPalette() {
+export function CommandPalette({publisher, loading, failed}: {publisher?: Publisher; loading?: boolean; failed?: boolean}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const filtered = useMemo(
-    () => COMMANDS.filter((item) => matches(item, query.trim())),
-    [query],
+    () => {
+      const term = query.trim();
+      if (!term) return COMMANDS;
+      const items = [...COMMANDS];
+      for (const kind of ["packages", "agents"] as const) {
+        for (const entry of publisher?.[kind] ?? []) {
+          const name = shortName(entry.id);
+          items.push({
+            id: kind + ":" + entry.id,
+            label: entry.display_name || name,
+            hint: (kind === "agents" ? "Agent" : "Package") + " · " + entry.id,
+            href: "/" + kind + "/" + encodeURIComponent(name),
+            icon: kind === "agents" ? RobotIcon : PackageIcon,
+          });
+        }
+      }
+      const exact = (item: CommandItem) => [item.label, item.href.split("/").pop()].some(value => value?.toLowerCase() === term.toLowerCase());
+      return items.filter(item => matches(item, term)).sort((a,b) => Number(exact(b)) - Number(exact(a)));
+    }, [query, publisher],
   );
 
   useEffect(() => {
@@ -145,6 +172,10 @@ export function CommandPalette() {
     setActive(0);
   }, [query]);
 
+  useEffect(() => {
+    if (open) document.getElementById(`build-option-${active}`)?.scrollIntoView?.({block: "nearest"});
+  }, [active, open]);
+
   function run(href: string) {
     setOpen(false);
     router.navigate({ href });
@@ -168,6 +199,9 @@ export function CommandPalette() {
       >
         <div className="border-aomi-border border-b px-3 py-2">
           <input
+            role="combobox" aria-expanded="true" aria-autocomplete="list"
+            aria-controls="build-results" aria-activedescendant={filtered[active] ? `build-option-${active}` : undefined}
+            aria-label="Search Build"
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -190,17 +224,17 @@ export function CommandPalette() {
             className="text-aomi-fg placeholder:text-aomi-muted h-9 w-full bg-transparent type-control outline-none"
           />
         </div>
-        <ul className="max-h-80 overflow-y-auto p-1" role="listbox">
+        <ul className="max-h-80 overflow-y-auto p-1" role="listbox" id="build-results">
           {filtered.length === 0 ? (
             <li className="text-aomi-muted px-3 py-6 text-center type-row font-normal">
-              No matches.
+              {loading ? "Searching…" : failed ? "Could not load packages and agents." : "No matches."}
             </li>
           ) : (
             filtered.map((item, index) => {
               const Icon = item.icon;
               const selected = index === active;
               return (
-                <li key={item.id} role="option" aria-selected={selected}>
+                <li id={`build-option-${index}`} key={item.id} role="option" aria-selected={selected}>
                   <button
                     type="button"
                     onMouseEnter={() => setActive(index)}

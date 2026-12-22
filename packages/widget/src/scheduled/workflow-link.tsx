@@ -7,7 +7,7 @@ import {
   FlowArrowIcon,
   ReceiptIcon,
 } from "@/icons/ui-icons";
-import { ScheduledContext } from "./frame";
+import { ScheduledContext, useOpenWorkflows } from "./frame";
 import { useWorkflows } from "./use-workflows";
 
 /** A schedule, workflow or run referenced in a chat reply. */
@@ -30,7 +30,8 @@ function OwnedLink({
   kind: "schedule" | "workflow" | "run";
   value: string;
 }) {
-  const { viewer, tasks, open, refresh } = useContext(ScheduledContext)!;
+  const { viewer, tasks, refresh } = useContext(ScheduledContext)!;
+  const open = useOpenWorkflows();
   const [id] = value.split("@");
   const {
     data,
@@ -66,9 +67,9 @@ function OwnedLink({
       type="button"
       className="border-aomi-border hover:bg-aomi-fill-hover text-aomi-fg rounded-control type-control inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 align-middle"
       onClick={() => {
-        if (task) open(task.id);
-        if (wf) open(undefined, undefined, value);
-        if (run) open(run.job_id, run.thread_id);
+        if (task) open("schedules", task.id);
+        if (wf) open("saved", value);
+        if (run) open("runs", run.thread_id);
       }}
     >
       <Icon size={15} />

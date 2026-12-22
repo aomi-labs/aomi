@@ -3,6 +3,7 @@ import { shortAddress, type CommitView } from "@aomi-labs/client";
 import { NetworkFeeValue } from "@/thread/reference-preview/network-fee";
 import { cn } from "@/lib/cn";
 import { Fact } from "@/ui/aomi/fact";
+import { Network } from "@/thread/reference-preview/card";
 import { ExactAmount } from "@/ui/exact-amount";
 import { asRecord, shownAmount } from "@aomi-labs/client/trace";
 import { gasToken } from "@/controls/network-metadata";
@@ -10,6 +11,8 @@ import {
   tokenMark,
   useRegistryToken,
 } from "@/composer/capability-composer/tokens";
+import { Facts } from "./dialog";
+import { SignerLabel } from "./run-details";
 
 const decimal = (n: unknown): n is string =>
   typeof n === "string" && /^\d+(?:\.\d+)?$/.test(n);
@@ -94,21 +97,13 @@ function MovementRow({ change, chain }: { change: Movement; chain: string }) {
   const Icon = tokenMark(token?.icon ?? null, symbol);
   const received = direction === "in";
   return (
-    <div className="flex min-w-0 items-center gap-3 px-1 py-3">
-      <span
-        aria-hidden="true"
-        className="flex size-8 shrink-0 items-center justify-center"
-      >
-        <Icon className="size-6" />
-      </span>
+    <div className="flex min-w-0 items-center gap-3 py-2.5">
+      <Icon aria-hidden="true" className="size-7 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="type-control truncate font-medium" title={address}>
+        <p className="truncate font-medium" title={address}>
           {symbol}
         </p>
-        <p
-          className="type-meta text-aomi-muted mt-0.5 truncate"
-          title={counterparty}
-        >
+        <p className="text-aomi-muted truncate" title={counterparty}>
           {received ? "Received" : "Sent"}
           {counterparty &&
             (received ? " from " : " to ") + shortAddress(counterparty)}
@@ -116,7 +111,7 @@ function MovementRow({ change, chain }: { change: Movement; chain: string }) {
       </div>
       <p
         className={cn(
-          "type-meta max-w-[60%] truncate text-right font-medium tabular-nums",
+          "max-w-[60%] truncate text-right font-medium tabular-nums",
           received ? "text-aomi-success" : "text-aomi-danger",
         )}
       >
@@ -130,23 +125,36 @@ function MovementRow({ change, chain }: { change: Movement; chain: string }) {
   );
 }
 
+/** What a batch moved, then where, from which wallet and at what fee. */
 export function Settlement({
   batch,
   chain,
+  signer,
   at,
 }: {
   batch: readonly CommitView[];
   at: number;
   chain: string;
+  signer: string;
 }) {
   const { changes, fee } = confirmedEffects(batch);
   return (
-    <div>
-      {changes.map((change, i) => (
-        <MovementRow key={i} change={change} chain={chain} />
-      ))}
-      {fee !== undefined && gasToken(chain) && (
-        <div className="px-1">
+    <>
+      {changes.length > 0 && (
+        <div>
+          {changes.map((change, i) => (
+            <MovementRow key={i} change={change} chain={chain} />
+          ))}
+        </div>
+      )}
+      <Facts>
+        <Fact label="Wallet">
+          <SignerLabel address={signer} />
+        </Fact>
+        <Fact label="Network">
+          <Network chain={chain} />
+        </Fact>
+        {fee !== undefined && gasToken(chain) && (
           <Fact label="Network fee">
             <NetworkFeeValue
               fee={fee + " " + gasToken(chain)}
@@ -154,8 +162,8 @@ export function Settlement({
               at={at}
             />
           </Fact>
-        </div>
-      )}
-    </div>
+        )}
+      </Facts>
+    </>
   );
 }

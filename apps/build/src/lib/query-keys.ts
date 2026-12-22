@@ -1,13 +1,5 @@
 export const buildQueryKeys = {
   all: ["aomi-build"] as const,
-  projects: (account: string, platform?: string | null) =>
-    [
-      ...buildQueryKeys.all,
-      "account",
-      account,
-      "projects",
-      platform?.trim() || "all",
-    ] as const,
   operate: (account: string, kind: string, projectId: number | null = null) =>
     [
       ...buildQueryKeys.all,

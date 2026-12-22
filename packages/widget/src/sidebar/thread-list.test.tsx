@@ -11,6 +11,7 @@ import {
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react";
+import { FrameNavigationProvider } from "@/frame/navigation";
 import { ScheduledProvider } from "@/scheduled/frame";
 import { ThreadList, ThreadOriginBadge } from "./thread-list";
 
@@ -74,9 +75,11 @@ it("hides Workflows and Portfolio from a guest", () => {
 
 it("opens Workflows for a signed-in viewer and leaves it when selecting a chat", () => {
   render(
-    <ScheduledProvider>
-      <Harness />
-    </ScheduledProvider>,
+    <FrameNavigationProvider>
+      <ScheduledProvider>
+        <Harness />
+      </ScheduledProvider>
+    </FrameNavigationProvider>,
   );
   const scheduled = screen.getByRole("button", { name: "Workflows" });
   fireEvent.click(scheduled);

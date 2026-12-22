@@ -64,9 +64,18 @@ React chat widget and for first-party host composition.
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
 - Rows and popups carry the logo of the workflow's first package, else of its
-  main token, else an icon per kind. Templates show while nothing is saved,
-  later behind New workflow.
-- A schedule popup states when it runs (the cadence, or the condition's
+  main token, else an icon per kind. Template cards sit above
+  the saved workflows; New workflow offers chat or writing by hand.
+- Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
+  on the same left and right edge, facts are one ruled table, and long or
+  technical text (instructions, scripts, code, steps) is in closed rows at the
+  end. A workflow popup leads with its description, never its instructions.
+- A wallet's logo keeps its brand colour when it stands alone in a row and
+  takes the text colour inside a sentence. Token, chain and package marks
+  always take the text colour.
+- A confirm opened from a popup slides up inside that popup's card
+  (`SheetCardContext`). Elsewhere it is its own dialog.
+- A schedule popup states when it starts (the cadence, or the condition's
   plain summary) and what it does, then its last and next check. An older
   condition without a summary reads “When its saved condition is met”.
   Condition code sits behind View code. A failed refresh keeps the data on
@@ -74,9 +83,10 @@ React chat widget and for first-party host composition.
 - Conditions are prepared in chat and reviewed before saving. The New
   schedule form sets times only. Scheduling sends one `request_id` per
   review, so a retry reuses the first schedule.
-- A run receipt with transactions leads with their status and settlement,
-  then the report, activity and run details in one popup. The full list is
-  not polled while a receipt is open. Known wallet references display their
+- A run receipt with transactions leads with each transaction, what moved, the
+  wallet, network and fee. The report behind it was written before signing, so
+  it sits in a closed row named for that. Steps and run details follow. The
+  full list is not polled while a receipt is open. Known wallet references display their
   wallet names.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules
@@ -86,12 +96,21 @@ React chat widget and for first-party host composition.
   tasks. Both groups keep their own count and running status. Inline programs
   appear as ordinary code steps in the working trace only.
 - The Portal passes `portfolio="api"` to `AomiFrame.Root`. Omitting the prop
-  removes the Portfolio row. Opening Portfolio leaves
-  the chat mounted, and choosing a chat brings it back. The Portal owns
-  browser navigation. `/` opens New chat, `/?thread=<id>` opens an owned
-  conversation, and `/?page=portfolio` opens Portfolio. A linked thread
-  takes precedence if both parameters are present. Embedded frames keep
-  their navigation local unless the host connects it to a URL.
+  removes the Portfolio row. Opening Portfolio or Workflows leaves the chat
+  mounted, and choosing a chat brings it back.
+- `AomiFrame.Root` takes `page` and `onPageChange` (`AomiPage` from
+  `host-composition`). A host that passes them owns navigation; without them
+  the frame keeps the open page itself.
+- In the Portal the URL is the only record of where the person is, so a
+  reload, a link and Back all land on the same place. The pages are routes
+  under `_app.tsx`, which keeps the frame mounted between them: `/` (new
+  chat), `/chat/<thread>`, `/portfolio` and `/workflows/<tab>/<id>`, where the
+  tab is `saved`, `schedules` or `runs` and the id opens that item's sheet. An
+  unknown tab is a 404. `?settings=<tab>` and `?library=open` lay Settings and
+  the Library over any page. `/?thread=<id>` and `/?page=portfolio` redirect.
+  Going somewhere adds a history entry. A change the app makes itself, such as
+  the first message naming its chat, replaces the current one. Unsaved forms
+  are not in the URL.
 - The widget reads linked wallets and watched addresses from `GET /v1/portfolio`.
   A single skeleton covers account restoration and the wait for the first
   holdings. Cached tokens or positions appear immediately with the filters

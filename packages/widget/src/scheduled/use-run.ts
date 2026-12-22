@@ -91,7 +91,9 @@ export function useRun(id: string, initial?: WorkflowRun, launching = false) {
           setSnapshot(next);
           // A waiting run may be opened in another tab or superseded by a
           // more recent occurrence while this sheet remains open.
-          if (next.status === "review") delay = 15000;
+          // A transaction found late can still settle an expired run.
+          if (next.status === "review" || next.status === "expired")
+            delay = 15000;
           else if (!running(next) && !requiresDecision(next)) return;
           else if (!working(next)) delay = 3000;
         }

@@ -19,9 +19,6 @@ vi.mock("@/features/packages/hooks", async (original) => ({
   }),
 }));
 
-vi.mock("@/features/operate/client", () => ({
-  modelKeysFetch: async () => ({ keys: [], agents: [] }),
-}));
 
 it("makes an observe key bound to the builder's publisher", async () => {
   createKey.mockResolvedValue({ id: 1, label: "ops", key: "aomi_key_x" });
@@ -34,6 +31,7 @@ it("makes an observe key bound to the builder's publisher", async () => {
   fireEvent.change(await screen.findByLabelText("Key name"), {
     target: { value: "ops" },
   });
+  expect(screen.getByRole("link", {name: "Provider"})).toHaveAttribute("href", "/model-keys");
   fireEvent.click(screen.getByRole("button", { name: /^Allows/ }));
   fireEvent.click(
     await screen.findByRole("menuitemradio", { name: /Observe agents/ }),

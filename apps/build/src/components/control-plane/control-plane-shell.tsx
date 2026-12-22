@@ -1,3 +1,4 @@
+import { usePublisher } from "@/features/packages/hooks";
 import { cn } from "@aomi-labs/widget";
 import {
   DEFAULT_SIDEBAR_PRODUCTS,
@@ -98,7 +99,7 @@ const navGroups: NavGroup[] = [
     title: "Account",
     items: [
       { label: "Keys", href: "/keys", icon: KeyIcon },
-      { label: "Model keys", href: "/model-keys", icon: KeyIcon },
+      { label: "Provider", href: "/model-keys", icon: KeyIcon },
       { label: "Channels", href: "/channels", icon: PlugIcon },
       { label: "Settings", href: "/settings", icon: GearSixIcon, public: true },
     ],
@@ -393,6 +394,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   // A negative builder balance blocks deploys and activations, and pauses
   // paid chats on every live agent, so it is surfaced on every page.
+  const inventory = usePublisher(account.signedIn);
   const builderDebt = useQuery({
     queryKey: ["builder-credits"],
     enabled: account.signedIn,
@@ -545,7 +547,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
-        <CommandPalette />
+        <CommandPalette publisher={account.signedIn ? inventory.data : undefined} loading={account.signedIn && inventory.isPending} failed={account.signedIn && inventory.isError} />
       </div>
     </div>
   );

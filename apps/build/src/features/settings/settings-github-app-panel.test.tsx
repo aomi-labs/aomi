@@ -25,7 +25,6 @@ function report(): GitHubAppInstallationsResult {
       {
         projectId: 7,
         githubRepo: "builder/repo-x",
-        platform: "community",
         settingsUrl,
         status: "ok",
       },
@@ -53,6 +52,7 @@ describe("SettingsGitHubAppPanel", () => {
 
     expect(useGitHubAppMock).toHaveBeenCalledWith();
     expect(screen.getByText("builder/repo-x")).toBeTruthy();
+    expect(screen.queryByText("community")).toBeNull();
     expect(screen.queryByText("aomi-labs/community-agents")).toBeNull();
     expect(screen.getByText("Access OK")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Manage/ })).toHaveAttribute(

@@ -95,7 +95,7 @@ export {
   type PolicyFocus,
   type SettingsTab,
 } from "./account/settings-modal";
-export { usePortfolioNavigation } from "./portfolio/portfolio-context";
+export type { AomiPage, WorkflowsTab } from "./frame/navigation";
 export { HeaderControls } from "./frame/header-controls";
 export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";

@@ -10,6 +10,7 @@ import {
 import {
   buildDescription,
   packageVersion,
+  releaseState,
 } from "@aomi-labs/internal/release-format";
 import { readSecret } from "./packages";
 import { core } from "../build-core";
@@ -226,10 +227,10 @@ export async function publish(flags: PublishFlags): Promise<void> {
   };
   const bundles = mkdtempSync(join(tmpdir(), "aomi-bundles-"));
   try {
-    for (const { name, dir, contracts } of packages) {
+    for (const { name, dir } of packages) {
       await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
-        bundle({ dir, name: name!, contracts }, flags, file, at);
+        bundle({ dir, name: name! }, flags, file, "publish", at);
         at("upload");
         return refused(
           client.publishPackage({
@@ -368,7 +369,7 @@ export async function releases(
         `${packageVersion(release, release.number)} · ${buildDescription(release)}`,
       );
     out(
-      `${String(release.number).padStart(4)}  ${release.digest ?? "migrated"}  ${release.created_at}${release.number === list.live ? "  live" : ""}`,
+      `${String(release.number).padStart(4)}  ${release.digest ?? "migrated"}  ${release.created_at}  ${releaseState(kindOf(kind), release.number, list.live).toLowerCase()}`,
     );
   }
 }

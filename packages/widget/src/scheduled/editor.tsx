@@ -15,7 +15,12 @@ import { PillMenu } from "@/ui/aomi/pill-dropdown";
 import { Segmented } from "@/ui/aomi/segmented";
 import { workflowError } from "./ask";
 import { Dialog } from "./dialog";
-import { FieldOptions, dependentInput, replaceInput } from "./field-options";
+import {
+  FieldOptions,
+  dependentInput,
+  hasSetting,
+  replaceInput,
+} from "./field-options";
 import { InputIcon, inputLabel, instructionParts } from "./inputs";
 import { Mark } from "./mark";
 
@@ -293,15 +298,20 @@ export function Write({
         </PillMenu>
       </div>
       {inputs.length > 0 && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           {inputs.map((input, i) => (
             <div
               key={i}
-              className="border-aomi-border rounded-control grid gap-2 border p-2"
+              className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2"
             >
-              <div className="flex items-center gap-2.5">
+              <div
+                className={cn(
+                  "relative",
+                  !hasSetting(input, inputs) && "col-span-2",
+                )}
+              >
                 <span
-                  className="bg-aomi-surface-2 rounded-chip grid size-7 shrink-0 place-items-center"
+                  className="text-aomi-muted absolute inset-y-0 left-3 grid place-items-center"
                   title={inputLabel(input.type)}
                 >
                   <InputIcon type={input.type} />
@@ -309,7 +319,7 @@ export function Write({
                 <input
                   aria-label={"Input " + (i + 1) + " name"}
                   placeholder="Name this input"
-                  className="rounded-chip min-w-0 flex-1 bg-transparent px-1 py-1"
+                  className={cn(fieldClass, "pl-9")}
                   maxLength={64}
                   value={input.name}
                   onFocus={() => {
@@ -320,19 +330,6 @@ export function Write({
                   }}
                   onChange={(e) => rename(i, e.target.value)}
                 />
-                {input.name.trim().toLowerCase() !== input.type && (
-                  <span className="type-meta text-aomi-muted">
-                    {inputLabel(input.type)}
-                  </span>
-                )}
-                <AomiButton
-                  size="icon"
-                  variant="ghost"
-                  aria-label={"Remove " + input.name}
-                  onClick={() => remove(i)}
-                >
-                  <XIcon size={14} />
-                </AomiButton>
               </div>
               <FieldOptions
                 field={input}
@@ -342,6 +339,15 @@ export function Write({
                   setInputs(replaceInput(inputs, i, next));
                 }}
               />
+              <AomiButton
+                size="icon"
+                variant="ghost"
+                className="col-start-3 row-start-1 -mr-2"
+                aria-label={"Remove " + input.name}
+                onClick={() => remove(i)}
+              >
+                <XIcon size={14} />
+              </AomiButton>
             </div>
           ))}
         </div>

@@ -79,6 +79,8 @@ export type AomiAgentWallets = {
 };
 
 export type AomiAgentWalletCreate = {
+  /** Ask the wallet admin to enable Instant for this OAuth connection. */
+  askMode?: "instant";
   /**
    * A UUID you pick and keep: a create repeated with it answers the wallet
    * the first one made, so a retry never makes a second. Another account's

@@ -64,7 +64,6 @@ describe("edge deploy script", () => {
         BETTER_AUTH_URL: "https://staging.aomi.chat",
         EDGE_HYPERDRIVE_ID: "9b2f30980123456789abcdef01234567",
         CORS_ALLOWED_HOST_PATTERNS: "*.aomi.dev,api-staging.aomi.dev",
-        BUILD_DEFAULT_PLATFORM: "community",
       }),
     ).toEqual([
       "wrangler",
@@ -99,8 +98,6 @@ describe("edge deploy script", () => {
       "BETTER_AUTH_URL:https://staging.aomi.chat",
       "--var",
       "CORS_ALLOWED_HOST_PATTERNS:*.aomi.dev,api-staging.aomi.dev",
-      "--var",
-      "BUILD_DEFAULT_PLATFORM:community",
     ]);
   });
 

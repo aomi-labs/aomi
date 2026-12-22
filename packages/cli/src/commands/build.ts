@@ -1,10 +1,8 @@
-import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -35,7 +33,6 @@ export type Project = {
   packages: {
     path: string;
     package?: string;
-    contracts?: boolean;
     error?: string;
   }[];
   agents: { name: string; voice: string | null }[];
@@ -62,7 +59,6 @@ type Listed = {
   path: string;
   dir: string;
   name?: string;
-  contracts: boolean;
   failure?: string;
 };
 
@@ -102,11 +98,10 @@ export const buildOrigin = (flags: { buildUrl?: string }) =>
 
 /** The root's packages, each with its folder and name. */
 export function packagesOf(root: string, project: Project): Listed[] {
-  return project.packages.map(({ path, package: name, contracts, error }) => ({
+  return project.packages.map(({ path, package: name, error }) => ({
     path,
     dir: join(root, path),
     name,
-    contracts: !!contracts,
     failure: error,
   }));
 }
@@ -128,93 +123,45 @@ export function selected(root: string, listed: Listed[], names: string[] = []) {
   );
 }
 
-/** `cargo build` the package's folder for wasm32-wasip2; its one `.wasm`. */
-function cargoBuild(dir: string): string {
-  const output = execFileSync(
-    "cargo",
-    [
-      "build",
-      "--release",
-      "--target",
-      "wasm32-wasip2",
-      "--message-format=json-render-diagnostics",
-    ],
-    { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-  );
-  const manifest = resolve(dir, "Cargo.toml");
-  const wasm = output
-    .split("\n")
-    .filter((line) => line.startsWith("{"))
-    .map((line) => JSON.parse(line))
-    .filter(
-      (message) =>
-        message.reason === "compiler-artifact" &&
-        message.manifest_path === manifest,
-    )
-    .flatMap((message) => message.filenames as string[])
-    .find((file) => file.endsWith(".wasm"));
-  if (!wasm) throw new CliError(`cargo built no .wasm in ${dir}`);
-  return wasm;
+type PackageEntry = { dir: string; name: string };
+
+function buildArgs({ dir, name }: PackageEntry, flags: BuildFlags) {
+  const args = ["build", "--dir", dir];
+  if (flags.build === false) args.push("--no-build");
+  let wasm: string | undefined;
+  for (const entry of flags.wasm ?? []) {
+    const sign = entry.indexOf("=");
+    if (sign <= 0 || sign === entry.length - 1)
+      throw usage(`--wasm takes <name>=<path>, not ${entry}`);
+    if (entry.slice(0, sign) === name) wasm = resolve(entry.slice(sign + 1));
+  }
+  if (wasm) args.push("--wasm", wasm);
+  return args;
 }
 
-type PackageEntry = { dir: string; name: string; contracts: boolean };
-
-function component({ dir, name, contracts }: PackageEntry, flags: BuildFlags) {
-  const wasm = new Map(
-    (flags.wasm ?? []).map((entry) => {
-      const sign = entry.indexOf("=");
-      if (sign <= 0) throw usage(`--wasm takes <name>=<path>, not ${entry}`);
-      return [entry.slice(0, sign), resolve(entry.slice(sign + 1))];
-    }),
-  );
-  const source = existsSync(join(dir, "src"));
-  if (source && flags.build === false && !wasm.has(name))
-    throw usage(`--no-build needs --wasm ${name}=<path>`);
-  // `package!` compiles `generated/descriptor.json`: refresh it from
-  // `aomi.yaml` first, so the build never targets old contracts.
-  if (
-    contracts ||
-    (source &&
-      !wasm.has(name) &&
-      existsSync(join(dir, "generated/descriptor.json")))
-  )
-    core(["gen", dir]);
-  return wasm.get(name) ?? (source ? cargoBuild(dir) : undefined);
+function buildFailure({ code, message }: CoreRefusal["error"]) {
+  return code === "usage"
+    ? usage(message)
+    : new CliError(`${code}: ${message}`);
 }
 
-/**
- * Builds a package with cargo unless it is text-only (no `src/`), then
- * packs and checks it to `out` with `aomi-build-core`, as the Manager does
- * at publish.
- */
+/** Publish only the artifact that passed the core's complete fixture suite. */
 export function bundle(
   entry: PackageEntry,
   flags: BuildFlags,
   out: string,
+  mode: "pack" | "publish",
   at: (phase: Phase) => void = () => {},
 ): Packed {
   at("build");
-  const built = component(entry, flags);
-  // Pack and check in a fresh directory beside `out`, then rename: a failed
-  // run never replaces the last bundle that passed.
-  const stage = mkdtempSync(join(dirname(out), ".aomi-pack-"));
-  const partial = join(stage, "bundle.tar");
-  try {
-    at("pack");
-    const packed = core<Packed>([
-      "pack",
-      entry.dir,
-      ...(built ? ["--wasm", built] : []),
-      "--out",
-      partial,
-    ]);
-    at("check");
-    core(["check", partial]);
-    renameSync(partial, out);
-    return packed;
-  } finally {
-    rmSync(stage, { recursive: true, force: true });
+  const args = buildArgs(entry, flags);
+  if (mode === "pack") args.push("--pack-only");
+  const reply = coreReply<Packed>([...args, "--out", out]);
+  if ("error" in reply) {
+    if (reply.error.phase) at(reply.error.phase);
+    throw buildFailure(reply.error);
   }
+  return reply;
 }
 
 type Each = BuildFlags & { root?: string; package?: string[]; json?: boolean };
@@ -234,7 +181,7 @@ function each(flags: Each, step: (entry: PackageEntry) => void) {
   for (const entry of selected(root, listed, flags.package)) {
     const name = entry.name!;
     try {
-      step({ dir: entry.dir, name, contracts: entry.contracts });
+      step({ dir: entry.dir, name });
     } catch (error) {
       failed.push(`${name}: ${messageOf(error)}`);
     }
@@ -248,7 +195,7 @@ export async function pack(flags: Each & { out?: string }): Promise<void> {
   mkdirSync(dir, { recursive: true });
   each(flags, (entry) => {
     const path = join(dir, `${entry.name}.tar`);
-    const { digest } = bundle(entry, flags, path);
+    const { digest } = bundle(entry, flags, path, "pack");
     if (flags.json) json({ package: entry.name, out: path, digest });
     else out([entry.name, path, digest].join("  "));
   });
@@ -344,17 +291,14 @@ function printFixtures(report: FixtureReport) {
  */
 export async function test(flags: Each & { case?: string[] }): Promise<void> {
   each(flags, (entry) => {
-    const built = component(entry, flags);
     const reply = coreReply<FixtureReport>([
-      "test",
-      entry.dir,
-      ...(built ? ["--wasm", built] : []),
+      ...buildArgs(entry, flags),
+      "--test-only",
       ...(flags.case ?? []).flatMap((stem) => ["--case", stem]),
     ]);
     if (flags.json) json(reply);
     else if ("cases" in reply) printFixtures(reply);
-    if (reply.error)
-      throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+    if (reply.error) throw buildFailure(reply.error);
   });
 }
 

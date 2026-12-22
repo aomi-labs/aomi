@@ -2,13 +2,14 @@
 import { useState, useEffect } from "react";
 import type { WorkflowRun } from "@aomi-labs/client";
 import { AomiMark } from "@/ui/aomi-mark";
-import { CaretRightIcon } from "@/icons/ui-icons";
+import { CaretDownIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { activityItems } from "@/thread/trace-display";
 import { Fold, Grow, StepWindow } from "@/thread/trace-motion";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { activityRows, RowView } from "@/thread/trace-burst";
 import { formatDuration } from "@/thread/working-trace";
+import { foldRow } from "./dialog";
 
 type Step = WorkflowRun["steps"][number];
 
@@ -70,48 +71,40 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
   const seconds =
     run && run.last_active_at - (run.preparing_at ?? run.started_at);
   return (
-    <div
-      className={cn(
-        "min-w-0",
-        !live && "border-aomi-border-soft border-t pt-3",
-      )}
-    >
+    <div className="min-w-0">
       <button
         type="button"
         disabled={!steps.length}
         aria-expanded={open}
-        className="aui-working-trace-header type-row text-aomi-muted flex w-full items-center gap-2.5 text-left disabled:cursor-default"
+        className={cn(
+          "aui-working-trace-header disabled:cursor-default",
+          live
+            ? "type-row text-aomi-muted flex w-full items-center gap-2.5 text-left"
+            : foldRow,
+        )}
         onClick={() => setChosen(!open)}
       >
-        <AomiMark className="text-aomi-fg" size={live ? 26 : 20} />
         {live ? (
           <>
+            <AomiMark className="text-aomi-fg" size={26} />
             <span role="status" className="aui-working-shimmer font-medium">
               Working
             </span>
             <Elapsed start={run?.preparing_at ?? run?.started_at ?? start} />
           </>
         ) : seconds && seconds > 0 ? (
-          <span>
-            Worked for{" "}
-            <span className="text-aomi-fg font-medium">
-              {formatDuration(seconds)}
-            </span>
-          </span>
+          <span>Worked for {formatDuration(seconds)}</span>
         ) : (
           <span>Activity</span>
         )}
         {!!steps.length && (
           <>
-            <span className="type-meta">
+            <span className="text-aomi-muted ml-auto font-normal">
               {steps.length} {steps.length === 1 ? "step" : "steps"}
             </span>
-            <CaretRightIcon
+            <CaretDownIcon
               size={14}
-              className={cn(
-                "ml-auto transition-transform",
-                open && "rotate-90",
-              )}
+              className={cn("text-aomi-muted", open && "rotate-180")}
             />
           </>
         )}

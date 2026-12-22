@@ -212,7 +212,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       `insert into auth_providers
          (user_id, provider, issuer_environment, tenant_id, subject, method,
           value, provider_metadata, created_at, updated_at)
-       values ($1, 'para', 'aomi', 'global', $2, 'agent', $2,
+       values ($1, 'privy', 'aomi', 'global', $2, 'agent', $2,
                '{"provisioned_by":"agent_wallet_v1"}', $3, $3)
        returning id`,
       [owner.userId, subject, now],
@@ -250,7 +250,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       account.wallets.find((entry) => entry.address === agentAddress),
     ).toMatchObject({ id: agentId, kind: "agent", label: "Trading" });
 
-    // The agent wallet's Para identity is no login: the SIWE wallet is the last factor.
+    // The agent wallet's identity is no login: the SIWE wallet is the last factor.
     const siwe = await pool.query(
       `select id from public_keys where address = $1`,
       [w.address.toLowerCase()],
@@ -264,6 +264,22 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
     expect(
       await service.unlinkWallet({ userId: owner.userId, walletId: agentId }),
     ).toBe("agent_wallet");
+
+    // Nor does a Privy login wallet linked without its subject attach to it.
+    const { upsertWallet } = await import("./queries");
+    const embedded = await upsertWallet({
+      userId: owner.userId,
+      family: "evm",
+      address: privateKeyToAccount(generatePrivateKey()).address,
+      kind: "embedded",
+      provider: "privy",
+      linkedVia: "privy",
+    });
+    const linked = await pool.query(
+      `select auth_provider_id from public_keys where id = $1`,
+      [embedded.id],
+    );
+    expect(linked.rows[0].auth_provider_id).toBeNull();
 
     const principal = {
       kind: "widget",

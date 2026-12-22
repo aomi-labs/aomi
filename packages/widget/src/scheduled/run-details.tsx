@@ -10,30 +10,19 @@ import {
   type WorkflowRun,
 } from "@aomi-labs/client";
 import { BrandMark } from "@/account/account-management/controls";
-import { walletName } from "@/account/account-management/wallet-model";
-import { walletPickerItems } from "@/composer/capability-composer/catalog";
+import {
+  savedBrand,
+  walletName,
+} from "@/account/account-management/wallet-model";
 import { tokenMark } from "@/composer/capability-composer/tokens";
 import { Fact } from "@/ui/aomi/fact";
 import { Skeleton } from "@/ui/skeleton";
 import { useAomiWalletKit } from "@/wallet/context";
 import type { ChosenToken } from "./assets";
-import { Disclosure } from "./dialog";
+import { Disclosure, Facts } from "./dialog";
 import { inputLabel } from "./inputs";
 import { matchesWalletAddress, permissionLabel, sources } from "./model";
 import { amountUnit, deployment, RegistryAsset } from "./quantity";
-
-function walletFor(
-  wallets: ReturnType<typeof walletPickerItems>,
-  value: string,
-) {
-  return wallets.find(
-    (w) =>
-      w.walletIds?.includes(value) ||
-      w.walletAddresses?.some((address) =>
-        matchesWalletAddress(address, value),
-      ),
-  );
-}
 
 export function ReviewLoading() {
   return (
@@ -59,7 +48,7 @@ export function SignerLabel({ address }: { address: string }) {
       ? wallet.address.toLowerCase() === address.toLowerCase()
       : wallet.address === address,
   );
-  const brand = row && walletName(row);
+  const brand = row && walletName(savedBrand(row));
   return (
     <span className="inline-flex items-center gap-1.5" title={address}>
       {brand && (
@@ -86,7 +75,7 @@ export function RunFields({
   tokens?: Record<string, ChosenToken>;
   detailed?: boolean;
 }) {
-  const wallets = walletPickerItems(useAomiWalletKit().wallets);
+  const { wallets } = useAomiWalletKit();
   function display(value: unknown, input?: WorkflowInput): ReactNode {
     if (value == null) return "—";
     if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -96,18 +85,12 @@ export function RunFields({
     if (typeof value !== "string") return String(value);
     if (input?.type === "split" && input.options?.length === 2)
       return `${input.options[0]} ${value}% · ${input.options[1]} ${100 - Number(value)}%`;
-    const wallet = walletFor(wallets, value);
-    if (wallet)
-      return (
-        <span
-          className="inline-flex items-center gap-1.5"
-          title={detailed ? value : wallet.description}
-        >
-          <wallet.Icon className="size-4" />
-          {wallet.label}
-          {detailed && ` ${shortAddress(value)}`}
-        </span>
-      );
+    const wallet = wallets.find(
+      (row) =>
+        "w_" + row.linkedWalletId === value ||
+        matchesWalletAddress(row.address, value),
+    );
+    if (wallet) return <SignerLabel address={wallet.address} />;
     if (parseWalletRef(value)) return "Unavailable wallet";
     if (/^(eip155:\d+|solana:\w+)$/.test(value)) return tokenChainLabel(value);
     if (parseAomiReference("token:" + value)?.kind === "token") {
@@ -181,11 +164,11 @@ function ReturnedData({ value }: { value: unknown }) {
   if (!fields.length) return null;
   return (
     <Disclosure title="Returned data">
-      <RunFields fields={Object.fromEntries(fields.slice(0, 20))} />
+      <Facts>
+        <RunFields fields={Object.fromEntries(fields.slice(0, 20))} />
+      </Facts>
       {fields.length > 20 && (
-        <span className="type-meta text-aomi-muted">
-          Showing the first 20 fields.
-        </span>
+        <span className="text-aomi-muted">Showing the first 20 fields</span>
       )}
     </Disclosure>
   );
@@ -200,35 +183,37 @@ export function RunDetails({
   inputs?: WorkflowInput[];
 }) {
   return (
-    <Disclosure title="Details">
-      <div>
-        <Fact label="Source">{sources[run.source]}</Fact>
-        {run.workflow_version != null && (
-          <Fact label="Version">v{run.workflow_version}</Fact>
-        )}
-        {run.test_result?.pinned?.map((pin) =>
-          "chain_id" in pin ? (
-            <Fact
-              key={pin.chain_id}
-              label={tokenChainLabel("eip155:" + pin.chain_id)}
-            >
-              Block {pin.block.toLocaleString()}
-            </Fact>
-          ) : (
-            <Fact
-              key={pin.cluster}
-              label={tokenChainLabel("solana:" + pin.cluster)}
-            >
-              Slot {pin.slot.toLocaleString()}
-            </Fact>
-          ),
-        )}
-        {run.permission && (
-          <Fact label="Permission">{permissionLabel(run.permission)}</Fact>
-        )}
-        <RunFields fields={run.inputs} inputs={inputs} />
-      </div>
+    <>
+      <Disclosure title="Details">
+        <Facts>
+          <Fact label="Started by">{sources[run.source]}</Fact>
+          {run.workflow_version != null && (
+            <Fact label="Version">v{run.workflow_version}</Fact>
+          )}
+          {run.test_result?.pinned?.map((pin) =>
+            "chain_id" in pin ? (
+              <Fact
+                key={pin.chain_id}
+                label={tokenChainLabel("eip155:" + pin.chain_id)}
+              >
+                Block {pin.block.toLocaleString()}
+              </Fact>
+            ) : (
+              <Fact
+                key={pin.cluster}
+                label={tokenChainLabel("solana:" + pin.cluster)}
+              >
+                Slot {pin.slot.toLocaleString()}
+              </Fact>
+            ),
+          )}
+          {run.permission && (
+            <Fact label="Signing">{permissionLabel(run.permission)}</Fact>
+          )}
+          <RunFields fields={run.inputs} inputs={inputs} />
+        </Facts>
+      </Disclosure>
       {run.data != null && <ReturnedData value={run.data} />}
-    </Disclosure>
+    </>
   );
 }

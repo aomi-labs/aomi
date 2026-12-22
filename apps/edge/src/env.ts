@@ -125,8 +125,6 @@ export interface EdgeEnv {
    * topology other than the dev one ignores it.
    */
   BUILD_DEV_SIGN_IN?: string;
-  /** Default deployment platform when a Build request does not name one. */
-  BUILD_DEFAULT_PLATFORM?: string;
   /** GitHub token the release-manifest secret gate reads with (secret, pushed by deploy). */
   BUILD_GITHUB_TOKEN?: string;
 }

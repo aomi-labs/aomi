@@ -30,7 +30,7 @@ ARG BUN_VERSION=1.3.5
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-      git build-essential libssl-dev pkg-config \
+      util-linux git build-essential libssl-dev pkg-config \
       curl ca-certificates tar gzip unzip \
     && rm -rf /var/lib/apt/lists/*
 
@@ -46,10 +46,11 @@ RUN NODE_TAR=$(curl -fsSL "https://nodejs.org/dist/latest-v${NODE_VERSION}.x/" \
     && curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s "bun-v${BUN_VERSION}"
 
 # Rust toolchain for the WASI component build and package curation.
+ENV CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup
 RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
       | sh -s -- -y --default-toolchain "${RUST_VERSION}" --profile minimal \
            --component rustfmt --component clippy --target wasm32-wasip2
-ENV PATH="/root/.cargo/bin:${PATH}"
+ENV PATH="/opt/cargo/bin:${PATH}"
 
 WORKDIR /workspace
 
@@ -59,8 +60,7 @@ WORKDIR /workspace
 # ship: keep both executables under target/release plus the crate download
 # cache, and drop the rest
 # of the build artifacts inside this same RUN so the layer stays small.
-# In-sandbox package compiles start colder for it — revisit if validate gets
-# slow enough to matter.
+# The offline draft smoke test below warms only the WASI package dependencies.
 # No default: the caller passes the host's aomi-sdk pin (product-mono
 # ci/images.py runner-sdk), so this file never holds a copy that drifts.
 ARG AOMI_SDK_REF
@@ -72,11 +72,12 @@ RUN --mount=type=secret,id=gh_token \
     && git -C aomi-sdk remote set-url origin https://github.com/aomi-labs/aomi-sdk.git \
     && git -C aomi-sdk checkout --detach "${AOMI_SDK_REF}" \
     && test "$(git -C aomi-sdk rev-parse HEAD)" = "${AOMI_SDK_REF}" \
+    && cargo fetch --locked --target wasm32-wasip2 --manifest-path aomi-sdk/Cargo.toml \
     && cargo build --locked --release --jobs 6 --manifest-path aomi-sdk/Cargo.toml \
          -p aomi-openapi -p aomi-build-core \
     && mkdir -p /tmp/bin-keep \
     && cp aomi-sdk/target/release/aomi-openapi aomi-sdk/target/release/aomi-build-core /tmp/bin-keep/ \
-    && rm -rf aomi-sdk/target /root/.cargo/registry/src /root/.cargo/git \
+    && rm -rf aomi-sdk/target /opt/cargo/registry/src /opt/cargo/git \
     && mkdir -p aomi-sdk/target/release \
     && mv /tmp/bin-keep/* aomi-sdk/target/release/ \
     && rmdir /tmp/bin-keep
@@ -115,7 +116,19 @@ RUN bun /workspace/aomi/packages/smither/dist/cli.js --help >/dev/null \
 # Live-files sidecar: serves packages/<name> on the exposed sandbox port so the
 # BFF can show Files/file contents mid-run (dispatch launches it detached).
 COPY sidecar.ts /workspace/sidecar.ts
+COPY compile.ts /workspace/compile.ts
+COPY compile.test.ts /workspace/compile.test.ts
+ENV AOMI_SDK_ROOT=/workspace/aomi-sdk
+# Build a real draft with the pinned engine. Reuse only these trusted image
+# artifacts, copied into a fresh target per Rust request.
+RUN --network=none AOMI_BAKE_TARGET=/opt/aomi-target bun test /workspace/compile.test.ts \
+    && test -d /opt/aomi-target/wasm32-wasip2/release/deps \
+    && cd /opt/aomi-target/wasm32-wasip2/release \
+    && rm -rf quote_review.* deps/quote_review.* .fingerprint/quote-review-* \
+    && chown 65534:65534 /opt/cargo /opt/cargo/.package-cache* /opt/cargo/.global-cache \
+    && test "$(du -sm /opt/aomi-target | cut -f1)" -lt 500
+ENV AOMI_TARGET_SEED=/opt/aomi-target
+RUN --network=none AOMI_COMPILE_ONLY=1 bun test /workspace/compile.test.ts
 COPY container.ts /workspace/container.ts
 
-ENV AOMI_SDK_ROOT=/workspace/aomi-sdk
 WORKDIR /workspace/aomi/packages/smither

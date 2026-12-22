@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, type ComponentProps } from "react";
 import { QueryClient } from "@tanstack/react-query";
 import {
   act,
@@ -12,7 +12,11 @@ import {
 import type { Event, SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ScheduledContext, ScheduledProvider } from "./frame";
+import { ScheduledContext, ScheduledProvider as Provider } from "./frame";
+import {
+  FrameNavigationProvider,
+  useFrameNavigation,
+} from "@/frame/navigation";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
 import { PencilSimpleIcon } from "@/icons/ui-icons";
 import { RemoveWorkflow } from "./detail";
@@ -50,6 +54,7 @@ const aomi = vi.hoisted(() => ({ raw: { searchTokens } }));
 vi.mock("@aomi-labs/react", async () => ({
   ...(await vi.importActual("@aomi-labs/react")),
   useAomiRuntime: () => runtime,
+  useOptionalAomiRuntime: () => runtime,
   useAomiDisplayCache: () => ({
     client: runtime.client,
     aomi,
@@ -79,15 +84,26 @@ vi.mock("@/wallet/picker/wallet-picker-context", () => ({
   useWalletPicker: () => ({ openPicker }),
 }));
 
+function ScheduledProvider(props: ComponentProps<typeof Provider>) {
+  return (
+    <FrameNavigationProvider>
+      <Provider {...props} />
+    </FrameNavigationProvider>
+  );
+}
+
 function Nav() {
   const scheduled = useContext(ScheduledContext)!;
+  const { page, navigate } = useFrameNavigation();
   return (
     <>
-      <button onClick={() => scheduled.open()}>
+      <button onClick={() => navigate({ name: "workflows" })}>
         Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
       </button>
-      <button onClick={scheduled.close}>New chat</button>
-      {scheduled.page && <ScheduledView {...scheduled.page} />}
+      <button onClick={() => navigate({ name: "chat" })}>New chat</button>
+      {page.name === "workflows" && (
+        <ScheduledView tab={page.tab} id={page.id} />
+      )}
     </>
   );
 }
@@ -242,7 +258,7 @@ it("opens a report outside the recent list, and says so once it is gone", async 
     "child",
     expect.any(AbortSignal),
   );
-  fireEvent.click(screen.getByText("Done"));
+  fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
   fireEvent.click(screen.getByText("Open report"));
   expect(
     await screen.findByText("This run is no longer available."),
@@ -713,7 +729,11 @@ it("keeps the approved revision visible after editing a scheduled workflow", asy
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(await screen.findByText(conditionJob.intent));
   expect(await screen.findByText(/Uses v1, the latest is v2/)).toBeTruthy();
-  fireEvent.click(screen.getByText("Run " + workflow.name));
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: workflow.name,
+    }),
+  );
   expect(await screen.findByText(/Instructions · v2/)).toBeTruthy();
 });
 
@@ -1054,6 +1074,48 @@ it("calculates future local schedules and rejects a past one-off", () => {
   expect(() => nextTrigger("Once", "2026-02-02", "08:00", 1, now)).toThrow(
     /future/,
   );
+});
+
+it("names an amount's token only from the version a schedule uses", async () => {
+  const address = "0x" + "fa".repeat(20);
+  searchTokens.mockResolvedValue({
+    results: [
+      {
+        name: "USD Coin",
+        symbol: "USDC",
+        icon: null,
+        deployments: [{ chain: "eip155:8453", address, decimals: 6 }],
+      },
+    ],
+  });
+  openWorkflows(
+    {
+      ...workflow,
+      inputs: [
+        { type: "amount", name: "supply", asset: "eip155:8453/" + address },
+      ],
+    },
+    [
+      { ...conditionJob, workflow_version: 1, inputs: { supply: "5" } },
+      {
+        ...conditionJob,
+        id: "current",
+        intent: "Current version",
+        workflow_version: workflow.version,
+        inputs: { supply: "6" },
+      },
+    ],
+  );
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText("Current version"));
+  expect(await screen.findByText("6 USDC")).toBeVisible();
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getAllByRole("button", {
+      name: "Close",
+    })[0]!,
+  );
+  fireEvent.click(await screen.findByText(conditionJob.intent));
+  expect(await screen.findByText("5")).toBeVisible();
 });
 
 it("confirms removal of the inspected version and explains what happens to schedules and receipts", async () => {

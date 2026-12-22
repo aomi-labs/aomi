@@ -75,7 +75,7 @@ export function CompileTestPanel({
       </div>
       {compileDone && testDone ? (
         <p className="text-aomi-success type-meta">
-          Looking good — ship when you’re ready.
+          Preview complete. Review the result.
         </p>
       ) : null}
     </div>

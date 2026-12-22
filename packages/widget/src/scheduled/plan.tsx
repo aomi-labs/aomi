@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import type { ScheduledThreadView } from "@aomi-labs/client";
 import { ClockIcon, PulseIcon } from "@/icons/ui-icons";
 import { ReplyLabel, ReplyScope } from "@/thread/reply";
@@ -32,46 +31,6 @@ export const whenCondition = (summary?: string | null) =>
 
 export const repeats = (recurring?: boolean | null) =>
   recurring ? "Every time this becomes true" : "The first time this is true";
-
-/** What starts a run, then what the run does. */
-export function Plan({
-  kind,
-  title,
-  detail,
-  children,
-}: {
-  kind: ScheduledThreadView["kind"];
-  title: string;
-  detail?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="border-aomi-border rounded-card divide-aomi-border-soft divide-y border">
-      <PlanRow icon={<TriggerIcon kind={kind} size={18} />}>
-        <p className="font-medium [overflow-wrap:anywhere]">{title}</p>
-        {detail && <p className="type-meta text-aomi-muted mt-0.5">{detail}</p>}
-      </PlanRow>
-      {children}
-    </div>
-  );
-}
-
-export function PlanRow({
-  icon,
-  children,
-}: {
-  icon: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex gap-3 px-4 py-3">
-      <span className="text-aomi-muted flex h-5 shrink-0 items-center">
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
-}
 
 export function PackageNames({ ids }: { ids: string[] }) {
   return (
