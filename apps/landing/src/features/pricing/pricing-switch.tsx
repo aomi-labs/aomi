@@ -106,7 +106,6 @@ const PLANS: Record<Audience, readonly Plan[]> = {
 };
 
 const NEVER_CHARGED = [
-  "Turns that fail or get interrupted",
   "Tool calls blocked by policy",
   "Simulations, quotes, and previews",
   "Gas — you pay the network directly, or your agent sponsors it",
@@ -200,15 +199,21 @@ export function PricingSwitch() {
               transaction.
             </p>
           </div>
-          <ul className={styles.neverList}>
+          <div className={styles.neverList}>
             <p>You are never charged for</p>
-            {NEVER_CHARGED.map((item) => (
-              <li key={item}>
+            <ul>
+              <li className={styles.interrupted}>
                 <X aria-hidden />
-                {item}
+                Turns that fail or get interrupted
               </li>
-            ))}
-          </ul>
+              {NEVER_CHARGED.map((item) => (
+                <li key={item}>
+                  <X aria-hidden />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       ) : (
         <div className={styles.addOn}>
@@ -223,25 +228,27 @@ export function PricingSwitch() {
               charge, never as a second charge to your customer.
             </p>
           </div>
-          <ul className={styles.neverList}>
+          <div className={styles.neverList}>
             <p>You are never charged for</p>
-            <li>
-              <X aria-hidden />
-              Turns your users pay for themselves
-            </li>
-            <li>
-              <X aria-hidden />
-              Model usage on your own provider key
-            </li>
-            <li>
-              <X aria-hidden />
-              Failed turns, blocked tools, or simulations
-            </li>
-            <li>
-              <X aria-hidden />
-              Seats, users, or API calls
-            </li>
-          </ul>
+            <ul>
+              <li>
+                <X aria-hidden />
+                Turns your users pay for themselves
+              </li>
+              <li>
+                <X aria-hidden />
+                Model usage on your own provider key
+              </li>
+              <li>
+                <X aria-hidden />
+                Failed turns, blocked tools, or simulations
+              </li>
+              <li>
+                <X aria-hidden />
+                Seats, users, or API calls
+              </li>
+            </ul>
+          </div>
         </div>
       )}
     </>

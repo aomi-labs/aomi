@@ -10,19 +10,19 @@ import type { ReactNode } from "react";
 const MONO = "var(--landing-mono)";
 
 const C = {
-  bg: "#ffffff",
-  ink: "#09090b",
-  muted: "#52525b",
-  subtle: "#71717a",
-  grid: "#e4e4e7",
-  gate: "#d9982b",
-  gateInk: "#8a6316",
-  gateFill: "#fdf6e7",
-  green: "#2e9e6b",
-  greenInk: "#1f7a51",
-  red: "#d2495b",
-  redInk: "#b8394a",
-  blue: "#416cac",
+  bg: "var(--landing-raised)",
+  ink: "var(--landing-ink)",
+  muted: "var(--landing-muted)",
+  subtle: "var(--landing-faint)",
+  grid: "var(--landing-border)",
+  gate: "var(--pr-gate)",
+  gateInk: "var(--pr-gate-ink)",
+  gateFill: "var(--pr-gate-fill)",
+  green: "var(--pr-green)",
+  greenInk: "var(--pr-green-ink)",
+  red: "var(--pr-red)",
+  redInk: "var(--pr-red-ink)",
+  blue: "var(--landing-blue)",
 } as const;
 
 type Point = {

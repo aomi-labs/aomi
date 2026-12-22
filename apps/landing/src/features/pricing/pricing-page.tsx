@@ -67,13 +67,17 @@ export default function PricingPage() {
     <main className={styles.page}>
       <header className={styles.hero}>
         <div className={styles.heroInner}>
-          <p className={styles.eyebrow}>Pricing</p>
-          <h1>Pay for what the agent does.</h1>
-          <p className={styles.heroCopy}>
-            No seats, no subscriptions, no minimums. You pay for the work a turn
-            actually performs — and, if an agent charges one, a small fee on
-            value it moves for you.
-          </p>
+          <div className={styles.intro}>
+            <p className={styles.eyebrow}>Pricing</p>
+            <h1>
+              Pay for what <em>the agent does.</em>
+            </h1>
+            <p className={styles.heroCopy}>
+              No seats, no subscriptions, no minimums. You pay for the work a
+              turn actually performs — and, if an agent charges one, a small fee
+              on value it moves for you.
+            </p>
+          </div>
           <PricingSwitch />
         </div>
       </header>

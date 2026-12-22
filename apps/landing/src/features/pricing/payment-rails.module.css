@@ -1,25 +1,30 @@
-/*
- * Ported from the aomi-design explainer
- * `communication/info/x402-deferred-credit-gate.html`, re-expressed in the landing
- * tokens. The chart literals stay as-is so both figures match the original.
- */
-
 .page {
   --pr-gate: #d9982b;
-  --pr-gate-ink: #8a6316;
+  --pr-gate-ink: #79530c;
   --pr-gate-fill: #fdf6e7;
   --pr-green: #2e9e6b;
-  --pr-green-ink: #1f7a51;
+  --pr-green-ink: #146344;
   --pr-green-fill: #e4f3ec;
   --pr-red: #d2495b;
-  --pr-red-ink: #b8394a;
+  --pr-red-ink: #a43142;
   padding: 132px 0 112px;
   color: var(--landing-ink);
-  background: var(--landing-paper);
+  background: var(--landing-atmosphere);
+}
+
+:global(html[data-theme="dark"]) .page {
+  --pr-gate: #eab859;
+  --pr-gate-ink: #ffda95;
+  --pr-gate-fill: #403223;
+  --pr-green: #79dbaf;
+  --pr-green-ink: #a4ebc9;
+  --pr-green-fill: #163f2d;
+  --pr-red: #ff98a3;
+  --pr-red-ink: #ffadb6;
 }
 
 .shell {
-  width: min(1060px, calc(100% - 2 * var(--landing-page-inset)));
+  width: min(1060px, var(--landing-page-width));
   margin-inline: auto;
 }
 
@@ -60,8 +65,8 @@
   max-width: 20ch;
   margin: 0 0 14px;
   font-family: var(--landing-serif);
-  font-size: clamp(32px, 4vw, 44px);
-  font-weight: 700;
+  font-size: clamp(38px, 5vw, 64px);
+  font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.12;
 }
@@ -111,10 +116,9 @@
 .section {
   margin-top: 22px;
   border: 1px solid var(--landing-border);
-  border-radius: 20px;
+  border-radius: var(--aomi-radius-shell);
   padding: 26px 28px;
-  background: var(--landing-paper);
-  box-shadow: 0 1px 2px rgba(13, 13, 15, 0.04);
+  background: var(--landing-raised);
 }
 
 .section h2 {
@@ -406,12 +410,12 @@
 }
 
 .badgeX402 {
-  color: #35608f;
+  color: var(--landing-blue);
   background: var(--landing-blue-soft);
 }
 
 .badgeMpp {
-  color: #a64668;
+  color: var(--landing-pink-dark);
   background: var(--landing-pink-soft);
 }
 
@@ -438,7 +442,7 @@
 }
 
 .ok {
-  color: var(--pr-green);
+  color: var(--pr-green-ink);
   font-weight: 700;
 }
 
