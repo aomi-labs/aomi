@@ -203,7 +203,8 @@ agents:
 const fs = require("node:fs");
 const { basename, join } = require("node:path");
 const args = process.argv.slice(2);
-const name = basename(args[1]);
+const dir = args[0] === "build" ? args[2] : args[1];
+const name = basename(dir);
 fs.appendFileSync(__dirname + "/core.log", JSON.stringify(args) + "\n");
 const answer = (value) => process.stdout.write(JSON.stringify(value) + "\n");
 if (args.includes("--lookup"))
@@ -230,11 +231,15 @@ if (args[0] === "manifest") {
   });
   process.exit(0);
 }
-if (args[0] === "pack" && name === "broken") {
-  answer({ error: { code: "bundle_invalid", message: "skills/x.md: missing" } });
+if (args[0] === "build" && args.includes("--no-build") && !args.includes("--wasm") && fs.existsSync(join(dir,"src"))) {
+  answer({ error: { code: "usage", message: "--no-build needs --wasm " + name + "=<path>", phase: "build" } });
   process.exit(1);
 }
-if (args[0] === "pack") {
+if (args[0] === "build" && name === "broken") {
+  answer({ error: { code: "bundle_invalid", phase: "pack", message: "skills/x.md: missing" } });
+  process.exit(1);
+}
+if (args[0] === "build" && args.includes("--out")) {
   fs.writeFileSync(
     args[args.indexOf("--out") + 1],
     "bundle",
@@ -401,14 +406,15 @@ answer({});
     expect(calls).toEqual([
       ["manifest", root],
       [
-        "pack",
+        "build",
+        "--dir",
         join(root, "packages/price"),
+        "--no-build",
         "--wasm",
         join(root, "price.wasm"),
         "--out",
         bundle,
       ],
-      ["check", bundle],
     ]);
     expect(existsSync(bundle)).toBe(false);
     expect(agent!.path).toBe(
@@ -518,7 +524,8 @@ answer({});
       .split("\n")
       .map((line) => JSON.parse(line) as string[]);
     expect(pack).toEqual([
-      "pack",
+      "build",
+      "--dir",
       join(root, "packages/price"),
       "--out",
       pack!.at(-1),
@@ -617,11 +624,11 @@ agents:
       `${BUILD}/api/build/packages/price/releases`,
       `${BUILD}/api/build/agents/hoodit/releases`,
     ]);
-    // Each package packs once; an agent-only publish reads no package.
+    // Each package invokes the pipeline once; an agent-only publish reads no package.
     const packs = readFileSync(join(root, "core.log"), "utf8")
       .split("\n")
-      .filter((line) => line.startsWith('["pack"'));
-    expect(packs).toHaveLength(2);
+      .filter((line) => line.startsWith('["build","--dir"'));
+    expect(packs).toHaveLength(3);
     rmSync(join(root, "core.log"));
     answers["POST /api/build/agents/hoodit/releases"] = Response.json(
       {
@@ -783,7 +790,7 @@ agents:
         expect.objectContaining({
           kind: "package",
           name: "nodesc",
-          phase: "pack",
+          phase: "build",
           message: expect.stringMatching(/^manifest_invalid: .*description/),
         }),
       ]);
@@ -986,7 +993,17 @@ agents:
     expect(packed.code).toBe(0);
     expect(packed.stdout).toBe(`price  ${join(out, "price.tar")}  sha256:b\n`);
     expect(readFileSync(join(out, "price.tar"), "utf8")).toBe("bundle");
-    expect(log().map((call) => call[0])).toEqual(["manifest", "pack", "check"]);
+    expect(log()).toEqual([
+      ["manifest", root],
+      [
+        "build",
+        "--dir",
+        join(root, "packages/price"),
+        "--pack-only",
+        "--out",
+        join(out, "price.tar"),
+      ],
+    ]);
 
     const unknown = await cli(
       "build",
@@ -1102,7 +1119,7 @@ agents:
       host_checks: { publish: ["deployment rows"], stage: ["token owners"] },
       error: { code: "fixtures_failed", message: "1 of 2 cases failed: swap" },
     };
-    write("canned.json", JSON.stringify({ test: report }));
+    write("canned.json", JSON.stringify({ build: report }));
     const result = await cli("build", "test", "--root", root);
     expect(result.code).toBe(1);
     expect(result.stdout.split("\n")).toEqual([
@@ -1128,6 +1145,56 @@ agents:
     );
   });
 
+  it("does not upload a bundle after fixture failures and preserves test filters", async () => {
+    write(
+      "canned.json",
+      JSON.stringify({
+        build: {
+          error: {
+            code: "fixtures_failed",
+            phase: "check",
+            message: "swap failed",
+          },
+        },
+      }),
+    );
+    const result = await cli(
+      "build",
+      "publish",
+      "--root",
+      root,
+      "--package",
+      "price",
+      "--json",
+    );
+    expect(result.code).toBe(1);
+    expect(lines(result.stdout)[0].failed[0]).toMatchObject({
+      phase: "check",
+      message: "fixtures_failed: swap failed",
+    });
+    expect(sent).toHaveLength(0);
+    await cli(
+      "build",
+      "test",
+      "--root",
+      root,
+      "--case",
+      "swap",
+      "--case",
+      "quote",
+    );
+    expect(log().at(-1)).toEqual([
+      "build",
+      "--dir",
+      join(root, "packages/price"),
+      "--test-only",
+      "--case",
+      "swap",
+      "--case",
+      "quote",
+    ]);
+  });
+
   it("a pack that fails its check leaves the last checked bundle in place (RV-WIDGET3 B1)", async () => {
     const out = join(root, "dist");
     const tar = join(out, "price.tar");
@@ -1139,7 +1206,7 @@ agents:
     write(
       "canned.json",
       JSON.stringify({
-        check: {
+        build: {
           error: { code: "bundle_invalid", message: "descriptor mismatch" },
         },
       }),
@@ -1193,23 +1260,25 @@ agents:
     );
   });
 
-  it("regenerates a package's descriptor before compiling it, and stops when it cannot", async () => {
+  it("reports descriptor generation errors from the build pipeline", async () => {
     write("packages/price/src/lib.rs", "");
     write("packages/price/generated/descriptor.json", "{}");
     write(
       "canned.json",
       JSON.stringify({
-        gen: { error: { code: "contracts_missing", message: "no contracts" } },
+        build: {
+          error: { code: "contracts_missing", message: "no contracts" },
+        },
       }),
     );
     const { code, stderr } = await cli("build", "test", "--root", root);
     expect(code).toBe(1);
     expect(stderr).toContain("price: contracts_missing: no contracts");
-    expect(log().map((call) => call[0])).toEqual(["manifest", "gen"]);
+    expect(log().map((call) => call[0])).toEqual(["manifest", "build"]);
   });
 
   it.each(["pack", "test"])(
-    "%s generates missing contracts files before compiling Rust",
+    "%s delegates contracts generation to the same build pipeline",
     async (command) => {
       write("packages/price/src/lib.rs", "");
       write(
@@ -1226,13 +1295,13 @@ agents:
             ],
             agents: [],
           },
-          gen: { error: { code: "io", message: "missing.json" } },
+          build: { error: { code: "io", message: "missing.json" } },
         }),
       );
       const result = await cli("build", command, "--root", root);
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("price: io: missing.json");
-      expect(log().map((call) => call[0])).toEqual(["manifest", "gen"]);
+      expect(log().map((call) => call[0])).toEqual(["manifest", "build"]);
     },
   );
 
