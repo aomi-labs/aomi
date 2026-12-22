@@ -17,6 +17,16 @@ export const theme = `
   --aomi-font-body: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --aomi-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+* { box-sizing: border-box; }
+body { overflow-wrap: anywhere; margin: 0; background: var(--aomi-bg); color: var(--aomi-ink); font-family: var(--aomi-font-body); }
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.wordmark-sub { color: var(--aomi-muted); font-size: 15px; }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; color: var(--aomi-muted); }
+.card { background: var(--aomi-surface); border: 1px solid var(--aomi-border); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; }
+.card-title { font-family: var(--aomi-font-display); font-size: 18px; font-weight: 700; line-height: 1.25; margin-bottom: 10px; }
+.stage-rail { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.footnote { color: var(--aomi-muted); font-size: 12px; text-align: center; margin-top: 24px; }
+:focus-visible { outline: 2px solid var(--aomi-accent); outline-offset: 3px; }
 .wordmark { color: var(--aomi-accent); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 @media (prefers-color-scheme: dark) {
   :root {
