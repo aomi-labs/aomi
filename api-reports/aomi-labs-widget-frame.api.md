@@ -25,6 +25,8 @@ export type AomiFrameComposerProps = {
     withControl?: boolean;
     controlBarProps?: Omit<ControlBarProps, "children">;
     welcomeTitle?: string;
+    welcomeDescription?: string;
+    welcomeSuggestions?: readonly WelcomeSuggestion[];
     sendDisabled?: boolean;
     opening?: boolean;
     className?: string;

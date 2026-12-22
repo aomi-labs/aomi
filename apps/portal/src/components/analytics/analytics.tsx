@@ -13,9 +13,10 @@ export function CookieConsent() {
   }
 
   return (
-    <div className="z-toast fixed bottom-0 left-0 right-0 p-4 sm:p-6">
-      <div className="border-border bg-background/95 mx-auto max-w-2xl rounded-control border p-4 shadow-popover backdrop-blur-sm sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    // In the page's flow, so it never covers the composer.
+    <div className="bg-background shrink-0 px-4 pb-[max(1rem,var(--aomi-safe-bottom))]">
+      <div className="border-border bg-background rounded-control mx-auto max-w-2xl border p-3 sm:px-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex-1">
             <p className="text-muted-foreground type-row font-normal">
               We use cookies to understand how you use our site and improve your

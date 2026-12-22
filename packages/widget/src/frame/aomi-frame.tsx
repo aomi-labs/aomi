@@ -59,9 +59,14 @@ type ComposerControlContextValue = {
   enabled: boolean;
   controlBarProps?: Omit<ControlBarProps, "children">;
   welcomeTitle?: string;
+  welcomeDescription?: string;
+  welcomeSuggestions?: readonly WelcomeSuggestion[];
   sendDisabled?: boolean;
   opening?: boolean;
 };
+
+/** One prompt offered on the empty chat; choosing it sends `prompt`. */
+type WelcomeSuggestion = { label: string; prompt: string };
 
 const ComposerControlContext = createContext<ComposerControlContextValue>({
   enabled: false,
@@ -147,6 +152,10 @@ type ComposerProps = {
   controlBarProps?: Omit<ControlBarProps, "children">;
   /** Optional empty-state title shown beneath the Aomi mark. */
   welcomeTitle?: string;
+  /** Optional empty-state sentence shown beneath the title. */
+  welcomeDescription?: string;
+  /** Replaces the default empty-state suggestions. Pass a stable array. */
+  welcomeSuggestions?: readonly WelcomeSuggestion[];
   /** Hold sending (e.g. while the host restores the account session); the
    * rest of the composer stays usable. */
   sendDisabled?: boolean;
@@ -367,6 +376,8 @@ const Composer: FC<ComposerProps> = ({
   withControl = false,
   controlBarProps,
   welcomeTitle,
+  welcomeDescription,
+  welcomeSuggestions,
   sendDisabled = false,
   opening = false,
   className,
@@ -380,10 +391,20 @@ const Composer: FC<ComposerProps> = ({
       enabled: withControl,
       controlBarProps: stableControlBarProps,
       welcomeTitle,
+      welcomeDescription,
+      welcomeSuggestions,
       sendDisabled,
       opening,
     }),
-    [withControl, stableControlBarProps, welcomeTitle, sendDisabled, opening],
+    [
+      withControl,
+      stableControlBarProps,
+      welcomeTitle,
+      welcomeDescription,
+      welcomeSuggestions,
+      sendDisabled,
+      opening,
+    ],
   );
   return (
     <ComposerControlContext.Provider value={control}>

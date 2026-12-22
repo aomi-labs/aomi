@@ -52,6 +52,44 @@ const SETTINGS_TABS: readonly SettingsTab[] = [
 
 const MAIN_ROUTING: AomiRoutingConfig = {};
 
+// Agent wallets are Aomi-managed and can sign without asking each time, so
+// this speaks only of the visitor's own wallet.
+const NEWCOMER_DESCRIPTION =
+  "Aomi is an AI assistant for crypto. Ask without a wallet, or connect your own: you keep its keys and approve what it signs.";
+
+// Each works with no wallet or account, and none leads to a transaction.
+const NEWCOMER_SUGGESTIONS = [
+  {
+    label: "What can Aomi do?",
+    prompt:
+      "What can you help me with, and which of it works without a wallet?",
+  },
+  {
+    label: "Look up a wallet",
+    prompt:
+      "Show what a public wallet address holds. Ask me for the address first.",
+  },
+  {
+    label: "Explain a transaction",
+    prompt:
+      "Explain a past transaction in plain words. Ask me for its hash and network first.",
+  },
+  {
+    label: "What are network fees?",
+    prompt: "What is a network fee, and why does it change?",
+  },
+];
+
+/** Whether a real account is signed in; its saved snapshot answers meanwhile. */
+function useSignedIn(): boolean {
+  const { accountUser, accountGuest, accountStatus, isReady } =
+    useAomiWalletKit();
+  const [snapshot] = useAccountSnapshot();
+  return isReady === false || accountStatus === "loading"
+    ? Boolean(snapshot)
+    : Boolean(accountUser && !accountGuest);
+}
+
 /**
  * Portal chats talk to aomi/main; users tag agents with the composer's + picker.
  * An unlocked `?agent=` link pre-tags its agent the same way; only a locked
@@ -71,6 +109,8 @@ function PortalComposer({
   // A list that failed never confirms the link; the new chat is usable then.
   // A saved chat is not: the URL names a different one.
   const { threadListError, currentThreadId, isRemoteThread } = useAomiRuntime();
+  // A project link's agent has its own purpose; it keeps the plain screen.
+  const newcomer = !useSignedIn() && !lockedAgent;
   const usable = threadListError && !isRemoteThread?.(currentThreadId);
   const routing = useMemo<AomiRoutingConfig>(
     () => (lockedAgent ? { defaultAgent: lockedAgent } : MAIN_ROUTING),
@@ -79,6 +119,8 @@ function PortalComposer({
   return (
     <AomiFrame.Composer
       withControl
+      welcomeDescription={newcomer ? NEWCOMER_DESCRIPTION : undefined}
+      welcomeSuggestions={newcomer ? NEWCOMER_SUGGESTIONS : undefined}
       sendDisabled={sendDisabled && !usable}
       opening={opening && !usable}
       controlBarProps={{
@@ -98,15 +140,9 @@ function PortalHeaderControls({
   onOpenSettings: () => void;
   onOpenPackages: () => void;
 }) {
-  const { accountUser, accountGuest, accountStatus, isReady } =
-    useAomiWalletKit();
-  const [snapshot] = useAccountSnapshot();
-  const pending = isReady === false || accountStatus === "loading";
   // Settings belongs to a signed-in account. The Library shows anyone the
   // public packages and adds the account's choices once signed in.
-  const signedIn = pending
-    ? Boolean(snapshot)
-    : Boolean(accountUser && !accountGuest);
+  const signedIn = useSignedIn();
   return (
     <HeaderControls
       showSettings={signedIn}

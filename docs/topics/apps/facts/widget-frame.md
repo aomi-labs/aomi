@@ -269,6 +269,12 @@ cross-origin widget establishes an origin-bound widget session and does not
 persist an anonymous guest thread by default. Keep those policies with their
 hosts while reusing the same presentation and interaction implementation.
 
+`AomiFrame.Composer` takes the empty chat's `welcomeTitle`, `welcomeDescription`
+and `welcomeSuggestions` from its host. Portal gives anyone not signed in to an
+account a sentence on what Aomi is and prompts that need no wallet; a locked
+project link and a signed-in account keep the default screen. Portal's cookie
+banner sits below the frame, so it never covers the composer.
+
 ## Related Topics
 
 - [client-runtime/facts/react-runtime.md](../../client-runtime/facts/react-runtime.md)
