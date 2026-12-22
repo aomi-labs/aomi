@@ -12,9 +12,11 @@ import {
 import { BrandMark } from "@/account/account-management/controls";
 import { walletName } from "@/account/account-management/wallet-model";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
+import { tokenMark } from "@/composer/capability-composer/tokens";
 import { Fact } from "@/ui/aomi/fact";
 import { Skeleton } from "@/ui/skeleton";
 import { useAomiWalletKit } from "@/wallet/context";
+import type { ChosenToken } from "./assets";
 import { Disclosure } from "./dialog";
 import { inputLabel } from "./inputs";
 import { matchesWalletAddress, permissionLabel, sources } from "./model";
@@ -74,43 +76,58 @@ export function SignerLabel({ address }: { address: string }) {
 export function RunFields({
   fields,
   inputs = [],
+  tokens,
+  detailed = false,
 }: {
   fields: Record<string, unknown>;
   /** The workflow's inputs, which name an amount's token. */
   inputs?: WorkflowInput[];
+  /** Freshly selected token metadata, when reviewing before a save. */
+  tokens?: Record<string, ChosenToken>;
+  detailed?: boolean;
 }) {
   const wallets = walletPickerItems(useAomiWalletKit().wallets);
-  function display(value: unknown): ReactNode {
+  function display(value: unknown, input?: WorkflowInput): ReactNode {
     if (value == null) return "—";
     if (typeof value === "boolean") return value ? "Yes" : "No";
     if (Array.isArray(value))
       return value.length + (value.length === 1 ? " item" : " items");
     if (typeof value === "object") return Object.keys(value).length + " fields";
     if (typeof value !== "string") return String(value);
+    if (input?.type === "split" && input.options?.length === 2)
+      return `${input.options[0]} ${value}% · ${input.options[1]} ${100 - Number(value)}%`;
     const wallet = walletFor(wallets, value);
     if (wallet)
       return (
         <span
           className="inline-flex items-center gap-1.5"
-          title={wallet.description}
+          title={detailed ? value : wallet.description}
         >
           <wallet.Icon className="size-4" />
           {wallet.label}
+          {detailed && ` ${shortAddress(value)}`}
         </span>
       );
     if (parseWalletRef(value)) return "Unavailable wallet";
     if (/^(eip155:\d+|solana:\w+)$/.test(value)) return tokenChainLabel(value);
-    if (parseAomiReference("token:" + value)?.kind === "token")
-      return (
-        <RegistryAsset asset={value}>
-          {(token) => (
-            <span title={value}>
-              {amountUnit(value, token)} ·{" "}
-              {tokenChainLabel(value.split("/")[0]!)}
+    if (parseAomiReference("token:" + value)?.kind === "token") {
+      const selected = input && tokens?.[input.name];
+      const renderToken = (token?: ChosenToken) => (
+        <span title={value}>
+          {amountUnit(value, token)} · {tokenChainLabel(value.split("/")[0]!)}
+          {detailed && (
+            <span className="type-address text-aomi-muted ml-1">
+              {shortAddress(value.split("/")[1]!)}
             </span>
           )}
-        </RegistryAsset>
+        </span>
       );
+      return selected ? (
+        renderToken(selected)
+      ) : (
+        <RegistryAsset asset={value}>{renderToken}</RegistryAsset>
+      );
+    }
     return value;
   }
   return Object.entries(fields).map(([key, value]) => {
@@ -118,14 +135,38 @@ export function RunFields({
     const asset =
       input?.type === "amount" &&
       deployment(input, fields as Record<string, string>);
+    const selected =
+      typeof input?.asset === "object"
+        ? tokens?.[input.asset.input]
+        : undefined;
+    const renderAmount = (token?: ChosenToken) => {
+      if (!detailed || !asset)
+        return String(value) + " " + amountUnit(asset || undefined, token);
+      const Mark = token && tokenMark(token.icon, token.symbol);
+      return (
+        <span
+          className="inline-flex flex-wrap items-center justify-end gap-1.5"
+          title={asset}
+        >
+          {Mark && <Mark className="size-4" />}
+          {String(value)} {amountUnit(asset, token)}
+          <span className="text-aomi-muted">
+            {" "}
+            · {tokenChainLabel(asset.split("/")[0]!)}
+          </span>
+        </span>
+      );
+    };
     return (
       <Fact key={key} label={inputLabel(key)}>
         {asset ? (
-          <RegistryAsset asset={asset}>
-            {(token) => String(value) + " " + amountUnit(asset, token)}
-          </RegistryAsset>
+          selected ? (
+            renderAmount(selected)
+          ) : (
+            <RegistryAsset asset={asset}>{renderAmount}</RegistryAsset>
+          )
         ) : (
-          display(value)
+          display(value, input)
         )}
       </Fact>
     );
