@@ -10,32 +10,24 @@ import {
 } from "react";
 import type { ScheduledThreadView } from "@aomi-labs/client";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
+import { useFrameNavigation, type WorkflowsTab } from "@/frame/navigation";
 import { useWidgetStorage } from "@/lib/widget-storage";
-import { runOutcome } from "./model";
-
-export type ScheduledViewProps = {
-  signedIn: boolean;
-  tasks?: ScheduledThreadView[];
-  fetching?: boolean;
-  error?: boolean;
-  id?: string;
-  run?: string;
-};
+import { running } from "./model";
 
 export const ScheduledContext = createContext<{
-  open: (id?: string, run?: string) => void;
-  close: () => void;
-  refresh: () => void;
-  page: ScheduledViewProps | null;
+  viewer?: string;
+  /** The account is still being restored, so `viewer` is not final. */
+  restoring: boolean;
+  tasks?: ScheduledThreadView[];
+  fetching: boolean;
+  error: boolean;
   count?: number;
   unread: boolean;
+  refresh: () => void;
 } | null>(null);
-
-type Selection = { owner?: string; chat?: string; id?: string; run?: string };
 
 type SyncedState = {
   owner: string;
-  chat: string;
   refresh: () => void;
   tasks?: ScheduledThreadView[];
   fetching: boolean;
@@ -72,15 +64,42 @@ function ScheduledSync({
     [runtime.events],
   );
   const report = reports.at(-1);
+  // A chat can edit or cancel a schedule without rendering a link.
+  const mutation = runtime.events.findLast(
+    (event) =>
+      (event.type === "tool_complete" ||
+        (event.type === "message" && event.tool_result)) &&
+      /^(save_schedule|manage_schedule)$/.test(
+        event.tool_name?.split("::").at(-1) ?? "",
+      ),
+  )?.event_id;
+  useEffect(() => {
+    if (mutation) void refetch();
+  }, [mutation, refetch]);
   let activeCount = 0;
+  let pollMs = 30_000;
   let latest = 0;
   let missingId: string | undefined;
   for (const task of data ?? []) {
-    if (!task.retired && !task.paused) activeCount++;
+    if (!task.manual && !task.retired && !task.paused) {
+      activeCount++;
+      // Only poll faster near a due report in the open conversation.
+      if (
+        task.root_thread_id === runtime.currentThreadId &&
+        (task.next_run_at == null ||
+          task.next_run_at * 1000 <= dataUpdatedAt + 30_000)
+      )
+        pollMs = 6_000;
+    }
     const run = task.last_run;
-    if (!run || !runOutcome(run)) continue;
+    if (!run) continue;
+    if (running(run)) {
+      if (active) pollMs = 6_000;
+      continue;
+    }
     latest = Math.max(latest, run.last_active_at);
     if (
+      !task.manual &&
       task.root_thread_id === runtime.currentThreadId &&
       !reports.includes(run.thread_id)
     )
@@ -92,15 +111,16 @@ function ScheduledSync({
   useEffect(() => {
     if (active && latest) storage.set(key, String(latest));
   }, [active, latest, key, storage]);
-  const shouldPoll = active || activeCount > 0;
+  const shouldPoll =
+    active || activeCount > 0 || data?.some((t) => t.manual && !t.retired);
   useEffect(() => {
     if (report || active) void refetch();
     if (!shouldPoll) return;
     const timer = setInterval(() => {
       if (!document.hidden) void refetch();
-    }, 30000);
+    }, pollMs);
     return () => clearInterval(timer);
-  }, [viewer, refetch, report, active, shouldPoll]);
+  }, [viewer, refetch, report, active, shouldPoll, pollMs]);
   // The origin chat may already be idle when the background run finishes.
   const { isRunning, refreshThread } = runtime;
   useEffect(() => {
@@ -110,68 +130,55 @@ function ScheduledSync({
     onSync({
       refresh: refetch,
       owner: viewer,
-      chat: runtime.currentThreadId,
       tasks: data,
       fetching: isFetching,
       error: isError,
       count,
       unread,
     });
-  }, [
-    refetch,
-    viewer,
-    runtime.currentThreadId,
-    data,
-    isFetching,
-    isError,
-    count,
-    unread,
-    onSync,
-  ]);
+  }, [refetch, viewer, data, isFetching, isError, count, unread, onSync]);
   return null;
 }
 
+/** Opens a Workflows tab, or one workflow, schedule or run on it. */
+export function useOpenWorkflows() {
+  const { navigate } = useFrameNavigation();
+  return useCallback(
+    (tab: WorkflowsTab, id?: string) =>
+      navigate({ name: "workflows", tab, id }),
+    [navigate],
+  );
+}
+
+/** Schedules belong to one viewer; a change of account drops the last ones. */
 export function ScheduledProvider({
   viewer,
+  restoring = false,
   children,
 }: {
   viewer?: string;
+  restoring?: boolean;
   children: ReactNode;
 }) {
-  const [selection, setSelection] = useState<Selection>();
+  const { page } = useFrameNavigation();
   const [synced, setSynced] = useState<SyncedState>();
   const state = viewer && synced?.owner === viewer ? synced : undefined;
-  const close = useCallback(() => setSelection(undefined), []);
-  const open = useCallback(
-    (id?: string, run?: string) => {
-      setSelection(viewer ? { owner: viewer, chat: state?.chat, id, run } : {});
-    },
-    [viewer, state?.chat],
-  );
   const refetch = state?.refresh;
   const refresh = useCallback(() => {
     void refetch?.();
   }, [refetch]);
-  // The destination is public. Task data and run links belong to one viewer.
-  const page = useMemo<ScheduledViewProps | null>(() => {
-    if (!selection) return null;
-    if (!viewer) return { signedIn: false };
-    if (selection.owner && selection.owner !== viewer) return null;
-    if (selection.chat && selection.chat !== state?.chat) return null;
-    return {
-      signedIn: true,
+  const value = useMemo(
+    () => ({
+      viewer,
+      restoring,
+      refresh,
       tasks: state?.tasks,
       fetching: state?.fetching ?? false,
       error: state?.error ?? false,
-      id: selection.id,
-      run: selection.run,
-    };
-  }, [selection, viewer, state]);
-  const count = state?.count;
-  const unread = state?.unread ?? false;
-  const value = useMemo(
-    () => ({ open, close, refresh, page, count, unread }),
-    [open, close, refresh, page, count, unread],
+      count: state?.count,
+      unread: state?.unread ?? false,
+    }),
+    [viewer, restoring, refresh, state],
   );
   return (
     <ScheduledContext.Provider value={value}>
@@ -179,7 +186,7 @@ export function ScheduledProvider({
         <ScheduledSync
           key={viewer}
           viewer={viewer}
-          active={!!page}
+          active={page.name === "workflows"}
           onSync={setSynced}
         />
       )}

@@ -91,6 +91,7 @@ export type SvmWalletRuntime = WalletRuntime<"svm"> & {
 export type EvmExecutionRuntime = {
   sendPreparedEvmTransaction?: import("@aomi-labs/client").EvmWallet["sendPreparedTransaction"];
   preparePreparedEvmTransaction?: import("@aomi-labs/client").EvmWallet["preparePreparedTransaction"];
+  getEvmCallsStatus?: import("@aomi-labs/client").EvmWallet["getCallsStatus"];
   sendPreparedEvmCalls?: import("@aomi-labs/client").EvmWallet["sendPreparedCalls"];
   waitForEvmReceipt?: import("@aomi-labs/client").EvmWallet["waitForReceipt"];
   supportsAtomicEvmBatch?: import("@aomi-labs/client").EvmWallet["supportsAtomicBatch"];

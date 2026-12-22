@@ -97,16 +97,15 @@ sign-in, 4 sent but not settled yet.
 Pass secret values on stdin or enter them at a hidden prompt. For `aomi secrets add NAME…`, pipe one line per name. The old `aomi secret` spelling still works. Passing `NAME=value` writes the value to shell history.
 `--chain` accepts chain words such as `solana` and `base`, and decimal EVM ids such as `8453`. For a Solana program lookup, `--chain solana` is optional. Use `--cluster` to select the Solana network.
 
-## Run a program
+## Run TypeScript
 
 ```sh
-aomi pipeline run 'a={"answer":42}
-return $a'
-aomi pipeline run @swap.aomi --sender "$SENDER"
+aomi pipeline run 'return { answer: 42 }'
+aomi pipeline run @swap.ts --sender "$SENDER"
 ```
 
-Pass a program directly, read `@file` or use `-` for stdin. Include simulation
-in the program for staged work. Use `aomi login` for account runs. Without
+Pass a TypeScript body directly, read `@file` or use `-` for stdin. Include simulation
+in the code for staged work. Use `aomi login` for account runs. Without
 a login, use `--sender` to preview a transaction for an external wallet.
 A private key or agent API key does not grant account access to code mode.
 The CLI prints the result, Build previews

@@ -89,7 +89,7 @@ const surfaceMatrix = [
     runs: "Aomi server",
     state: "Chat sessions or stored Builds",
     signing: "Review link, x402 retrieve or custody commit",
-    trace: ["aomi_search", "aomi_run", "aomi_retrieve", "aomi_commit"],
+    trace: ["aomi_search", "run_code", "aomi_retrieve", "aomi_commit"],
   },
   {
     id: "cli",

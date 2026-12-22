@@ -172,6 +172,29 @@ describe("interactive turn display", () => {
     expect(out).toContain("Check");
     expect(out).not.toContain("secret");
   });
+  it("shows code tools as their own rows, never as an agent", () => {
+    const code = (child_seq: number, extra: object) =>
+      ({
+        type: "task_activity",
+        kind: "code",
+        agent_id: "program",
+        call_id: "run",
+        parent_tool: "run_code",
+        tool_name: "get_balance",
+        step_index: 0,
+        child_seq,
+        display: {
+          icon: "glyph:tool",
+          title: { done: "Checked balance", running: "Checking balance" },
+          chips: [],
+        },
+        ...extra,
+      }) as unknown as Event;
+    const out = render(view([code(1, {}), code(2, { ok: true })]));
+    expect(out).toContain("Checked balance");
+    expect(out).toContain("1 step");
+    expect(out).not.toContain("Agent");
+  });
   it("names the chain on historical amount details without a tool-specific mapper", () => {
     const chip = { kind: "amount", chain: "eip155:8453", label: "2 USDC" };
     const read = tool("archived", "Checked balances", {

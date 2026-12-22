@@ -4,6 +4,10 @@ owner: frontend
 status: authoritative
 sources_of_truth:
   - packages/client/src/references.ts
+  - packages/client/src/account/scheduled.ts
+  - packages/widget/src/scheduled/launch.tsx
+  - packages/widget/src/scheduled/receipt.tsx
+  - packages/widget/src/scheduled/run-review.tsx
   - packages/widget/src/controls/payment-required-gate.tsx
   - packages/widget/src/thread/notice-codes.ts
   - packages/widget/src/thread/reply.tsx
@@ -42,6 +46,8 @@ then records a durable `branch` event listing the removed message keys and turns
 followed by the new user message and the new answer. `SessionSnapshot.events`
 keeps the full ledger for receipts and audit; `SessionSnapshot.messages` and
 `projectConversationEvents` give the active conversation, also after reload.
+A rerun also hides wallet callbacks owned by the removed turns, including
+callbacks that arrive later. The raw ledger still holds the receipts.
 Branch events from the first release kept the user message with replaced text;
 the projection still reads them.
 
@@ -179,12 +185,65 @@ as a UI specification.
 Wallet, token, position and package mentions supply context. A mention alone
 does not activate a package. The model can load it when needed.
 
-## Scheduled tasks
+## Workflows and schedules
 
-Signed-in viewers open Scheduled and Portfolio below New chat; a guest sees
-neither. The account transport reads
-`/api/account/scheduled-intents` and each task's `/runs` history. A run opens
-as a read-only transcript without switching the active conversation. The
+Signed-in viewers open Workflows and Portfolio below New chat. Guests see
+neither entry. Workflows has Saved, Scheduled and Runs tabs. Signed-in viewers
+can write private instructions or ask Aomi in a new chat to create instructions
+or a script. The account transport uses `/api/account/workflows` for saved
+definitions and run receipts. A report runs with read-only tools. A transaction
+run prepares a wallet review. Older definitions without a purpose ask the
+viewer to choose before launching. Script tests simulate in isolation and
+discard drafts. Retrying a launch reuses its request ID.
+
+Amounts may name a token directly or reference a token input. A balance limit
+also names a wallet input. Only a verified balance for that exact wallet and
+deployment enables a slider. A budget and a scheduled amount stay editable as
+decimal text. The server checks balance limits again on execution. Source
+wallets constrain the signers. Recipients and read targets confer no signing
+rights.
+
+The run sheet follows a specific execution even if a newer one starts.
+Scripts can return Markdown or a record with a `report` string. Chat Markdown,
+references and charts render above the separate activity and run details.
+The timestamp opens recent runs for that workflow. Search by time, report
+text or status. A Details section holds the inputs and returned data. The
+transaction panel loads the owned, ordered batch and checks its thread, membership, signer, network and
+revision. In a conversation, wallet actions remain in the activity sidebar.
+Opening the run separately resolves the same request. The wallet decides
+whether to proceed. Confirmed effects come from receipts. A partly completed
+run can start a draft asking Aomi to recheck the remainder. The portal offers
+fresh preparation on expiry or rejection only when the server can rule out a
+wallet attempt for the whole batch.
+
+Chat and workflow reviews share wallet recovery. After an ambiguous response
+to a single-hash report, the client reads the commit again. It clears the
+saved report only if the wallet attempt and hash match and the server has
+not flagged a mismatch. A single visible hash cannot verify a multi-hash
+report. Recovery never asks the wallet to send again.
+
+When a wallet accepted an EIP-5792 batch but the page closed before its result,
+the client asks the wallet for that batch's status in the background and reports
+the hashes, or that it was never submitted. An expired request the wallet did
+see reads as unconfirmed. Commit Service refuses a late report for a batch of
+several transactions.
+
+After Commit Service explicitly refuses a changed Solana message, the next
+user retry renews its blockhash and requests a new signature. A lost response
+keeps the original signature for reconciliation.
+
+Schedules pin the reviewed binding and run at a time or when a read-only
+condition first evaluates to true. A recurring condition re-arms after a false
+observation. Aomi composes the condition in chat. The schedule shows a
+plain summary, the last observed value and the program behind View code. It can
+be reused with a new binding for the same workflow version.
+A review-each-run script runs when the schedule fires and leaves a simulated
+transaction to sign. Review-each-run instructions wait until the viewer starts
+the run. Only eligible agent wallets can opt into automatic runs.
+
+The account transport reads schedules from
+`/api/account/scheduled-intents` and each schedule's `/runs` history. Run history opens
+without switching the active conversation. The
 widget stores the latest seen completion time per viewer. A durable
 `spawned_thread_completed` event adds a report to the originating chat.
 Deleting a schedule requires confirmation.

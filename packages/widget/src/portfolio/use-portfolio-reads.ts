@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   AomiClient,
   CommitView,
@@ -53,11 +60,14 @@ type ReadSession = {
 
 export function usePortfolioReads({
   client,
+  scope,
   addresses,
   commits,
   open,
 }: {
   client: AomiClient;
+  /** The account the reads belong to. Another one drops them all. */
+  scope: string;
   addresses: string[];
   commits?: readonly CommitView[];
   open: boolean;
@@ -79,7 +89,18 @@ export function usePortfolioReads({
     active.current.poll?.abort();
     active.current = { key, confirmed };
   }, []);
-  useEffect(() => () => reset(null, false), [reset]);
+  const [owner, setOwner] = useState(scope);
+  if (owner !== scope) {
+    setOwner(scope);
+    setData(null);
+    setStatus("idle");
+    setAnsweredKey(null);
+    setRefreshing(false);
+    setRefreshFailed(false);
+    setLastRead(0);
+  }
+  // Before paint, so a late answer never lands in the next account.
+  useLayoutEffect(() => () => reset(null, false), [reset, scope]);
 
   const publish = useCallback(
     (next: PortfolioResponse, settled = false) => {

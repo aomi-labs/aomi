@@ -129,7 +129,7 @@ describe("one client for chat and code mode", () => {
     expect(seen).toEqual([chat, chat + "/thread/stream", chat + "/thread"]);
   });
 
-  it("shares the wallet pin across chat and a follow-up program without changing the root client", async () => {
+  it("shares the wallet pin across chat and a follow-up code without changing the root client", async () => {
     const bodies: Record<string, unknown>[] = [];
     const aomi = new Aomi({
       auth: bearer("rest-token"),
@@ -155,7 +155,7 @@ describe("one client for chat and code mode", () => {
     const result = await turn;
     expect(result.builds).toEqual([]);
     expect(result.singleBuild).toThrow();
-    await turn.thread.run({ program: "return 42" });
+    await turn.thread.run({ code: "return 42" });
     await aomi.chat("unbound");
     expect(bodies[0]).toMatchObject({ agent_wallet_id: agentWallet.id });
     expect(bodies[1]).toMatchObject({
@@ -176,7 +176,7 @@ describe("one client for chat and code mode", () => {
       () => trader.chat("x", { sender: signer }),
       () => trader.chat("x", { userState: { wallet_pick: { evm: "w_1" } } }),
       () => trader.thread().send("x", { agentWalletId: "other" }),
-      () => trader.thread().run({ program: "return 42", sender: signer }),
+      () => trader.thread().run({ code: "return 42", sender: signer }),
       () => trader.tx({ chain: 1, to: signer }, { sender: signer }),
       () => trader.call("quote", {}, { agentWalletId: "other" }),
     ];

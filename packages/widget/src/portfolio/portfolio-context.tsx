@@ -12,7 +12,6 @@ import {
 } from "react";
 import type {
   PortfolioResponse,
-  ScopedStorage,
   PortfolioInventoryQuery,
   PortfolioInventory,
   PortfolioTokenChoice,
@@ -21,6 +20,7 @@ import type {
   PriceHistorySpan,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
+import { useFrameNavigation } from "@/frame/navigation";
 import { validIdentifier } from "@/thread/explorer-links";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { useAomi } from "@/account/transport";
@@ -45,7 +45,6 @@ import {
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
 import {
-  isControlled,
   portfolioView,
   positionGroups,
   type PositionRow,
@@ -54,10 +53,6 @@ import {
 import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 
 export type PortfolioContextValue = {
-  /** Whether the frame's main area shows the Portfolio page. */
-  open: boolean;
-  openPage: () => void;
-  closePage: () => void;
   /** The account's wallets, then watched
    * addresses. */
   wallets: PortfolioWalletInfo[];
@@ -105,14 +100,6 @@ const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 export const useOptionalPortfolio = () => useContext(PortfolioContext);
 
-/** The navigation surface for hosts that own the browser URL. */
-export function usePortfolioNavigation() {
-  const portfolio = useOptionalPortfolio();
-  if (!portfolio) return null;
-  const { open, openPage, closePage } = portfolio;
-  return { open, openPage, closePage };
-}
-
 export function usePortfolio(): PortfolioContextValue {
   const value = useContext(PortfolioContext);
   if (!value) throw new Error("usePortfolio needs a PortfolioProvider");
@@ -131,8 +118,6 @@ function accountGroups(wallets: readonly WalletRow[]): PortfolioWalletInfo[] {
         brand: walletName(rows[0]!),
         agent: rows[0]!.kind === "agent",
         addresses,
-        // Linked wallets can start a draft even when the signer is offline.
-        controlled: addresses,
       };
     },
   );
@@ -148,13 +133,10 @@ const isAddressList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length <= MAX_WATCHED && value.every(isAddress);
 
 /**
- * The Portfolio page's state for one frame: which page shows, the last read
- * of every wallet, and the "Ask Aomi" hand-off into a new chat. The composer
+ * The Portfolio page's state for one frame: the last read of every wallet and the "Ask Aomi" hand-off into a new chat. The composer
  * reads the same positions for "$".
  */
-type PortfolioProps = { children: ReactNode };
-
-export function PortfolioProvider(props: PortfolioProps) {
+export function PortfolioProvider({ children }: { children: ReactNode }) {
   const account = useAomiDisplayCache()?.scope.account;
   const widget = useWidgetStorage();
   // A host can override the thread partition. Watches still belong to the account.
@@ -163,19 +145,9 @@ export function PortfolioProvider(props: PortfolioProps) {
     () => (owner ? widget.withPrincipal(owner) : null),
     [owner, widget],
   );
-  return (
-    <WalletPortfolio
-      {...props}
-      key={(storage ?? widget).key("api")}
-      storage={storage}
-    />
-  );
-}
-
-function WalletPortfolio({
-  children,
-  storage,
-}: PortfolioProps & { storage: ScopedStorage | null }) {
+  // Another account starts empty. The provider wraps the chat, so it resets
+  // its own state instead of remounting and losing the draft.
+  const scope = (storage ?? widget).key("api");
   const aomi = useAomi();
   const runtime = useOptionalAomiRuntime();
   const frame = useAomiDisplayCache()?.client;
@@ -188,9 +160,13 @@ function WalletPortfolio({
   const restoring =
     isReady === false || accountStatus === "loading" || isSettling;
   const accountWallets = useMemo(() => accountGroups(kit), [kit]);
-  const [watched, setWatched] = useState<string[]>(
-    () => storage?.getJson(WATCH_KEY, isAddressList) ?? [],
-  );
+  const readWatches = () => storage?.getJson(WATCH_KEY, isAddressList) ?? [];
+  const [watches, setWatches] = useState(() => ({
+    scope,
+    watched: readWatches(),
+  }));
+  if (watches.scope !== scope) setWatches({ scope, watched: readWatches() });
+  const { watched } = watches;
   const wallets = useMemo(() => {
     const linked = new Set(
       accountWallets.flatMap((wallet) =>
@@ -206,7 +182,8 @@ function WalletPortfolio({
     () => wallets.flatMap((wallet) => wallet.addresses),
     [wallets],
   );
-  const [open, setOpen] = useState(false);
+  const { page, navigate } = useFrameNavigation();
+  const open = page.name === "portfolio";
   const {
     data,
     status,
@@ -221,23 +198,16 @@ function WalletPortfolio({
     forget,
   } = usePortfolioReads({
     client: aomi.raw,
+    scope,
     addresses,
     open,
     commits: runtime?.commits,
   });
-  const openPage = useCallback(() => {
-    setOpen(true);
-    onOpen();
-  }, [onOpen]);
-  const closePage = useCallback(() => setOpen(false), []);
-
-  // Opening any chat (the list, New chat, Ask) leaves the page.
-  const threadId = runtime?.currentThreadId;
-  const lastThread = useRef(threadId);
+  const opened = useRef(onOpen);
+  opened.current = onOpen;
   useEffect(() => {
-    if (lastThread.current !== threadId) setOpen(false);
-    lastThread.current = threadId;
-  }, [threadId]);
+    if (open) opened.current();
+  }, [open, scope]);
 
   const packageItems = usePackagePickerItems();
   // The read's own display names win over the picker's list, which only
@@ -280,7 +250,7 @@ function WalletPortfolio({
       if (
         walletId &&
         walletId !== "all" &&
-        rows.every((row) => row.wallet.id === walletId && isControlled(row))
+        rows.every((row) => row.wallet.id === walletId)
       ) {
         const addresses = new Set(
           rows.map((row) => normalizeAddress(row.address)),
@@ -300,7 +270,7 @@ function WalletPortfolio({
         }
       }
       const thread = await runtime.createThread();
-      setOpen(false);
+      navigate({ name: "chat" });
       requestCapabilityMention(
         {
           kind: tag.kind,
@@ -313,7 +283,7 @@ function WalletPortfolio({
         frame,
       );
     },
-    [frame, kit, packageNames, runtime],
+    [frame, kit, navigate, packageNames, runtime],
   );
 
   const inventory = useCallback(
@@ -351,9 +321,9 @@ function WalletPortfolio({
   const saveWatches = useCallback(
     (next: string[]) => {
       storage?.setJson(WATCH_KEY, next);
-      setWatched(next);
+      setWatches({ scope, watched: next });
     },
-    [storage],
+    [scope, storage],
   );
   const watch = useCallback(
     (input: string) => {
@@ -386,9 +356,6 @@ function WalletPortfolio({
 
   const value = useMemo<PortfolioContextValue>(
     () => ({
-      open,
-      openPage,
-      closePage,
       wallets,
       data,
       status: restoring ? "loading" : status,
@@ -412,11 +379,8 @@ function WalletPortfolio({
       ask,
       history,
       canRefresh,
-      closePage,
       data,
       load,
-      open,
-      openPage,
       packageNames,
       positions,
       refresh,

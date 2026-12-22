@@ -1,0 +1,311 @@
+"use client";
+
+import { useContext, useState } from "react";
+import { type Workflow, type WorkflowRun } from "@aomi-labs/client";
+import type { WorkflowsTab } from "@/frame/navigation";
+import { CalendarBlankIcon, ChatCircleIcon, PlayIcon } from "@/icons/ui-icons";
+import { TraceAttributionProvider } from "@/thread/trace-attribution";
+import { AomiButton } from "@/ui/aomi/button";
+import { SectionTabs } from "@/ui/aomi/section-tabs";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
+import { useAskWorkflow } from "./ask";
+import { Detail } from "./detail";
+import { Dialog } from "./dialog";
+import { Write } from "./editor";
+import { ScheduledContext, useOpenWorkflows } from "./frame";
+import { Launch } from "./launch";
+import { WorkflowLedger } from "./ledger";
+import { LoadState } from "./load-state";
+import {
+  duration,
+  fullTime,
+  requiresDecision,
+  runFilters,
+  runState,
+  sources,
+} from "./model";
+import { Mark } from "./mark";
+import { Receipt } from "./receipt";
+import { NewWorkflow, Saved } from "./saved";
+import { ScheduleDetail } from "./schedule-detail";
+import { ScheduleList } from "./schedules";
+import { useWorkflows } from "./use-workflows";
+import { When } from "./when";
+
+const TABS = { saved: "Saved", schedules: "Scheduled", runs: "Runs" } as const;
+const tabs = Object.values(TABS);
+const tabIds = Object.fromEntries(
+  Object.entries(TABS).map(([id, label]) => [label, id]),
+) as Record<(typeof tabs)[number], WorkflowsTab>;
+
+/** A form over the open page. It is a draft, so it is not part of the URL. */
+export type Panel =
+  | { step: "write"; item?: Workflow }
+  | { step: "schedule"; item: Workflow }
+  | { step: "launch"; item: Workflow; previous?: WorkflowRun };
+
+const sourceIcons = {
+  manual: PlayIcon,
+  chat: ChatCircleIcon,
+  schedule: CalendarBlankIcon,
+};
+
+export function Hub({
+  owner,
+  tab,
+  id,
+}: {
+  owner: string;
+  tab: WorkflowsTab;
+  /** The workflow, schedule or run open on the tab. */
+  id?: string;
+}) {
+  const { tasks, refresh, count, unread } = useContext(ScheduledContext)!;
+  const open = useOpenWorkflows();
+  /** A run just launched: its job id, then its own id once it starts. */
+  const [pending, setPending] = useState<{
+    job: string;
+    name: string;
+    run?: string;
+  }>();
+  const runId = pending?.job ?? (tab === "runs" ? id : undefined);
+  const { data, isError, refetch } = useWorkflows(owner, { active: !runId });
+  const [panel, setPanel] = useState<Panel>();
+  /** The place that shows “Schedule saved.” */
+  const [notice, setNotice] = useState("");
+  const { ask, failure } = useAskWorkflow();
+  // Going anywhere else, with Back too, drops a form and an old notice.
+  const place = tab + "/" + (id ?? "");
+  const [shown, setShown] = useState(place);
+  if (shown !== place) {
+    setShown(place);
+    setPanel(undefined);
+    if (!pending?.run || pending.run !== id) setPending(undefined);
+    if (notice !== place) setNotice("");
+  }
+  const active = tasks?.filter((t) => !t.manual) ?? [];
+  const runs = data?.runs ?? [];
+  const receipt = runs.find((r) =>
+    pending ? r.job_id === pending.job : r.thread_id === runId,
+  );
+  // A workflow just saved opens before the list has it.
+  const [saved, setSaved] = useState<Workflow>();
+  const workflow = (id?: string | null) => {
+    const listed = data?.workflows.find((w) => w.id === id);
+    return saved && saved.id === id && saved.version >= (listed?.version ?? 0)
+      ? saved
+      : listed;
+  };
+  const task =
+    tab === "schedules" && !runId ? tasks?.find((t) => t.id === id) : undefined;
+  /** Back to the list, from a form or an open item. */
+  const close = () => {
+    setPanel(undefined);
+    setPending(undefined);
+    if (pending) open("runs");
+    else if (id) open(tab);
+    if (runId) void refetch();
+  };
+  const view = (item: Workflow) => {
+    setPanel(undefined);
+    open("saved", item.id);
+  };
+  const done = (jobId: string) => {
+    if (panel?.step === "schedule") {
+      setNotice("schedules/");
+      open("schedules");
+    } else if (panel?.item) {
+      setPending({ job: jobId, name: panel.item.name });
+      setPanel(undefined);
+    }
+    refresh();
+    void refetch();
+  };
+  const chatFailure = failure && (
+    <p role="alert" className="type-meta text-aomi-danger px-5 py-2">
+      Couldn’t open a chat. Try again.
+    </p>
+  );
+  const [linked, version] = (tab === "saved" && id?.split("@")) || [];
+  const linkedWorkflow = workflow(linked);
+  const detail =
+    !version || linkedWorkflow?.version === Number(version)
+      ? linkedWorkflow
+      : undefined;
+  const sheet =
+    panel?.step === "write" ? (
+      <Write
+        initial={panel.item}
+        back={() => setPanel(undefined)}
+        close={close}
+        done={(item) => {
+          setSaved(item);
+          view(item);
+          void refetch();
+        }}
+      />
+    ) : panel ? (
+      <Launch
+        workflow={panel.item}
+        schedules={active}
+        scheduled={panel.step === "schedule"}
+        previousRun={panel.step === "launch" ? panel.previous : undefined}
+        close={close}
+        back={() => setPanel(undefined)}
+        done={done}
+        ask={ask}
+      />
+    ) : runId ? (
+      <Receipt
+        key={runId}
+        id={runId}
+        initial={receipt}
+        launching={!!pending}
+        started={(run) => {
+          setPending((launch) => launch && { ...launch, run });
+          open("runs", run);
+        }}
+        workflow={(run) => workflow(run?.workflow_id)}
+        restart={(run) => {
+          const item = workflow(run.workflow_id);
+          return item && item.version === run.workflow_version
+            ? () => setPanel({ step: "launch", item, previous: run })
+            : undefined;
+        }}
+        name={pending?.name ?? receipt?.name ?? "Workflow run"}
+        runs={runs}
+        select={(run) => open("runs", run.thread_id)}
+        ask={ask}
+        close={close}
+      />
+    ) : task ? (
+      <ScheduleDetail
+        key={task.id}
+        task={task}
+        workflow={workflow(task.workflow_id)}
+        runs={runs}
+        ask={ask}
+      />
+    ) : detail ? (
+      <Detail
+        item={detail}
+        activeRun={runs.find(
+          (r) =>
+            r.workflow_id === detail.id &&
+            r.workflow_version === detail.version &&
+            !r.test &&
+            (requiresDecision(r) || r.status === "review"),
+        )}
+        tasks={active.filter((t) => !t.retired && t.workflow_id === detail.id)}
+        close={close}
+        ask={ask}
+        change={setPanel}
+        onRemoved={() => {
+          setSaved(undefined);
+          close();
+          refresh();
+          void refetch();
+        }}
+      />
+    ) : linked && data ? (
+      <Dialog
+        title="Version unavailable"
+        description="Workflow"
+        close={close}
+        actions={
+          linkedWorkflow && (
+            <AomiButton onClick={() => view(linkedWorkflow)}>
+              View latest version
+            </AomiButton>
+          )
+        }
+      >
+        This reference points to an earlier version or a workflow that is no
+        longer available.
+      </Dialog>
+    ) : null;
+  return (
+    <TraceAttributionProvider>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="type-title-page">Workflows</h2>
+        <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
+      </div>
+      <div className="border-aomi-border -mt-2 border-b">
+        <SectionTabs
+          label="Workflows"
+          items={tabs}
+          value={TABS[tab]}
+          onChange={(label) => open(tabIds[label])}
+          counts={count ? { Scheduled: count } : undefined}
+          unread={
+            unread ||
+            runs.some((r) => requiresDecision(r) || r.status === "review")
+              ? "Runs"
+              : undefined
+          }
+        />
+      </div>
+      {!sheet && chatFailure}
+      {notice === place && (
+        <p role="status" className="type-meta text-aomi-muted">
+          Schedule saved.
+        </p>
+      )}
+      {tab === "schedules" ? (
+        <ScheduleList id={id} workflows={data?.workflows} />
+      ) : !data ? (
+        <LoadState
+          what="your workflows"
+          failed={isError}
+          retry={() => void refetch()}
+        />
+      ) : tab === "saved" ? (
+        <Saved
+          workflows={data.workflows}
+          tasks={active}
+          ask={ask}
+          view={view}
+        />
+      ) : (
+        <WorkflowLedger
+          kind="runs"
+          filters={runFilters}
+          rows={runs.map((r) => {
+            const Icon = sourceIcons[r.source];
+            const status = runState(r);
+            const source = r.test ? "Test run" : sources[r.source];
+            return {
+              id: r.thread_id,
+              name: r.name,
+              mark: <Mark workflow={workflow(r.workflow_id)} kind={r.kind} />,
+              description: <When at={r.started_at} />,
+              source,
+              icon: <Icon size={16} />,
+              detail:
+                duration(r) === "—" ? source : `${source} · ${duration(r)}`,
+              time: duration(r),
+              status,
+              search: source + " " + fullTime(r.started_at),
+              filters: [status.label],
+              open: () => open("runs", r.thread_id),
+            };
+          })}
+          empty={{
+            icon: <PlayIcon />,
+            title: "No runs yet",
+            description: "Runs you start and scheduled reports appear here.",
+          }}
+        />
+      )}
+      {sheet && (
+        <SheetStack
+          onClose={close}
+          className="max-h-[min(820px,94dvh)] max-w-[480px]"
+        >
+          {sheet}
+          {chatFailure}
+        </SheetStack>
+      )}
+    </TraceAttributionProvider>
+  );
+}

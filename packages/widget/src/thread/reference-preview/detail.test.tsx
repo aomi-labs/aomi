@@ -33,11 +33,13 @@ it("scopes balance and chart to the verified deployment and excludes watched add
   const row = (
     chain: string,
     address: string,
-    controlled: boolean,
+    linked: boolean,
     amount: number,
   ) => ({
-    wallet: { id: "w1", controlled: controlled ? ["mine"] : [] },
-    address: controlled ? "mine" : "watch",
+    wallet: linked
+      ? { id: "w1", addresses: ["mine"], walletIds: ["w_1"] }
+      : { id: "watch", addresses: ["watch"] },
+    address: linked ? "mine" : "watch",
     token: {
       chain,
       address,

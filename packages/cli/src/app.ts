@@ -665,14 +665,14 @@ const commands = {
     BRIEFS.pipeline,
     {
       run: command(
-        "Run a program and print its result and simulated Builds as JSON",
+        "Run TypeScript and print its result and simulated Builds as JSON",
         {
           backendUrl: conn.backendUrl,
           ...scoped,
           sender: text("Address for simulation", { placeholder: "address" }),
           idempotencyKey: text("Reuse when retrying", { placeholder: "key" }),
         },
-        [arg("Program, @file or - for stdin", "program")],
+        [arg("TypeScript body, @file or - for stdin", "code")],
         pipeline.run,
       ),
       ops: command(

@@ -77,6 +77,56 @@ describe("aomi.account", () => {
     );
   });
 
+  it("requests Instant only for the creating connection and returns the admin review path", async () => {
+    const { aomi, calls } = backend({
+      "POST /v1/account/agent-wallets": () =>
+        Response.json({ id: "aw_1", name: "Trading" }),
+      "POST /v1/account/agent-wallets/aw_1/policy/propose": () =>
+        Response.json({
+          status: "waiting",
+          rules: { pending: { id: "ch_1" } },
+        }),
+    });
+    const wallet = await aomi.account.wallets.createAgentWallet({
+      name: "Trading",
+      askMode: "instant",
+    });
+    expect(wallet).toMatchObject({ id: "aw_1", approvalPath: "/policy/ch_1" });
+    expect(calls.map((call) => call.body)).toEqual([
+      { name: "Trading" },
+      { instant_here: true },
+    ]);
+  });
+
+  it("surfaces proposal errors and retries without recreating the wallet", async () => {
+    const { aomi, calls } = backend({
+      "POST /v1/account/agent-wallets": () =>
+        Response.json({ id: "aw_1", name: "Trading" }),
+      "POST /v1/account/agent-wallets/aw_1/policy/propose": vi
+        .fn()
+        .mockReturnValueOnce(
+          Response.json({ error: "scope_denied" }, { status: 403 }),
+        )
+        .mockReturnValueOnce(
+          Response.json({
+            status: "waiting",
+            rules: { pending: { id: "ch_2" } },
+          }),
+        ),
+    });
+    await expect(
+      aomi.account.wallets.createAgentWallet({
+        id: "aw_1",
+        name: "Trading",
+        askMode: "instant",
+      }),
+    ).rejects.toMatchObject({ code: "scope_denied" });
+    await expect(aomi.account.wallets.requestInstant("aw_1")).resolves.toBe(
+      "/policy/ch_2",
+    );
+    expect(calls).toHaveLength(3);
+  });
+
   it("creates an agent wallet and puts a thread on both of its keys", async () => {
     const wallet = {
       id: "aw_1",
