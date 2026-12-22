@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useNotification } from "@aomi-labs/react";
-import { XIcon } from "@/icons/ui-icons";
+import { CheckCircleIcon, WalletIcon, XIcon } from "@/icons/ui-icons";
 import { useAccountCredits } from "@/account/use-account-credits";
 import { CreditCheckoutDialog } from "@/account/usage/credits/credit-checkout-dialog";
 import { testIds } from "@/test-ids";
@@ -45,11 +45,19 @@ export function CreditNotice({
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paid, setPaid] = useState(false);
   return (
-    <div
-      className="type-control text-aomi-muted flex flex-wrap items-baseline gap-x-2 gap-y-1"
-      role="status"
-    >
+    <div className="type-control text-aomi-muted" role="status">
       <span>
+        {paid ? (
+          <CheckCircleIcon
+            aria-hidden
+            className="text-aomi-success mr-1.5 inline size-3.5"
+          />
+        ) : (
+          <WalletIcon
+            aria-hidden
+            className="text-aomi-warning mr-1.5 inline size-3.5"
+          />
+        )}
         {paid
           ? "Funds added. You can try again."
           : "There aren’t enough credits for this request."}
@@ -57,7 +65,7 @@ export function CreditNotice({
       {active && !paid && (
         <button
           type="button"
-          className="text-aomi-accent font-medium hover:underline"
+          className="text-aomi-accent ml-2 font-medium whitespace-nowrap hover:underline"
           onClick={() => setCheckoutOpen(true)}
         >
           Add funds

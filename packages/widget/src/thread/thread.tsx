@@ -13,8 +13,10 @@ import {
   CopyIcon,
   CubeIcon,
   ImageIcon,
+  LinkBreakIcon,
   MagnifyingGlassIcon,
   PaperPlaneTiltIcon,
+  PauseIcon,
   PencilSimpleIcon,
   PlugsIcon,
   PlusIcon,
@@ -274,9 +276,13 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
     <div
       role="alert"
       data-testid={testIds.threadLoadError}
-      className="aui-assistant-notice aui-thread-load-error bg-aomi-surface text-aomi-fg border-aomi-border rounded-card type-row w-full max-w-sm border px-4 py-3 font-normal"
+      className="aui-assistant-notice aui-thread-load-error bg-aomi-raised text-aomi-fg border-aomi-danger-line rounded-card type-row w-full max-w-sm border px-4 py-3 font-normal"
     >
       <div className="aui-assistant-notice-title mb-1 font-medium">
+        <LinkBreakIcon
+          aria-hidden
+          className="text-aomi-danger mr-1.5 inline size-4"
+        />
         Couldn&apos;t load this conversation
       </div>
       <div className="aui-assistant-notice-message text-aomi-muted leading-5">
@@ -697,7 +703,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
 const MessageError: FC = () => {
   return (
     <MessagePrimitive.Error>
-      <ErrorPrimitive.Root className="aui-message-error-root border-destructive bg-destructive/10 text-destructive dark:bg-destructive/5 rounded-control type-row mt-2 border p-3 font-normal dark:text-red-200">
+      <ErrorPrimitive.Root className="aui-message-error-root border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger-strong rounded-card type-row mt-2 border p-3 font-normal">
         <ErrorPrimitive.Message className="aui-message-error-message line-clamp-2" />
       </ErrorPrimitive.Root>
     </MessagePrimitive.Error>
@@ -796,7 +802,7 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
     <MessagePrimitive.Root asChild>
       <div
         className={cn(
-          "aui-assistant-message-root animate-in fade-in duration-slow ease-aomi relative mx-auto w-full max-w-[var(--thread-max-width)]",
+          "aui-assistant-message-root animate-in fade-in duration-slow ease-aomi relative mx-auto w-full max-w-[var(--thread-max-width)] motion-reduce:animate-none",
           showFinishedEmptyMessage ? "-mt-3 py-0" : "py-4",
         )}
         data-role="assistant"
@@ -808,13 +814,24 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
               <div
                 data-testid={testIds.notice}
                 className={cn(
-                  "aui-assistant-notice bg-aomi-surface text-aomi-fg rounded-card type-row border px-4 py-3 font-normal",
+                  "aui-assistant-notice bg-aomi-raised text-aomi-fg rounded-card type-row border px-4 py-3 font-normal",
                   pause
                     ? "aui-assistant-notice-paused border-aomi-border"
-                    : "aui-assistant-notice-error border-destructive/40",
+                    : "aui-assistant-notice-error border-aomi-danger-line",
                 )}
               >
                 <div className="aui-assistant-notice-title mb-1 font-medium">
+                  {pause ? (
+                    <PauseIcon
+                      aria-hidden
+                      className="text-aomi-warning mr-1.5 inline size-4"
+                    />
+                  ) : (
+                    <LinkBreakIcon
+                      aria-hidden
+                      className="text-aomi-danger mr-1.5 inline size-4"
+                    />
+                  )}
                   {pause?.title ?? notice?.aomiNoticeTitle ?? "Error"}
                 </div>
                 <div className="aui-assistant-notice-message text-aomi-muted leading-5">
@@ -970,7 +987,7 @@ const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root asChild>
       <div
-        className="aui-user-message-root animate-in fade-in slide-in-from-bottom-1 duration-fast ease-aomi mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(28px,1fr)_minmax(0,auto)] gap-y-2 px-2 py-4 first:mt-3 last:mb-5 md:grid-cols-[minmax(72px,1fr)_minmax(0,auto)] [&:where(>*)]:col-start-2"
+        className="aui-user-message-root animate-in fade-in slide-in-from-bottom-1 duration-fast ease-aomi mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(28px,1fr)_minmax(0,auto)] gap-y-2 px-2 py-4 first:mt-3 last:mb-5 motion-reduce:animate-none md:grid-cols-[minmax(72px,1fr)_minmax(0,auto)] [&:where(>*)]:col-start-2"
         data-role="user"
         data-testid={testIds.userMessage}
       >
@@ -1000,7 +1017,7 @@ const UserMessage: FC = () => {
         {sendFailure && (
           <p
             role="alert"
-            className="aui-user-message-error text-destructive type-meta col-start-2 max-w-[32rem] justify-self-end"
+            className="aui-user-message-error text-aomi-danger type-meta col-start-2 max-w-[32rem] justify-self-end"
           >
             Message wasn&apos;t sent. {sendFailure}
           </p>
