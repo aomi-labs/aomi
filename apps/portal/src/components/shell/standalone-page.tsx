@@ -33,6 +33,11 @@ export function StandalonePage(props: {
     <WidgetScope>
       <WalletPickerProvider>
         <main className="bg-aomi-bg text-aomi-fg relative h-full w-full">
+          <img
+            alt=""
+            src="/assets/images/permission-sky.svg"
+            className="pointer-events-none absolute right-0 top-0 w-3/4 max-w-[920px] select-none"
+          />
           {/* Brand mark: the logo scales with its font size (allowed literal). */}
           <Link
             to="/"

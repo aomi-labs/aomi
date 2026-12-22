@@ -348,7 +348,7 @@ export function ConsentSheet({
         description={
           destination ? (
             <>
-              Return to <bdi className="break-all">{destination}</bdi>
+              Return to <bdi className="break-all font-mono">{destination}</bdi>
             </>
           ) : (
             "Review access to your Aomi account."
@@ -387,7 +387,7 @@ export function ConsentSheet({
         </div>
         {(access.length > 0 || agent) && (
           <section className="border-aomi-border border-t py-3">
-            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
+            <h3 className="type-section mb-1 flex items-center gap-2">
               <UserCheckIcon aria-hidden size={18} />
               Account access
             </h3>
@@ -407,7 +407,7 @@ export function ConsentSheet({
         )}
         {lines.includes(BUDGET) && (
           <section className="border-aomi-border border-t py-3">
-            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
+            <h3 className="type-section mb-1 flex items-center gap-2">
               <CoinsIcon aria-hidden size={18} />
               Aomi credits
             </h3>
@@ -419,7 +419,7 @@ export function ConsentSheet({
         )}
         {lines.includes(SIGN) && (
           <section className="border-aomi-border border-t py-3">
-            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
+            <h3 className="type-section mb-1 flex items-center gap-2">
               <WalletIcon aria-hidden size={18} />
               Trade approvals
             </h3>

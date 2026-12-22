@@ -493,12 +493,13 @@ export function CommitSignPanel({
     <AomiSheet backdrop={false}>
       <SheetHeader
         title={message ? "Review signature" : "Review trade"}
-        description={[
-          `From ${from}`,
-          expiry ?? commitRelativeTime(view.created_at),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        description={
+          <span className="font-mono">
+            {[`From ${from}`, expiry ?? commitRelativeTime(view.created_at)]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        }
         onClose={onClose}
       />
       {request}
