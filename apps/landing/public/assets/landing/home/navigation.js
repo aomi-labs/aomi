@@ -205,7 +205,7 @@ function enhanceNavigation() {
     }
   });
   window.addEventListener("resize", () => {
-    if (window.innerWidth > 1159) mobile.close();
+    if (window.innerWidth > 920) mobile.close();
     const button = document.querySelector(
       ".landing-nav-trigger[aria-expanded='true']",
     );
