@@ -116,17 +116,17 @@ function scheduleHint(tasks: ScheduledThreadView[]) {
 function Templates({ ask }: { ask: Ask }) {
   return (
     <>
-      <h3 className="type-row font-medium">Start with a template</h3>
+      <h3 className="type-section-page">Start with a template</h3>
       <div className="grid gap-3 @2xl:grid-cols-3">
         {templates.map(({ name, hint, kind, prompt, Icon }) => (
           <button
             type="button"
             key={name}
             onClick={() => ask(prompt)}
-            className="border-aomi-border hover:bg-aomi-fill-hover rounded-card flex min-w-0 flex-col gap-3 border p-4 text-left"
+            className="border-aomi-border bg-aomi-raised hover:bg-aomi-fill-hover rounded-card flex min-w-0 flex-col gap-3 border p-4 text-left"
           >
             <span className="type-meta text-aomi-muted flex w-full items-center gap-1">
-              <MarkTile className="bg-aomi-accent-subtle text-aomi-accent-strong">
+              <MarkTile>
                 <Icon size={19} />
               </MarkTile>
               <span className="ml-auto">{kind}</span>
@@ -177,9 +177,9 @@ export function Saved({
     <>
       <Templates ask={ask} />
       <div className="mt-3 flex items-center justify-between gap-2">
-        <h3 className="type-row shrink-0 font-medium">
+        <h3 className="type-section-page shrink-0">
           Your workflows{" "}
-          <span className="text-aomi-muted ml-1">{workflows.length}</span>
+          <span className="text-aomi-muted type-meta ml-1 font-sans font-normal">{workflows.length}</span>
         </h3>
         <ListSearch label="Search workflows" query={query} search={search} />
       </div>

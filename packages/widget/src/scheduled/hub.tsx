@@ -274,6 +274,8 @@ export function Hub({
             const Icon = sourceIcons[r.source];
             const status = runState(r);
             const source = r.test ? "Test run" : sources[r.source];
+            const elapsed = duration(r);
+            const time = <span className="font-mono">{elapsed}</span>;
             return {
               id: r.thread_id,
               name: r.name,
@@ -282,8 +284,10 @@ export function Hub({
               source,
               icon: <Icon size={16} />,
               detail:
-                duration(r) === "—" ? source : `${source} · ${duration(r)}`,
-              time: duration(r),
+                elapsed === "—" ? source : (
+                  <>{source} · {time}</>
+                ),
+              time,
               status,
               search: source + " " + fullTime(r.started_at),
               filters: [status.label],
