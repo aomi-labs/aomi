@@ -190,6 +190,38 @@ describe("buildEvmExecutionRuntime", () => {
       expect(getCallsStatus).toHaveBeenCalledWith({ id: "batch" });
     });
 
+    it("deduplicates repeated atomic bundle receipt hashes and maps 400 off-chain failures", async () => {
+      const getCallsStatus = vi
+        .fn()
+        .mockResolvedValueOnce({
+          chainId: arbitrum.id,
+          status: "success",
+          receipts: [
+            { transactionHash: "0xAbC" },
+            { transactionHash: "0xabc" },
+          ],
+        })
+        .mockResolvedValueOnce({
+          chainId: arbitrum.id,
+          status: "failure",
+          statusCode: 400,
+          receipts: [],
+        });
+      const runtime = buildEvmExecutionRuntime({
+        activeConnector: { id: "io.metamask" },
+        activeEvmConnection: { address, chainId: arbitrum.id },
+        getWalletClientFor: vi
+          .fn()
+          .mockResolvedValue({ account: { address }, getCallsStatus }),
+      } as unknown as EvmWalletRuntime);
+      await expect(
+        runtime.getEvmCallsStatus!("batch", arbitrum.id),
+      ).resolves.toEqual(["0xAbC"]);
+      await expect(
+        runtime.getEvmCallsStatus!("batch", arbitrum.id),
+      ).resolves.toEqual([]);
+    });
+
     it("answers the hashes of a bundle that landed and reverted", async () => {
       const failed = Object.assign(new Error("Call bundle failed"), {
         name: "BundleFailedError",

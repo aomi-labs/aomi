@@ -8,7 +8,11 @@ import {
 } from "viem";
 import { AomiError } from "./api-error";
 import type { EvmWallet } from "./wallet/types";
-import { toViemSignMessageArgs, toViemSignTypedDataArgs } from "./wallet-utils";
+import {
+  uniqueReceiptHashes,
+  toViemSignMessageArgs,
+  toViemSignTypedDataArgs,
+} from "./wallet-utils";
 
 /**
  * `signer.evm` from a viem wallet client. A local account (a private key)
@@ -144,12 +148,13 @@ export function viemSigner(wallet: WalletClient): EvmWallet {
             { callsId: id },
           );
         });
-      if (status !== "success" || receipts.length === 0)
+      const hashes = uniqueReceiptHashes(receipts);
+      if (status !== "success" || !hashes)
         throw new AomiError(
           "calls_failed",
           `The wallet reports the call bundle ${status ?? "unknown"}`,
         );
-      return receipts.map((receipt) => receipt.transactionHash);
+      return hashes;
     },
     getCallsStatus: async (id, chainId) =>
       settledCalls(await wallet.getCallsStatus({ id }), chainId),
@@ -165,9 +170,9 @@ export function settledCalls(
   connectedChainId?: number,
 ): string[] | undefined {
   if ((calls.chainId ?? connectedChainId) !== chainId) return;
-  if (calls.statusCode === 400) return [];
-  if (calls.status === "pending" || !calls.receipts?.length) return;
-  return calls.receipts.map((receipt) => receipt.transactionHash);
+  if (calls.statusCode === 400 && !calls.receipts?.length) return [];
+  if (calls.status === "pending") return;
+  return uniqueReceiptHashes(calls.receipts);
 }
 
 /** EIP-5792 v2 `atomic`, or the older `atomicBatch`. */

@@ -1,3 +1,4 @@
+import { uniqueReceiptHashes } from "../wallet-utils";
 import { createPublicClient, createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { Hex } from "viem";
@@ -324,12 +325,8 @@ export function extractBatchTransactionHashes(batchResult: unknown): string[] {
         receipts?: Array<{ transactionHash?: string; hash?: string }>;
       }
     ).receipts ?? [];
-  const hashes = receipts.flatMap((receipt) => {
-    const hash = receipt.transactionHash ?? receipt.hash;
-    return hash ? [hash] : [];
-  });
-
-  if (hashes.length === 0) {
+  const hashes = uniqueReceiptHashes(receipts);
+  if (!hashes) {
     throw new Error("wallet_send_calls_missing_transaction_hash");
   }
 
