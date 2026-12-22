@@ -30,7 +30,6 @@ const env: EdgeEnv = {
   BACKEND_ORIGINS: "https://backend.example",
   MANAGER_ORIGIN: MANAGER,
   API_SERVER_ORIGIN: "https://agent.example",
-  BUILD_DEFAULT_PLATFORM: "web",
   EDGE_TOPOLOGY: "default",
   EDGE_SERVICE_PRIVATE_KEY: DEV_PRIVATE_KEY,
 };
@@ -38,7 +37,6 @@ const env: EdgeEnv = {
 const PROJECT = {
   id: 7,
   repository_link: "octo/package",
-  platform_name: "web",
   installation_id: 99,
   agents: [{ id: 11, name: "api", is_active: true }],
 };
@@ -162,7 +160,6 @@ describe("build control plane: launch and deployments", () => {
     expect(body.projects[0]).toMatchObject({
       id: 7,
       repositoryLink: "octo/package",
-      platformName: "web",
     });
     const [call] = seen;
     const url = new URL(call.url);

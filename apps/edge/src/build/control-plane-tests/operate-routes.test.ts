@@ -122,8 +122,8 @@ describe("operateChannelsRoute", () => {
   it("lists the builder's channels with the agents its publisher owns", async () => {
     setSession({ githubUserId: "gh-1" });
     const agents = [
-      { id: 77, slug: "alice/world", label: "World", projectId: 42 },
-      { id: 78, slug: "alice/solo", label: "Solo", projectId: null },
+      { id: 77, slug: "alice/world", label: "World", projectId: 42, ready: true, status: "active" },
+      { id: 78, slug: "alice/solo", label: "Solo", projectId: null, ready: false, status: "needs_rebuild" },
     ];
     client.listUserChannels.mockResolvedValue({
       channels: [{ id: "b1", platformUsername: "mybot" }],
@@ -522,7 +522,6 @@ const operateReq = (name: string, qs = "") =>
 
 const PROJECT = {
   project: { id: 42, repositoryLink: "o/world" },
-  platform: "community",
 };
 
 function payments(events: unknown[] = []) {
@@ -584,7 +583,6 @@ const soloTx = {
   agentId: 78,
   createdAt: 1_700_000_100,
   projectId: null,
-  platform: null,
 };
 
 describe("operate reads are one account result", () => {
@@ -603,7 +601,6 @@ describe("operate reads are one account result", () => {
         { agentId: 78, agent: "solo", slug: "alice/solo", projectId: null },
       ],
       dashboardLinks: [],
-      platformMetrics: [],
     };
     client.getUserObservability.mockResolvedValue(snapshot);
     const res = await operateObservabilityRoute(operateReq("observability"));
@@ -791,7 +788,7 @@ describe("operate reads are one account result", () => {
 
   it("lists model keys with the agents a key can fund", async () => {
     const agents = [
-      { id: 78, slug: "alice/solo", label: "Solo", projectId: null },
+      { id: 78, slug: "alice/solo", label: "Solo", projectId: null, ready: false, status: "needs_rebuild" },
     ];
     client.listBuilderModelKeys.mockResolvedValue({ keys: [], agents });
     const res = await operateModelKeysRoute(operateReq("model-keys"));
@@ -807,7 +804,6 @@ describe("operateAgentDetailRoute", () => {
 
   const detail = (windowSeconds = 86400) => ({
     project: null,
-    platform: null,
     windowSeconds,
     agent: { agentId: 78, name: "solo", slug: "alice/solo" },
   });

@@ -20,10 +20,6 @@ vi.mock("@/components/control-plane/github-session-context", () => ({
   }),
 }));
 
-vi.mock("@/features/packages/hooks", () => ({
-  usePublisher: () => ({ data: {agents: [...AGENTS.map(agent => ({id: agent.slug, status: "active", live_release: 1})), {id: "octocat/old", status: "needs_rebuild", live_release: 1}]} }),
-}));
-
 vi.mock("./client", () => ({
   operateFetch: vi.fn(),
 }));
@@ -59,11 +55,13 @@ function mockSession(partial: {
 const AGENTS = [
   {
     id: 11,
+    ready: true,
+    status: "active",
     slug: "ceciliaz030/playground-example",
     label: "playground-example",
     projectId: 1,
   },
-  { id: 12, slug: "ceciliaz030/solo", label: "solo", projectId: null },
+  { id: 12, ready: true, status: "active", slug: "ceciliaz030/solo", label: "solo", projectId: null },
 ];
 
 const CHANNEL = {
@@ -141,7 +139,7 @@ describe("ChannelsView", () => {
     fetchSpy.mockRestore();
   });
 
-  it("honors manager readiness over a stale publisher list", async () => {
+  it("disables active agents until Manager reports them ready", async () => {
     mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
     mockedOperateFetch.mockResolvedValue({ agents: [{...AGENTS[0], ready: false, status: "active"}], channels: [] });
     render(<ChannelsView />);
@@ -666,7 +664,7 @@ describe("ChannelsView", () => {
 
 it("blocks migrated agents even when a configuration is selected", async () => {
   mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
-  const migrated = {id: 93, label: "Migrated", slug: "octocat/old", projectId: null};
+  const migrated = {id: 93, ready: false, status: "needs_rebuild", label: "Migrated", slug: "octocat/old", projectId: null};
 
     mockedOperateFetch.mockResolvedValue({agents: [migrated], channels: []});
     render(<ChannelsView />);

@@ -44,8 +44,8 @@ export type Channel = z.output<typeof Channel>;
 
 /** An agent the builder's publisher owns, offered by the channel and model-key pickers. */
 export const OperableAgent = wire({
-  ready: z.boolean().optional(),
-  status: z.string().optional(),
+  ready: z.boolean(),
+  status: z.string(),
   id: num(),
   /** `publisher/name`. */
   slug: text(),

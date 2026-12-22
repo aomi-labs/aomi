@@ -111,34 +111,18 @@ const costCell = (usd?: number) =>
   usd === undefined ? "—" : `$${usd.toFixed(2)}`;
 
 function sumUsage(
-  options: AgentOption[],
+  options: OperableAgent[],
   usage: ModelKey["usage"],
 ): { tokens?: number; costUsd?: number } {
   const total: { tokens?: number; costUsd?: number } = {};
   for (const option of options) {
-    const entry = usage?.[option.agentId];
+    const entry = usage?.[option.id];
     if (entry?.tokens !== undefined)
       total.tokens = (total.tokens ?? 0) + entry.tokens;
     if (entry?.costUsd !== undefined)
       total.costUsd = (total.costUsd ?? 0) + entry.costUsd;
   }
   return total;
-}
-
-type AgentOption = {
-  ready?: boolean;
-  agentId: number;
-  name: string;
-  slug: string;
-};
-
-function agentOptions(agents: OperableAgent[]): AgentOption[] {
-  return agents.map((agent) => ({
-    ready: agent.ready,
-    agentId: agent.id,
-    name: agent.label,
-    slug: agent.slug,
-  }));
 }
 
 const COMMIT_BTN = aomiButton({ variant: "primary" });
@@ -185,7 +169,7 @@ function FundingSummary({
   onRemove,
 }: {
   keyRow: ModelKey;
-  options: AgentOption[];
+  options: OperableAgent[];
   fundedNames: string[];
   rotateDisabled: boolean;
   onRotate: () => void;
@@ -291,7 +275,7 @@ function AgentsTable({
   onToggle,
 }: {
   keyRow: ModelKey;
-  options: AgentOption[];
+  options: OperableAgent[];
   fundedBy: Map<number, ModelKey[]>;
   checked: Set<number>;
   onToggle: (agentId: number, isChecked: boolean) => void;
@@ -311,11 +295,11 @@ function AgentsTable({
         </thead>
         <tbody className={dataTable.body}>
           {options.map((option) => {
-            const isChecked = checked.has(option.agentId);
-            const holders = fundedBy.get(option.agentId) ?? [];
+            const isChecked = checked.has(option.id);
+            const holders = fundedBy.get(option.id) ?? [];
             return (
               <tr
-                key={option.agentId}
+                key={option.id}
                 className="hover:bg-aomi-hover transition-colors"
               >
                 <td className={dataTable.td}>
@@ -325,11 +309,11 @@ function AgentsTable({
                       className="sr-only"
                       checked={isChecked}
                       onChange={(event) =>
-                        onToggle(option.agentId, event.target.checked)
+                        onToggle(option.id, event.target.checked)
                       }
                     />
                     <CheckboxGlyph checked={isChecked} />
-                    <span className="text-aomi-fg truncate">{option.name}</span>
+                    <span className="text-aomi-fg truncate">{option.label}</span>
                   </label>
                 </td>
                 <td
@@ -359,7 +343,7 @@ function AgentsTable({
                     "text-aomi-muted type-address text-right whitespace-nowrap",
                   )}
                 >
-                  {tokensCell(keyRow.usage?.[option.agentId]?.tokens)}
+                  {tokensCell(keyRow.usage?.[option.id]?.tokens)}
                 </td>
                 <td
                   className={cn(
@@ -367,7 +351,7 @@ function AgentsTable({
                     "text-aomi-muted type-address text-right whitespace-nowrap",
                   )}
                 >
-                  {costCell(keyRow.usage?.[option.agentId]?.costUsd)}
+                  {costCell(keyRow.usage?.[option.id]?.costUsd)}
                 </td>
               </tr>
             );
@@ -403,17 +387,17 @@ function AgentsTable({
   );
 }
 
-function KeyCheck({ row, agents }: { row: ModelKey; agents: AgentOption[] }) {
+function KeyCheck({ row, agents }: { row: ModelKey; agents: OperableAgent[] }) {
   const [target, setTarget] = useState("");
   const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState("");
   const eligible = agents.filter(
-    (agent) => row.agentIds.includes(agent.agentId) && agent.ready === true,
+    (agent) => row.agentIds.includes(agent.id) && agent.ready,
   );
-  const selected = eligible.find((agent) => String(agent.agentId) === target);
+  const selected = eligible.find((agent) => String(agent.id) === target);
   const routes =
-    row.grants?.find((grant) => grant.agentId === selected?.agentId)
+    row.grants?.find((grant) => grant.agentId === selected?.id)
       ?.modelIds ?? "*";
   const validModel =
     routes === "*"
@@ -437,7 +421,7 @@ function KeyCheck({ row, agents }: { row: ModelKey; agents: AgentOption[] }) {
           body: JSON.stringify({
             keyId: row.id,
             ...(funded && selected
-              ? { agentId: selected.agentId, modelId: model.trim() }
+              ? { agentId: selected.id, modelId: model.trim() }
               : {}),
           }),
         },
@@ -499,7 +483,7 @@ function KeyCheck({ row, agents }: { row: ModelKey; agents: AgentOption[] }) {
             >
               <option value="">Choose agent</option>
               {eligible.map((agent) => (
-                <option key={agent.agentId} value={agent.agentId}>
+                <option key={agent.id} value={agent.id}>
                   {agent.slug}
                 </option>
               ))}
@@ -561,7 +545,7 @@ function KeyRow({
   busy,
 }: {
   keyRow: ModelKey;
-  options: AgentOption[];
+  options: OperableAgent[];
   fundedBy: Map<number, ModelKey[]>;
   onGrants: (
     key: ModelKey,
@@ -594,7 +578,7 @@ function KeyRow({
     checked.size !== keyRow.agentIds.length ||
     keyRow.agentIds.some((id) => !checked.has(id));
   const unresolved = keyRow.agentIds.filter(
-    (id) => !options.some((option) => option.agentId === id),
+    (id) => !options.some((option) => option.id === id),
   );
   const agentCount = keyRow.agentIds.length - unresolved.length;
   const pendingRemoval = unresolved.filter((id) => !checked.has(id));
@@ -609,8 +593,8 @@ function KeyRow({
   const fundedNames = useMemo(
     () =>
       options
-        .filter((option) => keyRow.agentIds.includes(option.agentId))
-        .map((option) => option.name),
+        .filter((option) => keyRow.agentIds.includes(option.id))
+        .map((option) => option.label),
     [options, keyRow.agentIds],
   );
 
@@ -868,7 +852,7 @@ function ProviderSection({
 }: {
   provider: Provider;
   keys: ModelKey[];
-  options: AgentOption[];
+  options: OperableAgent[];
   onCreate: (
     provider: Provider,
     material: string,
@@ -1003,10 +987,7 @@ export function ProvidersView() {
       : null;
   const reload = providers.refetch;
 
-  const options = useMemo(
-    () => agentOptions(payload?.agents ?? []),
-    [payload?.agents],
-  );
+  const options = payload?.agents ?? [];
   const keysByProvider = useMemo(() => {
     const map = new Map<string, ModelKey[]>();
     for (const key of payload?.keys ?? []) {

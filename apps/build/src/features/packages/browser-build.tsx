@@ -313,7 +313,7 @@ export function BrowserBuild({
         </div>
       )}
       {error && (
-        <pre role="alert" className="text-sm break-all whitespace-pre-wrap">
+        <pre role="alert" className="type-control break-all whitespace-pre-wrap">
           {error}
         </pre>
       )}

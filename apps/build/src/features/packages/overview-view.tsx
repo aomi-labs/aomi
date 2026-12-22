@@ -23,7 +23,7 @@ import {
 
 import { agentPackageIds, shortName, type Agent, type Package } from "./client";
 import { useAgents, useAllReleases, usePackages, usePublisher } from "./hooks";
-import { agentRowStatus, channelLabel, packageStatus } from "./inventory-view";
+import { agentStatus, channelLabel, packageStatus } from "./inventory-view";
 import { fromDate, toolCalls, useUsage } from "./usage-view";
 import {
   AgentMark,
@@ -98,7 +98,7 @@ export function OverviewView() {
     (pkg) => packageStatus(pkg).tone === "success",
   ).length;
   const liveAgents = data.agents.filter(
-    (agent, index) => agentRowStatus(agent, agents[index]).tone === "success",
+    (agent) => agent.ready,
   ).length;
   const blocked = data.agents.filter(agent => agent.status === "needs_rebuild");
   const credits = usage.data?.daily?.reduce(
@@ -235,7 +235,7 @@ export function OverviewView() {
               searchText={({ agent }) => [agent.id, agent.display_name]}
               empty={<EmptyRow>No agents yet</EmptyRow>}
               renderItem={({ agent, detail }) => {
-                const status = agentRowStatus(agent, detail);
+                const status = agentStatus(agent);
                 const used = detail?.live
                   ? agentPackageIds(detail.live.manifest).length
                   : undefined;

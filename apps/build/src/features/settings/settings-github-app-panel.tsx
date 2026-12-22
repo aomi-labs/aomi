@@ -113,7 +113,6 @@ export function SettingsGitHubAppPanel() {
     try {
       window.location.assign(
         await launch.githubAppInstallUrl({
-          platform: repository.platform,
           repo: repository.githubRepo,
           returnTo: `${window.location.origin}/settings/general#github-app`,
         }),

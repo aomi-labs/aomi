@@ -167,7 +167,7 @@ this repository:
 - the origins `BACKEND_ORIGINS`, `API_SERVER_ORIGIN`, `PAYMENT_ORIGIN`,
   `PORTAL_UPSTREAM_ORIGIN`, `BUILD_UPSTREAM_ORIGIN` and `MANAGER_ORIGIN`;
 - the hosts and policies `PORTAL_HOSTS`, `BUILD_HOSTS`, `LANDING_HOSTS`,
-  `CORS_ALLOWED_HOST_PATTERNS` and `BUILD_DEFAULT_PLATFORM`;
+  and `CORS_ALLOWED_HOST_PATTERNS`;
 - `BUILD_GITHUB_CLIENT_ID`, the environment's one-shot GitHub App client id,
   required wherever `BUILD_HOSTS` is set;
 - the optional auth settings `PORTAL_TRUSTED_ORIGINS`,
@@ -240,7 +240,6 @@ and `/api/auth/sign-in/anonymous` stay as aliases for published SDKs
 
 Before deploying the stack, reconcile these external settings together:
 
-- `BUILD_DEFAULT_PLATFORM` selects Build's default platform.
 - Supply Build's existing signing key under `BUILD_SERVICE_PRIVATE_KEY` and
   update the sidecar image to trust issuer `aomi-build`. The committed public
   keys stay unchanged; the service and key identifiers are renamed.

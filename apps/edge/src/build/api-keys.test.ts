@@ -36,7 +36,6 @@ const env: EdgeEnv = {
   BACKEND_ORIGINS: "https://backend.example",
   MANAGER_ORIGIN: MANAGER,
   PAYMENT_ORIGIN: "https://payment.example",
-  BUILD_DEFAULT_PLATFORM: "web",
   EDGE_TOPOLOGY: "default",
   EDGE_SERVICE_PRIVATE_KEY: DEV_PRIVATE_KEY,
 };

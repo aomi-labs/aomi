@@ -85,7 +85,7 @@ export type Publisher = {
     id: string;
     display_name: string;
     status: AgentStatus;
-    ready?: boolean;
+    ready: boolean;
     live_release: number | null;
   }[];
   packages: (ListingState & {
@@ -145,7 +145,7 @@ export type Agent = {
     id: string;
     display_name: string;
     status: AgentStatus;
-    ready?: boolean;
+    ready: boolean;
   };
   /** `digest` is null for a config migrated in without a file. */
   live: (Source & { number: number; digest: string | null; manifest: AgentConfig; packages?: AomiAgentPackageResolution[] }) | null;

@@ -25,7 +25,6 @@ function report(): GitHubAppInstallationsResult {
       {
         projectId: 7,
         githubRepo: "builder/repo-x",
-        platform: "community",
         settingsUrl,
         status: "ok",
       },

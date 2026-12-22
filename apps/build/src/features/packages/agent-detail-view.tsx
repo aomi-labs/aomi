@@ -257,7 +257,7 @@ export function AgentDetailView({ name }: { name: string }) {
   const catalog = usePackageCatalog();
   if (isPending) return <LoadingPanel label="Loading agent…" />;
   if (error) return <ErrorPanel message={error.message} />;
-  const status = agentStatus(data.agent.status);
+  const status = agentStatus(data.agent);
   const { live } = data;
   const manifest = live?.manifest;
   const ids = agentPackageIds(manifest);

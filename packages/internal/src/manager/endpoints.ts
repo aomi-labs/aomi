@@ -257,7 +257,6 @@ export const ENDPOINTS = {
   listUserProjects: (input: ListUserProjectsInput) =>
     user(input, "projects", {
       op: "list_user_projects",
-      query: { platform: trimmed(input.platform) },
       read: read(list(UserProject), "projects"),
     }),
   getUserProject: (input: GetUserProjectInput) =>

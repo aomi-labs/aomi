@@ -176,7 +176,6 @@ describe("OperateView transactions", () => {
         },
       ],
       dashboardLinks: [],
-      platformMetrics: [],
       payments: {
         available: true,
         summary: {
@@ -207,7 +206,7 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("Tool errors")).toBeInTheDocument();
     expect(screen.getByText("12.0%")).toBeInTheDocument();
     expect(screen.getByText("Tx failures")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Payment health" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Payment health" })).toBeInTheDocument();
     expect(screen.getByText("24h activity")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "About Payment health" }),
@@ -236,7 +235,6 @@ describe("OperateView transactions", () => {
         },
       ],
       dashboardLinks: [],
-      platformMetrics: [],
     });
 
     render(<OperateView kind="observability" />);
@@ -269,7 +267,6 @@ describe("OperateView transactions", () => {
         },
       ],
       dashboardLinks: [],
-      platformMetrics: [],
     });
 
     render(<OperateView kind="observability" />);
@@ -566,7 +563,7 @@ describe("OperateView transactions", () => {
     searchParams.current = new URLSearchParams("project=42");
     operateFetch.mockResolvedValue({
       projects: [
-        { project: { id: 42, repositoryLink: "a/b" }, platform: "community" },
+        { project: { id: 42, repositoryLink: "a/b" } },
       ],
       logs: [],
     });
@@ -585,7 +582,7 @@ describe("OperateView transactions", () => {
   it("shows a project-less agent's logs and transactions beside project rows", async () => {
     operateFetch.mockResolvedValue({
       projects: [
-        { project: { id: 42, repositoryLink: "a/b" }, platform: "community" },
+        { project: { id: 42, repositoryLink: "a/b" } },
       ],
       logs: [
         {
@@ -597,7 +594,6 @@ describe("OperateView transactions", () => {
           summary: "Usage openai/gpt-5-nano",
           details: {},
           projectId: null,
-          platform: null,
         },
       ],
     });
@@ -605,29 +601,6 @@ describe("OperateView transactions", () => {
     render(<OperateView kind="logs" />);
 
     expect(await screen.findByText("Usage openai/gpt-5-nano")).toBeInTheDocument();
-  });
-
-  it("ignores stale ?platform= on Project-scoped operate reads", async () => {
-    searchParams.current = new URLSearchParams(
-      "project=1620&platform=somm.finance",
-    );
-    operateFetch.mockResolvedValue({
-      projects: [
-        {
-          project: { id: 1620, repositoryLink: "aomi/somm-agent" },
-          platform: "somm.finance",
-        },
-      ],
-      logs: [],
-    });
-
-    render(<OperateView kind="logs" />);
-
-    await waitFor(() => {
-      expect(operateFetch).toHaveBeenCalledWith("logs", {
-        projectId: 1620,
-      });
-    });
   });
 
   it("reuses fresh operate data when returning to a tab", async () => {

@@ -15,7 +15,6 @@ const livePayload = (): LiveAgentDetailPayload => ({
       defaultBranch: "main",
       installationId: 42,
     },
-    platform: "community",
     windowSeconds: 86_400,
     agent: {
       agentId: 77,

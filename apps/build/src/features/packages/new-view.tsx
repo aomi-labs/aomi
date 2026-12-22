@@ -35,7 +35,7 @@ function Command({ value }: { value: string }) {
   const [message, setMessage] = useState("");
   return (
     <div className="bg-aomi-surface-2 rounded-control flex flex-wrap items-center gap-3 p-3">
-      <pre className="w-full min-w-0 text-sm break-all whitespace-pre-wrap sm:w-auto sm:flex-1">
+      <pre className="w-full min-w-0 type-control break-all whitespace-pre-wrap sm:w-auto sm:flex-1">
         <code>{value}</code>
       </pre>
       <button

@@ -1,8 +1,7 @@
-import { usePublisher } from "@/features/packages/hooks";
-import { agentRowStatus } from "@/features/packages/inventory-view";
 import type {
   Channel,
   ChannelAgent,
+  OperableAgent,
   UserChannelsResult,
 } from "@aomi-labs/deploy";
 // Telegram bot channels for the Integrations page: provider rail, the
@@ -45,8 +44,6 @@ import {
   Tag,
 } from "@aomi-labs/widget/controls";
 
-type ChannelsPayload = Partial<UserChannelsResult>;
-
 /** The BFF's `/operate/channels/:id/webhook` result: Telegram's registered
  *  webhook compared with Aomi's, plus Telegram's own delivery stats. */
 type WebhookCheck = {
@@ -57,13 +54,11 @@ type WebhookCheck = {
   warning?: string | null;
 };
 
-type AgentOption = {
-  needsPublisher: boolean;
-  blocked: string | null;
-  agentId: number;
-  name: string;
-  slug: string;
-};
+function unavailableReason(agent: OperableAgent) {
+  if (agent.status === "needs_rebuild") return "Needs a rebuild";
+  if (agent.status === "active") return "Promote a release";
+  return "Agent unavailable";
+}
 
 /** Channel-level command config as typed. Only fields that differ from the
  *  seed are sent, so an untouched card never rewrites what the manager has. */
@@ -190,19 +185,19 @@ function AgentTable({
   ghost,
   disabled,
 }: {
-  options: AgentOption[];
+  options: OperableAgent[];
   agentId: number | null;
   onChange: (agentId: number) => void;
   ghost?: ChannelAgent | null;
   disabled?: boolean;
 }) {
-  const publisher = usePublisher();
   return (
     <div className={dataTable.frame}>
-      {options.every(option => option.blocked) && (!options.some(option => option.needsPublisher) || !publisher.isPending) && (
+      {options.length > 0 && !options.some((option) => option.ready) && (
         <p className="type-meta p-3">
-          {options.some(option => option.needsPublisher) && publisher.isError ? <button type="button" className="underline" onClick={() => void publisher.refetch()}>Retry readiness check</button> :
-            <a className="underline" href="/agents" target="_blank" rel="noreferrer">Review agent readiness (new tab)</a>}
+          <a className="underline" href="/agents" target="_blank" rel="noreferrer">
+            Review agent readiness (new tab)
+          </a>
         </p>
       )}
       <table className={cn(dataTable.table, "table-fixed")}>
@@ -216,10 +211,10 @@ function AgentTable({
         <tbody className={dataTable.body}>
           {options.map((agent) => (
             <tr
-              key={agent.agentId}
+              key={agent.id}
               className={cn(
                 "transition-colors",
-                agentId === agent.agentId
+                agentId === agent.id
                   ? "bg-aomi-accent-subtle"
                   : "hover:bg-aomi-hover",
               )}
@@ -230,17 +225,17 @@ function AgentTable({
                     type="radio"
                     className="sr-only"
                     name="channel-agent"
-                    checked={agentId === agent.agentId}
-                    disabled={disabled || !!agent.blocked}
-                    onChange={() => onChange(agent.agentId)}
-                    aria-label={`Select ${agent.name} (${agent.slug})`}
+                    checked={agentId === agent.id}
+                    disabled={disabled || !agent.ready}
+                    onChange={() => onChange(agent.id)}
+                    aria-label={`Select ${agent.label} (${agent.slug})`}
                   />
-                  <RadioGlyph checked={agentId === agent.agentId} disabled={!!agent.blocked} />
+                  <RadioGlyph checked={agentId === agent.id} disabled={!agent.ready} />
                 </label>
               </td>
               <td className={cn(dataTable.td, "text-aomi-fg truncate")}>
-                {agent.name}
-                {agent.blocked && <span className="block whitespace-normal text-aomi-muted type-meta">{agent.blocked}</span>}
+                {agent.label}
+                {!agent.ready && <span className="block whitespace-normal text-aomi-muted type-meta">{unavailableReason(agent)}</span>}
               </td>
               <td
                 className={cn(
@@ -451,7 +446,7 @@ function ChannelCard({
   onWebhookChecked,
 }: {
   channel: Channel;
-  options: AgentOption[];
+  options: OperableAgent[];
   editing: boolean;
   onBeginEdit: () => void;
   onCancel: () => void;
@@ -488,13 +483,10 @@ function ChannelCard({
   // The channel's agent when it is no longer one of the builder's agents. It
   // renders as a row without a radio: the manager would refuse saving it, so
   // save stays blocked until another agent is picked.
-  const ghost = options.some((option) => option.agentId === channel.agent.id)
-    ? null
-    : channel.agent;
-  const assigned = options.find(option => option.agentId === channel.agentId);
+  const assigned = options.find((option) => option.id === channel.agentId);
+  const ghost = assigned ? null : channel.agent;
   const canSave =
-    options.some(option => option.agentId === agentId && !option.blocked) &&
-    agentId !== ghost?.id &&
+    options.some(option => option.id === agentId && option.ready) &&
     (commandList(commandDraft.commands).length === 0 ||
       commandDraft.commandEndpoint.trim().length > 0) &&
     !saving;
@@ -528,7 +520,7 @@ function ChannelCard({
           </span>
           <ChannelStatus status={channel.status} />
           {!assigned && <span className="type-meta">Agent unavailable · choose another agent</span>}
-          {assigned?.blocked && <span className="type-meta">Agent · {assigned.blocked}</span>}
+          {assigned && !assigned.ready && <span className="type-meta">Agent · {unavailableReason(assigned)}</span>}
           {editing ? (
             <span className="text-aomi-accent type-meta font-medium">
               Editing
@@ -799,7 +791,7 @@ function AddChannelCard({
   onCancel,
   onRegister,
 }: {
-  options: AgentOption[];
+  options: OperableAgent[];
   onCancel: () => void;
   onRegister: (input: {
     label: string;
@@ -820,7 +812,7 @@ function AddChannelCard({
   const canRegister =
     !busy &&
     token.trim().length > 0 &&
-    options.some(option => option.agentId === agentId && !option.blocked) &&
+    options.some(option => option.id === agentId && option.ready) &&
     (commandList(commandDraft.commands).length === 0 ||
       commandDraft.commandEndpoint.trim().length > 0);
 
@@ -933,7 +925,7 @@ export function ChannelsView() {
   const queryKey = buildQueryKeys.channels(accountKey ?? "unavailable");
   const channelsQuery = useQuery({
     queryKey,
-    queryFn: () => operateFetch<ChannelsPayload>("channels"),
+    queryFn: () => operateFetch<UserChannelsResult>("channels"),
     enabled: account.signedIn && accountKey !== null,
     staleTime: buildQueryStaleTime.operate,
   });
@@ -957,24 +949,7 @@ export function ChannelsView() {
   >({});
 
   const agents = useMemo(() => payload?.agents ?? [], [payload?.agents]);
-  const channels = useMemo(() => payload?.channels ?? [], [payload?.channels]);
-
-  const publisher = usePublisher();
-  const options = useMemo<AgentOption[]>(() => agents.map(agent => {
-    const row = publisher.data?.agents.find(item => item.id === agent.slug);
-    const state = row && agentRowStatus(row, undefined);
-    return {
-      agentId: agent.id,
-      name: agent.label,
-      slug: agent.slug,
-      needsPublisher: agent.ready === undefined,
-      blocked: agent.ready !== undefined ? (agent.ready ? null :
-        agent.status === "needs_rebuild" ? "Needs a rebuild" : agent.status === "active" ? "Promote a release" : "Agent unavailable") :
-        publisher.isPending ? "Checking readiness…" :
-        !state || publisher.isError ? "Readiness unavailable" :
-        state.tone === "success" ? null : state.label,
-    };
-  }), [agents, publisher.data, publisher.isPending, publisher.isError]);
+  const channels = payload?.channels ?? [];
 
   const handleRegister = useCallback(
     async (input: {
@@ -1001,7 +976,7 @@ export function ChannelsView() {
       );
       if (!json.channel) throw new Error("Failed to register channel");
       const created = json.channel;
-      queryClient.setQueryData<ChannelsPayload>(queryKey, (current) => ({
+      queryClient.setQueryData<UserChannelsResult>(queryKey, (current) => ({
         agents: current?.agents ?? agents,
         channels: [created, ...(current?.channels ?? [])],
       }));
@@ -1040,7 +1015,7 @@ export function ChannelsView() {
           ? { ...rest, [updated.id]: webhookWarning }
           : rest;
       });
-      queryClient.setQueryData<ChannelsPayload>(queryKey, (current) => ({
+      queryClient.setQueryData<UserChannelsResult>(queryKey, (current) => ({
         agents: current?.agents ?? agents,
         channels: (current?.channels ?? []).map((b) =>
           b.id === updated.id ? updated : b,
@@ -1060,11 +1035,11 @@ export function ChannelsView() {
           method: "DELETE",
         });
         await readJsonResponse(res, "Failed to remove channel");
-        queryClient.setQueryData<ChannelsPayload>(queryKey, (current) =>
+        queryClient.setQueryData<UserChannelsResult>(queryKey, (current) =>
           current
             ? {
                 ...current,
-                channels: (current.channels ?? []).filter(
+                channels: current.channels.filter(
                   (b) => b.id !== channel.id,
                 ),
               }
@@ -1104,7 +1079,7 @@ export function ChannelsView() {
 
       {adding ? (
         <AddChannelCard
-          options={options}
+          options={agents}
           onCancel={() => setAdding(false)}
           onRegister={handleRegister}
         />
@@ -1163,7 +1138,7 @@ export function ChannelsView() {
               renderItem={(channel) => (
                 <ChannelCard
                   channel={channel}
-                  options={options}
+                  options={agents}
                   editing={editingId === channel.id}
                   onBeginEdit={() => setEditingId(channel.id)}
                   onCancel={() => setEditingId(null)}

@@ -117,7 +117,6 @@ export interface ClaimGitHubProjectInput {
 
 export interface ListUserProjectsInput {
   githubUserId: string;
-  platform?: string;
   visibilityGrant?: string;
 }
 

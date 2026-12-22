@@ -54,8 +54,11 @@ const AGENT_STATUS: Record<
   retired: { label: "Retired", tone: "neutral" },
 };
 
-export const agentStatus = (status: Publisher["agents"][number]["status"]) =>
-  AGENT_STATUS[status] ?? AGENT_STATUS.inactive;
+export function agentStatus({ status, ready }: Agent["agent"]) {
+  if (status === "active" && !ready)
+    return { label: "No release live", tone: "neutral" as const };
+  return AGENT_STATUS[status];
+}
 
 /** A package's state in its publisher's list. */
 export function packageStatus(pkg: Publisher["packages"][number]): {
@@ -112,18 +115,6 @@ const Quiet = ({ children }: { children: ReactNode }) => (
   <span className="text-aomi-muted truncate type-meta">{children}</span>
 );
 
-/** An agent's status, or "No release live" for an active agent without one. */
-export function agentRowStatus(
-  agent: Publisher["agents"][number],
-  detail: Agent | undefined,
-) {
-  if (agent.status === "active" && (agent.live_release == null || (detail && !detail.live)))
-    return { label: "No release live", tone: "neutral" as const };
-  if (agent.status === "active" && agent.ready === false)
-    return { label: "Not ready", tone: "warning" as const };
-  return agentStatus(agent.status);
-}
-
 /** The kinds of an agent's channels, each with its icon. */
 function ChannelKinds({ channels }: { channels: Agent["channels"] }) {
   const kinds = [...new Set(channels.map((channel) => channel.kind))];
@@ -174,7 +165,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             empty={<EmptyRow>No agents yet</EmptyRow>}
             renderItem={({ agent, detail }) => {
               const config = detail?.live?.manifest;
-              const status = agentRowStatus(agent, detail);
+              const status = agentStatus(agent);
               return (
                 <Row
                   leading={<AgentMark />}
