@@ -265,7 +265,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
   const chipClassName = cn(
     "inline-flex w-full items-center justify-between gap-2.5 whitespace-nowrap text-left",
     accountCardClass,
-    "@container",
+    "@container shadow-lift",
     "focus-visible:ring-aomi-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
     className,
   );
