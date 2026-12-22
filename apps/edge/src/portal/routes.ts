@@ -25,6 +25,7 @@ import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from 
 import { minted, unreachable } from "../kernel/errors";
 import { apiOrigins } from "../kernel/manager";
 import { rankedPool } from "../kernel/pool";
+import { analyticsAccepted } from "../kernel/posthog";
 import { passThrough, proxy, target } from "../kernel/proxy";
 import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
@@ -238,6 +239,12 @@ async function toScopedApi(
       budget["x-aomi-grant-budget-microusd"] = "0";
     }
   }
+  // Backend's task and commit events follow the browser's choice. Like the
+  // budget, clients cannot send this header themselves.
+  const analytics: Record<string, string> =
+    principal.kind === "cookie" && analyticsAccepted(request)
+      ? { "x-aomi-analytics-consent": "accepted" }
+      : {};
   // A token jti changes on refresh. Use the same account/client budget as REST.
   const bearer = await scopedBearer(ctx, request, principal, scopes, upstreamResource, service,
     checkout ? undefined : oauth?.grantId);
@@ -246,7 +253,7 @@ async function toScopedApi(
       fetchImpl: ctx.fetchImpl,
       headers: AGENT_API_HEADERS,
       bearer,
-      set: { ...threadId(request), ...budget },
+      set: { ...threadId(request), ...budget, ...analytics },
     });
   return service === "agent"
     ? untilLoaded(request, send, ctx.wait)

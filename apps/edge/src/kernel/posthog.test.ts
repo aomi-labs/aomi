@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { dedupUuid, posthogBatch, sendAccountAnalytics } from "./posthog";
+import { analyticsAccepted, dedupUuid, posthogBatch, sendAccountAnalytics } from "./posthog";
 
 const signedIn = {
   event: "signed_in" as const,
@@ -11,6 +11,18 @@ const signedIn = {
 };
 
 describe("PostHog account events", () => {
+  it.each([
+    ["aomi-analytics-consent=accepted", true],
+    ["session=1; aomi-analytics-consent=accepted", true],
+    ["aomi-analytics-consent=declined", false],
+    ["aomi-analytics-consent=", false],
+    ["not-aomi-analytics-consent=accepted", false],
+    [undefined, false],
+  ])("reads consent from the cookie %s as %s", (cookie, accepted) => {
+    const request = new Request("https://aomi.chat/", { headers: cookie ? { cookie } : {} });
+    expect(analyticsAccepted(request)).toBe(accepted);
+  });
+
   it("derives one valid UUID per deduplication key", async () => {
     const uuid = await dedupUuid("signed_in:session-1");
     expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);

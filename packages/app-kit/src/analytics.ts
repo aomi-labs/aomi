@@ -24,6 +24,13 @@ const CONSENT_KEY = "aomi-cookie-consent";
 // hook instance in the current tab in sync.
 const CONSENT_EVENT = "aomi-cookie-consent-change";
 
+/**
+ * Set while the choice is `accepted`, absent otherwise. Edge reads it
+ * (`analyticsAccepted` in apps/edge/src/kernel/posthog.ts) so that server
+ * events follow the same choice; localStorage never reaches a server.
+ */
+const CONSENT_COOKIE = "aomi-analytics-consent";
+
 export type ConsentStatus = "pending" | "accepted" | "declined";
 
 // The latest choice when storage refused to keep it; it then holds this page.
@@ -42,7 +49,14 @@ function readConsent(): ConsentStatus {
   return unsaved ?? "pending";
 }
 
+function tellServer(value: ConsentStatus) {
+  const accepted = value === "accepted";
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${CONSENT_COOKIE}=${accepted ? "accepted" : ""}; Path=/; Max-Age=${accepted ? 180 * 24 * 60 * 60 : 0}; SameSite=Lax${secure}`;
+}
+
 function writeConsent(value: ConsentStatus) {
+  tellServer(value);
   try {
     // First, so that a refused write leaves no earlier accept behind.
     localStorage.removeItem(CONSENT_KEY);
@@ -62,7 +76,10 @@ export function useCookieConsent() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    setConsent(readConsent());
+    const stored = readConsent();
+    // Also renews the cookie, and sets it for a choice older than the cookie.
+    tellServer(stored);
+    setConsent(stored);
     setIsLoaded(true);
     const sync = () => setConsent(readConsent());
     // What the event reports, not what storage holds by now: another tab may

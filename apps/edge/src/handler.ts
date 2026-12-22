@@ -10,7 +10,7 @@ import type { EdgeEnv } from "./env";
 import { withSecurityHeaders } from "./kernel/cors";
 import { config } from "./kernel/config";
 import { EdgeError, errorResponse } from "./kernel/errors";
-import { sendAccountAnalytics } from "./kernel/posthog";
+import { analyticsAccepted, sendAccountAnalytics } from "./kernel/posthog";
 import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
 import { startTrace } from "./kernel/trace";
 import { handleLandingRequest, isLandingHost } from "./landing";
@@ -42,8 +42,10 @@ export async function handleRequest(
         location: `${redirect}${requestUrl.pathname}${requestUrl.search}`,
       },
     }));
-  // Account events recorded while serving the request go to PostHog after it.
+  // Account events recorded while serving the request go to PostHog after it,
+  // when the browser that sent it accepted analytics. Otherwise none is recorded.
   const withAnalytics = async (fn: () => Promise<Response>): Promise<Response> => {
+    if (!analyticsAccepted(request)) return fn();
     const { result, events } = await collectAccountAnalytics(fn);
     const sent = sendAccountAnalytics(env.POSTHOG_PROJECT_TOKEN, env.EDGE_TOPOLOGY ?? "dev", events, fetchImpl);
     if (waitUntil) waitUntil(sent);
@@ -80,8 +82,8 @@ export async function handleRequest(
     const headless = portalContext(bare, env, fetchImpl, waitImpl, true)!;
     return withSecurityHeaders(
       database
-        ? await withDatabase(database, () => withAnalytics(() => handlePortalRequest(bare, headless)), waitUntil)
-        : await withAnalytics(() => handlePortalRequest(bare, headless)),
+        ? await withDatabase(database, () => handlePortalRequest(bare, headless), waitUntil)
+        : await handlePortalRequest(bare, headless),
     );
   }
   const response = portal

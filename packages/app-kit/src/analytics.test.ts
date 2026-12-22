@@ -125,6 +125,31 @@ describe("consent", () => {
   });
 });
 
+describe("the consent cookie Edge reads", () => {
+  beforeEach(() => {
+    document.cookie = "aomi-analytics-consent=; Path=/; Max-Age=0";
+  });
+
+  it("exists only while the choice is accept", () => {
+    const { result } = renderHook(() => useCookieConsent());
+    expect(document.cookie).toBe("");
+    act(() => result.current.acceptCookies());
+    expect(document.cookie).toBe("aomi-analytics-consent=accepted");
+    act(() => result.current.declineCookies());
+    expect(document.cookie).toBe("");
+  });
+
+  it("follows a choice made before the cookie existed", () => {
+    localStorage.setItem("aomi-cookie-consent", "accepted");
+    renderHook(() => useCookieConsent());
+    expect(document.cookie).toBe("aomi-analytics-consent=accepted");
+    cleanup();
+    localStorage.setItem("aomi-cookie-consent", "declined");
+    renderHook(() => useCookieConsent());
+    expect(document.cookie).toBe("");
+  });
+});
+
 describe("loading PostHog", () => {
   async function render(consent: string | null, path = "/") {
     if (consent) localStorage.setItem("aomi-cookie-consent", consent);
@@ -144,9 +169,11 @@ describe("loading PostHog", () => {
   it("loads nothing before consent, after a decline or on an excluded page", async () => {
     await render(null);
     await render("declined");
+    expect(document.cookie).toBe("");
     await render("accepted", "/link/telegram?code=secret");
     expect(posthog.init).not.toHaveBeenCalled();
-    expect(document.cookie).toBe("");
+    // Only the choice itself, for Edge.
+    expect(document.cookie).toBe("aomi-analytics-consent=accepted");
   });
 
   it("clears what an earlier visit stored once consent is declined", async () => {

@@ -1,9 +1,19 @@
 import type { AccountAnalyticsEvent } from "@aomi-labs/account/analytics";
 
+import { readCookie } from "../build/cookies";
 import type { FetchLike } from "./proxy";
 
 /** PostHog's US ingestion host; every environment uses its own project token. */
 export const POSTHOG_HOST = "https://us.i.posthog.com";
+
+/**
+ * Whether this browser accepted analytics (`@aomi-labs/app-kit/analytics` keeps
+ * the cookie). Only an explicit accept counts: a declined or unanswered banner,
+ * an MCP client, the CLI and an embedded widget all send no such cookie.
+ */
+export function analyticsAccepted(request: Request): boolean {
+  return readCookie(request, "aomi-analytics-consent") === "accepted";
+}
 
 /**
  * A stable UUID for a deduplication key: the first 16 bytes of its SHA-256,

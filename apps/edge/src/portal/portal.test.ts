@@ -359,6 +359,25 @@ describe("portal surface: sessions", () => {
     expect(response.headers.get("server-timing")).toMatch(/edge_auth;dur=/);
   });
 
+  it("tells the agent API about analytics consent only for a browser that accepted", async () => {
+    const consent = async (headers: Record<string, string>) => {
+      const response = await portal("/v1/agent/chat", {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: "{}",
+        origin: PORTAL,
+      });
+      expect(response.status).toBe(200);
+      return seen.at(-1)!.headers["x-aomi-analytics-consent"];
+    };
+    const accepted = "aomi-analytics-consent=accepted";
+    expect(await consent({ cookie: `session=user; ${accepted}` })).toBe("accepted");
+    expect(await consent({ cookie: `session=guest; ${accepted}` })).toBe("accepted");
+    expect(await consent({ cookie: "session=user" })).toBeUndefined();
+    // A client cannot claim it for itself.
+    expect(await consent({ cookie: "session=user", "x-aomi-analytics-consent": "accepted" })).toBeUndefined();
+  });
+
   it("refuses a cookie write without a trusted origin (CSRF)", async () => {
     const response = await portal("/v1/agent/chat", {
       method: "POST",
@@ -1052,21 +1071,29 @@ describe("portal surface: MCP", () => {
 });
 
 describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
-  const call = (token: string | null, name: string, args: Record<string, unknown> = {}) =>
+  const call = (token: string | null, name: string, args: Record<string, unknown> = {}, cookie?: string) =>
     portal("/v1/mcp", {
       method: "POST",
-      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" },
+      headers: {
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(cookie ? { cookie } : {}),
+        "content-type": "application/json",
+      },
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }),
     });
   const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
 
-  it("counts authenticated read handoffs without tool inputs or write calls", async () => {
+  it("counts read handoffs only with consent, without tool inputs or write calls", async () => {
     const bearer = await token("aomi:act");
     env.POSTHOG_PROJECT_TOKEN = "test";
     try {
+      // An MCP client never saw the banner: its choice is unknown, so nothing is sent.
       await call(bearer, "aomi_wallet", { label: "private" });
-      await call(bearer, "aomi_wallet_set");
-      await call(null, "aomi_wallet");
+      expect(seen.some(({ url }) => url.startsWith(POSTHOG_HOST))).toBe(false);
+      const cookie = "aomi-analytics-consent=accepted";
+      await call(bearer, "aomi_wallet", { label: "private" }, cookie);
+      await call(bearer, "aomi_wallet_set", {}, cookie);
+      await call(null, "aomi_wallet", {}, cookie);
     } finally {
       delete env.POSTHOG_PROJECT_TOKEN;
     }

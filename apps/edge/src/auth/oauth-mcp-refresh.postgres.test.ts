@@ -379,7 +379,9 @@ describePostgres("MCP grants keep a refresh token", () => {
         resource,
       };
       posthogEvents.length = 0;
-      const token = await tokenRequest(exchange);
+      // A real MCP client sends no consent cookie, and then no event leaves
+      // (portal.test.ts); this one does, to check what the event carries.
+      const token = await tokenRequest(exchange, "aomi-analytics-consent=accepted");
       expect(token.response.status, JSON.stringify(token.body)).toBe(200);
       // The grant is the MCP funnel start, attributed to the client and the
       // account in the token, with nothing a client typed but a bounded token.
@@ -486,7 +488,7 @@ describePostgres("MCP grants keep a refresh token", () => {
       const signedOut = await refresh(requiredString(late.body, "refresh_token"));
       expect(signedOut.body).toMatchObject({ error: "invalid_grant" });
 
-      async function tokenRequest(body: Record<string, string>) {
+      async function tokenRequest(body: Record<string, string>, cookie?: string) {
         const assertion =
           strategy === "cimd-jwt"
             ? {
@@ -503,7 +505,7 @@ describePostgres("MCP grants keep a refresh token", () => {
                   .sign(clientKey),
               }
             : {};
-        return formRequest("/oauth2/token", { ...body, ...assertion });
+        return formRequest("/oauth2/token", { ...body, ...assertion }, cookie);
       }
     },
   );
@@ -546,11 +548,11 @@ describePostgres("MCP grants keep a refresh token", () => {
     );
   }
 
-  async function formRequest(path: string, body: Record<string, string>) {
+  async function formRequest(path: string, body: Record<string, string>, cookie?: string) {
     return dispatch(
       new Request(`${origin}/api/auth${path}`, {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
+        headers: { "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) },
         body: new URLSearchParams(body),
       }),
     );
