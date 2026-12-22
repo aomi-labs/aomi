@@ -112,7 +112,7 @@ export function Preview({
         onPointerLeave={leave}
         onFocus={cancel}
         onBlur={leave}
-        className="rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] [@media(max-height:480px)]:py-2"
+        className="rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] [@media(max-height:480px)]:py-2"
       >
         {card}
       </PopoverContent>
