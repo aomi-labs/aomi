@@ -92,6 +92,9 @@ it("keeps levels and choices in order, never forwarding guest data", async () =>
     "KXFEDDECISION-27JAN-H0",
   );
   expect(suggestions[1].label).toBe("ETH down 3.25% in 24h");
+  for (const option of suggestions[1].template.thesis.options) {
+    expect(option.ask).toContain("native ETH");
+  }
   expect(suggestions[2].template.thesis.options[1].ask).toContain("short SOL");
   for (const { template: t } of suggestions) {
     expect(t.size.options.map((o: { id: string }) => Number(o.id))).toEqual(

@@ -262,7 +262,7 @@ function spot(feed: unknown, symbol: string, now: number): Story | undefined {
       ask:
         "Preview a spot " +
         action.toLowerCase() +
-        " of {size} worth of " +
+        " of {size} worth of native " +
         symbol +
         (action === "Buy" ? " using" : " for") +
         " USDC on " +
