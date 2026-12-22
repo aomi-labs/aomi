@@ -104,7 +104,7 @@ export function Distribution({
                 className="type-row flex items-center justify-between py-2"
               >
                 {name}
-                <span className="type-meta text-aomi-muted tabular-nums">
+                <span className="type-meta text-aomi-muted font-mono tabular-nums">
                   {percentage}
                 </span>
               </div>
@@ -121,12 +121,12 @@ export function Distribution({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 {name}
                 {subtitle && (
-                  <span className="type-label text-aomi-muted pl-6.5 break-words tabular-nums">
+                  <span className="type-label text-aomi-muted pl-6.5 break-words font-mono tabular-nums">
                     {subtitle}
                   </span>
                 )}
               </span>
-              <span className="flex flex-col items-end gap-0.5 tabular-nums">
+              <span className="flex flex-col items-end gap-0.5 font-mono tabular-nums">
                 {usd === null ? "Not priced" : formatUsd(usd)}
                 {percentage && (
                   <span className="type-label text-aomi-muted">
