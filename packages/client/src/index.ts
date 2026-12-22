@@ -35,7 +35,7 @@ export { AgentApiError, AgentTransport } from "./agent/transport";
 export type { AgentAccessErrorCode } from "./agent/transport";
 export {
   projectConversationEvents,
-  projectCommitEvent,
+  commitCallbackOwners,
   removedTurnIds,
 } from "./session/conversation";
 export { PipelineApiError } from "./pipeline/transport";

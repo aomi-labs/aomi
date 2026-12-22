@@ -21,20 +21,25 @@ import { CONTEXT_STEP_TOOL } from '@aomi-labs/client/trace';
 import { ContextStep } from '@aomi-labs/client/trace';
 import { CreditBalance } from '@aomi-labs/client';
 import { CreditLedger } from '@aomi-labs/client';
-import { Display } from '@aomi-labs/client';
+import { EMPTY_TASK_RUNS } from '@aomi-labs/client/trace';
 import { Event as Event_2 } from '@aomi-labs/client';
 import { QueryClient } from '@tanstack/react-query';
 import { QueryKey } from '@tanstack/react-query';
 import * as react from 'react';
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ReactNode } from 'react';
+import { selectTaskRuns } from '@aomi-labs/client/trace';
 import { Session } from '@aomi-labs/client';
 import { SessionAction } from '@aomi-labs/client';
 import { SessionSnapshot } from '@aomi-labs/client';
 import { SetStateAction } from 'react';
 import * as _tanstack_react_query from '@tanstack/react-query';
+import { TaskRunState } from '@aomi-labs/client/trace';
+import { TaskRunStatus } from '@aomi-labs/client/trace';
+import { TaskRunStep } from '@aomi-labs/client/trace';
 import { ThreadMessageLike } from '@assistant-ui/react';
 import { ThreadOrigin } from '@aomi-labs/client';
+import { ThreadTaskRuns } from '@aomi-labs/client/trace';
 import { TransactionSafetyTransport } from '@aomi-labs/client';
 import { TurnState } from '@aomi-labs/client';
 import { UserState } from '@aomi-labs/client';
@@ -209,8 +214,7 @@ export type DisplayQuery<T> = {
 // @public (undocumented)
 export type DisplayResource = "models" | "agent-catalog" | "packages" | "authorized-models" | "authorized-agents" | "scheduled" | "threads" | "profile" | "credits" | "credit-ledger" | "account-packages" | "transaction-safety" | "usage" | "account-wallets" | "connections";
 
-// @public (undocumented)
-export const EMPTY_TASK_RUNS: ThreadTaskRuns;
+export { EMPTY_TASK_RUNS }
 
 // @public
 export function ExtUserProvider(input: {
@@ -278,8 +282,7 @@ export type RuntimeAccount = {
     id: string;
 };
 
-// @public (undocumented)
-export function selectTaskRuns(events: readonly Event_2[], scope?: "thread" | "turn"): ThreadTaskRuns;
+export { selectTaskRuns }
 
 // @public (undocumented)
 export type ShowNotificationParams = Omit<Notification_2, "id" | "timestamp">;
@@ -287,47 +290,11 @@ export type ShowNotificationParams = Omit<Notification_2, "id" | "timestamp">;
 // @public
 export const SUPPORTED_CHAINS: ChainInfo[];
 
-// @public (undocumented)
-export type TaskRunState = {
-    turnId?: string;
-    agentId: string;
-    callId: string;
-    toolName?: string;
-    label: string;
-    agent: string;
-    status: TaskRunStatus;
-    startedAt: number;
-    lastActivityAt?: number;
-    phase?: string;
-    elapsedMs?: number;
-    steps: TaskRunStep[];
-    message?: string;
-    stagedCount?: number;
-    durationMs?: number;
-    stepCount?: number;
-};
+export { TaskRunState }
 
-// @public (undocumented)
-export type TaskRunStatus = "running" | "completed" | "failed" | "stalled" | "cancelled";
+export { TaskRunStatus }
 
-// @public (undocumented)
-export type TaskRunStep = {
-    kind: "tool_call";
-    toolName: string;
-    toolCallId?: string;
-    sourceCallId?: string;
-    args: unknown;
-    resultPreview: string;
-    codeStep?: number;
-    running?: boolean;
-    failed?: boolean;
-    display?: Display;
-    childSeq: number;
-} | {
-    kind: "note";
-    text: string;
-    childSeq: number;
-};
+export { TaskRunStep }
 
 // @public (undocumented)
 export type ThreadContext = {
@@ -366,8 +333,7 @@ export type ThreadMetadata = {
     awaitingApproval?: string[];
 };
 
-// @public (undocumented)
-export type ThreadTaskRuns = Readonly<Record<string, TaskRunState>>;
+export { ThreadTaskRuns }
 
 // @public (undocumented)
 export function useActions(session: Session | undefined): {

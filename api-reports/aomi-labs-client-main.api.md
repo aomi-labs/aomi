@@ -411,7 +411,6 @@ export class AccountTransport extends AccountGraphTransport {
     // (undocumented)
     runWorkflow(id: string, binding: WorkflowBinding & {
         test?: boolean;
-        request_id?: string;
     }): Promise<{
         id: string;
     }>;
@@ -427,7 +426,6 @@ export class AccountTransport extends AccountGraphTransport {
     // (undocumented)
     workflowBalance(wallet: string, asset: string, signal?: AbortSignal): Promise<{
         balance: string;
-        balance_raw: string;
         decimals: number;
     }>;
 }
@@ -2751,6 +2749,9 @@ export class CommitApprovalForbiddenError extends AomiApiError {
 }
 
 // @public
+export function commitCallbackOwners(events: readonly Event_2[]): Map<string, string>;
+
+// @public
 export type CommitCapabilities = {
     sign?: (commit: CommitView, payload: SignableCommit) => Promise<string[]>;
     signAll?: (members: readonly {
@@ -4103,9 +4104,6 @@ export type PriceHistoryResponse = {
 export type PriceHistorySpan = "7d" | "30d" | "1y";
 
 // @public
-export function projectCommitEvent(event: Event_2, owners: Map<string, string>, controller?: CommitController): void;
-
-// @public
 export function projectCommitLifecycle(view: CommitView, phase?: CommitSubmissionPhase, recovery?: CommitRecoveryRecord, onChain?: OnChainOutcome): CommitPresentation;
 
 // @public
@@ -4337,6 +4335,8 @@ export type ScheduledThreadView = {
     condition_program?: string | null;
     condition_packages?: string[];
     condition_recurring?: boolean | null;
+    last_checked_at?: number | null;
+    last_observed?: string | null;
     last_error?: string | null;
 };
 
@@ -5290,6 +5290,7 @@ export type WorkflowBinding = {
     inputs: Record<string, string>;
     wallet?: string;
     permission: "ask" | "automatic" | "read";
+    request_id?: string;
 };
 
 // @public (undocumented)
@@ -5334,14 +5335,9 @@ export type WorkflowRun = ScheduledRun & {
     }[];
     parent_thread_id?: string | null;
     data?: unknown;
-    staged_count?: number;
     test?: boolean;
     test_result?: {
-        version: number;
-        runtime: "typescript-v1" | "instructions";
-        tested_at: number;
         outcome: "completed_without_staging" | "simulation_passed" | "simulation_blocked" | "failed";
-        simulated_count: number;
         pinned?: ({
             chain_id: number;
             block: number;
@@ -5349,10 +5345,6 @@ export type WorkflowRun = ScheduledRun & {
             cluster: string;
             slot: number;
         })[];
-        authority: "none";
-        permission: "read" | "prepare";
-        digests: Record<string, string>;
-        tools: string[];
     } | null;
     workflow_id?: string | null;
     workflow_version?: number | null;
@@ -5363,7 +5355,7 @@ export type WorkflowRun = ScheduledRun & {
     steps: {
         index?: number;
         label: string;
-        tool?: string;
+        tool: string;
         tool_call_id?: string;
         source_call_id?: string;
         display?: Display;
@@ -5382,6 +5374,7 @@ export type WorkflowSchedule = WorkflowBinding & ({
 } | {
     condition: {
         program: string;
+        summary: string;
         packages?: string[];
         recurring?: boolean;
     };

@@ -116,6 +116,9 @@ export type DisplayChip = Schemas["DisplayChip"];
 export const DUST_USD = 0.01;
 
 // @public (undocumented)
+export const EMPTY_TASK_RUNS: ThreadTaskRuns;
+
+// @public (undocumented)
 export type Flow = {
     direction: FlowDirection;
     edges: FlowEdge[];
@@ -455,6 +458,9 @@ export function replyPrompts(lines: readonly string[]): string[];
 export type Rounding = "nearest" | "up" | "down";
 
 // @public (undocumented)
+export function selectTaskRuns(events: readonly Event_2[], scope?: "thread" | "turn"): ThreadTaskRuns;
+
+// @public (undocumented)
 export type SeriesPoint = {
     t: number;
     c: number;
@@ -496,6 +502,51 @@ export type StepView = {
 
 // @public
 export function sumChips(chips: readonly DisplayChip[]): Amount | undefined;
+
+// @public (undocumented)
+export type TaskRunState = {
+    turnId?: string;
+    agentId: string;
+    callId: string;
+    toolName?: string;
+    label: string;
+    agent: string;
+    status: TaskRunStatus;
+    startedAt: number;
+    lastActivityAt?: number;
+    phase?: string;
+    elapsedMs?: number;
+    steps: TaskRunStep[];
+    message?: string;
+    stagedCount?: number;
+    durationMs?: number;
+    stepCount?: number;
+};
+
+// @public (undocumented)
+export type TaskRunStatus = "running" | "completed" | "failed" | "stalled" | "cancelled";
+
+// @public (undocumented)
+export type TaskRunStep = {
+    kind: "tool_call";
+    toolName: string;
+    toolCallId?: string;
+    sourceCallId?: string;
+    args: unknown;
+    resultPreview: string;
+    codeStep?: number;
+    running?: boolean;
+    failed?: boolean;
+    display?: Display;
+    childSeq: number;
+} | {
+    kind: "note";
+    text: string;
+    childSeq: number;
+};
+
+// @public (undocumented)
+export type ThreadTaskRuns = Readonly<Record<string, TaskRunState>>;
 
 // @public
 export type TokenDeployment = {

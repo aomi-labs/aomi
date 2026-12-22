@@ -2,13 +2,13 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 
 import {
   projectConversationEvents,
+  commitCallbackOwners,
   removedTurnIds,
   type SessionAction as Action,
   type Event,
   type MessageEvent,
   type SessionSnapshot,
   type CommitController,
-  projectCommitEvent,
   type TurnState,
   extractCapabilityHints,
   stripCapabilityHints,
@@ -153,15 +153,6 @@ const upsertPart = (
 };
 
 export { CONTEXT_STEP_TOOL, type ContextStep } from "@aomi-labs/client/trace";
-
-/** A durable commit resumes under a new backend turn id after wallet action. */
-function commitContinuationOwners(
-  events: readonly Event[],
-): Map<string, string> {
-  const owners = new Map<string, string>();
-  for (const event of events) projectCommitEvent(event, owners);
-  return owners;
-}
 
 /** Pending Actions of the visible conversation. An Edit or Rerun hides the
  * Action events of the turns it replaced, so their Actions go with them. */
@@ -374,7 +365,7 @@ export function projectAssistantMessages(
 function projectVisibleEvents(
   events: readonly Event[],
   initialUserOrdinal = 0,
-  continuationOwners = commitContinuationOwners(events),
+  continuationOwners = commitCallbackOwners(events),
 ): ThreadMessageLike[] {
   const output: Array<ThreadMessageLike | AssistantProjection> = [];
   const assistantTurns = new Map<string, AssistantProjection>();
@@ -794,7 +785,7 @@ export function projectDurableRuntimeState(
         userStopped.has(event.turn_id ?? "")
       ),
   );
-  const owners = commitContinuationOwners(history);
+  const owners = commitCallbackOwners(history);
   const root = ({ turn_id }: Event) =>
     turn_id ? rootTurn(turn_id, owners) : undefined;
   const messages = projectVisibleEvents(history, 0, owners);
