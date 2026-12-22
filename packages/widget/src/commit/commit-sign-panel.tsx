@@ -9,7 +9,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ClockIcon, PaperPlaneTiltIcon, WalletIcon } from "@/icons/ui-icons";
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  PaperPlaneTiltIcon,
+  WavesIcon,
+  WalletIcon,
+} from "@/icons/ui-icons";
 import {
   CommitStaleError,
   isAomiError,
@@ -442,7 +448,8 @@ export function CommitSignPanel({
           history={!message}
         />
       ) : (
-        <StatusPill tone="success" dot>
+        <StatusPill tone="success">
+          <CheckCircleIcon aria-hidden className="size-4" />
           {outcome.label}
         </StatusPill>
       ),
@@ -455,7 +462,7 @@ export function CommitSignPanel({
       handle.members.some((member) => member.view.wallet_attempt)
         ? "We couldn’t confirm what your wallet did. Check its activity before you ask again."
         : (goBack ?? "Nothing was signed. Ask again in the chat."),
-      <ClockIcon className="text-aomi-muted size-12" />,
+      <ClockIcon className="text-aomi-muted size-5" />,
       backButton(false),
     );
   if (allSent)
@@ -464,7 +471,11 @@ export function CommitSignPanel({
       goBack,
       <>
         {review ? <CommitTransactions handle={handle} review={review} /> : null}
-        <p role="status" className="type-meta text-aomi-muted">
+        <p
+          role="status"
+          className="type-meta text-aomi-accent flex items-center gap-2"
+        >
+          <WavesIcon aria-hidden className="size-4" />
           {SENT_LABEL}
         </p>
       </>,

@@ -13,9 +13,13 @@ import {
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowUpRightIcon,
+  CheckCircleIcon,
+  LinkBreakIcon,
+  ProhibitIcon,
   CircleIcon,
   ListChecksIcon,
   SignatureIcon,
+  WavesIcon,
 } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
@@ -159,7 +163,7 @@ export function ToSignWell({
         role="region"
         aria-label="Transactions to sign, in signing order"
         data-sign-well
-        className="aui-current-transactions bg-aomi-well rounded-control overflow-hidden"
+        className="aui-current-transactions bg-aomi-well rounded-card overflow-hidden"
       >
         {rows}
       </div>
@@ -178,7 +182,7 @@ export function ToSignWell({
           style={{ maxHeight: max * ROW_HEIGHT + ROW_PEEK }}
           className={cn(
             focusRing,
-            "aui-current-transactions bg-aomi-well rounded-control overflow-y-auto overscroll-contain [overflow-anchor:none]",
+            "aui-current-transactions bg-aomi-well rounded-card overflow-y-auto overscroll-contain [overflow-anchor:none]",
           )}
         >
           {rows}
@@ -260,9 +264,15 @@ export function TransactionCard({
   // An unfinished commit or pending action stays live across turns; staged
   // work that never reached either is live only while its turn is current.
   const active = current || tx.commit != null || tx.action?.state === "pending";
-  const animating =
+  const activePhase =
     (active || executing) && !signed && !rejected && !failed && !terminal;
-  const animatedStep = executing ? 3 : step;
+  const currentPhase = executing ? 3 : step;
+  // Keep the current phase visible while the user decides, without a loop.
+  const waiting =
+    reviewing ||
+    tx.commit?.state === "needs_signature" ||
+    tx.commit?.state === "awaiting_approval";
+  const animating = activePhase && (!waiting || executing);
   const pendingStyle = active && !signed && !rejected && !terminal;
   // A message is checked, not simulated: nothing runs on chain. A `signature`
   // (a sign Action, today a Solana message) goes straight to the wallet: no
@@ -347,10 +357,10 @@ export function TransactionCard({
             >
               <div
                 data-active-phase={
-                  (animating && index === animatedStep) || undefined
+                  (activePhase && index === currentPhase) || undefined
                 }
                 style={
-                  animating && index === animatedStep
+                  animating && index === currentPhase
                     ? {
                         backgroundImage:
                           "linear-gradient(90deg, var(--aomi-accent-subtle), var(--aomi-accent), var(--aomi-accent-subtle))",
@@ -363,7 +373,7 @@ export function TransactionCard({
                 // animations (that froze a freshly staged row).
                 className={cn(
                   animating &&
-                    index === animatedStep &&
+                    index === currentPhase &&
                     "animate-phase-sweep motion-reduce:animate-none",
                   "h-[3px] rounded-full transition-colors motion-reduce:transition-none",
                   (index === 1 && failed) || (index === 3 && rejected)
@@ -376,8 +386,8 @@ export function TransactionCard({
               <span
                 className={cn(
                   "type-label mt-1.5 block truncate leading-3 transition-colors",
-                  animating && index === animatedStep
-                    ? "text-aomi-fg font-medium"
+                  activePhase && index === currentPhase
+                    ? "text-aomi-accent font-medium"
                     : index <= step || (index === 3 && signed)
                       ? "text-aomi-muted"
                       : "text-aomi-muted-soft",
@@ -422,16 +432,17 @@ export function HistoryRow({
   // Service reconciles a late hash. "Not sent" would invite a second payment.
   const unresolved = Boolean(tx.commit?.wallet_attempt);
   const status = rejected
-    ? { word: "Rejected", tone: "muted" as const }
+    ? { word: "Rejected", Icon: ProhibitIcon, tone: "muted" as const }
     : failed
-      ? { word: "Failed", tone: "danger" as const }
+      ? { word: "Failed", Icon: LinkBreakIcon, tone: "danger" as const }
       : confirmed
         ? {
             word: bridge ? "Source confirmed" : "Confirmed",
+            Icon: CheckCircleIcon,
             tone: "done" as const,
           }
         : signed
-          ? { word: "Sent", tone: "done" as const }
+          ? { word: "Sent", Icon: WavesIcon, tone: "done" as const }
           : unresolved
             ? { word: "Unresolved", tone: "muted" as const }
             : { word: "Not sent", tone: "muted" as const };
@@ -448,14 +459,19 @@ export function HistoryRow({
     <span
       className={cn(
         "type-meta inline-flex items-center gap-1 whitespace-nowrap transition-colors motion-reduce:transition-none",
-        status.tone === "danger" ? "text-aomi-danger" : "text-aomi-muted",
+        status.tone === "danger"
+          ? "text-aomi-danger"
+          : status.tone === "done" && confirmed
+            ? "text-aomi-success"
+            : "text-aomi-muted",
         href && "group-hover/row:text-aomi-fg",
       )}
     >
+      {status.Icon && <status.Icon aria-hidden className="size-3.5" />}
       {status.word}
       {href ? (
         <ArrowUpRightIcon
-          className="size-3 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px motion-reduce:transition-none"
+          className="size-3 transition-transform group-hover/row:translate-x-px group-hover/row:-translate-y-px motion-reduce:transition-none"
           aria-hidden="true"
         />
       ) : null}
@@ -547,7 +563,7 @@ export function HistoryRow({
       <div
         role="status"
         className={cn(
-          "type-meta wrap-anywhere pb-1 pl-6",
+          "type-meta pb-1 pl-6 wrap-anywhere",
           check?.state === "failed" ? "text-aomi-danger" : "text-aomi-muted",
         )}
       >

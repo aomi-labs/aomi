@@ -22,7 +22,12 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { CaretDownIcon, CircleNotchIcon, XIcon } from "@/icons/ui-icons";
+import {
+  CaretDownIcon,
+  CircleNotchIcon,
+  ShieldIcon,
+  XIcon,
+} from "@/icons/ui-icons";
 import { useAomiRuntime, type TaskRunState } from "@aomi-labs/react";
 import {
   projectCommitLifecycle,
@@ -410,9 +415,9 @@ function ActivitySidebarContent() {
           summary={
             waiting ? (
               <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="bg-aomi-warning size-1.5 rounded-full"
+                <ShieldIcon
+                  aria-hidden
+                  className="text-aomi-warning size-3.5"
                 />
                 waiting for you
               </span>

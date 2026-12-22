@@ -22,6 +22,7 @@ import {
 import {
   ArrowSquareOutIcon,
   CaretDownIcon,
+  CircleNotchIcon,
   GasPumpIcon,
   ShieldCheckIcon,
   ShieldIcon,
@@ -51,7 +52,7 @@ import {
 /** The panel's one decision: 40 px high, with every button's corner. Labels
  * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
  * is the last resort. */
-const reviewButtonClass = cn(focusRing, "rounded-control h-10 min-w-0");
+const reviewButtonClass = cn(focusRing, "rounded-full h-10 min-w-0");
 // One half of the "Send 1 of 3 | Send all" split button. No size variant:
 // the shared container owns the radius, so the halves stay square.
 const splitSegment = cn(
@@ -68,12 +69,12 @@ function Fit({ full, short }: { full: string; short?: string }) {
     return <span className="min-w-0 truncate">{full}</span>;
   return (
     <>
-      <span className="@max-[17.5rem]/review:hidden min-w-0 truncate">
+      <span className="min-w-0 truncate @max-[17.5rem]/review:hidden">
         {full}
       </span>
       <span
         aria-hidden="true"
-        className="@max-[17.5rem]/review:inline hidden min-w-0 truncate"
+        className="hidden min-w-0 truncate @max-[17.5rem]/review:inline"
       >
         {short}
       </span>
@@ -107,7 +108,7 @@ const sameAccount = (a: string, b: string) =>
 type StatusLink = { label: string; href: string };
 
 const statusActionClass =
-  "text-aomi-fg font-medium underline underline-offset-2";
+  "text-aomi-accent font-medium underline underline-offset-2";
 
 /** Where to decide the earlier review a refused signature waits for. */
 export const olderReviewLink = (href: string | undefined) =>
@@ -187,8 +188,7 @@ export function TransactionReview({
   }, [review.id, review.revision]);
   const request = review.request;
   if (request.type === "user_input") return null;
-  const simulation =
-    request.type === "sign" ? undefined : request.simulation;
+  const simulation = request.type === "sign" ? undefined : request.simulation;
   const eligibility = reviewEligibility(request);
   // A message commit: its decoded rows and its check stand in for the
   // simulation; nothing runs on chain.
@@ -249,10 +249,10 @@ export function TransactionReview({
       data-testid={testIds.txReview}
       data-action-id={review.id}
       aria-label="Wallet impact"
-      className="@container/review text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow mt-3 min-w-0 motion-reduce:animate-none"
+      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow @container/review mt-3 min-w-0 motion-reduce:animate-none"
     >
       {warnings.length > 0 && (
-        <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning rounded-card type-meta mb-3 border p-3">
+        <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning-ink rounded-card type-meta mb-3 border p-3">
           {warnings.map((warning, index) => (
             <p key={index} className="break-words">
               {warning}
@@ -322,7 +322,7 @@ export function TransactionReview({
           >
             {message ? "Full message" : "Signing request"}
           </summary>
-          <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all p-2">
+          <pre className="bg-aomi-well rounded-control mt-2 max-h-48 overflow-auto p-2 font-mono break-all whitespace-pre-wrap">
             {message
               ? message.payloads
                   .map((payload) =>
@@ -344,7 +344,10 @@ export function TransactionReview({
       {status && (
         <p
           role={statusIsError ? "alert" : "status"}
-          className="type-meta text-aomi-muted mt-3"
+          className={cn(
+            "type-meta mt-3",
+            statusIsError ? "text-aomi-danger" : "text-aomi-muted",
+          )}
         >
           {status}
           {statusAction ? (
@@ -412,7 +415,7 @@ export function TransactionReview({
               {connect.label}
             </AomiButton>
           ) : split ? (
-            <div className="rounded-control bg-aomi-action-primary text-aomi-action-ink flex min-w-0 overflow-hidden">
+            <div className="bg-aomi-action-primary text-aomi-action-ink flex min-w-0 overflow-hidden rounded-full">
               <button
                 type="button"
                 onClick={onApprove}
@@ -460,11 +463,19 @@ export function TransactionReview({
               aria-label={sending ? busyLabel : label[0]}
               title={sending ? busyLabel : label[0]}
             >
-              <WalletIcon />
               {sending ? (
-                <Fit full={busyLabel} />
+                <>
+                  <CircleNotchIcon
+                    aria-hidden
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                  <Fit full={busyLabel} />
+                </>
               ) : (
-                <Fit full={label[0]} short={label[1]} />
+                <>
+                  <WalletIcon />
+                  <Fit full={label[0]} short={label[1]} />
+                </>
               )}
             </AomiButton>
           ))}
@@ -482,7 +493,7 @@ function SigningRequestMetadata({
     <dl className="border-aomi-border bg-aomi-raised rounded-card type-meta grid gap-2 border p-3">
       <div className="flex items-start justify-between gap-3">
         <dt className="text-aomi-muted">Submitted by</dt>
-        <dd className="max-w-[60%] break-words text-right font-medium">
+        <dd className="max-w-[60%] text-right font-medium break-words">
           {request.broadcaster}
         </dd>
       </div>
@@ -567,7 +578,7 @@ function Signer({ address, brand }: { address: string; brand?: string }) {
         ref={shown}
         aria-label={`Signing wallet ${address}`}
         className={cn(
-          "tabular-nums",
+          "font-mono tabular-nums",
           label ? "text-aomi-muted shrink-0" : "min-w-0 truncate",
         )}
       >
@@ -652,7 +663,7 @@ function ReviewFacts({
               <span
                 title={signers.join(", ")}
                 aria-label={`Signing wallets ${signers.join(", ")}`}
-                className="min-w-0 truncate"
+                className="min-w-0 truncate font-mono"
               >
                 {signers.map((signer) => addressForms(signer)[0]).join(", ")}
               </span>
@@ -661,7 +672,7 @@ function ReviewFacts({
           {networkFee ? (
             <span
               title={`Network fee ≈ ${networkFee}${networkFeeUsd ? ` (${networkFeeUsd})` : ""}`}
-              className="text-aomi-muted ml-1.5 flex shrink-0 items-center gap-1 tabular-nums"
+              className="text-aomi-muted ml-1.5 flex shrink-0 items-center gap-1 font-mono tabular-nums"
             >
               <GasPumpIcon aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="sr-only">Network fee</span>
@@ -679,7 +690,7 @@ function ReviewFacts({
         onClick={() => setOpen(!open)}
         className={cn(
           focusRing,
-          "rounded-control group/facts -mx-1 flex w-fit min-w-0 max-w-[calc(100%_+_0.5rem)] items-center gap-1.5 whitespace-nowrap px-1 text-left",
+          "rounded-control group/facts -mx-1 flex w-fit max-w-[calc(100%_+_0.5rem)] min-w-0 items-center gap-1.5 px-1 text-left whitespace-nowrap",
         )}
       >
         {checkLabel ? (
@@ -759,7 +770,9 @@ function ReviewFacts({
         <p className="flex items-center gap-1.5">
           <GasPumpIcon className="size-3.5 shrink-0" />
           {gas}
-          {fee ? <span className="tabular-nums">· simulated {fee}</span> : null}
+          {fee ? (
+            <span className="font-mono tabular-nums">· simulated {fee}</span>
+          ) : null}
         </p>
       </div>
     </div>
