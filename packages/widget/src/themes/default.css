@@ -238,6 +238,10 @@
 /* A dropdown or menu surface, and a row inside it. */
 @utility aomi-menu-panel {
   @apply rounded-card border-aomi-border bg-aomi-raised text-aomi-fg shadow-popover border;
+
+  & .aomi-menu-row:is([aria-selected="true"], [aria-pressed="true"], [data-chosen="true"]) {
+    background-color: var(--aomi-accent-subtle);
+  }
 }
 
 /* Menus with a persistent selection set its fill on the row. */
