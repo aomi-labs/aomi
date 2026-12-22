@@ -33,7 +33,6 @@ export type Project = {
   packages: {
     path: string;
     package?: string;
-    contracts?: boolean;
     error?: string;
   }[];
   agents: { name: string; voice: string | null }[];
@@ -159,7 +158,7 @@ export function bundle(
   if (mode === "pack") args.push("--pack-only");
   const reply = coreReply<Packed>([...args, "--out", out]);
   if ("error" in reply) {
-    at(reply.error.phase ?? "build");
+    if (reply.error.phase) at(reply.error.phase);
     throw buildFailure(reply.error);
   }
   return reply;
