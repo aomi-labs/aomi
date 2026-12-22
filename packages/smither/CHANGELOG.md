@@ -1,9 +1,5 @@
 # @aomi-labs/smither
 
-## 0.3.1
-
-- Use the same light and dark palette for the project intake form and Smither dashboard.
-
 ## 0.3.0
 
 - Generate SDK 8 packages with `aomi-openapi` and validate their WASI components and fixture cases with the matching `aomi-build-core`.
