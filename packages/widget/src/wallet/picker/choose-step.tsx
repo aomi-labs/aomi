@@ -104,7 +104,7 @@ export function ChooseStep({
               ))}
             </dl>
             <p className="type-meta text-aomi-muted">
-              Nothing moves until you review and approve it.
+              Your plan comes with you. Nothing moves until you approve it.
             </p>
           </section>
         ) : purpose ? (

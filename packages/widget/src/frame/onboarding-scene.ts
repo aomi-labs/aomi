@@ -69,15 +69,20 @@ export function sceneOf({
         planned && rate ? { from: planned, apy: Number(rate) } : undefined,
     };
   }
+  // Only a figure worded as a price is a line. "$10" on its own is a budget.
+  const asset = token && PRICED[token];
+  const worded =
+    /\b(?:above|below|over|under|at|tops?|hits?|reach(?:es)?)\s+(\$\d[\d,]*(?:\.\d+)?)/i.exec(
+      text,
+    )?.[1];
+  const line = worded && usd(worded.replace(/,$/, ""));
   return {
     token,
     plan,
-    asset: token && PRICED[token],
-    level: figure
-      ? {
-          value: figure,
-          label: `Your line · $${figure.toLocaleString("en-US")}`,
-        }
-      : undefined,
+    asset,
+    level:
+      asset && line
+        ? { value: line, label: `Your line · $${line.toLocaleString("en-US")}` }
+        : undefined,
   };
 }

@@ -40,3 +40,13 @@ it("draws a price and the visitor's line for a market view", () => {
     level: { value: 210, label: "Your line · $210" },
   });
 });
+
+it("never draws a budget as a price line", () => {
+  for (const ask of [
+    "Bet $10 YES that the Fed cuts in January",
+    "Long SOL with $50 margin, isolated at 2x",
+  ])
+    expect(
+      sceneOf({ said: [ask], reply: "", held: () => undefined }).level,
+    ).toBeUndefined();
+});

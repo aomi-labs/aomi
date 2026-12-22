@@ -4,7 +4,12 @@ export type PlanRow = { label: string; value: string; note?: string };
 
 /** Up to three "label | value | note" lines. A malformed plan draws nothing. */
 export function planRows(body: string): PlanRow[] {
-  const lines = body.split("\n").filter((line) => line.trim());
+  // Plan cards and the sign-in sheet both render plain text. Decode only
+  // a simple currency symbol, leaving other markup for validation below.
+  const lines = body
+    .replace(/\{\{asset:([A-Za-z0-9][A-Za-z0-9._-]{0,15})\}\}/g, "$1")
+    .split("\n")
+    .filter((line) => line.trim());
   const rows = lines.map((line) => {
     const [label = "", value = "", note, ...rest] = line
       .split("|")
