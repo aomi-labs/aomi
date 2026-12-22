@@ -112,7 +112,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
       data-network={network.key}
       className={cn(
         "type-label flex items-center justify-center font-semibold uppercase",
-        flat && "text-aomi-muted w-4",
+        flat ? "text-aomi-fg w-4" : "bg-aomi-raised size-[18px] rounded-full",
       )}
     >
       {network.Icon ? <network.Icon className="size-3" /> : network.fallback}
@@ -186,7 +186,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         onPointerLeave={hoverClose}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
-        className="w-[280px] overflow-hidden p-0"
+        className="rounded-card border-aomi-border-soft w-[280px] overflow-hidden p-0"
       >
         <div className="px-4 pb-3 pt-4">
           <p className="text-aomi-fg flex items-center gap-1.5 type-meta font-medium">
@@ -209,7 +209,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
               style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }}
               className="group/network border-aomi-border-soft hover:border-aomi-muted-soft hover:bg-aomi-hover animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 transition-colors duration-slow motion-reduce:animate-none motion-reduce:transition-none"
             >
-              <span className="text-aomi-muted type-label flex size-5 shrink-0 items-center justify-center font-semibold uppercase transition-transform duration-base ease-aomi group-hover/network:rotate-[-8deg] group-hover/network:scale-110 motion-reduce:transition-none">
+              <span className="text-aomi-fg type-label flex size-5 shrink-0 items-center justify-center font-semibold uppercase transition-transform duration-base ease-aomi group-hover/network:rotate-[-8deg] group-hover/network:scale-110 motion-reduce:transition-none">
                 {network.Icon ? (
                   <network.Icon className="size-4" />
                 ) : (

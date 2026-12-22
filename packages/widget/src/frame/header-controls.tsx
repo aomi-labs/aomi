@@ -19,7 +19,7 @@ import { useSettings } from "@/account/use-settings";
  * on phones each grows to a 36px touch target.
  */
 const headerButtonClass =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-aomi-muted transition-colors hover:bg-aomi-hover hover:text-aomi-fg max-md:h-9 max-md:w-9";
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-aomi-fg transition-colors hover:bg-aomi-hover max-md:h-9 max-md:w-9";
 
 /** Names each icon on hover; the span keeps the tip working on a disabled button. */
 function HeaderTip({
@@ -78,7 +78,7 @@ export function HeaderControls({
       {showNetwork ? (
         <>
           <NetworkSelect
-            className="bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover hover:text-aomi-fg data-[state=open]:bg-aomi-fill-hover h-8 rounded-full border border-transparent pl-2 pr-2.5 type-meta font-medium focus-visible:ring-0 max-md:mr-1 max-md:h-9 max-md:[&>span.truncate]:sr-only"
+            className="bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover hover:text-aomi-fg data-[state=open]:bg-aomi-fill-hover h-8 rounded-full border border-transparent pl-2 pr-2.5 type-meta font-medium focus-visible:ring-aomi-ring focus-visible:ring-2 max-md:mr-1 max-md:h-9 max-md:[&>span.truncate]:sr-only"
           />
           {showLibrary || showSettings || showTheme || showActivity ? (
             <span
