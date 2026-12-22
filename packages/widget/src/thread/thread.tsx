@@ -3,7 +3,6 @@
 import { cn } from "@/lib/cn";
 import {
   ArrowDownIcon,
-  ArrowLeftIcon,
   ArrowRightIcon,
   ArrowsClockwiseIcon,
   ArrowsLeftRightIcon,
@@ -240,6 +239,7 @@ function PagedTranscript({
   const select = (i: number) =>
     navigate({ index: Math.max(0, Math.min(i, latest)), latest });
   const viewport = viewportProps.ref;
+  const exchange = useRef<HTMLDivElement>(null);
   const scroll = useRef(new Map<number, number>());
 
   useIsomorphicLayoutEffect(() => {
@@ -250,12 +250,14 @@ function PagedTranscript({
     const node = viewport.current;
     if (!node) return;
     node.scrollTop = scroll.current.get(index) ?? 0;
+    const target = exchange.current ?? node;
     const animation = move(
-      node,
+      target,
       {
-        translate: [index > before.index ? "100% 0" : "-100% 0", "0 0"],
+        translate: [index > before.index ? "6rem 0" : "-6rem 0", "0 0"],
+        opacity: [0, 1],
       },
-      420,
+      520,
     );
     return () => animation?.cancel();
   }, [index, latest, loading, viewport, onAdvance]);
@@ -298,30 +300,6 @@ function PagedTranscript({
       <OnboardingAmbient index={index} />
       <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
         <AomiLogo className="type-title md:type-title-page" />
-        {latest > 0 && (
-          <nav
-            aria-label="Conversation history"
-            className="text-aomi-muted type-meta flex shrink-0 items-center justify-center gap-2 py-1"
-          >
-            <TooltipIconButton
-              tooltip="Previous page"
-              disabled={index === 0}
-              onClick={() => select(index - 1)}
-              className="size-11"
-            >
-              <ArrowLeftIcon />
-            </TooltipIconButton>
-
-            <TooltipIconButton
-              tooltip="Next page"
-              disabled={index === latest}
-              onClick={() => select(index + 1)}
-              className="size-11"
-            >
-              <ArrowRightIcon />
-            </TooltipIconButton>
-          </nav>
-        )}
         <AomiButton
           variant="ghost"
           className="bg-aomi-bg border-aomi-border col-start-3 h-10 justify-self-end px-4"
@@ -366,40 +344,76 @@ function PagedTranscript({
       >
         {index === 0 && <ThreadWelcome />}
         {index > 0 && (
-          <div className="aui-exchange">
-            {answer && (
-              <div className="mx-auto flex w-full max-w-[var(--thread-max-width)] justify-end py-4">
-                <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]">
-                  {answer.details?.length
-                    ? answer.details.map(({ label, value }) => (
-                        <div key={label}>
-                          {label} {value}
-                        </div>
-                      ))
-                    : answer.title.done.replace(/^.*?\?\s+(?=\S)/, "")}
+          <div className="aui-paged">
+            <div className="aui-history">
+              {pages
+                .slice(Math.max(1, index - 3), index)
+                .map((earlier, at, all) => (
+                  <div
+                    key={
+                      earlier.messages.map((i) => messages[i]!.id).join() || at
+                    }
+                    className="aui-history-page"
+                    data-recent={at === all.length - 1 || undefined}
+                  >
+                    {earlier.answer && (
+                      <AnswerBubble answer={questionReceipt(earlier.answer)} />
+                    )}
+                    {earlier.messages.map((i) => (
+                      <ThreadPrimitive.Unstable_MessageById
+                        key={messages[i]!.id}
+                        messageId={messages[i]!.id}
+                        components={MESSAGE_COMPONENTS}
+                      />
+                    ))}
+                  </div>
+                ))}
+            </div>
+            <div className="aui-exchange" ref={exchange}>
+              {answer && <AnswerBubble answer={answer} />}
+              <FollowUpGate>
+                {page.messages.map((i) => (
+                  <ThreadPrimitive.Unstable_MessageById
+                    key={messages[i]!.id}
+                    messageId={messages[i]!.id}
+                    components={MESSAGE_COMPONENTS}
+                  />
+                ))}
+              </FollowUpGate>
+              {request && (
+                <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
+                  <AssistantMessageRow showMark>
+                    {request.kind === "form" ? request.title : request.prompt}
+                  </AssistantMessageRow>
                 </div>
-              </div>
-            )}
-            <FollowUpGate>
-              {page.messages.map((i) => (
-                <ThreadPrimitive.Unstable_MessageById
-                  key={messages[i]!.id}
-                  messageId={messages[i]!.id}
-                  components={MESSAGE_COMPONENTS}
-                />
-              ))}
-            </FollowUpGate>
-            {request && (
-              <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
-                <AssistantMessageRow showMark>
-                  {request.kind === "form" ? request.title : request.prompt}
-                </AssistantMessageRow>
-              </div>
-            )}
+              )}
+            </div>
+            <div className="aui-paged-spacer" />
           </div>
         )}
       </ThreadPrimitive.Viewport>
     </>
+  );
+}
+
+// The user's answer to a question, drawn exactly like a typed user message.
+function AnswerBubble({
+  answer,
+}: {
+  answer: ReturnType<typeof questionReceipt>;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-[var(--thread-max-width)] justify-end py-4">
+      <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body max-w-[32rem] px-[15px] py-[11px] [overflow-wrap:anywhere]">
+        {answer.details?.length
+          ? answer.details.map(({ label, value }) => (
+              <div key={label}>
+                {label} {value}
+              </div>
+            ))
+          : answer.title.done.replace(/^.*?\?\s+(?=\S)/, "")}
+      </div>
+    </div>
   );
 }
 
@@ -530,6 +544,24 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
   </div>
 );
 
+// From a first-timer's question to a pro's one-liner. Tapping fills the
+// composer so the person can edit before sending.
+const INTENT_RAIL: readonly (readonly [string, "new" | "everyday" | "pro"])[] =
+  [
+    ["What’s in my wallet?", "new"],
+    ["Swap $100 of ETH to USDC", "everyday"],
+    ["Long SOL 3x, stop at $195", "pro"],
+    ["Earn on my idle USDC", "new"],
+    ["Bet BTC tops $110k this month", "everyday"],
+    ["Short an ETH perp to hedge my spot", "pro"],
+    ["Is this token safe?", "new"],
+    ["Buy $50 of NVDA stock token", "everyday"],
+    ["Loop wstETH on Aave to 2x", "pro"],
+    ["Move my USDC from Arbitrum to Base", "new"],
+    ["DCA $25 into SOL every Monday", "everyday"],
+    ["Sell half if SOL hits $240", "pro"],
+  ];
+
 const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
   const thread = useThreadRuntime();
@@ -589,6 +621,29 @@ const ThreadSuggestions: FC = () => {
         >
           <ArrowsClockwiseIcon /> New ideas
         </AomiButton>
+        <div
+          className="aui-intent-rail"
+          role="group"
+          aria-label="More ways to start"
+        >
+          <div className="aui-intent-track">
+            {[0, 1].map((copy) =>
+              INTENT_RAIL.map(([text, level]) => (
+                <button
+                  type="button"
+                  key={`${copy}-${text}`}
+                  className="aui-intent"
+                  data-level={level}
+                  tabIndex={copy ? -1 : undefined}
+                  aria-hidden={copy ? true : undefined}
+                  onClick={() => composerRuntime.setText(text)}
+                >
+                  {text}
+                </button>
+              )),
+            )}
+          </div>
+        </div>
       </div>
     );
   const suggestionRows = [

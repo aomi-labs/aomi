@@ -17,7 +17,9 @@ export function OnboardingAmbient({ index }: { index: number }) {
       data-environment={
         index === 0 ? "market" : index % 2 ? "liquid" : "minimal"
       }
+      data-volume={index === 0 ? "loud" : index === 1 ? "mid" : "quiet"}
     >
+      <div className="aomi-dots" />
       <div
         className="aomi-horizon"
         style={{ transform: `translateX(${((index * 7) % 17) - 8}%)` }}

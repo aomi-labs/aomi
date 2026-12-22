@@ -14,7 +14,7 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 1s ease;
+  transition: opacity 1.6s ease;
 }
 
 .aomi-horizon {
@@ -46,11 +46,39 @@
   opacity: 0.22;
 }
 
-.aui-chat-column:has(figure[data-reply-chart="pie"]) .aomi-orbits,
-.aui-chat-column:not(:has(figure[data-reply-chart], .aui-reply-flow))
-  .aomi-ambient
-  .aomi-wash {
+.aui-chat-column:has(figure[data-reply-chart="pie"]) .aomi-orbits {
   opacity: 0.13;
+}
+
+/* Volume: the cover is loud, the first narrowing keeps the world, then it
+   falls away. A chart on the page brings the curves back. Slower than the
+   foreground on purpose. */
+.aomi-dots {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+      circle,
+      var(--aomi-muted) 1.2px,
+      transparent 1.4px
+    )
+    0 0 / 28px 28px;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.aomi-ambient[data-volume="loud"] .aomi-dots {
+  opacity: 0.28;
+}
+.aomi-ambient[data-volume="mid"] .aomi-dots {
+  opacity: 0.16;
+}
+.aomi-ambient[data-volume="quiet"] .aomi-dots {
+  opacity: 0.05;
+}
+.aomi-ambient[data-volume="loud"] .aomi-curves {
+  opacity: 0.32;
+}
+.aomi-ambient[data-volume="mid"] .aomi-curves {
+  opacity: 0.2;
 }
 
 @media (prefers-reduced-motion: reduce) {

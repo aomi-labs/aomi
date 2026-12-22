@@ -6,27 +6,26 @@
   flex: none;
   container-type: inline-size;
 }
-.aui-ideas-kicker,
 .aui-idea-info {
-  font: 500 0.78rem/1.4 var(--font-geist-mono, ui-monospace, monospace);
+  font: 400 0.71875rem/1rem var(--font-geist-mono, ui-monospace, monospace);
   color: var(--aomi-muted);
 }
 .aui-ideas-kicker {
-  letter-spacing: 0.09em;
+  font: 500 0.6875rem/1rem var(--font-geist-sans, system-ui, sans-serif);
+  color: var(--aomi-muted);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.75rem;
 }
-.aui-ideas h1,
-.aui-idea-title {
+/* Display serif on the cover only: the welcome title, one step up. */
+.aui-ideas h1 {
   font-family: var(--font-pt-serif, "PT Serif", Georgia, serif);
   font-weight: 400;
-  line-height: 1.14;
+  font-size: clamp(1.875rem, 4cqi, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   overflow-wrap: anywhere;
-}
-.aui-ideas h1 {
-  font-size: clamp(2rem, 5cqi, 3.65rem);
-  letter-spacing: -0.035em;
 }
 .aui-ideas-cards {
   display: grid;
@@ -39,11 +38,12 @@
   flex-direction: column;
   text-align: left;
   padding: clamp(1rem, 2cqi, 1.5rem);
-  min-height: clamp(13rem, 23cqi, 17rem);
-  gap: 1rem;
-  background: color-mix(in srgb, var(--aomi-bg) 94%, transparent);
+  min-height: clamp(10.5rem, 18cqi, 12.5rem);
+  gap: 0.625rem;
+  background: color-mix(in srgb, var(--aomi-bg) 90%, transparent);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--aomi-border);
-  border-radius: 1.5rem;
+  border-radius: 1rem;
   cursor: pointer;
 }
 .aui-idea:enabled:is(:hover, :focus-visible) {
@@ -55,8 +55,10 @@
   cursor: default;
 }
 .aui-idea-title {
-  font-size: clamp(1.3rem, 2.45cqi, 1.85rem);
-  letter-spacing: -0.018em;
+  font: 600 1.25rem/1.625rem var(--font-geist-sans, system-ui, sans-serif);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .aui-idea-info {
   width: 100%;
@@ -73,24 +75,20 @@
   color: var(--aomi-fg);
 }
 .aui-idea-topic {
+  font: 500 0.6875rem/1rem var(--font-geist-sans, system-ui, sans-serif);
   color: var(--aomi-accent-strong);
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  padding: 0.2rem 0.55rem;
-  border-radius: 0.5rem;
   text-transform: uppercase;
-  letter-spacing: 0.035em;
-}
-.aui-idea:nth-child(2) .aui-idea-topic {
-  color: var(--aomi-fg);
-}
-.aui-idea:nth-child(3) .aui-idea-topic {
-  color: var(--aomi-success);
+  letter-spacing: 0.06em;
 }
 @container (max-width: 47rem) {
   .aui-ideas-cards {
     grid-template-columns: 1fr;
     gap: 0.6rem;
     margin-block: 1rem;
+  }
+  .aui-idea-title {
+    font-size: 1rem;
+    line-height: 1.375rem;
   }
   .aui-idea {
     min-height: 0;
@@ -99,10 +97,7 @@
     padding: 0.85rem 1rem;
   }
   .aui-idea-info {
-    font-size: 0.68rem;
-  }
-  .aui-idea-title {
-    font-size: 1.2rem;
+    font-size: 0.6875rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -116,35 +111,6 @@
   }
 }
 
-.aui-exchange {
-  flex: none;
-  width: min(100%, 48rem);
-  margin: auto;
-  padding-block: 1.5rem;
-}
-.aui-exchange .aui-user-message-root {
-  display: flex;
-  justify-content: center;
-  margin-top: 0;
-  padding-inline: 1.75rem;
-}
-.aui-exchange .aui-user-message-content-wrapper {
-  max-width: 100%;
-}
-.aui-exchange .aui-user-message-content {
-  font: 400 clamp(1.6rem, 3.4cqi, 2.7rem)/1.18
-    var(--font-pt-serif, "PT Serif", Georgia, serif);
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-  text-align: center;
-  background: transparent;
-  padding: 0;
-}
-.aui-exchange .aui-assistant-message-root {
-  background: color-mix(in srgb, var(--aomi-bg) 92%, transparent);
-  padding: clamp(0.85rem, 2cqi, 1.5rem);
-  border-radius: 1.5rem;
-}
 .aui-chat-column:has(.aomi-ambient) .aui-composer-wrapper {
   position: relative;
   background: transparent;
@@ -178,9 +144,115 @@
   margin: 0;
 }
 
-.aui-exchange [data-compact] .aui-user-message-content {
-  font: inherit;
-  color: var(--aomi-muted);
-  letter-spacing: normal;
-  text-wrap: pretty;
+/* Paged onboarding: the thread so far sits above, the newest exchange stays
+   centred, and only the newest exchange moves. */
+.aui-paged {
+  flex: 1 0 auto;
+  min-height: 100%;
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+}
+.aui-history {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  mask-image: linear-gradient(transparent, black 5rem);
+}
+.aui-history-page {
+  opacity: 0.45;
+  transition: opacity 0.6s ease;
+}
+.aui-history-page[data-recent] {
+  opacity: 0.85;
+}
+.aui-exchange {
+  flex: none;
+  width: 100%;
+  padding-block: 0.5rem 1.5rem;
+}
+.aui-paged-spacer {
+  flex: 1 1 0;
+}
+/* Nothing scrolls under the trace header here, so it needs no mask over the dots. */
+.aui-chat-column:has(.aomi-ambient) .aui-working-trace-header {
+  background: transparent;
+  box-shadow: none;
+}
+/* The step list fades into the page, and the page here is --aomi-g0, not --aomi-bg. */
+.aui-chat-column:has(.aomi-ambient) .aui-working-trace-edge-fade-top,
+.aui-chat-column:has(.aomi-ambient) .aui-working-trace-edge-fade-bottom {
+  --aomi-bg: var(--aomi-g0);
+}
+
+/* The intent rail: one slow row from first-timer to pro. */
+.aui-intent-rail {
+  width: 100vw;
+  margin: 1.75rem calc(50% - 50vw) 0;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 12%,
+    black 88%,
+    transparent
+  );
+}
+.aui-intent-track {
+  display: flex;
+  gap: 0.625rem;
+  width: max-content;
+  padding-block: 2px;
+}
+.aui-intent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: 9999px;
+  border: 1px solid var(--aomi-border);
+  background: color-mix(in srgb, var(--aomi-bg) 88%, transparent);
+  color: var(--aomi-fg);
+  font: 500 0.8125rem/1.125rem var(--font-geist-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.aui-intent::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--aomi-muted);
+}
+.aui-intent[data-level="everyday"]::before {
+  background: var(--aomi-accent);
+}
+.aui-intent[data-level="pro"]::before {
+  background: var(--aomi-fg);
+}
+.aui-intent:is(:hover, :focus-visible) {
+  border-color: var(--aomi-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aui-intent-track {
+    animation: aui-intent-drift 150s linear infinite;
+  }
+  .aui-intent-rail:is(:hover, :focus-within) .aui-intent-track {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aui-intent-rail {
+    overflow-x: auto;
+  }
+}
+@keyframes aui-intent-drift {
+  to {
+    transform: translateX(-50%);
+  }
 }
