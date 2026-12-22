@@ -226,10 +226,10 @@ export async function publish(flags: PublishFlags): Promise<void> {
   };
   const bundles = mkdtempSync(join(tmpdir(), "aomi-bundles-"));
   try {
-    for (const { name, dir, contracts } of packages) {
+    for (const { name, dir } of packages) {
       await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
-        bundle({ dir, name: name!, contracts }, flags, file, at);
+        bundle({ dir, name: name! }, flags, file, "publish", at);
         at("upload");
         return refused(
           client.publishPackage({
