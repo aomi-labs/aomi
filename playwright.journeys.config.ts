@@ -71,8 +71,9 @@ function localHosts() {
 }
 
 const desktop = { width: 1440, height: 1000 };
-// Embeds take their agent from props, not from the page URL.
-const portalOnly = /url-agent-context\.spec\.ts$/;
+// Embeds take their agent from props, not from the page URL, and keep the
+// widget's default first screen.
+const portalOnly = /(?:url-agent-context|first-screen)\.spec\.ts$/;
 
 export default defineConfig<JourneyOptions>({
   testDir: "tests/e2e",

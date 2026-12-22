@@ -3,7 +3,6 @@ import { expect, test } from "../journey-fixture";
 test("a newcomer sees what Aomi is and starts read-only with the cookie banner open", async ({
   widget,
 }, testInfo) => {
-  test.skip(testInfo.project.name.startsWith("embed"), "Portal's own copy");
   const { page } = widget;
   // The fixture answers the banner; a newcomer has not.
   await page.addInitScript(() =>
