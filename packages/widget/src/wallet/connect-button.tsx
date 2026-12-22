@@ -1,5 +1,6 @@
 "use client";
 
+import { WalletIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { useEffect, type FC } from "react";
 import { getChainInfo } from "@aomi-labs/react";
@@ -98,12 +99,12 @@ const SingleConnectButton: FC<Omit<ConnectButtonProps, "families">> = ({
       type="button"
       onClick={handleClick}
       className={cn(
-        "inline-flex items-center justify-center gap-2 whitespace-nowrap type-control font-medium",
-        "rounded-shell px-5 py-2.5",
-        "bg-primary text-primary-foreground",
-        "hover:bg-primary/90",
+        "type-control inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap",
+        "rounded-full px-4 py-2.5",
+        "bg-aomi-action-primary text-aomi-action-ink",
+        "hover:bg-aomi-action-primary-hover",
         "transition-colors",
-        "focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+        "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
         "disabled:pointer-events-none disabled:opacity-50",
         className,
       )}
@@ -114,9 +115,19 @@ const SingleConnectButton: FC<Omit<ConnectButtonProps, "families">> = ({
         !adapter.canConnect
       }
     >
-      <span className="max-w-[180px] truncate">{primaryLabel}</span>
+      {identity.status === "disconnected" && (
+        <WalletIcon aria-hidden className="size-4 shrink-0" />
+      )}
+      <span
+        className={cn(
+          "max-w-[180px] truncate",
+          identity.isConnected && visibleAddress && "font-mono",
+        )}
+      >
+        {primaryLabel}
+      </span>
       {identity.isConnected && secondaryLabel && (
-        <span className="opacity-50">{secondaryLabel}</span>
+        <span className="opacity-80">{secondaryLabel}</span>
       )}
     </button>
   );

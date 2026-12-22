@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import { useMessage } from "@assistant-ui/react";
-import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
+import { CheckIcon, CircleNotchIcon, CopyIcon } from "@/icons/ui-icons";
 
 import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
@@ -156,18 +156,10 @@ const defaultComponents = memoizeMarkdownComponents({
           role="status"
           className="text-aomi-muted type-meta my-3 flex items-center gap-2"
         >
-          <span
-            aria-hidden="true"
-            className="text-aomi-accent flex h-3 items-end gap-0.5 motion-safe:animate-pulse"
-          >
-            {[6, 12, 9].map((height) => (
-              <span
-                key={height}
-                className="w-0.5 rounded-full bg-current"
-                style={{ height }}
-              />
-            ))}
-          </span>
+          <CircleNotchIcon
+            aria-hidden
+            className="text-aomi-accent size-4 animate-spin motion-reduce:animate-none"
+          />
           {pending === "chart" ? "Drawing chart…" : "Drawing diagram…"}
         </div>
       );
