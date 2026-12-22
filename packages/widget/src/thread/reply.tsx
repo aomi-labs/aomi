@@ -12,6 +12,7 @@ import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { traceIcon } from "./trace-icons";
 import { ReplyFlow } from "./reply-flow";
 import { ReplyChart } from "./reply-chart";
+import { PlanCards, planRows } from "./reply-plan";
 import { Preview } from "./reference-preview/card";
 import {
   Reply,
@@ -205,6 +206,10 @@ export function ReplyBlock({
       <code>{body}</code>
     </pre>
   );
+  if (language === "plan") {
+    const rows = planRows(body);
+    return rows.length ? <PlanCards rows={rows} /> : fallback;
+  }
   return language === "mermaid" ? (
     <ReplyFlow
       body={body}

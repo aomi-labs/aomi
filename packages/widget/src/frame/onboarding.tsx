@@ -1,8 +1,13 @@
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
-import { ReplyPromptsEnabled, ReplySendBlocked } from "@/thread/reply-prompts";
+import { planRows } from "@/thread/reply-plan";
+import {
+  ReplyPromptsEnabled,
+  ReplySendBlocked,
+  useReplySend,
+} from "@/thread/reply-prompts";
 
 export type Onboarding = {
   headline?: string;
@@ -34,21 +39,75 @@ export function OnboardingHint() {
   return null;
 }
 
-export function SignInOffer() {
+/** The reply's call to action. A guest signs in with the plan attached. The
+ * same reply, read after sign-in, sends the action as a normal message. */
+export function SignInOffer({
+  label,
+  others = "",
+  plan = "",
+}: {
+  label?: string;
+  others?: string;
+  plan?: string;
+}) {
   const mode = useOnboarding();
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
+  const send = useReplySend();
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
-  if (!mode || !enabled || blocked || dismissed) return null;
-  return <Invite onInvite={mode.onInvite} onDismiss={() => dismiss(true)} />;
+  if (mode ? !enabled || blocked || dismissed : !label || !send) return null;
+  const alternatives = send && others ? others.split("\n") : [];
+  const quiet = alternatives.map((line) => {
+    const [text = "", prompt = text] = line.split("|");
+    return (
+      <AomiButton
+        key={line}
+        variant="ghost"
+        className="border-aomi-border bg-aomi-bg h-10 px-4"
+        onClick={() => send?.(prompt)}
+      >
+        {text}
+      </AomiButton>
+    );
+  });
+  if (!mode)
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <AomiButton
+          variant="primary"
+          className="h-10 px-5"
+          onClick={() => send?.(label!)}
+        >
+          {label}
+        </AomiButton>
+        {quiet}
+      </div>
+    );
+  return (
+    <Invite
+      onInvite={mode.onInvite}
+      onDismiss={() => dismiss(true)}
+      label={label || undefined}
+      plan={plan}
+    >
+      {quiet.length ? quiet : undefined}
+    </Invite>
+  );
 }
 
 export function Invite({
   onInvite,
   onDismiss,
+  label,
+  plan = "",
+  children,
 }: {
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
+  label?: string;
+  plan?: string;
+  /** Other ways forward. They replace "Keep exploring". */
+  children?: ReactNode;
 }) {
   const { openPicker } = useWalletPicker();
   const event = onDismiss ? "offered" : "exhausted";
@@ -56,16 +115,23 @@ export function Invite({
     onInvite(event);
   }, [onInvite, event]);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="mt-4 flex flex-wrap items-center gap-2">
       <AomiButton
+        variant="primary"
+        className="h-10 px-5"
         onClick={() => {
           onInvite("started");
-          openPicker();
+          openPicker(
+            label
+              ? { purpose: { text: label, plan: planRows(plan) } }
+              : undefined,
+          );
         }}
       >
-        {onDismiss ? "Sign in to continue" : "Sign in"}
+        {label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
       </AomiButton>
-      {onDismiss && (
+      {children}
+      {onDismiss && !children && (
         <button
           type="button"
           className="type-control text-aomi-muted hover:underline"

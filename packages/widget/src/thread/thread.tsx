@@ -89,6 +89,7 @@ import {
   useComposerRuntime,
   useMessage,
   useThreadRuntime,
+  type ThreadMessage,
 } from "@assistant-ui/react";
 import {
   CapabilityComposerProvider,
@@ -103,7 +104,11 @@ import { useChatScroll } from "./use-chat-scroll";
 import { AomiLogo } from "@/ui/aomi-logo";
 import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { OnboardingAmbient } from "@/frame/onboarding-ambient";
+import { sceneOf } from "@/frame/onboarding-scene";
 import { useOnboarding, type Onboarding } from "@/frame/onboarding";
+import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import { addressKey } from "@aomi-labs/client/trace";
+import { parseToolResultRecord } from "./tool-result";
 import { conversationPages } from "./conversation-pages";
 import { move, useIsomorphicLayoutEffect } from "./trace-motion";
 import { questionReceipt } from "@aomi-labs/client/viem";
@@ -183,7 +188,7 @@ const ThreadBody = memo(function ThreadBody({
                       }
                     />
                   </div>
-                  {hasRuntime && <ThreadActivity />}
+                  {hasRuntime && !onboarding && <ThreadActivity />}
                 </div>
               </ThreadPrimitive.Root>
             </MotionConfig>
@@ -295,9 +300,49 @@ function PagedTranscript({
 
   const answer = page.answer && questionReceipt(page.answer);
   const request = page.question?.request;
+
+  // Addresses Aomi read for this visitor. Watching them gives the forms and
+  // the background the same public balances. Watching proves no ownership.
+  const portfolio = useOptionalPortfolio();
+  const { wallets, watch, load, tokens } = portfolio ?? {};
+  const unwatched = useMemo(() => {
+    const watched = new Set(
+      wallets?.flatMap((wallet) => wallet.addresses.map(addressKey)),
+    );
+    return readAddresses(messages).find(
+      (address) => !watched.has(addressKey(address)),
+    );
+  }, [messages, wallets]);
+  useEffect(() => {
+    if (unwatched) watch?.(unwatched);
+  }, [unwatched, watch]);
+  const reads = Boolean(wallets?.length);
+  useEffect(() => {
+    if (reads) load?.();
+  }, [reads, load]);
+
+  const scene = useMemo(() => {
+    if (index === 0) return undefined;
+    const text = (at: number) =>
+      messages[at]!.content.map((part) =>
+        part.type === "text" ? part.text : "",
+      ).join("\n");
+    const shown = pages.slice(0, index + 1);
+    return sceneOf({
+      said: shown.flatMap(({ answer, messages: rows }) => [
+        ...(answer ? [answerText(questionReceipt(answer))] : []),
+        ...rows.filter((at) => messages[at]!.role === "user").map(text),
+      ]),
+      reply: page.messages
+        .filter((at) => messages[at]!.role === "assistant")
+        .map(text)
+        .join("\n"),
+      held: (symbol) => tokens?.find((token) => token.symbol === symbol)?.usd,
+    });
+  }, [index, messages, page, pages, tokens]);
   return (
     <>
-      <OnboardingAmbient index={index} />
+      <OnboardingAmbient index={index} scene={scene} />
       <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
         <AomiLogo className="type-title md:type-title-page" />
         <AomiButton
@@ -396,22 +441,53 @@ function PagedTranscript({
   );
 }
 
-// The user's answer to a question, drawn exactly like a typed user message.
+/** The wallets named by completed portfolio reads, oldest first. */
+function readAddresses(messages: readonly ThreadMessage[]) {
+  return messages.flatMap(({ content }) =>
+    content.flatMap((part) => {
+      if (part.type !== "tool-call" || part.toolName !== "portfolio_read")
+        return [];
+      const read = parseToolResultRecord(part);
+      if (!read) return [];
+      // Narrow reads name the wallet in the call, full reads in the result.
+      const rows = Array.isArray(read.wallets) ? read.wallets : [part.args];
+      return rows.flatMap((row) =>
+        typeof row?.wallet === "string" ? [row.wallet as string] : [],
+      );
+    }),
+  );
+}
+
+const answerText = (answer: ReturnType<typeof questionReceipt>) =>
+  answer.details?.map(({ value }) => value).join("\n") ?? answer.title.done;
+
+// Aomi's question, then the user's answer drawn like a typed user message.
 function AnswerBubble({
   answer,
 }: {
   answer: ReturnType<typeof questionReceipt>;
 }) {
+  const { details = [] } = answer;
+  const only = details.length === 1 ? details[0] : undefined;
   return (
-    <div className="mx-auto flex w-full max-w-[var(--thread-max-width)] justify-end py-4">
-      <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body max-w-[32rem] px-[15px] py-[11px] [overflow-wrap:anywhere]">
-        {answer.details?.length
-          ? answer.details.map(({ label, value }) => (
-              <div key={label}>
-                {label} {value}
-              </div>
-            ))
-          : answer.title.done.replace(/^.*?\?\s+(?=\S)/, "")}
+    <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
+      {only && (
+        <AssistantMessageRow showMark>
+          <p className="type-body m-0">{only.label}</p>
+        </AssistantMessageRow>
+      )}
+      <div className="mt-4 flex justify-end">
+        <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body max-w-[32rem] px-[15px] py-[11px] [overflow-wrap:anywhere]">
+          {only
+            ? only.value
+            : details.length
+              ? details.map(({ label, value }) => (
+                  <div key={label}>
+                    {label} {value}
+                  </div>
+                ))
+              : answer.title.done}
+        </div>
       </div>
     </div>
   );
@@ -890,13 +966,18 @@ const ComposerSafetyStatus: FC = () => {
 
 const Composer: FC = () => {
   const onboarding = useOnboarding();
+  const empty = useThread((thread) => thread.messages.length === 0);
   return (
-    <div className="aui-composer-wrapper bg-aomi-bg mx-auto flex w-full max-w-[var(--thread-max-width)] shrink-0 flex-col gap-4 overflow-visible px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 md:pb-6">
+    <div
+      className={cn(
+        "aui-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] shrink-0 flex-col gap-4 overflow-visible px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 md:pb-6",
+        // The guest page draws its background behind the composer.
+        onboarding ? "relative" : "bg-aomi-bg",
+      )}
+    >
       {!onboarding && <ThreadScrollToBottom />}
       <ComposerBox
-        placeholder={
-          onboarding ? "Tell me in your own words…" : "Reply to Aomi…"
-        }
+        placeholder={empty ? "Tell me in your own words…" : "Reply to Aomi…"}
       />
     </div>
   );
@@ -962,7 +1043,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
       )}
 
       {/* Spacer — only when no inline controls */}
-      {!composerControl.enabled && <div className="flex-1" />}
+      {(!composerControl.enabled || onboarding) && <div className="flex-1" />}
 
       <div className="flex shrink-0 items-center">
         {answering === undefined && (!running || followUp) && (
@@ -1309,15 +1390,6 @@ const MessageTime: FC = () => {
 const UserMessage: FC = () => {
   const content = useRef<HTMLDivElement>(null);
   const scope = useAomiDisplayCache()?.scope;
-  const guided = useOnboarding();
-  const compact = useMessage(({ content }) =>
-    content.some(
-      (part) =>
-        part.type === "text" &&
-        (part.text.length > 90 ||
-          /^(hi|hello|hey)[.!? ]*$/i.test(part.text.trim())),
-    ),
-  );
   const isEmpty = useMessage((state) => state.content.length === 0);
   const sendFailure = useMessage((state) => {
     const custom = state.metadata?.custom as
@@ -1334,7 +1406,6 @@ const UserMessage: FC = () => {
         className="aui-user-message-root animate-in fade-in slide-in-from-bottom-1 duration-fast ease-aomi mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(28px,1fr)_minmax(0,auto)] gap-y-2 px-2 py-4 first:mt-3 last:mb-5 md:grid-cols-[minmax(72px,1fr)_minmax(0,auto)] [&:where(>*)]:col-start-2"
         data-role="user"
         data-testid={testIds.userMessage}
-        data-compact={guided && compact ? true : undefined}
       >
         <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0 max-w-[32rem] justify-self-end">
           <div

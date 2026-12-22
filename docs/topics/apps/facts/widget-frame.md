@@ -243,13 +243,22 @@ displayed text.
 
 The frame sets `userState.ext.onboarding` for guest turns. A completed answer
 may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
-picker. Only the latest actionable reply can show the invitation. Dismissal is
-scoped to the current thread. Neither the hint nor the marker authorizes an
+picker. `{{offer_sign_in:Lend my $372}}` names the button, and up to two prompt
+lines above it become the quiet alternatives. Only the latest actionable reply
+can show the invitation. Dismissal is scoped to the current thread. Read after
+sign-in, a named button sends its label as a normal message.
+
+A reply may carry one `~~~plan` block of up to three `label | figure | note`
+lines. The page draws them as cards, and the sign-in sheet repeats them. Neither the hint nor the marker authorizes an
 action. The service owns the guest allowance. There is no page-count gate.
 
 Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
 composer stay in place as the foreground moves. History arrows appear after
 the first exchange. There are no stage labels, page totals or final scene.
 Left and right arrow keys navigate history outside text entry and interactive controls.
-The background settles after each transition. Quotes stay on the cards.
+The background names the asset, then adds the visitor's figure and a chart from
+the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). It
+stays abstract until a figure exists. Quotes stay on the cards.
+A wallet that `portfolio_read` read for a guest is watched in memory, so forms
+and the background show its public balances. The activity panel is not mounted.
 Reduced motion disables the ambient transitions and page slides.
