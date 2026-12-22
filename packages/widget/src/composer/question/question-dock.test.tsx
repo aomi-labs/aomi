@@ -503,6 +503,7 @@ describe("Composer questions", () => {
     click("Next");
     click("Next");
     click("Urgent");
+    click("Urgent");
     const textarea = screen.getByRole("textbox");
     expect(textarea).toHaveValue("Urgent");
     fireEvent.change(textarea, { target: { value: "Urgent today" } });
@@ -514,7 +515,9 @@ describe("Composer questions", () => {
       ...formRequest,
       fields: [{ ...formRequest.fields[1], min: 0, max: 100 }],
     });
-    fireEvent.change(screen.getByRole("slider"), { target: { value: "42.5" } });
+    fireEvent.change(screen.getByRole("slider"), {
+      target: { value: "42.5371286" },
+    });
     expect(screen.getByRole("spinbutton")).toHaveValue(42.5);
     fireEvent.change(screen.getByRole("spinbutton"), {
       target: { value: "101" },
