@@ -301,6 +301,7 @@ test("guests can go past five turns, revisit history and restore the active thre
   await expect(
     widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
   ).toBeAttached();
+  await widget.input.blur();
   await page.locator("body").press("ArrowLeft");
   await at(page, 5, 7);
   await expect(
