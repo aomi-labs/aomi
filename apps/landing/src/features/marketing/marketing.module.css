@@ -3488,15 +3488,44 @@
   width: 13px;
 }
 
+.contactHero {
+  --cover: url("/assets/landing/thread.webp");
+}
+
+.contactHero h1 em {
+  color: var(--landing-blue);
+}
+
 .contactHero > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 22px;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.contactHero > div a {
+  margin-top: 0;
+  min-height: var(--landing-btn-h);
+  padding: var(--landing-btn-pad);
+  border: 1px solid var(--landing-border-strong);
+  border-radius: 999px;
+  font: 500 var(--landing-btn) var(--landing-sans);
+}
+
+.contactHero > div a:first-child {
+  background: var(--landing-ink);
+  color: var(--landing-paper);
+}
+
+.contactHero > div a:hover,
+.contactDirect > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .contactPaths article {
-  min-height: 390px;
-  border: 1px solid var(--landing-border);
+  display: flex;
+  flex-direction: column;
   padding: 26px;
 }
 
@@ -3507,8 +3536,9 @@
   color: var(--landing-blue);
 }
 
-.contactPaths article svg {
-  width: 24px;
+.contactPaths article img {
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .contactPaths article > div span {
@@ -3518,14 +3548,14 @@
 }
 
 .contactPaths h2 {
-  margin: 64px 0 0;
+  margin: 28px 0 0;
   font-family: var(--landing-serif);
   font-size: 23px;
   font-weight: 700;
 }
 
 .contactPaths article > p {
-  margin: 15px 0 0;
+  margin: 15px 0 28px;
   color: var(--landing-muted);
   font-size: 13.5px;
   line-height: 1.65;
@@ -3533,11 +3563,11 @@
 
 .contactPaths article > small {
   display: block;
-  margin-top: 28px;
+  margin-top: auto;
   border-top: 1px solid var(--landing-border);
   padding-top: 20px;
   color: var(--landing-faint);
-  font-family: var(--landing-mono);
+  font-family: var(--landing-sans);
   font-size: 11px;
   line-height: 1.65;
 }
@@ -3551,7 +3581,7 @@
   gap: 11px;
   margin: 0;
   padding: 0;
-  color: rgba(255, 255, 255, 0.66);
+  color: #faf6ee;
   font-size: 12px;
   list-style: none;
 }
@@ -3562,7 +3592,7 @@
 }
 
 .contactDirect li span {
-  color: #91c4ee;
+  color: #82b5d1;
   font-family: var(--landing-mono);
   font-size: 11px;
 }
@@ -4276,7 +4306,7 @@
   background: repeating-conic-gradient(#e87868 0 9deg, transparent 10deg 22.5deg);
   content: "";
 }
-.editorialHero:where(.aboutHero, .newsHero, .researchHero)::after {
+.editorialHero:where(.aboutHero, .newsHero, .researchHero, .contactHero)::after {
   content: "";
   display: block;
   width: min(100%, 440px);
@@ -4287,10 +4317,10 @@
   border-radius: 50%;
 }
 @media (min-width: 930px) {
-  .editorialHero:where(.aboutHero, .newsHero, .researchHero) {
+  .editorialHero:where(.aboutHero, .newsHero, .researchHero, .contactHero) {
     padding-right: calc(var(--landing-page-inset) + min(39vw, 510px));
   }
-  .editorialHero:where(.aboutHero, .newsHero, .researchHero)::after {
+  .editorialHero:where(.aboutHero, .newsHero, .researchHero, .contactHero)::after {
     position: absolute;
     top: calc(50% + 40px);
     right: var(--landing-page-inset);
@@ -4405,12 +4435,30 @@
   color: var(--landing-blue-dark);
 }
 
-.contactPaths article {
-  min-height: 360px;
+.contactDirect {
+  background: #233d69;
+  color: #faf6ee;
+}
+
+.contactDirect .eyebrow {
+  color: #82b5d1;
+}
+
+.contactDirect h2 {
+  font-size: var(--landing-h2);
+  font-weight: 400;
+  line-height: var(--landing-h2-lh);
+}
+
+.contactDirect > a {
+  justify-self: start;
+  background: #faf6ee;
+  color: #1c171d;
+  font-family: var(--landing-sans);
+  font-weight: 500;
 }
 
 .newsSignal,
-.contactDirect,
 .pricingPrinciples {
   background: var(--landing-ink-surface);
 }

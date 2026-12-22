@@ -1,12 +1,5 @@
 import { type LandingMetadata as Metadata } from "@/lib/metadata";
-import {
-  ArrowRight,
-  Braces,
-  Building2,
-  Mail,
-  MessageCircle,
-  WalletCards,
-} from "lucide-react";
+import { ArrowRight, Mail, MessageCircle } from "lucide-react";
 import styles from "./marketing.module.css";
 
 export const metadata: Metadata = {
@@ -18,21 +11,21 @@ export const metadata: Metadata = {
 
 const paths = [
   {
-    icon: Building2,
+    study: "pearl",
     title: "Product integration",
     body: "Bring a wallet, fintech, exchange, vault, marketplace, or protocol experience that needs governed execution.",
     prompt:
       "Tell us about the product surface, users, wallet boundary, and actions you want to support.",
   },
   {
-    icon: Braces,
+    study: "orbit",
     title: "Developer platform",
     body: "Build an Aomi Agent, connect Agents API, call Pipeline API, or add Aomi to an existing agent system.",
     prompt:
       "Share the API, tool surface, execution environment, and the level of orchestration you want Aomi to own.",
   },
   {
-    icon: WalletCards,
+    study: "veil",
     title: "Execution architecture",
     body: "Design custody, signing, account abstraction, automation, simulation, and evidence for a production workflow.",
     prompt:
@@ -45,7 +38,9 @@ export default function ContactPage() {
     <main className={styles.editorialPage}>
       <header className={`${styles.editorialHero} ${styles.contactHero}`}>
         <p className={styles.eyebrow}>Contact</p>
-        <h1>Bring the execution problem.</h1>
+        <h1>
+          Bring the <em>execution problem.</em>
+        </h1>
         <p>
           We work with teams building trading, wallet, treasury, protocol, and
           agent workflows that need controlled onchain execution.
@@ -64,7 +59,13 @@ export default function ContactPage() {
         {paths.map((path, index) => (
           <article key={path.title}>
             <div>
-              <path.icon aria-hidden />
+              <img
+                src={`/assets/landing/${path.study}.webp`}
+                width={96}
+                height={96}
+                alt=""
+                loading="lazy"
+              />
               <span>0{index + 1}</span>
             </div>
             <h2>{path.title}</h2>
