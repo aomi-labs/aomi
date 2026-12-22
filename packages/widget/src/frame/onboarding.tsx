@@ -9,6 +9,45 @@ import {
   useReplySend,
 } from "@/thread/reply-prompts";
 
+export type OpeningLevel = "new" | "everyday" | "pro";
+export type OpeningSector =
+  | "holdings"
+  | "spot"
+  | "stables"
+  | "prediction"
+  | "perps"
+  | "stocks_rwa"
+  | "memes";
+export type OpeningNewsType =
+  | "decision"
+  | "political"
+  | "report"
+  | "shock"
+  | "crypto_event"
+  | "attention"
+  | "rate";
+/** One answer. `context` is a live, sourced string such as "YES 41¢ · ticker". */
+export type OpeningChoice = { id: string; label: string; context?: string };
+/** A view to take. `ask` is the message sent, with `{size}` for the size label. */
+export type OpeningThesis = OpeningChoice & { ask: string };
+/** A card's validated spine: one view question, then one size question. */
+export type OpeningTemplate = {
+  id: string;
+  instance: string;
+  expiresAt: string;
+  level: OpeningLevel;
+  sector: OpeningSector;
+  news: {
+    type: OpeningNewsType;
+    source: string;
+    at: string;
+    url?: string;
+    frozen?: boolean;
+  };
+  thesis: { question: string; options: readonly OpeningThesis[] };
+  size: { question: string; options: readonly OpeningChoice[] };
+};
+
 export type Onboarding = {
   headline?: string;
   suggestions: readonly {
@@ -17,6 +56,7 @@ export type Onboarding = {
     topic?: string;
     context?: string;
     source?: string;
+    template?: OpeningTemplate;
   }[];
   refresh: () => void;
   onAdvance: () => void;
