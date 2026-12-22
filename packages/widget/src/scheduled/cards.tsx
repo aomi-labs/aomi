@@ -5,7 +5,7 @@ import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { asString } from "@aomi-labs/client/trace";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
-import { ScheduledContext } from "./frame";
+import { ScheduledContext, useOpenWorkflows } from "./frame";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
 
@@ -15,6 +15,7 @@ export function ScheduledCard({
   result: Record<string, unknown> | null;
 }) {
   const scheduled = useContext(ScheduledContext);
+  const open = useOpenWorkflows();
   const id = asString(result?.cron_job_id);
   const intent = asString(result?.intent);
   const refresh = scheduled?.refresh;
@@ -29,7 +30,7 @@ export function ScheduledCard({
         description={intent}
         trailing={
           scheduled && (
-            <AomiButton onClick={() => scheduled.open(id)}>
+            <AomiButton onClick={() => open("schedules", id)}>
               View in Scheduled
             </AomiButton>
           )
@@ -45,24 +46,21 @@ export function ReportCard({
   report: SpawnedThreadCompletedEvent;
 }) {
   const scheduled = useContext(ScheduledContext);
+  const open = useOpenWorkflows();
   return (
     <ListGroup>
       <ListRow
         title={report.completed ? "Report ready" : "Run failed"}
         trailing={
           scheduled && (
-            <AomiButton
-              onClick={() =>
-                scheduled.open(report.cron_job_id, report.child_thread_id)
-              }
-            >
+            <AomiButton onClick={() => open("runs", report.child_thread_id)}>
               Open report
             </AomiButton>
           )
         }
       />
       {report.final_text && (
-        <div className="type-row min-w-0 break-words px-5 py-3">
+        <div className="type-row min-w-0 px-5 py-3 break-words">
           <TextMessagePartProvider text={report.final_text}>
             <MarkdownText reply replyTools={[]} />
           </TextMessagePartProvider>

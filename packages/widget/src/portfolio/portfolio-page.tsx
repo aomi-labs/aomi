@@ -31,6 +31,7 @@ import {
   type IconComponent,
 } from "@/icons/ui-icons";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
+import { useFrameNavigation } from "@/frame/navigation";
 import { aomiButton, AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
@@ -649,7 +650,7 @@ function PageHeader({
           </p>
         ) : null}
       </div>
-      <div className="md:max-w-1/2 flex flex-wrap items-center gap-2 md:shrink-0 md:justify-end">
+      <div className="flex flex-wrap items-center gap-2 md:max-w-1/2 md:shrink-0 md:justify-end">
         <WalletSwitcher
           wallets={wallets}
           totals={totals}
@@ -808,7 +809,7 @@ function BalanceDetails({
               return (
                 <li key={title}>
                   {(index === 0 || tab === "dust") && (
-                    <div className="type-label text-aomi-muted px-2.5 pb-0.5 pt-1.5">
+                    <div className="type-label text-aomi-muted px-2.5 pt-1.5 pb-0.5">
                       {tab === "dust"
                         ? "Included in total"
                         : "Excluded from total"}
@@ -925,7 +926,7 @@ function CoverageDetails({ selected }: { selected: PortfolioView["chains"] }) {
             </span>
           </span>
           {notes.length > 0 && (
-            <span className="text-aomi-muted type-label break-words font-normal">
+            <span className="text-aomi-muted type-label font-normal break-words">
               {notes.join(" · ")}
             </span>
           )}
@@ -1254,7 +1255,7 @@ function Ledger({
       <div className={cn(columns, ledgerTable.head)}>
         <span>Asset</span>
         <span>Chain</span>
-        {manyWallets && <span className="@[47rem]:block hidden">Wallet</span>}
+        {manyWallets && <span className="hidden @[47rem]:block">Wallet</span>}
         <span className="text-right">
           {!positions.length
             ? "24h"
@@ -1329,7 +1330,7 @@ function Ledger({
                         )}
                       </span>
                       <span
-                        className="@[36rem]:hidden shrink-0"
+                        className="shrink-0 @[36rem]:hidden"
                         title={chains.map(tokenChainLabel).join(", ")}
                       >
                         {chains.length > 1 ? (
@@ -1361,7 +1362,7 @@ function Ledger({
                     )}
                   </span>
                 </span>
-                <span className="@[36rem]:flex hidden min-w-0">
+                <span className="hidden min-w-0 @[36rem]:flex">
                   {isPosition ? (
                     <ChainLabel chain={item.wallets[0].position.chain} />
                   ) : (
@@ -1369,16 +1370,16 @@ function Ledger({
                   )}
                 </span>
                 {manyWallets && (
-                  <span className="@[47rem]:flex hidden min-w-0">
+                  <span className="hidden min-w-0 @[47rem]:flex">
                     <GroupWallets group={item} />
                   </span>
                 )}
-                <span className="@[36rem]:block hidden text-right">
+                <span className="hidden text-right @[36rem]:block">
                   {status}
                 </span>
                 <span className="flex flex-col items-end gap-0.5 tabular-nums">
                   <span className="text-aomi-fg type-row">{value}</span>
-                  <span className="@[36rem]:hidden max-w-32 text-right">
+                  <span className="max-w-32 text-right @[36rem]:hidden">
                     {status}
                   </span>
                 </span>
@@ -1401,12 +1402,12 @@ function LoadingSections() {
       aria-busy="true"
     >
       <div className={PAGE_LAYOUT}>
-        <div className="@[34rem]:flex-row @[34rem]:items-center @[34rem]:justify-between flex flex-col gap-4">
+        <div className="flex flex-col gap-4 @[34rem]:flex-row @[34rem]:items-center @[34rem]:justify-between">
           <div className="flex flex-col gap-2">
             <LoadingLine className="w-20" />
             <LoadingLine className="h-9 w-36" />
           </div>
-          <div className="flex min-w-0 max-w-full gap-2">
+          <div className="flex max-w-full min-w-0 gap-2">
             <LoadingLine className="h-9 w-36 rounded-full" />
             <LoadingLine className="h-9 w-36 rounded-full" />
           </div>
@@ -1439,6 +1440,7 @@ function EmptyPortfolio({
   view: PortfolioView;
 }) {
   const runtime = useOptionalAomiRuntime();
+  const { navigate } = useFrameNavigation();
   const portfolio = usePortfolio();
   const names = wallets.map(walletTitle);
   if (!isEmpty(view)) {
@@ -1475,8 +1477,8 @@ function EmptyPortfolio({
         runtime ? (
           <AomiButton
             onClick={() => {
-              portfolio.closePage();
               void runtime.createThread();
+              navigate({ name: "chat" });
             }}
           >
             <ChatCircleIcon className="size-4" />

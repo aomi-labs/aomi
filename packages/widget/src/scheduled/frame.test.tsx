@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, type ComponentProps } from "react";
 import { QueryClient } from "@tanstack/react-query";
 import {
   act,
@@ -12,7 +12,11 @@ import {
 import type { Event, SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ScheduledContext, ScheduledProvider } from "./frame";
+import { ScheduledContext, ScheduledProvider as Provider } from "./frame";
+import {
+  FrameNavigationProvider,
+  useFrameNavigation,
+} from "@/frame/navigation";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
 import { PencilSimpleIcon } from "@/icons/ui-icons";
 import { RemoveWorkflow } from "./detail";
@@ -50,6 +54,7 @@ const aomi = vi.hoisted(() => ({ raw: { searchTokens } }));
 vi.mock("@aomi-labs/react", async () => ({
   ...(await vi.importActual("@aomi-labs/react")),
   useAomiRuntime: () => runtime,
+  useOptionalAomiRuntime: () => runtime,
   useAomiDisplayCache: () => ({
     client: runtime.client,
     aomi,
@@ -79,15 +84,26 @@ vi.mock("@/wallet/picker/wallet-picker-context", () => ({
   useWalletPicker: () => ({ openPicker }),
 }));
 
+function ScheduledProvider(props: ComponentProps<typeof Provider>) {
+  return (
+    <FrameNavigationProvider>
+      <Provider {...props} />
+    </FrameNavigationProvider>
+  );
+}
+
 function Nav() {
   const scheduled = useContext(ScheduledContext)!;
+  const { page, navigate } = useFrameNavigation();
   return (
     <>
-      <button onClick={() => scheduled.open()}>
+      <button onClick={() => navigate({ name: "workflows" })}>
         Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
       </button>
-      <button onClick={scheduled.close}>New chat</button>
-      {scheduled.page && <ScheduledView {...scheduled.page} />}
+      <button onClick={() => navigate({ name: "chat" })}>New chat</button>
+      {page.name === "workflows" && (
+        <ScheduledView tab={page.tab} id={page.id} />
+      )}
     </>
   );
 }

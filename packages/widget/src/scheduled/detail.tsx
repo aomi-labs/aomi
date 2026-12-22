@@ -1,6 +1,5 @@
 "use client";
 
-import { useContext } from "react";
 import {
   AomiApiError,
   type ScheduledThreadView,
@@ -21,7 +20,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { type Ask } from "./ask";
 import { ConditionProgram, Dialog, Disclosure } from "./dialog";
-import { ScheduledContext } from "./frame";
+import { useOpenWorkflows } from "./frame";
 import { type Panel } from "./hub";
 import { InputTag, Instructions } from "./inputs";
 import { Mark } from "./mark";
@@ -87,7 +86,7 @@ export function Detail({
   onRemoved: () => void;
 }) {
   const script = item.kind === "script";
-  const { open } = useContext(ScheduledContext)!;
+  const open = useOpenWorkflows();
   return (
     <Dialog
       title={item.name}
@@ -133,10 +132,7 @@ export function Detail({
         <button
           type="button"
           className="aomi-menu-row bg-aomi-surface-2 rounded-control flex w-full items-center gap-2 p-3 text-left"
-          onClick={() => {
-            close();
-            open(activeRun.job_id, activeRun.thread_id);
-          }}
+          onClick={() => open("runs", activeRun.thread_id)}
         >
           <ClockIcon size={16} />
           <span className="min-w-0 flex-1">
@@ -185,10 +181,7 @@ export function Detail({
               type="button"
               className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
               key={t.id}
-              onClick={() => {
-                close();
-                open(t.id);
-              }}
+              onClick={() => open("schedules", t.id)}
             >
               <TriggerIcon kind={t.kind} />
               <span className="min-w-0 flex-1 truncate">

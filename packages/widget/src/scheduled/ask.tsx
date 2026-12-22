@@ -1,18 +1,18 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { useState } from "react";
 import { AomiApiError } from "@aomi-labs/client";
 import { useAomiDisplayCache, useAomiRuntime } from "@aomi-labs/react";
+import { useFrameNavigation } from "@/frame/navigation";
 import { requestCapabilityMention } from "@/composer/capability-composer/model";
 import { FlowArrowIcon } from "@/icons/ui-icons";
-import { ScheduledContext } from "./frame";
 
 export type Ask = (text?: string) => void;
 
 export function useAskWorkflow() {
   const runtime = useAomiRuntime();
   const cache = useAomiDisplayCache();
-  const { close } = useContext(ScheduledContext)!;
+  const { navigate } = useFrameNavigation();
   const [failure, setFailure] = useState(false);
   const [busy, setBusy] = useState(false);
   const ask = async (text?: string) => {
@@ -44,8 +44,8 @@ export function useAskWorkflow() {
         },
         cache.client,
       );
-      // Close only once the chat has the request, so a failure stays visible.
-      close();
+      // Leave only once the chat has the request, so a failure stays visible.
+      navigate({ name: "chat" });
     } catch {
       setFailure(true);
     } finally {

@@ -1,5 +1,5 @@
 "use client";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { ScheduledRun, Workflow, WorkflowRun } from "@aomi-labs/client";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
@@ -148,6 +148,7 @@ export function Receipt({
   id,
   name,
   launching,
+  started,
   initial,
   workflow,
   ask,
@@ -160,6 +161,8 @@ export function Receipt({
   name: string;
   /** Just launched. Its run may take a moment to appear. */
   launching: boolean;
+  /** Names the launched run once it exists. */
+  started: (run: string) => void;
   initial?: WorkflowRun;
   workflow: (run?: WorkflowRun) => Workflow | undefined;
   ask: Ask;
@@ -170,6 +173,13 @@ export function Receipt({
 }) {
   const { run, live, failed, missing, retry, prepare, opening, unavailable } =
     useRun(id, initial, launching);
+  const thread = run?.thread_id;
+  const [named, setNamed] = useState(!launching);
+  useEffect(() => {
+    if (named || !thread) return;
+    setNamed(true);
+    started(thread);
+  }, [named, started, thread]);
   const [history, showHistory] = useState(false);
   const title = run?.name ?? name;
   const related = run?.workflow_id

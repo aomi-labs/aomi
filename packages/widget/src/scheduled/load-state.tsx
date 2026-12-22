@@ -12,7 +12,7 @@ export function LoadState({
 }: {
   what: string;
   failed?: boolean;
-  retry: () => void;
+  retry?: () => void;
 }) {
   if (!failed) return <LoadingPane label={"Loading " + what} />;
   return (

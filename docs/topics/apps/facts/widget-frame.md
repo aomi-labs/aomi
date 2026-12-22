@@ -86,12 +86,21 @@ React chat widget and for first-party host composition.
   tasks. Both groups keep their own count and running status. Inline programs
   appear as ordinary code steps in the working trace only.
 - The Portal passes `portfolio="api"` to `AomiFrame.Root`. Omitting the prop
-  removes the Portfolio row. Opening Portfolio leaves
-  the chat mounted, and choosing a chat brings it back. The Portal owns
-  browser navigation. `/` opens New chat, `/?thread=<id>` opens an owned
-  conversation, and `/?page=portfolio` opens Portfolio. A linked thread
-  takes precedence if both parameters are present. Embedded frames keep
-  their navigation local unless the host connects it to a URL.
+  removes the Portfolio row. Opening Portfolio or Workflows leaves the chat
+  mounted, and choosing a chat brings it back.
+- `AomiFrame.Root` takes `page` and `onPageChange` (`AomiPage` from
+  `host-composition`). A host that passes them owns navigation; without them
+  the frame keeps the open page itself.
+- In the Portal the URL is the only record of where the person is, so a
+  reload, a link and Back all land on the same place. The pages are routes
+  under `_app.tsx`, which keeps the frame mounted between them: `/` (new
+  chat), `/chat/<thread>`, `/portfolio` and `/workflows/<tab>/<id>`, where the
+  tab is `saved`, `schedules` or `runs` and the id opens that item's sheet. An
+  unknown tab is a 404. `?settings=<tab>` and `?library=open` lay Settings and
+  the Library over any page. `/?thread=<id>` and `/?page=portfolio` redirect.
+  Going somewhere adds a history entry. A change the app makes itself, such as
+  the first message naming its chat, replaces the current one. Unsaved forms
+  are not in the URL.
 - The widget reads linked wallets and watched addresses from `GET /v1/portfolio`.
   A single skeleton covers account restoration and the wait for the first
   holdings. Cached tokens or positions appear immediately with the filters

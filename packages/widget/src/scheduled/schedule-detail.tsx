@@ -20,7 +20,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { workflowError, type Ask } from "./ask";
 import { ConditionProgram, Dialog, Disclosure } from "./dialog";
-import { ScheduledContext } from "./frame";
+import { ScheduledContext, useOpenWorkflows } from "./frame";
 import { LoadState } from "./load-state";
 import { KindIcon, Mark } from "./mark";
 import { cadence, permissionLabel, requiresDecision } from "./model";
@@ -95,7 +95,9 @@ export function ScheduleDetail({
   runs: WorkflowRun[];
   ask: Ask;
 }) {
-  const { open, refresh } = useContext(ScheduledContext)!;
+  const { refresh } = useContext(ScheduledContext)!;
+  const open = useOpenWorkflows();
+  const close = () => open("schedules");
   const { account } = useAomiRuntime();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -131,7 +133,7 @@ export function ScheduleDetail({
   ]
     .filter(Boolean)
     .join(" · ");
-  const show = (run: { thread_id: string }) => open(task.id, run.thread_id);
+  const show = (run: { thread_id: string }) => open("runs", run.thread_id);
   const act = async (work: () => Promise<unknown>) => {
     setBusy(true);
     setError(undefined);
@@ -193,7 +195,7 @@ export function ScheduleDetail({
           kind={task.action_kind}
         />
       }
-      close={() => open()}
+      close={close}
       menu={
         <RemovalMenu
           subject="Schedule"
@@ -224,7 +226,7 @@ export function ScheduleDetail({
               return "Couldn’t delete this schedule. Try again.";
             }
             refresh();
-            open();
+            close();
           }}
         />
       }
@@ -239,7 +241,7 @@ export function ScheduleDetail({
           ) : (
             <span />
           )}
-          {primary || <AomiButton onClick={() => open()}>Done</AomiButton>}
+          {primary || <AomiButton onClick={close}>Done</AomiButton>}
         </>
       }
     >
@@ -272,13 +274,7 @@ export function ScheduleDetail({
               type="button"
               className="hover:text-aomi-accent-strong flex w-full items-center gap-2 text-left font-medium disabled:pointer-events-none"
               disabled={!workflow}
-              onClick={() =>
-                open(
-                  undefined,
-                  undefined,
-                  task.workflow_id + "@" + workflow!.version,
-                )
-              }
+              onClick={() => open("saved", workflow!.id)}
             >
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 Run {workflow?.name ?? task.intent}

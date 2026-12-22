@@ -21,6 +21,7 @@ import type {
   PriceHistorySpan,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
+import { useFrameNavigation } from "@/frame/navigation";
 import { validIdentifier } from "@/thread/explorer-links";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { useAomi } from "@/account/transport";
@@ -53,10 +54,6 @@ import {
 import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 
 export type PortfolioContextValue = {
-  /** Whether the frame's main area shows the Portfolio page. */
-  open: boolean;
-  openPage: () => void;
-  closePage: () => void;
   /** The account's wallets, then watched
    * addresses. */
   wallets: PortfolioWalletInfo[];
@@ -104,14 +101,6 @@ const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 export const useOptionalPortfolio = () => useContext(PortfolioContext);
 
-/** The navigation surface for hosts that own the browser URL. */
-export function usePortfolioNavigation() {
-  const portfolio = useOptionalPortfolio();
-  if (!portfolio) return null;
-  const { open, openPage, closePage } = portfolio;
-  return { open, openPage, closePage };
-}
-
 export function usePortfolio(): PortfolioContextValue {
   const value = useContext(PortfolioContext);
   if (!value) throw new Error("usePortfolio needs a PortfolioProvider");
@@ -145,8 +134,7 @@ const isAddressList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length <= MAX_WATCHED && value.every(isAddress);
 
 /**
- * The Portfolio page's state for one frame: which page shows, the last read
- * of every wallet, and the "Ask Aomi" hand-off into a new chat. The composer
+ * The Portfolio page's state for one frame: the last read of every wallet and the "Ask Aomi" hand-off into a new chat. The composer
  * reads the same positions for "$".
  */
 type PortfolioProps = { children: ReactNode };
@@ -203,7 +191,8 @@ function WalletPortfolio({
     () => wallets.flatMap((wallet) => wallet.addresses),
     [wallets],
   );
-  const [open, setOpen] = useState(false);
+  const { page, navigate } = useFrameNavigation();
+  const open = page.name === "portfolio";
   const {
     data,
     status,
@@ -222,19 +211,11 @@ function WalletPortfolio({
     open,
     commits: runtime?.commits,
   });
-  const openPage = useCallback(() => {
-    setOpen(true);
-    onOpen();
-  }, [onOpen]);
-  const closePage = useCallback(() => setOpen(false), []);
-
-  // Opening any chat (the list, New chat, Ask) leaves the page.
-  const threadId = runtime?.currentThreadId;
-  const lastThread = useRef(threadId);
+  const opened = useRef(onOpen);
+  opened.current = onOpen;
   useEffect(() => {
-    if (lastThread.current !== threadId) setOpen(false);
-    lastThread.current = threadId;
-  }, [threadId]);
+    if (open) opened.current();
+  }, [open]);
 
   const packageItems = usePackagePickerItems();
   // The read's own display names win over the picker's list, which only
@@ -297,7 +278,7 @@ function WalletPortfolio({
         }
       }
       const thread = await runtime.createThread();
-      setOpen(false);
+      navigate({ name: "chat" });
       requestCapabilityMention(
         {
           kind: tag.kind,
@@ -310,7 +291,7 @@ function WalletPortfolio({
         frame,
       );
     },
-    [frame, kit, packageNames, runtime],
+    [frame, kit, navigate, packageNames, runtime],
   );
 
   const inventory = useCallback(
@@ -383,9 +364,6 @@ function WalletPortfolio({
 
   const value = useMemo<PortfolioContextValue>(
     () => ({
-      open,
-      openPage,
-      closePage,
       wallets,
       data,
       status: restoring ? "loading" : status,
@@ -409,11 +387,8 @@ function WalletPortfolio({
       ask,
       history,
       canRefresh,
-      closePage,
       data,
       load,
-      open,
-      openPage,
       packageNames,
       positions,
       refresh,

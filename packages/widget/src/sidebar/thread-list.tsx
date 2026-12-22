@@ -43,6 +43,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import { useFrameNavigation, type AomiPage } from "@/frame/navigation";
 import { useAomiWalletKit } from "@/wallet/context";
 import {
   sidebarNewClass,
@@ -52,14 +53,12 @@ import {
 
 function useSidebarNavigation() {
   const sidebar = useOptionalSidebar();
-  const portfolio = useOptionalPortfolio();
-  const scheduled = useContext(ScheduledContext);
-  function leavePage() {
-    scheduled?.close();
-    portfolio?.closePage();
+  const { page, navigate } = useFrameNavigation();
+  function go(next: AomiPage) {
+    navigate(next);
     if (sidebar?.isMobile) sidebar.setOpenMobile(false);
   }
-  return { scheduled, portfolio, leavePage };
+  return { page, go };
 }
 
 export { sidebarRowClass };
@@ -137,13 +136,13 @@ export const ThreadList: FC = () => {
 };
 
 const ThreadListNew: FC = () => {
-  const { leavePage } = useSidebarNavigation();
+  const { go } = useSidebarNavigation();
   return (
     <ThreadListPrimitive.New asChild>
       <button
         type="button"
         data-testid={testIds.newChat}
-        onClick={leavePage}
+        onClick={() => go({ name: "chat" })}
         className={cn(
           "aui-thread-list-new",
           sidebarNewClass,
@@ -158,18 +157,16 @@ const ThreadListNew: FC = () => {
 };
 
 const ScheduledRow: FC = () => {
-  const { scheduled, leavePage } = useSidebarNavigation();
+  const { page, go } = useSidebarNavigation();
+  const scheduled = useContext(ScheduledContext);
   if (!scheduled) return null;
   return (
     <button
       type="button"
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
-      data-active={scheduled.page ? "true" : undefined}
-      aria-current={scheduled.page ? "page" : undefined}
-      onClick={() => {
-        leavePage();
-        scheduled.open();
-      }}
+      data-active={page.name === "workflows" ? "true" : undefined}
+      aria-current={page.name === "workflows" ? "page" : undefined}
+      onClick={() => go({ name: "workflows" })}
     >
       <FlowArrowIcon className="size-4" /> Workflows
       {scheduled.unread && (
@@ -184,18 +181,16 @@ const ScheduledRow: FC = () => {
 };
 
 const PortfolioRow: FC = () => {
-  const { portfolio, leavePage } = useSidebarNavigation();
+  const { page, go } = useSidebarNavigation();
+  const portfolio = useOptionalPortfolio();
   if (!portfolio) return null;
   return (
     <button
       type="button"
       data-testid={testIds.portfolioNav}
-      data-active={portfolio.open ? "true" : undefined}
-      aria-current={portfolio.open ? "page" : undefined}
-      onClick={() => {
-        leavePage();
-        portfolio.openPage();
-      }}
+      data-active={page.name === "portfolio" ? "true" : undefined}
+      aria-current={page.name === "portfolio" ? "page" : undefined}
+      onClick={() => go({ name: "portfolio" })}
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
     >
       <ChartPieSliceIcon className="size-4" />
@@ -274,7 +269,7 @@ const ThreadListRow: FC<{ id: string }> = ({ id }) => {
 
 const ThreadListItem: FC = () => {
   const thread = useThreadListItem();
-  const { portfolio, scheduled, leavePage } = useSidebarNavigation();
+  const { page, go } = useSidebarNavigation();
   const runtime = useOptionalAomiRuntime();
   const saved = runtime?.isRemoteThread?.(thread.id) !== false;
   const metadata = runtime?.getThreadMetadata(thread.id);
@@ -344,7 +339,7 @@ const ThreadListItem: FC = () => {
 
   return (
     <ThreadListItemPrimitive.Root
-      {...(portfolio?.open || scheduled?.page
+      {...(page.name !== "chat"
         ? { "data-active": undefined, "aria-current": undefined }
         : {})}
       data-thread-id={thread.id}
@@ -410,14 +405,14 @@ const ThreadListItem: FC = () => {
       ) : (
         <>
           <ThreadListItemPrimitive.Trigger
-            onClick={leavePage}
-            className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pl-4 pr-1 text-start max-md:py-2.5"
+            onClick={() => go({ name: "chat", thread: thread.id })}
+            className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 pl-4 text-start max-md:py-2.5"
           >
             {/* The dot pulses while Aomi works and turns amber for pending
                 signatures or approvals. Idle chats have no dot. */}
             <span
               aria-hidden="true"
-              className="aui-thread-status group-data-active/thread:opacity-100 absolute left-[5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full opacity-0"
+              className="aui-thread-status absolute top-1/2 left-[5px] size-1.5 -translate-y-1/2 rounded-full opacity-0 group-data-active/thread:opacity-100"
             />
             <ThreadListItemTitle />
             {/* At the row's end, always visible; the ⋯ that opens on hover
@@ -489,7 +484,7 @@ const ThreadListItemTitle: FC = () => {
   return (
     <span
       data-testid={testIds.threadItemTitle}
-      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:text-aomi-accent-strong group-data-active/thread:font-medium type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors"
+      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:text-aomi-accent-strong type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors group-data-active/thread:font-medium"
     >
       <ThreadListItemPrimitive.Title fallback="New Chat" />
     </span>
@@ -559,7 +554,7 @@ const ThreadListItemMenu: FC<{
           <button
             type="button"
             disabled={!saved}
-            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium outline-none transition-colors"
+            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium transition-colors outline-none"
             data-testid={testIds.rename}
             onClick={onRename}
           >
@@ -575,7 +570,7 @@ const ThreadListItemMenu: FC<{
             type="button"
             disabled={!saved}
             data-testid={testIds.archive}
-            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium outline-none transition-colors"
+            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium transition-colors outline-none"
             onClick={(event) => {
               event.stopPropagation();
               onOpenChange(false);

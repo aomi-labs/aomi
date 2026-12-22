@@ -28,3 +28,5 @@ Portfolio tags identify holdings and positions without inferring signing permiss
 Recover saved wallet reports after a lost response so confirmed transactions don’t prompt another send. After a reload the client asks the wallet about a batch it had accepted, and an expired request the wallet did see no longer says nothing was signed.
 
 Request a fresh signature on manual retry after the server rejects a changed message.
+
+`AomiFrame.Root` takes `page` and `onPageChange`, so a host can put the open page in its URL. They replace `usePortfolioNavigation` from `@aomi-labs/widget/host-composition`.
