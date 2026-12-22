@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.54
+
+- Show activity and interruption with compact icons. Stop motion when a trace reaches review.
+
 ## 6.0.53
 
 - Keep the mobile welcome question together, raise the chat composer and use cobalt for selections in dark menus.

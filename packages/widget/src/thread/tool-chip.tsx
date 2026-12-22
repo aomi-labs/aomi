@@ -87,7 +87,9 @@ export const ToolChipView: FC<{
       className={cn(
         "bg-aomi-surface-2 text-aomi-muted type-label inline-flex items-center gap-1.5 whitespace-nowrap rounded-full tabular-nums leading-none",
         "max-w-full",
-        quantity ? "shrink-0" : "min-w-0",
+        quantity ? "text-aomi-fg shrink-0 font-mono" : "min-w-0",
+        chip.kind === "address" && "font-mono",
+        chip.kind === "chain" && "bg-aomi-accent-subtle text-aomi-accent-strong",
         compact
           ? "min-h-[22px]"
           : "has-aria-pressed:h-auto has-aria-pressed:min-h-[26px] h-[26px] px-2.5",
