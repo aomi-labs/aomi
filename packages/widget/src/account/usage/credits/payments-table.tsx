@@ -95,7 +95,7 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
       </span>
       <span
         className={cn(
-          "@[560px]:order-4 text-right font-medium tabular-nums",
+          "@[560px]:order-4 text-right font-medium font-mono tabular-nums",
           refunded && "text-aomi-muted",
         )}
       >
@@ -103,7 +103,7 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
         {formatDollars(Math.abs(entry.amount_microusd) / 1_000_000)}
       </span>
       <span className="text-aomi-muted type-meta @[560px]:contents @[560px]:type-meta flex min-w-0 items-center gap-1.5">
-        <span className="@[560px]:order-1 shrink-0 tabular-nums">
+        <span className="@[560px]:order-1 shrink-0 font-mono tabular-nums">
           {new Date(entry.created_at * 1000).toLocaleDateString("en-US", {
             month: "short",
             day: "numeric",

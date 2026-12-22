@@ -230,7 +230,7 @@ function AccountSummaryCard({
                   billing.allowanceUsd > 0 ? (
                     <>
                       {formatDollars(billing.allowanceLeftUsd)}{" "}
-                      <span className="text-aomi-muted type-meta font-normal">
+                      <span className="text-aomi-muted type-meta whitespace-nowrap font-normal">
                         of {formatDollars(billing.allowanceUsd)}
                       </span>
                     </>
@@ -271,15 +271,15 @@ function AccountSummaryCard({
             <span className="type-meta text-aomi-fg">
               Your allowance is used first, then your added balance.
             </span>
-            <div className="flex gap-2">
+            <div className="flex gap-2 dark:[&>button]:bg-aomi-hover dark:[&>button]:text-aomi-fg dark:[&>button:hover]:bg-aomi-border">
               <AomiButton
-                variant="secondary"
+                variant="on-band"
                 size="sm"
                 onClick={() => setCheckoutOpen(true)}
               >
                 Add funds
               </AomiButton>
-              <AomiButton variant="primary" size="sm" onClick={onViewBilling}>
+              <AomiButton variant="on-band" size="sm" onClick={onViewBilling}>
                 Billing
                 <CaretRightIcon />
               </AomiButton>
@@ -310,7 +310,7 @@ function Stat({
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="type-meta text-aomi-muted">{label}</span>
-      <span className="type-title-page tabular-nums">
+      <span className="type-title-page font-mono tabular-nums">
         {value}
       </span>
       <span className="type-meta text-aomi-muted truncate">{detail}</span>
