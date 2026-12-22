@@ -79,7 +79,7 @@ function NewKey() {
       <input
         aria-label="Key name"
         placeholder="Key name, e.g. CI publish"
-        className={INPUT}
+        className={`${INPUT} max-sm:basis-full`}
         value={label}
         onChange={(event) => setLabel(event.target.value)}
       />

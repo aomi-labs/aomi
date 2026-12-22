@@ -59,7 +59,7 @@ function NewCode({ packages }: { packages: Private[] }) {
     >
       <Select
         label="Package"
-        className="flex-1"
+        className="flex-1 max-sm:basis-full sm:basis-40"
         value={id}
         onChange={setId}
         options={packages.map((option) => ({
@@ -70,7 +70,7 @@ function NewCode({ packages }: { packages: Private[] }) {
       <input
         aria-label="Agent"
         placeholder="For one agent (optional), e.g. alice/bot"
-        className={INPUT}
+        className={`${INPUT} max-sm:basis-full`}
         value={agent}
         onChange={(event) => setAgent(event.target.value)}
       />
