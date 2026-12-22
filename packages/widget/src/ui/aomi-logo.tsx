@@ -17,14 +17,18 @@ export function AomiLogo({
 }: AomiLogoProps) {
   return (
     <span
-      className={cn("inline-flex items-center gap-[0.34em]", className, "text-aomi-logo")}
+      className={cn(
+        "inline-flex items-center gap-[0.34em]",
+        className,
+        "text-aomi-logo",
+      )}
       {...props}
     >
       <AomiMark className={cn("size-[1em] shrink-0", markClassName)} />
       <span
         // Brand mark: the wordmark's own tracking (allowed literal).
         className={cn(
-          "font-semibold leading-none tracking-[-0.025em]",
+          "leading-none font-semibold tracking-[-0.025em]",
           wordmarkClassName,
         )}
         style={{

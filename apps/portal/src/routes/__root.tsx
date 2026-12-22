@@ -107,12 +107,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <meta
           name="theme-color"
           media="(prefers-color-scheme: light)"
-          content="#ffffff"
+          content="#faf6ee"
         />
         <meta
           name="theme-color"
           media="(prefers-color-scheme: dark)"
-          content="#09090b"
+          content="#1c171d"
         />
       </head>
       <body className="aomi-fonts font-sans antialiased">

@@ -1,3 +1,4 @@
+import { theme } from "./theme";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import type { BuildPlan } from "./plan";
@@ -148,20 +149,12 @@ const INTAKE_PAGE = `<!doctype html>
 <title>aomi smither · intake</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;500&family=PT+Serif:wght@400;700&display=swap" />
 <style>
-:root {
-  --aomi-bg: #fafafa; --aomi-surface: #ffffff; --aomi-ink: #09090b;
-  --aomi-muted: #71717a; --aomi-border: #e4e4e7; --aomi-accent: #d3c2d8;
-  --aomi-accent-soft: #e3d8e6; --aomi-success: #2e9e6b; --aomi-info: #416cac;
-  --aomi-font-display: "PT Serif", ui-serif, Georgia, serif;
-  --aomi-font-body: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --aomi-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
+${theme}
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--aomi-bg); color: var(--aomi-ink); font-family: var(--aomi-font-body); }
 .page { max-width: 820px; margin: 0 auto; padding: 28px 20px 64px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; padding-bottom: 18px; }
 .brand { display: flex; align-items: baseline; gap: 8px; }
-.wordmark { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 .wordmark-sub { color: var(--aomi-muted); font-size: 15px; }
 .status { display: flex; align-items: center; gap: 8px; color: var(--aomi-muted); font-size: 13px; }
 .dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--aomi-muted); }
@@ -169,13 +162,13 @@ body { margin: 0; background: var(--aomi-bg); color: var(--aomi-ink); font-famil
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
 .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; color: var(--aomi-muted); }
 .package-title { font-family: var(--aomi-font-display); font-size: 36px; line-height: 1.1; margin: 4px 0 20px; font-weight: 700; }
-.card { background: var(--aomi-surface); border: 1px solid var(--aomi-border); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(26,22,20,0.04); }
+.card { background: var(--aomi-surface); border: 1px solid var(--aomi-border); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; }
 .card-title { font-size: 13px; font-weight: 500; color: var(--aomi-muted); margin-bottom: 12px; }
 .turns { display: flex; flex-direction: column; gap: 10px; }
 .turn { display: flex; gap: 10px; }
 .turn-who { font-family: var(--aomi-font-mono); font-size: 12px; color: var(--aomi-muted); min-width: 56px; padding-top: 2px; }
 .turn-smither .turn-text { color: var(--aomi-ink); }
-.turn-user .turn-text { color: var(--aomi-info); }
+.turn-user .turn-text { font-family: var(--aomi-font-display); color: var(--aomi-info); }
 .turn-text { white-space: pre-wrap; line-height: 1.5; font-size: 14px; }
 .thinking { color: var(--aomi-muted); font-style: italic; font-size: 14px; margin-top: 8px; }
 .plan-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }

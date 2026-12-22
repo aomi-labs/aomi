@@ -55,7 +55,7 @@
   --aomi-radius-chip: 8px;
   --aomi-radius-control: 10px;
   --aomi-radius-account: calc(var(--aomi-radius-control) + 2px);
-  --aomi-radius-segment: calc(var(--aomi-radius-control) - 3px);
+  --aomi-radius-segment: var(--aomi-radius-pill);
   --aomi-radius-card: 16px;
   --aomi-radius-shell: 24px;
   --aomi-radius-pill: 9999px;

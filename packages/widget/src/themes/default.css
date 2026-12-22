@@ -430,7 +430,7 @@
    ============================================ */
 
 /* The semantic `aomi-*` set. Redesigned surfaces are built only from these,
-   never mixed with the shadcn vocabulary above. Each role points at a palette
+   never mixed with the shadcn vocabulary. Each role points at a palette
    name in design-tokens.css; no literals here.
 
    Declared on `.dark` (and `.light`) as well as `:root` on purpose: a `var()`
