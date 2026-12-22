@@ -8,6 +8,7 @@ import {
   ChatCircleIcon,
   CodeIcon,
   FileTextIcon,
+  FlowArrowIcon,
   InfinityIcon,
   PencilSimpleIcon,
   PlusIcon,
@@ -161,7 +162,17 @@ export function Saved({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
-  if (!workflows.length) return <Templates ask={ask} />;
+  if (!workflows.length)
+    return (
+      <>
+        <Templates ask={ask} />
+        <EmptyState
+          icon={<FlowArrowIcon />}
+          title="No workflows yet"
+          description="Start with a template, or describe one to Aomi."
+        />
+      </>
+    );
   return (
     <>
       <Templates ask={ask} />
