@@ -279,6 +279,36 @@ describe("portfolio reads across wallet changes", () => {
     expect(ctx.wallets).toEqual([]);
   });
 
+  it("keeps the chat inside it when the account changes, and drops the last one's holdings", async () => {
+    owner = "alice";
+    const tree = () => (
+      <FrameNavigationProvider>
+        <PortfolioProvider>
+          <Probe />
+          <input aria-label="Draft" />
+        </PortfolioProvider>
+      </FrameNavigationProvider>
+    );
+    const view = render(tree());
+    const draft = view.getByLabelText("Draft");
+    act(() => {
+      ctx.watch(A);
+    });
+    act(() => go("portfolio"));
+    await settle(calls.at(-1), answer([A], "full"));
+    expect(ctx.data?.wallets).toHaveLength(1);
+    act(() => void ctx.refresh());
+    const late = calls.at(-1);
+
+    owner = "bob";
+    view.rerender(tree());
+    expect(view.getByLabelText("Draft")).toBe(draft);
+    expect(ctx.wallets).toEqual([]);
+    await settle(late, answer([A], "full"));
+    expect(ctx.data?.wallets ?? []).toEqual([]);
+    expect(ctx.status).toBe("ready");
+  });
+
   it("keeps a saved choice undoable when only the counts fail to refresh", async () => {
     owner = "choice-test";
     mount();

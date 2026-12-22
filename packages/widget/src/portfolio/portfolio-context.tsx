@@ -12,7 +12,6 @@ import {
 } from "react";
 import type {
   PortfolioResponse,
-  ScopedStorage,
   PortfolioInventoryQuery,
   PortfolioInventory,
   PortfolioTokenChoice,
@@ -137,9 +136,7 @@ const isAddressList = (value: unknown): value is string[] =>
  * The Portfolio page's state for one frame: the last read of every wallet and the "Ask Aomi" hand-off into a new chat. The composer
  * reads the same positions for "$".
  */
-type PortfolioProps = { children: ReactNode };
-
-export function PortfolioProvider(props: PortfolioProps) {
+export function PortfolioProvider({ children }: { children: ReactNode }) {
   const account = useAomiDisplayCache()?.scope.account;
   const widget = useWidgetStorage();
   // A host can override the thread partition. Watches still belong to the account.
@@ -148,19 +145,9 @@ export function PortfolioProvider(props: PortfolioProps) {
     () => (owner ? widget.withPrincipal(owner) : null),
     [owner, widget],
   );
-  return (
-    <WalletPortfolio
-      {...props}
-      key={(storage ?? widget).key("api")}
-      storage={storage}
-    />
-  );
-}
-
-function WalletPortfolio({
-  children,
-  storage,
-}: PortfolioProps & { storage: ScopedStorage | null }) {
+  // Another account starts empty. The provider wraps the chat, so it resets
+  // its own state instead of remounting and losing the draft.
+  const scope = (storage ?? widget).key("api");
   const aomi = useAomi();
   const runtime = useOptionalAomiRuntime();
   const frame = useAomiDisplayCache()?.client;
@@ -173,9 +160,13 @@ function WalletPortfolio({
   const restoring =
     isReady === false || accountStatus === "loading" || isSettling;
   const accountWallets = useMemo(() => accountGroups(kit), [kit]);
-  const [watched, setWatched] = useState<string[]>(
-    () => storage?.getJson(WATCH_KEY, isAddressList) ?? [],
-  );
+  const readWatches = () => storage?.getJson(WATCH_KEY, isAddressList) ?? [];
+  const [watches, setWatches] = useState(() => ({
+    scope,
+    watched: readWatches(),
+  }));
+  if (watches.scope !== scope) setWatches({ scope, watched: readWatches() });
+  const { watched } = watches;
   const wallets = useMemo(() => {
     const linked = new Set(
       accountWallets.flatMap((wallet) =>
@@ -207,6 +198,7 @@ function WalletPortfolio({
     forget,
   } = usePortfolioReads({
     client: aomi.raw,
+    scope,
     addresses,
     open,
     commits: runtime?.commits,
@@ -215,7 +207,7 @@ function WalletPortfolio({
   opened.current = onOpen;
   useEffect(() => {
     if (open) opened.current();
-  }, [open]);
+  }, [open, scope]);
 
   const packageItems = usePackagePickerItems();
   // The read's own display names win over the picker's list, which only
@@ -329,9 +321,9 @@ function WalletPortfolio({
   const saveWatches = useCallback(
     (next: string[]) => {
       storage?.setJson(WATCH_KEY, next);
-      setWatched(next);
+      setWatches({ scope, watched: next });
     },
-    [storage],
+    [scope, storage],
   );
   const watch = useCallback(
     (input: string) => {
