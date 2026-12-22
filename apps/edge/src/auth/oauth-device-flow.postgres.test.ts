@@ -136,16 +136,9 @@ describePostgres("production Better Auth OAuth device route", () => {
       token_type: "Bearer",
       scope,
     });
-    // The CLI funnel start: one cli_connected for the approving account.
-    expect(posthogEvents).toEqual([
-      expect.objectContaining({
-        event: "cli_connected",
-        distinct_id: expect.any(String),
-        properties: expect.objectContaining({
-          resource_kind: expect.stringMatching(/^(agentRest|pipelineRest)$/),
-        }),
-      }),
-    ]);
+    // The device shows no analytics choice, so its grant is not reported, even
+    // though a browser approved it.
+    expect(posthogEvents).toEqual([]);
   });
 
   it("uses one device grant for wallet selection, a priced run and commit recovery", async () => {
