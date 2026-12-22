@@ -26,8 +26,9 @@ export function PrivacyPolicy() {
             <p className="text-muted-foreground">
               We collect what we need to run the service (your wallet address,
               messages, transaction data). If you accept, we use PostHog to
-              understand how people use our site. We don&apos;t sell your data. You can ask
-              us to delete your data anytime.
+              understand how people use our site. Our servers also report
+              service activity to PostHog, whatever you choose. We don&apos;t
+              sell your data. You can ask us to delete your data anytime.
             </p>
           </section>
 
@@ -49,6 +50,12 @@ export function PrivacyPolicy() {
               <li>
                 If you accept: basic analytics via PostHog (pages visited,
                 device type, the campaign link that brought you here)
+              </li>
+              <li>
+                Whether or not you accept: service activity our servers report
+                to PostHog under your account or guest ID, such as sign-ins and
+                when a task or transaction finishes and how it went. It never
+                includes your messages or wallet address
               </li>
               <li>Session information (when you started, last activity)</li>
             </ul>
@@ -74,9 +81,9 @@ export function PrivacyPolicy() {
           <section className="mb-10">
             <h2 className="type-section-page mb-4">Cookies</h2>
             <p className="text-muted-foreground">
-              We use PostHog for analytics only after you accept. It keeps its
-              state in your browser&apos;s local storage. You can change your
-              choice here at any time.
+              Browser analytics (PostHog) runs only after you accept. It keeps
+              its state in your browser&apos;s local storage. You can change
+              your choice here at any time.
             </p>
             <AnalyticsChoice />
           </section>
@@ -184,7 +191,7 @@ function AnalyticsChoice() {
   return (
     <div className="mt-4 flex items-center gap-3">
       <span className="text-muted-foreground" role="status">
-        Analytics is {on ? "on" : "off"} in this browser.
+        Browser analytics is {on ? "on" : "off"} in this browser.
       </span>
       <Button
         variant="outline"
@@ -192,7 +199,7 @@ function AnalyticsChoice() {
         disabled={!isLoaded}
         onClick={on ? declineCookies : acceptCookies}
       >
-        {on ? "Turn off analytics" : "Turn on analytics"}
+        {on ? "Turn off browser analytics" : "Turn on browser analytics"}
       </Button>
     </div>
   );
