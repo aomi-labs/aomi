@@ -16,7 +16,7 @@ export function SettingsInitializer({
   useEffect(() => {
     const root = document.documentElement;
     const sync = () => {
-      const color = root.classList.contains("dark") ? "#09090b" : "#ffffff";
+      const color = root.classList.contains("dark") ? "#1c171d" : "#faf6ee";
       document
         .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
         .forEach((meta) => {

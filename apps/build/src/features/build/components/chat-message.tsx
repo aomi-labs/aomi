@@ -40,10 +40,10 @@ export function ChatMessage({
         <div className="mx-auto flex max-w-3xl justify-end">
           <div className="max-w-[85%] sm:max-w-[75%]">
             <div className="text-aomi-muted mb-0.5 flex items-center justify-end gap-2 type-label">
-              {timestamp ? <span>{timestamp}</span> : null}
+              {timestamp ? <span className="font-mono">{timestamp}</span> : null}
               <span>You</span>
             </div>
-            <div className="bg-aomi-surface-2 text-aomi-fg rounded-shell rounded-br-control px-3.5 py-2 type-body whitespace-pre-wrap">
+            <div className="bg-aomi-surface-2 text-aomi-fg rounded-shell rounded-br-control px-3.5 py-2 type-body font-display whitespace-pre-wrap">
               {content}
             </div>
           </div>
@@ -62,7 +62,7 @@ export function ChatMessage({
           !model.toLowerCase().includes("local mock") ? (
             <span className="text-aomi-muted">· {model}</span>
           ) : null}
-          {timestamp ? <span>· {timestamp}</span> : null}
+          {timestamp ? <span className="font-mono">· {timestamp}</span> : null}
         </div>
 
         <MarkdownContent content={content} />

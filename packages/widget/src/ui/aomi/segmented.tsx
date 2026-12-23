@@ -85,7 +85,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-disabled={disabled || undefined}
       className={cn(
-        "rounded-control bg-aomi-surface-2 gap-0.5 p-[3px]",
+        "rounded-pill bg-aomi-surface-2 gap-0.5 p-[3px]",
         fullWidth ? "flex w-full" : "inline-flex",
         className,
       )}
