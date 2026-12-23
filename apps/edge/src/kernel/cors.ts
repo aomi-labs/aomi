@@ -1,4 +1,5 @@
 import type { Config } from "./config";
+import { isLocalHost } from "./hosts";
 
 /**
  * Who may read a response cross-origin:
@@ -60,8 +61,6 @@ export const publicRead = (
   methods: readonly string[] = ["GET", "HEAD"],
 ): CorsPolicy => ({ origin: "any", methods });
 
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
 /** The request's Origin when it is a usable https (or local http) origin. */
 export function observedOrigin(request: Request): string | null {
   const raw = request.headers.get("origin");
@@ -74,7 +73,7 @@ export function observedOrigin(request: Request): string | null {
   }
   if (origin.origin !== raw) return null;
   if (origin.protocol === "https:") return origin.origin;
-  if (origin.protocol === "http:" && LOCAL_HOSTS.has(origin.hostname))
+  if (origin.protocol === "http:" && isLocalHost(origin.hostname))
     return origin.origin;
   return null;
 }
@@ -188,7 +187,7 @@ const FRAME_ANCESTORS = /(?:^|[;,])\s*frame-ancestors\s/i;
  * its own `frame-ancestors` keeps it.
  */
 export function withFrameAncestors(response: Response, hosts: Iterable<string>): Response {
-  const origins = [...hosts].map((host) => `${LOCAL_HOSTS.has(host.replace(/:\d+$/, "")) ? "http" : "https"}://${host}`);
+  const origins = [...hosts].map((host) => `${isLocalHost(host.replace(/:\d+$/, "")) ? "http" : "https"}://${host}`);
   if (!origins.length || FRAME_ANCESTORS.test(response.headers.get("content-security-policy") ?? "")) return response;
   const headers = new Headers(response.headers);
   headers.append("content-security-policy", `frame-ancestors 'self' ${origins.join(" ")}`);

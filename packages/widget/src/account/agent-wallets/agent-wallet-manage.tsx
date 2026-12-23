@@ -19,7 +19,7 @@ import {
   type AomiAgentWallet,
   type AomiWalletPolicies,
 } from "@aomi-labs/client";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { aomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
@@ -86,17 +86,19 @@ export function AgentWalletManage({
 
   if (receive)
     return (
-      <ReceiveStep
-        wallet={{ name: wallet.name, addresses }}
-        family={receive}
-        onFamily={setReceive}
-        onBack={() => setReceive(null)}
-        onClose={onClose}
-      />
+      <SheetStack depth={1} onClose={onClose}>
+        <ReceiveStep
+          wallet={{ name: wallet.name, addresses }}
+          family={receive}
+          onFamily={setReceive}
+          onBack={() => setReceive(null)}
+          onClose={onClose}
+        />
+      </SheetStack>
     );
 
   return (
-    <AomiSheet onClose={onClose}>
+    <SheetStack depth={0} onClose={onClose}>
       <SheetHeader
         leading={
           <BrandMark
@@ -198,7 +200,12 @@ export function AgentWalletManage({
         )}
 
         <ListGroup>
-          <ActionRow icon={ArrowUpRightIcon} label="Send" step onClick={onSend} />
+          <ActionRow
+            icon={ArrowUpRightIcon}
+            label="Send"
+            step
+            onClick={onSend}
+          />
           {archived ? null : (
             <ActionRow
               icon={PencilSimpleIcon}
@@ -246,7 +253,7 @@ export function AgentWalletManage({
         </ListGroup>
       </div>
       {renameDialog}
-    </AomiSheet>
+    </SheetStack>
   );
 }
 
@@ -289,7 +296,7 @@ export function ReceiveStep({
       )
     : null;
   return (
-    <AomiSheet onClose={onClose}>
+    <>
       <SheetHeader
         leading={<BackButton onBack={onBack} />}
         title="Receive"
@@ -363,6 +370,6 @@ export function ReceiveStep({
           </>
         ) : null}
       </div>
-    </AomiSheet>
+    </>
   );
 }

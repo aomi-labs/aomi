@@ -55,11 +55,13 @@ function mockSession(partial: {
 const AGENTS = [
   {
     id: 11,
+    ready: true,
+    status: "active",
     slug: "ceciliaz030/playground-example",
     label: "playground-example",
     projectId: 1,
   },
-  { id: 12, slug: "ceciliaz030/solo", label: "solo", projectId: null },
+  { id: 12, ready: true, status: "active", slug: "ceciliaz030/solo", label: "solo", projectId: null },
 ];
 
 const CHANNEL = {
@@ -102,7 +104,7 @@ describe("ChannelsView", () => {
     render(<ChannelsView />);
     expect(await screen.findByText("Trading assistant")).toBeInTheDocument();
     expect(screen.getByText("@chico_chico_bot")).toBeInTheDocument();
-    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Connected")).toBeInTheDocument();
     expect(screen.getByText(/8184083135:•/)).toBeInTheDocument();
     expect(screen.getByText("1 channel")).toBeInTheDocument();
   });
@@ -135,6 +137,15 @@ describe("ChannelsView", () => {
     )!;
     expect(String(patchUrl)).not.toContain("platform=");
     fetchSpy.mockRestore();
+  });
+
+  it("disables active agents until Manager reports them ready", async () => {
+    mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
+    mockedOperateFetch.mockResolvedValue({ agents: [{...AGENTS[0], ready: false, status: "active"}], channels: [] });
+    render(<ChannelsView />);
+    fireEvent.click(await screen.findByRole("button", { name: /add channel/i }));
+    expect(screen.getByRole("radio", { name: /select playground-example/i })).toBeDisabled();
+    expect(screen.getByText("Promote a release")).toBeInTheDocument();
   });
 
   it("requires a token and an agent before registering", async () => {
@@ -649,4 +660,16 @@ describe("ChannelsView", () => {
     );
     expect(screen.getByRole("button", { name: /^save/i })).toBeDisabled();
   });
+});
+
+it("blocks migrated agents even when a configuration is selected", async () => {
+  mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
+  const migrated = {id: 93, ready: false, status: "needs_rebuild", label: "Migrated", slug: "octocat/old", projectId: null};
+
+    mockedOperateFetch.mockResolvedValue({agents: [migrated], channels: []});
+    render(<ChannelsView />);
+    fireEvent.click(await screen.findByRole("button", {name: /add channel/i}));
+    expect(screen.getByRole("radio", {name: /Select Migrated/})).toBeDisabled();
+    expect(screen.getByText("Needs a rebuild")).toBeInTheDocument();
+
 });

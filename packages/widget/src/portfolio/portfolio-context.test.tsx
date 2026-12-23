@@ -11,6 +11,10 @@ import {
 import type { PortfolioRead } from "./source";
 import { STAGE_POLL_MS } from "./use-portfolio-reads";
 import {
+  FrameNavigationProvider,
+  useFrameNavigation,
+} from "@/frame/navigation";
+import {
   PortfolioProvider,
   usePortfolio,
   type PortfolioContextValue,
@@ -87,15 +91,20 @@ const answer = (
 });
 
 let ctx: PortfolioContextValue;
+let go: (name: "portfolio" | "chat") => void;
 function Probe() {
   ctx = usePortfolio();
+  const { navigate } = useFrameNavigation();
+  go = (name) => navigate({ name });
   return null;
 }
 const mount = () =>
   render(
-    <PortfolioProvider>
-      <Probe />
-    </PortfolioProvider>,
+    <FrameNavigationProvider>
+      <PortfolioProvider>
+        <Probe />
+      </PortfolioProvider>
+    </FrameNavigationProvider>,
   );
 
 /** Settles `call` and lets the provider act on it. */
@@ -154,7 +163,7 @@ describe("portfolio reads across wallet changes", () => {
       reason: "disconnected",
     }));
     mount();
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     const sample = answer([A, B], "full");
     for (const wallet of sample.wallets) {
       wallet.packages = wallet.packages.map((pkg) => ({
@@ -180,7 +189,7 @@ describe("portfolio reads across wallet changes", () => {
       expect(row.wallet).toMatchObject({ addresses: [B], walletIds: ["w_2"] });
       await act(() => ctx.ask([row], "Withdraw from", row.wallet.id));
       expect(requests[0]!.tags).toMatchObject([
-        { kind: "position", ownership: "controlled" },
+        { kind: "position", id: row.position.key },
         {
           kind: "wallet",
           id: "w_2",
@@ -194,7 +203,7 @@ describe("portfolio reads across wallet changes", () => {
         {
           kind: "position",
           label: "Aave",
-          positionMembers: both.map((row) => ({ id: row.position.key })),
+          positionMembers: both.map((row) => row.position.key),
         },
       ]);
       const eth = ctx.tokens.find((group) => group.symbol === "ETH")!;
@@ -208,15 +217,45 @@ describe("portfolio reads across wallet changes", () => {
     }
   });
 
+  it("reads every linked and watched address, however many there are", () => {
+    owner = "many";
+    const linked = Array.from(
+      { length: 12 },
+      (_, i) => "0x" + (i + 1).toString(16).padStart(40, "0"),
+    );
+    kit.wallets = linked.map((address, i) => ({
+      address,
+      key: address,
+      family: "evm",
+      brand: "Rabby",
+      kind: "external",
+      linked: true,
+      linkedWalletId: String(i + 1),
+      connected: false,
+      operating: false,
+      actions: [],
+      state: "offline",
+      reason: "disconnected",
+    }));
+    mount();
+    act(() => {
+      expect(ctx.watch(A)).toBeNull();
+    });
+    act(() => go("portfolio"));
+    expect(calls.at(-1)!.addresses).toEqual([...linked, A]);
+  });
+
   it("remembers watches only for their signed-in account", () => {
     owner = "alice";
     const view = mount();
     const switchTo = (account: string | null) => {
       owner = account;
       view.rerender(
-        <PortfolioProvider>
-          <Probe />
-        </PortfolioProvider>,
+        <FrameNavigationProvider>
+          <PortfolioProvider>
+            <Probe />
+          </PortfolioProvider>
+        </FrameNavigationProvider>,
       );
     };
     expect(ctx.watch("not a wallet")).toMatch(/address/);
@@ -240,11 +279,41 @@ describe("portfolio reads across wallet changes", () => {
     expect(ctx.wallets).toEqual([]);
   });
 
+  it("keeps the chat inside it when the account changes, and drops the last one's holdings", async () => {
+    owner = "alice";
+    const tree = () => (
+      <FrameNavigationProvider>
+        <PortfolioProvider>
+          <Probe />
+          <input aria-label="Draft" />
+        </PortfolioProvider>
+      </FrameNavigationProvider>
+    );
+    const view = render(tree());
+    const draft = view.getByLabelText("Draft");
+    act(() => {
+      ctx.watch(A);
+    });
+    act(() => go("portfolio"));
+    await settle(calls.at(-1), answer([A], "full"));
+    expect(ctx.data?.wallets).toHaveLength(1);
+    act(() => void ctx.refresh());
+    const late = calls.at(-1);
+
+    owner = "bob";
+    view.rerender(tree());
+    expect(view.getByLabelText("Draft")).toBe(draft);
+    expect(ctx.wallets).toEqual([]);
+    await settle(late, answer([A], "full"));
+    expect(ctx.data?.wallets ?? []).toEqual([]);
+    expect(ctx.status).toBe("ready");
+  });
+
   it("keeps a saved choice undoable when only the counts fail to refresh", async () => {
     owner = "choice-test";
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     const snapshot = answer([A], "full");
     await settle(calls[0], snapshot);
     const token = base.tokens.unverified[0]!;
@@ -264,7 +333,7 @@ describe("portfolio reads across wallet changes", () => {
   it("keeps a recent complete inventory when only position readers are absent", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     const snapshot = answer([A], "partial");
     for (const wallet of snapshot.wallets)
       for (const chain of wallet.chains) chain.balances_only = true;
@@ -278,10 +347,10 @@ describe("portfolio reads across wallet changes", () => {
     act(() => {
       ctx.watch(A);
     });
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], { ...answer([A], "full"), revision: "r1" });
-    act(() => ctx.closePage());
-    act(() => ctx.openPage());
+    act(() => go("chat"));
+    act(() => go("portfolio"));
     expect(calls[1]).toMatchObject({ stored: true, revision: "r1" });
     await settle(calls[1], { ...answer([A], "full"), revision: "r2" });
     expect(ctx.data?.revision).toBe("r2");
@@ -291,7 +360,7 @@ describe("portfolio reads across wallet changes", () => {
   it("drops the spinner of the last wallets' read and lets refresh run", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "partial"));
     // A's fresh read is running.
     expect(calls[1]).toMatchObject({ addresses: [A], stored: false });
@@ -318,7 +387,7 @@ describe("portfolio reads across wallet changes", () => {
   it("never starts the last wallets' fresh read from their stored answer", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     act(() => ctx.watch(B));
     expect(calls.map((c) => c.addresses)).toEqual([[A], [A, B]]);
     // A's stored answer arrives late and partial.
@@ -332,14 +401,16 @@ describe("when the stored answer is enough", () => {
   it("does not settle the empty adapter or the previous set of addresses", async () => {
     kit.isReady = false;
     const view = mount();
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     expect(ctx.status).toBe("loading");
     kit.isReady = true;
     kit.accountStatus = "loading";
     view.rerender(
-      <PortfolioProvider>
-        <Probe />
-      </PortfolioProvider>,
+      <FrameNavigationProvider>
+        <PortfolioProvider>
+          <Probe />
+        </PortfolioProvider>
+      </FrameNavigationProvider>,
     );
     expect(ctx.status).toBe("loading");
     kit.accountStatus = "ready";
@@ -355,7 +426,7 @@ describe("when the stored answer is enough", () => {
   it("reads fresh behind a young but partial stored answer", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "partial", 5));
     expect(calls[1]).toMatchObject({ stored: false });
   });
@@ -363,15 +434,15 @@ describe("when the stored answer is enough", () => {
   it("rechecks the age when the page opens again", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "full", 5));
     expect(calls).toHaveLength(1);
-    act(() => ctx.closePage());
-    act(() => ctx.openPage());
+    act(() => go("chat"));
+    act(() => go("portfolio"));
     expect(calls).toHaveLength(1);
-    act(() => ctx.closePage());
+    act(() => go("chat"));
     vi.setSystemTime(Date.now() + 61_000);
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     expect(calls[1]).toMatchObject({ addresses: [A], stored: false });
   });
 
@@ -383,14 +454,16 @@ describe("when the stored answer is enough", () => {
       act(() => {
         ctx.watch(A);
       });
-      act(() => ctx.openPage());
+      act(() => go("portfolio"));
       if (phase === "fresh") await settle(calls[0], answer([A], "partial"));
       const old = calls.at(-1)!;
       runtime = { commits: [{ commit_id: "receipt", state: "confirmed" }] };
       view.rerender(
-        <PortfolioProvider>
-          <Probe />
-        </PortfolioProvider>,
+        <FrameNavigationProvider>
+          <PortfolioProvider>
+            <Probe />
+          </PortfolioProvider>
+        </FrameNavigationProvider>,
       );
       const confirmed = calls.at(-1)!;
       expect(old.signal?.aborted).toBe(true);
@@ -411,17 +484,19 @@ describe("when the stored answer is enough", () => {
     runtime = { commits: [{ commit_id: "c1", state: "submitted" }] };
     const view = mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "full"));
     expect(calls).toHaveLength(1);
-    act(() => ctx.closePage());
+    act(() => go("chat"));
     runtime = { commits: [{ commit_id: "c1", state: "confirmed" }] };
     view.rerender(
-      <PortfolioProvider>
-        <Probe />
-      </PortfolioProvider>,
+      <FrameNavigationProvider>
+        <PortfolioProvider>
+          <Probe />
+        </PortfolioProvider>
+      </FrameNavigationProvider>,
     );
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     expect(calls[1]).toMatchObject({ addresses: [A], stored: false });
   });
 });
@@ -466,7 +541,7 @@ describe("a fresh read landing in stages", () => {
       (_, i) => "0x" + (i + 1).toString(16).padStart(40, "0"),
     );
     for (const address of addresses) act(() => ctx.watch(address));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     const cached = answer(addresses, "partial", 120);
     await settle(calls[0], cached);
     expect(calls[1]).toMatchObject({ stored: false, addresses });
@@ -483,7 +558,7 @@ describe("a fresh read landing in stages", () => {
   it("reveals the first nonempty poll even before the fresh request answers", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], {
       wallets: answer([A], "partial", 120).wallets.map(emptyFixtureWallet),
     });
@@ -500,7 +575,7 @@ describe("a fresh read landing in stages", () => {
     act(() => {
       ctx.watch(A);
     });
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], { ...answer([A], "partial"), revision: "r1" });
     const original = ctx.data;
     await tick();
@@ -517,7 +592,7 @@ describe("a fresh read landing in stages", () => {
   it("re-reads stored while stages land and stops once the read is done", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "partial", 120));
     expect(calls[1]).toMatchObject({ stored: false });
     expect(ctx.updating).toBe(true);
@@ -544,7 +619,7 @@ describe("a fresh read landing in stages", () => {
   it("never lands a stored re-read started before the fresh answer", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "partial", 120));
     await tick();
     const early = calls[2]!;
@@ -556,18 +631,18 @@ describe("a fresh read landing in stages", () => {
   it("cancels a pending poll on close and ignores its late answer", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "partial", 120));
     await settle(calls[1], at([A], "rest"));
-    act(() => ctx.closePage());
+    act(() => go("chat"));
     await tick();
     expect(calls).toHaveLength(2);
 
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await tick();
     const snapshot = ctx.data;
     const pending = calls[2]!;
-    act(() => ctx.closePage());
+    act(() => go("chat"));
     expect(pending.signal?.aborted).toBe(true);
     await settle(pending, at([A], "done", "LATE"));
     expect(ctx.data).toBe(snapshot);
@@ -578,7 +653,7 @@ describe("a fresh read landing in stages", () => {
   it("ignores the last wallet's stages after a wallet switch", async () => {
     mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "partial", 120));
     await settle(calls[1], at([A], "rest"));
     await tick();

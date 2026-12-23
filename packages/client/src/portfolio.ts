@@ -121,6 +121,26 @@ export type PortfolioHealth = {
   factor?: number | null;
 };
 
+/** Pool order follows the first two underlying legs. Tick upper bounds are
+ * exclusive. Bin ranges include the upper bin and specify their step. */
+export type PortfolioRange = {
+  lower: number;
+  upper: number;
+  liquidity: string;
+  current?: number;
+  bin_step_bps?: number;
+};
+
+/** A USD-settled trade. Only equity is included in net worth. */
+export type PortfolioPerp = {
+  size_usd: number;
+  collateral_usd: number;
+  equity_usd: number;
+  entry_usd: number;
+  mark_usd: number;
+  liquidation_usd: number | null;
+};
+
 /** The nine position kinds. */
 export type PortfolioKind =
   | "receipt"
@@ -153,7 +173,9 @@ export type PortfolioPosition = {
   id: string | null;
   legs: PortfolioLeg[];
   health: PortfolioHealth | null;
-  /** `market`: legs are valued at their market price. */
+  range?: PortfolioRange;
+  perp?: PortfolioPerp;
+  /** Market-priced legs or venue-reported equity. */
   basis: string;
   /** `chain` (a reader at a pinned block) or `api`. */
   source: string;
@@ -218,7 +240,7 @@ export type PortfolioInventory = {
 };
 export type PortfolioPositionResponse = { position: PortfolioPosition };
 
-/** What `GET /v1/portfolio` takes: up to ten wallet ids or addresses. */
+/** What `getPortfolio` takes: any number of wallet ids or addresses. */
 export type PortfolioQuery = {
   wallets: readonly string[];
   /** Wait for every stage of a fresh read. Otherwise known holdings may

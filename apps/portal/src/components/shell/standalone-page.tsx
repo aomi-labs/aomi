@@ -43,7 +43,6 @@ export function StandalonePage(props: {
           </Link>
           <Gate {...props} />
         </main>
-        <WalletPicker backdrop={false} />
       </WalletPickerProvider>
     </WidgetScope>
   );
@@ -55,30 +54,43 @@ function Gate({
   footnote,
   children,
 }: Parameters<typeof StandalonePage>[0]) {
-  const { accountUser, accountGuest, accountStatus, isReady } =
-    useAomiWalletKit();
-  const { open, openPicker } = useWalletPicker();
-  // A signed-in account is enough to show the page (signing waits for its
-  // wallet on its own); a signed-out visit waits for the wallet providers, so
-  // the picker opens on the real state.
+  const kit = useAomiWalletKit();
+  const { open, openPicker, closePicker, sheet } = useWalletPicker();
+  const failed = kit.accountStatus === "error";
   const restoring =
-    accountStatus === "loading" || (isReady === false && !accountUser);
-  const signedIn = Boolean(accountUser && (guest || !accountGuest));
-  // Opens once per sign-out; closing it leaves the Sign in sheet below. A new
-  // opener or purpose alone never re-opens it.
-  const openSignIn = useEffectEvent(() => openPicker({ purpose }));
+    kit.accountStatus === "loading" ||
+    (!kit.accountStatus && kit.isReady === false && !kit.accountError);
+  const signedIn =
+    !failed &&
+    !restoring &&
+    Boolean(
+      kit.accountGuest ? guest && kit.accountGuestUserId : kit.accountUser,
+    );
+  const choosing = sheet.step === "choose" && sheet.mode === "sign-in";
+  const openSignIn = useEffectEvent(() => {
+    if (!open) openPicker({ purpose });
+  });
   useEffect(() => {
-    if (!restoring && !signedIn) openSignIn();
-  }, [restoring, signedIn]);
+    if (!restoring && !failed && !signedIn) openSignIn();
+  }, [restoring, failed, signedIn, kit.accountError]);
+  useEffect(() => {
+    if (signedIn && choosing) closePicker();
+  }, [signedIn, choosing, closePicker]);
 
-  if (open) return null;
+  if (open && !choosing) return <WalletPicker backdrop={false} />;
   if (restoring)
     return <LoadingPane label="Loading" className="absolute inset-0" />;
   if (signedIn) return <>{children}</>;
+  if (!failed && open)
+    return <WalletPicker backdrop={false} purpose={purpose} />;
   return (
     <AomiSheet backdrop={false}>
       <SheetHeader
-        title="Sign in to Aomi"
+        title={
+          failed
+            ? "Couldn’t load your account"
+            : (purpose.title ?? "Sign in to Aomi")
+        }
         description={purpose.text}
         onClose={() => window.location.assign("/")}
       />
@@ -86,11 +98,13 @@ function Gate({
         <AomiButton
           variant="primary"
           className="h-10 w-full"
-          onClick={() => openPicker({ purpose })}
+          onClick={() =>
+            failed ? void kit.refreshAccount?.() : openPicker({ purpose })
+          }
         >
-          Sign in
+          {failed ? "Retry" : "Sign in"}
         </AomiButton>
-        {footnote ? <SheetFootnote>{footnote}</SheetFootnote> : null}
+        {!failed && footnote ? <SheetFootnote>{footnote}</SheetFootnote> : null}
       </div>
     </AomiSheet>
   );

@@ -5,6 +5,7 @@ status: authoritative
 area: development
 review_after_days: 30
 sources_of_truth:
+  - packages/client/src/account/wallets.ts
   - packages/client/src/transaction-safety.ts
   - packages/client/src/commit-lifecycle.ts
   - packages/widget/src/account/policy/transaction-safety-levels.ts
@@ -129,3 +130,11 @@ when the chat records a new result. A later pending or unknown result cannot
 replace a verified receipt.
 
 The session shares concurrent GETs per commit. Failed background reads retry after 2 seconds, doubling up to 60 seconds. A terminal commit only needs polling while continuation delivery is pending or retrying.
+
+## Instant signing
+
+An OAuth client with `aomi:act` can pass `askMode: "instant"` to
+`createAgentWallet`. The SDK creates the wallet, then calls `requestInstant`
+to propose Instant for the calling connection. The app presents the returned
+`/policy/:changeId` path to the wallet admin. The proposal grants no signing
+authority until approved and leaves transaction safety settings unchanged.

@@ -6,12 +6,15 @@ import type { KeyboardEvent, ReactNode } from "react";
 import {
   tokenChainLabel,
   shortAddress,
+  type PortfolioPerp,
   type PortfolioLeg,
   type PortfolioToken,
 } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
 import {
   ArrowsOutLineHorizontalIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
   BankIcon,
   CaretDownIcon,
   CaretUpIcon,
@@ -41,6 +44,7 @@ import {
   activeLeg,
   legLabel,
   legSymbol,
+  perpMarket,
   positionState,
   positionTitle,
   positionTotals,
@@ -53,6 +57,7 @@ import {
 } from "./model";
 import {
   formatUsd,
+  packageName,
   plural,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
@@ -125,7 +130,64 @@ export function PositionMarkIcon({
   className?: string;
 }) {
   const Mark = positionMark(row.position);
+  const market = perpMarket(row.position);
+  if (market && row.position.perp)
+    return <LegMark leg={market.leg} className={className} />;
   return <Mark aria-hidden className={className} />;
+}
+
+export function PositionHeading({
+  position,
+  names,
+}: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
+  const market = perpMarket(position);
+  if (!market || !position.perp) return positionTitle(position, names);
+  const long = market.leg.role === "long";
+  const Arrow = long ? ArrowUpIcon : ArrowDownIcon;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {market.symbol}
+      <span
+        className={cn(
+          "type-label inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 font-medium",
+          long
+            ? "bg-aomi-success-tint text-aomi-success"
+            : "bg-aomi-danger-tint text-aomi-danger",
+        )}
+      >
+        <Arrow aria-hidden className="size-3.5" />
+        {long ? "Long" : "Short"}
+        {market.leverage != null && <span>{market.leverage}×</span>}
+      </span>
+    </span>
+  );
+}
+
+export function PerpPnl({
+  quote,
+  detailed = false,
+}: {
+  quote: PortfolioPerp;
+  detailed?: boolean;
+}) {
+  const pnl = quote.equity_usd - quote.collateral_usd;
+  return (
+    <span
+      className={cn(
+        "flex flex-wrap items-baseline justify-end gap-x-1 tabular-nums",
+        toneText[changeTone(pnl)],
+      )}
+    >
+      <span className={detailed ? "type-section-page" : undefined}>
+        {pnl >= 0.005 && "+"}
+        {formatUsd(pnl)}
+      </span>
+      {detailed && quote.collateral_usd > 0 && (
+        <span>({formatChange((100 * pnl) / quote.collateral_usd)})</span>
+      )}
+      {!detailed && <span>P&amp;L</span>}
+    </span>
+  );
 }
 
 export function ChainLabel({ chain }: { chain: string }) {
@@ -235,7 +297,7 @@ export function ShowMoreButton({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex h-8 items-center gap-1.5 whitespace-nowrap px-2.5 transition-colors"
+        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex h-8 items-center gap-1.5 px-2.5 whitespace-nowrap transition-colors"
       >
         {open ? (
           <>
@@ -373,7 +435,7 @@ export function PortfolioSummary({ totals }: { totals: PositionBreakdown }) {
           return (
             <span
               key={label}
-              className="text-aomi-muted @[21rem]:flex-row @[21rem]:flex-wrap @[21rem]:items-center flex flex-col items-start gap-x-1"
+              className="text-aomi-muted flex flex-col items-start gap-x-1 @[21rem]:flex-row @[21rem]:flex-wrap @[21rem]:items-center"
               title={partial ? "Only priced amounts are included" : undefined}
             >
               <span className="inline-flex items-center gap-1">
@@ -431,6 +493,21 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
 
 function PositionBalances({ group }: { group: PositionGroup }) {
   const { position } = group.wallets[0];
+  const market = perpMarket(position);
+  if (market && position.perp) {
+    return (
+      <div className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 items-center justify-between gap-1 border-t pt-3 tabular-nums @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:flex-col @[40rem]:items-start @[40rem]:border-0 @[40rem]:pt-0">
+        <span className="type-row truncate">
+          {market.leg.amount == null
+            ? "Size unavailable"
+            : `${formatAmount(market.leg.amount)} ${market.symbol}`}
+        </span>
+        <span className="text-aomi-muted">
+          {formatUsd(position.perp.size_usd)} size
+        </span>
+      </div>
+    );
+  }
   const active = group.legs.filter(activeLeg);
   const fees = active.filter((leg) => leg.role === "fees");
   const legs = active.filter((leg) => leg.role !== "fees");
@@ -442,7 +519,7 @@ function PositionBalances({ group }: { group: PositionGroup }) {
   if (debt && !shown.includes(debt)) shown[limit - 1] = debt;
   if (!active.length) return null;
   return (
-    <ul className="border-aomi-border-soft type-meta @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:border-0 @[40rem]:pt-0 col-span-2 flex min-w-0 flex-col gap-1.5 border-t pt-3">
+    <ul className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 flex-col gap-1.5 border-t pt-3 @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:border-0 @[40rem]:pt-0">
       {shown.concat(fees).map((leg, index) => {
         const Icon =
           leg.sign < 0
@@ -455,9 +532,9 @@ function PositionBalances({ group }: { group: PositionGroup }) {
         return (
           <li
             key={index}
-            className="@[40rem]:justify-start flex items-center justify-between gap-2"
+            className="flex items-center justify-between gap-2 @[40rem]:justify-start"
           >
-            <span className="text-aomi-muted @[40rem]:w-24 inline-flex min-w-0 items-center gap-1.5">
+            <span className="text-aomi-muted inline-flex min-w-0 items-center gap-1.5 @[40rem]:w-24">
               <Icon aria-hidden className="size-3.5 shrink-0" />
               <span className="truncate">
                 {legLabel(position.kind, leg, false)}
@@ -478,6 +555,27 @@ function PositionBalances({ group }: { group: PositionGroup }) {
         <li className="text-aomi-muted">+{legs.length - shown.length} more</li>
       )}
     </ul>
+  );
+}
+
+export function PositionDescription({
+  position,
+  names,
+}: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
+  const protocol = packageName(position.package, names);
+  return (
+    <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
+      {!positionTitle(position, names).startsWith(protocol) && (
+        <span>{protocol} ·</span>
+      )}
+      <ChainLabel chain={position.chain} />
+      {position.kind !== "perp" && (
+        <span className="inline-flex items-center gap-1">
+          · <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
+          {kindLabel(position.kind)}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -508,19 +606,17 @@ export function PositionTile({
     <div
       className={cn(
         tileClass,
-        "focus-within:ring-aomi-ring @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(8rem,auto)] @[40rem]:gap-x-5 @[40rem]:px-5 @[40rem]:py-4 @[52rem]:pr-12 relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-3 py-3.5 focus-within:ring-2",
+        "focus-within:ring-aomi-ring relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-3 py-3.5 focus-within:ring-2 @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(8rem,auto)] @[40rem]:gap-x-5 @[40rem]:px-5 @[40rem]:py-4 @[52rem]:pr-12",
       )}
     >
-      <div className="@[24rem]:gap-2.5 flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 @[24rem]:gap-2.5">
         <PositionMarkIcon row={row} className="size-7 shrink-0" />
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="type-row line-clamp-2 break-words">{title}</span>
-          <div className="text-aomi-muted type-meta flex flex-wrap items-center gap-x-2 gap-y-1">
-            <ChainLabel chain={position.chain} />
-            <span className="inline-flex items-center gap-1">
-              <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
-              {kindLabel(position.kind)}
-            </span>
+          <span className="type-row line-clamp-2 break-words">
+            <PositionHeading position={position} names={names} />
+          </span>
+          <div className="text-aomi-muted type-meta">
+            <PositionDescription position={position} names={names} />
           </div>
           {manyWallets && (
             <div className="text-aomi-muted type-meta flex min-w-0">
@@ -530,13 +626,22 @@ export function PositionTile({
         </div>
       </div>
       <div className="col-end-[-1] row-start-1 flex flex-col items-end gap-0.5 text-right">
+        {position.perp && (
+          <span className="text-aomi-muted type-label">Equity</span>
+        )}
         <span className="type-section tabular-nums">
           {group.usd === null ? "Not priced" : formatUsd(group.usd)}
         </span>
-        {state && (
-          <span className={cn("type-meta max-w-36", toneText[state.tone])}>
-            {state.text}
+        {position.perp ? (
+          <span className="type-meta">
+            <PerpPnl quote={position.perp} />
           </span>
+        ) : (
+          state && (
+            <span className={cn("type-meta max-w-36", toneText[state.tone])}>
+              {state.text}
+            </span>
+          )
         )}
       </div>
       <PositionBalances group={group} />
@@ -546,7 +651,7 @@ export function PositionTile({
         onClick={onOpen}
         className="rounded-card absolute inset-0 outline-none"
       />
-      <div className="@[52rem]:right-4 @[52rem]:top-1/2 @[52rem]:block @[52rem]:-translate-y-1/2 absolute hidden">
+      <div className="absolute hidden @[52rem]:top-1/2 @[52rem]:right-4 @[52rem]:block @[52rem]:-translate-y-1/2">
         <AskButton label={title} onAsk={onAsk} />
       </div>
     </div>
@@ -572,7 +677,7 @@ export function TokenTile({
       onClick={onOpen}
       className={cn(
         tileClass,
-        "@[34rem]:gap-3 @[34rem]:px-4 @[34rem]:py-3 flex flex-col gap-1.5 px-3 py-2.5",
+        "flex flex-col gap-1.5 px-3 py-2.5 @[34rem]:gap-3 @[34rem]:px-4 @[34rem]:py-3",
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
@@ -598,7 +703,7 @@ export function TokenTile({
           </span>
         </div>
       </div>
-      <div className="border-aomi-border-soft text-aomi-muted type-meta @[34rem]:border-t @[34rem]:pt-2.5 flex min-w-0 items-center justify-between gap-2">
+      <div className="border-aomi-border-soft text-aomi-muted type-meta flex min-w-0 items-center justify-between gap-2 @[34rem]:border-t @[34rem]:pt-2.5">
         <GroupChains group={group} />
         {manyWallets ? <GroupWallets group={group} /> : null}
       </div>

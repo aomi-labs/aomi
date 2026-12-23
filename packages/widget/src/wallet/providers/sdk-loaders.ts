@@ -6,7 +6,7 @@ import { setPrivySdk } from "./privy/privy-sdk";
 export class MissingWalletSdkError extends Error {
   constructor(provider: string, packages: readonly string[], cause: unknown) {
     super(
-      `${provider} sign-in needs ${packages.join(" and ")}. Install ${packages.length > 1 ? "them" : "it"} in the host app: npm install ${packages.join(" ")}`,
+      `For ${provider} sign-in, run npm install ${packages.join(" ")} in the host app.`,
       { cause },
     );
     this.name = "MissingWalletSdkError";

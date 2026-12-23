@@ -17,7 +17,7 @@ import {
   type AomiAgentWalletNetwork,
   type CommitHandle,
 } from "@aomi-labs/client";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
@@ -149,7 +149,10 @@ export function AgentWalletWithdraw({
   );
 
   return (
-    <AomiSheet onClose={onClose}>
+    <SheetStack
+      onClose={onClose}
+      depth={{ network: 0, assets: 1, destination: 2, sent: 3 }[state.step]}
+    >
       {state.step === "network" ? (
         <>
           {header(`Send from "${wallet.name}"`, "Step 1 of 3 · pick a network")}
@@ -222,7 +225,7 @@ export function AgentWalletWithdraw({
       ) : (
         <Sent handle={state.handle} network={state.network} onClose={onClose} />
       )}
-    </AomiSheet>
+    </SheetStack>
   );
 }
 
@@ -610,7 +613,9 @@ function Choice({
           checked ? "border-aomi-accent-strong" : "border-aomi-border",
         )}
       >
-        {checked ? <span className="bg-aomi-accent-strong size-2 rounded-full" /> : null}
+        {checked ? (
+          <span className="bg-aomi-accent-strong size-2 rounded-full" />
+        ) : null}
       </span>
       {leading}
       <span className="flex min-w-0 flex-col gap-0.5">
@@ -664,9 +669,7 @@ function Sent({
         className="flex flex-col items-center gap-4 px-5 pb-5"
       >
         {confirmed ? (
-          <CheckCircleIcon
-            className="text-aomi-success size-12"
-          />
+          <CheckCircleIcon className="text-aomi-success size-12" />
         ) : !done ? (
           <WaitingButton>Sending…</WaitingButton>
         ) : null}

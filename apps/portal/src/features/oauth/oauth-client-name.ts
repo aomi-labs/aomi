@@ -1,35 +1,72 @@
 import { useEffect, useState } from "react";
 
-/**
- * The OAuth client's registered name, from Better Auth's public client fields.
- * The signed authorize query lets this run before sign-in.
- */
-export function useOAuthClientName(query: URLSearchParams): string {
+/** Better Auth verifies the signed request before returning public client fields. */
+export function useOAuthClient(query: URLSearchParams) {
   const clientId = query.get("client_id");
   const oauthQuery = query.toString();
-  const [name, setName] = useState<string>();
+  const [client, setClient] = useState<{
+    query: string;
+    name?: string;
+    expired?: boolean;
+  }>();
+  const [revision, retry] = useState(0);
   useEffect(() => {
     if (!clientId) return;
-    let live = true;
+    const controller = new AbortController();
+    performance.mark?.("aomi:oauth-request");
     fetch("/api/auth/oauth2/public-client-prelogin", {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       body: JSON.stringify({ client_id: clientId, oauth_query: oauthQuery }),
     })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((client: { client_name?: unknown } | null) => {
-        if (
-          live &&
-          typeof client?.client_name === "string" &&
-          client.client_name
-        )
-          setName(client.client_name);
+      .then(async (response) => {
+        const fields = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok || fields?.client_id !== clientId)
+          return setClient({
+            query: oauthQuery,
+            expired: fields?.error === "invalid_signature",
+          });
+        const name =
+          typeof fields.client_name === "string"
+            ? fields.client_name
+                .replace(/[\u202a-\u202e\u2066-\u2069]/g, "")
+                .trim()
+                .slice(0, 100)
+            : "";
+        setClient({ query: oauthQuery, name: name || "Your app" });
       })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [clientId, oauthQuery]);
-  return name ?? "Your app";
+      .catch(() => {
+        if (!controller.signal.aborted) setClient({ query: oauthQuery });
+      });
+    return () => controller.abort();
+  }, [clientId, oauthQuery, revision]);
+  const current = client?.query === oauthQuery ? client : undefined;
+  const name = current?.name ?? "Your app";
+  const redirect = current?.name
+    ? URL.parse(query.get("redirect_uri") ?? "")
+    : null;
+  return {
+    name,
+    verification:
+      !clientId || current?.expired
+        ? "expired"
+        : !current
+          ? "loading"
+          : current.name
+            ? "verified"
+            : "failed",
+    retry: () => {
+      setClient(undefined);
+      retry((n) => n + 1);
+    },
+    purpose: {
+      title: name === "Your app" ? "Connect Aomi" : `Connect Aomi to ${name}`,
+      text: "Sign in to access your Aomi account.",
+    },
+    destination:
+      redirect?.origin === "null" ? redirect.protocol : redirect?.origin,
+  };
 }

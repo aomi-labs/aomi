@@ -72,6 +72,8 @@ export type AomiFrameRootProps = {
     threadId?: string;
     onThreadChange?: (threadId: string) => void;
     portfolio?: "api";
+    page?: AomiPage;
+    onPageChange?: (page: AomiPage) => void;
 };
 
 // @public (undocumented)

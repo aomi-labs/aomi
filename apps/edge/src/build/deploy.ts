@@ -2,8 +2,8 @@
 import { z } from "zod";
 import { EdgeError } from "../kernel/errors";
 import { id } from "../kernel/route";
-import { endpoint, platformSlug, type BuildRoute } from "./endpoint";
-import { buildError } from "./failures";
+import { endpoint, type BuildRoute } from "./endpoint";
+import { buildError } from "./errors";
 
 const deployments = (name: string) => `/api/build/deployments/${name}`;
 
@@ -14,7 +14,6 @@ const userProjects = endpoint(
   {
     auth: { cliScope: "deployment:read" },
     input: z.object({
-      platform: platformSlug.optional(),
       projectId: id.optional(),
     }),
     run: async ({ input, client, session, visibilityGrant }) => {
@@ -25,10 +24,7 @@ const userProjects = endpoint(
       return {
         projects:
           input.projectId === undefined
-            ? await client.listUserProjects({
-                ...scope,
-                platform: input.platform,
-              })
+            ? await client.listUserProjects(scope)
             : [
                 await client.getUserProject({
                   ...scope,

@@ -277,7 +277,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
             walletIds: group.map((w) => w.id),
             name: group[0]!.label,
             addresses: group.map((w) => w.address),
-            controlled: group.map((w) => w.address),
           }))
         : [];
       const latest = turns.findLast((t) => !t.note);

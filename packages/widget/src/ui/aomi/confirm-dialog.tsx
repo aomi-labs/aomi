@@ -14,7 +14,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { AomiButton } from "./button";
-import { InSheetContext } from "./aomi-sheet";
+import { SheetCardContext } from "./aomi-sheet";
 
 export type ConfirmDialogOptions = {
   title: ReactNode;
@@ -104,7 +104,8 @@ export function ConfirmDialog({
 /**
  * The small modal every Aomi dialog shares: title, optional description,
  * a body, and a right-aligned footer (Cancel first, the committing button
- * last). `busy` blocks dismissal while work runs.
+ * last). `busy` blocks dismissal while work runs. Opened from a sheet, it is
+ * the bottom of that sheet's card.
  */
 export function DialogFrame({
   open,
@@ -131,7 +132,7 @@ export function DialogFrame({
   role?: "dialog" | "alertdialog";
 }) {
   const widgetContainer = useWidgetOverlay();
-  const stacked = useContext(InSheetContext);
+  const card = useContext(SheetCardContext);
   return (
     <Dialog.Root
       open={open}
@@ -140,12 +141,11 @@ export function DialogFrame({
         onOpenChange(next);
       }}
     >
-      <Dialog.Portal container={widgetContainer ?? container}>
+      <Dialog.Portal container={card ?? widgetContainer ?? container}>
         <Dialog.Overlay
-          // Inside a sheet the sheet's backdrop already dims the page.
           className={cn(
-            "z-modal fixed inset-0",
-            !stacked && "bg-aomi-backdrop backdrop-blur-aomi",
+            "z-modal bg-aomi-backdrop inset-0",
+            card ? "absolute" : "backdrop-blur-aomi fixed",
           )}
         />
         <Dialog.Content
@@ -153,7 +153,12 @@ export function DialogFrame({
           // Radix wires aria-describedby to Description; opt out without one.
           {...(description ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={onOpenAutoFocus}
-          className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal z-modal fixed left-1/2 top-1/2 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border p-5 focus:outline-none"
+          className={cn(
+            "border-aomi-border bg-aomi-raised text-aomi-fg z-modal overflow-y-auto p-5 focus:outline-none",
+            card
+              ? "animate-in slide-in-from-bottom-4 fade-in-0 ease-aomi absolute inset-x-0 bottom-0 max-h-full border-t duration-(--aomi-duration-base) motion-reduce:animate-none"
+              : "rounded-shell shadow-modal fixed top-1/2 left-1/2 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 border",
+          )}
         >
           <Dialog.Title className="type-title">{title}</Dialog.Title>
           {description ? (

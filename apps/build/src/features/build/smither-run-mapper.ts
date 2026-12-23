@@ -84,7 +84,7 @@ const LANE_MESSAGES: Record<BuildStreamStage, string> = {
   plan: "Preparing toolchain and build plan.",
   generate: "Generating project files and tool wiring.",
   validate: "Compiling and testing the generated package.",
-  ready: "Finalizing — ship when green.",
+  ready: "Finalizing the build.",
 };
 
 const LANES: BuildStreamStage[] = ["plan", "generate", "validate", "ready"];
@@ -165,11 +165,11 @@ export function completionMessage(snapshot: BuildRunSnapshot): string {
     return [
       snapshot.curation.summary,
       ...(followUps ? [`**Suggested follow-ups:** ${followUps}`] : []),
-      "Next: ship to Projects or download the files.",
+      "Download the source and publish with the CLI.",
     ].join("\n\n");
   }
   const summary =
     snapshot.result?.summary ??
     `\`${snapshot.packageName}\` built and validated.`;
-  return `${summary}\n\nNext: ship to Projects or download the files.`;
+  return `${summary}\n\nDownload the source and publish with the CLI.`;
 }

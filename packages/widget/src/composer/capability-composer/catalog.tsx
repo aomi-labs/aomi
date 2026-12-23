@@ -36,6 +36,7 @@ import { packageIconUrl } from "@/icons/preview-package-icons";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { useOptionalAomiWalletNetworkPreferences } from "@/wallet/network-preferences";
 import { useAomiWalletKit } from "@/wallet/context";
+import type { SvmNetworkOption } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useCapabilityComposer } from "./provider";
 import { walletPickerIcon } from "./wallet-icon";
@@ -171,6 +172,17 @@ export function usePackagePickerItems({
   return useMemo(() => packagePickerItems(shown ?? []), [shown]);
 }
 
+const NO_SOLANA: readonly SvmNetworkOption[] = [];
+
+/** The networks "@" offers. Workflow pickers read the same list. */
+export function useChatNetworks() {
+  const preferences = useOptionalAomiWalletNetworkPreferences();
+  return {
+    evm: preferences?.supportedEvmChains ?? SUPPORTED_CHAINS,
+    solana: preferences?.supportedSolanaNetworks ?? NO_SOLANA,
+  };
+}
+
 export function useCapabilityCatalog(): PickerItem[] {
   const { allowAgentMentions } = useCapabilityComposer();
   const { state, getCurrentThreadControl } = useControl();
@@ -179,7 +191,7 @@ export function useCapabilityCatalog(): PickerItem[] {
     control.modelMode === "auto" || control.model === null
       ? resolveAutoModel(state.availableModels)
       : control.model;
-  const networkPreferences = useOptionalAomiWalletNetworkPreferences();
+  const networks = useChatNetworks();
   const packageItems = usePackagePickerItems();
   const { wallets } = useAomiWalletKit();
   const items = useMemo<PickerItem[]>(() => {
@@ -217,10 +229,8 @@ export function useCapabilityCatalog(): PickerItem[] {
           };
         })
       : [];
-    const evmChains =
-      networkPreferences?.supportedEvmChains ?? SUPPORTED_CHAINS;
     const chainItems: PickerItem[] = [
-      ...evmChains.map((chain) => ({
+      ...networks.evm.map((chain) => ({
         key: `chain:eip155:${chain.id}`,
         kind: "chain" as const,
         id: `eip155:${chain.id}`,
@@ -231,7 +241,7 @@ export function useCapabilityCatalog(): PickerItem[] {
         testnet: isTestnetChain(chain),
         Icon: getChainIcon(chain.id) ?? GlobeHemisphereWestIcon,
       })),
-      ...(networkPreferences?.supportedSolanaNetworks ?? []).map((network) => ({
+      ...networks.solana.map((network) => ({
         key: `chain:solana:${network.id}`,
         kind: "chain" as const,
         id: `solana:${network.id}`,
@@ -254,7 +264,8 @@ export function useCapabilityCatalog(): PickerItem[] {
     ];
   }, [
     allowAgentMentions,
-    networkPreferences,
+    networks.evm,
+    networks.solana,
     packageItems,
     state.agentCards,
     model,

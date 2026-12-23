@@ -1,7 +1,7 @@
 "use client";
 
 import { type executeWalletCalls } from "@aomi-labs/client";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Address } from "viem";
 import {
@@ -14,13 +14,12 @@ import { useConfig, useConnections, useWalletClient } from "wagmi";
 import type { Connector } from "wagmi";
 import { normalizeAtomicCapabilities } from "@/wallet/execution/wallet-execution";
 import {
-  knownNoEip5792,
-  markNoEip5792,
   probeWalletCapabilities,
   type CapabilityProbe,
   type CapabilityRequest,
 } from "./capability-probe";
 import { walletDebug } from "@/wallet/wallet-debug";
+import { detectEvmProviderBrand } from "./brands";
 import { canonicalWalletKey } from "@/wallet/catalog/wallet-branding";
 
 // The wallet runtime always renders under a WagmiProvider, so these hooks call
@@ -89,18 +88,28 @@ export function useWalletCapabilities(args: {
   const config = useConfig();
   const { account, connector, chainId } = args;
   const chainIds = args.chainIds ?? [];
-  const known = connector ? knownNoEip5792(connector.uid) : false;
-  const enabled = shouldProbeWalletCapabilities(args) && !known;
-  const { data } = useQuery({
+  const wallet = connectorWalletKey(args);
+  const enabled = shouldProbeWalletCapabilities(args);
+  const { data, refetch } = useQuery({
     queryKey: [
       "aomi-wallet-capabilities",
       connector?.uid,
       args.stableId ?? connector?.id,
-      account,
+      wallet,
+      account?.toLowerCase(),
       chainId,
+      chainIds,
     ],
     enabled,
     queryFn: async () => {
+      // An injected provider may have switched before the registry catches
+      // up on focus. Even a capabilities read can open a prompt in Rabby.
+      if (
+        connector?.type === "injected" &&
+        connector.getProvider &&
+        detectEvmProviderBrand(await connector.getProvider()) === "Rabby"
+      )
+        return { capabilities: {} };
       const client = await getConnectorClient(config, {
         account,
         connector,
@@ -110,18 +119,26 @@ export function useWalletCapabilities(args: {
         address: account as string,
         chainIds: chainIds.length ? chainIds : chainId ? [chainId] : [],
       });
-      if (probe.unsupported && connector) markNoEip5792(connector.uid);
       logCapabilityProbe(connector, account, probe);
       return probe;
     },
     retry: (count) => count < 2,
     retryDelay: (count) => 400 * 2 ** count,
-    staleTime: Infinity,
-    gcTime: Infinity,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: (query) => query.state.data === undefined,
-    refetchOnMount: (query) => query.state.data === undefined,
+    staleTime: 0,
+    gcTime: 60_000,
+    refetchOnMount: true,
+    refetchOnReconnect: true,
+    refetchOnWindowFocus: true,
+    refetchInterval: wallet === "metamask" ? 30_000 : false,
   });
+  // Returning from an extension popup can restore focus without changing
+  // document visibility. Coalesce with any visibility-triggered read.
+  useEffect(() => {
+    if (!enabled || wallet !== "metamask") return;
+    const refresh = () => void refetch({ cancelRefetch: false });
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [enabled, wallet, refetch]);
   const capabilities = useMemo(
     () => normalizeAtomicCapabilities(data?.capabilities),
     [data],
@@ -148,16 +165,18 @@ function logCapabilityProbe(
   });
 }
 
-/** Rabby rejects the capabilities probe with a user-facing prompt. */
-export function shouldProbeWalletCapabilities(args?: {
+type WalletIdentity = {
   account?: Address;
   connector?: Pick<Connector, "id" | "name" | "type" | "uid">;
   stableId?: string;
   walletName?: string;
-}): boolean {
-  if (!args?.account || !args.connector) return false;
+};
 
-  const key = canonicalWalletKey(
+export function connectorWalletKey(args: WalletIdentity) {
+  if (!args.connector) return;
+  const resolved = canonicalWalletKey(args.walletName ?? "");
+  if (resolved === "rabby" || resolved === "metamask") return resolved;
+  return canonicalWalletKey(
     [
       args.stableId,
       args.walletName,
@@ -169,8 +188,13 @@ export function shouldProbeWalletCapabilities(args?: {
       .filter(Boolean)
       .join(" "),
   );
+}
 
-  return key !== "rabby";
+/** Rabby rejects the capabilities probe with a user-facing prompt. */
+export function shouldProbeWalletCapabilities(args?: WalletIdentity): boolean {
+  return Boolean(
+    args?.account && args.connector && connectorWalletKey(args) !== "rabby",
+  );
 }
 
 /** `wallet_sendCalls`, then its status. A failure after the wallet answered
@@ -185,6 +209,7 @@ export function useSendCallsSyncExecutor(): NonNullable<SendCallsSync> {
     chainId,
     connector: anyConnector,
     forceAtomic,
+    onAccepted,
     pollingInterval,
     status,
     throwOnFailure,
@@ -202,6 +227,7 @@ export function useSendCallsSyncExecutor(): NonNullable<SendCallsSync> {
       version,
     });
     try {
+      onAccepted?.(id);
       return await waitForCallsStatus(config, {
         connector,
         id,

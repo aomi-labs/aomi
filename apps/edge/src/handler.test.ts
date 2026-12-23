@@ -167,7 +167,7 @@ describe("route resolution", () => {
       resolveRoute(new URL(`https://api.example${path}`), mirrorEnv)?.methods;
     expect(methods("/v1/catalog")).toEqual(["GET", "HEAD", "OPTIONS"]);
     for (const path of [
-      "/v1/catalog/dsl",
+      "/v1/catalog/svm.decode",
       "/v1/catalog/swap_prepare",
       "/v1/catalog/aomi/swap/swap_prepare",
     ]) {

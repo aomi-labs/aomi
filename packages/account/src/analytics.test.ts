@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  analyticsClientName,
   collectAccountAnalytics,
   createdThisRequest,
   noteCreatedAccount,
@@ -49,18 +48,5 @@ describe("account analytics", () => {
     [undefined, "other"],
   ])("names the sign-in method of %s as %s", (path, method) => {
     expect(signInMethod(path)).toBe(method);
-  });
-
-  it.each([
-    ["https://claude.ai/oauth/claude-code-client-metadata", null, "claude.ai"],
-    ["dcr-id", "Claude Code", "claude-code"],
-    ["dcr-id", "codex-mcp-client/0.98.0", "codex-mcp-client/0.98.0"],
-    // Free text a client typed never survives as-is.
-    ["dcr-id", "Me <me@example.com> DROP TABLE", "me-me-example.com-drop-table"],
-    ["dcr-id", "!!!", "unknown"],
-    ["dcr-id", null, "unknown"],
-    ["dcr-id", "x".repeat(100), "x".repeat(64)],
-  ])("turns client %s / %s into %s", (clientId, name, expected) => {
-    expect(analyticsClientName(clientId, name)).toBe(expected);
   });
 });

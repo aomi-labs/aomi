@@ -49,26 +49,21 @@ aomi --version
 
 Do not run the global-install path until `0.5.1` is actually published.
 
-## Connect from ChatGPT or another OAuth-capable MCP client
+## Connect from ChatGPT or Claude
 
-For ChatGPT developer-mode testing, follow OpenAI's current
-[connect-and-test instructions](https://developers.openai.com/plugins/deploy/connect-chatgpt):
+Copy the staging URL from Aomi Settings → Connections → Connect an app.
+Use `https://mcp-staging.aomi.dev/` for this demo. A URL ending in
+`/<publisher>/<name>` limits the connection to that agent.
 
-1. In ChatGPT, open **Settings → Security and login** and enable Developer mode.
-2. Open ChatGPT Plugins, select the plus button, and create an MCP connection.
-3. Enter `https://mcp-staging.aomi.dev/` as the public HTTPS endpoint.
-4. Complete the opened Aomi SIWE sign-in and OAuth consent. Review the discovered
-   tools before starting the take.
-5. Start a new chat with the connection enabled.
+- In [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt), choose Plugins → + → Add custom MCP server. Paste the URL, choose OAuth and review the tools. For the legacy Apps interface, use Apps → Create. In a managed workspace, ask an admin to approve the app or refresh its tools if the approved list is stale.
+- In [Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities), go to Customize → Connectors → Add → Custom → Web and paste the URL.
 
-An OAuth-capable Codex-style or other MCP client uses the same endpoint and
-standard discovery flow: add the remote streamable-HTTP MCP URL, let the client
-discover the protected-resource and authorization metadata, then complete the
-opened Aomi SIWE/OAuth flow. Do not copy OAuth tokens, cookies, authorization
-codes, or PKCE values between clients.
-
-The endpoint should expose `aomi_chat`, `aomi_check`, `aomi_interrupt`,
-and `aomi_list_sessions`.
+Sign in to Aomi, verify the account and return destination, review permissions
+and allow access. Wait for the client to finish connecting. Ask it to call
+`aomi_wallet` with `{}` to list wallets. An empty list is a valid read, but this
+signing demo needs its dedicated test wallet. If the client cannot request a
+missing permission, reconnect there and review the new access.
+Never copy credentials between clients.
 
 ## Stage the minimal transaction through MCP
 
@@ -80,15 +75,14 @@ wallet address:
 > transaction. Stop for external wallet approval.
 
 The MCP client should call `aomi_chat`. Record the returned `session`,
-`started_turn_id`, `cursor`, and redacted pending request ID. Call `aomi_check`
-with that `session` and latest `cursor`; set `wait_ms` only when a bounded long
-poll is useful. Follow `turn_state_changed` events and stop at
+`started_turn_id`, `cursor`, and redacted pending request ID. Call `aomi_read`
+with `{"id":"ses_…","wait_ms":5000}` using that session ID. Follow `turn_state_changed` events and stop at
 `awaiting_action`, when the result also carries the human handoff.
 
 Before signing, establish that this new staged action has not executed:
 
 - the new turn reports `awaiting_action`, not `complete`;
-- `aomi_check` has no confirmed transaction hash for the new staged ID;
+- `aomi_read` has no confirmed transaction hash for the new staged ID;
 - a fresh isolated CLI state contains no signed journal entry for that ID; and
 - `aomi tx list` shows the ID under **Pending**, not **Signed**.
 
@@ -99,7 +93,7 @@ the account's net principal balance.
 
 Use `npx @modelcontextprotocol/inspector@latest` against the public endpoint to
 exercise SIWE, OAuth dynamic client registration, PKCE, consent, token refresh,
-MCP discovery and the chat/check/list/interrupt tools. Never capture the process
+MCP discovery and `aomi_chat` and `aomi_read`. Never capture the process
 environment or credentials.
 
 ## Resume and sign with the updated CLI
@@ -164,8 +158,7 @@ missing backend notification). Never continue if it submits a second action.
 
 ## Confirm MCP completion and the public receipt
 
-Back in the MCP client, call `aomi_check` again with the wallet session ID and
-latest cursor. The state should advance from `awaiting_action` to `complete`, and
+Back in the MCP client, call `aomi_read` again with the wallet session ID. The state should advance from `awaiting_action` to `complete`, and
 the pending request list should be empty. Record the final status and cursor.
 
 Open the action hash at:
@@ -182,9 +175,9 @@ labeled hash and verify its amount and recipient independently.
 
 Show, in this order:
 
-1. The staging MCP endpoint and the four discovered primary tools.
+1. The staging MCP endpoint and the discovered tools.
 2. The exact 1 wei self-transfer prompt.
-3. `aomi_chat` followed by `aomi_check` reaching `awaiting_action`.
+3. `aomi_chat` followed by `aomi_read` reaching `awaiting_action`.
 4. The session ID and pending staged ID, with all credentials redacted.
 5. CLI `0.5.1`, authenticated wallet address, and resumed MCP session.
 6. `aomi tx list`, the simulation, exact action value, and the fee in ETH plus
@@ -192,7 +185,7 @@ Show, in this order:
 7. The action hash and separately labeled fee outcome.
 8. `aomi tx list` showing no pending action.
 9. A second `tx sign` proving no rebroadcast.
-10. `aomi_check` reaching `complete` and the successful public Base receipt.
+10. `aomi_read` reaching `complete` and the successful public Base receipt.
 
 Never show a private key, bearer token, cookie, authorization code, PKCE value,
 secret file contents, shell history, process environment, or unredacted network
@@ -209,7 +202,7 @@ secret file.
   after server metadata changes.
 - **Wrong account or wallet:** stop before signing. Clear the isolated take and
   repeat SIWE/OAuth with the intended test wallet; do not override a mismatch.
-- **No pending transaction:** keep polling the same session with `aomi_check`.
+- **No pending transaction:** keep polling the same session with `aomi_read`.
   If it ends without `awaiting_action`, create a new session and restage; never
   invent a staged ID.
 - **Simulation fails:** do not sign. Capture the redacted failure and create a

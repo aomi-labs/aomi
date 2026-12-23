@@ -1,5 +1,6 @@
 "use client";
 
+import { EntitySearch } from "@/ui/aomi/entity-picker";
 import { cn } from "@/lib/cn";
 import {
   useEffect,
@@ -572,7 +573,7 @@ export function PickChip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "rounded-pill type-label inline-flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5 tabular-nums leading-none outline-none transition-colors focus-visible:ring-aomi-ring focus-visible:ring-2",
+        "rounded-pill type-label focus-visible:ring-aomi-ring inline-flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5 tabular-nums leading-none outline-none transition-colors focus-visible:ring-2",
         selected
           ? "bg-aomi-accent-subtle text-aomi-accent-strong"
           : "bg-aomi-surface text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg",
@@ -621,6 +622,8 @@ export function PolicyPicker({
   const [address, setAddress] = useState("");
   const [open, setOpen] = useState<Segment | null>("token");
   const [query, setQuery] = useState("");
+  const [chainQuery, searchChains] = useState("");
+  const [appQuery, searchApps] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const tokens = catalog?.tokens ?? [];
@@ -800,13 +803,7 @@ export function PolicyPicker({
         </p>
       ) : open === "token" ? (
         <>
-          <input
-            aria-label="Search tokens"
-            placeholder="Search tokens"
-            className={cn(INPUT, "w-full")}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+          <EntitySearch label="tokens" query={query} onChange={setQuery} />
           <div className="flex flex-wrap gap-1.5">
             {shownTokens.map((entry) => (
               <PickChip
@@ -815,6 +812,8 @@ export function PolicyPicker({
                 label={entry.symbol}
                 selected={entry.symbol === symbol}
                 onClick={() => {
+                  searchChains("");
+                  searchApps("");
                   setSymbol(entry.symbol);
                   setError(null);
                   const only =
@@ -830,15 +829,28 @@ export function PolicyPicker({
       ) : open === "chain" ? (
         token ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            {token.chains.map((entry) => (
-              <PickChip
-                key={entry.chain.network}
-                icon={chainGlyph(entry.chain)}
-                label={entry.chain.label}
-                selected={picked(entry)}
-                onClick={() => toggleChain(entry)}
+            <div className="w-full">
+              <EntitySearch
+                label="chains"
+                query={chainQuery}
+                onChange={searchChains}
               />
-            ))}
+            </div>
+            {token.chains
+              .filter((entry) =>
+                entry.chain.label
+                  .toLowerCase()
+                  .includes(chainQuery.trim().toLowerCase()),
+              )
+              .map((entry) => (
+                <PickChip
+                  key={entry.chain.network}
+                  icon={chainGlyph(entry.chain)}
+                  label={entry.chain.label}
+                  selected={picked(entry)}
+                  onClick={() => toggleChain(entry)}
+                />
+              ))}
             <span className="type-meta text-aomi-muted">Pick one or more.</span>
             <span className="flex-1" />
             <AomiButton
@@ -856,6 +868,11 @@ export function PolicyPicker({
         )
       ) : open === "to" ? (
         <>
+          <EntitySearch
+            label="protocols"
+            query={appQuery}
+            onChange={searchApps}
+          />
           <div
             role="group"
             aria-label="To: a protocol, or an address"
@@ -871,19 +888,23 @@ export function PolicyPicker({
                 setOpen(null);
               }}
             />
-            {apps.map((app) => (
-              <PickChip
-                key={app.id}
-                icon={app.iconUrl ? packageIcon(app.iconUrl) : CubeIcon}
-                label={app.label}
-                selected={to?.kind === "app" && to.id === app.id}
-                onClick={() => {
-                  setTo({ kind: "app", id: app.id, label: app.label });
-                  setError(null);
-                  setOpen(null);
-                }}
-              />
-            ))}
+            {apps
+              .filter((app) =>
+                app.label.toLowerCase().includes(appQuery.trim().toLowerCase()),
+              )
+              .map((app) => (
+                <PickChip
+                  key={app.id}
+                  icon={app.iconUrl ? packageIcon(app.iconUrl) : CubeIcon}
+                  label={app.label}
+                  selected={to?.kind === "app" && to.id === app.id}
+                  onClick={() => {
+                    setTo({ kind: "app", id: app.id, label: app.label });
+                    setError(null);
+                    setOpen(null);
+                  }}
+                />
+              ))}
           </div>
           {oneFamily ? (
             <div className="flex items-center gap-2">
@@ -1133,7 +1154,7 @@ export function PolicyAuthorityPicker({
                     })
                   }
                   className={cn(
-                    "hover:bg-aomi-hover flex items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-aomi-ring focus-visible:ring-2",
+                    "hover:bg-aomi-hover focus-visible:ring-aomi-ring flex items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2",
                     selected && "bg-aomi-accent-subtle",
                   )}
                 >

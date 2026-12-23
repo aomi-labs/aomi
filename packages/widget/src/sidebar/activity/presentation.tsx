@@ -271,8 +271,14 @@ export function reviewErrorTitle(error: unknown): string {
   const message =
     error instanceof Error ? error.message : "Action response failed";
   // Ref routes type the code; thread routes leave it in the response body.
+  const code = isAomiError(error) ? error.code : undefined;
+  if (
+    code === "commit_internal_error" ||
+    message.includes('"commit_internal_error"')
+  )
+    return "Couldn’t verify the transaction. Check your wallet before trying again.";
   const refusal =
-    refusedSigned(isAomiError(error) ? error.code : undefined) ??
+    refusedSigned(code) ??
     refusedSigned(
       Object.keys(REFUSED_SIGNED).find((key) => message.includes(key)),
     );

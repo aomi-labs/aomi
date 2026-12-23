@@ -212,7 +212,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       `insert into auth_providers
          (user_id, provider, issuer_environment, tenant_id, subject, method,
           value, provider_metadata, created_at, updated_at)
-       values ($1, 'para', 'aomi', 'global', $2, 'agent', $2,
+       values ($1, 'privy', 'aomi', 'global', $2, 'agent', $2,
                '{"provisioned_by":"agent_wallet_v1"}', $3, $3)
        returning id`,
       [owner.userId, subject, now],
@@ -250,7 +250,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       account.wallets.find((entry) => entry.address === agentAddress),
     ).toMatchObject({ id: agentId, kind: "agent", label: "Trading" });
 
-    // The agent wallet's Para identity is no login: the SIWE wallet is the last factor.
+    // The agent wallet's identity is no login: the SIWE wallet is the last factor.
     const siwe = await pool.query(
       `select id from public_keys where address = $1`,
       [w.address.toLowerCase()],
@@ -264,6 +264,22 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
     expect(
       await service.unlinkWallet({ userId: owner.userId, walletId: agentId }),
     ).toBe("agent_wallet");
+
+    // Nor does a Privy login wallet linked without its subject attach to it.
+    const { upsertWallet } = await import("./queries");
+    const embedded = await upsertWallet({
+      userId: owner.userId,
+      family: "evm",
+      address: privateKeyToAccount(generatePrivateKey()).address,
+      kind: "embedded",
+      provider: "privy",
+      linkedVia: "privy",
+    });
+    const linked = await pool.query(
+      `select auth_provider_id from public_keys where id = $1`,
+      [embedded.id],
+    );
+    expect(linked.rows[0].auth_provider_id).toBeNull();
 
     const principal = {
       kind: "widget",
@@ -303,6 +319,35 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       [agentId],
     );
     expect(renamed.rows[0].label).toBe("Trading");
+
+    // The app a self-custody wallet signs with follows the user's extension;
+    // an agent wallet's is not editable.
+    const saveApp = (id: string, walletApp: string) =>
+      handlers.renameAccountWallet({
+        request: new Request(`${origin}/v1/account/wallets/w_${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ walletApp }),
+        }),
+        principal,
+        params: { id: `w_${id}` },
+      } as never);
+    const siweId = String(siwe.rows[0].id);
+    await pool.query(
+      `update public_keys set authorization_metadata = authorization_metadata
+         || '{"wallet_app":"Rainbow","display_label":"Hot"}'::jsonb where id = $1`,
+      [siweId],
+    );
+    expect((await saveApp(siweId, "Phantom\u0007")).status).toBe(200);
+    const saved = await pool.query(
+      `select authorization_metadata->>'wallet_app' as app,
+              authorization_metadata->>'display_label' as label
+         from public_keys where id = $1`,
+      [siweId],
+    );
+    expect(saved.rows[0]).toEqual({ app: "Phantom", label: "Hot" });
+    const agentApp = await saveApp(agentId, "Phantom");
+    expect(agentApp.status).toBe(409);
+    expect(await agentApp.json()).toEqual({ error: "wallet_app_not_editable" });
 
     await pool.query(
       `insert into signing_delegations(user_id, auth_provider_id, public_key_id, provider, kind, secret_handle)

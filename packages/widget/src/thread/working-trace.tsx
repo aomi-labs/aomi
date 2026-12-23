@@ -39,11 +39,11 @@ import {
 } from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
-import { WorkingAgent, agentStepCount } from "./working-agent";
+import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 
 /** Interstitial prose and tool progress share one chronological trace. */
 
-const formatDuration = (seconds: number): string => {
+export const formatDuration = (seconds: number): string => {
   const totalSeconds = Math.max(1, Math.round(seconds));
   if (totalSeconds < 60) return `${totalSeconds}s`;
   const m = Math.floor(totalSeconds / 60);
@@ -57,7 +57,9 @@ type TraceItem = TraceRow<DisplayToolPart, TaskRunState>;
 
 /** Child steps an agent row contributes to the header step count. */
 const childStepCount = (item: TraceItem): number =>
-  item.kind === "agent" ? agentStepCount(item.run) : 0;
+  item.kind === "agent"
+    ? agentStepCount(item.run ?? transcriptAgent(item.agentId, item.tool))
+    : 0;
 
 /** No news for this long and the header says so. */
 const QUIET_MS = 8_000;
@@ -158,29 +160,18 @@ export const WorkingTrace: FC<{
   sending = false,
   leaving = false,
 }) => {
-  // A signature request is part of the work, like a question in a coding
-  // harness: the trace stays open and closes when the last turn ends.
-  // The final message can replace the temporary streaming message. Its
-  // children keep their invocation keys across that remount. Respect an
-  // explicitly expanded child, unless the reader closed the trace itself.
-  const chat = useChatView();
-  const flags = chat?.store.get(chat.threadId)?.flags;
-  const readingChild = items.some(
-    (item) => item.kind === "agent" && flags?.[`child:${item.key}`],
-  );
   const [open, setOpen] = useChatViewFlag(
     `${viewKey}:open`,
-    running || readingChild,
+    running ||
+      waiting ||
+      paused ||
+      outcome === "failed" ||
+      outcome === "interrupted",
   );
   const header = useFlip<HTMLButtonElement>();
-  const touched = useRef(false);
-  const touchedKey = useRef(viewKey);
-  if (touchedKey.current !== viewKey) {
-    touchedKey.current = viewKey;
-    touched.current = false;
-  }
-  const observedLiveWork = useRef(running);
-  if (running) observedLiveWork.current = true;
+  const [pointerInside, setPointerInside] = useState(false);
+  const [keyboardInside, setKeyboardInside] = useState(false);
+  const observedLiveWork = useRef(false);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const wasRunning = useRef(running);
   const startedAt = useRef<number>(startedAtMs ?? Date.now());
@@ -275,23 +266,35 @@ export const WorkingTrace: FC<{
     setElapsed(Math.max(0, delegatedSpanMs) / 1000);
   }, [running, elapsed, delegatedSpanMs]);
 
-  // Fold as soon as the answer stands on its own. Work that
-  // failed or was stopped stays open, and a trace restored on a chat revisit
-  // keeps the reader's choice.
+  // Fold once per completed turn. Inspecting a step only defers the fold
+  // while the reader is there. A deliberate reopen after the answer sticks.
   useEffect(() => {
+    if (running || waiting) {
+      observedLiveWork.current = true;
+      return;
+    }
     if (
       !observedLiveWork.current ||
-      running ||
       outcome !== "complete" ||
+      paused ||
       !collapseReady ||
-      // What the reader opened during the turn stays open.
-      touched.current ||
-      readingChild
+      pointerInside ||
+      keyboardInside
     )
       return;
+    observedLiveWork.current = false;
     holdStill(header.current, 260);
     setOpen(false);
-  }, [collapseReady, outcome, running, setOpen, readingChild]);
+  }, [
+    collapseReady,
+    outcome,
+    paused,
+    running,
+    waiting,
+    setOpen,
+    pointerInside,
+    keyboardInside,
+  ]);
 
   const completedSeconds =
     persistedActiveMs === null ? elapsed : persistedActiveMs / 1_000;
@@ -336,7 +339,7 @@ export const WorkingTrace: FC<{
             type="button"
             disabled={!foldable}
             onClick={() => {
-              touched.current = true;
+              if (!running && !waiting) observedLiveWork.current = false;
               setOpen((value) => !value);
             }}
             aria-expanded={foldable ? open : undefined}
@@ -345,7 +348,7 @@ export const WorkingTrace: FC<{
               running || leaving
                 ? // The padding covers steps scrolling under it; the text stays where
                   // the finished header has it.
-                  "z-5 sticky -top-2 -mb-1 -mt-2 min-h-10 w-full pb-1 pt-2 shadow-[0_6px_6px_-2px_var(--aomi-bg)]"
+                  "sticky -top-2 z-5 -mt-2 -mb-1 min-h-10 w-full pt-2 pb-1 shadow-[0_6px_6px_-2px_var(--aomi-bg)]"
                 : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
@@ -441,6 +444,15 @@ export const WorkingTrace: FC<{
           {foldable && (
             <Fold open={open}>
               <div
+                onPointerEnter={(event) => {
+                  if (event.pointerType !== "touch") setPointerInside(true);
+                }}
+                onPointerLeave={() => setPointerInside(false)}
+                onPointerCancel={() => setPointerInside(false)}
+                onFocusCapture={(event) =>
+                  setKeyboardInside(event.target.matches(":focus-visible"))
+                }
+                onBlurCapture={() => setKeyboardInside(false)}
                 className={cn(
                   "flex flex-col gap-3",
                   // Two 28 px rows in a row carry their own air.
@@ -467,14 +479,11 @@ export const WorkingTrace: FC<{
                       review={segment.review}
                       active={running && segment.run?.status === "running"}
                       animate={running}
-                      onTouch={() => {
-                        touched.current = true;
-                      }}
                     />
                   ) : (
                     <TraceBurst
                       key={segment.key}
-                      viewKey={`${viewKey}:${segment.key}`}
+                      viewKey={segment.key}
                       items={segment.items}
                       above={
                         multipleRequests && signature(segment.items[0])
@@ -483,9 +492,6 @@ export const WorkingTrace: FC<{
                       }
                       live={running && index === segments.length - 1}
                       animate={running}
-                      onTouch={() => {
-                        touched.current = true;
-                      }}
                     />
                   ),
                 )}

@@ -64,7 +64,7 @@ const stageMessages: Record<BuildStreamEvent["stage"], string> = {
   plan: "Reading your intent and drafting a build plan.",
   generate: "Generating project files and tool wiring.",
   validate: "Ready for compile and smoke test.",
-  ready: "Waiting for compile + smoke test before ship.",
+  ready: "Waiting for compilation and the smoke test.",
 };
 
 /**
@@ -254,7 +254,7 @@ export function useBuildSession() {
             ...e,
             status: "pending" as const,
             message:
-              e.message || "Waiting for compile + smoke test before ship.",
+              e.message || "Waiting for compilation and the smoke test.",
           };
         });
       }
@@ -675,7 +675,7 @@ export function useBuildSession() {
             return {
               ...e,
               status: "pending" as const,
-              message: "Ship after smoke test passes.",
+              message: "Review the result after the smoke test passes.",
             };
           }
           return e.stage === "plan" || e.stage === "generate"
@@ -713,7 +713,7 @@ export function useBuildSession() {
           status: "done" as const,
           message:
             e.stage === "ready"
-              ? "Ready to ship — open Projects or download files."
+              ? "Preview complete. Download the file list or start a package in New."
               : e.stage === "validate"
                 ? "Compile and smoke test passed."
                 : e.message,

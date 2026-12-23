@@ -9,6 +9,10 @@ export type TraceTextPart = { type: "text"; text: string };
 export type TraceToolPart = {
   type: "tool-call";
   toolCallId: string;
+  /** Present on real calls invoked within an inline code block. */
+  codeCallId?: string;
+  /** The parent action, shown once on a group of real calls. */
+  codeTopic?: string;
   toolName: string;
   args?: unknown;
   argsText?: string;

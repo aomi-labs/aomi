@@ -12,7 +12,6 @@ import {
   formatAmount,
   FIRST_SHOWN,
   inventoryCounts,
-  isControlled,
   keepKnown,
   pickerPositions,
   portfolioView,
@@ -183,6 +182,20 @@ describe("positions", () => {
       ),
     ).toEqual(["Aave", "WETH / USDT #1419047"]);
   });
+
+  it("finds a vault by its full ID when the picker title is shortened", () => {
+    const vault = byTitle("steakUSDC");
+    const position = {
+      ...vault.position,
+      name: null,
+      id: "abcdefghijklmnop",
+      legs: vault.position.legs.filter((leg) => leg.role !== "held"),
+    };
+    expect(positionTitle(position)).toBe("abcdef…mnop");
+    expect(pickerPositions([{ ...vault, position }], position.id)).toHaveLength(
+      1,
+    );
+  });
 });
 
 describe("freshness and coverage", () => {
@@ -296,6 +309,59 @@ describe("freshness and coverage", () => {
 
 describe("API fields: name, health factor, claim requests, package coverage", () => {
   const lending = byTitle("Aave").position;
+
+  it("uses an exclusive upper tick and an inclusive upper bin", () => {
+    const state = (current?: number, bin_step_bps?: number, liquidity = "2") =>
+      positionState({
+        ...lending,
+        kind: "concentrated",
+        range: { lower: -12, upper: -5, current, bin_step_bps, liquidity },
+      })?.text;
+    expect(state(-13)).toBe("Below range");
+    expect(state(-12)).toBe("In range");
+    expect(state(-5)).toBe("Above range");
+    expect(state(-5, 4)).toBe("In range");
+    expect(state(-4, 4)).toBe("Above range");
+    expect(state(-7, 4, "0")).toBe("No liquidity");
+    expect(state()).toBeUndefined();
+  });
+
+  it.each([12.5, 0, -0.5])(
+    "counts only the trade's equity of %s even with no price for the underlying",
+    (usd) => {
+      const totals: PositionBreakdown = new Map();
+      const trade = {
+        ...lending,
+        name: null,
+        kind: "perp",
+        usd,
+        known_usd: usd,
+        legs: [
+          {
+            ...lending.legs[0],
+            role: "short",
+            sign: 0,
+            symbol: "BTC",
+            usd: null,
+          },
+        ],
+        perp: {
+          size_usd: 100,
+          collateral_usd: 20,
+          equity_usd: usd,
+          entry_usd: 50,
+          mark_usd: 52,
+          liquidation_usd: null,
+        },
+      };
+      expect(positionTitle(trade)).toBe("BTC short");
+      expect(positionState(trade)?.text).toBe("5.00× leverage");
+      const { assets, debt, dust } = addPosition(totals, trade);
+      expect(assets - debt).toBe(usd);
+      expect(dust).toBe(false);
+      expect([...totals]).toEqual([["in perps", { usd, partial: false }]]);
+    },
+  );
 
   it("titles by the API's name, never with the chain", () => {
     expect(positionTitle({ ...lending, name: "Aave V3 Pool" })).toBe(
@@ -763,13 +829,10 @@ describe("selected observations", () => {
     });
   });
 
-  it("distinguishes Solana address case and defaults missing permissions to watch-only", () => {
+  it("distinguishes Solana address case when matching a wallet", () => {
     const solana = FIXTURE_WALLETS[2]!.addresses[1]!;
     const wallet = walletOf(solana.toLowerCase(), FIXTURE_WALLETS);
     expect(wallet).not.toBe(FIXTURE_WALLETS[2]);
-    expect(isControlled({ wallet, address: solana })).toBe(false);
-    expect(isControlled({ wallet: FIXTURE_WALLETS[2]!, address: solana })).toBe(
-      true,
-    );
+    expect(walletOf(solana, FIXTURE_WALLETS)).toBe(FIXTURE_WALLETS[2]);
   });
 });

@@ -3,7 +3,14 @@
 import { cn } from "@/lib/cn";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CaretRightIcon, CircleNotchIcon, WalletIcon } from "@/icons/ui-icons";
+import {
+  ArrowLeftIcon,
+  CaretRightIcon,
+  CircleNotchIcon,
+  EnvelopeIcon,
+  GoogleLogoIcon,
+  WalletIcon,
+} from "@/icons/ui-icons";
 import { ModalCloseButton } from "@/ui/aomi/modal-shell";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListRow } from "@/ui/aomi/list-group";
@@ -15,11 +22,13 @@ export function SheetHeader({
   title,
   description,
   leading,
+  actions,
   onClose,
 }: {
   title: ReactNode;
   description?: ReactNode;
   leading?: ReactNode;
+  actions?: ReactNode;
   onClose: () => void;
 }) {
   return (
@@ -33,6 +42,7 @@ export function SheetHeader({
           </Dialog.Description>
         ) : null}
       </div>
+      {actions}
       <ModalCloseButton label="Close" onClick={onClose} className="-mr-1" />
     </header>
   );
@@ -49,13 +59,23 @@ export function BrandMark({
   size?: number;
 }) {
   const known = brand ? resolveWalletBrandKey(brand) : null;
+  const MethodIcon =
+    brand === "email"
+      ? EnvelopeIcon
+      : brand === "google"
+        ? GoogleLogoIcon
+        : brand === "back"
+          ? ArrowLeftIcon
+          : null;
   return (
     <span
       className="flex shrink-0 items-center justify-center"
       style={{ width: size + 12, height: size + 12 }}
       aria-hidden
     >
-      {known ? (
+      {MethodIcon ? (
+        <MethodIcon size={size} />
+      ) : known ? (
         <WalletMark name={known} size={size} />
       ) : iconUrl ? (
         <img src={iconUrl} alt="" width={size} height={size} />

@@ -38,7 +38,6 @@ import {
   StatusPill,
   type StatusTone,
 } from "@aomi-labs/widget/controls";
-import { Card } from "./table";
 import { SectionHeader } from "@aomi-labs/widget/host-composition";
 
 // OperateView renders every operate surface except Channels, which has its own
@@ -57,7 +56,6 @@ type OperatePayload = {
   agents?: Array<Record<string, any>>;
   dashboardLinks?: Array<Record<string, any>>;
   monitoring?: Record<string, any> | null;
-  platformMetrics?: Array<Record<string, any>>;
   payments?: Record<string, any> | null;
   nextCursor?: unknown | null;
 };
@@ -78,12 +76,12 @@ const meta: Record<ViewKind, { title: string; summary?: string }> = {
   logs: {
     title: "Logs",
     summary:
-      "Every tool call, with its input, result and timing. Open a row to see the call.",
+      "Review tool calls and model usage. Search and row filters apply to loaded records.",
   },
   observability: {
     title: "Health",
     summary:
-      "How your agents are running. Open one for charts, tools and recent events.",
+      "Review runtime metrics and past deployments. Check Agents for current readiness.",
   },
 };
 
@@ -91,7 +89,7 @@ const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
 function projectLabel({ project }: UserProjectRef) {
-  return project.repositoryLink || `Project ${project.id}`;
+  return project.repositoryLink || `Source #${project.id}`;
 }
 
 /** Keep shareable filters in the current history entry. */
@@ -291,7 +289,6 @@ function Rows({
   const agents = payload.agents ?? [];
   if (!agents.length) return <NoRows title="Health" />;
   const monitoring = payload.monitoring;
-  const platformMetrics = payload.platformMetrics ?? [];
   const dashboardLinks = payload.dashboardLinks ?? [];
   const payments = payment?.payments ?? payload.payments;
   const paymentSummary = payments?.summary;
@@ -429,7 +426,7 @@ function Rows({
                       {agent.agent}
                     </div>
                     <div className="text-aomi-muted type-meta truncate">
-                      {agent.releaseTag ?? "No release"}
+                      {agent.releaseTag ?? (agent.loaded ? "Live" : agent.loaded === false ? "Not live" : "Release unknown")}
                     </div>
                   </div>
                   <StatusPill
@@ -534,39 +531,7 @@ function Rows({
         </div>
       </section>
 
-      {platformMetrics.length ? (
-        <Card title="Platform metrics">
-          <table className={dataTable.table}>
-            <thead className={dataTable.head}>
-              <tr>
-                <th className={dataTable.th}>Metric</th>
-                <th className={dataTable.th}>Value</th>
-                <th className={dataTable.th}>Scope</th>
-              </tr>
-            </thead>
-            <tbody className={dataTable.body}>
-              {platformMetrics.map((metric, index) => (
-                <tr key={`${metric.label}-${index}`}>
-                  <td className={dataTable.td}>
-                    <div>{metric.label}</div>
-                    {metric.description ? (
-                      <div className="text-aomi-muted type-meta">
-                        {metric.description}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className={dataTable.td}>
-                    {unitLabel(metric.value, String(metric.unit ?? ""))}
-                  </td>
-                  <td className={`${dataTable.td} text-aomi-muted`}>
-                    {metric.scope}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      ) : null}
+
     </div>
   );
 }
@@ -752,8 +717,8 @@ export function OperateView({ kind }: { kind: ViewKind }) {
         actions={
           projects.length ? (
             <PillDropdown
-              label="Filter by project"
-              prefix="Project"
+              label="Filter by source repository"
+              prefix="Repository"
               align="end"
               value={projectId == null ? "" : String(projectId)}
               onChange={(value) => setSourceId(value ? Number(value) : null)}
@@ -761,7 +726,9 @@ export function OperateView({ kind }: { kind: ViewKind }) {
                 { id: "", label: "All" },
                 ...projects.map((ref) => ({
                   id: String(ref.project.id),
-                  label: projectLabel(ref),
+                  label: projects.some(other => other.project.id !== ref.project.id && projectLabel(other) === projectLabel(ref))
+                    ? `${projectLabel(ref)} (#${ref.project.id})`
+                    : projectLabel(ref),
                 })),
               ]}
             />
@@ -785,7 +752,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
                 disabled={loadingMore}
                 className={aomiButton()}
               >
-                {loadingMore ? "Loading" : "Load more"}
+                {loadingMore ? "Loading" : kind === "logs" ? "Load older records" : "Load more"}
               </button>
             </div>
           ) : null}

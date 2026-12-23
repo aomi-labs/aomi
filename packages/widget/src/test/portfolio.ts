@@ -4,17 +4,20 @@ import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
 export const FIXTURE_WALLETS: PortfolioWalletInfo[] = [
   {
     id: "fixture:metamask",
+    walletIds: ["w_1"],
     name: "MetaMask",
     brand: "MetaMask",
     addresses: ["0x1111111111111111111111111111111111111111"],
   },
   {
     id: "fixture:safe",
+    walletIds: ["w_2"],
     name: "Safe",
     addresses: ["0x2222222222222222222222222222222222222222"],
   },
   {
     id: "fixture:trading",
+    walletIds: ["w_3", "w_4"],
     name: "Trading wallet",
     brand: "Agent wallet",
     agent: true,
@@ -23,7 +26,7 @@ export const FIXTURE_WALLETS: PortfolioWalletInfo[] = [
       "GgBaCs3NCBuZN12kCJgAW63ydqohFkHEdfdEXBPzLHq",
     ],
   },
-].map((wallet) => ({ ...wallet, controlled: wallet.addresses }));
+];
 
 /** Moves every timestamp so the newest read is `age` seconds old. */
 export function shiftTimes(

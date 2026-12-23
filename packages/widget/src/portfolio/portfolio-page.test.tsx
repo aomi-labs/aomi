@@ -205,12 +205,12 @@ describe("one lending market in two wallets", () => {
     }
   });
 
-  it("targets only the wallet picked in Holdings and keeps a watched wallet read-only", async () => {
+  it("targets only the linked wallet picked in Holdings", async () => {
     const ask = vi.fn();
     api = {
       ask,
       wallets: FIXTURE_WALLETS.map((wallet, i) =>
-        i ? wallet : { ...wallet, controlled: [] },
+        i ? wallet : { ...wallet, walletIds: [] },
       ),
     };
     render(<PortfolioPage />);
@@ -534,6 +534,22 @@ describe("holdings filters", () => {
     expect(
       screen.getByRole("button", { name: "Choose wallet" }),
     ).toHaveTextContent("MetaMask");
+  });
+  it("finds positions by name and keeps the selected market in the Ledger", () => {
+    data = response;
+    render(<PortfolioPage />);
+    click("Filter holdings");
+    click("Position All");
+    const input = screen.getByLabelText("Search positions");
+    fireEvent.change(input, { target: { value: "1419047" } });
+    const list = within(screen.getByRole("group", { name: "Position" }));
+    expect(list.getAllByRole("button", { pressed: false })).toHaveLength(1);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(opens("portfolio-positions")).toHaveLength(1);
+    expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
+    click("Filter holdings");
+    ledger();
+    expect(opens("portfolio-ledger")).toHaveLength(1);
   });
   it("includes pool-only assets and combines filters across both layouts", () => {
     data = response;

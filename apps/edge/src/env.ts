@@ -41,9 +41,9 @@ export interface EdgeEnv {
   /** Manager cutover switch: set to move the control-plane routes off the backend pool. */
   MANAGER_ORIGIN?: string;
   CORS_ALLOWED_HOST_PATTERNS?: string;
-  /** Fleet-wide `aomi_run` admission per client IP (kernel/run-limit.ts); unbound admits all. */
+  /** Fleet-wide `run_code` admission per client IP (kernel/run-limit.ts); unbound admits all. */
   RUN_LIMIT_ANONYMOUS?: RateLimiter;
-  /** Fleet-wide `aomi_run` admission per signed-in caller (kernel/run-limit.ts); unbound admits all. */
+  /** Fleet-wide `run_code` admission per signed-in caller (kernel/run-limit.ts); unbound admits all. */
   RUN_LIMIT_SIGNED_IN?: RateLimiter;
   /** KV namespace for short-lived caches. */
   EDGE_CACHE?: EdgeCache;
@@ -127,8 +127,6 @@ export interface EdgeEnv {
    * topology other than the dev one ignores it.
    */
   BUILD_DEV_SIGN_IN?: string;
-  /** Default deployment platform when a Build request does not name one. */
-  BUILD_DEFAULT_PLATFORM?: string;
   /** GitHub token the release-manifest secret gate reads with (secret, pushed by deploy). */
   BUILD_GITHUB_TOKEN?: string;
 }

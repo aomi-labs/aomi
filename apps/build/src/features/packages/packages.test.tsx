@@ -1,3 +1,4 @@
+import { NewView } from "./new-view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -15,6 +16,7 @@ import {
 import { InventoryView } from "./inventory-view";
 import { OverviewView } from "./overview-view";
 import { PackageDetailView } from "./package-detail-view";
+import { ReleaseHistory } from "./release-history";
 import { ReleasesView } from "./releases-view";
 import { callsLabel, fromDate } from "./usage-view";
 
@@ -63,6 +65,7 @@ function renderWithQueries(ui: ReactNode) {
 it("lists the publisher's agents and packages apart", async () => {
   const agents = renderWithQueries(<InventoryView only="agents" />);
   expect(await screen.findByText("Hoodit")).toBeInTheDocument();
+  expect(screen.getByPlaceholderText("Search 2 agents")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Hoodit" })).toHaveAttribute(
     "href",
     "/agents/hoodit",
@@ -151,8 +154,8 @@ it("lists every release in one scroll area and drops Source when no release show
   expect(screen.queryByText("Source")).not.toBeInTheDocument();
   expect(screen.getByText("Version")).toBeInTheDocument();
   expect(screen.getByText(/published before versioning/)).toBeInTheDocument();
-  expect(screen.getByText("Uploaded")).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Search by version, number or digest" })).toBeInTheDocument();
+  expect(screen.getByText("Recorded")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Search by name, version, number or digest" })).toBeInTheDocument();
 });
 
 async function renderAgentWithPackages() {
@@ -291,13 +294,9 @@ it("tells the builder an agent carried over from an earlier deployment needs a r
   const notice = await screen.findByText(
     /Needs a rebuild: this agent was carried over/,
   );
-  // Packages first, then the agent: `--agent` alone publishes no package.
-  expect(
-    within(notice).getAllByRole("listitem").map((item) => item.textContent),
-  ).toEqual([
-    "aomi build publish --promote --package <package> for each package it lists",
-    "aomi build publish --promote --agent dottie",
-  ]);
+  expect(notice).toHaveTextContent("Check package releases first");
+  expect(notice).toHaveTextContent(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --promote --agent dottie`);
+  expect(notice).not.toHaveTextContent("<package>");
   expect(
     screen.queryByRole("button", { name: /save/i }),
   ).not.toBeInTheDocument();
@@ -328,7 +327,7 @@ it("shows a migrated agent config, which has no digest, as #1", async () => {
   renderWithQueries(<ReleasesView />);
   const list = await screen.findByRole("list", { name: "Releases" });
   expect(within(list).getByText("release #1")).toBeInTheDocument();
-  fireEvent.change(screen.getByRole("textbox", { name: "Search by version, number or digest" }), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Search by name, version, number or digest" }), {
     target: { value: "37be" },
   });
   expect(screen.getByText("release #3 · 37be02")).toBeInTheDocument();
@@ -350,7 +349,7 @@ it("offers a republish when the agent it extends has moved on", async () => {
     ),
   ).toHaveTextContent("Built on aomi/main release 3");
   expect(
-    screen.getByText("aomi build publish --promote --agent dottie"),
+    screen.getByText(/aomi build publish --promote --agent dottie/),
   ).toBeInTheDocument();
 });
 
@@ -553,6 +552,17 @@ it("shows the real seven-day usage totals including zero billed calls", async ()
   expect(summary.getByRole("link", { name: "Tool calls 0 Last 7 days" })).toHaveAttribute("href", "/operate/usage");
 });
 
+it("keeps short Overview lists independently searchable", async () => {
+  renderWithQueries(<OverviewView />);
+  const packages = await screen.findByPlaceholderText("Search 2 packages");
+  const agents = screen.getByPlaceholderText("Search 2 agents");
+  fireEvent.change(agents, { target: { value: "no-such-agent" } });
+  expect(screen.queryByRole("link", { name: "Hoodit" })).toBeNull();
+  expect(packages).toHaveValue("");
+  fireEvent.change(agents, { target: { value: "hoodit" } });
+  expect(screen.getByRole("link", { name: "Hoodit" })).toHaveAttribute("href", "/agents/hoodit");
+});
+
 it("keeps the summary usable with a missing statement and null release digest", async () => {
   const first = packageReleasesFixture.releases[0];
   routes["GET /api/build/packages/trade/releases"] = {
@@ -564,4 +574,129 @@ it("keeps the summary usable with a missing statement and null release digest", 
   expect(summary.getByRole("link", { name: /Packages 2 1 live/ })).toHaveAttribute("href", "/packages");
   expect(summary.getByRole("link", { name: /Agents 2 1 live/ })).toHaveAttribute("href", "/agents");
   expect(await summary.findByRole("link", { name: /Tool calls.*Unavailable/ })).toHaveAttribute("href", "/operate/usage");
+});
+
+it("prepares real CLI commands for this publisher and environment", async () => {
+  renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("New with CLI"));
+  expect(screen.getByText("npm install -g @aomi-labs/cli@latest")).toBeVisible();
+  const field = screen.getByRole("textbox");
+  fireEvent.change(field, {target: {value: "bad;name"}});
+  expect(screen.queryByText(/build init/)).toBeNull();
+  fireEvent.change(field, {target: {value: "prices"}});
+  expect(await screen.findByText("aomi build init prices --publisher arixoneth && cd prices")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio",{name:"Add agent"}));
+  expect(screen.getByText("aomi build new agent prices")).toBeInTheDocument();
+  expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent prices`)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Migrate"));
+  expect(screen.getByText(/aomi build migrate --out/)).toBeInTheDocument();
+});
+
+it("explains unavailable package content before promotion", async () => {
+  routes["GET /api/build/packages/trade"] = {body: {...packageFixture, live: null, slots: []}};
+  renderWithQueries(<PackageDetailView name="trade"/>);
+  expect(await screen.findByText(/Listing enabled/)).toBeInTheDocument();
+  for (const tab of ["Skills", "Tools", "Guards"]) {
+    fireEvent.click(screen.getByText(tab));
+    expect(screen.getByText(`Promote a release to inspect its ${tab.toLowerCase()}.`)).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByText("View releases"));
+  expect(await screen.findByRole("list", {name: "Releases"})).toBeInTheDocument();
+});
+
+it("only suggests publishing missing dependencies owned by this publisher", async () => {
+  routes["GET /api/build/agents/dottie"] = { body: {
+    ...needsRebuildAgentFixture,
+    live: {...agentFixture.live!, manifest: {...agentFixture.live!.manifest,
+      packages: ["arixoneth/trade", "arixoneth/token-notes", "aomi/swap"]}},
+  }};
+  renderWithQueries(<AgentDetailView name="dottie" />);
+  expect(await screen.findByText(/--package token-notes/)).toBeInTheDocument();
+  expect(screen.queryByText(/--package (trade|swap)/)).toBeNull();
+  expect(screen.queryByText(/live since/)).toBeNull();
+});
+
+it("opens on the Savings Vault starter with fork, rename and publish steps", async () => {
+  renderWithQueries(<NewView />);
+  expect(screen.getByRole("link",{name:/Fork on GitHub/})).toHaveAttribute("href","https://github.com/aomi-labs/example/fork");
+  expect(screen.getByRole("link",{name:"Create with AI"})).toHaveAttribute("href","/create");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:/Already forked/}));
+  const url = screen.getByRole("textbox",{name:/HTTPS URL/});
+  fireEvent.change(url,{target:{value:"https://github.com/team/repo;echo"}});
+  expect(screen.queryByText(/^git clone/)).toBeNull();
+  fireEvent.change(url,{target:{value:"https://github.com/team/renamed.git"}});
+  expect(screen.getByText("git clone https://github.com/team/renamed.git aomi-starter && cd aomi-starter/extend")).toBeVisible();
+  expect(await screen.findByText(/arixoneth\/savings-vault/)).toBeVisible();
+  expect(screen.getByText(/pay for guest model usage/)).toBeVisible();
+  expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --package savings-vault`)).toBeVisible();
+  expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent saver`)).toBeVisible();
+});
+
+it("preserves drafts between tabs and invalidates the bundle after edits", async () => {
+  renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Package"));
+  const name = await screen.findByRole("textbox",{name:"Package name"});
+  fireEvent.change(name,{target:{value:"ticker"}});
+  fireEvent.change(screen.getByRole("textbox",{name:"Description"}),{target:{value:"Market notes"}});
+  fireEvent.change(screen.getByRole("textbox",{name:"Skill instructions"}),{target:{value:"Summarize quotes."}});
+  fireEvent.click(screen.getByText("Agent"));
+  fireEvent.click(screen.getByText("Package"));
+  expect(screen.getByRole("textbox",{name:"Package name"})).toHaveValue("ticker");
+  fetchMock.mockResolvedValueOnce(new Response("bundle",{headers:{"content-type":"application/x-tar","x-aomi-tests":"0","x-aomi-digest":"deadbeef"}}));
+  fireEvent.click(screen.getByRole("button",{name:"Build and test"}));
+  expect(await screen.findByRole("button",{name:"Publish package"})).toBeEnabled();
+  fireEvent.change(name,{target:{value:"ticker2"}});
+  expect(screen.queryByRole("button",{name:"Publish package"})).toBeNull();
+});
+
+it.each([
+  ["person", undefined],
+  ["builder", /^You, through your own provider key/],
+] as const)("publishes a new agent whose %s pays, person by default", async (cost, choice) => {
+  routes["POST /api/build/agents/arixoneth%2Fticker/releases"] = { status: 201, body: { release: { number: 1 } } };
+  renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Agent"));
+  fireEvent.change(await screen.findByRole("textbox",{name:"Agent name"}),{target:{value:"ticker"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:"arixoneth/trade"}));
+  fireEvent.change(screen.getByRole("textbox",{name:"Agent voice"}),{target:{value:"Quote prices."}});
+  expect(screen.getByRole("radio",{name:/^Each person/})).toBeChecked();
+  expect(screen.queryByText(/Needs a provider key/)).toBeNull();
+  if (choice) {
+    fireEvent.click(screen.getByRole("radio",{name:choice}));
+    expect(screen.getByText(/Needs a provider key assigned/)).toBeVisible();
+  }
+  fireEvent.click(screen.getByRole("button",{name:"Publish agent"}));
+  expect(await screen.findByText(/Published arixoneth\/ticker #1/)).toBeVisible();
+  expect(Boolean(screen.queryByText(/First assign a provider key/))).toBe(cost === "builder");
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
+  const { root } = JSON.parse(String(post[1]!.body));
+  expect(JSON.parse(root).agents[0].model_cost).toBe(cost);
+});
+
+it("says that publishing over an existing agent applies the chosen payer", async () => {
+  renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Agent"));
+  const name = await screen.findByRole("textbox",{name:"Agent name"});
+  fireEvent.change(name,{target:{value:"hoodit2"}});
+  expect(screen.queryByText(/already exists/)).toBeNull();
+  fireEvent.change(name,{target:{value:"hoodit"}});
+  expect(screen.getByText(/arixoneth\/hoodit already exists/)).toBeVisible();
+});
+
+it("asks for a sponsor when promoting an agent and shows the refusal", async () => {
+  const { live, releases } = agentReleasesFixture;
+  routes["POST /api/build/agents/dottie/promote"] = {
+    status: 422,
+    body: { code: "model_not_sponsored", message: "no provider key is assigned to arixoneth/dottie" },
+  };
+  renderWithQueries(<ReleaseHistory kind="agent" name="dottie" />);
+  fireEvent.click((await screen.findAllByRole("button",{name:/^(Promote|Roll back)$/}))[0]);
+  expect(await screen.findByRole("alert")).toHaveTextContent("model_not_sponsored: no provider key is assigned");
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(JSON.parse(String(post[1]!.body))).toEqual({
+    config: releases.find((r) => r.number !== live)!.number,
+    expected_live: live,
+    require_sponsor: true,
+  });
 });

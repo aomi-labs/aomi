@@ -5,10 +5,10 @@ import { tokenChainLabel } from "@aomi-labs/client";
 import type { ReactNode } from "react";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { traceIcon } from "@/thread/trace-icons";
-import { BackToHoldings, Fact } from "./detail-sheet";
+import { Fact } from "@/ui/aomi/fact";
+import { BackToHoldings } from "./detail-sheet";
 import {
   formatAmount,
-  isControlled,
   positionState,
   type PositionGroup,
   type PositionRow,
@@ -58,7 +58,7 @@ type Slice = {
   select?: () => void;
 };
 
-function Distribution({
+export function Distribution({
   heading,
   items,
   returnKey,
@@ -114,7 +114,7 @@ function Distribution({
             <Row
               key={key}
               type={select ? "button" : undefined}
-              data-wallet-focus={key === returnKey || undefined}
+              data-page-focus={key === returnKey || undefined}
               onClick={select}
               className="type-row group flex w-full items-center gap-2.5 py-3 text-left"
             >
@@ -185,14 +185,7 @@ export function WalletDistribution({
             </span>
           ),
           usd: "position" in held ? held.position.usd : held.usd,
-          subtitle: isControlled(held) ? (
-            description
-          ) : (
-            <>
-              {description}
-              {description && " · "}Watch only
-            </>
-          ),
+          subtitle: description,
           select: () => onSelect(key, wallet.id),
         };
       })}

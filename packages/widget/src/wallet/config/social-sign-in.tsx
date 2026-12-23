@@ -71,7 +71,11 @@ export function useSocialSignIn(store: WalletAuthStore, active?: string) {
   const open = useCallback(
     (kit: AomiWalletKit, provider: string) => {
       void kit.connectSocial!(provider).catch((error: unknown) => {
-        if (isExpectedWalletCancellation(error)) return;
+        if (
+          activeRef.current !== provider ||
+          isExpectedWalletCancellation(error)
+        )
+          return;
         store.publishFailure(
           `Couldn’t open ${formatWalletProvider(provider) ?? provider}. Choose it again to retry.`,
         );

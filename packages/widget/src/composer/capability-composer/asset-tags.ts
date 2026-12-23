@@ -27,10 +27,9 @@ export function assetTags(hints: readonly CapabilityHint[]) {
       const key = item.id.includes("/")
         ? item.id.slice(0, item.id.lastIndexOf("/"))
         : item.id;
-      const member = { id: item.id, ownership: item.ownership };
       const members = markets.get(key)?.positionMembers;
-      if (members) members.push(member);
-      else markets.set(key, { ...item, positionMembers: [member] });
+      if (members) members.push(item.id);
+      else markets.set(key, { ...item, positionMembers: [item.id] });
     }
     byToken.set(token, [...markets.values()]);
   }

@@ -21,11 +21,13 @@ export const publisherFixture: Publisher = {
       id: "arixoneth/hoodit",
       display_name: "Hoodit",
       status: "active",
+      ready: true,
       live_release: 3,
     },
     {
       id: "arixoneth/dottie",
       display_name: "Dottie",
+      ready: false,
       status: "needs_rebuild",
       live_release: 1,
     },
@@ -53,7 +55,7 @@ export const publisherFixture: Publisher = {
 };
 
 export const agentFixture: Agent = {
-  agent: { id: "arixoneth/hoodit", display_name: "Hoodit", status: "active" },
+  agent: { id: "arixoneth/hoodit", display_name: "Hoodit", status: "active", ready: true },
   live: {
     number: 3,
     digest: "sha256:7be02d1c4f0e9a8b",
@@ -112,6 +114,7 @@ export const needsRebuildAgentFixture: Agent = {
     id: "arixoneth/dottie",
     display_name: "Dottie",
     status: "needs_rebuild",
+    ready: false,
   },
   live: null,
   base: null,

@@ -20,6 +20,203 @@ const aave = view.positions.find(
 const names = new Map<string, string>();
 
 describe("position sheet", () => {
+  function openPosition(overrides: Partial<typeof aave.position>) {
+    const row = {
+      ...aave,
+      position: { ...aave.position, name: null, health: null, ...overrides },
+    };
+    render(
+      <MarketSheet
+        group={positionGroups([row])[0]!}
+        names={names}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    return within(screen.getByTestId("portfolio-position-sheet"));
+  }
+
+  it("keeps the empty side of a one-sided range in pool price order", () => {
+    const base = {
+      ...aave.position.legs[0]!,
+      role: "underlying",
+      symbol: "SOL",
+      decimals: 9,
+      raw: "0",
+      amount: 0,
+      usd: 0,
+    };
+    const sheet = openPosition({
+      kind: "concentrated",
+      range: {
+        lower: -10,
+        upper: 0,
+        current: 0,
+        liquidity: "5",
+        bin_step_bps: 4,
+      },
+      legs: [
+        base,
+        {
+          ...base,
+          symbol: "USDC",
+          asset: "USDC",
+          decimals: 6,
+          raw: "5000000",
+          amount: 5,
+          usd: 5,
+        },
+      ],
+    });
+    fireEvent.click(sheet.getByRole("button", { name: "In range" }));
+    expect(sheet.getByText("Current SOL price")).toBeVisible();
+    expect(sheet.getByText("1,000 USDC")).toBeVisible();
+    expect(sheet.getByText("1,000")).toBeVisible();
+    expect(sheet.getByText("Token mix")).toBeVisible();
+    expect(sheet.getByText(/can earn swap fees/)).toBeVisible();
+    expect(sheet.getByText("100%")).toBeVisible();
+    expect(sheet.getByText("0%")).toBeVisible();
+    expect(sheet.queryByText(/tick|bin|bps/i)).toBeNull();
+  });
+
+  it("warns at the exclusive upper tick without suggesting a zero move", () => {
+    const leg = { ...aave.position.legs[0]!, role: "underlying", decimals: 6 };
+    const sheet = openPosition({
+      kind: "concentrated",
+      range: { lower: -10, upper: 0, current: 0, liquidity: "5" },
+      legs: [leg, { ...leg, asset: "USDC", symbol: "USDC" }],
+    });
+    expect(sheet.getByRole("button", { name: "Above range" })).toBeVisible();
+    expect(sheet.getByText(/below the upper limit/)).toHaveClass(
+      "bg-aomi-warning-tint",
+    );
+    expect(sheet.queryByText(/would need to/)).toBeNull();
+  });
+
+  it("handles missing pool metadata without exposing raw indices", () => {
+    const sheet = openPosition({
+      kind: "concentrated",
+      range: { lower: -15, upper: 2, liquidity: "7" },
+    });
+    fireEvent.click(sheet.getByRole("button", { name: "Range" }));
+    expect(sheet.getByText(/Price range unavailable/)).toBeVisible();
+    expect(sheet.queryByText(/tick|bin/i)).toBeNull();
+    expect(sheet.queryByText(/ per /)).toBeNull();
+  });
+
+  it("shows underlying value alongside the shares and exchange rate", () => {
+    const leg = {
+      ...aave.position.legs[0]!,
+      symbol: "USDC",
+      role: "underlying",
+      amount: 11,
+      raw: "11000000",
+      usd: 11,
+      sign: 1,
+    };
+    const sheet = openPosition({
+      kind: "vault",
+      usd: 11,
+      legs: [
+        leg,
+        {
+          ...leg,
+          role: "held",
+          symbol: "jlUSDC",
+          sign: 0,
+          amount: 10,
+          raw: "10000000",
+          usd: null,
+        },
+      ],
+    });
+    expect(sheet.getByText("10 jlUSDC")).toBeVisible();
+    expect(sheet.getByText("1.1 USDC")).toBeVisible();
+    expect(sheet.getByText("11 USDC")).toBeVisible();
+  });
+
+  it("distinguishes venue size, equity and estimated liquidation on a short", () => {
+    const sheet = openPosition({
+      kind: "perp",
+      usd: 18,
+      perp: {
+        size_usd: 100,
+        collateral_usd: 20,
+        equity_usd: 18,
+        entry_usd: 50,
+        mark_usd: 51,
+        liquidation_usd: 59,
+      },
+      legs: [
+        {
+          ...aave.position.legs[0]!,
+          role: "short",
+          symbol: "SOL",
+          sign: 0,
+          usd: 102,
+        },
+      ],
+    });
+    expect(sheet.getByText("Position equity")).toBeVisible();
+    expect(sheet.getByText("$100.00")).toBeVisible();
+    expect(sheet.queryByText("$102.00")).toBeNull();
+    expect(sheet.queryByText("By chain")).toBeNull();
+    expect(sheet.queryByRole("button", { name: "Margin" })).toBeNull();
+    expect(sheet.getByText("15.69% above mark")).toBeVisible();
+    expect(sheet.getByText("(−10.00%)")).toBeVisible();
+    expect(sheet.getByText("-$2.00")).toBeVisible();
+    expect(sheet.getByText("$59.00")).toBeVisible();
+    expect(sheet.getByText("$51.00")).toBeVisible();
+  });
+
+  it("names the market on the tile, keeping the bridged token in Details", () => {
+    const position = {
+      ...aave.position,
+      kind: "perp" as const,
+      name: "ETH.portal long",
+      usd: 25,
+      perp: {
+        size_usd: 100,
+        collateral_usd: 20,
+        equity_usd: 25,
+        entry_usd: 1000,
+        mark_usd: 1050,
+        liquidation_usd: null,
+      },
+      legs: [
+        {
+          ...aave.position.legs[0]!,
+          role: "long",
+          asset: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+          symbol: "ETH.portal",
+          sign: 0,
+          amount: 0.1,
+        },
+      ],
+    };
+    const group = positionGroups([{ ...aave, position }])[0]!;
+    const tile = render(
+      <PositionTile
+        group={group}
+        names={names}
+        onOpen={vi.fn()}
+        onAsk={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Open ETH long" })).toBeVisible();
+    expect(screen.getByText("Long")).toBeVisible();
+    expect(screen.getByText("5×")).toBeVisible();
+    expect(screen.getByText("0.1 ETH")).toBeVisible();
+    expect(screen.getByText("+$5.00")).toBeVisible();
+    expect(screen.queryByText(/portal/)).toBeNull();
+    tile.unmount();
+    const sheet = openPosition(position);
+    expect(sheet.getByText("Unavailable")).toBeVisible();
+    expect(sheet.queryByText(/away/)).toBeNull();
+    fireEvent.click(sheet.getByRole("button", { name: "Details" }));
+    expect(sheet.getByText("ETH.portal")).toBeVisible();
+  });
+
   it("switches from holdings to health and details while keeping the draft actions available", () => {
     const onAsk = vi.fn();
     render(
@@ -160,7 +357,7 @@ describe("position sheet", () => {
     expect(screen.getByText(/Excluded from net worth/)).toBeVisible();
   });
 
-  it("only offers read-only Ask on watched positions", () => {
+  it("offers Ask Aomi for tracked positions without a permission label", () => {
     const row = { ...aave, wallet: { id: "watch", addresses: [aave.address] } };
     render(
       <MarketSheet
@@ -175,7 +372,7 @@ describe("position sheet", () => {
     expect(
       within(actions).getByRole("button", { name: "Ask Aomi" }),
     ).toBeVisible();
-    expect(screen.getByText(/Watch only/)).toBeVisible();
+    expect(screen.queryByText(/Watch only/)).not.toBeInTheDocument();
   });
 
   it("omits a zero borrow from the supply-only card and sheet", () => {

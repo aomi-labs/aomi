@@ -74,15 +74,6 @@ describe("manager operate observability", () => {
             scope: "owned_agents",
           },
         ],
-        platform_metrics: [
-          {
-            label: "DB pool waiting",
-            value: 0,
-            unit: "connections",
-            scope: "platform",
-            description: "Shared DB pressure.",
-          },
-        ],
       }),
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -142,25 +133,15 @@ describe("manager operate observability", () => {
         },
       },
     });
-    expect(result.platformMetrics[0]).toEqual({
-      label: "DB pool waiting",
-      value: 0,
-      unit: "connections",
-      scope: "platform",
-      description: "Shared DB pressure.",
-    });
   });
 
   it("narrows the account read to one project", async () => {
     fetchMock.mockResolvedValueOnce(
       Response.json({
         scope: "owned_agents",
-        projects: [
-          { project: { id: 42, installation_id: 123 }, platform: "community" },
-        ],
+        projects: [{ project: { id: 42, installation_id: 123 } }],
         agents: [],
         dashboard_links: [],
-        platform_metrics: [],
       }),
     );
 
@@ -174,7 +155,6 @@ describe("manager operate observability", () => {
     );
     expect(result.projects[0]).toMatchObject({
       project: { id: 42 },
-      platform: "community",
     });
     expect(result).not.toHaveProperty("payments");
   });
@@ -288,7 +268,6 @@ describe("manager operate logs", () => {
             },
             kind: "event",
             project_id: null,
-            platform: null,
           },
         ],
         next_cursor: null,
@@ -316,6 +295,34 @@ describe("manager operate logs", () => {
       },
     });
   });
+
+  it("reads an invocation's JSON arguments as JSON text", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          projects: [],
+          logs: [
+            {
+              id: "1",
+              kind: "invocation",
+              args: { coin: "eth" },
+              result: "ok",
+            },
+            { id: "2", kind: "event" },
+          ],
+          next_cursor: null,
+        }),
+      ),
+    );
+
+    const { logs } = await client().listUserLogs({ githubUserId: "4738254" });
+
+    expect(logs.map(({ args, result }) => ({ args, result }))).toEqual([
+      { args: '{"coin":"eth"}', result: "ok" },
+      { args: null, result: null },
+    ]);
+  });
 });
 
 describe("manager Builder agent", () => {
@@ -329,12 +336,10 @@ describe("manager Builder agent", () => {
           installation_id: 555,
           repository_id: 9001,
           repository_link: "alice/demo",
-          platform_id: 3,
           owner_builder_id: 9,
           created_at: 10,
           updated_at: 11,
         },
-        platform: "community",
         agent: {
           id: 77,
           name: "demo",
@@ -355,7 +360,6 @@ describe("manager Builder agent", () => {
     );
     expect(result).toMatchObject({
       project: { id: 42 },
-      platform: "community",
       agent: { id: 77, name: "demo", projectId: 42 },
     });
   });
@@ -364,7 +368,6 @@ describe("manager Builder agent", () => {
     const fetchMock = vi.fn(async () =>
       Response.json({
         project: null,
-        platform: null,
         window_seconds: 86400,
         agent: {
           agent_id: 77,
@@ -429,7 +432,6 @@ describe("manager Builder agent", () => {
     );
     expect(result).toMatchObject({
       project: null,
-      platform: null,
       windowSeconds: 86400,
       agent: {
         agentId: 77,
@@ -748,7 +750,6 @@ describe("manager projects", () => {
               id: 42,
               installation_id: 1,
               repository_link: "alice/demo",
-              platform_name: "community",
               agents: [],
               sdk_version: null,
               sdk_versions: ["3.0.3", "3.0.4"],
@@ -775,7 +776,6 @@ describe("manager GitHub App access", () => {
           {
             project_id: 7,
             github_repo: "builder/repo-x",
-            platform: "community",
             settings_url: "https://github.com/settings/installations/5",
             status: "missing_permissions",
           },
@@ -796,7 +796,6 @@ describe("manager GitHub App access", () => {
         {
           projectId: 7,
           githubRepo: "builder/repo-x",
-          platform: "community",
           settingsUrl: "https://github.com/settings/installations/5",
           status: "missing_permissions",
         },

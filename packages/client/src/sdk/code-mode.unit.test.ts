@@ -37,7 +37,7 @@ function client(...responses: Response[]) {
   });
   return { aomi, requests };
 }
-const input = { program: "x=42\nreturn $x" };
+const input = { code: "return 42" };
 const payTo = "0x" + "1".repeat(40);
 const network = "eip155:84532";
 const asset = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
@@ -97,11 +97,11 @@ describe("anonymous Build flow", () => {
     expect(b.reviewUrl).toBe(preview.review_url);
     expect(JSON.stringify(result)).not.toContain("cap_");
     expect(requests[0].headers.get("idempotency-key")).toBe("stable");
-    const { plan } = await requests[0].json();
-    expect(plan.stmts[0].pipeline[0].args.at(-1).value.value.value).toBe(
-      description,
-    );
-    expect(plan.stmts[1].pipeline[0].tool).toBe("evm_simulate");
+    const request = await requests[0].json();
+    expect(request.revision).toBe(1);
+    expect(request.code).toContain(JSON.stringify(description));
+    expect(request.code).toContain("evm_simulate");
+    expect(request.code).not.toContain(description);
     const restored = await aomi.builds.restore(b.exportHandle());
     const error = await restored.retrieve().catch((e) => e);
     expect(error).toBeInstanceOf(PaymentRequired);
@@ -258,7 +258,8 @@ describe("account-owned Builds", () => {
       fetch: async (input, init) => {
         const request = new Request(input, init);
         requests.push(request);
-        if (request.url.includes("catalog")) return ok({ guide: "guide" });
+        if (request.url.includes("catalog"))
+          return ok({ helpers: [{ id: "bytes.slice" }] });
         if (request.url.endsWith("/run")) return ok({ builds: [preview] });
         if (request.method === "GET") return ok(preview);
         return ok({
@@ -269,7 +270,7 @@ describe("account-owned Builds", () => {
         });
       },
     });
-    await aomi.tools.dsl();
+    expect(await aomi.tools.helpers("bytes")).toEqual([{ id: "bytes.slice" }]);
     expect(requests[0].headers.has("authorization")).toBe(false);
     const b = (await aomi.run({ ...input, sender: payTo })).singleBuild();
     expect(b.exportHandle().cap).toBeUndefined();
