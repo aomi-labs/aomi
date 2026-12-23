@@ -62,7 +62,6 @@ const SCOPE_LINES: Record<string, string[]> = {
   "account:credits:fund": ["Top up your credits"],
   "account:usage:read": ["See your usage"],
   "account:transaction-safety:read": ["See your trade safety settings"],
-  "account:transaction-safety:write": ["Change your trade safety settings"],
   offline_access: ["Stay connected without signing in again."],
   openid: ["Identify your account"],
   profile: ["Read your profile"],

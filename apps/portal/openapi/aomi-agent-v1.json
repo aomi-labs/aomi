@@ -118,9 +118,7 @@
     "POST /v1/pipeline/svm/token-holdings",
     "POST /v1/run",
     "PUT /v1/account/packages/{packageId}/choice",
-    "PUT /v1/account/packages/{packageId}/secrets/{slot}",
-    "PUT /v1/account/transaction-safety",
-    "PUT /v1/account/transaction-safety/threads/{threadId}"
+    "PUT /v1/account/packages/{packageId}/secrets/{slot}"
   ],
   "x-aomi-operations": [
     {
@@ -239,10 +237,6 @@
               "type": "string"
             },
             "description": "Packages (publisher/name) to activate for their skills and guards."
-          },
-          "transactionSafetyMode": {
-            "type": "string",
-            "enum": ["strict", "balanced", "yolo"]
           },
           "agent_wallet_id": {
             "type": "string",
@@ -2069,7 +2063,7 @@
       },
       "post": {
         "operationId": "buildevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2127,7 +2121,7 @@
       },
       "post": {
         "operationId": "stageevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2185,7 +2179,7 @@
       },
       "post": {
         "operationId": "simulateevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2243,7 +2237,7 @@
       },
       "post": {
         "operationId": "commitevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -2304,7 +2298,7 @@
       },
       "post": {
         "operationId": "buildsvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2362,7 +2356,7 @@
       },
       "post": {
         "operationId": "stagesvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2420,7 +2414,7 @@
       },
       "post": {
         "operationId": "simulatesvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2478,7 +2472,7 @@
       },
       "post": {
         "operationId": "commitsvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -3118,10 +3112,6 @@
                       "type": "string"
                     },
                     "description": "Packages (publisher/name) to activate for their skills and guards."
-                  },
-                  "transactionSafetyMode": {
-                    "type": "string",
-                    "enum": ["strict", "balanced", "yolo"]
                   },
                   "agent_wallet_id": {
                     "type": "string",
@@ -4018,7 +4008,7 @@
     "/v1/account/transaction-safety": {
       "get": {
         "operationId": "getTransactionSafetyDefault",
-        "description": "Authenticated transaction safety preference. Danger mode cannot be an account default; writes compare the expected revision atomically.",
+        "description": "The transaction safety mode the owner chose. Only the owner changes it, from the Portal or a key-signed CLI session.",
         "parameters": [],
         "responses": {
           "200": {
@@ -4036,16 +4026,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Policy revision changed; read and review before retrying",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -4054,57 +4034,6 @@
         "security": [
           {
             "aomiOAuth": ["account:transaction-safety:read"]
-          }
-        ]
-      },
-      "put": {
-        "operationId": "setTransactionSafetyDefault",
-        "description": "Authenticated transaction safety preference. Danger mode cannot be an account default; writes compare the expected revision atomically.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Authoritative policy selection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransactionSafetyPolicy"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Policy revision changed; read and review before retrying",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TransactionSafetyUpdate"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:transaction-safety:write"]
           }
         ]
       }
@@ -4112,7 +4041,7 @@
     "/v1/account/transaction-safety/threads/{threadId}": {
       "get": {
         "operationId": "getTransactionSafetyThread",
-        "description": "Authenticated transaction safety preference. Danger mode cannot be an account default; writes compare the expected revision atomically.",
+        "description": "The transaction safety mode the owner chose. Only the owner changes it, from the Portal or a key-signed CLI session.",
         "parameters": [
           {
             "name": "threadId",
@@ -4140,16 +4069,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Policy revision changed; read and review before retrying",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -4158,67 +4077,6 @@
         "security": [
           {
             "aomiOAuth": ["account:transaction-safety:read"]
-          }
-        ]
-      },
-      "put": {
-        "operationId": "setTransactionSafetyThread",
-        "description": "Authenticated transaction safety preference. Danger mode cannot be an account default; writes compare the expected revision atomically.",
-        "parameters": [
-          {
-            "name": "threadId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Authoritative policy selection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransactionSafetyPolicy"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Policy revision changed; read and review before retrying",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TransactionSafetyUpdate"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:transaction-safety:write"]
           }
         ]
       }
@@ -9454,12 +9312,7 @@
       "PipelineLifecycleRequest": {
         "type": "object",
         "description": "Build request, explicit stage input, or a complete portable Build envelope depending on the endpoint.",
-        "properties": {
-          "transactionSafetyMode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode",
-            "description": "Transaction safety selection, EVM and Solana. Initial build, stage, and run requests use the account default when omitted. Simulation and commit inherit the sealed Build selection when omitted; an explicit override requires a fresh assessment and review."
-          }
-        }
+        "additionalProperties": true
       },
       "PipelineBuild": {
         "type": "object",
@@ -9550,10 +9403,6 @@
           "attestation": {
             "type": "string",
             "description": "Server authentication of the Build owner, agent, status, and simulation guard evidence. Older attestation versions require a new stage and simulation."
-          },
-          "transactionSafetyMode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode",
-            "description": "Transaction safety selection sealed into this Build digest and attestation."
           }
         }
       },
@@ -10152,7 +10001,7 @@
               "guard": {
                 "type": "object",
                 "description": "Simulation-time signing decision. Commit rechecks the transaction.",
-                "required": ["mode", "eligibility", "reason_code"],
+                "required": ["eligibility", "reason_code"],
                 "properties": {
                   "mode": {
                     "$ref": "#/components/schemas/TransactionSafetyMode"
@@ -10218,20 +10067,6 @@
           "source": {
             "type": "string",
             "enum": ["default", "user"]
-          }
-        }
-      },
-      "TransactionSafetyUpdate": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["mode", "expectedRevision"],
-        "properties": {
-          "mode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode"
-          },
-          "expectedRevision": {
-            "type": "integer",
-            "minimum": 1
           }
         }
       },
@@ -12139,7 +11974,6 @@
               "aomi:act": "Everything in aomi:read, plus chat with hosted agents, pay for and retrieve Builds, and tighten or ask to loosen wallet rules",
               "aomi:execute": "Everything in aomi:act, plus have Aomi custody sign and broadcast Builds within each wallet's rules",
               "account:transaction-safety:read": "Read owned transaction safety preferences",
-              "account:transaction-safety:write": "Update owned transaction safety preferences",
               "account:packages:read": "Read the package Library: each package's state and slot status, never values",
               "account:packages:write": "Switch packages on or off, and add and remove private packages",
               "account:credentials:write": "Save and remove the account's own package keys",

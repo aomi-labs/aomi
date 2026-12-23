@@ -2525,7 +2525,7 @@ export class Build {
     // (undocumented)
     get policy(): {
         guard?: {
-            mode: components["schemas"]["TransactionSafetyMode"];
+            mode?: components["schemas"]["TransactionSafetyMode"];
             eligibility: "eligible" | "blocked" | "waiting" | "unavailable";
             reason_code: string;
         };
@@ -4932,26 +4932,26 @@ export const TRANSACTION_SAFETY_NAMES: Record<TransactionSafetyMode, {
 }>;
 
 // @public (undocumented)
-export type TransactionSafetyAssessment = Schemas$2["GuardAssessment"];
+export type TransactionSafetyAssessment = Schemas$1["GuardAssessment"];
 
 // @public (undocumented)
-export type TransactionSafetyDecision = Schemas$2["TransactionSafetyDecision"];
+export type TransactionSafetyDecision = Schemas$1["TransactionSafetyDecision"];
 
 // @public (undocumented)
-export type TransactionSafetyMode = Schemas$2["TransactionSafetyMode"];
+export type TransactionSafetyMode = Schemas$1["TransactionSafetyMode"];
 
 // @public (undocumented)
-export type TransactionSafetyPolicy = Schemas$2["TransactionSafetyPolicy"];
+export type TransactionSafetyPolicy = Schemas$1["TransactionSafetyPolicy"];
 
 // @public (undocumented)
 export function transactionSafetyPolicy(value: unknown): TransactionSafetyPolicy;
 
 // @public (undocumented)
-export type TransactionSafetyProjection = Schemas$2["TransactionSafetyProjection"];
+export type TransactionSafetyProjection = Schemas$1["TransactionSafetyProjection"];
 
 // @public
 export class TransactionSafetyTransport {
-    constructor(requestResponse: RequestResponse$5);
+    constructor(requestResponse: RequestResponse$4);
     // (undocumented)
     getAccountDefault(): Promise<TransactionSafetyPolicy>;
     // (undocumented)

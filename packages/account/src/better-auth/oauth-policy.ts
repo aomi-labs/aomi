@@ -29,7 +29,6 @@ export const AOMI_SCOPES = [
   "account:credits:fund",
   "account:usage:read",
   "account:transaction-safety:read",
-  "account:transaction-safety:write",
   "account:packages:read",
   "account:packages:write",
   "account:credentials:read",

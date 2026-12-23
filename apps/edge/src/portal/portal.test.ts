@@ -1996,6 +1996,25 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
   });
 });
 
+describe("portal surface: the safety mode", () => {
+  const PATHS = [
+    ["/v1/account/transaction-safety", "/api/account/transaction-safety"],
+    ["/v1/account/transaction-safety/threads/t-1", "/api/account/transaction-safety/threads/t-1"],
+  ] as const;
+
+  it.each(PATHS)("lets only the portal and a CLI session PUT %s", async (path, upstream) => {
+    for (const name of ["portal user", "CLI session"]) {
+      expect((await call(name, "PUT", path)).status).toBe(200);
+      expect(seen.at(-1)).toMatchObject({ url: `${BACKEND}${upstream}`, method: "PUT" });
+    }
+    for (const name of ["portal guest", "widget user", "widget guest", "OAuth user"]) {
+      const refused = await call(name, "PUT", path);
+      expect([name, refused.status, await refused.json()]).toEqual([name, 403, { error: "owner_session_required" }]);
+    }
+    expect(seen).toHaveLength(2);
+  });
+});
+
 describe("portal surface: wallet policies", () => {
   const READS = ["/v1/account/agent-wallets/g-1/policy", "/v1/account/policy/catalog", "/v1/account/policy-changes/ch-1"];
   const WRITES = [
@@ -2052,12 +2071,10 @@ describe("portal surface: wallet policies", () => {
       expect(record).toMatchObject({ url: `${BACKEND}${path}`, method: "POST" });
       expect((await upstreamBearer(record)).payload).toMatchObject({ auth_source: source, principal_class: "user" });
     }
-    for (const name of ["portal guest", "widget user", "widget guest"]) {
+    for (const name of ["portal guest", "widget user", "widget guest", "OAuth user"]) {
       const refused = await call(name, "POST", path);
       expect([name, refused.status, await refused.json()]).toEqual([name, 403, { error: "owner_session_required" }]);
     }
-    // An OAuth grant never reaches a policy change.
-    expect((await call("OAuth user", "POST", path)).status).toBe(401);
     expect(seen).toHaveLength(2);
   });
 

@@ -268,7 +268,6 @@ describe("portable signing on raw.pipeline", () => {
     const agent = aomi.raw.pipeline.agent("acme/jupiter");
     const build = await aomi.raw.pipeline.svm.build(
       agent.buildInput(await agent.operation("svm_stage_tx"), { amount: "1" }),
-      { transactionSafetyMode: "strict" },
     );
     expect(calls[0]).toMatchObject({
       path: "/v1/pipeline/operations/svm_stage_tx",
@@ -281,20 +280,16 @@ describe("portable signing on raw.pipeline", () => {
       search: "?agent=acme%2Fjupiter",
       body: {
         operation: "/v1/pipeline/operations/svm_stage_tx",
-        transactionSafetyMode: "strict",
       },
     });
     const commit = aomi.commits.fromPipeline(
       build,
-      await aomi.raw.pipeline.svm.commit(build, {
-        transactionSafetyMode: "yolo",
-      }),
+      await aomi.raw.pipeline.svm.commit(build),
     );
     expect(commit.ref).toBe(svmView.commit_id);
     expect(calls.at(-1)).toMatchObject({
       path: "/v1/pipeline/svm/commit",
       search: "?agent=acme%2Fjupiter",
-      body: { transactionSafetyMode: "yolo" },
     });
     await commit.refresh();
     expect(calls.at(-1)?.path).toBe(
