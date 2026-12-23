@@ -208,8 +208,6 @@ describe("TransactionReview labels", () => {
           assessmentDigest: "assessment",
           eligibility: "eligible",
           reasonCode: "simulation_passed",
-          bypassedFindingIds: [],
-          bypassedRequirements: [],
         },
         authority: { eligibility: "eligible", reasonCode: "authority_valid" },
         simulationStatus: "passed",

@@ -133,12 +133,8 @@ export class Card {
     } catch {
       this.missing();
     }
-    const safety = review?.transactionSafety;
-    for (const finding of safety?.assessment.findings ?? [])
-      if (finding.severity !== "info")
-        this.lines.push(
-          `! ${finding.message}${safety!.decision.bypassedFindingIds.includes(finding.id) ? " (let through)" : ""}`,
-        );
+    for (const finding of review?.transactionSafety?.assessment.findings ?? [])
+      if (finding.severity !== "info") this.lines.push(`! ${finding.message}`);
     if (!this.whole) this.lines.push("! Review this on the sign page");
     this.lines = [...metaLines(view), ...this.lines].map(plain);
   }

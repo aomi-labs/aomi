@@ -215,7 +215,7 @@ describe("a commit that waits for you", () => {
         findings: [],
         limitations: [{ message: "The spender is not known" }],
       },
-      decision: { eligibility: "eligible", bypassedFindingIds: [] },
+      decision: { eligibility: "eligible" },
       authority: { eligibility: "eligible" },
     },
   });
