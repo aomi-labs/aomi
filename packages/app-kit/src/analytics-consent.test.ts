@@ -252,3 +252,18 @@ it("holds a decline that storage refused to keep", async () => {
   await settle();
   expect(posthog.fetch).not.toHaveBeenCalled();
 });
+
+it("lets another tab's decline end an accept that storage refused to keep", async () => {
+  const page = await load();
+  const refuse = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+    throw new Error("quota");
+  });
+  page.accept();
+  await vi.waitFor(() => expect(posthog.names()).toEqual(["$pageview"]));
+  await settle();
+  refuse.mockRestore();
+  otherTab("declined");
+  visit("/after");
+  await settle();
+  expect(posthog.names()).toEqual(["$pageview"]);
+});

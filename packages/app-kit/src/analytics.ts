@@ -31,14 +31,15 @@ let unsaved: ConsentStatus | null = null;
 
 /** The choice right now, including one another tab just made. */
 function readConsent(): ConsentStatus {
-  if (unsaved) return unsaved;
   try {
     const stored = localStorage.getItem(CONSENT_KEY);
-    if (stored === "accepted" || stored === "declined") return stored;
+    // A stored decline always wins: another tab may have made it since.
+    if (stored === "declined") return stored;
+    if (stored === "accepted") return unsaved ?? stored;
   } catch {
-    // Storage can be unavailable (private mode, disabled storage): pending.
+    // Storage can be unavailable (private mode, disabled storage).
   }
-  return "pending";
+  return unsaved ?? "pending";
 }
 
 function writeConsent(value: ConsentStatus) {
