@@ -52,9 +52,9 @@ export function PrivacyPolicy() {
               </li>
               <li>
                 If you accept: service activity our servers report to PostHog
-                under your account or guest ID, such as sign-ins and when a task
-                or transaction finishes and how it went. It never includes your
-                messages or wallet address
+                under your account or guest ID: sign-ins, and when a task you
+                ask for on this site starts and finishes and how it went. It
+                never includes your transactions, messages or wallet address
               </li>
               <li>Session information (when you started, last activity)</li>
             </ul>

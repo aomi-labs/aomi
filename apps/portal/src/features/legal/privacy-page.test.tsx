@@ -22,4 +22,6 @@ it("lets a visitor who accepted turn analytics off, and names the real provider"
   expect(screen.getByRole("status").textContent).toContain("off");
   expect(container.textContent).not.toContain("Whether or not you accept");
   expect(container.textContent).not.toContain("Google Analytics");
+  // No server reports a transaction.
+  expect(container.textContent).toMatch(/never includes your\s+transactions/);
 });
