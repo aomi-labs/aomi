@@ -13,6 +13,7 @@ import {
   maybe,
   maybeList,
   maybeNum,
+  maybePayload,
   maybeText,
   num,
   oneOf,
@@ -259,8 +260,8 @@ const log = {
   durationMs: maybeNum,
   retries: maybeNum,
   threadId: maybeText,
-  args: maybeText,
-  result: maybeText,
+  args: maybePayload,
+  result: maybePayload,
 };
 const logAliases = { modelKey: ["details.model_key", "details.modelKey"] };
 

@@ -290,8 +290,13 @@ export function AgentHealthView({
         }
         description={
           <p>
-            {meta.releaseTag ?? "No release"} · SDK {meta.sdkVersion ?? "—"} ·{" "}
-            {meta.repo}
+            {[
+              meta.releaseTag &&
+                `${meta.releaseTag} · SDK ${meta.sdkVersion ?? "—"}`,
+              meta.repo !== "—" && meta.repo,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         }
         actions={
@@ -569,7 +574,7 @@ export function AgentHealthView({
               ))}
             </dl>
           </Panel>
-          <Panel title="Releases">
+          <Panel title="Past deployments">
             <div className="space-y-2 type-row font-normal">
               {detail.releases.length ? (
                 detail.releases.map((release) => (
@@ -589,7 +594,7 @@ export function AgentHealthView({
                   </div>
                 ))
               ) : (
-                <EmptyState compact title="No release history" />
+                <EmptyState compact title="No past deployments" />
               )}
             </div>
           </Panel>
