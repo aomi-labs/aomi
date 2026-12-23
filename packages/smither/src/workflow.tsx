@@ -214,6 +214,11 @@ export async function buildPackageWorkflow(
       ? (row("binaries", binariesPhase.id) as BinariesRow | undefined)
       : undefined;
 
+    const codegenPhase = findCompute("codegen");
+    const codegen = codegenPhase
+      ? (row("codegen", codegenPhase.id) as CodegenRow | undefined)
+      : undefined;
+
     const latestValidationFor = (loop: Extract<Phase, { kind: "loop" }>) => {
       const validate = loop.body.find(
         (p) => p.kind === "compute" && p.op === "validate",
@@ -372,6 +377,7 @@ export async function buildPackageWorkflow(
           const context: PromptContext & { validationLog?: string } = {
             brief: phase.brief,
             clarifications,
+            codegen: codegen?.outcome,
             validationLog: loopContext?.latestValidation?.log,
           };
           return (
@@ -583,6 +589,10 @@ async function syncBinariesStep(
   };
 }
 
+/** `aomi-openapi new` exits with this when every source it searched answered and
+ *  none has a spec. Any other failure, a failed lookup included, exits with 1. */
+const SPEC_NOT_FOUND = 3;
+
 export async function codegenStep(
   plan: BuildPlan,
   binaries: ResolvedBinaries,
@@ -595,6 +605,7 @@ export async function codegenStep(
   if (hasTools && !plan.force) {
     return {
       ok: true,
+      outcome: "reused",
       log: `kept existing generated + curated sources (packages/${plan.packageName}/src); pass --force to regenerate`,
     };
   }
@@ -611,18 +622,8 @@ export async function codegenStep(
   const failed = results.find((result) => result.exitCode !== 0);
   if (failed) {
     const output = failed.stderr || failed.stdout;
-    // Many APIs publish no spec, so the curate agent writes the package from
-    // the API's docs. aomi-openapi ends a failed lookup with the same message
-    // and reports it on stdout; that run fails, since a spec may exist.
-    if (
-      canAuthorWithoutSpec(plan) &&
-      output.includes(`no spec found for \`${plan.packageName}\``) &&
-      !/^ *(well-known|apis-guru|github): error:/m.test(failed.stdout)
-    ) {
-      return {
-        ok: true,
-        log: "Discovery could not find a usable OpenAPI spec; the curate step writes the package from the API's docs.",
-      };
+    if (failed.exitCode === SPEC_NOT_FOUND && canAuthorWithoutSpec(plan)) {
+      return { ok: true, outcome: "skipped", log: boundedLog(output) };
     }
     const hint = output.includes("Pass --force to overwrite")
       ? "\nHint: aomi-smither --overwrite only resets .smithers run state. Add --force to overwrite existing generated package files, or use --existing to reuse the current spec."
@@ -633,6 +634,7 @@ export async function codegenStep(
   }
   return {
     ok: true,
+    outcome: "generated",
     log: boundedLog(results.map((result) => result.stdout).join("\n")),
   };
 }
