@@ -582,7 +582,7 @@ async function syncBinariesStep(
   };
 }
 
-async function codegenStep(
+export async function codegenStep(
   plan: BuildPlan,
   binaries: ResolvedBinaries,
   runner: CommandRunner,
@@ -610,6 +610,19 @@ async function codegenStep(
   const failed = results.find((result) => result.exitCode !== 0);
   if (failed) {
     const output = failed.stderr || failed.stdout;
+    // Many APIs publish no spec. The curate agent then writes the package
+    // from the API's docs; without one there is nothing left to build from.
+    if (
+      output.includes("no spec found for") &&
+      resolveComposition(plan).some(
+        (phase) => phase.kind === "agent" && phase.role === "curate",
+      )
+    ) {
+      return {
+        ok: true,
+        log: "No public OpenAPI spec found; the curate step writes the package from the API's docs.",
+      };
+    }
     const hint = output.includes("Pass --force to overwrite")
       ? "\nHint: aomi-smither --overwrite only resets .smithers run state. Add --force to overwrite existing generated package files, or use --existing to reuse the current spec."
       : "";
