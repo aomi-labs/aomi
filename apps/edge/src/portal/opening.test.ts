@@ -230,3 +230,11 @@ it("rotates complete groups and keeps the selected asset, side and budget in the
       }
   }
 });
+
+it("limits cache age to the remaining lifetime of the opening", async () => {
+  const { ctx, req } = fixture();
+  const start = ctx.now();
+  const now = vi.fn(() => start + 5100).mockReturnValueOnce(start);
+  const res = await opening(req, { ...ctx, now });
+  expect(res.headers.get("cache-control")).toContain("max-age=894");
+});

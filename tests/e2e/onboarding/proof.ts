@@ -9,16 +9,17 @@ export default class Proof implements Reporter {
   private readonly frontend: string | undefined;
   constructor(private readonly options: { hosted?: boolean }) {
     // Capture the checkout before the build. Parallel commits may land while the suite runs.
-    this.frontend = options.hosted
-      ? process.env.ONBOARDING_FRONTEND_SHA
-      : execFileSync("git", ["rev-parse", "HEAD"], {
-          encoding: "utf8",
-        }).trim() +
-        (execFileSync("git", ["status", "--porcelain"], {
-          encoding: "utf8",
-        }).trim()
-          ? " (working tree modified)"
-          : "");
+    this.frontend =
+      options.hosted || process.env.JOURNEY_PORTAL_URL
+        ? process.env.ONBOARDING_FRONTEND_SHA
+        : execFileSync("git", ["rev-parse", "HEAD"], {
+            encoding: "utf8",
+          }).trim() +
+          (execFileSync("git", ["status", "--porcelain"], {
+            encoding: "utf8",
+          }).trim()
+            ? " (working tree modified)"
+            : "");
   }
 
   private suite!: Suite;

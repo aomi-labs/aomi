@@ -248,6 +248,7 @@ function PagedTranscript({
   );
   const latest = pages.length - 1;
   const [history, navigate] = useState<{ index: number; latest: number }>();
+  if (history && history.latest !== latest) navigate(undefined);
   const index = history?.latest === latest ? history.index : latest;
   const page = pages[index]!;
   const previous = useRef({ index, latest, loading });
@@ -393,7 +394,7 @@ function PagedTranscript({
             touch &&
             e.touches.length === 1 &&
             !target.closest(
-              "button, a, input, textarea, svg, canvas, pre, table, [role=slider], [contenteditable]",
+              "button, a, input, textarea, svg, canvas, pre, table, .aui-reply-flow, [role=slider], [contenteditable]",
             )
               ? { x: touch.clientX, y: touch.clientY }
               : null;
