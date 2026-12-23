@@ -111,6 +111,7 @@ it("labels an unchecked revision accurately and prevents publication", () => {
       publisher="alice"
       draft={{
         id: "unchecked",
+        check_result: { status: "unchecked" },
         revision: 1,
         draft: { publisher: "example", name: "lookup" },
       }}

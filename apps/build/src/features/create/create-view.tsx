@@ -12,7 +12,7 @@ import { publishBundle } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
 import { readHistory, saveHistory } from "./thread-history";
 import { CreateThreadObserver } from "./thread-observer";
-import { checkedBundle, type PackageDraft } from "./drafts";
+import { listDrafts, checkedBundle, type PackageDraft } from "./drafts";
 
 export function CreateView() {
   return (
@@ -63,15 +63,7 @@ function CreateWorkspace() {
     ],
     enabled: !!thread && signedIn,
     refetchInterval: 3000,
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/account/package-drafts?thread_id=${encodeURIComponent(thread!)}`,
-        { credentials: "same-origin" },
-      );
-      if (!response.ok)
-        throw Error("Could not load drafts. Check your session and retry.");
-      return ((await response.json()) as { drafts: PackageDraft[] }).drafts;
-    },
+    queryFn: ({ signal }) => listDrafts(thread!, signal),
   });
   return (
     <div className="grid min-h-[70vh] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
@@ -200,6 +192,8 @@ export function DraftReview({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [release, setRelease] = useState<number>();
+  const unchecked =
+    !draft.check_result || draft.check_result.status === "unchecked";
   async function publish() {
     if (!publisher || busy || release !== undefined) return;
     setBusy(true);
@@ -232,12 +226,12 @@ export function DraftReview({
         </pre>
       </details>
       <p role="status">
-        Checks: {draft.check_result?.status ?? "not checked"}
+        Checks: {unchecked ? "not checked" : draft.check_result?.status}
         {draft.check_result?.tests !== undefined
           ? ` · ${draft.check_result.tests} tests`
           : ""}
       </p>
-      {!draft.check_result && (
+      {unchecked && (
         <p>Ask the builder to check this revision before publishing.</p>
       )}
       {draft.check_result?.error && (

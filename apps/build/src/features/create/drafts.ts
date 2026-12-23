@@ -1,3 +1,23 @@
+import { Aomi } from "@aomi-labs/client";
+
+function draftClient() {
+  return new Aomi({ baseUrl: "", guest: false }).raw;
+}
+
+export async function listDrafts(thread: string, signal: AbortSignal) {
+  const response = await draftClient().requestResponse(
+    "GET",
+    "/api/account/package-drafts",
+    {
+      query: { thread_id: thread },
+      signal,
+    },
+  );
+  if (!response.ok)
+    throw Error("Could not load drafts. Check your session and retry.");
+  return ((await response.json()) as { drafts: PackageDraft[] }).drafts;
+}
+
 export type PackageDraft = {
   id: string;
   revision: number;
@@ -11,7 +31,7 @@ export type PackageDraft = {
     fixture?: unknown;
   };
   check_result?: {
-    status: "passed" | "failed";
+    status: "unchecked" | "passed" | "failed";
     digest?: string;
     tests?: number;
     error?: string;
@@ -21,9 +41,9 @@ export async function checkedBundle(draft: PackageDraft): Promise<Blob> {
   const check = draft.check_result;
   if (check?.status !== "passed" || !check.digest)
     throw Error("This revision needs passing checks before publishing.");
-  const response = await fetch(
+  const response = await draftClient().requestResponse(
+    "GET",
     `/api/account/package-drafts/${encodeURIComponent(draft.id)}/revisions/${draft.revision}/bundle`,
-    { credentials: "same-origin" },
   );
   if (!response.ok)
     throw Error(
