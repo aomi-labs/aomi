@@ -130,3 +130,46 @@ test("a visitor who declines is never tracked, through a turn and a reload", asy
   await page.getByRole("button", { name: "Accept", exact: true }).click();
   await expect.poll(() => posthog.named("$pageview").length).toBe(1);
 });
+
+test("a decline in another tab silences this one at once, and one browser never speaks for another", async ({
+  page,
+  browser,
+  baseURL,
+  agent: _agent,
+}) => {
+  const posthog = await recordPostHog(page);
+  const widget = await visit(page, AD);
+  await page.getByRole("button", { name: "Accept", exact: true }).click();
+  await widget.sendAndSettle("accepted turn");
+  await expect.poll(() => posthog.named("guest_linked").length).toBe(1);
+
+  // A second device has its own, still unanswered, choice.
+  const device = await browser.newContext({ baseURL });
+  const other = await device.newPage();
+  const elsewhere = await recordPostHog(other);
+  await other.goto(`/${AD}`);
+  await expect(
+    other.getByRole("button", { name: "Accept", exact: true }),
+  ).toBeVisible();
+  expect(elsewhere.requests).toEqual([]);
+  await device.close();
+
+  const tab = await page.context().newPage();
+  await recordPostHog(tab);
+  await tab.goto("/privacy");
+  // The banner is gone once answered; this is the write its Decline makes.
+  await tab.evaluate(() =>
+    localStorage.setItem("aomi-cookie-consent", "declined"),
+  );
+  const sent = posthog.requests.length;
+  await page.evaluate(() => history.pushState(null, "", "/?declined=1"));
+  await widget.sendAndSettle("declined turn");
+  await page.reload();
+  await widget.ready();
+  expect(posthog.requests).toHaveLength(sent);
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.includes("ph_")),
+    ),
+  ).toEqual([]);
+});

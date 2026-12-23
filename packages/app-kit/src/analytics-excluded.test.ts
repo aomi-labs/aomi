@@ -2,16 +2,12 @@
 // The pinned posthog-js SDK, as in analytics-sdk.test.ts. A file of its own:
 // the SDK is one instance per page and keeps its first options.
 import { act, renderHook } from "@testing-library/react";
-import posthog, { type CaptureResult } from "posthog-js";
 import { expect, it, vi } from "vitest";
 
+import { recordPostHog } from "./posthog-recorder";
+
 it("never names an excluded page the visitor came from, and bounds the campaign", async () => {
-  // No event reaches the network.
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => new Response("{}")),
-  );
-  vi.stubGlobal("XMLHttpRequest", undefined);
+  const { sent: events, names } = recordPostHog();
   vi.spyOn(document, "referrer", "get").mockReturnValue(
     "http://localhost:3000/b/bld_private1?cap=x#k",
   );
@@ -22,11 +18,6 @@ it("never names an excluded page the visitor came from, and bounds the campaign"
   );
   localStorage.setItem("aomi-cookie-consent", "accepted");
   const analytics = await import("./analytics");
-  const events: CaptureResult[] = [];
-  posthog.on(
-    "eventCaptured",
-    (event: CaptureResult) => void events.push(event),
-  );
   renderHook(() =>
     analytics.useProductAnalytics({
       token: "phc_test",
@@ -34,8 +25,7 @@ it("never names an excluded page the visitor came from, and bounds the campaign"
       excluded: (location) => location.pathname.startsWith("/b/"),
     }),
   );
-  await vi.waitFor(() => expect(posthog.__loaded).toBe(true));
-  await act(async () => {});
+  await vi.waitFor(() => expect(names()).toEqual(["$pageview"]));
   // Through an excluded page inside the app: its own pageview is dropped, and
   // the next one must not name it as the previous page.
   window.history.pushState(null, "", "/b/bld_private2");
@@ -45,11 +35,7 @@ it("never names an excluded page the visitor came from, and bounds the campaign"
   analytics.identifyAccount({ kind: "user", id: "acct_1" });
   await act(async () => {});
 
-  expect(events.map((event) => event.event)).toEqual([
-    "$pageview",
-    "$pageview",
-    "$identify",
-  ]);
+  expect(names()).toEqual(["$pageview", "$pageview", "$identify"]);
   const payload = JSON.stringify(events);
   expect(payload).not.toContain("bld_private");
   expect(payload).not.toContain("someone@example.com");

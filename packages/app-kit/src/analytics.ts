@@ -26,7 +26,12 @@ const CONSENT_EVENT = "aomi-cookie-consent-change";
 
 export type ConsentStatus = "pending" | "accepted" | "declined";
 
+// The latest choice when storage refused to keep it; it then holds this page.
+let unsaved: ConsentStatus | null = null;
+
+/** The choice right now, including one another tab just made. */
 function readConsent(): ConsentStatus {
+  if (unsaved) return unsaved;
   try {
     const stored = localStorage.getItem(CONSENT_KEY);
     if (stored === "accepted" || stored === "declined") return stored;
@@ -38,11 +43,16 @@ function readConsent(): ConsentStatus {
 
 function writeConsent(value: ConsentStatus) {
   try {
+    // First, so that a refused write leaves no earlier accept behind.
+    localStorage.removeItem(CONSENT_KEY);
     localStorage.setItem(CONSENT_KEY, value);
+    unsaved = null;
   } catch {
-    // Best-effort; in-memory state still drives this session.
+    unsaved = value;
   }
-  window.dispatchEvent(new CustomEvent(CONSENT_EVENT, { detail: value }));
+  // Not in an effect: nothing the page does next may still be reported.
+  if (value !== "accepted") stopPostHog();
+  window.dispatchEvent(new Event(CONSENT_EVENT));
 }
 
 /** The visitor's cookie choice on this site, shared by every tab. */
@@ -53,13 +63,7 @@ export function useCookieConsent() {
   useEffect(() => {
     setConsent(readConsent());
     setIsLoaded(true);
-    const sync = (event: Event) => {
-      const detail =
-        event instanceof CustomEvent ? (event.detail as unknown) : undefined;
-      setConsent(
-        detail === "accepted" || detail === "declined" ? detail : readConsent(),
-      );
-    };
+    const sync = () => setConsent(readConsent());
     window.addEventListener("storage", sync);
     window.addEventListener(CONSENT_EVENT, sync);
     return () => {
@@ -89,6 +93,10 @@ export function useCookieConsent() {
 // Anyone can write a link's campaign: only the standard names pass, cut short.
 const CAMPAIGN = /^utm_(?:source|medium|campaign|term|content|id)$/;
 const CAMPAIGN_LENGTH = 200;
+// What no campaign name holds: an email address, a URL or a wallet address.
+const PRIVATE = /@|:\/\/|0x[0-9a-f]{40}/i;
+// Our own sites, whose paths can name a chat, a transaction or a review link.
+const OWNED = /(?:^|\.)aomi\.(?:chat|dev|build)$/;
 
 /** A URL with its fragment and every query parameter but the campaign removed. */
 export function analyticsUrl(value: string): string {
@@ -96,7 +104,8 @@ export function analyticsUrl(value: string): string {
     const url = new URL(value);
     const kept = new URLSearchParams();
     for (const [key, entry] of url.searchParams)
-      if (CAMPAIGN.test(key)) kept.append(key, entry.slice(0, CAMPAIGN_LENGTH));
+      if (CAMPAIGN.test(key) && !PRIVATE.test(entry))
+        kept.append(key, entry.slice(0, CAMPAIGN_LENGTH));
     url.search = kept.toString();
     url.hash = "";
     url.username = "";
@@ -111,7 +120,12 @@ export function analyticsUrl(value: string): string {
 export function campaignOf(search: string): Record<string, string> | null {
   const campaign: Record<string, string> = {};
   for (const [key, value] of new URLSearchParams(search))
-    if (CAMPAIGN.test(key) && value && !(key in campaign))
+    if (
+      CAMPAIGN.test(key) &&
+      value &&
+      !PRIVATE.test(value) &&
+      !(key in campaign)
+    )
       campaign[key] = value.slice(0, CAMPAIGN_LENGTH);
   return Object.keys(campaign).length ? campaign : null;
 }
@@ -163,16 +177,21 @@ const CAMPAIGN_PROPERTY = /(?:^|_)utm_[a-z]+$/;
 
 type Excluded = (location: Location) => boolean;
 
-/** Whether `value`, a URL or a path on this site, is a page never captured. */
-function namesExcluded(value: string, excluded: Excluded): boolean {
+/**
+ * The origin alone when `value`, a URL or a path on this site, names a page
+ * this site never captures or any page of another Aomi site, whose exclusions
+ * this one does not know; otherwise null.
+ */
+function withheldPage(value: string, excluded: Excluded): string | null {
   try {
     const url = new URL(value, window.location.origin);
-    return (
-      url.origin === window.location.origin &&
-      excluded(url as unknown as Location)
-    );
+    const withheld =
+      url.origin === window.location.origin
+        ? excluded(url as unknown as Location)
+        : OWNED.test(url.hostname);
+    return withheld ? `${url.origin}/` : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -185,13 +204,13 @@ function cleanUrls(properties: UrlProperties, excluded: Excluded) {
     if (typeof value !== "string") continue;
     // An earlier page can be an excluded one: its path is the capability.
     if (URL_PROPERTY.test(key) && value.startsWith("http"))
-      properties[key] = namesExcluded(value, excluded)
-        ? `${window.location.origin}/`
-        : analyticsUrl(value);
-    else if (PATH_PROPERTY.test(key) && namesExcluded(value, excluded))
+      properties[key] = withheldPage(value, excluded) ?? analyticsUrl(value);
+    else if (PATH_PROPERTY.test(key) && withheldPage(value, excluded))
       properties[key] = "/";
-    else if (CAMPAIGN_PROPERTY.test(key))
-      properties[key] = value.slice(0, CAMPAIGN_LENGTH);
+    else if (CAMPAIGN_PROPERTY.test(key)) {
+      if (PRIVATE.test(value)) delete properties[key];
+      else properties[key] = value.slice(0, CAMPAIGN_LENGTH);
+    }
     // Person properties hold only attribution (utm, referrer, url), never
     // anything a page put there.
   }
@@ -220,16 +239,38 @@ export function sanitizeCapture(
 }
 
 let client: Promise<PostHog> | null = null;
-// The latest choice this page acted on; storage may be unavailable.
-let accepted = false;
+let running: PostHog | null = null;
+// Counts the choices that ended an accept; a start from before one is stale.
+let withdrawals = 0;
+// A decline ends this page's client for good. The SDK runs one per page and
+// keeps what it failed to send for a retry, so starting it again could send
+// what the decline stopped. Accepting again counts from the next page load.
+let ended = false;
+
+/** Stops the client at once and removes everything PostHog stored here. */
+function stopPostHog() {
+  withdrawals += 1;
+  client = null;
+  if (running) {
+    running.set_config({ disable_persistence: true });
+    // opt_out_capturing() would stop new events only. The SDK checks this flag
+    // again when it sends, so it also drops the retries it holds.
+    running.__loaded = false;
+    running = null;
+    ended = true;
+  }
+  clearPostHogStorage();
+}
+
 /** Who Portal says is signed in: a canonical account, or a guest. */
 export type AnalyticsAccount = { kind: "user" | "guest"; id: string } | null;
 
 // The identity Portal last asked for, applied once the client has loaded.
-let account: AnalyticsAccount = null;
+// Undefined until Portal has read the account, which is not a sign-out.
+let account: AnalyticsAccount | undefined;
 
 function applyIdentity(posthog: PostHog) {
-  if (posthog.has_opted_out_capturing()) return;
+  if (posthog !== running || account === undefined) return;
   if (account?.kind === "user") {
     if (posthog.get_distinct_id() !== account.id) posthog.identify(account.id);
     return;
@@ -302,12 +343,17 @@ export function useProductAnalytics(input: {
   const { token, app, excluded } = input;
   useEffect(() => {
     if (!token) return;
-    accepted = consent === "accepted";
     if (consent === "accepted") {
       if (excluded(window.location)) return;
-      client ??= import("posthog-js").then(({ default: posthog }) => {
+      if (client || ended) return;
+      const start = withdrawals;
+      // Also read when each event is sent: another tab's decline is in storage
+      // before this tab hears of it.
+      const allowed = () =>
+        start === withdrawals && readConsent() === "accepted";
+      client = import("posthog-js").then(({ default: posthog }) => {
         // A decline while the chunk loaded wins: init would send a pageview.
-        if (!accepted) throw new Error("consent withdrawn");
+        if (!allowed()) throw new Error("consent withdrawn");
         posthog.init(token, {
           api_host: POSTHOG_HOST,
           // PostHog drops WebDriver events by default. Allow only the
@@ -339,7 +385,12 @@ export function useProductAnalytics(input: {
           disable_capture_url_hashes: true,
           mask_personal_data_properties: true,
           custom_personal_data_properties: CREDENTIAL_PARAMS,
+          // Each event leaves as it is captured, in the same tick, so a
+          // decline finds none waiting in a batch.
+          request_batching: false,
+          disable_compression: true,
           before_send: (capture) => {
+            if (!allowed()) return null;
             const clean = sanitizeCapture(capture, excluded);
             // Set here, not registered: a sign-out's reset() drops registered
             // properties. Never geolocated, like Edge's and Backend's events.
@@ -348,6 +399,7 @@ export function useProductAnalytics(input: {
             return clean;
           },
         });
+        running = posthog;
         // First touch: the campaign the visitor arrived with, kept once.
         if (firstTouch)
           posthog.register_once({
@@ -363,32 +415,17 @@ export function useProductAnalytics(input: {
       });
       void client.then(
         (posthog) => {
-          // A decline (in this page or an earlier visit) is persisted as an
-          // opt-out; accepting again is what lifts it.
-          if (posthog.has_opted_out_capturing())
-            posthog.opt_in_capturing({ captureEventName: false });
           applyIdentity(posthog);
         },
         () => {
           // Blocked or unreachable: analytics stays off and the page is unaffected.
-          client = null;
+          if (start === withdrawals) client = null;
         },
       );
       return;
     }
-    if (consent !== "declined") return;
-    // Clear what an earlier visit stored even if PostHog is not loaded now.
-    clearPostHogStorage();
-    if (client)
-      void client.then(
-        (posthog) => {
-          posthog.reset();
-          clearPostHogStorage();
-          // Last, so the refusal itself is what stays: capture stops in this page.
-          posthog.opt_out_capturing();
-        },
-        () => {},
-      );
+    // Another tab's decline, or what an earlier visit stored before one.
+    if (consent === "declined") stopPostHog();
   }, [consent, token, app, excluded]);
 }
 

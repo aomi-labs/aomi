@@ -2,20 +2,10 @@
 // The pinned posthog-js SDK itself, not a recorder: what leaves the page after
 // every property the SDK adds on its own.
 import { act, cleanup, renderHook } from "@testing-library/react";
-import posthog, { type CaptureResult } from "posthog-js";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
-const sent: CaptureResult[] = [];
+import { recordPostHog } from "./posthog-recorder";
 
-beforeEach(() => {
-  // No event reaches the network.
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => new Response("{}")),
-  );
-  vi.stubGlobal("XMLHttpRequest", undefined);
-  localStorage.clear();
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -28,8 +18,8 @@ it("keeps every URL to utm parameters and never geolocates, also after a sign-ou
     "/?utm_source=google&utm_campaign=c1&gclid=click-1&thread=t-secret&wallet=0xabc#frag",
   );
   localStorage.setItem("aomi-cookie-consent", "accepted");
+  const { sent, names } = recordPostHog();
   const analytics = await import("./analytics");
-  posthog.on("eventCaptured", (event: CaptureResult) => void sent.push(event));
   renderHook(() =>
     analytics.useProductAnalytics({
       token: "phc_test",
@@ -37,20 +27,16 @@ it("keeps every URL to utm parameters and never geolocates, also after a sign-ou
       excluded: () => false,
     }),
   );
-  await vi.waitFor(() => expect(posthog.__loaded).toBe(true));
-  await act(async () => {});
-
-  posthog.capture("first");
+  await vi.waitFor(() => expect(names()).toEqual(["$pageview"]));
   analytics.identifyAccount({ kind: "user", id: "acct_1" });
   await act(async () => {});
   // Signing out resets the SDK, which drops everything it had registered.
   analytics.identifyAccount(null);
   await act(async () => {});
-  posthog.capture("signed_out");
+  window.history.pushState(null, "", "/signed-out?thread=t-secret");
+  await act(async () => {});
 
-  expect(sent.map((event) => event.event)).toEqual(
-    expect.arrayContaining(["first", "$identify", "signed_out"]),
-  );
+  expect(names()).toEqual(["$pageview", "$identify", "$pageview"]);
   for (const event of sent) {
     const payload = JSON.stringify(event);
     expect(payload, event.event).not.toContain("t-secret");
