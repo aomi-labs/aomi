@@ -65,10 +65,17 @@ export function useCookieConsent() {
     setConsent(readConsent());
     setIsLoaded(true);
     const sync = () => setConsent(readConsent());
-    window.addEventListener("storage", sync);
+    // What the event reports, not what storage holds by now: another tab may
+    // have accepted again since. A null key means that all of it was cleared.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== CONSENT_KEY && event.key !== null) return;
+      if (event.newValue !== "accepted") stopPostHog();
+      sync();
+    };
+    window.addEventListener("storage", onStorage);
     window.addEventListener(CONSENT_EVENT, sync);
     return () => {
-      window.removeEventListener("storage", sync);
+      window.removeEventListener("storage", onStorage);
       window.removeEventListener(CONSENT_EVENT, sync);
     };
   }, []);

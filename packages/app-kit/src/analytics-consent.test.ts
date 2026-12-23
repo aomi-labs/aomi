@@ -63,11 +63,20 @@ const stored = () =>
     Object.keys(store).filter((key) => /^(?:__)?ph_/.test(key)),
   );
 
-/** Another tab's choice: storage changes at once, its event comes later. */
-function otherTab(value: "accepted" | "declined") {
-  localStorage.setItem(KEY, value);
-  return () =>
-    act(() => void window.dispatchEvent(new StorageEvent("storage")));
+/**
+ * Another tab's choices: storage changes at once, its events come later, one
+ * task each. A null choice is a removal.
+ */
+function otherTab(...values: ("accepted" | "declined" | null)[]) {
+  const events = values.map((newValue) => {
+    const oldValue = localStorage.getItem(KEY);
+    if (newValue) localStorage.setItem(KEY, newValue);
+    else localStorage.removeItem(KEY);
+    return new StorageEvent("storage", { key: KEY, oldValue, newValue });
+  });
+  return () => {
+    for (const event of events) act(() => void window.dispatchEvent(event));
+  };
 }
 
 beforeEach(() => localStorage.clear());
@@ -118,6 +127,61 @@ it("never retries a failed event after a decline, also once accepted again", asy
   window.dispatchEvent(new Event("pagehide"));
   expect(posthog.sent).toHaveLength(tries);
   expect(posthog.beacon).not.toHaveBeenCalled();
+});
+
+it.each([["declined"], [null]] as const)(
+  "drops failed events when another tab withdraws (%s) and accepts before this tab hears of it",
+  async (withdrawal) => {
+    const page = await acceptedPage();
+    page.identify({ kind: "user", id: "acct_1" });
+    await settle();
+    vi.useFakeTimers();
+    posthog.network.status = 503;
+    visit("/failed");
+    await vi.advanceTimersByTimeAsync(0);
+    const tries = posthog.sent.length;
+    expect(posthog.names().at(-1)).toBe("$pageview");
+
+    const announce = otherTab(withdrawal, "accepted");
+    expect(localStorage.getItem(KEY)).toBe("accepted");
+    announce();
+    posthog.network.status = 200;
+    visit("/after");
+    page.identify({ kind: "user", id: "acct_2" });
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(posthog.sent).toHaveLength(tries);
+    expect(posthog.beacon).not.toHaveBeenCalled();
+    expect(stored()).toEqual([]);
+
+    // The accept counts from the next page load, as a new visitor.
+    vi.useRealTimers();
+    await load();
+    await vi.waitFor(() => expect(posthog.names()).toEqual(["$pageview"]));
+    expect(posthog.sent[0]!.properties.distinct_id).not.toBe("acct_1");
+  },
+);
+
+it("keeps running through another tab's unrelated storage", async () => {
+  await acceptedPage();
+  act(
+    () =>
+      void window.dispatchEvent(
+        new StorageEvent("storage", { key: "theme", newValue: "dark" }),
+      ),
+  );
+  visit("/still-on");
+  await settle();
+  expect(posthog.names()).toEqual(["$pageview", "$pageview"]);
+});
+
+it("does not start when another tab withdraws and accepts while the SDK loads", async () => {
+  const page = await load();
+  page.accept();
+  otherTab("declined", "accepted")();
+  await settle();
+  expect(posthog.fetch).not.toHaveBeenCalled();
 });
 
 it("counts a new visitor from the page load after accepting again", async () => {

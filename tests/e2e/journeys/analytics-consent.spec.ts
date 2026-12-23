@@ -12,6 +12,7 @@ type Capture = {
 async function recordPostHog(page: Page) {
   const requests: string[] = [];
   const events: Capture[] = [];
+  const network = { status: 200 };
   await page.route(/posthog\.com/, async (route) => {
     const request = route.request();
     requests.push(request.url());
@@ -32,7 +33,7 @@ async function recordPostHog(page: Page) {
             : [parsed]),
       );
     }
-    await route.fulfill({ status: 200, json: { status: 1 } });
+    await route.fulfill({ status: network.status, json: { status: 1 } });
   });
   // The SDK drops automated browsers, by any of these.
   await page.addInitScript(() => {
@@ -45,6 +46,7 @@ async function recordPostHog(page: Page) {
       Object.defineProperty(navigator, name, { get: () => value });
   });
   return {
+    network,
     requests,
     events,
     named: (event: string) => events.filter((entry) => entry.event === event),
@@ -172,4 +174,50 @@ test("a decline in another tab silences this one at once, and one browser never 
       Object.keys(localStorage).filter((key) => key.includes("ph_")),
     ),
   ).toEqual([]);
+});
+
+test("a decline and quick re-accept in another tab still end this one, with its failed event", async ({
+  page,
+  agent: _agent,
+}) => {
+  const posthog = await recordPostHog(page);
+  await visit(page, AD);
+  await page.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect.poll(() => posthog.named("$pageview").length).toBe(1);
+
+  // Opened from this tab, it shares its process, where storage is ahead of the
+  // events that report it. It sends nothing itself: robots.txt has no script.
+  const opened = page.context().waitForEvent("page");
+  await page.evaluate(() => void window.open("/robots.txt"));
+  const tab = await opened;
+  await tab.waitForLoadState();
+
+  posthog.network.status = 503;
+  const failed = page.waitForResponse(/posthog\.com/);
+  await page.evaluate(() => history.pushState(null, "", "/?failed=1"));
+  await page.evaluate(() => history.pushState(null, "", "/settings"));
+  await failed;
+  const heard = page.evaluate(
+    () =>
+      new Promise<unknown[]>((done) => {
+        const values: unknown[] = [];
+        addEventListener("storage", (event) => {
+          if (event.key !== "aomi-cookie-consent") return;
+          values.push(event.newValue, localStorage.getItem(event.key));
+          if (event.newValue === "accepted") done(values);
+        });
+      }),
+  );
+  await tab.evaluate(() => {
+    localStorage.setItem("aomi-cookie-consent", "declined");
+    localStorage.setItem("aomi-cookie-consent", "accepted");
+  });
+  // This tab hears of the decline when storage already says accepted.
+  expect(await heard).toEqual(["declined", "accepted", "accepted", "accepted"]);
+  posthog.network.status = 200;
+  const sent = posthog.requests.length;
+  await page.evaluate(() => history.pushState(null, "", "/after"));
+  // Longer than the SDK's first retries of the failed event.
+  await page.waitForTimeout(12_000);
+  expect(posthog.requests).toHaveLength(sent);
 });
