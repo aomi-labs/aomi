@@ -1,6 +1,5 @@
 "use client";
 
-import { useRuntimeAccount } from "@/frame/runtime-account";
 import { Invite, useOnboarding } from "@/frame/onboarding";
 import { useState } from "react";
 import { useNotification } from "@aomi-labs/react";
@@ -23,6 +22,7 @@ export function PaymentRequiredGate() {
       data-testid={testIds.paygate}
     >
       <CreditNotice
+        guestAllowanceExhausted={paymentNotification.guestAllowanceExhausted}
         onPaid={() => dismissNotification(paymentNotification.id)}
       />
       <button
@@ -42,15 +42,16 @@ const ignoreInvite = () => {};
 export function CreditNotice({
   onPaid,
   active = true,
+  guestAllowanceExhausted = false,
 }: {
   onPaid?: () => void;
   active?: boolean;
+  guestAllowanceExhausted?: boolean;
 }) {
   const onboarding = useOnboarding();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paid, setPaid] = useState(false);
-  const account = useRuntimeAccount();
-  if (onboarding || account?.kind === "guest")
+  if (onboarding || guestAllowanceExhausted)
     return (
       <div
         role="status"
