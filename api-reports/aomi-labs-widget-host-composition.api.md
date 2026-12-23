@@ -14,9 +14,9 @@ import { AomiAccountProfile } from '@aomi-labs/client';
 import type { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
-import { AomiPolicyChange } from '@aomi-labs/client';
 import type { AomiPublicPackage } from '@aomi-labs/client';
-import { AomiWalletPolicies } from '@aomi-labs/client';
+import { AomiRuleChange } from '@aomi-labs/client';
+import { AomiWalletRules } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
 import type { Chain } from 'viem';
 import { ClassProp } from 'class-variance-authority/types';
@@ -625,32 +625,6 @@ export function PackageTile(input: {
 // @public (undocumented)
 export function parseRpcOverrides(raw: string): Record<number, string>;
 
-// @public
-export function PolicyChangeCard(input: {
-    change: AomiPolicyChange;
-    client: PolicyClient;
-    onDecided: (policies: AomiWalletPolicies, outcome: "approved" | "declined") => void;
-    onStale: () => void;
-    onLater?: () => void;
-    className?: string;
-}): JSX.Element;
-
-// @public
-export function PolicyChangePanel(input: PolicyChangePanelProps): JSX.Element;
-
-// @public (undocumented)
-export type PolicyChangePanelProps = {
-    client: PolicyClient;
-    changeId: string;
-    onClose: () => void;
-};
-
-// @public
-export type PolicyFocus = {
-    wallet: string;
-    policy?: string;
-};
-
 // @public (undocumented)
 export function Popover(input: React_2.ComponentProps<typeof PopoverPrimitive.Root>): JSX.Element;
 
@@ -677,6 +651,31 @@ export function requestSettingsOpen(tab: SettingsTab): void;
 
 // @public
 export function requestWalletPickerOpen(): void;
+
+// @public
+export function RuleChangeCard(input: {
+    change: AomiRuleChange;
+    client: RulesClient;
+    onDecided: (rules: AomiWalletRules, outcome: "approved" | "declined") => void;
+    onStale: () => void;
+    onLater?: () => void;
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function RuleChangePanel(input: RuleChangePanelProps): JSX.Element;
+
+// @public (undocumented)
+export type RuleChangePanelProps = {
+    client: RulesClient;
+    changeId: string;
+    onClose: () => void;
+};
+
+// @public
+export type RuleFocus = {
+    wallet: string;
+};
 
 // @public
 export function SearchField(input: {
@@ -734,13 +733,13 @@ export function SettingsModal(input: {
     initialTab?: SettingsTab;
     tab?: SettingsTab;
     onTabChange?: (tab: SettingsTab) => void;
-    policyFocus?: PolicyFocus;
+    ruleFocus?: RuleFocus;
     accountOnly?: boolean;
     initialTopUp?: boolean;
 }): JSX.Element;
 
 // @public
-export type SettingsTab = "general" | "account" | "connections" | "policies" | "policy" | "usage";
+export type SettingsTab = "general" | "account" | "connections" | "rules" | "usage";
 
 // @public (undocumented)
 export function SheetAlert(input: {
