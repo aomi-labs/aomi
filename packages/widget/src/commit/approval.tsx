@@ -18,10 +18,14 @@ import {
 } from "@aomi-labs/client";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { approveRuleChange } from "@/account/rules/rule-change-card";
-import { rulesFailure } from "@/account/rules/rules-format";
+import { rulesErrorCode, rulesFailure } from "@/account/rules/rules-format";
 import { useShellAomi } from "@/account/transport";
+import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { useAomiWalletKit } from "@/wallet/context";
-import { TransactionReview } from "@/sidebar/activity/transaction-review";
+import {
+  TransactionReview,
+  type StatusAction,
+} from "@/sidebar/activity/transaction-review";
 import { useApprovalAuthority } from "./approval-authority";
 import { useSignHref, useSignUrl } from "./sign-href";
 
@@ -49,12 +53,13 @@ export function approveLabel(commit: CommitView): string {
   return legs > 1 ? `Approve ${legs} transactions` : "Approve transaction";
 }
 
-/** Why the agent wallet may not sign; Settings changes it. */
+/** Why an approval was refused, in the words of what fixes it. */
 const REFUSALS: Record<string, string> = {
   commit_wallet_paused: "This wallet is paused. Nothing was signed.",
   commit_wallet_archived: "This wallet is archived. Nothing was signed.",
   commit_wallet_no_access:
     "This connection can't use this wallet. Nothing was signed.",
+  login_stale: "Saving a rule needs a recent sign-in.",
 };
 
 function approvalError(error: unknown): string {
@@ -67,10 +72,15 @@ function approvalError(error: unknown): string {
   return error instanceof Error ? error.message : "The request failed";
 }
 
-/** Runs one approve or reject at a time and keeps its error line. */
+/**
+ * Runs one approve or reject at a time and keeps its error line, with a
+ * sign-in button (`action`) when the login is too old for the step.
+ */
 export function useApprovalStep() {
+  const kit = useAomiWalletKit();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [action, setAction] = useState<StatusAction>();
   const run = async (
     step: () => Promise<unknown>,
     onError?: (caught: unknown) => boolean | void,
@@ -78,23 +88,29 @@ export function useApprovalStep() {
     if (busy) return;
     setBusy(true);
     setError(undefined);
+    setAction(undefined);
     try {
       await step();
     } catch (caught) {
       if (onError?.(caught)) return;
       setError(approvalError(caught));
+      if (rulesErrorCode(caught) === "login_stale")
+        setAction({
+          label: "Sign in again",
+          onClick: () => void signOutAndDisconnect(kit).catch(() => undefined),
+        });
     } finally {
       setBusy(false);
     }
   };
-  return { busy, error, run };
+  return { busy, error, action, run };
 }
 
 /**
  * The first ask's `allow`, saved for the agent wallet that signs `commit`:
  * the rule goes in by its id, a change that waits for the owner is approved
  * here (signed in the admin wallet when one must sign), then `approve` runs.
- * Saved but not approved says so and leaves the card open.
+ * A rule left waiting says so and leaves the card open.
  */
 function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   const aomi = useShellAomi();
@@ -119,8 +135,9 @@ function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
       try {
         await approveRuleChange(aomi, saved.rules.pending, kit);
       } catch (caught) {
+        if (rulesErrorCode(caught) === "login_stale") throw caught;
         throw new Error(
-          `The rule is saved, but approving the change failed. ${rulesFailure(caught, "Approve it in Settings › Rules.")}`,
+          `The rule still needs your approval. ${rulesFailure(caught, "Approve it in Settings › Rules.")}`,
         );
       }
     await approve();
@@ -137,7 +154,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
   const { supportedChains } = useAomiWalletKit();
   const authority = useApprovalAuthority();
   const [forbidden, setForbidden] = useState(false);
-  const { busy, error, run } = useApprovalStep();
+  const { busy, error, action, run } = useApprovalStep();
   const id = commit.commit_id;
   const linkOnly = !authority || forbidden;
   const signUrl = useSignUrl(linkOnly ? id : undefined);
@@ -173,6 +190,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
       notices={accountChangeNotices(commit)}
       status={error}
       statusIsError={Boolean(error)}
+      statusAction={action}
       rules={commit.rules}
       onAllow={
         allow && !linkOnly ? () => void run(allow, onApproveError) : undefined
@@ -228,7 +246,7 @@ export function CommitApprovePanel({
   pendingLabel?: string;
 }) {
   const { supportedChains } = useAomiWalletKit();
-  const { busy, error, run } = useApprovalStep();
+  const { busy, error, action, run } = useApprovalStep();
   const view = handle.view;
   const review = handle.review;
   const allow = useAllow(view, () => handle.approve(view));
@@ -272,6 +290,7 @@ export function CommitApprovePanel({
       notices={accountChangeNotices(view)}
       status={error}
       statusIsError={Boolean(error)}
+      statusAction={action}
       rules={view.rules}
       onAllow={allow ? () => void run(allow, refresh) : undefined}
       allowing={busy}

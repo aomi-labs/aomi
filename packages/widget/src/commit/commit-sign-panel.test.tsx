@@ -942,6 +942,88 @@ describe("CommitSignPanel · approvals", () => {
     );
   });
 
+  it("offers to sign in again when the login is too old to save a rule", async () => {
+    const pending = {
+      id: "change-1",
+      agent_wallet_id: "g-1",
+      wallet_name: "Trading",
+      lines: [{ text: "Send USDC to 0xb0b", loosens: true }],
+      state: "awaiting_admin",
+      proposed_by: "portal",
+      expires_at: 4_000_000_000,
+      signer: null,
+      sign_message: null,
+    };
+    const rule = {
+      id: "send:address:0xb0b:usdc",
+      action: "send",
+      token: "usdc",
+      place: { kind: "address", address: "0xb0b" },
+      since: 1_760_000_000,
+      symbol: "USDC",
+    };
+    const rules = {
+      agent_wallet_id: "g-1",
+      wallet_name: "Trading",
+      revision: 0,
+      rules: [],
+      admin: { kind: "aomi_managed" },
+      admin_wallets: [],
+      stopped_until: null,
+      pending,
+      ask_mode: "ask_client",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith("/agent-wallets"))
+          return Response.json({
+            pause_all: false,
+            wallets: [
+              {
+                id: "g-1",
+                name: "Trading",
+                addresses: [{ family: "evm", address: signer, wallet_id: "w" }],
+                connections: [],
+              },
+            ],
+          });
+        if (path.endsWith("/g-1/rules"))
+          return Response.json(
+            init?.method === "POST" ? { status: "waiting", rules } : rules,
+          );
+        if (path.endsWith("/rule-changes/change-1/approve"))
+          return Response.json({ error: "login_stale" }, { status: 403 });
+        return Response.json({ connections: [] });
+      }),
+    );
+    const { handle, writes } = await open(
+      parked({
+        rules: {
+          asks: [
+            {
+              reason: "new_address",
+              title: "New address",
+              detail: "No rule names this address.",
+              allow: rule,
+            },
+          ],
+          limits: [],
+        },
+      } as Partial<CommitRefView>),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Allow this address" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Saving a rule needs a recent sign-in. Sign in again",
+    );
+    expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
+    expect(writes).toEqual([]);
+  });
+
   it("asks a session that cannot approve to sign in on Aomi", async () => {
     const { handle } = await open(parked({ can_approve: false }));
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);

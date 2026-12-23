@@ -106,7 +106,11 @@ type WalletChip = Extract<Display["chips"][number], { kind: "wallet" }>;
 const sameAccount = (a: string, b: string) =>
   a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
 
-type StatusLink = { label: string; href: string };
+/** What to do about the status line: a page to open, or a step to run here. */
+export type StatusAction = { label: string } & (
+  | { href: string }
+  | { onClick: () => void }
+);
 
 const statusActionClass =
   "text-aomi-fg font-medium underline underline-offset-2";
@@ -163,7 +167,7 @@ export function TransactionReview({
   statusIsError?: boolean;
   /** A link after the status: it opens a page beside this one, which keeps
    * its signature. */
-  statusAction?: StatusLink;
+  statusAction?: StatusAction;
   recoveringExistingAttempt?: boolean;
   onApprove: () => void;
   onApproveAll?: () => void;
@@ -360,14 +364,24 @@ export function TransactionReview({
           {statusAction ? (
             <>
               {" "}
-              <a
-                href={statusAction.href}
-                target="_blank"
-                rel="noreferrer"
-                className={statusActionClass}
-              >
-                {statusAction.label}
-              </a>
+              {"href" in statusAction ? (
+                <a
+                  href={statusAction.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={statusActionClass}
+                >
+                  {statusAction.label}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={statusAction.onClick}
+                  className={statusActionClass}
+                >
+                  {statusAction.label}
+                </button>
+              )}
             </>
           ) : null}
         </p>
