@@ -7,6 +7,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
+import { RouterProvider } from "@tanstack/react-router";
 
 import { PortalAomiFrame } from "./portal-aomi-frame";
 import { mountPortal } from "./portal-test-router";
@@ -385,6 +387,18 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(window.location.pathname).toBe("/chat/saved");
     expect(screen.getByTestId("aomi-frame").dataset.instance).toBe(
       initialInstance,
+    );
+  });
+
+  it("blocks native form submission until the composer has hydrated", async () => {
+    const { router } = await show();
+    const html = renderToString(<RouterProvider router={router as never} />);
+    const server = new DOMParser().parseFromString(html, "text/html");
+    const composer = server.querySelector('[data-testid="composer"]');
+    expect(composer?.getAttribute("data-send-disabled")).toBe("true");
+    expect(screen.getByTestId("composer")).toHaveAttribute(
+      "data-send-disabled",
+      "false",
     );
   });
 

@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import {
@@ -68,6 +69,8 @@ function PortalComposer({
   sendDisabled: boolean;
   opening: boolean;
 }) {
+  // Before hydration, Send would submit the native form and reload the page.
+  const hydrated = useHydrated();
   // A list that failed never confirms the link; the new chat is usable then.
   // A saved chat is not: the URL names a different one.
   const { threadListError, currentThreadId, isRemoteThread } = useAomiRuntime();
@@ -79,7 +82,7 @@ function PortalComposer({
   return (
     <AomiFrame.Composer
       withControl
-      sendDisabled={sendDisabled && !usable}
+      sendDisabled={!hydrated || (sendDisabled && !usable)}
       opening={opening && !usable}
       controlBarProps={{
         hideApiKey: true,
