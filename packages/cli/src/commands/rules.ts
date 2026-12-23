@@ -7,6 +7,7 @@ import {
   type AomiRuleAdmin,
   type AomiRuleChange,
   type AomiRulesChangeResult,
+  type AomiRulesProposal,
   type AomiWalletRules,
 } from "@aomi-labs/client";
 import {
@@ -156,6 +157,11 @@ async function open(
   return change;
 }
 
+/** Only the owner's own session decides; `aomi login` is an app of theirs. */
+const notOwner = (error: unknown) =>
+  error instanceof AomiApiError &&
+  (error.status === 401 || error.status === 403);
+
 /** What a refused write or decision means here; anything else is rethrown. */
 function refusal(error: unknown, url: string): never {
   if (error instanceof AomiApiError) {
@@ -166,9 +172,8 @@ function refusal(error: unknown, url: string): never {
       throw new CliError(
         "It was already decided, or the rules changed: aomi rules",
       );
-    // The owner's own session decides: an OAuth login opens the page instead.
-    if (error.status === 401 || error.status === 403)
-      throw new CliError(`This sign-in can't change rules; open ${url}`, 3);
+    if (notOwner(error))
+      throw new CliError(`This sign-in can't approve; open ${url}`, 3);
   }
   throw error;
 }
@@ -208,21 +213,26 @@ export const approve = decide("approve", "Approved");
 export const decline = decide("decline", "Declined");
 
 /**
- * Says how a write landed: applied, unchanged, or waiting for approval. With
- * `--yes` a change you approve on Aomi is approved here too; one an admin
- * wallet must sign prints its page. Waiting exits 3.
+ * Writes, or asks for `proposal` where this sign-in may not write, and says
+ * how it landed: applied, unchanged, or waiting for approval. With `--yes` a
+ * change you approve on Aomi is approved here too; one an admin wallet must
+ * sign prints its page. Waiting exits 3.
  */
 async function report(
   flags: WriteFlags,
   aomi: Aomi,
+  walletId: string,
   write: () => Promise<AomiRulesChangeResult>,
+  proposal: AomiRulesProposal,
 ): Promise<void> {
-  let result: AomiRulesChangeResult;
-  try {
-    result = await write();
-  } catch (error) {
-    refusal(error, baseUrlOf(flags));
-  }
+  let asked = false;
+  const result = await write()
+    .catch((error: unknown) => {
+      if (!notOwner(error)) throw error;
+      asked = true;
+      return aomi.account.rules.propose(walletId, proposal);
+    })
+    .catch((error: unknown) => refusal(error, baseUrlOf(flags)));
   let { status, rules } = result;
   const filed = status === "waiting" ? rules.pending : null;
   if (filed && !filed.signer && flags.yes)
@@ -247,7 +257,9 @@ async function report(
       out(
         filed.signer
           ? `Sign at ${changeUrl(flags, filed.id)}   ${filed.signer.address} must sign`
-          : `aomi rules approve ${filed.id}`,
+          : asked
+            ? `Approve at ${changeUrl(flags, filed.id)}`
+            : `aomi rules approve ${filed.id}`,
       );
     }
   }
@@ -274,7 +286,13 @@ export async function add(flags: WriteFlags, input?: string): Promise<void> {
     );
   const aomi = await connect(flags);
   const walletId = await walletOf(aomi, flags);
-  await report(flags, aomi, () => aomi.account.rules.save(walletId, rule));
+  await report(
+    flags,
+    aomi,
+    walletId,
+    () => aomi.account.rules.save(walletId, rule),
+    { set: [rule] },
+  );
 }
 
 /** `aomi rules remove <rule-id>`. */
@@ -284,5 +302,11 @@ export async function remove(flags: WriteFlags, id: string) {
   const held = await aomi.account.rules.get(walletId);
   if (!held.rules.some((view) => view.rule.id === id))
     throw new CliError(`No rule ${id} on this wallet: aomi rules`);
-  await report(flags, aomi, () => aomi.account.rules.remove(walletId, id));
+  await report(
+    flags,
+    aomi,
+    walletId,
+    () => aomi.account.rules.remove(walletId, id),
+    { remove: [id] },
+  );
 }

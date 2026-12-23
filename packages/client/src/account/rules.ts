@@ -134,6 +134,9 @@ export type AomiRulesChangeRequest = {
   instant?: string[];
 };
 
+/** Rules an app asks for: ones to add or put in place, ids to remove. */
+export type AomiRulesProposal = { set?: AomiRule[]; remove?: string[] };
+
 /** `waiting`: the change is in `rules.pending` until the admin approves. */
 export type AomiRulesChangeResult = {
   status: "applied" | "waiting" | "unchanged";
@@ -204,6 +207,8 @@ export const RULE_ERROR_CODES = {
 export const rulePaths = {
   wallet: (id: string) =>
     `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules`,
+  propose: (id: string) =>
+    `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules/propose`,
   history: (id: string) =>
     `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules/history`,
   catalog: "/v1/account/rules/catalog",
@@ -485,6 +490,21 @@ export class AccountRulesTransport {
         id,
       ),
     }));
+  }
+
+  /**
+   * Ask the owner for a change, from an app the owner signed in to. Only the
+   * owner's own session may `change` rules. Answers as `change` does.
+   */
+  async propose(
+    agentWalletId: string,
+    proposal: AomiRulesProposal,
+  ): Promise<AomiRulesChangeResult> {
+    return parseChangeResult(
+      await this.request("POST", rulePaths.propose(agentWalletId), {
+        body: proposal,
+      }),
+    );
   }
 
   /** What the wallet did lately that its rules counted, newest first. */

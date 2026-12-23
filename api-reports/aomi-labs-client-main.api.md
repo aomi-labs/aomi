@@ -333,6 +333,7 @@ export class AccountRulesTransport {
     history(agentWalletId: string, options?: {
         signal?: AbortSignal;
     }): Promise<AomiRuleHistoryLine[]>;
+    propose(agentWalletId: string, proposal: AomiRulesProposal): Promise<AomiRulesChangeResult>;
     remove(agentWalletId: string, id: string): Promise<AomiRulesChangeResult>;
     revise(agentWalletId: string, build: (held: AomiWalletRules) => AomiRulesChangeRequest): Promise<AomiRulesChangeResult>;
     save(agentWalletId: string, rule: AomiRule): Promise<AomiRulesChangeResult>;
@@ -1875,6 +1876,12 @@ export type AomiRulesChangeRequest = {
 export type AomiRulesChangeResult = {
     status: "applied" | "waiting" | "unchanged";
     rules: AomiWalletRules;
+};
+
+// @public
+export type AomiRulesProposal = {
+    set?: AomiRule[];
+    remove?: string[];
 };
 
 // @public

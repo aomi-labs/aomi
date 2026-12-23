@@ -510,6 +510,7 @@ export type {
   AomiRulePlace,
   AomiRuleView,
   AomiRulesChangeRequest,
+  AomiRulesProposal,
   AomiRulesChangeResult,
   AomiWalletRules,
 } from "./account/rules";

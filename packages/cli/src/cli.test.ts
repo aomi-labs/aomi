@@ -1975,6 +1975,7 @@ describe("aomi rules", () => {
     wallets: "GET /v1/account/agent-wallets",
     rules: `GET /v1/account/agent-wallets/${WALLET}/rules`,
     write: `POST /v1/account/agent-wallets/${WALLET}/rules`,
+    propose: `POST /v1/account/agent-wallets/${WALLET}/rules/propose`,
     history: `GET /v1/account/agent-wallets/${WALLET}/rules/history`,
     change: `GET /v1/account/rule-changes/${CHANGE}`,
     approve: `POST /v1/account/rule-changes/${CHANGE}/approve`,
@@ -2071,6 +2072,24 @@ describe("aomi rules", () => {
     expect(approved.code).toBe(0);
     expect(requests.at(-1)).toMatchObject({ key: paths.approve, body: "{}" });
     expect(approved.stdout).toBe("Applied\n");
+  });
+
+  it("asks for the change where this sign-in may not write, with the page to approve it", async () => {
+    routes[paths.write] = () =>
+      Response.json({ error: "scope_denied" }, { status: 403 });
+    routes[paths.propose] = { status: "waiting", rules: waiting };
+    const added = await rules("add", JSON.stringify(raised));
+    expect(added.code).toBe(3);
+    expect(added.stdout).toContain(
+      `Filed as ${CHANGE} · waiting for approval\n  ↑ Uniswap · a day: 200 → 400 USDC\nApprove at ${BASE}/rules/${CHANGE}`,
+    );
+    routes[paths.propose] = { status: "applied", rules: body };
+    expect((await rules("remove", ID)).stdout).toBe("Applied\n");
+    expect(
+      requests
+        .filter((request) => request.key === paths.propose)
+        .map((request) => JSON.parse(request.body)),
+    ).toEqual([{ set: [raised] }, { remove: [ID] }]);
   });
 
   it("leaves a change an admin wallet must sign waiting, with its page", async () => {
