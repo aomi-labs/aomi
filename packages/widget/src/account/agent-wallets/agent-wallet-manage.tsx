@@ -77,12 +77,7 @@ export function AgentWalletManage({
   const [filed, setFiled] = useState<AomiWalletRules | null>(null);
   const archived = wallet.archived_at !== null;
   const paused = wallet.paused || pausedAll;
-  // Deposits go where the funds live: an operating address, when the wallet
-  // has one, not the key.
-  const addresses = wallet.addresses.map((entry) => ({
-    ...entry,
-    address: entry.operating_address ?? entry.address,
-  }));
+  const { addresses } = wallet;
 
   if (receive)
     return (

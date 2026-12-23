@@ -16,7 +16,8 @@ it.
 `approveChange`, `declineChange`) on `/v1/account/agent-wallets/:id/rules`,
 `/v1/account/rules/catalog` and `/v1/account/rule-changes/:id`. Policy types,
 on-chain enforcement (`enforce`, `AomiPolicySentError`, Swig and MetaMask
-steps), `transactionSafety`, `account.guard` and `transactionSafetyMode` on
+steps), an address's `operating_address`, a profile's `operating_accounts` and
+`onchain_policy_bindings`, `transactionSafety`, `account.guard` and `transactionSafetyMode` on
 Pipeline inputs are removed. `CommitView.rules` carries a commit's asks and
 limits, and a simulation's `positions` what it did in each app. A review's
 safety decision refuses only when it is `blocked`.

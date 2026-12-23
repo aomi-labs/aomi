@@ -104,11 +104,7 @@ function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   // A commit names its signer, not its agent wallet.
   const signer = commit.signer.toLowerCase();
   const wallet = agents.data?.wallets.find((entry) =>
-    entry.addresses.some((address) =>
-      [address.address, address.operating_address].some(
-        (held) => held?.toLowerCase() === signer,
-      ),
-    ),
+    entry.addresses.some(({ address }) => address.toLowerCase() === signer),
   );
   if (!allow || !wallet) return undefined;
   return async () => {

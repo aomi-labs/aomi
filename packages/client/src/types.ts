@@ -244,76 +244,12 @@ export interface AomiDelegatedAccount {
   revocation_reason: string | null;
 }
 
-export interface AomiOperatingAccount {
-  id: number;
-  owner: AomiOnchainAddress;
-  operating: AomiOnchainAddress;
-  chain_ref: string;
-  provider: string;
-  kind: string;
-  status: AomiAccountRecordStatus;
-  version: number;
-  created_at: number;
-  updated_at: number;
-}
-
-export type AomiPolicyWindow =
-  | { unit: "slots"; value: number }
-  | { unit: "blocks"; value: number }
-  | { unit: "seconds"; value: number };
-
-export type AomiOnchainPolicyRule =
-  | { type: "allowed_call_target"; target: AomiOnchainAddress }
-  | { type: "lifetime_native_asset_limit"; amount: string }
-  | {
-      type: "recurring_native_asset_limit";
-      amount: string;
-      window: AomiPolicyWindow;
-    }
-  | {
-      type: "lifetime_token_asset_limit";
-      mint: AomiOnchainAddress;
-      amount: string;
-    }
-  | {
-      type: "recurring_token_asset_limit";
-      mint: AomiOnchainAddress;
-      amount: string;
-      window: AomiPolicyWindow;
-    };
-
-export interface AomiOnchainPolicy {
-  version: number;
-  rules: AomiOnchainPolicyRule[];
-}
-
-export type AomiProviderBinding = {
-  provider: "swig";
-  binding: { swig_account: AomiOnchainAddress; role_id: number };
-};
-
-export interface AomiOnchainPolicyBinding {
-  id: number;
-  owner: AomiOnchainAddress;
-  delegate: AomiOnchainAddress;
-  operating_account_id: number;
-  policy: AomiOnchainPolicy;
-  provider_binding: AomiProviderBinding;
-  status: AomiAccountRecordStatus;
-  created_at: number;
-  updated_at: number;
-  confirmed_at: number | null;
-  revoked_at: number | null;
-}
-
 export interface AomiAccountProfile {
   user: AomiUser;
   auth_providers: AomiAuthProvider[];
   user_accounts: AomiUserAccount[];
   signing_policies: AomiSigningPolicy[];
   delegated_accounts: AomiDelegatedAccount[];
-  operating_accounts: AomiOperatingAccount[];
-  onchain_policy_bindings: AomiOnchainPolicyBinding[];
 }
 
 export type AomiWalletFamily = "evm" | "svm";
@@ -491,12 +427,7 @@ export interface AomiPackage extends AomiPublicPackage {
   running?: {
     release: number | null;
     version: string | null;
-    why:
-      | "live"
-      | "range"
-      | "last_verified"
-      | "needs_consent"
-      | "no_match";
+    why: "live" | "range" | "last_verified" | "needs_consent" | "no_match";
   } | null;
   /** Set once this person accepted the package's warning; it stays accepted across releases. */
   consent?: { accepted_at: string } | null;

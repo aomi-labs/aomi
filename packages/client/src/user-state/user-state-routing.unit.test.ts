@@ -62,8 +62,6 @@ function profile(
         revocation_reason: null,
       },
     ],
-    operating_accounts: [],
-    onchain_policy_bindings: [],
   };
 }
 

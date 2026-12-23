@@ -224,7 +224,6 @@ describe("agent wallets", () => {
         family: "svm",
         address: "B4KZ1111",
         wallet_id: "w_13",
-        operating_address: "Swig1111",
       },
     ],
     connections: [
