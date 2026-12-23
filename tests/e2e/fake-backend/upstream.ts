@@ -204,36 +204,26 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
     // at once; one that gives power, or names an admin or an Instant
     // connection, waits as a rule change the owner's own session decides.
     const rulesPath =
-      url.pathname === `/v1/account/agent-wallets/${AGENT_GROUP.id}/policy`;
+      url.pathname === `/v1/account/agent-wallets/${AGENT_GROUP.id}/rules`;
     const changePath =
-      /^\/v1\/account\/policy-changes\/([^/]+)(?:\/(approve|decline))?$/.exec(
+      /^\/v1\/account\/rule-changes\/([^/]+)(?:\/(approve|decline))?$/.exec(
         url.pathname,
       );
-    const stepPrefix = `/v1/account/agent-wallets/${AGENT_GROUP.id}/policy/enforcement/`;
-    const stepPath = url.pathname.startsWith(stepPrefix)
-      ? /^([^/]+)\/(prepare|confirm)$/.exec(
-          url.pathname.slice(stepPrefix.length),
-        )
-      : null;
     if (
       rulesPath ||
       changePath ||
-      stepPath ||
-      url.pathname === "/v1/account/policy/catalog"
+      url.pathname === "/v1/account/rules/catalog"
     ) {
       const principal = verifyBearer(request, "aomi-backend");
       record(principal);
       if (!principal)
         return json(response, 401, { error: { code: "invalid_token" } });
       const owner = principal.sub;
-      const state =
-        walletRules.get(owner) ??
-        ({
-          revision: 0,
-          rules: NO_RULES,
-          admin: { kind: "aomi_managed" },
-          deployed: {},
-        } as FakeRules);
+      const state = walletRules.get(owner) ?? {
+        revision: 0,
+        rules: [],
+        admin: { kind: "aomi_managed" },
+      };
       walletRules.set(owner, state);
       // A change nobody decided in time is closed before anything reads it.
       const now = Math.floor(Date.now() / 1000);
@@ -244,7 +234,6 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         (entry) =>
           entry.owner === owner && entry.change.state === "awaiting_admin",
       )?.change;
-      const body = () => rulesBody(state, pending ?? null);
       // The backend's check that the caller is the owner's own session.
       // True once it has answered 403: `json` returns nothing to test.
       const ownerOnly = () => {
@@ -258,141 +247,43 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         if (error) json(response, 403, { error });
         return error !== null;
       };
-      if (method === "GET" && !rulesPath && !changePath && !stepPath)
+      if (method === "GET" && !rulesPath && !changePath)
         return json(response, 200, RULES_CATALOG);
-      if (method === "GET" && rulesPath) return json(response, 200, body());
-      if (method === "POST" && stepPath) {
-        // The owner's own wallet does what prepare answers, and confirm
-        // reads the chain (or the signature) and starts a waiting rule.
-        if (ownerOnly()) return;
-        const provider = PROVIDERS[stepPath[1]!];
-        const sent = JSON.parse(await readBody(request)) as {
-          network: string;
-          rule: string;
-          revision: number;
-          owner?: string;
-          remove?: boolean;
-          signature?: string;
-        };
-        if (!provider || provider.network !== sent.network)
-          return json(response, 404, {
-            error: "policy_provider_not_found",
-            message: `\`${stepPath[1]}\` cannot hold this wallet's rules on \`${sent.network}\``,
-          });
-        if (sent.revision !== state.revision)
-          return json(response, 409, { error: "rules_changed" });
-        const rule = state.rules.rules.find(
-          (entry) => fakeRuleKey(entry) === sent.rule,
-        );
-        const held = state.deployed[sent.rule];
-        if (!rule && !held)
-          return json(response, 404, { error: "rule_not_found" });
-        // A rule that was removed or has ended is taken off without `remove`.
-        const removing =
-          sent.remove === true ||
-          !rule ||
-          (rule.active_until !== undefined && rule.active_until <= now);
-        // The owner signed the revocation of a removed rule's grant: sending
-        // it, a plain transaction from their own wallet, is what is left.
-        const sending = !rule && held?.revoked === true;
-        if (stepPath[2] === "prepare") {
-          const current = removing
-            ? !held
-            : held?.amount === rule.amount &&
-              held?.active_until === rule.active_until;
-          // A removed rule has no rule left: the step is about what is held.
-          return json(response, 200, {
-            action: current
-              ? null
-              : sending
-                ? sendAction(provider)
-                : stepAction(provider, (rule ?? held)!),
-          });
-        }
-        // A grant, and the revoking of one, are signatures; a deployment
-        // that is already gone, and a sent revocation, need none.
-        if (
-          provider.family === "evm" &&
-          (!removing || held) &&
-          !sending &&
-          !/^0x[0-9a-f]+$/i.test(sent.signature ?? "")
-        )
-          return json(response, 422, {
-            error: "invalid_policy",
-            message: "A signature is required to confirm a grant",
-          });
-        if (removing && provider.family === "evm" && held && !sending) {
-          // The signed revocation is kept; the grant stays until it is sent.
-          held.revoked = true;
-        } else if (removing) delete state.deployed[sent.rule];
-        else if (rule) {
-          state.deployed[sent.rule] = {
-            amount: rule.amount,
-            active_until: rule.active_until,
-            // A grant is a signature: nothing is deployed, so no transaction.
-            tx: provider.family === "svm" ? (sent.signature ?? null) : null,
-          };
-          if (rule.awaiting) {
-            delete rule.awaiting;
-            rule.active_from = now;
-          }
-        }
-        return json(response, 200, { rules: body() });
-      }
+      if (method === "GET" && rulesPath)
+        return json(response, 200, rulesBody(state, pending ?? null));
       if (method === "POST" && rulesPath) {
         if (ownerOnly()) return;
         const sent = JSON.parse(await readBody(request)) as {
-          rules?: Partial<Omit<FakeRuleSet, "rules">> & {
-            rules?: Omit<FakeRule, "active_from">[];
-          };
-          admin?: FakeRules["admin"];
+          rules?: FakeRule[];
+          admin?: FakeAdmin;
           instant?: string[];
           revision?: number;
         };
         // Built from rules that moved since: refused, never overwritten.
         if (sent.revision !== undefined && sent.revision !== state.revision)
           return json(response, 409, { error: "rules_changed" });
-        // A rule keeps its start unless it is new or its amount or end moved;
-        // a new or moved end must be in the future.
-        const held = new Map(
-          state.rules.rules.map((rule) => [fakeRuleKey(rule), rule]),
-        );
-        let periodInvalid = false;
-        const rules = (sent.rules?.rules ?? []).map((rule) => {
-          const before = held.get(fakeRuleKey(rule));
-          const same =
-            before &&
-            before.amount === rule.amount &&
-            before.active_until === rule.active_until;
-          if (!same && rule.active_until !== undefined)
-            periodInvalid ||= rule.active_until <= now;
-          if (same) return { ...rule, ...stored(before) };
-          // A new rule a provider can hold starts when the owner signs its
-          // deployment, not before; any other starts at once.
-          const holder =
-            sent.rules?.mode === "whitelist" &&
-            !state.deployed[fakeRuleKey(rule)]
-              ? providerOf(rule, sent.rules.mode)
-              : undefined;
-          return holder
-            ? { ...rule, awaiting: holder }
-            : { ...rule, active_from: now };
-        });
-        if (periodInvalid)
-          return json(response, 400, { error: "rules_period_invalid" });
-        // A field left out of a write is a rule turned off.
-        const next: FakeRuleSet = sent.rules
-          ? { ...NO_RULES, ...sent.rules, rules }
+        const next = sent.rules
+          ? sent.rules.map((rule) => ({
+              ...rule,
+              id: fakeRuleId(rule),
+              since: rule.since ?? now,
+            }))
           : state.rules;
         const waits =
           Boolean(sent.admin || sent.instant?.length) ||
           loosens(state.rules, next);
         if (!waits) {
           if (JSON.stringify(next) === JSON.stringify(state.rules))
-            return json(response, 200, { status: "unchanged", rules: body() });
+            return json(response, 200, {
+              status: "unchanged",
+              rules: rulesBody(state, pending ?? null),
+            });
           state.rules = next;
           state.revision += 1;
-          return json(response, 200, { status: "applied", rules: body() });
+          return json(response, 200, {
+            status: "applied",
+            rules: rulesBody(state, pending ?? null),
+          });
         }
         if (pending)
           return json(response, 409, { error: "rules_change_pending" });
@@ -404,7 +295,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           state: "awaiting_admin",
           proposed_by:
             principal.auth_source === "cli_session" ? "cli" : "portal",
-          expires_at: Math.floor(Date.now() / 1000) + 24 * 3600,
+          expires_at: now + 24 * 3600,
           signer: state.admin.kind === "wallet" ? state.admin : null,
           sign_message:
             state.admin.kind === "wallet" ? "Aomi rule change" : null,
@@ -412,7 +303,6 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
             rules: next,
             admin: sent.admin ?? state.admin,
             instant: sent.instant ?? [],
-            // The rules it was filed against: approval is refused once they move.
             revision: state.revision,
           },
         };
@@ -521,15 +411,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       return json(response, 404, { error: "wallet_not_found" });
     }
 
-    // The API server's own translation (`BackendClient::account`): the public
-    // safety routes the client calls (reaching the API server, so with its
-    // audience) are the backend's under `/api`.
-    const safety = url.pathname.startsWith("/v1/account/transaction-safety");
-    const backendPath = safety
-      ? url.pathname.replace("/v1/", "/api/")
-      : url.pathname;
-    if (backendPath.startsWith("/api/")) {
-      const accountRoute = accountResponse(method, backendPath);
+    if (url.pathname.startsWith("/api/")) {
+      const accountRoute = accountResponse(method, url.pathname);
       if (!accountRoute) {
         record(null);
         const catalog = catalogResponse(url.pathname);
@@ -537,18 +420,10 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           ? json(response, 200, catalog)
           : json(response, 404, { error: "fixture_route_not_found" });
       }
-      const principal = verifyBearer(
-        request,
-        safety ? "aomi-api-server" : "aomi-backend",
-      );
+      const principal = verifyBearer(request, "aomi-backend");
       record(principal);
       if (!principal)
         return json(response, 401, { error: { code: "invalid_token" } });
-      if (accountRoute === "thread-safety") {
-        const threadId = decodeURIComponent(backendPath.split("/").at(-1)!);
-        if (owners.get(threadId) !== principal.sub)
-          return json(response, 404, { error: { code: "session_not_found" } });
-      }
       return json(response, 200, accountBody(accountRoute, principal));
     }
 
@@ -696,371 +571,104 @@ const AGENT_GROUP = {
   connections: [],
 };
 
-type FakeTo =
-  | { kind: "any_protocol" }
-  | { kind: "protocol"; id: string }
-  | { kind: "address"; address: string };
-/** A rule as the fake holds it; `amount` is a total that never resets. */
+/** A rule as the wire carries it; the fake gives it an id when it has none. */
 type FakeRule = {
-  asset: string;
-  amount: string;
-  to: FakeTo;
-  /** Unix seconds; set here, never by the client. Unset while `awaiting`. */
-  active_from?: number;
-  /** The provider whose deployment starts the rule; it has not started yet. */
-  awaiting?: string;
-  /** Unix seconds; left out, the rule is always on. */
-  active_until?: number;
+  id?: string;
+  action?: string;
+  token?: string;
+  limit?: { amount: string; per: string };
+  place: { kind: string; id?: string; address?: string };
+  chains?: string[];
+  name?: string;
+  until?: number;
+  since?: number;
 };
-type FakeRuleSet = {
-  mode: "whitelist" | "blacklist";
-  rules: FakeRule[];
-  linked_only: boolean;
-};
-const NO_RULES: FakeRuleSet = {
-  mode: "blacklist",
-  rules: [],
-  linked_only: false,
-};
-/** A rule's key as the backend writes it: `<asset>@<to>`. */
-const fakeRuleKey = ({ asset, to }: Pick<FakeRule, "asset" | "to">) =>
-  `${asset}@${
-    to.kind === "any_protocol"
-      ? "any"
-      : to.kind === "protocol"
-        ? `protocol:${to.id}`
-        : `address:${to.address.startsWith("0x") ? to.address.toLowerCase() : to.address}`
-  }`;
-/** The two on-chain providers: one deployment per rule, by rule key. */
-const PROVIDERS: Record<
-  string,
-  { name: string; network: string; family: "evm" | "svm"; owner: string }
-> = {
-  // Swig deploys a transaction on Solana.
-  swig: {
-    name: "Swig",
-    network: "solana:mainnet-beta",
-    family: "svm",
-    owner: "4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T",
-  },
-  // MetaMask holds an EVM rule by a signed grant: nothing is deployed.
-  metamask: {
-    name: "MetaMask",
-    network: "eip155:8453",
-    family: "evm",
-    owner: "0x00000000000000000000000000000000000000a1",
-  },
-};
-/**
- * What each provider could hold for the wallet before any rule exists: the
- * backend's `providers`, one per provider and network it is switched on for.
- */
-const PROVIDER_HOLDS: Record<
-  string,
-  { holds: "total_and_period" | "total_period_and_destination"; note: string }
-> = {
-  swig: {
-    holds: "total_period_and_destination",
-    note: "Holds a rule's total, its end and where it may go.",
-  },
-  metamask: {
-    holds: "total_and_period",
-    note: "Holds a rule's total and its end on chain. A rule to an address also holds that destination; for an app the destination is checked by Aomi only.",
-  },
-};
-const providersOf = () =>
-  Object.entries(PROVIDERS).map(([id, provider]) => ({
-    provider: id,
-    name: provider.name,
-    network: provider.network,
-    ...PROVIDER_HOLDS[id]!,
-  }));
-/** The provider that can hold `rule`: whitelist mode, a total above zero. */
-const providerOf = (rule: FakeRule, mode: FakeRuleSet["mode"]) =>
-  mode === "whitelist" && rule.amount !== "0"
-    ? Object.keys(PROVIDERS).find((id) =>
-        rule.asset.startsWith(`${PROVIDERS[id]!.network}/`),
-      )
-    : undefined;
-/** What a stored rule already says about its start. */
-const stored = (rule: FakeRule) => ({
-  ...(rule.active_from !== undefined ? { active_from: rule.active_from } : {}),
-  ...(rule.awaiting ? { awaiting: rule.awaiting } : {}),
-});
-/** The owner's signed revocation, as a transaction for their wallet to send. */
-const sendAction = (provider: (typeof PROVIDERS)[string]) => ({
-  kind: "evm_transaction",
-  network: provider.network,
-  to: "0xdb9b1e94b5b69df7e401ddbede43491141047db3",
-  data: "0xcafe0001",
-  value: "0x0",
-});
-/** What the owner's wallet does to hold `rule` with `provider`. */
-function stepAction(
-  provider: (typeof PROVIDERS)[string],
-  rule: Pick<FakeRule, "amount" | "active_until">,
-) {
-  if (provider.family === "svm")
-    return {
-      kind: "transaction",
-      network: provider.network,
-      unsigned_base64: "AQAB",
-    };
-  return {
-    kind: "typed_data",
-    network: provider.network,
-    typed_data: {
-      domain: {
-        name: "DelegationManager",
-        version: "1",
-        chainId: Number(provider.network.split(":")[1]),
-        verifyingContract: "0x00000000000000000000000000000000000000d1",
-      },
-      types: {
-        Delegation: [
-          { name: "delegate", type: "address" },
-          { name: "authority", type: "bytes32" },
-          { name: "salt", type: "uint256" },
-          { name: "total", type: "uint256" },
-          { name: "validUntil", type: "uint256" },
-        ],
-      },
-      primaryType: "Delegation",
-      // Numbers above 2^53 go as decimal strings.
-      message: {
-        delegate: "0x00000000000000000000000000000000000000a9",
-        authority: `0x${"ff".repeat(32)}`,
-        salt: "98765432109876543210",
-        total: rule.amount,
-        validUntil: String(rule.active_until ?? 0),
-      },
-    },
-  };
-}
 type FakeAdmin =
   | { kind: "aomi_managed" }
   | { kind: "wallet"; family: "evm" | "svm"; address: string };
-type FakeRules = {
-  revision: number;
-  rules: FakeRuleSet;
-  admin: FakeAdmin;
-  /** What each provider holds on chain, by rule key. */
-  deployed: Record<
-    string,
-    {
-      amount: string;
-      active_until?: number;
-      tx: string | null;
-      /** The owner signed the grant's revocation; nothing has sent it yet. */
-      revoked?: boolean;
-    }
-  >;
-};
+type FakeRules = { revision: number; rules: FakeRule[]; admin: FakeAdmin };
 type FakeChange = {
   id: string;
   agent_wallet_id: string;
   wallet_name: string;
   lines: { text: string; loosens: boolean }[];
-  state: "awaiting_admin" | "applied" | "declined" | "expired";
+  state: string;
   proposed_by: string;
   expires_at: number;
   signer: FakeAdmin | null;
   sign_message: string | null;
-  /** What approving it puts in force. */
+  /** What approving applies, and the revision it was filed against. */
   apply: {
-    rules: FakeRuleSet;
+    rules: FakeRule[];
     admin: FakeAdmin;
-    /** Connections it makes Instant on the wallet. */
     instant: string[];
     revision: number;
   };
 };
 
 const RULES_CATALOG = {
-  protocols: [
-    { id: "uniswap", label: "Uniswap", chains: ["eip155:1", "eip155:8453"] },
-    { id: "jupiter", label: "Jupiter", chains: ["solana:mainnet-beta"] },
+  apps: [
+    {
+      id: "uniswap",
+      label: "Uniswap",
+      chains: ["eip155:8453"],
+      actions: ["spend"],
+    },
+    {
+      id: "aave",
+      label: "Aave",
+      chains: ["eip155:8453"],
+      actions: ["spend", "take_out", "borrow"],
+    },
   ],
   tokens: [
     {
-      asset: "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      id: "usdc",
       symbol: "USDC",
-      decimals: 6,
-      chain: "Base",
-    },
-    {
-      asset: "solana:mainnet-beta/native",
-      symbol: "SOL",
-      decimals: 9,
-      chain: "Solana",
+      name: "USD Coin",
+      icon: null,
+      chains: ["eip155:8453"],
     },
   ],
 };
 
-/** Whether `next` gives the agent anything `current` did not. */
-function loosens(current: FakeRuleSet, next: FakeRuleSet): boolean {
-  if (current.mode === "whitelist" && next.mode === "blacklist") return true;
-  if (current.linked_only && !next.linked_only) return true;
-  const was = new Map(current.rules.map((rule) => [fakeRuleKey(rule), rule]));
-  const now = new Set(next.rules.map(fakeRuleKey));
-  // In a blacklist a rule is a cap: taking one away gives the agent more.
-  if (
-    next.mode === "blacklist" &&
-    current.rules.some((rule) => !now.has(fakeRuleKey(rule)))
-  )
-    return true;
-  return next.rules.some((rule) => {
-    const before = was.get(fakeRuleKey(rule));
-    // In a whitelist a new rule allows something that was not.
-    if (!before) return next.mode === "whitelist" && rule.amount !== "0";
-    if (BigInt(rule.amount) > BigInt(before.amount)) return true;
-    return (
-      before.active_until !== undefined &&
-      (rule.active_until === undefined ||
-        rule.active_until > before.active_until)
-    );
-  });
-}
+/** A rule's id as the backend writes it: what it does, where, with what. */
+const fakeRuleId = (rule: FakeRule) =>
+  [
+    rule.action ?? "any",
+    rule.place.kind,
+    rule.place.id ?? rule.place.address ?? "",
+    rule.token ?? "any",
+  ].join(":");
 
-/** One entry per rule and provider, as the chain would show it. */
-function enforcementOf(state: FakeRules) {
-  const entry = (
-    key: string,
-    id: string,
-    extra: {
-      state: string;
-      ready: boolean;
-      note?: string;
-      next?: string;
-    },
-    until?: number,
-  ) => {
-    const provider = PROVIDERS[id]!;
-    const held = state.deployed[key];
-    return {
-      rule: key,
-      provider: id,
-      name: provider.name,
-      network: provider.network,
-      state: extra.state,
-      ready: extra.ready,
-      // A deployment counts its total down; the fake shows it untouched.
-      left: held ? held.amount : null,
-      expires_at: held && until !== undefined ? until + 600 : null,
-      account: held ? provider.owner : null,
-      deployment_tx: held?.tx ?? null,
-      note: extra.note ?? null,
-      next:
-        extra.next ??
-        (!extra.ready
-          ? null
-          : provider.family === "svm"
-            ? "transaction"
-            : "typed_data"),
-      signer: {
-        family: provider.family,
-        address: held ? provider.owner : null,
-      },
-    };
-  };
-  const entries = state.rules.rules.flatMap((rule) => {
-    const key = fakeRuleKey(rule);
-    const id = Object.keys(PROVIDERS).find((candidate) =>
-      rule.asset.startsWith(`${PROVIDERS[candidate]!.network}/`),
+/** Gives the agent more: a new rule, or a higher limit, or one taken off. */
+function loosens(current: FakeRule[], next: FakeRule[]): boolean {
+  const was = new Map(current.map((rule) => [fakeRuleId(rule), rule]));
+  return next.some((rule) => {
+    const before = was.get(fakeRuleId(rule));
+    if (!before) return true;
+    if (!rule.limit) return Boolean(before.limit);
+    return (
+      Boolean(before.limit) &&
+      Number(rule.limit.amount) > Number(before.limit!.amount)
     );
-    // A rule no provider can hold has no entry: another chain, or a
-    // blacklist, in which nothing goes on chain.
-    if (!id || state.rules.mode !== "whitelist") return [];
-    if (rule.amount === "0")
-      return [
-        entry(key, id, {
-          state: "off",
-          ready: false,
-          note: `${PROVIDERS[id]!.name} cannot hold a rule that allows nothing.`,
-        }),
-      ];
-    const held = state.deployed[key];
-    const current =
-      held?.amount === rule.amount && held?.active_until === rule.active_until;
-    return [
-      entry(
-        key,
-        id,
-        {
-          state: current ? "on" : held ? "behind" : "off",
-          ready: !current,
-          ...(held && !current
-            ? { note: "Your rules changed since you signed." }
-            : {}),
-        },
-        rule.active_until,
-      ),
-    ];
   });
-  // A rule removed while its deployment is still on chain keeps its entry.
-  const removed = Object.keys(state.deployed)
-    .filter(
-      (key) => !state.rules.rules.some((rule) => fakeRuleKey(rule) === key),
-    )
-    .map((key) =>
-      entry(
-        key,
-        Object.keys(PROVIDERS).find((id) =>
-          key.startsWith(`${PROVIDERS[id]!.network}/`),
-        )!,
-        {
-          state: "behind",
-          ready: true,
-          ...(state.deployed[key]?.revoked ? { next: "evm_transaction" } : {}),
-          note: state.deployed[key]?.revoked
-            ? "Your revocation is signed. Send it from your wallet to take the grant off chain, or wait for Aomi to send it where the network supports that."
-            : "This rule was removed or has ended. Sign to take off what the chain holds for it.",
-        },
-      ),
-    );
-  return [...entries, ...removed];
 }
 
 function rulesBody(state: FakeRules, pending: FakeChange | null) {
   const { apply: _, ...view } = pending ?? ({} as FakeChange);
-  const tokenOf = (rule: FakeRule) =>
-    RULES_CATALOG.tokens.find((entry) => entry.asset === rule.asset);
   return {
     agent_wallet_id: AGENT_GROUP.id,
     wallet_name: AGENT_GROUP.name,
     revision: state.revision,
-    rules: {
-      ...state.rules,
-      rules: state.rules.rules.map((rule) => ({
-        id: fakeRuleKey(rule),
-        ...rule,
-        symbol: tokenOf(rule)?.symbol ?? null,
-        decimals: tokenOf(rule)?.decimals ?? null,
-      })),
-    },
-    sentences: [
-      ...state.rules.rules.map((rule) => {
-        const token = tokenOf(rule);
-        const where =
-          rule.to.kind === "any_protocol"
-            ? "on any protocol"
-            : rule.to.kind === "protocol"
-              ? `on ${rule.to.id}`
-              : `to ${rule.to.address}`;
-        return token
-          ? `Up to ${Number(rule.amount) / 10 ** token.decimals} ${token.symbol} ${where} (${token.chain})`
-          : `Up to ${rule.amount} base units of ${rule.asset} ${where}`;
-      }),
-      ...(state.rules.linked_only ? ["Sends only to your linked wallets"] : []),
-    ],
+    rules: state.rules.map((rule) => ({
+      rule,
+      label: rule.name ?? fakeRuleId(rule),
+      sentence: rule.name ?? fakeRuleId(rule),
+      used: "0",
+      held: "0",
+    })),
     admin: state.admin,
-    stopped_until: null,
-    pending: pending ? view : null,
-    enforced_by: Object.fromEntries(
-      state.rules.rules.map((rule) => [fakeRuleKey(rule), ["Aomi"]]),
-    ),
-    enforcement: enforcementOf(state),
-    providers: providersOf(),
     // One linked wallet, so the admin picker has a wallet to choose.
     admin_wallets: [
       {
@@ -1069,6 +677,9 @@ function rulesBody(state: FakeRules, pending: FakeChange | null) {
         address: "0x00000000000000000000000000000000000000a1",
       },
     ],
+    stopped_until: null,
+    pending: pending ? view : null,
+    ask_mode: "ask_aomi",
   };
 }
 
@@ -1078,31 +689,17 @@ type ConnectionSetting = {
   last_used_at: number | null;
 };
 
-type AccountRoute =
-  | "account"
-  | "model-keys"
-  | "account-safety"
-  | "thread-safety";
+type AccountRoute = "account" | "model-keys";
 
 function accountResponse(method: string, path: string): AccountRoute | null {
   if (method !== "GET") return null;
   if (path === "/api/account") return "account";
   if (path === "/api/account/model-keys") return "model-keys";
-  if (path === "/api/account/transaction-safety") return "account-safety";
-  if (path.startsWith("/api/account/transaction-safety/threads/"))
-    return "thread-safety";
   return null;
 }
 
 function accountBody(route: AccountRoute, principal: Principal) {
   if (route === "model-keys") return { keys: [] };
-  if (route !== "account")
-    return {
-      mode: "balanced",
-      revision: 1,
-      scope: route === "thread-safety" ? "thread" : "account_default",
-      source: "default",
-    };
   const now = Math.floor(Date.now() / 1000);
   return {
     user: {

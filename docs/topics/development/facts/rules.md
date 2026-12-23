@@ -1,0 +1,158 @@
+---
+title: Agent wallet rules
+owner: frontend
+status: authoritative
+area: development
+review_after_days: 30
+sources_of_truth:
+  - packages/client/src/account/rules.ts
+  - packages/client/src/commit-lifecycle.ts
+  - packages/widget/src/account/rules/rules-settings.tsx
+  - packages/widget/src/account/rules/rule-change-card.tsx
+  - packages/widget/src/sidebar/activity/rules-check.tsx
+  - packages/widget/src/commit/approval.tsx
+  - packages/cli/src/commands/rules.ts
+---
+
+# Agent wallet rules
+
+An agent wallet's **rules** say what the agent may do without asking the
+owner. A rule is one sentence: an action (`spend`, `take_out`, `borrow` or
+`send`), an optional token, an optional limit (`amount` in token units, `per`
+`day`, `week`, `transaction` or `total`), a place and the chains it counts on.
+A place is `any_app`, one `app`, one Portfolio `position`, one `address` or
+`any_address`. Rules have an optional name and end date. There are no modes,
+no on-chain limits and no per-chat safety level: Aomi checks every commit
+against the wallet's rules.
+
+The SDK's `aomi.account.rules` reads and writes them:
+
+| Call                                          | Route                                              |
+| --------------------------------------------- | -------------------------------------------------- |
+| `get`, `change`, `revise`, `save`, `remove`   | `GET`/`POST /v1/account/agent-wallets/:id/rules`   |
+| `history`                                     | `GET /v1/account/agent-wallets/:id/rules/history`  |
+| `catalog`                                     | `GET /v1/account/rules/catalog`                    |
+| `getChange`, `approveChange`, `declineChange` | `/v1/account/rule-changes/:id[/approve\|/decline]` |
+
+A write sends the full new list with the `revision` it read; `revise` reads
+again and retries once on `rules_changed`. `save` puts a rule in place of the
+one with its `id`, or adds it. Every signed-in connection reads rules. Only the
+owner's own session (the Portal or a key-signed CLI session, `OWNER_SESSION` in
+`packages/account/src/policy.ts`) writes them. An OAuth `aomi:act` client
+proposes a change with `POST …/rules/propose`.
+
+## Rule changes
+
+A write that only takes power away applies at once. One that gives the agent
+more is filed as a **rule change** and waits for the admin: the owner on Aomi,
+or, when the admin is a wallet, only that wallet's signature over the change's
+`sign_message`. A click approval needs a portal sign-in from the last ten
+minutes. The change card shows each line, marks the ones that give more, and
+offers Decline and Approve (or Sign in wallet). It appears in Settings › Rules,
+in the chat's activity panel when the agent filed it, and on `/rules/:id`.
+
+## Settings › Rules
+
+Settings › Rules (`settings=rules`, with `wallet=<id>` to pick the wallet)
+lists one wallet's rules with tabs Active, Near limit (80% or more used),
+No limit and History. A row shows the rule, its limit, chains and what it used,
+with any held part, and edits or deletes it. New rule offers Take out and
+Borrow only at an app whose catalog `actions` include them; Take out also
+offers the wallet's Portfolio positions. The admin is one quiet control above
+the list.
+
+## To sign
+
+A parked commit carries `rules: {asks, limits}`. With no asks the card says
+"Checks passed · Within rules" and one line per limit it counts against,
+`label  used+adds / limit`. With asks it shows the first ask's title and
+detail, an over-limit bar, and Reject / Approve once: approving once lets this
+commit through and changes no rule. An ask's `allow` becomes a button ("Raise
+to 270 USDC a day", "Allow this address") that saves the rule, approves the
+resulting change (signing it when an admin wallet must), then approves the
+commit. If the rule saves but its change is not approved, the card says so and
+stays open. An MCP or OAuth session that approves a commit that asks gets 403
+`commit_approval_forbidden`. A simulation's `positions` appear under "What
+changes", and the balance rows of a position's own tokens are hidden.
+
+`aomi tx approve` prints the asks (`Over your rule: Uniswap · 200 USDC a day`,
+then what is used and what fits) and asks `Approve once? [y/N]`. Outside a
+terminal it exits 3 with the asks and approves nothing, even with `--yes`.
+`aomi rules` lists, adds, removes, shows history and approves or declines
+changes.
+
+## Commits and reviews
+
+A review's server safety decision is `eligible`, `asks` or `blocked`; only
+`blocked` refuses. Existing wallet attempts use the normal reconciliation path
+before any new-eligibility check. Ordered Send all checks the remaining cohort
+and stops when any leg is blocked, stale or unavailable. The backend assesses a
+Build again at commit, so a rule change made in between applies.
+
+ExecuteEvm Actions may carry server-authored ordered `commitStages`. The SDK
+resolves those exact stage references against canonical session CommitViews and
+uses the existing Commit Service controller. Missing views require refresh;
+they never cause a direct wallet send. The original Action identity remains in
+the activity trace, and its linked CommitViews share the same cards. Terminal
+cohort delivery completes the original Action once.
+
+The authorization API can explicitly request per-execution signed limits for
+network IDs, recipient addresses, native value in wei and token amounts in raw
+units. Omitted limits remain unrestricted. Limits are part of the immutable
+wallet authorization payload; the reviewed challenge must echo the requested
+limits. Removing or widening limits requires a new wallet authorization.
+These caps apply to each submitted transaction group and include all its legs.
+Token limits sum direct transfer amounts and newly authorized approval amounts;
+a transfer and an approval each contribute their full raw amount. Native limits
+sum transaction values across the group.
+They do not track cumulative spending across separate submissions.
+Recipient restrictions include approval spenders. A material effect whose
+compliance with an explicit restriction cannot be proven remains blocked.
+The backend supplies EIP-712 typed data, including the version 3 constraints
+hash; the frontend signs that exact reviewed payload.
+
+Portable Builds may include server-authored `guardEvidence`. SDK mutation calls
+carry this evidence unchanged with the sealed Build. Provider provenance alone
+does not establish protocol coverage of opaque nested calldata.
+
+For portable Builds, the raw chain transport stages, simulates and commits
+the operation. `aomi.commits.fromPipeline(build, result)` checks the digest and opens a
+`CommitHandle` on the returned `thread_id` using the Pipeline continuation
+routes. Read-only refresh uses `aomi:read`. The client checks that each
+commit belongs to the same family and thread, and that one complete ordered
+batch accounts for all members. Incomplete or mismatched references fail
+before wallet invocation. The caller reviews the handle, explicitly signs
+or rejects when permitted, and closes it when finished. The generic wallet
+capability rejects requests carrying durable stage references.
+
+The preparation response's `provider_invoked: false` describes that endpoint
+call. Returned CommitViews show the actual saved cohort state, including any
+previously invoked attempt on replay. A retry returns the original Action and
+cohort references before fresh simulation or review; it does not create a new
+wallet invocation.
+
+Ordinary manual EVM message-signing execution Actions are unavailable:
+the Action result protocol has no durable pre-signature admission claim. The
+client disables Submit and refuses wallet execution or a newly signed result;
+the server rejects new requests before opening an approval and also refuses
+newly signed legacy pending results. Existing completed-result reconciliation,
+account authorization consent, hosted Auto signing under its existing admission
+locks, and excluded AA/SVM signing keep their existing paths.
+
+### Bridge delivery in Activity
+
+History distinguishes source confirmation from destination receipt. A completed
+`bridge_status` result must match the commit, staged source ID, chain and hash
+and report `destination_available: true` to show receipt. History updates
+when the chat records a new result. A later pending or unknown result cannot
+replace a verified receipt.
+
+The session shares concurrent GETs per commit. Failed background reads retry after 2 seconds, doubling up to 60 seconds. A terminal commit only needs polling while continuation delivery is pending or retrying.
+
+## Instant signing
+
+An OAuth client with `aomi:act` can pass `askMode: "instant"` to
+`createAgentWallet`. The SDK creates the wallet, then calls `requestInstant`
+to propose Instant for the calling connection. The app presents the returned
+`/rules/:changeId` path to the wallet admin. The proposal grants no signing
+authority until approved.

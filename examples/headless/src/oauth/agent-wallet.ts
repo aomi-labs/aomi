@@ -53,8 +53,7 @@ if (!wallet) {
   console.log(`Created agent wallet ${wallet.id}`);
 }
 
-// 2. Where to fund it. A Solana key with on-chain limits takes deposits at its
-//    operating address.
+// 2. Where to fund it: the operating address, when a key has one.
 for (const key of wallet.addresses)
   console.log(
     `${key.family} deposit address: ${key.operating_address ?? key.address}`,
