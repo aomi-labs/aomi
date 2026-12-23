@@ -76,7 +76,7 @@ function CreateWorkspace() {
   return (
     <div className="grid min-h-[70vh] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
       <section className="min-w-0">
-        <h1 className="mb-2 text-xl font-semibold">Create with AI</h1>
+        <h1 className="type-section-page mb-2">Create with AI</h1>
         <p className="text-aomi-muted mb-4">
           Describe a skill or pure computation tool. Review its source and
           checks before publishing.
@@ -96,7 +96,7 @@ function CreateWorkspace() {
             </button>
           </div>
         )}
-        <p className="text-aomi-muted mb-3 text-sm">
+        <p className="text-aomi-muted type-row mb-3">
           AI usage is charged to your Aomi account.{" "}
           <a className="underline" href="https://aomi.chat/?settings=usage">
             Open Chat to manage your balance and billing
@@ -151,7 +151,7 @@ function CreateWorkspace() {
         </AomiFrame.Root>
       </section>
       <aside aria-label="Draft review" className="min-w-0 space-y-4">
-        <h2 className="text-lg font-semibold">Draft review</h2>
+        <h2 className="type-section">Draft review</h2>
         {publisher.isError && (
           <div role="alert">
             <p>
@@ -227,7 +227,7 @@ export function DraftReview({
       <p>{draft.draft.description}</p>
       <details>
         <summary>Review source and fixture</summary>
-        <pre className="max-h-96 overflow-auto text-sm break-all whitespace-pre-wrap">
+        <pre className="type-row max-h-96 overflow-auto break-all whitespace-pre-wrap">
           {JSON.stringify(draft.draft, null, 2)}
         </pre>
       </details>
@@ -246,7 +246,9 @@ export function DraftReview({
         </pre>
       )}
       {draft.check_result?.digest && (
-        <p className="text-xs break-all">Digest: {draft.check_result.digest}</p>
+        <p className="type-meta break-all">
+          Digest: {draft.check_result.digest}
+        </p>
       )}
       {error && <p role="alert">{error}</p>}
       {release !== undefined ? (
@@ -273,7 +275,7 @@ export function DraftReview({
             : `Publish ${publisher ?? "…"}/${draft.draft.name} revision ${draft.revision}`}
         </button>
       )}
-      <p className="text-aomi-muted text-xs">
+      <p className="text-aomi-muted type-meta">
         Publishing creates a release. Promotion is a separate step.
       </p>
     </article>

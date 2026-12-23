@@ -27,20 +27,24 @@ test("anonymous Chat preview renders its primary shell", async ({ page }) => {
   expect(serverErrors).toEqual([]);
 });
 
-test("anonymous Build preview renders a read-only composer", async ({
+test("anonymous Build Create preview requires GitHub sign-in", async ({
   page,
 }) => {
   const serverErrors = failOnServerErrors(page);
   await page.goto(`${previewUrl("BUILD_PREVIEW_URL")}/create`, {
     waitUntil: "domcontentloaded",
   });
-  await expect(page.getByTestId("build-shell")).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Aomi Build" }),
+  ).toBeVisible({
     timeout: 30_000,
   });
-  const composer = page.getByTestId("build-intent-composer");
-  await expect(composer).toBeVisible();
-  await composer.fill("preview smoke — do not submit");
-  await expect(composer).toHaveValue("preview smoke — do not submit");
+  await expect(
+    page.getByRole("link", { name: "Continue with GitHub" }),
+  ).toHaveAttribute("href", /\/api\/build\/auth\/github\/login/);
+  await expect(page.getByRole("heading", { name: "Draft review" })).toHaveCount(
+    0,
+  );
   expect(serverErrors).toEqual([]);
 });
 

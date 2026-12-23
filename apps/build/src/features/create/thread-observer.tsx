@@ -14,7 +14,9 @@ export function CreateThreadObserver({
   const materialized = Boolean(title) && metadata?.pending === false;
   const hasMessages = runtime.getMessages(id).length > 0;
   const callback = useRef(onMaterialized);
-  callback.current = onMaterialized;
+  useEffect(() => {
+    callback.current = onMaterialized;
+  }, [onMaterialized]);
   useEffect(() => {
     if (hasMessages || materialized) callback.current(id, title || undefined);
   }, [id, title, hasMessages, materialized]);
