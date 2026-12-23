@@ -47,7 +47,6 @@ export const ACCOUNT_SCOPES = [
   "account:credits:read",
   "account:credits:fund",
   "account:usage:read",
-  "account:transaction-safety:read",
   "account:packages:read",
   "account:packages:write",
   "account:credentials:read",
@@ -234,11 +233,10 @@ export type Capability =
   | "actions" // resolve staged actions and commits
   | "account" // own profile, identities, wallets, provider links, deactivation
   | "portal_session" // signed-in portal cookie session only: agent-wallet writes, platform links, disconnects
-  | "owner_session" // the owner's own sign-in, the portal or a CLI session: safety mode and wallet rule changes
+  | "owner_session" // the owner's own sign-in, the portal or a CLI session: wallet rule changes
   | "account_read" // credits and usage statement
   | "payments" // top-ups and payment signatures
   | "settings" // package choices, package secrets, BYOK keys
-  | "safety_policy" // account and thread transaction safety
   | "backend_bearer"; // a raw 15-minute backend token
 
 const SIGNED_IN: readonly Capability[] = [
@@ -248,7 +246,6 @@ const SIGNED_IN: readonly Capability[] = [
   "account_read",
   "payments",
   "settings",
-  "safety_policy",
   "backend_bearer",
 ];
 const GUEST: readonly Capability[] = [
@@ -288,7 +285,6 @@ const SCOPE_CAPABILITY: Record<string, Capability> = {
   "account:credits:fund": "payments",
   "account:credits:read": "account_read",
   "account:usage:read": "account_read",
-  "account:transaction-safety:read": "safety_policy",
   "account:packages:read": "settings",
   "account:packages:write": "settings",
   "account:credentials:read": "settings",
@@ -519,7 +515,6 @@ const renamed =
 /** The secrets vault: BYOK provider keys and values tools use by handle. */
 const keys = renamed("/v1/account/keys", "/api/secrets");
 
-const SAFETY = /^\/v1\/account\/transaction-safety(?:\/threads\/[^/]+)?$/;
 const ID = "[0-9a-f-]+";
 const REF = "[A-Za-z0-9_-]+";
 const AGENT = /^\/v1\/agent(\/.*)?$/;
@@ -529,8 +524,8 @@ const FUNDING = "\\/v1\\/account\\/credits\\/funding-events";
  * withdraw), pause-all, each connection's label and agent wallets, and linking
  * a platform account with a one-time code. Served by the backend under /v1.
  * Reads take the scope api-server asks of OAuth clients; writes are for a
- * portal session only, except wallet policies, which a CLI session also
- * changes, and agent-wallet create and edit and a policy proposal, which an
+ * portal session only, except wallet rules, which a CLI session also
+ * changes, and agent-wallet create and edit and a rules proposal, which an
  * OAuth aomi:act client also makes (the backend lets it only rename and
  * archive).
  */
@@ -629,9 +624,6 @@ export const ROUTES: readonly Route[] = [
     PUT: "account:credentials:write",
     DELETE: "account:credentials:write",
   }),
-  account(SAFETY, { GET: "account:transaction-safety:read" }),
-  // Only the owner decides how strictly guards protect the account.
-  renamed("/v1/account", "/api/account")(SAFETY, { PUT: OWNER_SESSION }),
   keys(/^\/v1\/account\/keys$/, {
     GET: "account:credentials:read",
     POST: "account:credentials:write",
@@ -645,7 +637,7 @@ export const ROUTES: readonly Route[] = [
     methods: { GET: { capability: "backend_bearer" } },
   },
   // Anything else under these account resources is a 404 in the resource's shape.
-  account(/^\/v1\/account\/(packages|transaction-safety)(\/.*)?$/, {}),
+  account(/^\/v1\/account\/packages(\/.*)?$/, {}),
   wallets(/^\/v1\/account\/wallets$/, { GET: "aomi:read" }),
   wallets(/^\/v1\/account\/agent-wallets$/, {
     GET: "aomi:read",
@@ -660,44 +652,43 @@ export const ROUTES: readonly Route[] = [
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/withdraw$/, {
     POST: PORTAL_SESSION,
   }),
-  // Wallet policies: anyone with aomi:read sees them, only the owner's own
+  // Wallet rules: anyone with aomi:read sees them, only the owner's own
   // session changes them, and a click-approval needs a recent portal sign-in.
   wallets(
-    /^\/v1\/account\/agent-wallets\/[^/]+\/policy$/,
+    /^\/v1\/account\/agent-wallets\/[^/]+\/rules$/,
     { GET: "aomi:read", POST: OWNER_SESSION },
-    { operation: "account.policy" },
+    { operation: "account.rules" },
   ),
-  // The same policies on chain: the owner's wallet signs, so the chain decides.
   wallets(
-    /^\/v1\/account\/agent-wallets\/[^/]+\/policy\/enforcement\/[a-z]+\/(?:prepare|confirm)$/,
-    { POST: OWNER_SESSION },
-    { operation: "account.policy" },
+    /^\/v1\/account\/agent-wallets\/[^/]+\/rules\/history$/,
+    { GET: "aomi:read" },
+    { operation: "account.rules" },
   ),
   // An agent client asks for a change; the backend files it for the owner.
   wallets(
-    /^\/v1\/account\/agent-wallets\/[^/]+\/policy\/propose$/,
+    /^\/v1\/account\/agent-wallets\/[^/]+\/rules\/propose$/,
     { POST: "aomi:act" },
-    { operation: "account.policy" },
+    { operation: "account.rules" },
   ),
   wallets(
-    /^\/v1\/account\/policy\/catalog$/,
+    /^\/v1\/account\/rules\/catalog$/,
     { GET: "aomi:read" },
-    { operation: "account.policy" },
+    { operation: "account.rules" },
   ),
   wallets(
-    /^\/v1\/account\/policy-changes\/[^/]+$/,
+    /^\/v1\/account\/rule-changes\/[^/]+$/,
     { GET: "aomi:read" },
-    { operation: "account.policy" },
+    { operation: "account.rules" },
   ),
   wallets(
-    /^\/v1\/account\/policy-changes\/[^/]+\/approve$/,
+    /^\/v1\/account\/rule-changes\/[^/]+\/approve$/,
     { POST: OWNER_SESSION },
-    { operation: "account.policy", freshLogin: true },
+    { operation: "account.rules", freshLogin: true },
   ),
   wallets(
-    /^\/v1\/account\/policy-changes\/[^/]+\/decline$/,
+    /^\/v1\/account\/rule-changes\/[^/]+\/decline$/,
     { POST: OWNER_SESSION },
-    { operation: "account.policy" },
+    { operation: "account.rules" },
   ),
   wallets(/^\/v1\/account\/pause-all$/, { PUT: PORTAL_SESSION }),
   wallets(/^\/v1\/account\/connection-settings\/[^/]+$/, {
@@ -763,9 +754,8 @@ export const ROUTES: readonly Route[] = [
     ...backend(/^\/api\/thread\/wallet$/, { PUT: "aomi:act" }),
     on: "agentRest",
   },
-  // The backend's account record and its routes; transaction safety moved
-  // to /v1/account.
-  backend(/^\/api\/account(?:\/(?!transaction-safety(?:\/|$)).*)?$/, {
+  // The backend's account record and its routes.
+  backend(/^\/api\/account(?:\/.*)?$/, {
     GET: settings,
     POST: settings,
     PATCH: settings,

@@ -175,16 +175,6 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
-    path: "/api/account/transaction-safety",
-    auth: ["account"],
-  },
-  {
-    method: "GET",
-    path: "/api/account/transaction-safety/threads/:thread_id",
-    auth: ["account"],
-  },
-  {
-    method: "GET",
     path: "/api/account/workflows",
     auth: ["account"],
   },
@@ -485,17 +475,22 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
-    path: "/v1/account/agent-wallets/:wallet_id/policy",
+    path: "/v1/account/agent-wallets/:wallet_id/rules",
     auth: ["account"],
   },
   {
     method: "GET",
-    path: "/v1/account/policy-changes/:change_id",
+    path: "/v1/account/agent-wallets/:wallet_id/rules/history",
     auth: ["account"],
   },
   {
     method: "GET",
-    path: "/v1/account/policy/catalog",
+    path: "/v1/account/rule-changes/:change_id",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/v1/account/rules/catalog",
     auth: ["account"],
   },
   {
@@ -865,17 +860,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
-    path: "/v1/account/agent-wallets/:wallet_id/policy",
+    path: "/v1/account/agent-wallets/:wallet_id/rules",
     auth: ["account"],
   },
   {
     method: "POST",
-    path: "/v1/account/agent-wallets/:wallet_id/policy/enforcement/:provider/:step",
-    auth: ["account"],
-  },
-  {
-    method: "POST",
-    path: "/v1/account/agent-wallets/:wallet_id/policy/propose",
+    path: "/v1/account/agent-wallets/:wallet_id/rules/propose",
     auth: ["account"],
   },
   {
@@ -900,12 +890,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
-    path: "/v1/account/policy-changes/:change_id/approve",
+    path: "/v1/account/rule-changes/:change_id/approve",
     auth: ["account"],
   },
   {
     method: "POST",
-    path: "/v1/account/policy-changes/:change_id/decline",
+    path: "/v1/account/rule-changes/:change_id/decline",
     auth: ["account"],
   },
   {
@@ -956,16 +946,6 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "PUT",
     path: "/api/account/packages/:package_id/secrets/:slot",
-    auth: ["account"],
-  },
-  {
-    method: "PUT",
-    path: "/api/account/transaction-safety",
-    auth: ["account"],
-  },
-  {
-    method: "PUT",
-    path: "/api/account/transaction-safety/threads/:thread_id",
     auth: ["account"],
   },
   {

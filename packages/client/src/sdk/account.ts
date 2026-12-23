@@ -13,11 +13,6 @@ import {
   type AomiAccountWallet,
   type AomiThreadWallet,
 } from "../account/wallets";
-import {
-  TransactionSafetyTransport,
-  type TransactionSafetyMode,
-  type TransactionSafetyPolicy,
-} from "../transaction-safety";
 import type {
   AomiHttpMethod,
   AomiPackage,
@@ -215,39 +210,6 @@ const packageQuery = (options: { threadId?: string; account?: string }) => {
   return query.length ? `?${query.join("&")}` : "";
 };
 
-/** Transaction safety, for the account or one thread. */
-export class AomiGuard {
-  constructor(private readonly transport: TransactionSafetyTransport) {}
-
-  get(options: { thread?: string } = {}): Promise<TransactionSafetyPolicy> {
-    return options.thread
-      ? this.transport.getThread(options.thread)
-      : this.transport.getAccountDefault();
-  }
-
-  /**
-   * Set the mode at `revision`, or at the current one. A stale `revision`
-   * fails instead of overwriting a change made elsewhere. Account defaults
-   * cannot be `yolo`.
-   */
-  async set(input: {
-    mode: TransactionSafetyMode;
-    thread?: string;
-    revision?: number;
-  }): Promise<TransactionSafetyPolicy> {
-    const { mode } = input;
-    const revision = input.revision ?? (await this.get(input)).revision;
-    if (input.thread)
-      return this.transport.setThread(input.thread, mode, revision);
-    if (mode === "yolo")
-      throw new AomiError(
-        "invalid_mode",
-        "The account default cannot be yolo; set it on a thread",
-      );
-    return this.transport.setAccountDefault(mode, revision);
-  }
-}
-
 /**
  * `aomi.account`: the signed-in account. Everything here is `/v1`. Profile,
  * logins and merge need a portal or CLI sign-in; OAuth agents get 401 there.
@@ -255,7 +217,6 @@ export class AomiGuard {
 export class AomiAccount extends AccountTransport {
   declare readonly wallets: AomiAccountWallets;
   readonly packages: AomiAccountPackages;
-  readonly guard: AomiGuard;
   /** The sign-in methods linked to the account. */
   readonly logins: {
     list(): Promise<AccountGraphLinkedAccount[]>;
@@ -276,7 +237,6 @@ export class AomiAccount extends AccountTransport {
       (path, init) => this.request(path, init),
       packagesPath,
     );
-    this.guard = new AomiGuard(new TransactionSafetyTransport(requestResponse));
     this.logins = {
       list: async () => (await this.getAccount()).linkedAccounts,
       link: (body) => this.linkWallet(body),

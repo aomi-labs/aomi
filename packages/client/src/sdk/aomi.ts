@@ -33,7 +33,6 @@ import {
 } from "./auth";
 import { AomiCommits } from "./commits";
 import { AomiWallets } from "./wallets";
-import type { TransactionSafetyTransport } from "../transaction-safety";
 import { AomiAccount } from "./account";
 import { createPaymentClient, type PaymentTerms } from "../payment";
 import { AccountCreditsTransport } from "../account/credits";
@@ -139,7 +138,6 @@ export class Aomi {
   readonly account: AomiAccount;
   /** An Aomi Build builder's own credits (Build's GitHub session). */
   readonly builder: { credits: AccountCreditsTransport };
-  readonly transactionSafety: TransactionSafetyTransport;
   readonly auth: AomiAuthController;
   readonly wallet?: Wallets;
 
@@ -263,7 +261,6 @@ export class Aomi {
     this.builder = {
       credits: new AccountCreditsTransport(request, "/v1/builder/credits"),
     };
-    this.transactionSafety = this.raw.transactionSafety;
     this.#code = new CodeMode(
       this.commits,
       { ...paidClientOptions, fetch: fetchImpl },

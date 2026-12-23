@@ -32,7 +32,6 @@ import type {
 import { UserState } from "./user-state";
 import { AgentApiError, AgentTransport } from "./agent/transport";
 import { PipelineTransport } from "./pipeline/transport";
-import { TransactionSafetyTransport } from "./transaction-safety";
 import { AccountTransport } from "./account/credits";
 import type {
   AomiOAuthTokenProvider,
@@ -370,7 +369,6 @@ export class AomiClient {
   readonly agent: AgentTransport;
   readonly pipeline: PipelineTransport;
   readonly account: AccountTransport;
-  readonly transactionSafety: TransactionSafetyTransport;
   private readonly baseUrl: string;
   private readonly apiKey?: string;
   private readonly fetchImpl: typeof fetch;
@@ -443,10 +441,6 @@ export class AomiClient {
     );
     this.pipeline = new PipelineTransport((method, path, requestOptions) =>
       this.requestResponse(method, path, requestOptions),
-    );
-    this.transactionSafety = new TransactionSafetyTransport(
-      (method, path, requestOptions) =>
-        this.requestResponse(method, path, requestOptions),
     );
     this.account = new AccountTransport((method, path, requestOptions) =>
       this.requestResponse(method, path, requestOptions),

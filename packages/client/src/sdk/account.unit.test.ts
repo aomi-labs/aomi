@@ -81,7 +81,7 @@ describe("aomi.account", () => {
     const { aomi, calls } = backend({
       "POST /v1/account/agent-wallets": () =>
         Response.json({ id: "aw_1", name: "Trading" }),
-      "POST /v1/account/agent-wallets/aw_1/policy/propose": () =>
+      "POST /v1/account/agent-wallets/aw_1/rules/propose": () =>
         Response.json({
           status: "waiting",
           rules: { pending: { id: "ch_1" } },
@@ -91,7 +91,7 @@ describe("aomi.account", () => {
       name: "Trading",
       askMode: "instant",
     });
-    expect(wallet).toMatchObject({ id: "aw_1", approvalPath: "/policy/ch_1" });
+    expect(wallet).toMatchObject({ id: "aw_1", approvalPath: "/rules/ch_1" });
     expect(calls.map((call) => call.body)).toEqual([
       { name: "Trading" },
       { instant_here: true },
@@ -102,7 +102,7 @@ describe("aomi.account", () => {
     const { aomi, calls } = backend({
       "POST /v1/account/agent-wallets": () =>
         Response.json({ id: "aw_1", name: "Trading" }),
-      "POST /v1/account/agent-wallets/aw_1/policy/propose": vi
+      "POST /v1/account/agent-wallets/aw_1/rules/propose": vi
         .fn()
         .mockReturnValueOnce(
           Response.json({ error: "scope_denied" }, { status: 403 }),
@@ -122,7 +122,7 @@ describe("aomi.account", () => {
       }),
     ).rejects.toMatchObject({ code: "scope_denied" });
     await expect(aomi.account.wallets.requestInstant("aw_1")).resolves.toBe(
-      "/policy/ch_2",
+      "/rules/ch_2",
     );
     expect(calls).toHaveLength(3);
   });
@@ -343,30 +343,69 @@ describe("aomi.account", () => {
     ]);
   });
 
-  it("sets the guard at the current revision", async () => {
-    const policy = (mode: string, revision: number) => ({
-      mode,
+  it("saves a rule over the one with its id, reading again when the rules moved", async () => {
+    const rules = (revision: number, amount: string) => ({
+      agent_wallet_id: "aw_1",
+      wallet_name: "Trading",
       revision,
-      scope: "account_default",
-      source: "user",
+      rules: [
+        {
+          rule: { id: "any", place: { kind: "any_app" } },
+          label: "Any app",
+          sentence: "Use any token without a limit in any app.",
+          used: "0",
+          held: "0",
+        },
+        {
+          rule: {
+            id: "uni",
+            action: "spend",
+            token: "usdc",
+            limit: { amount, per: "day" },
+            place: { kind: "app", id: "uniswap" },
+          },
+          label: `Uniswap · ${amount} USDC a day`,
+          sentence: "",
+          used: "120",
+          held: "0",
+        },
+      ],
+      admin: { kind: "aomi_managed" },
+      admin_wallets: [],
+      stopped_until: null,
+      pending: null,
+      ask_mode: "ask_aomi",
     });
+    const write = vi
+      .fn()
+      .mockReturnValueOnce(
+        Response.json({ error: "rules_changed" }, { status: 409 }),
+      )
+      .mockReturnValueOnce(
+        Response.json({ status: "waiting", rules: rules(4, "200") }),
+      );
+    const read = vi
+      .fn()
+      .mockReturnValueOnce(Response.json(rules(2, "200")))
+      .mockReturnValueOnce(Response.json(rules(3, "200")));
     const { aomi, calls } = backend({
-      "GET /v1/account/transaction-safety": () =>
-        Response.json(policy("strict", 3)),
-      "PUT /v1/account/transaction-safety": (body) =>
-        Response.json(policy((body as { mode: string }).mode, 4)),
+      "GET /v1/account/agent-wallets/aw_1/rules": read,
+      "POST /v1/account/agent-wallets/aw_1/rules": write,
     });
+    const raised = {
+      id: "uni",
+      action: "spend" as const,
+      token: "usdc",
+      limit: { amount: "270", per: "day" as const },
+      place: { kind: "app" as const, id: "uniswap" },
+    };
 
-    await expect(
-      aomi.account.guard.set({ mode: "balanced" }),
-    ).resolves.toMatchObject({ mode: "balanced", revision: 4 });
-    expect(calls.at(-1)?.body).toEqual({
-      mode: "balanced",
-      expectedRevision: 3,
-    });
-    await expect(aomi.account.guard.set({ mode: "yolo" })).rejects.toSatisfy(
-      (error) => isAomiError(error, "invalid_mode"),
+    await expect(aomi.account.rules.save("aw_1", raised)).resolves.toMatchObject(
+      { status: "waiting" },
     );
+    const sent = calls.at(-1)?.body as { revision: number; rules: unknown[] };
+    expect(sent.revision).toBe(3);
+    expect(sent.rules).toEqual([{ id: "any", place: { kind: "any_app" } }, raised]);
   });
 
   it("reads credits and the statement", async () => {

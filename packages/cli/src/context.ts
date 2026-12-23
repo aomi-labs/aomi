@@ -100,7 +100,6 @@ const SCOPES = [
   "account:packages:write",
   "account:credentials:read",
   "account:credentials:write",
-  "account:transaction-safety:read",
   "account:credits:read",
   "account:credits:fund",
   "account:usage:read",

@@ -148,18 +148,6 @@ const routes: Record<string, unknown> = {
     slot: "API_KEY",
     status: "ready",
   },
-  "GET /v1/account/transaction-safety": {
-    mode: "strict",
-    revision: 2,
-    scope: "account_default",
-    source: "user",
-  },
-  "PUT /v1/account/transaction-safety": {
-    mode: "balanced",
-    revision: 3,
-    scope: "account_default",
-    source: "user",
-  },
   "GET /v1/account/credits": { balance_microusd: 41_200 },
   "GET /v1/commits/7f3c": [other, other, { ...other, version: 2 }],
   "POST /v1/commits/7f3c/sign": () =>
@@ -300,7 +288,6 @@ describe("signed-in chat, code and account access", () => {
     await aomi.account.wallets.balance(trading.id);
     await aomi.account.packages.setChoice(7, true);
     await aomi.account.packages.setSecret(7, "API_KEY", "key");
-    await aomi.account.guard.set({ mode: "balanced" });
     const credits = await aomi.account.credits.get();
     expect(credits).toEqual({ balance_microusd: 41_200 });
 

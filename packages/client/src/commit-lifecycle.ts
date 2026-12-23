@@ -6,7 +6,7 @@ import type {
   MessageCommitReview,
   OnChainOutcome,
 } from "./commits";
-import type { TransactionSafetyAssessment } from "./transaction-safety";
+import type { components } from "./generated/agent-v1/types";
 
 export type CommitPresentation = {
   phase:
@@ -69,10 +69,13 @@ export function reviewEligibility(
   if (!request || request.type === "user_input") return undefined;
   if (request.transactionSafety) {
     const { assessment, decision, authority } = request.transactionSafety;
+    // A decision that asks is the owner's to approve; only `blocked` refuses.
     const eligibility =
       authority.eligibility !== "eligible"
         ? authority.eligibility
-        : decision.eligibility;
+        : decision.eligibility === "blocked"
+          ? "blocked"
+          : "eligible";
     return {
       state: eligibility === "waiting" ? "unresolved" : eligibility,
       reason:
@@ -113,7 +116,7 @@ export function reviewEligibility(
 function coverageLimit({
   coverage,
   limitations,
-}: TransactionSafetyAssessment): string | undefined {
+}: components["schemas"]["GuardAssessment"]): string | undefined {
   if (coverage === "supported") return undefined;
   const messages = [...new Set(limitations.map(({ message }) => message))];
   return (

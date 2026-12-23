@@ -151,7 +151,7 @@ export class AccountWalletsTransport {
 
   /** Propose Instant for this OAuth connection and return the portal path for admin consent. */
   async requestInstant(walletId: string): Promise<string> {
-    const path = `${agentWalletPaths.wallet(walletId)}/policy/propose`;
+    const path = `${agentWalletPaths.wallet(walletId)}/rules/propose`;
     const proposal = asRecord(
       await this.request("POST", path, { body: { instant_here: true } }),
     );
@@ -159,7 +159,7 @@ export class AccountWalletsTransport {
     const id = stringValue(pending?.id);
     if (proposal?.status !== "waiting" || !id)
       throw invalid("expected a pending Instant approval");
-    return `/policy/${encodeURIComponent(id)}`;
+    return `/rules/${encodeURIComponent(id)}`;
   }
 
   /**
