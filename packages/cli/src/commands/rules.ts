@@ -1,7 +1,7 @@
 import {
   AomiApiError,
   RULE_ERROR_CODES,
-  chainLabel,
+  tokenChainLabel,
   type Aomi,
   type AomiRule,
   type AomiRuleAdmin,
@@ -123,7 +123,7 @@ export async function history(flags: Flags): Promise<void> {
     ...lines.map((line) => [
       new Date(line.at * 1000).toISOString().slice(0, 16).replace("T", " "),
       `${line.action} ${line.amount} ${line.symbol}${line.held ? " (held)" : ""}`,
-      `${line.place} · ${chainLabel(line.chain)}`,
+      `${line.place} · ${tokenChainLabel(line.chain)}`,
     ]),
   ]).forEach((row) => out(row));
 }

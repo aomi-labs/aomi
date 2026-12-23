@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-  chainLabel,
+  tokenChainLabel,
   type AomiRule,
   type AomiRuleCatalog,
   type AomiRulePer,
@@ -42,7 +42,7 @@ const day = (seconds: number) =>
 
 /**
  * New rule, or a rule being edited: where, on which chains, what the agent
- * may do there, and up to how much how often. "Review change" saves it; a
+ * may do there, and up to how much how often. "Save rule" saves it; a
  * change that gives the agent more then waits for approval.
  */
 export function RuleForm({
@@ -113,7 +113,7 @@ export function RuleForm({
       busy={saving}
       role="dialog"
       title={draft.id ? "Edit rule" : "New rule"}
-      description={`${walletName} · Settings`}
+      description={walletName}
       footer={
         <>
           <AomiButton
@@ -128,7 +128,7 @@ export function RuleForm({
             disabled={saving || !rule}
             onClick={() => rule && onSave(rule)}
           >
-            {saving ? "Saving…" : "Review change"}
+            {saving ? "Saving…" : "Save rule"}
           </AomiButton>
         </>
       }
@@ -178,7 +178,7 @@ export function RuleForm({
               <option value="">All chains</option>
               {chains.map((chain) => (
                 <option key={chain} value={chain}>
-                  {chainLabel(chain)}
+                  {tokenChainLabel(chain)}
                 </option>
               ))}
             </select>
@@ -300,7 +300,7 @@ export function RuleForm({
                   key={position.place.id}
                   value={`position:${position.place.id}`}
                 >
-                  {position.place.label} · {chainLabel(position.chain)}
+                  {position.place.label} · {tokenChainLabel(position.chain)}
                 </option>
               ))}
             </select>

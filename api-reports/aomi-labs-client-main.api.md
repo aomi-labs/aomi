@@ -816,10 +816,6 @@ export interface AomiAccountProfile {
     // (undocumented)
     delegated_accounts: AomiDelegatedAccount[];
     // (undocumented)
-    onchain_policy_bindings: AomiOnchainPolicyBinding[];
-    // (undocumented)
-    operating_accounts: AomiOperatingAccount[];
-    // (undocumented)
     signing_policies: AomiSigningPolicy[];
     // (undocumented)
     user: AomiUser;
@@ -916,7 +912,6 @@ export type AomiAgentWalletAddress = {
     family: AomiWalletFamily;
     address: string;
     wallet_id: string;
-    operating_address?: string;
 };
 
 // @public
@@ -1536,86 +1531,6 @@ export interface AomiOnchainAddress {
 }
 
 // @public (undocumented)
-export interface AomiOnchainPolicy {
-    // (undocumented)
-    rules: AomiOnchainPolicyRule[];
-    // (undocumented)
-    version: number;
-}
-
-// @public (undocumented)
-export interface AomiOnchainPolicyBinding {
-    // (undocumented)
-    confirmed_at: number | null;
-    // (undocumented)
-    created_at: number;
-    // (undocumented)
-    delegate: AomiOnchainAddress;
-    // (undocumented)
-    id: number;
-    // (undocumented)
-    operating_account_id: number;
-    // (undocumented)
-    owner: AomiOnchainAddress;
-    // (undocumented)
-    policy: AomiOnchainPolicy;
-    // (undocumented)
-    provider_binding: AomiProviderBinding;
-    // (undocumented)
-    revoked_at: number | null;
-    // (undocumented)
-    status: AomiAccountRecordStatus;
-    // (undocumented)
-    updated_at: number;
-}
-
-// @public (undocumented)
-export type AomiOnchainPolicyRule = {
-    type: "allowed_call_target";
-    target: AomiOnchainAddress;
-} | {
-    type: "lifetime_native_asset_limit";
-    amount: string;
-} | {
-    type: "recurring_native_asset_limit";
-    amount: string;
-    window: AomiPolicyWindow;
-} | {
-    type: "lifetime_token_asset_limit";
-    mint: AomiOnchainAddress;
-    amount: string;
-} | {
-    type: "recurring_token_asset_limit";
-    mint: AomiOnchainAddress;
-    amount: string;
-    window: AomiPolicyWindow;
-};
-
-// @public (undocumented)
-export interface AomiOperatingAccount {
-    // (undocumented)
-    chain_ref: string;
-    // (undocumented)
-    created_at: number;
-    // (undocumented)
-    id: number;
-    // (undocumented)
-    kind: string;
-    // (undocumented)
-    operating: AomiOnchainAddress;
-    // (undocumented)
-    owner: AomiOnchainAddress;
-    // (undocumented)
-    provider: string;
-    // (undocumented)
-    status: AomiAccountRecordStatus;
-    // (undocumented)
-    updated_at: number;
-    // (undocumented)
-    version: number;
-}
-
-// @public (undocumented)
 export type AomiOptions = (AomiManagedAuthOptions | (AomiConnectionOptions & {
     auth?: never;
 })) & AomiExecutionOptions;
@@ -1774,29 +1689,8 @@ export interface AomiPackageSlot {
     status: "ready" | "missing";
 }
 
-// @public (undocumented)
-export type AomiPolicyWindow = {
-    unit: "slots";
-    value: number;
-} | {
-    unit: "blocks";
-    value: number;
-} | {
-    unit: "seconds";
-    value: number;
-};
-
 // @public
 export type AomiPositionChange = components["schemas"]["PipelinePositionChange"];
-
-// @public (undocumented)
-export type AomiProviderBinding = {
-    provider: "swig";
-    binding: {
-        swig_account: AomiOnchainAddress;
-        role_id: number;
-    };
-};
 
 // @public
 export interface AomiPublicPackage {
@@ -2538,9 +2432,6 @@ export type ChainInfo = {
     name: string;
     ticker: string;
 };
-
-// @public
-export function chainLabel(chain: string): string;
 
 // @public (undocumented)
 export const CHAINS_BY_ID: Record<number, Chain>;
@@ -4470,7 +4361,7 @@ export function summarizeSimulation(value: unknown): {
 } | undefined;
 
 // @public (undocumented)
-export const SUPPORTED_CHAIN_IDS: (1 | 10 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 43114 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 56 | 999 | 31337)[];
+export const SUPPORTED_CHAIN_IDS: (1 | 10 | 56 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 43114 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 999 | 31337)[];
 
 // @public (undocumented)
 export const SUPPORTED_CHAINS: readonly [{

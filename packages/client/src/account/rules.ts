@@ -16,7 +16,6 @@
  */
 import { AomiApiError } from "../api-error";
 import type { components } from "../generated/agent-v1/types";
-import { SUPPORTED_CHAINS } from "../chains";
 import { asRecord, numberOrNull, responseReader } from "../internal/record";
 import type {
   AomiHttpMethod,
@@ -228,14 +227,6 @@ const PER_WORDS: Record<AomiRulePer, string> = {
 
 /** `a day`, `per transaction`: how a rule reads its window. */
 export const perWords = (per: AomiRulePer) => PER_WORDS[per];
-
-/** A CAIP-2 chain as the owner reads it: `Base`, `Solana`. */
-export function chainLabel(chain: string): string {
-  const [namespace, reference] = chain.split(":");
-  if (namespace === "solana") return "Solana";
-  const known = SUPPORTED_CHAINS.find((item) => String(item.id) === reference);
-  return known?.name ?? `Chain ${reference ?? chain}`;
-}
 
 /** Base units ("500000000") as a token amount ("0.5"), by string math. */
 export function fromBaseUnits(amount: string, decimals: number): string {

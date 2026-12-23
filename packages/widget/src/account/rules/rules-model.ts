@@ -1,5 +1,5 @@
 import {
-  chainLabel,
+  tokenChainLabel,
   perWords,
   ruleUse,
   shortAddress,
@@ -180,7 +180,7 @@ export function draftSentence(
     ? `up to ${draft.amount || "…"} ${token} ${perWords(draft.per)}`
     : `${token} without a limit`;
   const chains = draft.chains.length
-    ? ` on ${draft.chains.map(chainLabel).join(", ")}`
+    ? ` on ${draft.chains.map(tokenChainLabel).join(", ")}`
     : "";
   const taken = draft.action === "take_out" || draft.action === "borrow";
   const at = draft.action === "send" ? "to" : taken ? "from" : "in";

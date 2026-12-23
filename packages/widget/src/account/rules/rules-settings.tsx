@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  chainLabel,
+  tokenChainLabel,
   perWords,
   ruleUse,
   shortAddress,
@@ -254,7 +254,7 @@ export function RulesSettings({
           value={chain}
           options={[
             { id: "", label: "All chains" },
-            ...chains.map((id) => ({ id, label: chainLabel(id) })),
+            ...chains.map((id) => ({ id, label: tokenChainLabel(id) })),
           ]}
           onChange={setChain}
         />
@@ -415,11 +415,9 @@ function RuleRow({
   // A limit is on spending unless it says otherwise; without one it can be on
   // everything, so Spend is named too.
   const sub =
-    rule.place.kind === "address"
+    rule.name && rule.place.kind === "address"
       ? shortAddress(rule.place.address)
-      : rule.action &&
-          rule.action !== "send" &&
-          !(rule.action === "spend" && rule.limit)
+      : rule.action && !(rule.action === "spend" && rule.limit)
         ? actionWords(rule.action)
         : null;
   return (
@@ -451,7 +449,7 @@ function RuleRow({
       </td>
       <td className={cn(dataTable.td, "text-aomi-muted max-md:hidden")}>
         {rule.chains?.length
-          ? rule.chains.map(chainLabel).join(", ")
+          ? rule.chains.map(tokenChainLabel).join(", ")
           : "All chains"}
       </td>
       <td className={cn(dataTable.td, "tabular-nums")}>
@@ -546,7 +544,7 @@ function RuleHistory({ lines }: { lines: AomiRuleHistoryLine[] | null }) {
                 {line.place || "–"}
                 <span className="text-aomi-muted">
                   {" "}
-                  · {chainLabel(line.chain)}
+                  · {tokenChainLabel(line.chain)}
                 </span>
               </td>
             </tr>

@@ -484,7 +484,6 @@ export {
   RULE_ERROR_CODES,
   RULE_PERS,
   allowLabel,
-  chainLabel,
   fromBaseUnits,
   perWords,
   positionDelta,

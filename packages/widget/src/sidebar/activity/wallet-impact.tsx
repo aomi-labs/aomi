@@ -38,7 +38,11 @@ import {
   approvalScope,
   focusRing,
 } from "./presentation";
-import { chainLabel, positionDelta, shortAddress } from "@aomi-labs/client";
+import {
+  tokenChainLabel,
+  positionDelta,
+  shortAddress,
+} from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
 import {
   type Rounding,
@@ -270,7 +274,10 @@ function PositionEffect({ change }: { change: AomiPositionChange }) {
     >
       <span className="min-w-0 truncate">
         {change.label}
-        <span className="text-aomi-muted"> · {chainLabel(change.chain)}</span>
+        <span className="text-aomi-muted">
+          {" "}
+          · {tokenChainLabel(change.chain)}
+        </span>
       </span>
       {delta ? (
         <span className="shrink-0 font-medium tabular-nums">
