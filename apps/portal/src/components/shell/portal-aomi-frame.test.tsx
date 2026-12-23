@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -496,10 +490,10 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
   });
 
-  it("keeps regular chat controls out of the guided startup until a user is known", () => {
+  it("keeps regular chat controls out of the guided startup until a user is known", async () => {
     requestedAgentState.current = { agent: null, locked: false, guided: true };
     walletKitState.current = { accountStatus: "loading" };
-    const view = render(<PortalAomiFrame />);
+    const view = await show();
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
       "data-show-sidebar",
       "false",
@@ -509,7 +503,7 @@ describe("PortalAomiFrame account bootstrap", () => {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
     };
-    view.rerender(<PortalAomiFrame />);
+    await view.rerender();
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
       "data-show-sidebar",
       "true",
