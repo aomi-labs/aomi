@@ -1,5 +1,5 @@
 import type { AgentRole, BuildPlan } from "./plan";
-import { buildPlanSchema, projectRoot } from "./plan";
+import { buildPlanSchema, canAuthorWithoutSpec, projectRoot } from "./plan";
 
 /** Brief and human decisions available to an agent phase. */
 export type PromptContext = {
@@ -29,7 +29,11 @@ export function curatePrompt(plan: BuildPlan, context?: PromptContext): string {
     [
       `Curate ${plan.packageName} into user-centric Aomi tools.`,
       `Keep edits scoped to ${packagePath} and required ext/ files.`,
-      `If ${packagePath} has no generated sources, no public OpenAPI spec was found: identify the API from the user story, read its official docs, and write the whole package (aomi.yaml, Cargo.toml, src/ and fixtures/) on the model of the packages in ../examples and the HTTP client in ../sdk/README.md. Never guess an endpoint the docs do not describe.`,
+      ...(canAuthorWithoutSpec(plan)
+        ? [
+            `If ${packagePath} has no generated sources, discovery could not find a usable OpenAPI spec: identify the API from the user story, read its official docs, and write the whole package (aomi.yaml, Cargo.toml, src/ and fixtures/) on the model of the packages in ../examples and the HTTP client in ../sdk/README.md. Never guess an endpoint the docs do not describe.`,
+          ]
+        : []),
       "Use SDK 8 names for authored tools: Outcome::stage for staged actions, .then for a follow-up, the evm Cargo feature, and ToolAudience for tool visibility.",
       `Primary user story: ${plan.userStory}`,
     ].join(" ") + contextLines(context)

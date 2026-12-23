@@ -6,6 +6,7 @@ import {
   WORKFLOW_NAME,
   projectRoot,
   agentSpecsFor,
+  canAuthorWithoutSpec,
   nodeId,
   phaseAgent,
   resolveAgentCwd,
@@ -610,17 +611,17 @@ export async function codegenStep(
   const failed = results.find((result) => result.exitCode !== 0);
   if (failed) {
     const output = failed.stderr || failed.stdout;
-    // Many APIs publish no spec. The curate agent then writes the package
-    // from the API's docs; without one there is nothing left to build from.
+    // Many APIs publish no spec, so the curate agent writes the package from
+    // the API's docs. aomi-openapi ends a failed lookup with the same message
+    // and reports it on stdout; that run fails, since a spec may exist.
     if (
-      output.includes("no spec found for") &&
-      resolveComposition(plan).some(
-        (phase) => phase.kind === "agent" && phase.role === "curate",
-      )
+      canAuthorWithoutSpec(plan) &&
+      output.includes(`no spec found for \`${plan.packageName}\``) &&
+      !/^ *(well-known|apis-guru|github): error:/m.test(failed.stdout)
     ) {
       return {
         ok: true,
-        log: "No public OpenAPI spec found; the curate step writes the package from the API's docs.",
+        log: "Discovery could not find a usable OpenAPI spec; the curate step writes the package from the API's docs.",
       };
     }
     const hint = output.includes("Pass --force to overwrite")

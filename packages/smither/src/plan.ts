@@ -259,6 +259,19 @@ export function classicComposition(plan: BuildPlan): Phase[] {
   return phases;
 }
 
+/** Whether the curate agent may write the package itself when discovery finds
+ *  no usable spec. Only the classic pipeline guarantees that curation and
+ *  validation follow, and a spec the caller asked for must never be replaced. */
+export function canAuthorWithoutSpec(plan: BuildPlan): boolean {
+  return (
+    plan.source === "discover" &&
+    !plan.openApiUrl &&
+    !plan.shared &&
+    plan.builder !== "none" &&
+    !plan.phases?.length
+  );
+}
+
 /** The composition the workflow renders: the composed phases when the intent
  *  agent proposed them, else the classic pipeline. A trailing `result` compute
  *  phase is guaranteed so every run summarizes. */
