@@ -1,16 +1,17 @@
 import { shortName, type Publisher } from "@/features/packages/client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import {
-  CardholderIcon,
-  GaugeIcon,
+  ArrowsLeftRightIcon,
+  ChartBarIcon,
   GearSixIcon,
+  CpuIcon,
   type IconComponent,
   KeyIcon,
   PackageIcon,
-  PlugIcon,
-  RobotIcon,
-  SparkleIcon,
+  BroadcastIcon,
+  PlanetIcon,
+  PenNibIcon,
 } from "@aomi-labs/widget/icons";
 
 type CommandItem = {
@@ -36,7 +37,7 @@ const COMMANDS: CommandItem[] = [
     label: "Agents",
     hint: "Your agents, their releases and channels",
     href: "/agents",
-    icon: RobotIcon,
+    icon: PlanetIcon,
     keywords: "agent release channel telegram",
   },
   {
@@ -44,7 +45,7 @@ const COMMANDS: CommandItem[] = [
     label: "Create with AI",
     hint: "Describe an idea or explore a template",
     href: "/create",
-    icon: SparkleIcon,
+    icon: PenNibIcon,
     keywords: "new build template generate",
   },
   {
@@ -60,7 +61,7 @@ const COMMANDS: CommandItem[] = [
     label: "Transactions",
     hint: "Activity → Transactions",
     href: "/operate/transactions",
-    icon: CardholderIcon,
+    icon: ArrowsLeftRightIcon,
     keywords: "tx spend",
   },
   {
@@ -68,7 +69,7 @@ const COMMANDS: CommandItem[] = [
     label: "Usage",
     hint: "Credits and tokens meter",
     href: "/operate/usage",
-    icon: GaugeIcon,
+    icon: ChartBarIcon,
     keywords: "credits tokens meter",
   },
   {
@@ -83,7 +84,7 @@ const COMMANDS: CommandItem[] = [
     label: "Provider",
     hint: "LLM keys that fund your users",
     href: "/model-keys",
-    icon: KeyIcon,
+    icon: CpuIcon,
     keywords: "model keys llm openai anthropic openrouter byok",
   },
   {
@@ -91,7 +92,7 @@ const COMMANDS: CommandItem[] = [
     label: "Channels",
     hint: "Telegram and other ways people reach your agents",
     href: "/channels",
-    icon: PlugIcon,
+    icon: BroadcastIcon,
   },
 ];
 
@@ -113,6 +114,8 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  // What had focus before the search field took it, so closing gives it back.
+  const opener = useRef<Element | null>(null);
   const filtered = useMemo(
     () => {
       const term = query.trim();
@@ -126,7 +129,7 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
             label: entry.display_name || name,
             hint: (kind === "agents" ? "Agent" : "Package") + " · " + entry.id,
             href: "/" + kind + "/" + encodeURIComponent(name),
-            icon: kind === "agents" ? RobotIcon : PackageIcon,
+            icon: kind === "agents" ? PlanetIcon : PackageIcon,
           });
         }
       }
@@ -136,6 +139,10 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
   );
 
   useEffect(() => {
+    function remember() {
+      if (!document.activeElement?.closest("[data-palette]"))
+        opener.current = document.activeElement;
+    }
     function onKeyDown(event: KeyboardEvent) {
       // Prefer event.code so layout/IME quirks don't miss "k".
       // Capture phase so we see the chord before focused inputs swallow it.
@@ -145,12 +152,14 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
       if (isPalette) {
         event.preventDefault();
         event.stopPropagation();
+        remember();
         setOpen((value) => !value);
         return;
       }
       if (event.key === "Escape") setOpen(false);
     }
     function onOpen() {
+      remember();
       setOpen(true);
     }
     window.addEventListener("keydown", onKeyDown, { capture: true });
@@ -162,10 +171,12 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
   }, []);
 
   useEffect(() => {
-    if (!open) {
-      setQuery("");
-      setActive(0);
-    }
+    if (open) return;
+    setQuery("");
+    setActive(0);
+    if (opener.current instanceof HTMLElement && opener.current.isConnected)
+      opener.current.focus({ preventScroll: true });
+    opener.current = null;
   }, [open]);
 
   useEffect(() => {
@@ -193,6 +204,7 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
       />
       <div
         role="dialog"
+        data-palette
         aria-label="Command palette"
         /* z-10: local stacking, the palette above its backdrop. */
         className="border-aomi-border bg-aomi-raised relative z-10 w-full max-w-lg overflow-hidden rounded-card border shadow-modal"

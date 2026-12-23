@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as FileDialog from "@radix-ui/react-dialog";
 import {
   FilesIcon,
-  HammerIcon,
   ListChecksIcon,
   PlusIcon,
   SidebarSimpleIcon,
@@ -447,9 +446,6 @@ export function BuildView() {
 
         <div className="mx-auto w-full max-w-7xl shrink-0 px-4 py-4 sm:px-6 lg:px-8">
           <PageHeader
-            leading={
-              <HammerIcon className="text-aomi-muted mt-1 size-5" aria-hidden />
-            }
             title="Create with AI"
             description={
               <p className="max-w-3xl">

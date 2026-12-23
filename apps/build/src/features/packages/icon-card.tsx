@@ -11,7 +11,7 @@ type Checked = { name: string; url: string } | { name: string; error: string };
  * icon ships in the repo (`package.icon` in aomi.yaml); this runs the
  * release check's icon rule before the builder commits it.
  */
-export function IconCard({ iconUrl }: { iconUrl: string | null }) {
+export function IconCard({ id, iconUrl }: { id: string; iconUrl: string | null }) {
   const [checked, setChecked] = useState<Checked | null>(null);
   const preview = checked && "url" in checked ? checked.url : null;
   useEffect(() => {
@@ -36,10 +36,10 @@ export function IconCard({ iconUrl }: { iconUrl: string | null }) {
     <Card
       title="Icon"
       origin="repo"
-      footer="A square SVG drawn in currentColor, at most 32 KB. Without one the Library shows a package box."
+      footer="A square SVG drawn in currentColor, at most 32 KB. Without one the Library draws a mark from its id."
     >
       <div className="flex items-center gap-3 px-3.5 py-3">
-        <PackageTile iconUrl={preview ?? iconUrl} />
+        <PackageTile id={id} iconUrl={preview ?? iconUrl} />
         <div className="flex min-w-0 flex-1 flex-col gap-1 type-meta">
           <label className={`${aomiButton({ size: "sm" })} cursor-pointer self-start`}>
             Check an SVG icon

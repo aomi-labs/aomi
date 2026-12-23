@@ -309,13 +309,13 @@ export function TransactionRows({
         className={`${dataTable.frame} ${PAGE_LIST_MAX_HEIGHT} focus-visible:ring-aomi-ring overflow-y-auto overscroll-contain outline-none focus-visible:ring-2`}
       >
         <table
-          className={`${dataTable.table} table-fixed ${columns === 10 ? "min-w-[960px]" : "min-w-[720px]"}`}
+          className={`${dataTable.table} table-fixed ${columns === 10 ? "min-w-[1180px]" : "min-w-[720px]"}`}
         >
           <thead className={`${dataTable.head} sticky top-0 z-10`}>
             <tr>
               <th className={`${dataTable.th} w-10`} aria-label="expand" />
-              <th className={`${dataTable.th} w-44`}>Time</th>
-              <th className={`${dataTable.th} w-44`}>Agent</th>
+              <th className={`${dataTable.th} w-40`}>Time</th>
+              <th className={`${dataTable.th} w-40`}>Agent</th>
               <th className={`${dataTable.th} w-28`}>Status</th>
               <th className={`${dataTable.th} w-28`}>Chain</th>
               <th className={`${dataTable.th} w-28`}>From</th>

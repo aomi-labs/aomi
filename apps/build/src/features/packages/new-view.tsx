@@ -3,7 +3,7 @@ import { useState } from "react";
 import { NavigationTab } from "@aomi-labs/widget/controls";
 import { cn } from "@aomi-labs/widget";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
-import { GithubLogoIcon, SparkleIcon } from "@aomi-labs/widget/icons";
+import { ArrowUpRightIcon, GithubLogoIcon, PenNibIcon } from "@aomi-labs/widget/icons";
 import { UrlLink as Link } from "@/components/url-link";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import { usePublisher } from "./hooks";
@@ -106,7 +106,7 @@ export function NewView() {
         description={<p>Start from a working example or build your own.</p>}
         actions={
           <Link href="/create" className={aomiButton()}>
-            <SparkleIcon />
+            <PenNibIcon />
             Create with AI
           </Link>
         }
@@ -147,7 +147,7 @@ export function NewView() {
                 rel="noreferrer"
               >
                 <GithubLogoIcon />
-                Fork on GitHub ↗
+                Fork on GitHub
               </a>
               <a
                 className={aomiButton()}
@@ -155,7 +155,8 @@ export function NewView() {
                 target="_blank"
                 rel="noreferrer"
               >
-                View source ↗
+                View source
+                <ArrowUpRightIcon />
               </a>
             </div>
           </section>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { LayoutIcon, XIcon } from "@aomi-labs/widget/icons";
+import { XIcon } from "@aomi-labs/widget/icons";
 
 import type { BuildTemplate } from "@/features/build/contracts";
 import { FEATURED_TEMPLATE_IDS } from "@/features/build/templates";
@@ -72,7 +72,6 @@ export function TemplateGallery({ templates, onSelect }: TemplateGalleryProps) {
   return (
     <div className="mt-5 w-full">
       <div className="text-aomi-muted mb-2.5 flex items-center gap-2 type-meta font-medium">
-        <LayoutIcon className="text-aomi-muted size-3.5" />
         Start from a template
       </div>
 
