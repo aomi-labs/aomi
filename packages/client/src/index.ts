@@ -446,7 +446,6 @@ export * from "./mentions";
 export type * from "./portfolio";
 export * from "./commit-lifecycle";
 
-
 export { CallVerificationError, ExpectedCalls } from "./expected-calls";
 export type {
   CallMismatch,

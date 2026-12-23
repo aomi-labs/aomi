@@ -400,12 +400,15 @@ describe("aomi.account", () => {
       place: { kind: "app" as const, id: "uniswap" },
     };
 
-    await expect(aomi.account.rules.save("aw_1", raised)).resolves.toMatchObject(
-      { status: "waiting" },
-    );
+    await expect(
+      aomi.account.rules.save("aw_1", raised),
+    ).resolves.toMatchObject({ status: "waiting" });
     const sent = calls.at(-1)?.body as { revision: number; rules: unknown[] };
     expect(sent.revision).toBe(3);
-    expect(sent.rules).toEqual([{ id: "any", place: { kind: "any_app" } }, raised]);
+    expect(sent.rules).toEqual([
+      { id: "any", place: { kind: "any_app" } },
+      raised,
+    ]);
   });
 
   it("reads credits and the statement", async () => {
