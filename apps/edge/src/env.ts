@@ -104,6 +104,8 @@ export interface EdgeEnv {
 
   // Build surface: the edge is routed on these hosts' /api/* and /v1/* paths.
   /** Comma-separated public Build hosts (for example build.aomi.dev). */
+  AOMI_TRUSTED_ORIGINS?: string;
+  BUILD_COMPILE_SECRET?: string;
   BUILD_RUNNER?: { fetch(request: Request): Promise<Response> };
   BUILD_PAGES?: { fetch(request: Request): Promise<Response> };
   BUILD_HOSTS?: string;

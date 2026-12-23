@@ -12,19 +12,23 @@ const servers = new WeakMap<EdgeEnv, Map<string, Auth>>();
  * connection; every query goes to the current request's pool
  * (`withDatabase`).
  */
-export function authServer(env: EdgeEnv, walletDomain = ""): Auth {
+export function authServer(env: EdgeEnv, walletDomain = "", trustedOrigin?: string): Auth {
   let domains = servers.get(env);
   if (!domains) {
     domains = new Map();
     servers.set(env, domains);
   }
-  let auth = domains.get(walletDomain);
+  const key = JSON.stringify([walletDomain, trustedOrigin]);
+  let auth = domains.get(key);
   if (!auth) {
     assertAuthBindings(env);
     // Wallet proofs follow the admitted transport host; OAuth keeps BETTER_AUTH_URL.
-    const authEnv = walletDomain ? { ...env, AOMI_AUTH_DOMAIN: walletDomain } : env;
+    const authEnv = walletDomain ? {
+      ...env, AOMI_AUTH_DOMAIN: walletDomain,
+      ...(trustedOrigin ? { AOMI_TRUSTED_ORIGINS: [env.AOMI_TRUSTED_ORIGINS, trustedOrigin].filter(Boolean).join(",") } : {}),
+    } : env;
     auth = createAuth(authEnv as unknown as Record<string, string | undefined>);
-    domains.set(walletDomain, auth);
+    domains.set(key, auth);
   }
   return auth;
 }

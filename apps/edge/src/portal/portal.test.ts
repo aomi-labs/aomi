@@ -2681,3 +2681,57 @@ describe("server project keys",()=>{
   expect(seen).toHaveLength(0);
  });
 });
+
+describe("Build Create account transport", () => {
+  const buildOrigin = "https://build.example";
+  const buildEnv = { ...env, BUILD_HOSTS: "build.example", BUILD_UPSTREAM_ORIGIN: UPSTREAM, BETTER_AUTH_URL: PORTAL + "/api/auth" };
+  const call = (path: string, token?: string, method = "GET", origin = buildOrigin) => handleRequest(new Request(buildOrigin + path, {
+    method, headers: { origin, ...(token ? { authorization: "Bearer " + token } : {}) },
+    ...(method === "POST" ? { body: "{}" } : {}),
+  }), buildEnv, world);
+
+  it("forwards draft reads as the Aomi account and strips browser credentials", async () => {
+    const response = await call("/api/account/package-drafts?thread_id=t1", "user");
+    expect(response.status).toBe(200);
+    expect(seen[0].url).toBe(BACKEND + "/api/account/package-drafts?thread_id=t1");
+    const bearer = seen[0].headers.authorization.slice(7);
+    const { payload } = await jwtVerify(bearer, edgePublicKey, { audience: "aomi-backend" });
+    expect(payload.sub).toBe("acct-user");
+    expect(seen[0].headers.cookie).toBeUndefined();
+    expect(bearer).not.toBe("user");
+  });
+
+  it("accepts an Aomi account cookie but never a GitHub-only session", async () => {
+    const url = buildOrigin + "/api/account/package-drafts/d1/revisions/2/bundle";
+    const invoke = (cookie: string) => handleRequest(new Request(url, { headers: { cookie } }), buildEnv, world);
+    expect((await invoke("aomi_github=github-session")).status).toBe(401);
+    expect(seen).toEqual([]);
+    expect((await invoke("session=user; aomi_github=github-session")).status).toBe(200);
+    expect(seen[0].url).toBe(BACKEND + "/api/account/package-drafts/d1/revisions/2/bundle");
+    expect(seen[0].headers.cookie).toBeUndefined();
+  });
+
+  it("rejects anonymous, guest and mutation requests before draft forwarding", async () => {
+    expect((await call("/api/account/package-drafts")).status).toBe(401);
+    expect((await call("/api/account/package-drafts", "guest")).status).toBe(403);
+    expect((await call("/api/account/package-drafts", "user", "POST")).status).toBe(404);
+    expect(seen).toEqual([]);
+  });
+
+  it("serves chat through the existing agent transport with canonical OAuth resources", async () => {
+    expect((await call("/v1/agent/chat", "user", "POST")).status).toBe(200);
+    expect(seen[0].url).toBe(AGENT + "/v1/agent/chat");
+    const { payload } = await jwtVerify(seen[0].headers.authorization.slice(7), edgePublicKey, { audience: "aomi-api-server" });
+    expect(payload.sub).toBe("acct-user");
+    expect(payload.resource).toBe(PORTAL + "/v1/agent");
+  });
+
+  it("uses account auth for session lookup while leaving other account/control-plane paths alone", async () => {
+    expect((await call("/api/auth/get-session")).status).toBe(200);
+    expect((await call("/api/auth/siwe/nonce", undefined, "POST")).status).toBe(200);
+    expect((await call("/api/auth/siws/nonce", undefined, "POST")).status).toBe(200);
+    expect((await call("/api/auth/siwe/nonce", undefined, "POST", "https://untrusted.example")).status).toBe(403);
+    expect(seen).toEqual([]);
+    expect((await (await call("/v1/account/keys")).json()).tag).toBe("vercel");
+  });
+});
