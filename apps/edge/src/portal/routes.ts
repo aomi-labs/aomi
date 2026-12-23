@@ -16,8 +16,6 @@ import {
   type Route,
 } from "@aomi-labs/account/policy";
 
-import { recordAccountAnalytics } from "@aomi-labs/account/analytics";
-import { hashOAuthClientId } from "@aomi-labs/account/better-auth";
 
 import { edgeService } from "../identity";
 import { config } from "../kernel/config";
@@ -239,10 +237,12 @@ async function toScopedApi(
       budget["x-aomi-grant-budget-microusd"] = "0";
     }
   }
-  // Backend's task and commit events follow the browser's choice. Like the
-  // budget, clients cannot send this header themselves.
+  // Backend's task events follow the browser's choice. Like the budget,
+  // clients cannot send this header themselves.
   const analytics: Record<string, string> =
-    principal.kind === "cookie" && analyticsAccepted(request)
+    service === "agent" &&
+    principal.kind === "cookie" &&
+    analyticsAccepted(request, ctx.trustedOrigins)
       ? { "x-aomi-analytics-consent": "accepted" }
       : {};
   // A token jti changes on refresh. Use the same account/client budget as REST.
@@ -374,18 +374,6 @@ async function serve(
     response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx, call);
     if (row.operation === "aomi.mcp" && call?.method === "tools/list")
       response = await describeToolAuth(response);
-    // HTTP acceptance only. Never inspect a user's streamed tool result.
-    if (isMcp && response.ok && principal.kind === "oauth" && !principal.guest &&
-        principal.clientId && principal.grantId && callScopes(call)[0] === "aomi:read") {
-      const clientHash = hashOAuthClientId(principal.clientId);
-      recordAccountAnalytics({
-        event: "mcp_read_forwarded",
-        distinctId: principal.accountId,
-        dedupKey: `mcp_read_forwarded:${clientHash}:${principal.grantId}`,
-        timestamp: new Date(),
-        properties: { client_id_hash: clientHash },
-      });
-    }
   }
   response = new Response(response.body, response);
   response.headers.append(

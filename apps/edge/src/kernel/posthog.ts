@@ -1,4 +1,5 @@
 import type { AccountAnalyticsEvent } from "@aomi-labs/account/analytics";
+import { cookieWriteAllowed } from "@aomi-labs/account/csrf";
 
 import { readCookie } from "../build/cookies";
 import type { FetchLike } from "./proxy";
@@ -7,11 +8,21 @@ import type { FetchLike } from "./proxy";
 export const POSTHOG_HOST = "https://us.i.posthog.com";
 
 /**
- * Whether this browser accepted analytics (`@aomi-labs/app-kit/analytics` keeps
- * the cookie, host-locked on HTTPS). Only an explicit accept counts: a declined or unanswered banner,
- * an MCP client, the CLI and an embedded widget all send no such cookie.
+ * Whether one of our own pages sent this request in a browser that accepted
+ * analytics (`@aomi-labs/app-kit/analytics` keeps the cookie, host-locked on
+ * HTTPS). Any client can write the cookie, so it counts only for a request
+ * that arrived on a portal host, stands on cookies alone and passes the CSRF
+ * check. A request that brings its own credential is a client's, whatever
+ * cookie it adds.
  */
-export function analyticsAccepted(request: Request): boolean {
+export function analyticsAccepted(
+  request: Request,
+  trustedOrigins: readonly string[],
+): boolean {
+  // The headless API host trusts no origin, not even its own.
+  if (!trustedOrigins.includes(new URL(request.url).origin)) return false;
+  if (request.headers.has("authorization")) return false;
+  if (!cookieWriteAllowed(request, trustedOrigins)) return false;
   const https = new URL(request.url).protocol === "https:";
   const name = `${https ? "__Host-" : ""}aomi-analytics-consent`;
   return readCookie(request, name) === "accepted";

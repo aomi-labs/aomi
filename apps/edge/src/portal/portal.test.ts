@@ -1072,38 +1072,43 @@ describe("portal surface: MCP", () => {
 });
 
 describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
-  const call = (token: string | null, name: string, args: Record<string, unknown> = {}, cookie?: string) =>
+  const call = (token: string | null, name: string, args: Record<string, unknown> = {}) =>
     portal("/v1/mcp", {
       method: "POST",
       headers: {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...(cookie ? { cookie } : {}),
         "content-type": "application/json",
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }),
     });
   const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
 
-  it("counts read handoffs only with consent, without tool inputs or write calls", async () => {
-    const bearer = await token("aomi:act");
+  it("sends PostHog nothing for an MCP client, whatever cookie and origin it claims", async () => {
+    const cookie = "session=user; __Host-aomi-analytics-consent=accepted";
     env.POSTHOG_PROJECT_TOKEN = "test";
     try {
-      // An MCP client never saw the banner: its choice is unknown, so nothing is sent.
-      await call(bearer, "aomi_wallet", { label: "private" });
-      expect(seen.some(({ url }) => url.startsWith(POSTHOG_HOST))).toBe(false);
-      const cookie = "__Host-aomi-analytics-consent=accepted";
-      await call(bearer, "aomi_wallet", { label: "private" }, cookie);
-      await call(bearer, "aomi_wallet_set", {}, cookie);
-      await call(null, "aomi_wallet", {}, cookie);
+      for (const claims of [{}, { cookie }, { cookie, origin: PORTAL }])
+        for (const path of ["/v1/mcp", "/v1/agent/chat"]) {
+          const response = await portal(path, {
+            method: "POST",
+            headers: {
+              ...claims,
+              authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:act", aud: `${PORTAL}${path === "/v1/mcp" ? path : "/v1/agent"}` })}`,
+              "content-type": "application/json",
+              "x-aomi-analytics-consent": "accepted",
+            },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_wallet", arguments: {} } }),
+          });
+          expect(response.status).toBe(200);
+        }
     } finally {
       delete env.POSTHOG_PROJECT_TOKEN;
     }
-    const batches = seen.filter(({ url }) => url.startsWith(POSTHOG_HOST));
-    expect(batches).toHaveLength(1);
-    expect(JSON.parse(batches[0].body).batch).toMatchObject([
-      { event: "mcp_read_forwarded", distinct_id: "acct-user", properties: { client_id_hash: expect.any(String) } },
-    ]);
-    expect(batches[0].body).not.toMatch(/private|client-1|grant-1/);
+    expect(seen).toHaveLength(6);
+    for (const { url, headers } of seen) {
+      expect(url.startsWith(POSTHOG_HOST)).toBe(false);
+      expect(headers["x-aomi-analytics-consent"]).toBeUndefined();
+    }
   });
 
   it.each([

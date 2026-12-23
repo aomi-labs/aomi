@@ -14,7 +14,7 @@ import { analyticsAccepted, sendAccountAnalytics } from "./kernel/posthog";
 import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
 import { startTrace } from "./kernel/trace";
 import { handleLandingRequest, isLandingHost } from "./landing";
-import { portalContext } from "./portal/context";
+import { portalContext, type PortalContext } from "./portal/context";
 import { handlePortalRequest } from "./portal/routes";
 
 export type { EdgeEnv } from "./env";
@@ -42,10 +42,11 @@ export async function handleRequest(
         location: `${redirect}${requestUrl.pathname}${requestUrl.search}`,
       },
     }));
-  // Account events recorded while serving the request go to PostHog after it,
-  // when the browser that sent it accepted analytics. Otherwise none is recorded.
-  const withAnalytics = async (fn: () => Promise<Response>): Promise<Response> => {
-    if (!analyticsAccepted(request)) return fn();
+  // Account events recorded while serving a Portal page's request go to PostHog
+  // after it, when its browser accepted analytics. Otherwise none is recorded.
+  const withAnalytics = async (portal: PortalContext): Promise<Response> => {
+    const fn = () => handlePortalRequest(request, portal);
+    if (!analyticsAccepted(request, portal.trustedOrigins)) return fn();
     const { result, events } = await collectAccountAnalytics(fn);
     const sent = sendAccountAnalytics(env.POSTHOG_PROJECT_TOKEN, env.EDGE_TOPOLOGY ?? "dev", events, fetchImpl);
     if (waitUntil) waitUntil(sent);
@@ -56,7 +57,7 @@ export async function handleRequest(
   // The account surface opens a pool over Hyperdrive on first use; it closes after the request.
   const database = env.HYPERDRIVE?.connectionString;
   if (portal && database)
-    return withSecurityHeaders(await withDatabase(database, () => withAnalytics(() => handlePortalRequest(request, portal)), waitUntil));
+    return withSecurityHeaders(await withDatabase(database, () => withAnalytics(portal), waitUntil));
   const build = portal ? null : buildContext(request, env, fetchImpl);
   // Build reads builder API keys from the same database, opened only when a request needs it.
   if (build && database)
@@ -87,7 +88,7 @@ export async function handleRequest(
     );
   }
   const response = portal
-    ? await withAnalytics(() => handlePortalRequest(request, portal))
+    ? await withAnalytics(portal)
     : build
       ? await handleBuildRequest(request, build)
       : isLandingHost(env, requestUrl.host)
