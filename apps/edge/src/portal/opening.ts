@@ -90,8 +90,14 @@ export async function opening(request: Request, ctx: PortalContext) {
     if (limit && !(await limit.limit({ key: "opening" })).success)
       return new Response(null, { status: 503 });
     const body = await generateOpening(ctx);
+    const remaining = Math.floor(
+      (Date.parse(body.expiresAt) - ctx.now()) / 1000,
+    );
+    if (remaining <= 0) throw new Error("Opening expired during generation");
     const response = Response.json(body, {
-      headers: { "cache-control": "public, max-age=" + ttl },
+      headers: {
+        "cache-control": "public, max-age=" + Math.min(ttl, remaining),
+      },
     });
     await cache?.put(key, response.clone());
     return response;

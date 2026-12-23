@@ -1,5 +1,6 @@
 "use client";
 
+import { useRuntimeAccount } from "@/frame/runtime-account";
 import { Invite, useOnboarding } from "@/frame/onboarding";
 import { useState } from "react";
 import { useNotification } from "@aomi-labs/react";
@@ -36,6 +37,8 @@ export function PaymentRequiredGate() {
   );
 }
 
+const ignoreInvite = () => {};
+
 export function CreditNotice({
   onPaid,
   active = true,
@@ -46,14 +49,15 @@ export function CreditNotice({
   const onboarding = useOnboarding();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paid, setPaid] = useState(false);
-  if (onboarding)
+  const account = useRuntimeAccount();
+  if (onboarding || account?.kind === "guest")
     return (
       <div
         role="status"
         className="type-control text-aomi-muted flex flex-wrap items-center gap-2"
       >
         Sign in to check your credits and continue.
-        {active && <Invite onInvite={onboarding.onInvite} />}
+        {active && <Invite onInvite={onboarding?.onInvite ?? ignoreInvite} />}
       </div>
     );
   return (

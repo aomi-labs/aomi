@@ -15,6 +15,15 @@ const staging = {
 };
 
 describe("edge deploy script", () => {
+  it("binds AI for HTTP Portal hosts without binding a Pages service", () => {
+    const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+    const bound = deployConfig(source, "", "", "", "", "", "portal.example");
+    const config = ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config;
+    expect(config.ai).toEqual({ binding: "AI" });
+    expect(config.services).toBeUndefined();
+    expect(deployConfig(source, "")).not.toContain('"ai":');
+  });
+
   it("binds the private Build, Portal and Landing Workers together", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const bound = deployConfig(source, "", "aomi-portal-staging", "aomi-build-staging", "", "aomi-landing-staging");
