@@ -32,7 +32,7 @@ import {
   scopeLines,
 } from "./oauth-consent-client";
 
-/** A constrained request waits for its wallet policy. */
+/** A constrained request waits for its wallet rules. */
 async function allowButton() {
   const allow = screen.getByRole("button", { name: "Allow" });
   await waitFor(() => expect(allow).toBeEnabled());
@@ -85,16 +85,21 @@ function walletServer(
             ? firstFailure(init.signal!)
             : firstFailure;
       }
-      if (url.endsWith("/g-mm/policy")) {
+      if (url.endsWith("/g-mm/rules")) {
         const rules = {
           agent_wallet_id: "g-mm",
           wallet_name: "MetaMask",
           revision: 1,
+          rules: [],
           admin: {
             kind: "wallet",
             family: "evm",
             address: "0x1111111111111111111111111111111111111111",
           },
+          admin_wallets: [],
+          stopped_until: null,
+          pending: null,
+          ask_mode: "ask_aomi",
         };
         if (init?.method !== "POST") return Response.json(rules);
         filed.push(JSON.parse(String(init.body)));
@@ -503,7 +508,7 @@ describe("Instant on a wallet whose admin is a wallet", () => {
     fireEvent.click(await allowButton());
     expect(
       await screen.findByText(
-        'Instant on "MetaMask" needs its admin wallet to sign, so it asks for now. Approve it in Settings → Policies.',
+        'Instant on "MetaMask" needs its admin wallet to sign, so it asks for now. Approve it in Settings → Rules.',
       ),
     ).toBeInTheDocument();
     expect(writes).toEqual([

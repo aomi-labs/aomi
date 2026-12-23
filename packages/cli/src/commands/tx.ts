@@ -19,7 +19,7 @@ import {
   usage,
   type ConnectFlags,
 } from "../context";
-import { Card } from "../review";
+import { askLines, Card } from "../review";
 import { loadState } from "../state";
 
 type Flags = ConnectFlags & { json?: boolean };
@@ -102,7 +102,9 @@ type Decide = Flags & { yes?: boolean; version?: number };
 /** Show the commit; one this card can't show whole is decided on its page. */
 function shown(handle: CommitHandle): Card {
   const card = new Card(handle.view, handle.review);
-  [...card.lines, card.guard].forEach((line) => err(line));
+  [...card.lines, card.guard, ...askLines(card.view)].forEach((line) =>
+    err(line),
+  );
   if (!card.whole)
     throw new CliError(
       `Review this on the sign page: ${card.view.sign_url}`,
@@ -111,9 +113,22 @@ function shown(handle: CommitHandle): Card {
   return card;
 }
 
-/** A yes to the version drawn: a person's, or --yes for the one it names. */
+/**
+ * A yes to the version drawn: a person's, or --yes for the one it names. A
+ * commit over the rules is approved once, by a person only: outside a
+ * terminal it exits as needing approval, its asks printed.
+ */
 async function agreed(flags: Decide, verb: string, card: Card): Promise<void> {
   const { version } = card.view;
+  if (verb === "Approve" && askLines(card.view).length) {
+    if (!process.stdin.isTTY)
+      throw new CliError(
+        `It asks you: approve it in a terminal or at ${card.view.sign_url}`,
+        3,
+      );
+    verb = "Approve once";
+    flags = { ...flags, yes: false };
+  }
   if (flags.yes && flags.version === undefined)
     throw usage("--yes needs --version <n>, as aomi tx review --json shows it");
   if (flags.version !== undefined && flags.version !== version)

@@ -46,8 +46,7 @@ const SETTINGS_TABS: readonly SettingsTab[] = [
   "general",
   "account",
   "connections",
-  "policies",
-  "policy",
+  "rules",
   "usage",
 ];
 
@@ -221,11 +220,10 @@ export function PortalAomiFrame() {
   const requestedTab = params.get("settings") as SettingsTab | null;
   const settingsTab =
     requestedTab && SETTINGS_TABS.includes(requestedTab) ? requestedTab : null;
-  const policyWallet = params.get("wallet");
-  const policy = params.get("policy") ?? undefined;
-  const policyFocus = useMemo(
-    () => (policyWallet ? { wallet: policyWallet, policy } : undefined),
-    [policyWallet, policy],
+  const ruleWallet = params.get("wallet");
+  const ruleFocus = useMemo(
+    () => (ruleWallet ? { wallet: ruleWallet } : undefined),
+    [ruleWallet],
   );
   const [initialTopUp, setInitialTopUp] = useState(false);
   const [handoffMismatch, setHandoffMismatch] = useState(false);
@@ -271,8 +269,7 @@ export function PortalAomiFrame() {
   const [walletAccountMenu, setWalletAccountMenu] =
     useState<WalletAccountMenuOptions>();
   const showTab = useCallback(
-    (tab: SettingsTab) =>
-      setSearch({ settings: tab, wallet: undefined, policy: undefined }),
+    (tab: SettingsTab) => setSearch({ settings: tab, wallet: undefined }),
     [setSearch],
   );
   const openSettings = useCallback(
@@ -285,13 +282,13 @@ export function PortalAomiFrame() {
   const closeSettings = useCallback(() => {
     setHandoffOwner(null);
     setInitialTopUp(false);
-    setSearch({ settings: undefined, wallet: undefined, policy: undefined });
+    setSearch({ settings: undefined, wallet: undefined });
   }, [setSearch]);
   const closeLibrary = useCallback(
     () => setSearch({ library: undefined }),
     [setSearch],
   );
-  // In-chat controls (the composer's safety menu) deep-link into Settings.
+  // In-chat controls deep-link into Settings.
   useSettingsOpenRequest(openSettings);
   if (
     account !== undefined &&
@@ -415,7 +412,7 @@ export function PortalAomiFrame() {
                 tab={settingsTab}
                 onTabChange={showTab}
                 initialTopUp={initialTopUp}
-                policyFocus={policyFocus}
+                ruleFocus={ruleFocus}
                 onClose={closeSettings}
               />
             </OverlayPortal>

@@ -1437,7 +1437,7 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     });
     expect(guest.status).toBe(403);
     // The /api names are gone; the pages answer them.
-    for (const path of ["/api/secrets", "/api/account/transaction-safety"]) {
+    for (const path of ["/api/secrets"]) {
       const old = await portal(path, {
         headers: { cookie: "session=user" },
         origin: PORTAL,
@@ -1996,36 +1996,20 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
   });
 });
 
-describe("portal surface: the safety mode", () => {
-  const PATHS = [
-    ["/v1/account/transaction-safety", "/api/account/transaction-safety"],
-    ["/v1/account/transaction-safety/threads/t-1", "/api/account/transaction-safety/threads/t-1"],
-  ] as const;
-
-  it.each(PATHS)("lets only the portal and a CLI session PUT %s", async (path, upstream) => {
-    for (const name of ["portal user", "CLI session"]) {
-      expect((await call(name, "PUT", path)).status).toBe(200);
-      expect(seen.at(-1)).toMatchObject({ url: `${BACKEND}${upstream}`, method: "PUT" });
-    }
-    for (const name of ["portal guest", "widget user", "widget guest", "OAuth user"]) {
-      const refused = await call(name, "PUT", path);
-      expect([name, refused.status, await refused.json()]).toEqual([name, 403, { error: "owner_session_required" }]);
-    }
-    expect(seen).toHaveLength(2);
-  });
-});
-
-describe("portal surface: wallet policies", () => {
-  const READS = ["/v1/account/agent-wallets/g-1/policy", "/v1/account/policy/catalog", "/v1/account/policy-changes/ch-1"];
+describe("portal surface: wallet rules", () => {
+  const READS = [
+    "/v1/account/agent-wallets/g-1/rules",
+    "/v1/account/agent-wallets/g-1/rules/history",
+    "/v1/account/rules/catalog",
+    "/v1/account/rule-changes/ch-1",
+  ];
   const WRITES = [
-    "/v1/account/agent-wallets/g-1/policy",
-    "/v1/account/agent-wallets/g-1/policy/enforcement/swig/prepare",
-    "/v1/account/agent-wallets/g-1/policy/enforcement/swig/confirm",
-    "/v1/account/policy-changes/ch-1/approve",
-    "/v1/account/policy-changes/ch-1/decline",
+    "/v1/account/agent-wallets/g-1/rules",
+    "/v1/account/rule-changes/ch-1/approve",
+    "/v1/account/rule-changes/ch-1/decline",
   ];
   const approve = (headers: Record<string, string>, body: unknown) =>
-    portal("/v1/account/policy-changes/ch-1/approve", {
+    portal("/v1/account/rule-changes/ch-1/approve", {
       method: "POST",
       origin: "authorization" in headers ? undefined : PORTAL,
       headers: { ...headers, "content-type": "application/json" },
@@ -2079,7 +2063,7 @@ describe("portal surface: wallet policies", () => {
   });
 
   it("lets an aomi:act grant propose a change, and never an aomi:read one", async () => {
-    const path = "/v1/account/agent-wallets/g-1/policy/propose";
+    const path = "/v1/account/agent-wallets/g-1/rules/propose";
     expect((await call("OAuth user", "POST", path)).status).toBe(200);
     expect(seen[0]).toMatchObject({ url: `${BACKEND}${path}`, method: "POST" });
     const rungless = await oauthToken({ sub: "user", scope: "aomi:read", aud: `${PORTAL}/v1/agent` });
@@ -2152,16 +2136,16 @@ describe("portal surface: wallet policies", () => {
       ).status,
     ).toBe(200);
     // Declining and filing a change take power away or wait for the admin: any age.
-    expect((await call("portal user", "POST", "/v1/account/policy-changes/ch-1/decline")).status).toBe(200);
-    expect((await call("portal user", "POST", "/v1/account/agent-wallets/g-1/policy")).status).toBe(200);
+    expect((await call("portal user", "POST", "/v1/account/rule-changes/ch-1/decline")).status).toBe(200);
+    expect((await call("portal user", "POST", "/v1/account/agent-wallets/g-1/rules")).status).toBe(200);
     expect(seen).toHaveLength(4);
   });
 
   it.each([
-    ["PUT", "/v1/account/agent-wallets/g-1/policy"],
-    ["POST", "/v1/account/policy/catalog"],
-    ["POST", "/v1/account/policy-changes/ch-1"],
-    ["GET", "/v1/account/policy-changes/ch-1/approve"],
+    ["PUT", "/v1/account/agent-wallets/g-1/rules"],
+    ["POST", "/v1/account/rules/catalog"],
+    ["POST", "/v1/account/rule-changes/ch-1"],
+    ["GET", "/v1/account/rule-changes/ch-1/approve"],
   ] as const)("answers %s %s with 404 before identifying the caller", async (method, path) => {
     expect((await call("portal user", method, path)).status).toBe(404);
     expect(seen).toHaveLength(0);

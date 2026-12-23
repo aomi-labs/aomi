@@ -15,43 +15,6 @@ const dir = vi.hoisted(() => {
   return path;
 });
 
-// With `fake` on (the policy deploy tests), the local Solana key never
-// reaches a node: what it is asked to sign and to broadcast is only recorded.
-const chain = vi.hoisted(() => {
-  const asked = { signed: [] as unknown[], sent: [] as unknown[][] };
-  const fake = {
-    ...asked,
-    fake: false,
-    /** What signing answers: a signed transaction, set below. */
-    signedTransaction: "",
-    sign: async (input: unknown) => {
-      asked.signed.push(input);
-      return { signedTransaction: fake.signedTransaction };
-    },
-    broadcast: async (...call: unknown[]) => {
-      asked.sent.push(call);
-      return "5igSent";
-    },
-  };
-  return fake;
-});
-vi.mock("@aomi-labs/client/solana", async (original) => {
-  const real = await original<typeof import("@aomi-labs/client/solana")>();
-  return {
-    ...real,
-    solanaSigner: (...args: Parameters<typeof real.solanaSigner>) => {
-      const signer = real.solanaSigner(...args);
-      return chain.fake
-        ? {
-            ...signer,
-            signTransaction: chain.sign,
-            broadcastTransaction: chain.broadcast,
-          }
-        : signer;
-    },
-  };
-});
-
 import { main } from "./app";
 import { signsWith } from "./commands/wallets";
 
@@ -61,23 +24,6 @@ const KEY =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
 const SOLANA = Keypair.fromSeed(new Uint8Array(32).fill(7));
 const SOLANA_KEY = bs58.encode(SOLANA.secretKey);
-{
-  // The fake signer's answer is a real signed transaction: the CLI reads its
-  // signature before broadcasting it.
-  const signed = new Transaction({
-    feePayer: SOLANA.publicKey,
-    recentBlockhash: SOLANA.publicKey.toBase58(),
-  }).add(
-    SystemProgram.transfer({
-      fromPubkey: SOLANA.publicKey,
-      toPubkey: SOLANA.publicKey,
-      lamports: 1,
-    }),
-  );
-  signed.sign(SOLANA);
-  chain.signedTransaction = signed.serialize().toString("base64");
-}
-
 const view = (id: string, state: string) => ({
   version: 1,
   commit_id: id,
@@ -310,7 +256,7 @@ describe("help", () => {
     [["tx"]],
     [["tx", "approve"]],
     [["wallets"]],
-    [["policy"]],
+    [["rules"]],
     [["pipeline", "stage"]],
     [["pipeline", "run"]],
     [["build"]],
@@ -462,6 +408,7 @@ describe("aomi -p", () => {
           "type": "reply",
         },
         {
+          "asks": [],
           "kind": "evm_tx",
           "ref": "7f3c",
           "signUrl": "https://chat.example/sign/7f3c",
@@ -1373,6 +1320,38 @@ describe("aomi tx", () => {
     },
   );
 
+  it("never approves a commit over a rule outside a terminal, and says what it asks", async () => {
+    routes[`GET /v1/commits/${ref}`] = {
+      ...parked,
+      rules: {
+        asks: [
+          {
+            reason: "over_rule",
+            title: "Above your rule · 70 USDC over",
+            detail: "120 used today · 80 USDC fits now",
+          },
+        ],
+        limits: [
+          {
+            rule: "spend:app:uniswap:usdc",
+            label: "Uniswap · 200 USDC a day",
+            symbol: "USDC",
+            limit: "200",
+            used: "120",
+            adds: "150",
+          },
+        ],
+      },
+    };
+    const { code, stderr } = await tx("approve", ...yes);
+    expect(code).toBe(3);
+    expect(stderr).toContain(
+      "Over your rule: Uniswap · 200 USDC a day\n120 used today, 80 USDC fits now",
+    );
+    expect(stderr).toContain("It asks you: approve it in a terminal");
+    expect(wrote()).toEqual([]);
+  });
+
   it("rejects the version it showed", async () => {
     routes[`GET /v1/commits/${ref}`] = { ...parked, version: 4 };
     routes[`POST /v1/commits/${ref}/reject`] = {
@@ -1946,110 +1925,69 @@ describe("aomi library", () => {
   });
 });
 
-describe("aomi policy", () => {
+describe("aomi rules", () => {
   const WALLET = "6f1c2b8e-0000-4000-8000-000000000001";
   const CHANGE = "9a000000-0000-4000-8000-000000000009";
-  const SOL = "solana:mainnet-beta/native";
-  const USDC = "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
-  const SOL_ID = `${SOL}@protocol:jupiter`;
-  const USDC_ID = `${USDC}@any`;
-  const GONE = `${SOL}@protocol:jito`;
+  const ID = "spend:app:uniswap:usdc";
   const ADMIN = { kind: "wallet", family: "evm", address: "0xAdmin" };
   const UNTIL = Date.UTC(2099, 11, 11, 23, 59, 59) / 1000;
   const change = {
     id: CHANGE,
     agent_wallet_id: WALLET,
     wallet_name: "Trading wallet",
-    lines: [{ text: "SOL on Jupiter: 0.5 → 2", loosens: true }],
+    lines: [{ text: "Uniswap · a day: 200 → 400 USDC", loosens: true }],
     state: "awaiting_admin",
     proposed_by: "cli",
     expires_at: Math.floor(Date.now() / 1000) + 23 * 3600 + 600,
     signer: null,
     sign_message: null,
   };
-  const sol = (amount = "500000000") => ({
-    id: SOL_ID,
-    asset: SOL,
-    amount,
-    to: { kind: "protocol", id: "jupiter" },
-    active_until: UNTIL,
-    symbol: "SOL",
-    decimals: 9,
-  });
-  const usdc = {
-    id: USDC_ID,
-    asset: USDC,
-    amount: "200000000",
-    to: { kind: "any_protocol" },
+  const uniswap = {
+    id: ID,
+    action: "spend",
+    token: "usdc",
+    limit: { amount: "200", per: "day" },
+    place: { kind: "app", id: "uniswap" },
+    until: UNTIL,
+    since: 1,
     symbol: "USDC",
-    decimals: 6,
   };
-  const swig = (
-    rule: string,
-    state: string,
-    ready = state !== "on",
-    next: string | null = ready ? "transaction" : null,
-  ) => ({
-    rule,
-    provider: "swig",
-    name: "Swig",
-    network: "solana:mainnet-beta",
-    state,
-    ready,
-    left: null,
-    expires_at: null,
-    account: null,
-    deployment_tx: null,
-    note: null,
-    next,
-    signer: { family: "svm", address: null },
-  });
   const body = {
     agent_wallet_id: WALLET,
     wallet_name: "Trading wallet",
     revision: 3,
-    rules: { mode: "blacklist", rules: [sol(), usdc], linked_only: true },
-    sentences: [],
-    admin: { kind: "aomi_managed" },
-    stopped_until: null,
-    pending: null as object | null,
-    enforced_by: { [SOL_ID]: ["Aomi", "Swig"], [USDC_ID]: ["Aomi"] },
-    enforcement: [swig(SOL_ID, "on")],
-    providers: [
+    rules: [
       {
-        provider: "swig",
-        name: "Swig",
-        network: "solana:mainnet-beta",
-        holds: "total_period_and_destination",
-        note: null,
+        rule: uniswap,
+        label: "Uniswap · 200 USDC a day",
+        sentence: "Spend up to 200 USDC a day on Uniswap",
+        used: "120",
+        held: "8",
       },
     ],
+    admin: { kind: "aomi_managed" },
     admin_wallets: [ADMIN],
+    stopped_until: null,
+    pending: null as object | null,
+    ask_mode: "ask_aomi",
   };
   const paths = {
     wallets: "GET /v1/account/agent-wallets",
-    rules: `GET /v1/account/agent-wallets/${WALLET}/policy`,
-    write: `POST /v1/account/agent-wallets/${WALLET}/policy`,
-    catalog: "GET /v1/account/policy/catalog",
-    change: `GET /v1/account/policy-changes/${CHANGE}`,
-    approve: `POST /v1/account/policy-changes/${CHANGE}/approve`,
-    decline: `POST /v1/account/policy-changes/${CHANGE}/decline`,
+    rules: `GET /v1/account/agent-wallets/${WALLET}/rules`,
+    write: `POST /v1/account/agent-wallets/${WALLET}/rules`,
+    history: `GET /v1/account/agent-wallets/${WALLET}/rules/history`,
+    change: `GET /v1/account/rule-changes/${CHANGE}`,
+    approve: `POST /v1/account/rule-changes/${CHANGE}/approve`,
+    decline: `POST /v1/account/rule-changes/${CHANGE}/decline`,
   };
-  const policy = (...argv: string[]) =>
-    cli("policy", ...argv, "--private-key", KEY);
+  const rules = (...argv: string[]) =>
+    cli("rules", ...argv, "--private-key", KEY);
   const written = () =>
     requests
       .filter((request) => request.key === paths.write)
       .map((request) => JSON.parse(request.body));
-  /** SOL on Jupiter, in lamports, until `UNTIL`. */
-  const setSol = (amount: string, ...rest: string[]) =>
-    policy("set", JSON.stringify({ ...sol(amount), id: undefined }), ...rest);
-  /** What a command printed before its Next block. */
-  const shown = (stdout: string) =>
-    stdout.slice(0, stdout.indexOf("Next\n")).split("\n");
+  const raised = { ...uniswap, limit: { amount: "400", per: "day" } };
   const waiting = { ...body, pending: change };
-  const answers = (status: string, rules: object = body) =>
-    (routes[paths.write] = { status, rules });
   beforeEach(() => {
     const wallet = (id: string, archived_at: number | null) => ({
       id,
@@ -2067,23 +2005,6 @@ describe("aomi policy", () => {
       wallets: [wallet(WALLET, null), wallet("archived", 5)],
     };
     routes[paths.rules] = body;
-    routes[paths.catalog] = {
-      apps: [
-        { id: "jupiter", label: "Jupiter", chains: ["solana:mainnet-beta"] },
-        { id: "jito", label: "Jito", chains: ["solana:mainnet-beta"] },
-        { id: "uniswap", label: "Uniswap", chains: ["eip155:8453"] },
-      ],
-      tokens: [
-        { asset: SOL, symbol: "SOL", decimals: 9, chain: "Solana" },
-        { asset: USDC, symbol: "USDC", decimals: 6, chain: "Base" },
-        {
-          asset: "eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
-          symbol: "USDC",
-          decimals: 6,
-          chain: "Ethereum",
-        },
-      ],
-    };
     routes[paths.change] = change;
     routes[paths.approve] = { ...body, revision: 4 };
     routes[paths.decline] = body;
@@ -2092,192 +2013,139 @@ describe("aomi policy", () => {
     for (const key of Object.values(paths)) delete routes[key];
   });
 
-  it("lists a wallet's mode, authority and a table of policies with where each stands on chain", async () => {
-    routes[paths.rules] = {
-      ...body,
-      pending: change,
-      enforcement: [swig(SOL_ID, "on"), swig(GONE, "on")],
-    };
-    const { code, stdout } = await policy();
+  it("lists who approves, each rule with what it used, and a waiting change", async () => {
+    routes[paths.rules] = waiting;
+    const { code, stdout } = await rules();
     expect(code).toBe(0);
     expect(stdout.split("\n")).toEqual([
       `Trading wallet  ${WALLET}`,
-      "  Mode: blacklist · Authority: self-approval",
-      `  ${"ID".padEnd(USDC_ID.length)}  POLICY                             UNTIL           ON CHAIN`,
-      `  ${SOL_ID.padEnd(USDC_ID.length)}  Up to 0.5 SOL on Jupiter (Solana)  2099-12-11 UTC  in sync (Swig)`,
-      `  ${USDC_ID}  Up to 200 USDC on any app (Base)   always          Aomi only`,
-      `  ${GONE.padEnd(USDC_ID.length)}  removed from Aomi                  -               on chain only`,
-      "  Sends only to your linked wallets",
+      "  Changes that give the agent more: you approve on Aomi",
+      `  ${"ID".padEnd(ID.length)}  RULE                                   USED                 UNTIL`,
+      `  ${ID}  Spend up to 200 USDC a day on Uniswap  120 / 200 (+8 held)  2099-12-11 UTC`,
       `  Pending ${CHANGE} · 23 h left`,
-      "    ↑ SOL on Jupiter: 0.5 → 2",
-      `  On chain only: ${GONE}. Run aomi policy undeploy ${GONE}`,
+      "    ↑ Uniswap · a day: 200 → 400 USDC",
       "",
     ]);
-    // Archived wallets have no policies to show.
+    // Archived wallets have no rules to show.
     expect(requests.some((r) => r.key.includes("archived"))).toBe(false);
   });
 
-  it("prints the catalog, or one chain of it", async () => {
-    const { stdout } = await policy("catalog", "--chain", "base");
-    expect(stdout.split("\n")).toEqual([
-      "APPS",
-      "  ID       NAME     CHAINS",
-      "  uniswap  Uniswap  eip155:8453",
-      "TOKENS",
-      "  SYMBOL  CHAIN  DECIMALS  ASSET",
-      `  USDC    Base   6         ${USDC}`,
-      "",
-    ]);
-    const none = await policy("catalog", "--chain", "tron");
-    expect(none.code).toBe(2);
-    expect(none.stderr).toContain("chain: no chain tron in the catalog");
-  });
-
-  it("sets the same policy from JSON or a file, and says where a new one goes on chain", async () => {
-    const SEND = `${SOL}@address:${SOLANA.publicKey.toBase58()}`;
-    const added = {
-      asset: SOL,
-      amount: "0",
-      to: { kind: "address", address: SOLANA.publicKey.toBase58() },
-    };
-    routes[paths.write] = {
-      status: "applied",
-      rules: {
-        ...body,
-        rules: { ...body.rules, rules: [sol(), usdc, { ...added, id: SEND }] },
-        enforcement: [swig(SOL_ID, "on"), swig(SEND, "off")],
-      },
-    };
-    const inline = await policy("set", JSON.stringify(added));
-    expect(shown(inline.stdout)).toEqual([
-      `No SOL to ${SOLANA.publicKey.toBase58().slice(0, 6)}…${SOLANA.publicKey.toBase58().slice(-4)} (Solana)`,
-      "TIGHTENS",
-      "  FIELD   BEFORE    AFTER",
-      "  amount  no limit  0 SOL",
-      "  until   -         always",
-      "Applied",
-      "",
-    ]);
+  it("adds a rule from JSON or a file, in place of the one with its id", async () => {
+    routes[paths.write] = { status: "applied", rules: body };
+    const inline = await rules("add", JSON.stringify(raised));
+    expect(inline.stdout).toBe("Applied\n");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "policy.json"), JSON.stringify(added));
-    await policy("set", join(dir, "policy.json"));
+    writeFileSync(join(dir, "rule.json"), JSON.stringify(raised));
+    await rules("add", join(dir, "rule.json"));
     const [first, second] = written();
-    expect(first.rules.rules).toHaveLength(3);
+    expect(first).toEqual({ rules: [raised], revision: 3 });
     expect(second).toEqual(first);
   });
 
-  it.each([["{not json"], [JSON.stringify({ asset: SOL, to: "any" })]])(
-    "refuses a policy it cannot read, and sends nothing (%#)",
+  it.each([["{not json"], [JSON.stringify({ action: "spend" })]])(
+    "refuses a rule it cannot read, and sends nothing (%#)",
     async (input) => {
-      const { code } = await policy("set", input);
+      const { code } = await rules("add", input);
       expect(code).toBe(2);
       expect(written()).toEqual([]);
     },
   );
 
-  it("says the policies changed when the write is refused again after the SDK's one retry", async () => {
+  it("says the rules changed when the write is refused again after the SDK's one retry", async () => {
     routes[paths.write] = () =>
       Response.json({ error: "rules_changed" }, { status: 409 });
-    const { code, stderr } = await setSol("0.1");
+    const { code, stderr } = await rules("add", JSON.stringify(raised));
     expect(code).toBe(1);
-    expect(stderr).toContain("the policies changed: aomi policy");
+    expect(stderr).toContain("the rules changed: aomi rules");
     expect(written()).toHaveLength(2);
   });
 
-  it("files and approves in one step with --yes when the authority is Aomi-managed", async () => {
-    answers("waiting", waiting);
-    routes[paths.approve] = {
-      ...body,
-      rules: { ...body.rules, rules: [sol("2000000000"), usdc] },
-      enforcement: [swig(SOL_ID, "behind")],
-    };
-    const { code, stdout } = await setSol("2", "--yes");
-    expect(code).toBe(0);
+  it("files a change that gives more, and approves it too with --yes", async () => {
+    routes[paths.write] = { status: "waiting", rules: waiting };
+    const filed = await rules("add", JSON.stringify(raised));
+    expect(filed.code).toBe(3);
+    expect(filed.stdout).toContain(
+      `Filed as ${CHANGE} · waiting for approval\n  ↑ Uniswap · a day: 200 → 400 USDC\naomi rules approve ${CHANGE}`,
+    );
+    const approved = await rules("add", JSON.stringify(raised), "--yes");
+    expect(approved.code).toBe(0);
     expect(requests.at(-1)).toMatchObject({ key: paths.approve, body: "{}" });
-    expect(stdout).toContain("LOOSENS");
-    expect(stdout).toContain("Applied\n");
+    expect(approved.stdout).toBe("Applied\n");
   });
 
-  it("files only, and says --yes was not applied, when the authority is a wallet", async () => {
-    answers("waiting", {
-      ...body,
-      admin: ADMIN,
-      pending: { ...change, signer: ADMIN },
-    });
-    const { code, stdout } = await setSol("2", "--yes");
+  it("leaves a change an admin wallet must sign waiting, with its page", async () => {
+    routes[paths.write] = {
+      status: "waiting",
+      rules: { ...body, admin: ADMIN, pending: { ...change, signer: ADMIN } },
+    };
+    const { code, stdout } = await rules(
+      "add",
+      JSON.stringify(raised),
+      "--yes",
+    );
     expect(code).toBe(3);
     expect(requests.some((r) => r.key === paths.approve)).toBe(false);
     expect(stdout).toContain(
-      [
-        `Filed as ${CHANGE} · waiting for approval`,
-        "--yes was not applied: authority is wallet 0xAdmin, which must sign",
-      ].join("\n"),
+      `Sign at ${BASE}/rules/${CHANGE}   0xAdmin must sign`,
     );
   });
 
-  it("removes a policy", async () => {
-    answers("applied", { ...body, rules: { ...body.rules, rules: [usdc] } });
-    const { code, stdout } = await policy("remove", SOL_ID);
-    expect(code).toBe(0);
-    expect(written()[0].rules.rules).toEqual([
-      { asset: USDC, amount: "200000000", to: { kind: "any_protocol" } },
-    ]);
-    expect(shown(stdout)).toEqual([
-      "Remove: Up to 0.5 SOL on Jupiter (Solana)",
-      "TIGHTENS",
-      "  FIELD   BEFORE   AFTER",
-      "  amount  0.5 SOL  no limit",
-      "Applied",
-      "",
-    ]);
-    const missing = await policy("remove", "nope");
+  it("removes a rule by id, and refuses one the wallet doesn't hold", async () => {
+    routes[paths.write] = { status: "applied", rules: { ...body, rules: [] } };
+    expect((await rules("remove", ID)).code).toBe(0);
+    expect(written()).toEqual([{ rules: [], revision: 3 }]);
+    const missing = await rules("remove", "nope");
     expect(missing.code).toBe(1);
-    expect(missing.stderr).toContain("No policy nope on this wallet");
+    expect(missing.stderr).toContain("No rule nope on this wallet");
     expect(written()).toHaveLength(1);
   });
 
-  it("changes the mode and the authority through the same change call", async () => {
-    answers("applied");
-    const strict = await policy("mode", "whitelist");
-    expect(strict.stdout).toContain(
-      "TIGHTENS\n  FIELD  BEFORE     AFTER\n  mode   blacklist  whitelist\nApplied",
-    );
-    await policy("authority", "0xadmin");
-    expect(written()).toEqual([
-      { rules: { ...written()[0].rules, mode: "whitelist" }, revision: 3 },
-      { admin: ADMIN, revision: 3 },
+  it("shows what the rules counted", async () => {
+    routes[paths.history] = {
+      history: [
+        {
+          at: Date.UTC(2026, 11, 22, 9, 30) / 1000,
+          action: "spend",
+          amount: "50",
+          symbol: "USDC",
+          place: "Uniswap",
+          chain: "eip155:8453",
+          held: true,
+        },
+      ],
+    };
+    const { stdout } = await rules("history");
+    expect(stdout.split("\n")).toEqual([
+      "WHEN              WHAT                  WHERE",
+      "2026-12-22 09:30  spend 50 USDC (held)  Uniswap · Base",
+      "",
     ]);
-    expect((await policy("mode", "open")).code).toBe(2);
-    const stranger = await policy("authority", "0xNobody");
-    expect(stranger.stderr).toContain(
-      "authority: 0xNobody is not a wallet linked to this account: 0xAdmin",
-    );
   });
 
   it("approves a change with the session it signed in with", async () => {
-    const { code, stdout } = await policy("approve", CHANGE);
+    const { code, stdout } = await rules("approve", CHANGE);
     expect(code).toBe(0);
     expect(stdout).toContain("Approved\nTrading wallet");
     const sent = requests.find((r) => r.key === paths.approve);
     expect(sent).toMatchObject({ auth: "Bearer session-token", body: "{}" });
   });
 
-  it("prints the page to sign on when the authority is a wallet", async () => {
+  it("prints the page to sign on when an admin wallet must sign", async () => {
     routes[paths.change] = { ...change, signer: ADMIN, sign_message: "x" };
-    const { code, stdout } = await policy("approve", CHANGE);
+    const { code, stdout } = await rules("approve", CHANGE);
     expect(code).toBe(3);
     expect(stdout).toContain(
-      `Needs the signature of 0xAdmin. Sign at ${BASE}/policy/${CHANGE}`,
+      `Needs the signature of 0xAdmin. Sign at ${BASE}/rules/${CHANGE}`,
     );
     expect(requests.some((r) => r.key === paths.approve)).toBe(false);
   });
 
   it("declines a change, and refuses one that is no longer waiting", async () => {
-    const declined = await policy("decline", CHANGE);
+    const declined = await rules("decline", CHANGE);
     expect(declined.code).toBe(0);
     expect(declined.stdout).toContain("Declined");
     routes[paths.change] = { ...change, state: "applied" };
-    const late = await policy("approve", CHANGE);
+    const late = await rules("approve", CHANGE);
     expect(late.code).toBe(1);
     expect(late.stderr).toContain(
       "This change isn't waiting for approval (applied)",
@@ -2288,468 +2156,13 @@ describe("aomi policy", () => {
     "refuses to %s a change of another wallet than --wallet",
     async (verb) => {
       const OTHER = "6f1c2b8e-0000-4000-8000-000000000002";
-      const { code, stderr } = await policy(verb, CHANGE, "--wallet", OTHER);
+      const { code, stderr } = await rules(verb, CHANGE, "--wallet", OTHER);
       expect(code).toBe(1);
       expect(stderr).toContain(
         `error: Change ${CHANGE} is for wallet ${WALLET}, not ${OTHER}. Nothing was decided`,
       );
       expect(requests.some((r) => r.key.endsWith(`/${verb}`))).toBe(false);
-      expect((await policy(verb, CHANGE, "--wallet", WALLET)).code).toBe(0);
+      expect((await rules(verb, CHANGE, "--wallet", WALLET)).code).toBe(0);
     },
   );
-
-  it("takes the server's word on whether anything changed, not the rows it shows", async () => {
-    // The same amount and end as held, and the server still applied a change.
-    answers("applied");
-    expect(shown((await setSol("500000000")).stdout)).toEqual([
-      "Up to 0.5 SOL on Jupiter (Solana), until 2099-12-11 UTC",
-      "TIGHTENS",
-      "Applied",
-      "",
-    ]);
-    // Rows that differ do not make a change the server says it did not make.
-    answers("unchanged");
-    const unchanged = await setSol("2000000000");
-    expect(unchanged.code).toBe(0);
-    expect(unchanged.stdout).toContain("No change\n");
-    expect(unchanged.stdout).not.toContain("FIELD");
-  });
-
-  it("removes the policy the prefix named first, or nothing, when the policies moved under the write", async () => {
-    const JITO = { ...sol(), id: `${SOL}@protocol:jito` };
-    let reads = 0;
-    // Jupiter is gone by the second read, and the same prefix now names Jito.
-    routes[paths.rules] = () =>
-      (reads += 1) === 1
-        ? body
-        : {
-            ...body,
-            revision: 4,
-            rules: { ...body.rules, rules: [JITO] },
-            enforcement: [],
-          };
-    routes[paths.write] = () =>
-      Response.json({ error: "rules_changed" }, { status: 409 });
-    const { code, stderr } = await policy("remove", `${SOL}@protocol:j`);
-    expect(code).toBe(1);
-    expect(stderr).toContain(`error: No policy ${SOL_ID} on this wallet`);
-    expect(reads).toBe(2);
-    expect(written()).toHaveLength(1);
-  });
-
-  it("matches a Solana authority address exactly, and an EVM one in either case", async () => {
-    const OWNER = SOLANA.publicKey.toBase58();
-    routes[paths.rules] = {
-      ...body,
-      admin_wallets: [
-        { kind: "wallet", family: "svm", address: OWNER },
-        ...body.admin_wallets,
-      ],
-    };
-    answers("applied");
-    const other = await policy("authority", OWNER.toLowerCase());
-    expect(other.code).toBe(1);
-    expect(other.stderr).toContain(
-      `authority: ${OWNER.toLowerCase()} is not a wallet linked to this account`,
-    );
-    expect(written()).toEqual([]);
-    expect((await policy("authority", OWNER)).code).toBe(0);
-    expect((await policy("authority", "0xADMIN")).code).toBe(0);
-    expect(written().map((sent) => sent.admin.address)).toEqual([
-      OWNER,
-      "0xAdmin",
-    ]);
-  });
-
-  describe("deploy and undeploy", () => {
-    const OWNER = SOLANA.publicKey.toBase58();
-    const steps = {
-      prepare: `POST /v1/account/agent-wallets/${WALLET}/policy/enforcement/swig/prepare`,
-      confirm: `POST /v1/account/agent-wallets/${WALLET}/policy/enforcement/swig/confirm`,
-    };
-    const owned = (rule: string, state: string) => ({
-      ...swig(rule, state, state !== "on", "transaction"),
-      signer: { family: "svm", address: OWNER },
-    });
-    // A local key sends only for a production Aomi.
-    const run = (...argv: string[]) =>
-      cli(
-        "policy",
-        ...argv,
-        "--solana-private-key",
-        SOLANA_KEY,
-        "--backend-url",
-        "https://aomi.chat",
-      );
-    const sent = (step: keyof typeof steps) =>
-      requests
-        .filter((request) => request.key === steps[step])
-        .map((request) => JSON.parse(request.body));
-    const owns = "GET /v1/account/wallets";
-    const transaction = {
-      action: {
-        kind: "transaction",
-        network: "solana:mainnet-beta",
-        unsigned_base64: "dW5zaWduZWQ=",
-      },
-    };
-    beforeEach(() => {
-      chain.fake = true;
-      chain.signed.length = 0;
-      chain.sent.length = 0;
-      routes[owns] = {
-        wallets: [
-          {
-            id: "w_1",
-            kind: "browser",
-            family: "svm",
-            address: OWNER,
-            label: "Phantom",
-          },
-        ],
-      };
-      routes[paths.rules] = { ...body, enforcement: [swig(SOL_ID, "off")] };
-      routes[steps.prepare] = transaction;
-      routes[steps.confirm] = { rules: body };
-    });
-    afterEach(() => {
-      chain.fake = false;
-      for (const key of [...Object.values(steps), owns]) delete routes[key];
-    });
-
-    it("sends nothing for an Aomi that is not production", async () => {
-      const { code, stderr } = await cli(
-        "policy",
-        "deploy",
-        SOL_ID,
-        "--yes",
-        "--solana-private-key",
-        SOLANA_KEY,
-      );
-      expect(code).toBe(3);
-      expect(stderr).toContain("This Aomi is not production");
-      expect(chain.signed).toEqual([]);
-      expect(chain.sent).toEqual([]);
-    });
-
-    it("deploys with the local signer: the checks, the three steps, then where it stands", async () => {
-      const { code, stdout } = await run("deploy", SOL_ID, "--yes");
-      expect(code).toBe(0);
-      expect(shown(stdout)).toEqual([
-        "Deploy: Up to 0.5 SOL on Jupiter (Solana)",
-        "  provider     Swig on solana:mainnet-beta",
-        `  signer       ${OWNER} (local key) will own it on chain`,
-        "  action       Solana transaction",
-        "  prepare      ready to sign",
-        "  sign + send  sent 5igSent",
-        "  confirm      Aomi read the chain",
-        "On chain: in sync (Swig)",
-        "",
-      ]);
-      const request = {
-        network: "solana:mainnet-beta",
-        rule: SOL_ID,
-        revision: 3,
-        owner: OWNER,
-      };
-      expect(sent("prepare")).toEqual([request]);
-      expect(sent("confirm")).toEqual([request]);
-      expect(chain.signed).toEqual([
-        { transactionBase64: "dW5zaWduZWQ=", cluster: "solana:mainnet" },
-      ]);
-      expect(chain.sent).toEqual([[chain.signedTransaction, "solana:mainnet"]]);
-    });
-
-    it("asks before signing, and signs nothing without an answer", async () => {
-      const { code, stderr } = await run("deploy", SOL_ID);
-      expect(code).toBe(2);
-      expect(stderr).toContain("Pass --yes outside a terminal");
-      expect(sent("prepare")).toEqual([]);
-      expect(chain.signed).toEqual([]);
-    });
-
-    it("takes a policy Aomi no longer holds off the chain", async () => {
-      routes[paths.rules] = { ...body, enforcement: [owned(GONE, "on")] };
-      const { code, stdout } = await run("undeploy", GONE, "--yes");
-      expect(code).toBe(0);
-      expect(stdout).toContain(`Undeploy: ${GONE}\n`);
-      expect(stdout).toContain("(local key) owns this policy");
-      expect(stdout).toContain("On chain: nothing\n");
-      expect(sent("prepare")).toEqual([
-        {
-          network: "solana:mainnet-beta",
-          rule: GONE,
-          revision: 3,
-          owner: OWNER,
-          remove: true,
-        },
-      ]);
-      expect(chain.sent).toHaveLength(1);
-    });
-
-    it("stops when Aomi asks for another action than the one confirmed", async () => {
-      routes[steps.prepare] = {
-        action: {
-          kind: "typed_data",
-          network: "solana:mainnet-beta",
-          typed_data: { domain: {}, types: {}, primaryType: "X", message: {} },
-        },
-      };
-      const { code, stderr } = await run("deploy", SOL_ID, "--yes");
-      expect(code).toBe(1);
-      expect(stderr).toContain("Nothing was signed");
-      expect(sent("confirm")).toEqual([]);
-    });
-
-    it.each([
-      [
-        "a policy its provider holds in whitelist mode only",
-        ["deploy", SOL_ID],
-        { enforcement: [] },
-        1,
-        "Swig holds policies only in whitelist mode, and this wallet is in blacklist mode: aomi policy mode whitelist",
-      ],
-      [
-        "a local key that is not one of the account's wallets, before it asks",
-        ["deploy", SOL_ID],
-        { wallets: [] },
-        3,
-        `The local signer ${OWNER} is not one of this account's wallets, so it cannot own this policy. Sign in with it (--solana-private-key without --private-key) or link it to this account at https://aomi.chat. Nothing was signed`,
-      ],
-      [
-        "a policy Aomi no longer holds",
-        ["deploy", GONE],
-        { enforcement: [owned(GONE, "on")] },
-        1,
-        `Aomi no longer holds ${GONE}. To take it off the chain: aomi policy undeploy ${GONE}`,
-      ],
-      [
-        "a policy no provider can hold",
-        ["deploy", USDC_ID],
-        {},
-        1,
-        "No on-chain provider can hold this policy. Aomi checks it on every commit",
-      ],
-      [
-        "a provider that declines, with its reason",
-        ["deploy", SOL_ID],
-        {
-          enforcement: [
-            { ...swig(SOL_ID, "off", false), note: "Too many apps." },
-          ],
-        },
-        1,
-        "No on-chain provider can hold this policy (Too many apps.)",
-      ],
-      [
-        "a signer that is not the owner",
-        ["deploy", SOL_ID],
-        {
-          enforcement: [
-            {
-              ...swig(SOL_ID, "behind"),
-              signer: { family: "svm", address: "SomeoneElse1111" },
-            },
-          ],
-        },
-        1,
-        `The local signer ${OWNER} is not SomeoneElse1111, the wallet that owns this policy. Nothing was signed`,
-      ],
-      [
-        "an unknown policy",
-        ["deploy", "nope"],
-        {},
-        1,
-        "No policy nope on this wallet or on chain",
-      ],
-      [
-        "an undeploy with nothing on chain",
-        ["undeploy", SOL_ID],
-        {},
-        1,
-        `Nothing on chain for ${SOL_ID}`,
-      ],
-      [
-        "an unknown provider",
-        ["deploy", SOL_ID, "--provider", "metamask"],
-        {},
-        1,
-        "No provider metamask on this wallet: swig",
-      ],
-    ])("refuses %s", async (_, argv, state, exit, error) => {
-      const { wallets, ...held } = state as { wallets?: object[] };
-      if (wallets) routes[owns] = { wallets };
-      routes[paths.rules] = { ...(routes[paths.rules] as object), ...held };
-      const { code, stderr } = await run(...argv, "--yes");
-      expect(code).toBe(exit);
-      expect(stderr).toContain(`error: ${error}`);
-      expect(sent("prepare")).toEqual([]);
-      expect(chain.signed).toEqual([]);
-    });
-
-    it("prints where to deploy and exits 3 when no local key is the owner's kind", async () => {
-      // An EVM key only: the Solana owner is an embedded wallet.
-      const { code, stderr } = await policy("deploy", SOL_ID, "--yes");
-      expect(code).toBe(3);
-      expect(stderr).toContain(
-        `No local Solana key for the wallet that owns this policy: aomi wallets signer set, or deploy it at ${BASE}/?settings=policies&wallet=${WALLET}&policy=${encodeURIComponent(SOL_ID)}\n`,
-      );
-      expect(sent("prepare")).toEqual([]);
-    });
-
-    it("takes a prefix only one policy id starts with, and lists the ids an ambiguous one matches", async () => {
-      const { code, stdout } = await run("deploy", "solana:", "--yes");
-      expect(code).toBe(0);
-      expect(stdout).toContain("Deploy: Up to 0.5 SOL on Jupiter (Solana)\n");
-      expect(sent("prepare")).toMatchObject([{ rule: SOL_ID }]);
-      routes[paths.rules] = {
-        ...body,
-        enforcement: [swig(SOL_ID, "off"), owned(GONE, "on")],
-      };
-      const both = await run("undeploy", `${SOL}@protocol:j`, "--yes");
-      expect(both.code).toBe(1);
-      expect(both.stderr).toContain(
-        `error: ${SOL}@protocol:j matches 2 policies: ${SOL_ID}, ${GONE}`,
-      );
-      expect(sent("prepare")).toHaveLength(1);
-    });
-
-    it("refuses an empty policy id, which would start the wallet's only policy", async () => {
-      routes[paths.rules] = {
-        ...body,
-        rules: { ...body.rules, rules: [sol()] },
-        enforcement: [owned(SOL_ID, "on")],
-      };
-      for (const argv of [
-        ["remove", ""],
-        ["undeploy", "  "],
-        ["deploy", ""],
-      ]) {
-        const { code, stderr } = await run(...argv, "--yes");
-        expect(code).toBe(2);
-        expect(stderr).toContain("Pass a policy id: aomi policy list");
-      }
-      expect(sent("prepare")).toEqual([]);
-      expect(requests.some((r) => r.key === paths.write)).toBe(false);
-    });
-
-    it("follows the entry's next: no wallet action needs no local key, and an action that shows up is refused", async () => {
-      // An EVM key only, and the chain needs nothing from the Solana owner.
-      routes[paths.rules] = {
-        ...body,
-        enforcement: [{ ...owned(GONE, "behind"), next: null }],
-      };
-      routes[steps.prepare] = { action: null };
-      const { code, stdout } = await policy("undeploy", GONE, "--yes");
-      expect(code).toBe(0);
-      expect(stdout).toContain(`  signer       ${OWNER} owns this policy\n`);
-      expect(stdout).toContain(
-        "  action       none; Aomi only reads the chain\n",
-      );
-      expect(stdout).toContain("  sign + send  nothing to sign\n");
-      expect(sent("confirm")).toHaveLength(1);
-      routes[steps.prepare] = transaction;
-      const surprised = await policy("undeploy", GONE, "--yes");
-      expect(surprised.code).toBe(1);
-      expect(surprised.stderr).toContain("Nothing was signed");
-      expect(sent("confirm")).toHaveLength(1);
-      expect(chain.signed).toEqual([]);
-    });
-
-    it("names the transaction it sent when Aomi's node never shows it, and exits without an error", async () => {
-      routes[steps.confirm] = () =>
-        Response.json({ error: "chain_not_settled" }, { status: 409 });
-      const unsettled = async (...argv: string[]) => {
-        requests = [];
-        const timer = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
-          wake: () => void,
-        ) => {
-          queueMicrotask(wake);
-          return 0;
-        }) as never);
-        try {
-          return await run("deploy", SOL_ID, "--yes", ...argv);
-        } finally {
-          timer.mockRestore();
-        }
-      };
-      const { code, stdout } = await unsettled();
-      expect(code).toBe(0);
-      expect(stdout).toContain(
-        [
-          "  sign + send  sent 5igSent",
-          "  confirm      not on Aomi's node yet",
-          "On chain: not deployed",
-          "Next",
-          "  aomi policy list   5igSent was sent; check again before sending anything more",
-          "",
-        ].join("\n"),
-      );
-      // The same retry limit as before, then one read of where it stands.
-      expect(sent("confirm")).toHaveLength(6);
-      expect(requests.at(-1)!.key).toBe(paths.rules);
-      expect(chain.sent).toHaveLength(1);
-      const asJson = await unsettled("--json");
-      expect(JSON.parse(asJson.stdout)).toMatchObject({
-        settled: false,
-        transaction: "5igSent",
-        on_chain: "not_deployed",
-      });
-    });
-
-    it("gives the same guidance when the prepare step says the owner is not the account's", async () => {
-      routes[steps.prepare] = () =>
-        Response.json(
-          {
-            error: "account_not_found",
-            message:
-              "The on-chain address does not belong to this Aomi account",
-          },
-          { status: 404 },
-        );
-      const { code, stderr } = await run("deploy", SOL_ID, "--yes");
-      expect(code).toBe(3);
-      expect(stderr).toContain(
-        `error: The local signer ${OWNER} is not one of this account's wallets`,
-      );
-      expect(chain.signed).toEqual([]);
-    });
-
-    it("keeps the transaction in --json when what follows the send fails", async () => {
-      routes[steps.confirm] = () =>
-        Response.json({ error: "rules_changed" }, { status: 409 });
-      const { code, stdout, stderr } = await run(
-        "deploy",
-        SOL_ID,
-        "--yes",
-        "--json",
-      );
-      expect(code).toBe(1);
-      expect(JSON.parse(stdout)).toMatchObject({
-        error: { code: "rules_changed", transaction: "5igSent" },
-      });
-      expect(stderr).toContain("error: ");
-      expect(chain.sent).toHaveLength(1);
-    });
-
-    it("says a policy already in sync has nothing to deploy", async () => {
-      routes[paths.rules] = body;
-      const { code, stdout } = await run("deploy", SOL_ID, "--yes");
-      expect(code).toBe(0);
-      expect(stdout).toBe("Already in sync (Swig)\n");
-      expect(sent("prepare")).toEqual([]);
-    });
-  });
-
-  it("says a policy waits for whitelist mode where a provider on its chain holds only that", async () => {
-    routes[paths.rules] = { ...body, enforcement: [] };
-    const { stdout } = await policy("list");
-    expect(stdout).toMatch(/SOL on Jupiter .* needs whitelist mode\n/);
-    // No provider serves Base here: that one is Aomi's alone.
-    expect(stdout).toMatch(/USDC on any app .* Aomi only\n/);
-  });
-
-  it("no longer knows aomi rules", async () => {
-    expect((await cli("rules")).code).toBe(2);
-  });
 });

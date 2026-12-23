@@ -71,12 +71,12 @@ function Fit({ full, short }: { full: string; short?: string }) {
     return <span className="min-w-0 truncate">{full}</span>;
   return (
     <>
-      <span className="min-w-0 truncate @max-[17.5rem]/review:hidden">
+      <span className="@max-[17.5rem]/review:hidden min-w-0 truncate">
         {full}
       </span>
       <span
         aria-hidden="true"
-        className="hidden min-w-0 truncate @max-[17.5rem]/review:inline"
+        className="@max-[17.5rem]/review:inline hidden min-w-0 truncate"
       >
         {short}
       </span>
@@ -195,7 +195,8 @@ export function TransactionReview({
   }, [review.id, review.revision]);
   const request = review.request;
   if (request.type === "user_input") return null;
-  const simulation = request.type === "sign" ? undefined : request.simulation;
+  const simulation =
+    request.type === "sign" ? undefined : request.simulation;
   const eligibility = reviewEligibility(request);
   // A message commit: its decoded rows and its check stand in for the
   // simulation; nothing runs on chain.
@@ -256,7 +257,7 @@ export function TransactionReview({
       data-testid={testIds.txReview}
       data-action-id={review.id}
       aria-label="Wallet impact"
-      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow @container/review mt-3 min-w-0 motion-reduce:animate-none"
+      className="@container/review text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow mt-3 min-w-0 motion-reduce:animate-none"
     >
       {warnings.length > 0 && (
         <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning rounded-card type-meta mb-3 border p-3">
@@ -333,7 +334,7 @@ export function TransactionReview({
           >
             {message ? "Full message" : "Signing request"}
           </summary>
-          <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto p-2 break-all whitespace-pre-wrap">
+          <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all p-2">
             {message
               ? message.payloads
                   .map((payload) =>
@@ -482,7 +483,7 @@ function SigningRequestMetadata({
     <dl className="border-aomi-border bg-aomi-raised rounded-card type-meta grid gap-2 border p-3">
       <div className="flex items-start justify-between gap-3">
         <dt className="text-aomi-muted">Submitted by</dt>
-        <dd className="max-w-[60%] text-right font-medium break-words">
+        <dd className="max-w-[60%] break-words text-right font-medium">
           {request.broadcaster}
         </dd>
       </div>
@@ -679,7 +680,7 @@ function ReviewFacts({
         onClick={() => setOpen(!open)}
         className={cn(
           focusRing,
-          "rounded-control group/facts -mx-1 flex w-fit max-w-[calc(100%_+_0.5rem)] min-w-0 items-center gap-1.5 px-1 text-left whitespace-nowrap",
+          "rounded-control group/facts -mx-1 flex w-fit min-w-0 max-w-[calc(100%_+_0.5rem)] items-center gap-1.5 whitespace-nowrap px-1 text-left",
         )}
       >
         {checkLabel ? (

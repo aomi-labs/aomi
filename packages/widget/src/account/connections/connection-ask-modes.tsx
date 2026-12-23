@@ -95,7 +95,7 @@ export function ConnectionAskModes({
                 onClose();
                 goTo("connections");
               }}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-chip inline-flex items-center gap-1 px-1 py-0.5 font-medium outline-none focus-visible:ring-2"
+              className="type-meta text-aomi-accent-strong hover:text-aomi-fg inline-flex items-center gap-1 rounded-chip px-1 py-0.5 font-medium outline-none focus-visible:ring-2"
             >
               Manage in Connections
               <ArrowRightIcon className="size-3.5" />

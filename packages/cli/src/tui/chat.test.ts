@@ -93,7 +93,6 @@ vi.mock("../context", () => ({
   ) => ({ sessionId: options.thread }),
 }));
 vi.mock("../commands/account", () => ({ signIn: vi.fn() }));
-vi.mock("../commands/guard", () => ({ guardMode: vi.fn() }));
 vi.mock("../commands/packages", () => ({
   keeps: (row: { id: string }, filter: { search: string }) =>
     row.id.includes(filter.search),
@@ -482,7 +481,6 @@ describe("packages and agents", () => {
       auth: { mode: "account" },
       account: {
         packages: store,
-        guard: { get: async () => ({ mode: "balanced" }) },
         wallets: { list: async () => [] },
         credits: { get: async () => null },
       },

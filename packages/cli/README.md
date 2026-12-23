@@ -76,9 +76,8 @@ sign-in, 4 sent but not settled yet.
 | `login`, `logout`, `whoami`       | Sign in and out                                                                                                                                                                                                                                                                                                                                                          |
 | `account`                         | Profile; `connections`, `unlink`, `credits`, `fund`, `statement`                                                                                                                                                                                                                                                                                                         |
 | `wallets`                         | Agent wallets: `list`, `balance <id>`, `use <id>`; the local `signer` (`show`, `set`, `clear`)                                                                                                                                                                                                                                                                           |
-| `policy`                          | Each agent wallet's policies and where they stand on chain; `catalog`, `set <json>`, `remove <policy-id>`, `mode whitelist\|blacklist`, `authority self\|<address>`, `deploy <policy-id>` and `undeploy <policy-id>` (on chain, with the local signer), `approve <change-id>`, `decline <change-id>`. A `<policy-id>` may be the start of an id that only one policy has |
+| `rules`                           | Each agent wallet's rules with what they used; `add <json>` (a rule with an `id` replaces that one), `remove <rule-id>`, `history`, `approve <change-id>`, `decline <change-id>`. A change that gives the agent more waits for approval (exit 3); `--yes` approves it when you approve on Aomi |
 | `tx`                              | `list`, `review <ref>`, `approve <ref>`, `reject <ref>`, `sign <ref>`, `export <ref>`                                                                                                                                                                                                                                                                                    |
-| `guard [strict\|balanced\|yolo]`  | The thread's guard, or `--account`'s default                                                                                                                                                                                                                                                                                                                             |
 | `library`                        | `list [--agent --search --chain --tag --on]`, `show <id> [--agent --instructions]`, `on <id>`, `off <id>`, `reset <id>` (each with `--thread`), `activate`, `remove <id>`, `connect <id> <slot>`, `disconnect <id> <slot>`                                                                                                                                               |
 | `pipeline`                       | `run`, `ops`, `op`, `invoke`, `stage [--commit]`                                                                                                                                                                                                                                                                                                                                |
 | `build`                          | Author packages and agents: `init`, `new package\|agent`, `contracts add`, `tool add`, `gen`, `doctor`, `test`, `pack`                                                                                                                                                                                                                                                     |
@@ -181,8 +180,13 @@ and guard coverage. Press `a` to approve, `s` to sign with the local key, or
 sign page. If the card cannot show everything, only `o` is available. If a
 commit changes, the CLI shows it again for review.
 
-Type `/` for `/model` (a list, Auto first), `/guard` (Strict, Balanced or Yolo
-for the thread), `/library` (search, turn on or off, show, remove;
+A commit over the wallet's rules prints what it asks, such as
+`Over your rule: Uniswap · 200 USDC a day` and what is used and what fits,
+then `Approve once? [y/N]`. Approving it once changes no rule. Outside a
+terminal, `aomi tx approve` exits 3 with the asks and approves nothing, even
+with `--yes`.
+
+Type `/` for `/model` (a list, Auto first), `/library` (search, turn on or off, show, remove;
 `/library activate <code>`), `/agent` (pin one for this run, or Auto), `/rpc <url>`,
 `/new`, `/help`. `@` tags agents, packages, chains and wallets. In Auto, package
 tags are hints. The agent chooses when to load their tools. An agent key (`--api-key`) limits the picker

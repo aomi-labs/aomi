@@ -1,5 +1,6 @@
 import {
   CHAIN_NAMES,
+  commitRules,
   isMessageReview,
   reviewEligibility,
   type CommitRefView,
@@ -21,6 +22,26 @@ type Asset = {
   tokenId?: string | null;
   uiMultiplier?: string;
 };
+
+/**
+ * What the wallet's rules ask about the commit, as the owner reads it:
+ * `Over your rule: Uniswap · 200 USDC a day`, then what is used and what fits.
+ * Empty when it is within the rules.
+ */
+export function askLines(view: CommitRefView): string[] {
+  const rules = commitRules(view);
+  return (rules?.asks ?? []).flatMap((ask) => {
+    const over =
+      ask.reason === "over_rule" &&
+      rules!.limits.find(
+        (line) => Number(line.used) + Number(line.adds) > Number(line.limit),
+      );
+    return [
+      over ? `Over your rule: ${over.label}` : ask.title,
+      ...(ask.detail ? [ask.detail.replaceAll(" · ", ", ")] : []),
+    ].map(plain);
+  });
+}
 
 /** Whether guards cover the request, and why not when they don't. */
 export function guardLine(review: CommitReview | undefined): string {

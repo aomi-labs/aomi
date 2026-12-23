@@ -450,7 +450,7 @@ function ActivitySidebarContent() {
               onClose={() => setPanelOpen(false)}
             >
               {signing ? (
-                <div className="pt-1 pb-4">{transactionContent}</div>
+                <div className="pb-4 pt-1">{transactionContent}</div>
               ) : (
                 <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
                   {groups}
@@ -494,12 +494,12 @@ function ActivitySidebarContent() {
               }
             }}
             className={cn(
-              "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-x-hidden overflow-y-auto",
+              "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-y-auto overflow-x-hidden",
               // z-30: local stacking, the compact panel above the thread.
-              compact ? "absolute top-0 right-0 z-30" : "relative top-0 block",
+              compact ? "absolute right-0 top-0 z-30" : "relative top-0 block",
             )}
           >
-            <div className="w-[352px] max-w-[100cqw] py-4 pr-6 pl-3">
+            <div className="w-[352px] max-w-[100cqw] py-4 pl-3 pr-6">
               <div className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-shell divide-y border px-4">
                 <ReviewPageSize.Provider value={fit.changes}>
                   {groups}
@@ -580,7 +580,7 @@ function ActivitySheet({
         >
           <div
             onPointerDown={(event) => dragControls.start(event)}
-            className="shrink-0 cursor-grab touch-none px-4 pt-2 pb-2 active:cursor-grabbing"
+            className="shrink-0 cursor-grab touch-none px-4 pb-2 pt-2 active:cursor-grabbing"
           >
             <div
               aria-hidden="true"

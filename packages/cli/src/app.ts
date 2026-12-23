@@ -14,10 +14,9 @@ import * as account from "./commands/account";
 import * as build from "./commands/build";
 import * as packages from "./commands/packages";
 import { chat } from "./commands/chat";
-import { guard } from "./commands/guard";
 import * as pipeline from "./commands/pipeline";
 import * as release from "./commands/release";
-import * as policy from "./commands/policy";
+import * as rules from "./commands/rules";
 import * as settings from "./commands/settings";
 import * as threads from "./commands/threads";
 import * as tx from "./commands/tx";
@@ -143,25 +142,16 @@ const builder = {
 const many = (brief: string, placeholder: string) =>
   text(brief, { placeholder, variadic: true });
 
-const policyFlags = {
+const rulesFlags = {
   ...json,
   ...conn,
   wallet: text("Agent wallet (default: the account's only one)", {
     placeholder: "id",
   }),
 };
-const policyWrite = {
-  ...policyFlags,
-  yes: yes("Approve it too, when you are the authority"),
-};
-
-const policyEnforce = {
-  ...policyFlags,
-  rpcUrl: signing.rpcUrl,
-  provider: text("The on-chain provider, when several hold it", {
-    placeholder: "id",
-  }),
-  yes: yes("Sign and send without asking"),
+const rulesWrite = {
+  ...rulesFlags,
+  yes: yes("Approve it too, when you approve on Aomi"),
 };
 
 const arg = (brief: string, placeholder: string, optional = false) => ({
@@ -236,9 +226,8 @@ const BRIEFS = {
   whoami: "Who you're signed in as",
   account: "Profile, connections, credits",
   wallets: "Agent wallets, local signer",
-  policy: "What the agent may sign",
+  rules: "What the agent may do without asking",
   tx: "Review, approve, sign, export",
-  guard: "Spending limits for signing",
   library: "Find packages, turn them on or off, add your secrets",
   pipeline: "Call operations directly",
   build: "Make, check and publish packages and agents",
@@ -445,73 +434,39 @@ const commands = {
     },
     { default: "list" },
   ),
-  policy: routes(
-    BRIEFS.policy,
+  rules: routes(
+    BRIEFS.rules,
     {
-      list: command(
-        "Each agent wallet's policies and where they stand on chain",
-        policyFlags,
-        [],
-        policy.list,
-      ),
-      catalog: command(
-        "The apps and tokens a policy can name",
-        {
-          ...policyFlags,
-          chain: text("Only this chain: a name or an id", {
-            placeholder: "chain",
-          }),
-        },
-        [],
-        policy.catalog,
-      ),
-      set: command(
-        "Add or replace one policy",
-        policyWrite,
-        [arg("Policy JSON or its file", "policy")],
-        policy.set,
+      list: command("Each agent wallet's rules", rulesFlags, [], rules.list),
+      add: command(
+        "Add one rule, or replace the one with its id",
+        rulesWrite,
+        [arg("Rule JSON or its file", "rule")],
+        rules.add,
       ),
       remove: command(
-        "Remove one policy",
-        policyWrite,
-        [arg("Policy id, or the start of one", "policy-id")],
-        policy.remove,
+        "Remove one rule",
+        rulesWrite,
+        [arg("Rule id", "rule-id")],
+        rules.remove,
       ),
-      mode: command(
-        "Allow only what policies list, or all they don't cap",
-        policyWrite,
-        [arg("whitelist or blacklist", "mode")],
-        policy.mode,
-      ),
-      authority: command(
-        "Who approves a change that loosens",
-        policyWrite,
-        [arg("self, or a linked wallet's address", "self|address")],
-        policy.authority,
-      ),
-      deploy: command(
-        "Put a policy on chain with the local signer",
-        policyEnforce,
-        [arg("Policy id, or the start of one", "policy-id")],
-        policy.deploy,
-      ),
-      undeploy: command(
-        "Take a policy off the chain with the local signer",
-        policyEnforce,
-        [arg("Policy id, or the start of one", "policy-id")],
-        policy.undeploy,
+      history: command(
+        "What the wallet did that its rules counted",
+        rulesFlags,
+        [],
+        rules.history,
       ),
       approve: command(
-        "Approve a policy change waiting for you",
-        policyFlags,
+        "Approve a rule change waiting for you",
+        rulesFlags,
         [arg("Change id", "change-id")],
-        policy.approve,
+        rules.approve,
       ),
       decline: command(
-        "Decline a policy change",
-        policyFlags,
+        "Decline a rule change",
+        rulesFlags,
         [arg("Change id", "change-id")],
-        policy.decline,
+        rules.decline,
       ),
     },
     { default: "list" },
@@ -569,17 +524,6 @@ const commands = {
       ),
     },
     { default: "list" },
-  ),
-  guard: command(
-    BRIEFS.guard,
-    {
-      ...json,
-      ...conn,
-      account: yes("The account default"),
-      thread: text("This thread", { placeholder: "id" }),
-    },
-    [arg("strict, balanced or yolo", "mode", true)],
-    guard,
   ),
   library: routes(
     BRIEFS.library,
@@ -1069,7 +1013,7 @@ export const app = buildApplication(root, {
 const GROUPS: [string, (keyof typeof BRIEFS)[]][] = [
   ["CHAT", ["chat", "threads"]],
   ["ACCOUNT", ["login", "logout", "whoami", "account"]],
-  ["WALLETS & TRADES", ["wallets", "policy", "tx", "guard"]],
+  ["WALLETS & TRADES", ["wallets", "rules", "tx"]],
   ["AGENTS", ["library", "pipeline"]],
   ["BUILD", ["build"]],
 ];

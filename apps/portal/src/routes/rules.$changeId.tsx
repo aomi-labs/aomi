@@ -1,14 +1,13 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { RuleChangeClient } from "@/features/rules/rule-change-client";
 
 /**
- * The page's old address, which Telegram and the backend's `approve_url`
- * still link to.
+ * A rule change by id, the page Telegram and the backend's `approve_url`
+ * link to. Signed out, the page opens the wallet picker, then the change.
  */
 export const Route = createFileRoute("/rules/$changeId")({
-  beforeLoad: ({ params }) => {
-    throw redirect({
-      to: "/policy/$changeId",
-      params: { changeId: params.changeId },
-    });
+  head: () => ({ meta: [{ title: "Review rule change — Aomi" }] }),
+  component: function RuleChangePage() {
+    return <RuleChangeClient changeId={Route.useParams().changeId} />;
   },
 });
