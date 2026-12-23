@@ -2,7 +2,6 @@
 
 import { type FC, useEffect, useMemo, useRef } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import { CaretDownIcon } from "@/icons/ui-icons";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
   contextDisplay,
@@ -20,25 +19,24 @@ import {
   withoutRepeats,
 } from "@aomi-labs/client/trace";
 
-import { cn } from "@/lib/cn";
 import { TraceLine } from "./trace-line";
 import {
   useTraceAttribution,
   type TraceAttribution,
 } from "./trace-attribution";
-import { stepView, traceArgs } from "./trace-display";
+import { type activityItems, stepView, traceArgs } from "./trace-display";
 import { Arrive, Fold, Grow, StepWindow } from "./trace-motion";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
-  Pick<TraceToolPart, "display" | "running">;
+  Pick<TraceToolPart, "display" | "running" | "codeCallId" | "codeTopic">;
 export type BurstItem = Exclude<
   TraceRowItem<DisplayToolPart, TaskRunState>,
   { kind: "agent" }
 >;
 
 type Step = {
-  item: BurstItem;
+  item: Exclude<TraceRowItem, { kind: "agent" }>;
   view: StepView;
   /** A tool step may fold into a group row. */
   groupable: boolean;
@@ -46,7 +44,10 @@ type Step = {
   detailText?: string;
 };
 
-function toStep(item: BurstItem, wallets: TraceAttribution["wallets"]): Step {
+function toStep(
+  item: Step["item"],
+  wallets: TraceAttribution["wallets"],
+): Step {
   switch (item.kind) {
     case "tool": {
       const { tool } = item;
@@ -116,9 +117,46 @@ const rowView = (row: TraceRow<Step>) =>
   row.kind === "group" ? row.view : row.step.view;
 
 const stepsOf = (
-  items: readonly BurstItem[],
+  items: readonly Step["item"][],
   wallets: TraceAttribution["wallets"],
 ) => placeMoves(items.map((item) => toStep(item, wallets)));
+
+/** Run chat's step preparation within an attempt. A note splits groups, but
+ * does not break the relationship between a draft and its simulation. */
+export function activityRows(
+  items: ReturnType<typeof activityItems>,
+  wallets: TraceAttribution["wallets"],
+  scope: string,
+) {
+  const scoped = items.flatMap((item): Step["item"][] => {
+    const key = `${scope}:${item.key}`;
+    if (item.kind !== "agent") return [{ ...item, key }];
+    return item.tool ? [{ kind: "tool", tool: item.tool, key }] : [];
+  });
+  const steps = stepsOf(
+    scoped.filter((item) => item.kind !== "note"),
+    wallets,
+  );
+  const rows: (
+    | { key: string; row: TraceRow<Step> }
+    | { key: string; text: string }
+  )[] = [];
+  let start = 0;
+  let end = 0;
+  const flush = () => {
+    for (const row of groupRows(steps.slice(start, end)))
+      rows.push({ key: rowKey(row), row });
+    start = end;
+  };
+  for (const item of scoped) {
+    if (item.kind === "note") {
+      flush();
+      rows.push({ key: item.key, text: item.text });
+    } else end++;
+  }
+  flush();
+  return { rows, steps };
+}
 
 /** Keep movements on the staged rows. Summarize consecutive simulations
  * together without attributing the last network's amounts to the others. */
@@ -148,14 +186,25 @@ function burstView(lead: StepView, steps: readonly Step[]): StepView {
   };
 }
 
-/** Draft cleanup cannot clear an error. A successful retry of the same
- * tool with the same recorded inputs can. Missing inputs prove nothing. */
+/** Reads can give way to later progress. A failed action still leads
+ * until its exact retry succeeds, and signing failures always lead. */
 function leadOf(rows: readonly TraceRow<Step>[]) {
+  const progress = rows.findLastIndex((row) => {
+    const view = rowView(row);
+    return view.done && !view.quiet && view.outcome === "success";
+  });
   const failure = rows.findLast((row, index) => {
     if (row.kind !== "step" || row.step.view.outcome !== "failed") return false;
     const { item } = row.step;
     if (item.kind !== "tool" || row.step.view.icon === "glyph:sign")
       return true;
+    const tier = row.step.view.display?.tier;
+    if (
+      index < progress &&
+      (tier === 2 || tier === 3) &&
+      item.tool.toolName !== "run_code"
+    )
+      return false;
     const { argsText } = item.tool;
     if (
       !argsText ||
@@ -180,11 +229,11 @@ function leadOf(rows: readonly TraceRow<Step>[]) {
 }
 
 /** One open row: a step or a group whose members open beneath it. */
-const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
-  row,
-  active,
-  live,
-}) => {
+export const RowView: FC<{
+  row: TraceRow<Step>;
+  active: boolean;
+  live: boolean;
+}> = ({ row, active, live }) => {
   if (row.kind === "group")
     return (
       <ToolStepRow
@@ -229,9 +278,7 @@ export const TraceBurst: FC<{
   live: boolean;
   /** The turn is still running, so new rows may animate. */
   animate: boolean;
-  /** The reader opened or closed this line. */
-  onTouch?: () => void;
-}> = ({ viewKey, items, above, live, animate, onTouch }) => {
+}> = ({ viewKey, items, above, live, animate }) => {
   const { wallets } = useTraceAttribution();
   const steps = useMemo(() => stepsOf(items, wallets), [items, wallets]);
   const said = useMemo(
@@ -252,12 +299,27 @@ export const TraceBurst: FC<{
   const latest = leadOf(rows);
   const key = rowKey(latest);
   const view = burstView(rowView(latest), steps);
+  const first = items[0];
+  // A program title only describes a burst made entirely of that call.
+  // Mixed bursts use the same lead step as a sequence of direct tools.
+  const heading =
+    first?.kind === "tool" &&
+    first.tool.codeTopic &&
+    view.outcome !== "failed" &&
+    steps.every(
+      ({ item, view }) =>
+        view.done &&
+        item.kind === "tool" &&
+        item.tool.codeCallId === first.tool.codeCallId,
+    )
+      ? first.tool.codeTopic
+      : view.title;
   const chips = open ? [] : withoutRepeats(view.chips, said);
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
       <TraceLine
         lineId={key}
-        heading={view.title}
+        heading={heading}
         icon={view.icon}
         failed={view.outcome === "failed"}
         chips={chips}
@@ -265,30 +327,18 @@ export const TraceBurst: FC<{
         open={open}
         animate={animate}
         onToggle={() => {
-          onTouch?.();
           setOpen((value) => !value);
         }}
       />
       <Fold open={open}>
-        <div className="pb-1 pt-1.5">
+        <div className="pt-1.5 pb-1">
           <StepWindow
             open={open}
             live={live}
             count={rows.length}
             expanded={all}
             onExpandedChange={setAll}
-            more={(expanded) => (
-              <>
-                <CaretDownIcon
-                  className={cn(
-                    "duration-slow mx-0.5 size-3 opacity-75 transition-[rotate]",
-                    expanded && "rotate-180",
-                  )}
-                />
-                {/* Every step, group members included, as the line counts them. */}
-                {expanded ? "Show fewer" : `Show all ${steps.length} steps`}
-              </>
-            )}
+            stepCount={steps.length}
           >
             {rows.map((row, index) => (
               <Grow

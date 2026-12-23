@@ -23,6 +23,7 @@ export type StepView = {
 };
 
 type Chip<K extends DisplayChip["kind"]> = Extract<DisplayChip, { kind: K }>;
+type Amount = Chip<"amount">;
 
 /** Keep actual activations and failures. Reopening an active package adds no step. */
 export function showToolStep(
@@ -67,8 +68,8 @@ export function traceDetails(display: Display): Display["details"] {
 }
 
 /** How the host signs money that moves: `+` arriving, `−` leaving. */
-const signOf = (chip: Chip<"amount">): string =>
-  chip.direction === "in" ? "+" : chip.direction === "out" ? "−" : "";
+const signOf = (direction: Amount["direction"]): string =>
+  direction === "in" ? "+" : direction === "out" ? "−" : "";
 
 /** An amount chip's exact value, grouped (whole tokens, else base units),
  * with the host's marker of a package's word for it (`≈` a
@@ -78,7 +79,7 @@ export function chipExact(chip: DisplayChip): string | undefined {
   if (chip.kind !== "amount" && chip.kind !== "unbound") return undefined;
   const value = chip.whole ?? (chip.units && `${chip.units} raw`);
   if (!value) return undefined;
-  const sign = chip.kind === "amount" ? signOf(chip) : "";
+  const sign = chip.kind === "amount" ? signOf(chip.direction) : "";
   const exact = groupedExact(
     [sign + value, chip.symbol].filter(Boolean).join(" "),
   );
@@ -99,6 +100,8 @@ export function chipTitle(chip: DisplayChip): string {
 }
 
 const EVM_ADDRESS = /^0x[0-9a-f]{40}$/i;
+const addressKey = (address = "") =>
+  EVM_ADDRESS.test(address) ? address.toLowerCase() : address;
 
 /** What a chip names (kind, label, chain, address): equal keys, same chip.
  * An EVM address in one case (the host keeps a supplied spelling), Solana's
@@ -109,7 +112,7 @@ export const chipKey = (chip: DisplayChip): string => {
     chip.kind,
     chip.label,
     "chain" in chip ? chip.chain : "",
-    EVM_ADDRESS.test(address) ? address.toLowerCase() : address,
+    addressKey(address),
   ].join("|");
 };
 
@@ -202,44 +205,49 @@ export const isEmptyAmount = (chip: DisplayChip): boolean => {
   return exact !== undefined && exact.value === BigInt(0);
 };
 
-/** One vouched token as the total names it: chain, address (none for the
- * native coin), ticker, logo and which way it moves (money in never adds to
- * money out). No ticker, no identity; nor for a package's quote or reported
- * fill, which never add up. */
-const tokenOf = (chip: DisplayChip) =>
-  chip.kind === "amount" && chip.vouched && chip.symbol && !chip.basis
+/** Only exact amounts of one vouched asset can be combined. */
+const tokenOf = (chip: Amount) =>
+  chip.vouched && chip.symbol && !chip.basis
     ? JSON.stringify([
         chip.chain,
-        chip.address ?? "",
+        addressKey(chip.address),
         chip.symbol,
         chip.icon,
         chip.badge ?? "",
-        chip.direction ?? "",
       ])
     : undefined;
 
-/**
- * Exact amounts of one vouched token added up, each counted as often as the
- * call holds it. Every chip must name the same token, so no chip's position
- * picks the ticker or logo. Anything not proven to add up gives nothing.
- */
-export function sumChips(
-  chips: readonly DisplayChip[],
-): Chip<"amount"> | undefined {
+/** Holdings sum in one direction. Only simulation effects can offset. */
+export function sumChips(chips: readonly DisplayChip[]): Amount | undefined {
   const [first] = chips;
-  const token = first && tokenOf(first);
-  if (!token || !chips.every((chip) => tokenOf(chip) === token))
+  if (first?.kind !== "amount") return undefined;
+  const token = tokenOf(first);
+  if (
+    !token ||
+    !chips.every(
+      (chip): chip is Amount =>
+        chip.kind === "amount" &&
+        chip.direction === first.direction &&
+        tokenOf(chip) === token,
+    )
+  )
     return undefined;
-  const amounts = chips as readonly Chip<"amount">[];
-  const { chain, address, icon, badge, symbol, direction } = amounts[0];
+  return totalAmount(chips);
+}
+
+function totalAmount(amounts: readonly Amount[]): Amount | undefined {
+  const { chain, address, icon, badge, symbol, direction } = amounts[0]!;
   const exact = amounts.map(exactOf);
   if (exact.some((value) => value === undefined)) return undefined;
   const scale = Math.max(...exact.map((value) => value!.scale));
-  const total: Exact = {
-    value: exact.reduce((sum, value) => sum + scaled(value!, scale), BigInt(0)),
-    scale,
-  };
-  const whole = wholeOf(total);
+  const total = exact.reduce((sum, value, i) => {
+    const n = scaled(value!, scale);
+    return amounts[i]!.direction === "out" ? sum - n : sum + n;
+  }, BigInt(0));
+  const negative = total < BigInt(0);
+  const net =
+    total === BigInt(0) || !direction ? direction : negative ? "out" : "in";
+  const whole = wholeOf({ value: negative ? -total : total, scale });
   const amount = shownAmount(whole);
   return {
     kind: "amount",
@@ -247,12 +255,12 @@ export function sumChips(
     ...(address ? { address } : {}),
     amount,
     whole,
-    label: `${signOf(amounts[0]!)}${amount} ${symbol}`,
+    label: `${signOf(net)}${amount} ${symbol}`,
     icon,
     ...(badge ? { badge } : {}),
     vouched: true,
     symbol,
-    ...(direction ? { direction } : {}),
+    ...(net ? { direction: net } : {}),
   };
 }
 
@@ -443,16 +451,15 @@ function capLines(details: readonly Detail[]): Detail[] {
   return [...kept, { label: `+${details.length - kept.length} more` }];
 }
 
-/** A view with `moves` shown on it: their chips placed, their details added
- * after its own, within the cap. */
-function withMoves(view: StepView, moves: readonly Move[]): StepView {
-  const details = moves.flatMap((move) => move.details ?? []);
+/** Show effects after the step's own chips, preserving its detail lines. */
+function withMoves(
+  view: StepView,
+  chips: DisplayChip[],
+  details: Detail[],
+): StepView {
   return {
     ...view,
-    chips: withMoved(
-      view.chips,
-      moves.flatMap((move) => move.chips),
-    ),
+    chips: withMoved(view.chips, chips),
     display: details.length
       ? {
           ...view.display!,
@@ -478,45 +485,90 @@ function movesOf(view: StepView): readonly Move[] {
   return [{ into: absorb.into, chips }];
 }
 
-/**
- * A passed simulation shows what each transaction moved on the one step of
- * the burst that staged it (`−0.1 USDC · +0.1 aBasUSDC` on a supply; an
- * approval moves nothing). A move no step holds stays on the simulation row,
- * which itself always stays, so the trace still says it ran, without the
- * chips it placed.
- */
+/** Sum each asset within a single simulation, before rounding. Keep
+ * unverified or inexact amounts separate and put residuals after direct legs. */
+function netChanges(chips: Amount[]): Amount[] {
+  const groups = new Map<string | number, Amount[]>();
+  chips.forEach((chip, i) => {
+    const key = tokenOf(chip) ?? i;
+    const group = groups.get(key);
+    if (group) group.push(chip);
+    else groups.set(key, [chip]);
+  });
+  const direct: Amount[] = [];
+  const residuals: Amount[] = [];
+  for (const group of groups.values()) {
+    const first = group[0]!;
+    const total = group.length === 1 ? first : totalAmount(group);
+    if (!total) direct.push(...group);
+    else if (!isEmptyAmount(total)) {
+      const both = group.some((c) => c.direction !== first.direction);
+      (both ? residuals : direct).push(total);
+    }
+  }
+  return [...direct, ...residuals].sort(
+    (a, b) => Number(b.direction === "out") - Number(a.direction === "out"),
+  );
+}
+
+const directed = (chip: DisplayChip): chip is Amount =>
+  chip.kind === "amount" && !!chip.direction;
+
+/** Include effects without a matching stage and any past the host's chip cap. */
+function simulationView(view: StepView, moves: readonly Move[]): StepView {
+  const context = view.chips.filter((chip) => !directed(chip));
+  const amounts = view.chips.filter(directed);
+  for (const move of moves) {
+    amounts.push(...move.chips.filter(directed));
+    for (const { chip } of move.details ?? []) {
+      if (chip && directed(chip)) amounts.push(chip);
+    }
+  }
+  const net = netChanges(amounts);
+  const room =
+    CHIPS -
+    context.filter((c) => c.kind !== "count" && c.kind !== "status").length;
+  return withMoves(
+    { ...view, chips: context },
+    net.slice(0, room),
+    net.slice(room).map((chip) => ({
+      label: chip.direction === "out" ? "Sent" : "Received",
+      chip,
+    })),
+  );
+}
+
+/** Show each transaction on its unique preparation and the whole batch
+ * on the simulation, even when the preparations are in another group. */
 export function placeMoves<S extends { view: StepView }>(
   steps: readonly S[],
 ): S[] {
   const views = steps.map((step) => step.view);
   const placed = new Map<StepView, Move[]>();
-  const moved = new Map<StepView, Set<string>>();
   for (const simulation of views) {
-    if (simulation.outcome === "failed") continue;
-    const gone = new Set<string>();
-    const left = movesOf(simulation).filter((move) => {
+    if (simulation.outcome !== "success") continue;
+    for (const move of movesOf(simulation)) {
       const [into, ...more] = views.filter(
         (view) => view !== simulation && holds(view, move.into),
       );
-      if (!into || more.length) return true;
-      placed.set(into, [...(placed.get(into) ?? []), move]);
-      for (const chip of move.chips) gone.add(chipKey(chip));
-      return false;
-    });
-    if (left.length) placed.set(simulation, left);
-    if (gone.size) moved.set(simulation, gone);
+      if (into && !more.length)
+        placed.set(into, [...(placed.get(into) ?? []), move]);
+    }
   }
   return steps.map((step) => {
-    const gone = moved.get(step.view);
-    // A display stored before `moves` also had its amounts as chips.
-    const own = gone
-      ? {
-          ...step.view,
-          chips: step.view.chips.filter((chip) => !gone.has(chipKey(chip))),
-        }
-      : step.view;
-    const moves = placed.get(step.view);
-    if (!moves && own === step.view) return step;
-    return { ...step, view: moves ? withMoves(own, moves) : own };
+    const view = step.view;
+    const moves = view.display?.moves;
+    if (moves?.length && view.outcome === "success")
+      return { ...step, view: simulationView(view, moves) };
+    const staged = placed.get(view);
+    if (!staged) return step;
+    return {
+      ...step,
+      view: withMoves(
+        view,
+        staged.flatMap((m) => m.chips),
+        staged.flatMap((m) => m.details ?? []),
+      ),
+    };
   });
 }

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import type { AomiConnectionKind } from "@aomi-labs/client";
 import { aomiButton } from "@/ui/aomi/button";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
@@ -20,10 +20,22 @@ type Agent = {
   name: string;
   kind: AomiConnectionKind;
   description?: string;
+  instructions?: string;
 };
 
 const AI_CLIENTS: Agent[] = [
-  { name: "Claude", kind: "ai" },
+  {
+    name: "ChatGPT",
+    kind: "ai",
+    instructions:
+      "In ChatGPT settings, add a custom MCP server. Paste the URL and select OAuth. For a managed app, ask an admin to approve Aomi or refresh outdated tools.",
+  },
+  {
+    name: "Claude",
+    kind: "ai",
+    instructions:
+      "In Customize → Connectors, choose Add → Custom → Web. Name it Aomi and paste the server URL.",
+  },
   { name: "Codex", kind: "ai" },
   { name: "Cursor", kind: "ai" },
   {
@@ -97,7 +109,7 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
 
   if (!app)
     return (
-      <AomiSheet onClose={onClose}>
+      <SheetStack depth={0} onClose={onClose}>
         <SheetHeader
           title="Connect an app"
           description="Use your account and agent wallet from somewhere else."
@@ -114,7 +126,7 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
           </section>
           <SheetFootnote>New connections ask before every trade.</SheetFootnote>
         </div>
-      </AomiSheet>
+      </SheetStack>
     );
 
   const other = app.name === "Other MCP client";
@@ -122,10 +134,19 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
     app.kind === "ai"
       ? {
           title: other ? "Connect an MCP client" : `Connect ${app.name}`,
-          description: `Add Aomi's MCP server in ${other ? "your client" : app.name}.`,
+          description:
+            app.instructions ??
+            `Add Aomi’s MCP server in ${other ? "your client" : app.name}.`,
           body: (
             <>
-              <CopyRow value={MCP_ORIGINS[window.location.origin] ?? new URL("/v1/mcp", window.location.origin).href} />
+              <CopyRow
+                value={
+                  new URL(
+                    MCP_ORIGINS[window.location.origin] ?? "/v1/mcp",
+                    window.location.origin,
+                  ).href
+                }
+              />
               <GuideLink href={MCP_GUIDE}>Open the setup guide</GuideLink>
             </>
           ),
@@ -166,7 +187,7 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
             };
 
   return (
-    <AomiSheet onClose={onClose}>
+    <SheetStack depth={1} onClose={onClose}>
       <SheetHeader
         title={screen.title}
         description={screen.description}
@@ -177,6 +198,6 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
         {screen.body}
         <SheetFootnote>{screen.footnote}</SheetFootnote>
       </div>
-    </AomiSheet>
+    </SheetStack>
   );
 }

@@ -127,6 +127,7 @@ export function TransactionReview({
   note,
   notices = [],
   rejectDisabled = false,
+  onDismiss,
   status,
   statusIsError = false,
   statusAction,
@@ -155,6 +156,7 @@ export function TransactionReview({
   /** Warnings the commit itself carries, shown with the simulation's. */
   notices?: readonly string[];
   rejectDisabled?: boolean;
+  onDismiss?: () => void;
   status?: string;
   statusIsError?: boolean;
   /** A text action after the status, e.g. where to change what refused it.
@@ -383,13 +385,19 @@ export function TransactionReview({
         }
       >
         <AomiButton
-          variant="danger"
+          variant={onDismiss ? "secondary" : "danger"}
           className={reviewButtonClass}
-          onClick={onReject}
-          disabled={approving || rejectDisabled}
+          onClick={onDismiss ?? onReject}
+          disabled={approving || (!onDismiss && rejectDisabled)}
         >
           <span className="truncate">
-            {rejecting ? "Rejecting…" : failed ? "Reject request" : "Reject"}
+            {onDismiss
+              ? "Dismiss"
+              : rejecting
+                ? "Rejecting…"
+                : failed
+                  ? "Reject request"
+                  : "Reject"}
           </span>
         </AomiButton>
         {!failed &&

@@ -1,12 +1,49 @@
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
+  buildTraceItems,
+  parseRecord,
+  showToolStep,
+  type TracePart,
   stepOutcome,
   traceDetails,
   type StepView,
   portfolioReadDisplay,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
+import type { TaskRunStep } from "@aomi-labs/react";
 import type { TokenMark } from "./trace-icons";
+
+/** Adapt one attempt to chat parts before joining pages and hiding recovered errors. */
+export function activityItems(steps: readonly TaskRunStep[]) {
+  const parts: TracePart[] = [];
+  for (const step of steps) {
+    if (step.kind === "note") {
+      parts.push({ type: "text", text: step.text });
+      continue;
+    }
+    const preview = parseRecord(step.resultPreview);
+    const result = step.running
+      ? undefined
+      : step.failed
+        ? { ...preview, is_error: true }
+        : step.sourceCallId
+          ? { ...preview, source_call_id: step.sourceCallId }
+          : (preview ?? step.resultPreview);
+    if (!showToolStep(step.toolName, step.display, result)) continue;
+    parts.push({
+      type: "tool-call",
+      toolName: step.toolName,
+      toolCallId: step.toolCallId ?? `step:${step.childSeq}`,
+      args: step.args,
+      argsText:
+        step.args == null ? undefined : JSON.stringify(step.args, null, 2),
+      result,
+      running: step.running,
+      display: step.display,
+    });
+  }
+  return buildTraceItems(parts, []);
+}
 
 /** A step's row: the host's display, else its tool name and status. */
 export function stepView(
@@ -19,8 +56,13 @@ export function stepView(
   const outcome = stepOutcome(display, done ? result : undefined);
   if (!display)
     return {
-      icon: "glyph:tool",
-      title: toolName,
+      icon: toolName === "run_code" ? "glyph:code" : "glyph:tool",
+      title:
+        toolName === "run_code"
+          ? done
+            ? "Ran code"
+            : "Running code"
+          : toolName,
       chips: [],
       quiet: false,
       done,

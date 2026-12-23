@@ -19,10 +19,3 @@ export function normalizeRepo(input: string): string | null {
   const m = candidate.match(/^([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
   return m ? `${m[1]}/${m[2]}` : null;
 }
-
-export function platformParam(
-  value: string | string[] | undefined,
-): string | undefined {
-  const platform = typeof value === "string" ? value.trim() : "";
-  return platform || undefined;
-}

@@ -679,7 +679,7 @@ describe("aomi pipeline", () => {
   });
 
   it("runs code through the unified client and omits the private run capability", async () => {
-    const program = 'a={"answer":42}\nreturn $a';
+    const code = "return { answer: 42 }";
     const sender = "0x1111111111111111111111111111111111111111";
     const preview = {
       id: "bld_" + "a".repeat(32),
@@ -696,8 +696,8 @@ describe("aomi pipeline", () => {
       builds: [preview],
       cap: "cap_private",
     };
-    const file = join(dir, "test.aomi");
-    writeFileSync(file, program);
+    const file = join(dir, "test.ts");
+    writeFileSync(file, code);
     const result = await cli(
       "pipeline",
       "run",
@@ -720,14 +720,15 @@ describe("aomi pipeline", () => {
     expect(result.stdout).not.toMatch(/cap_private|rcap_secret/);
     expect(requests.map((r) => r.key)).toEqual(["POST /v1/run"]);
     expect(JSON.parse(requests[0]!.body)).toMatchObject({
-      program,
+      revision: 1,
+      code,
       sender,
       agent: "acme/prices",
       packages: ["acme/feeds"],
     });
   });
 
-  it("refuses an empty program before connecting", async () => {
+  it("refuses an empty TypeScript body before connecting", async () => {
     expect((await cli("pipeline", "run", "  ")).code).toBe(2);
     expect(requests).toEqual([]);
   });

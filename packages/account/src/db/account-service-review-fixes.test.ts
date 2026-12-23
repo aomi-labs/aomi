@@ -326,3 +326,37 @@ describe("unlinkWallet last-factor handling", () => {
     );
   });
 });
+
+it("never revokes existing links from partial token evidence during a provider outage", async () => {
+  primeResolutionMocks();
+  queryMocks.listWalletsForUser.mockResolvedValue([
+    {
+      id: "known",
+      kind: "embedded",
+      provider: "privy",
+      family: "evm",
+      address: "0x0000000000000000000000000000000000000001",
+    },
+  ]);
+  const { syncProviderAttestedWallets } =
+    await import("../service/account-service");
+  await syncProviderAttestedWallets({
+    userId: "owner",
+    provider: "privy",
+    issuerEnvironment: "privy:prod",
+    tenantId: "app",
+    subject: "verified",
+    attesters: { privy: async () => null },
+    fallbackAttested: [
+      {
+        provider: "privy",
+        family: "evm",
+        chainScope: null,
+        address: "0x0000000000000000000000000000000000000002",
+        providerWalletId: "wallet",
+      },
+    ],
+  });
+  expect(queryMocks.upsertWallet).toHaveBeenCalled();
+  expect(queryMocks.revokeWallet).not.toHaveBeenCalled();
+});

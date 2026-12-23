@@ -40,7 +40,13 @@ function binary(): string {
   }
 }
 
-export type CoreRefusal = { error: { code: string; message: string } };
+export type CoreRefusal = {
+  error: {
+    code: string;
+    message: string;
+    phase?: "build" | "pack" | "check";
+  };
+};
 
 /** Read the core's JSON even on exit 1, which can carry fixture results. */
 export function coreReply<T extends object>(args: string[]): T | CoreRefusal {

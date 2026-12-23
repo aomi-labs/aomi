@@ -1,0 +1,217 @@
+"use client";
+
+import { type Workflow, shortAddress, walletRef } from "@aomi-labs/client";
+import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
+import { BrandMark } from "@/account/account-management/controls";
+import {
+  savedBrand,
+  walletName,
+} from "@/account/account-management/wallet-model";
+import { walletPickerItems } from "@/composer/capability-composer/catalog";
+import { StackIcon, WalletIcon } from "@/icons/ui-icons";
+import { EntityPicker } from "@/ui/aomi/entity-picker";
+import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
+import { useAomiWalletKit } from "@/wallet/context";
+import { agentWalletsQuery } from "@/account/account-queries";
+import { type ChosenToken, TokenField, useWorkflowNetworks } from "./assets";
+import { inputLabel } from "./inputs";
+import { WorkflowAmount, WorkflowOptions, deployment } from "./quantity";
+
+type Networks = ReturnType<typeof useWorkflowNetworks>;
+
+/** Input choices and signing authorization are independent. */
+export function useLaunchWallets(scriptsCanSign: boolean) {
+  const { account } = useAomiRuntime();
+  const kit = useAomiWalletKit();
+  const rows = kit.wallets.filter((w) => w.linked && w.linkedWalletId);
+  const wallets = rows.flatMap((row) => {
+    const [item] = walletPickerItems([row]);
+    return item
+      ? [
+          {
+            id: row.address,
+            label: item.label,
+            leading: (
+              <BrandMark
+                brand={walletName(savedBrand(row))}
+                size={16}
+                box={16}
+              />
+            ),
+            detail: shortAddress(row.address),
+            keywords: row.address,
+            row,
+          },
+        ]
+      : [];
+  });
+  const checkAccess =
+    scriptsCanSign && rows.some((row) => row.kind === "agent");
+  const access = useDisplayQuery({
+    ...agentWalletsQuery({ account }),
+    enabled: checkAccess,
+    staleTime: 0,
+  });
+  const signers =
+    !checkAccess ||
+    access.isError ||
+    access.isFetching ||
+    access.data?.pause_all
+      ? []
+      : wallets.filter(
+          ({ row }) =>
+            row.kind === "agent" &&
+            access.data?.wallets.some(
+              (w) =>
+                !w.paused &&
+                !w.archived_at &&
+                w.connections.some(
+                  (c) => c.key === "portal" && c.ask_mode === "instant",
+                ) &&
+                w.addresses.some(
+                  (a) => a.wallet_id === walletRef(row.linkedWalletId!),
+                ),
+            ),
+        );
+  return { wallets, signers, checking: checkAccess && access.isFetching };
+}
+
+export type Wallets = ReturnType<typeof useLaunchWallets>["wallets"];
+
+export function InputFields({
+  scheduled,
+  onIssue,
+  workflow,
+  values,
+  wallets,
+  networks,
+  chain,
+  tokens,
+  onInput,
+  onToken,
+}: {
+  workflow: Workflow;
+  scheduled: boolean;
+  onIssue: (name: string, issue?: string) => void;
+  values: Record<string, string>;
+  wallets: Wallets;
+  networks: Networks;
+  chain?: string;
+  tokens: Record<string, ChosenToken>;
+  onInput: (name: string, value: string) => void;
+  onToken: (name: string, value: string, symbol: ChosenToken) => void;
+}) {
+  const amountNetworks = new Set(
+    workflow.inputs
+      .map((i) => deployment(i, values)?.split("/")[0])
+      .filter(Boolean),
+  );
+  const walletId = (name: string) => {
+    const linked = wallets.find((w) => w.id === values[name])?.row
+      .linkedWalletId;
+    return linked ? walletRef(linked) : undefined;
+  };
+  return (
+    <div className="grid gap-3">
+      {workflow.inputs.map((i) => (
+        <div key={i.name} className="min-w-0">
+          {i.type === "amount" ? (
+            <WorkflowAmount
+              input={i}
+              showNetwork={amountNetworks.size > 1}
+              scheduled={scheduled}
+              values={values}
+              tokens={tokens}
+              onInput={onInput}
+              onIssue={onIssue}
+              wallet={i.max && walletId(i.max.balanceOf.input)}
+            />
+          ) : i.type === "split" || i.type === "choice" ? (
+            <WorkflowOptions
+              input={i}
+              total={workflow.inputs.find((t) => t.name === i.total?.input)}
+              values={values}
+              tokens={tokens}
+              onInput={onInput}
+            />
+          ) : i.type === "wallet" && !wallets.length ? (
+            <p className="type-meta">Link a wallet to use {i.name}.</p>
+          ) : i.type === "wallet" ? (
+            <WalletField
+              label={i.name}
+              wallets={wallets}
+              value={values[i.name] ?? ""}
+              onChange={(v) => onInput(i.name, v)}
+            />
+          ) : i.type === "token" ? (
+            <>
+              <div className="type-meta text-aomi-muted mb-1.5">
+                {inputLabel(i.name)}
+              </div>
+              <TokenField
+                name={i.name}
+                chain={chain}
+                networks={networks}
+                selected={tokens[i.name]}
+                value={values[i.name] ?? ""}
+                onChange={(v, symbol) => onToken(i.name, v, symbol)}
+              />
+            </>
+          ) : i.type === "chain" ? (
+            <>
+              <div className="type-meta text-aomi-muted mb-1.5">
+                {inputLabel(i.name)}
+              </div>
+              <EntityPicker
+                name={i.name}
+                label="chains"
+                icon={<StackIcon size={16} />}
+                placeholder="Choose network"
+                options={networks}
+                value={values[i.name] ?? ""}
+                onChange={(v) => onInput(i.name, v)}
+              />
+            </>
+          ) : (
+            <Field label={inputLabel(i.name)}>
+              <input
+                className={fieldClass}
+                value={values[i.name] ?? ""}
+                aria-label={i.name}
+                inputMode={i.type === "text" ? "text" : "decimal"}
+                onChange={(e) => onInput(i.name, e.target.value)}
+              />
+            </Field>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function WalletField({
+  label,
+  wallets,
+  value,
+  onChange,
+}: {
+  label: string;
+  wallets: Wallets;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="type-meta text-aomi-muted">{inputLabel(label)}</div>
+      <EntityPicker
+        name={label}
+        label="wallets"
+        options={wallets}
+        icon={<WalletIcon size={16} />}
+        placeholder="Choose wallet"
+        value={value}
+        onChange={onChange}
+      />
+    </div>
+  );
+}

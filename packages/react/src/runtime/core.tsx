@@ -454,8 +454,10 @@ export function AomiRuntimeCore({
   const stopped = isTurnStopped(snapshot);
   const isRunning = useMemo(
     () => sending || (!stopped && !terminalTurns?.some(turn => turn.turnId === turnId) &&
-      logicalTurnRunning(events, durable.messages, turnState, isSubmitting, pendingUserMessage)),
-    [sending, stopped, terminalTurns, turnId, events, durable, turnState, isSubmitting, pendingUserMessage],
+      logicalTurnRunning(events, durable.messages, turnState, isSubmitting, pendingUserMessage, {
+        commits, commitController: currentSession?.commits,
+      })),
+    [sending, stopped, terminalTurns, turnId, events, durable, turnState, isSubmitting, pendingUserMessage, commits, currentSession],
   );
 
   useEffect(() => {

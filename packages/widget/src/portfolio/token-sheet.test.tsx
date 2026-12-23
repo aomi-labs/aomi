@@ -310,7 +310,7 @@ describe("token sheet", () => {
     expect(screen.queryByText("Ethereum")).toBeNull();
   });
 
-  it("shows watch-only holdings without transaction actions", async () => {
+  it("shows tracked holdings without transaction actions", async () => {
     const watched = portfolioView(response, [], { wallet: "all", chain: "all" })
       .tokens[0]!;
     render(

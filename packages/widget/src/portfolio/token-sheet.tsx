@@ -1,4 +1,5 @@
 "use client";
+import { SectionTabs } from "@/ui/aomi/section-tabs";
 
 import { formatChange } from "@/lib/format-change";
 import { useEffect, useMemo, useState } from "react";
@@ -10,20 +11,15 @@ import {
 import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
-import {
-  BackToHoldings,
-  DetailSheet,
-  DetailBody,
-  Fact,
-  PortfolioTabs,
-} from "./detail-sheet";
+import { Fact } from "@/ui/aomi/fact";
+import { BackToHoldings, DetailSheet, DetailBody } from "./detail-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
 import { CopyButton } from "@/account/account-management/controls";
 import {
   deploymentKey,
   ago,
-  isControlled,
+  isAccountHolding,
   oldest,
   changeTone,
   formatAmount,
@@ -425,7 +421,7 @@ export function TokenSheet({
   const { symbol, price } = group;
   const observed =
     oldest(group.rows.map(({ token }) => token.updated_at)) ?? balancesAt;
-  const linked = group.rows.filter(isControlled);
+  const linked = group.rows.filter(isAccountHolding);
   const target =
     linked.length === group.rows.length ? group : tokenGroups(linked)[0];
   const priced = group.rows.find(({ token }) => token.price)?.token;
@@ -470,7 +466,7 @@ export function TokenSheet({
         }
       >
         <div className="border-aomi-border border-b">
-          <PortfolioTabs
+          <SectionTabs
             label="Token"
             items={["Holdings", "Price", "Details"]}
             value={tab}

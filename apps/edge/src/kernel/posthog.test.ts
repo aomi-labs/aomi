@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { dedupUuid, posthogBatch, sendAccountAnalytics } from "./posthog";
+import { analyticsAccepted, dedupUuid, posthogBatch, sendAccountAnalytics } from "./posthog";
 
+const PORTAL = "https://aomi.chat";
 const signedIn = {
   event: "signed_in" as const,
   distinctId: "account-1",
@@ -11,6 +12,37 @@ const signedIn = {
 };
 
 describe("PostHog account events", () => {
+  it.each([
+    ["__Host-aomi-analytics-consent=accepted", true],
+    ["session=1; __Host-aomi-analytics-consent=accepted", true],
+    ["__Host-aomi-analytics-consent=declined", false],
+    ["__Host-aomi-analytics-consent=", false],
+    // What a sibling subdomain could set for this host.
+    ["aomi-analytics-consent=accepted", false],
+    [undefined, false],
+  ])("reads consent from the cookie %s as %s", (cookie, accepted) => {
+    const request = new Request("https://aomi.chat/", { headers: cookie ? { cookie } : {} });
+    expect(analyticsAccepted(request, [PORTAL])).toBe(accepted);
+  });
+
+  it.each([
+    ["one of our pages", { origin: PORTAL }, true],
+    ["a page of a trusted host", { origin: "https://aomi.dev" }, true],
+    ["another site", { origin: "https://evil.example" }, false],
+    ["a client that names no origin", {}, false],
+    ["a cross-site fetch", { "sec-fetch-site": "cross-site" }, false],
+    ["a client with its own bearer", { origin: PORTAL, authorization: "Bearer x" }, false],
+    ["a client with DPoP", { origin: PORTAL, authorization: "DPoP x" }, false],
+  ])("counts an accepted cookie on a write from %s as %s", (_, headers, accepted) => {
+    const request = new Request(`${PORTAL}/api/auth/siwe/verify`, {
+      method: "POST",
+      headers: { ...headers, cookie: "__Host-aomi-analytics-consent=accepted" } as Record<string, string>,
+    });
+    expect(analyticsAccepted(request, [PORTAL, "https://aomi.dev"])).toBe(accepted);
+    // The API host serves no pages, so nothing there speaks for a browser.
+    expect(analyticsAccepted(request, [])).toBe(false);
+  });
+
   it("derives one valid UUID per deduplication key", async () => {
     const uuid = await dedupUuid("signed_in:session-1");
     expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);

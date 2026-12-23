@@ -73,13 +73,16 @@ export function ThreadListSidebar({
           )}
         </div>
       </SidebarHeader>
-      <SidebarContent className="aomi-sidebar-content mr-0">
+      <SidebarContent className="aomi-sidebar-content mr-0 overflow-hidden">
         <ThreadList />
       </SidebarContent>
       <SidebarRail />
       {walletPosition === "footer" && (
         <SidebarFooter
-          className={cn("aomi-sidebar-footer m-0 border-0 p-0", sidebarFooterClass)}
+          className={cn(
+            "aomi-sidebar-footer m-0 border-0 p-0",
+            sidebarFooterClass,
+          )}
         >
           <ConnectButton
             className="w-full"

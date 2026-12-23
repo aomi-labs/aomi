@@ -37,12 +37,13 @@ export default {
     const owner = request.headers.get("x-aomi-build-owner");
     if (!owner) return new Response(null, { status: 401 });
     const { pathname } = new URL(request.url);
-    const create = pathname === "/runs" && request.method === "POST";
+    const compile = pathname === "/compile" && request.method === "POST";
+    const create = compile || pathname === "/runs" && request.method === "POST";
     const match = /^\/runs\/([0-9a-f-]{36})(\/artifact|\/file)?$/.exec(pathname);
     if (!create && !match) return new Response(null, { status: 404 });
     const id = create ? crypto.randomUUID() : match[1];
     const run = env.RUNS.getByName(JSON.stringify([owner, id]));
-    const path = create ? "/start" : (match[2] ?? "/status") + new URL(request.url).search;
+    const path = compile ? "/compile" : create ? "/start" : (match[2] ?? "/status") + new URL(request.url).search;
     return run.fetch(new Request("https://run.internal" + path, {
       method: request.method, headers: { "x-run-id": id }, body: request.body,
     }));
@@ -58,6 +59,23 @@ export class BuildRun extends Container {
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path === "/compile" && request.method === "POST") {
+      const capability = crypto.randomUUID();
+      try {
+        await this.startAndWaitForPorts({ ports: 8080, startOptions: {
+          entrypoint: ["bun", "/workspace/container.ts"], enableInternet: false,
+          envVars: { AOMI_COMPILE_ONLY: "1", AOMI_RUN_ID: request.headers.get("x-run-id"),
+            AOMI_RUN_CAPABILITY: capability, AOMI_RUN_EXPIRES: String(Date.now() + 150000) },
+        } });
+        const response = await this.containerFetch("http://runner/compile", {
+          method: "POST", headers: { authorization: "Bearer " + capability }, body: request.body,
+          signal: AbortSignal.timeout(120000),
+        });
+        return new Response(await response.arrayBuffer(), {status: response.status, headers: response.headers});
+      } finally {
+        await this.destroy();
+      }
+    }
     let run = await this.ctx.storage.get("run");
     if (!run && path === "/start" && request.method === "POST") {
       const input = await request.json().catch(() => null);

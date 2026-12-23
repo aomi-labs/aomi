@@ -1,3 +1,4 @@
+import { SignInOptions } from "@/components/providers/sign-in-options";
 import {
   type ReactNode,
   useEffect,
@@ -7,13 +8,13 @@ import {
 } from "react";
 import { createScopedStorage, DEFAULT_EVM_CHAINS } from "@aomi-labs/client";
 import { ExtUserProvider } from "@aomi-labs/react";
-import { useSearchParams } from "@/lib/navigation";
+import { OAuthAccount } from "@/features/oauth/oauth-account";
+import { usePathname, useSearchParams } from "@/lib/navigation";
 import { baseSepolia } from "wagmi/chains";
 import {
   AomiWalletKitProvider,
   parseRpcOverrides,
   useFullTestnet,
-  WalletSignInOptionsContext,
 } from "@aomi-labs/widget/host-composition";
 import {
   E2EWalletProvider,
@@ -94,6 +95,55 @@ function getBrowserAuthOrigin(): BrowserAuthOrigin | null {
 }
 
 export function WalletProviders({ children }: Props) {
+  const path = usePathname();
+  const params = useSearchParams();
+  if (path === "/oauth/authorize" || path === "/oauth/consent") {
+    const query = params.toString();
+    return (
+      <Connector
+        key={path + "?" + (params.get("aomi_login") ?? query)}
+        path={path}
+        query={query}
+      >
+        {children}
+      </Connector>
+    );
+  }
+  return <SigningProviders>{children}</SigningProviders>;
+}
+
+function Connector({
+  path,
+  query,
+  children,
+}: Props & { path: string; query: string }) {
+  const [wallets, setWallets] = useState(false);
+  // Privy removes its callback codes with replaceState as the SDK settles.
+  const [originalQuery] = useState(query);
+  if (wallets)
+    return (
+      <SigningProviders onBack={() => setWallets(false)}>
+        {children}
+      </SigningProviders>
+    );
+  return (
+    <ExtUserProvider>
+      <OAuthAccount
+        appId={privyAppId}
+        path={path}
+        query={originalQuery}
+        openWallets={() => setWallets(true)}
+      >
+        {children}
+      </OAuthAccount>
+    </ExtUserProvider>
+  );
+}
+
+function SigningProviders({
+  children,
+  onBack,
+}: Props & { onBack?: () => void }) {
   const e2eWallet = useE2EWalletSeed();
   const searchParams = useSearchParams();
   const agent = searchParams.get("agent") ?? "portal";
@@ -111,6 +161,10 @@ export function WalletProviders({ children }: Props) {
   );
   const [providerRestored, setProviderRestored] = useState(false);
   useEffect(() => {
+    if (onBack) {
+      setProviderRestored(true);
+      return;
+    }
     try {
       const provider = preferenceStorage.migrate(
         "walletProvider",
@@ -127,7 +181,7 @@ export function WalletProviders({ children }: Props) {
     } finally {
       setProviderRestored(true);
     }
-  }, [preferenceStorage]);
+  }, [preferenceStorage, onBack]);
   const chooseProvider = useCallback(
     async (provider: SignInProvider) => {
       try {
@@ -139,22 +193,6 @@ export function WalletProviders({ children }: Props) {
     },
     [preferenceStorage],
   );
-  const signInOptions = useMemo(() => {
-    const providers: SignInProvider[] = [];
-    if (privyAppId) providers.push("privy");
-    if (paraApiKey) providers.push("para");
-    return providers.map((provider) => ({
-      id: provider,
-      label: provider === "privy" ? "Privy" : "Para",
-      description:
-        provider === "privy" ? "Email, Google, X or Apple" : "Email or passkey",
-      family: "multichain" as const,
-      kind: "social" as const,
-      status: "available" as const,
-      // Only records the choice: the wallet kit opens the provider's login.
-      connect: () => chooseProvider(provider),
-    }));
-  }, [chooseProvider]);
   const [browserAuthOrigin, setBrowserAuthOrigin] =
     useState<BrowserAuthOrigin | null>(() => getBrowserAuthOrigin());
   useEffect(() => {
@@ -233,8 +271,18 @@ export function WalletProviders({ children }: Props) {
   }
 
   const providerTree = (
-    <WalletSignInOptionsContext.Provider
-      value={!providerRestored ? [] : signInOptions}
+    <SignInOptions
+      privy={
+        providerRestored && privyAppId && !onBack
+          ? () => chooseProvider("privy")
+          : undefined
+      }
+      para={
+        providerRestored && paraApiKey
+          ? () => chooseProvider("para")
+          : undefined
+      }
+      back={providerRestored ? onBack : undefined}
     >
       <AomiWalletKitProvider
         fullTestnet={fullTestnet}
@@ -246,7 +294,7 @@ export function WalletProviders({ children }: Props) {
       >
         {children}
       </AomiWalletKitProvider>
-    </WalletSignInOptionsContext.Provider>
+    </SignInOptions>
   );
   return <ExtUserProvider>{providerTree}</ExtUserProvider>;
 }

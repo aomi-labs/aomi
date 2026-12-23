@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   projectConversationEvents,
   type Action,
+  type CommitView,
   type Event,
   appendCapabilityHints,
 } from "@aomi-labs/client";
@@ -516,98 +517,101 @@ describe("projectAssistantMessages", () => {
     ]);
   });
 
-  it("keeps a durable wallet continuation in its originating assistant row", () => {
-    const events: Event[] = [
-      {
-        ...meta(1, "message", "turn-1"),
-        type: "message",
-        sender: "user",
-        content: "Send the payment",
-      },
-      {
-        ...meta(2, "message", "turn-1"),
-        type: "message",
-        sender: "agent",
-        content: "",
-        message_key: "commit-step",
-        tool_name: "evm_commit_txs",
-        tool_result: [
-          "Commit",
-          JSON.stringify({
-            commits: [
-              { commit_id: "commit-1", batch: { batch_id: "batch-1" } },
-            ],
-          }),
-        ],
-      },
-      {
-        ...meta(3, "turn_state_changed", "turn-1"),
-        type: "turn_state_changed",
-        state: "complete",
-      },
-      {
-        ...meta(4, "turn_state_changed", "broadcast-terminal:batch-1"),
-        type: "turn_state_changed",
-        state: "processing",
-      },
-      {
-        ...meta(5, "message", "broadcast-terminal:batch-1"),
-        type: "message",
-        sender: "agent",
-        content: "Payment confirmed.",
-        message_key: "broadcast-terminal:batch-1:response",
-        is_streaming: true,
-      },
-      {
-        ...meta(6, "turn_state_changed", "broadcast-terminal:batch-1"),
-        type: "turn_state_changed",
-        state: "complete",
-      },
-    ];
+  it.each(["evm_commit_txs", "run_workflow"])(
+    "keeps a %s wallet continuation in its originating assistant row",
+    (toolName) => {
+      const events: Event[] = [
+        {
+          ...meta(1, "message", "turn-1"),
+          type: "message",
+          sender: "user",
+          content: "Send the payment",
+        },
+        {
+          ...meta(2, "message", "turn-1"),
+          type: "message",
+          sender: "agent",
+          content: "",
+          message_key: "commit-step",
+          tool_name: toolName,
+          tool_result: [
+            "Commit",
+            JSON.stringify({
+              commits: [
+                { commit_id: "commit-1", batch: { batch_id: "batch-1" } },
+              ],
+            }),
+          ],
+        },
+        {
+          ...meta(3, "turn_state_changed", "turn-1"),
+          type: "turn_state_changed",
+          state: "complete",
+        },
+        {
+          ...meta(4, "turn_state_changed", "broadcast-terminal:batch-1"),
+          type: "turn_state_changed",
+          state: "processing",
+        },
+        {
+          ...meta(5, "message", "broadcast-terminal:batch-1"),
+          type: "message",
+          sender: "agent",
+          content: "Payment confirmed.",
+          message_key: "broadcast-terminal:batch-1:response",
+          is_streaming: true,
+        },
+        {
+          ...meta(6, "turn_state_changed", "broadcast-terminal:batch-1"),
+          type: "turn_state_changed",
+          state: "complete",
+        },
+      ];
 
-    const beforeCallback = projectAssistantMessages(events.slice(0, 3));
-    const streaming = projectAssistantMessages(events.slice(0, 5));
-    const complete = projectAssistantMessages(events);
-    const live = projectRuntimeMessages(events.slice(0, 4), undefined, [
-      events[4] as Extract<Event, { type: "message" }>,
-    ]);
-    expect(streaming).toHaveLength(2);
-    expect(live).toHaveLength(2);
-    expect(complete).toHaveLength(2);
-    expect(streaming[1]?.id).toBe(beforeCallback[1]?.id);
-    expect(live[1]?.id).toBe(beforeCallback[1]?.id);
-    expect(streaming[1]?.metadata?.custom).toMatchObject({
-      aomiFinalAnswerStartIndex: 1,
-    });
-    expect(live[1]?.metadata?.custom).toMatchObject({
-      aomiFinalAnswerStartIndex: 1,
-    });
-    expect(complete[1]?.content).toMatchObject([
-      { type: "tool-call", toolName: "evm_commit_txs" },
-      { type: "text", text: "Payment confirmed." },
-    ]);
+      const beforeCallback = projectAssistantMessages(events.slice(0, 3));
+      const streaming = projectAssistantMessages(events.slice(0, 5));
+      const complete = projectAssistantMessages(events);
+      const live = projectRuntimeMessages(events.slice(0, 4), undefined, [
+        events[4] as Extract<Event, { type: "message" }>,
+      ]);
+      expect(streaming).toHaveLength(2);
+      expect(live).toHaveLength(2);
+      expect(complete).toHaveLength(2);
+      expect(streaming[1]?.id).toBe(beforeCallback[1]?.id);
+      expect(live[1]?.id).toBe(beforeCallback[1]?.id);
+      expect(streaming[1]?.metadata?.custom).toMatchObject({
+        aomiFinalAnswerStartIndex: 1,
+      });
+      expect(live[1]?.metadata?.custom).toMatchObject({
+        aomiFinalAnswerStartIndex: 1,
+      });
+      expect(complete[1]?.content).toMatchObject([
+        { type: "tool-call", toolName },
+        { type: "text", text: "Payment confirmed." },
+      ]);
 
-    const following = projectAssistantMessages([
-      ...events,
-      {
-        ...meta(7, "message", "turn-2"),
-        type: "message",
-        sender: "user",
-        content: "Another request",
-      },
-      {
-        ...meta(8, "message", "turn-2"),
-        type: "message",
-        sender: "agent",
-        content: "Another answer",
-      },
-    ]);
-    expect(following).toHaveLength(4);
-    expect(following[1]?.id).toBe(beforeCallback[1]?.id);
-    expect(following[3]?.content).toEqual([
-      { type: "text", text: "Another answer" },
-    ]);
-  });
+      const following = projectAssistantMessages([
+        ...events,
+        {
+          ...meta(7, "message", "turn-2"),
+          type: "message",
+          sender: "user",
+          content: "Another request",
+        },
+        {
+          ...meta(8, "message", "turn-2"),
+          type: "message",
+          sender: "agent",
+          content: "Another answer",
+        },
+      ]);
+      expect(following).toHaveLength(4);
+      expect(following[1]?.id).toBe(beforeCallback[1]?.id);
+      expect(following[3]?.content).toEqual([
+        { type: "text", text: "Another answer" },
+      ]);
+    },
+  );
 
   it("keeps a two-transaction batch open through wallet receipts and settles on its final callback", () => {
     // The wire emits one admission with two CommitViews, then one terminal
@@ -684,6 +688,37 @@ describe("projectAssistantMessages", () => {
         state: "complete",
       },
     ];
+
+    const wallet = {
+      commits: [
+        {
+          state: "needs_signature",
+          commit_id: "commit-1",
+          batch: { batch_id: batchId },
+          wallet_attempt: { state: "awaiting_wallet", transaction_id: null },
+        } as CommitView,
+      ],
+    };
+    const waiting = events.slice(0, 4);
+    expect(
+      logicalTurnRunning(
+        waiting,
+        projectAssistantMessages(waiting),
+        "complete",
+        false,
+        undefined,
+        wallet,
+      ),
+    ).toBe(false);
+    expect(
+      walletContinuationPending([callbackId], waiting, {
+        ...wallet,
+        commitController: { submissionPhase: () => "awaiting_wallet" },
+      }),
+    ).toBe(true);
+    expect(
+      walletContinuationPending([callbackId], events.slice(0, 7), wallet),
+    ).toBe(true);
 
     for (const count of [4, 6, 7, 8]) {
       const phase = events.slice(0, count);
@@ -1510,6 +1545,43 @@ describe("rerun and wallet callbacks", () => {
     tool_result: ["Withdraw", JSON.stringify({ commits: [{ commit_id: id }] })],
   });
 
+  it("removes late and chained wallet callbacks with a rerun but keeps sent history", () => {
+    const sent = {
+      commit_id: "second",
+      state: "confirmed",
+      transaction_id: "0xabc",
+    };
+    const ledger: Event[] = [
+      committed(1, "original", "first"),
+      {
+        ...meta(2, "branch", "rerun"),
+        type: "branch",
+        kind: "regenerate",
+        target_message_key: "saved-user",
+        user_message_key: "saved-user",
+        content: "Try again",
+        removed_message_keys: ["saved-user"],
+        removed_turn_ids: ["original"],
+      } as Event,
+      committed(3, "broadcast-terminal:first", "second"),
+      {
+        ...meta(4, "tool_complete", "broadcast-terminal:second"),
+        type: "tool_complete",
+        id: "workflow",
+        call_id: "call-workflow",
+        tool_name: "run_workflow",
+        result: { commits: [{ commit_id: "unsent" }] },
+      },
+      committed(5, "rerun", "current"),
+    ];
+    const current = { commit_id: "current" };
+    expect(projectConversationEvents(ledger)).toEqual([ledger[4]]);
+    expect(
+      conversationCommits([sent, { commit_id: "unsent" }, current], ledger),
+    ).toEqual([sent, current]);
+    expect(retainedActivityEvents([sent], ledger)).toEqual([ledger[2]]);
+  });
+
   it("drops an unsent commit made in a turn a Rerun removed, keeps others", () => {
     const sent = {
       commit_id: "sent-commit",
@@ -1520,6 +1592,7 @@ describe("rerun and wallet callbacks", () => {
       { commit_id: "removed-commit" },
       { commit_id: "kept-commit" },
       { commit_id: "pipeline-commit" },
+      { commit_id: "removed" },
       sent,
     ];
     const ledger: Event[] = [
@@ -1543,6 +1616,7 @@ describe("rerun and wallet callbacks", () => {
     expect(conversationCommits(commits, ledger)).toEqual([
       { commit_id: "kept-commit" },
       { commit_id: "pipeline-commit" },
+      { commit_id: "removed" },
       sent,
     ]);
     expect(conversationCommits(commits, ledger.slice(0, 3))).toBe(commits);

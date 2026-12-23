@@ -16,12 +16,14 @@ import {
   type Route,
 } from "@aomi-labs/account/policy";
 
+
 import { edgeService } from "../identity";
 import { config } from "../kernel/config";
 import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from "../kernel/cors";
 import { minted, unreachable } from "../kernel/errors";
 import { apiOrigins } from "../kernel/manager";
 import { rankedPool } from "../kernel/pool";
+import { analyticsAccepted } from "../kernel/posthog";
 import { passThrough, proxy, target } from "../kernel/proxy";
 import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
@@ -31,7 +33,7 @@ import type { PortalContext } from "./context";
 import { projects } from "./projects";
 import { opening } from "./opening";
 import { portalError } from "./errors";
-import { callScopes, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
+import { callScopes, describeToolAuth, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
 import {
   AGENT_API_HEADERS,
@@ -236,6 +238,14 @@ async function toScopedApi(
       budget["x-aomi-grant-budget-microusd"] = "0";
     }
   }
+  // Backend's task events follow the browser's choice. Like the budget,
+  // clients cannot send this header themselves.
+  const analytics: Record<string, string> =
+    service === "agent" &&
+    principal.kind === "cookie" &&
+    analyticsAccepted(request, ctx.trustedOrigins)
+      ? { "x-aomi-analytics-consent": "accepted" }
+      : {};
   // A token jti changes on refresh. Use the same account/client budget as REST.
   const bearer = await scopedBearer(ctx, request, principal, scopes, upstreamResource, service,
     checkout ? undefined : oauth?.grantId);
@@ -244,7 +254,7 @@ async function toScopedApi(
       fetchImpl: ctx.fetchImpl,
       headers: AGENT_API_HEADERS,
       bearer,
-      set: { ...threadId(request), ...budget },
+      set: { ...threadId(request), ...budget, ...analytics },
     });
   return service === "agent"
     ? untilLoaded(request, send, ctx.wait)
@@ -308,9 +318,10 @@ async function serve(
   if (row.operation === "aomi.mcp" && !request.headers.has("authorization") && passesWithoutToken(call)) {
     const refusal = isRunCall(call) && (await admitRun(ctx.env, request));
     if (refusal) return runRateLimited(refusal, { rpc: call!, signIn: resource && protectedResourceMetadataUrl(resource) });
-    return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
+    const response = await proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
       fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
     });
+    return call?.method === "tools/list" ? describeToolAuth(response) : response;
   }
   if (isMcp && "resource" in need) need = { ...need, scopes: callScopes(call) };
   const started = Date.now();
@@ -362,6 +373,8 @@ async function serve(
     // so api-server enforces the same operation table.
     const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
     response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx, call);
+    if (row.operation === "aomi.mcp" && call?.method === "tools/list")
+      response = await describeToolAuth(response);
   }
   response = new Response(response.body, response);
   response.headers.append(

@@ -82,7 +82,7 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
   the release API (`/api/build/{packages,agents}/:name/*`);
   everything else passes through to `BUILD_UPSTREAM_ORIGIN` (the Vercel Build
   app) unchanged: the build sandbox, integrations and local-only helpers.
-  - `session.ts`: the `aomi_github`, `aomi_github_visibility` and
+  - `@aomi-labs/account/build-session`: the `aomi_github`, `aomi_github_visibility` and
     `aomi_github_oauth_request` cookies and the CLI bearer, signed with
     `BUILD_SESSION_SECRET` (HS256, and a JWE for the PKCE exchange code
     derived from it). The Build server's remaining routes still read the
@@ -132,7 +132,7 @@ retains its sandbox and sidecar authentication; sidecar bearers still use the
 
 Edge is the trace boundary. Every request gets a new W3C root `traceparent` at entry (`src/kernel/trace.ts`), and any `traceparent`, `tracestate` or `baggage` the caller sent is dropped, so no client picks a trace id or forces sampling on. Edge samples traces probabilistically (`TRACE_SAMPLE_RATIO`, default 10%) and the Rust services inherit that decision. The header allowlists toward Backend and the API Server pass `traceparent`. Edge exports no spans of its own: in Tempo the api-server or Backend server span is the first span of the trace, under Edge's injected parent id.
 
-Edge sends account events to PostHog (`signed_up`, `signed_in`, `mcp_connected`, `cli_connected`, `$create_alias`) after the response when `POSTHOG_PROJECT_TOKEN` is set: see `docs/topics/apps/facts/product-analytics.md`.
+Edge sends account events to PostHog (`signed_up`, `signed_in`, `$create_alias`) after the response when `POSTHOG_PROJECT_TOKEN` is set: see `docs/topics/apps/facts/product-analytics.md`.
 
 ## Running
 
@@ -167,7 +167,7 @@ this repository:
 - the origins `BACKEND_ORIGINS`, `API_SERVER_ORIGIN`, `PAYMENT_ORIGIN`,
   `PORTAL_UPSTREAM_ORIGIN`, `BUILD_UPSTREAM_ORIGIN` and `MANAGER_ORIGIN`;
 - the hosts and policies `PORTAL_HOSTS`, `BUILD_HOSTS`, `LANDING_HOSTS`,
-  `CORS_ALLOWED_HOST_PATTERNS` and `BUILD_DEFAULT_PLATFORM`;
+  and `CORS_ALLOWED_HOST_PATTERNS`;
 - `BUILD_GITHUB_CLIENT_ID`, the environment's one-shot GitHub App client id,
   required wherever `BUILD_HOSTS` is set;
 - the optional auth settings `PORTAL_TRUSTED_ORIGINS`,
@@ -240,7 +240,6 @@ and `/api/auth/sign-in/anonymous` stay as aliases for published SDKs
 
 Before deploying the stack, reconcile these external settings together:
 
-- `BUILD_DEFAULT_PLATFORM` selects Build's default platform.
 - Supply Build's existing signing key under `BUILD_SERVICE_PRIVATE_KEY` and
   update the sidecar image to trust issuer `aomi-build`. The committed public
   keys stay unchanged; the service and key identifiers are renamed.

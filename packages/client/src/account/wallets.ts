@@ -133,14 +133,33 @@ export class AccountWalletsTransport {
    * Create an agent wallet with both families unless `families` narrows it.
    * The portal session or an OAuth client with `aomi:act`; every connection,
    * the one that made it included, starts in its default ask mode on it.
-   * Pass `id` to make retries safe.
+   * With `askMode: "instant"`, show the admin the returned approvalPath.
+   * Keep `id` to recover the wallet if the separate proposal fails.
    */
-  async createAgentWallet(
-    input: AomiAgentWalletCreate,
-  ): Promise<AomiAgentWallet> {
-    return parseAgentWallet(
-      await this.request("POST", agentWalletPaths.list, { body: input }),
+  async createAgentWallet({
+    askMode,
+    ...body
+  }: AomiAgentWalletCreate): Promise<
+    AomiAgentWallet & { approvalPath?: string }
+  > {
+    const wallet = parseAgentWallet(
+      await this.request("POST", agentWalletPaths.list, { body }),
     );
+    if (askMode !== "instant") return wallet;
+    return { ...wallet, approvalPath: await this.requestInstant(wallet.id) };
+  }
+
+  /** Propose Instant for this OAuth connection and return the portal path for admin consent. */
+  async requestInstant(walletId: string): Promise<string> {
+    const path = `${agentWalletPaths.wallet(walletId)}/policy/propose`;
+    const proposal = asRecord(
+      await this.request("POST", path, { body: { instant_here: true } }),
+    );
+    const pending = asRecord(asRecord(proposal?.rules)?.pending);
+    const id = stringValue(pending?.id);
+    if (proposal?.status !== "waiting" || !id)
+      throw invalid("expected a pending Instant approval");
+    return `/policy/${encodeURIComponent(id)}`;
   }
 
   /**

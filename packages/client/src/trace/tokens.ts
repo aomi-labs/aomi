@@ -1,6 +1,10 @@
 /** Where an asset lives on one chain; `address` is `NATIVE` for the chain's
  * own coin (ETH, SOL), as the host writes it (`eip155:8453/native`). */
-export type TokenDeployment = { chain: string; address: string };
+export type TokenDeployment = {
+  chain: string;
+  address: string;
+  decimals?: number;
+};
 
 export const NATIVE = "native";
 
@@ -28,7 +32,18 @@ export function parseTokenSearch(value: unknown): TokenResult[] {
       ? row.deployments.flatMap((entry): TokenDeployment[] => {
           const chain = text(entry?.chain);
           const address = text(entry?.address);
-          return chain && address ? [{ chain, address }] : [];
+          const decimals = entry?.decimals;
+          return chain && address
+            ? [
+                {
+                  chain,
+                  address,
+                  ...(Number.isInteger(decimals) &&
+                    decimals >= 0 &&
+                    decimals <= 255 && { decimals }),
+                },
+              ]
+            : [];
         })
       : [];
     if (!symbol || deployments.length === 0) return [];

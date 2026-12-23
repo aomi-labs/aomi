@@ -1286,6 +1286,7 @@ describe("Commit view surfaces", () => {
 
   it.each([
     [{ code: 5750 }, [{ kind: "not_submitted" }]],
+    [{ cause: { code: 4100 } }, [{ kind: "not_submitted" }]],
     [new Error("Timed out"), []],
     [{ code: 5700, callsId: "0xid" }, []],
   ])(
@@ -1986,6 +1987,36 @@ describe("Commit view surfaces", () => {
       controller.close();
     },
   );
+  it("renews and asks the wallet again only on user retry after a refused Solana signature", async () => {
+    const order: string[] = [];
+    const request = vi.fn(async (method: string, _path: string, options) => {
+      if (method === "GET") return unsigned;
+      order.push(options.body.kind);
+      if (options.body.kind === "renew") return unsigned;
+      if (options.body.payloads[0] === "refused")
+        throw new Error('HTTP 422: {"code":"commit_envelope_mismatch"}');
+      return submitted;
+    });
+    const sign = vi
+      .fn()
+      .mockResolvedValueOnce(["refused"])
+      .mockResolvedValueOnce(["fresh"]);
+    const controller = new CommitController(
+      { request } as unknown as AomiClient,
+      "thread",
+      { sign },
+    );
+    await expect(controller.execute(unsigned.commit_id)).rejects.toThrow(
+      "commit_envelope_mismatch",
+    );
+    expect(sign).toHaveBeenCalledTimes(1);
+    await expect(controller.execute(unsigned.commit_id)).resolves.toMatchObject(
+      { state: "submitted" },
+    );
+    expect(order).toEqual(["renew", "signed", "renew", "signed"]);
+    expect(sign).toHaveBeenCalledTimes(2);
+    controller.close();
+  });
   it("retries the signed payload after a lost POST without signing again", async () => {
     let attempts = 0;
     const renew = (options?: { body?: { kind: string } }) =>
@@ -2255,14 +2286,19 @@ describe("send_calls bundles", () => {
     atomic = true,
     walletSendCalls = vi.fn().mockResolvedValue(["0xbundle"]),
     current = views(leader, member),
+    reportFailure,
+    walletCallsStatus,
+    walletSendPreflight = vi.fn(),
   }: {
+    walletCallsStatus?: CommitCapabilities["walletCallsStatus"];
+    walletSendPreflight?: CommitCapabilities["walletSendPreflight"];
     atomic?: boolean;
     walletSendCalls?: NonNullable<CommitCapabilities["walletSendCalls"]>;
     current?: Map<string, CommitView>;
+    reportFailure?: { error: Error; saved: CommitView };
   } = {}) {
     const recovery = recoveryStore();
     const walletSend = vi.fn().mockResolvedValue("0xsingle");
-    const walletSendPreflight = vi.fn();
     const canWalletSendCalls = vi.fn(() => atomic);
     const reports: unknown[] = [];
     const attempts: unknown[] = [];
@@ -2284,9 +2320,22 @@ describe("send_calls bundles", () => {
         body: options.body,
         saved: recovery.records.get(id),
       });
+      if (reportFailure) {
+        current.set(id, reportFailure.saved);
+        throw reportFailure.error;
+      }
       const next =
-        options.body.kind === "rejected"
-          ? { ...leader, version: 2, state: "rejected" as const, action: null }
+        options.body.kind === "rejected" ||
+        options.body.kind === "calls_not_submitted"
+          ? {
+              ...leader,
+              version: 2,
+              state:
+                options.body.kind === "rejected"
+                  ? ("rejected" as const)
+                  : ("failed" as const),
+              action: null,
+            }
           : options.body.kind === "calls"
             ? reported(options.body.transaction_ids.at(-1))
             : reported(options.body.transaction_id, "browser_send");
@@ -2300,6 +2349,7 @@ describe("send_calls bundles", () => {
         walletSend,
         walletSendPreflight,
         walletSendCalls,
+        walletCallsStatus,
         canWalletSendCalls,
         recovery: recovery.store,
       },
@@ -2314,6 +2364,48 @@ describe("send_calls bundles", () => {
       attempts,
     };
   }
+
+  it("recovers a persisted bundle after HTTP 500 without another send or report", async () => {
+    const { controller, recovery, walletSendCalls, reports } = setup({
+      reportFailure: {
+        error: new Error('HTTP 500: {"code":"commit_internal_error"}'),
+        saved: { ...reported("0xBUNDLE"), state: "confirmed" },
+      },
+    });
+    controller.ingest(leader);
+    controller.ingest(member);
+    await expect(controller.execute(leader.commit_id)).resolves.toMatchObject({
+      state: "confirmed",
+    });
+    expect(walletSendCalls).toHaveBeenCalledTimes(1);
+    expect(reports).toHaveLength(1);
+    expect(recovery.records.size).toBe(0);
+    controller.close();
+  });
+
+  it.each([
+    { status: 500, hashes: ["0xother"] },
+    { status: 500, hashes: ["0xfirst", "0xbundle"] },
+    { status: 409, hashes: ["0xbundle"] },
+  ])(
+    "retains unresolved hashes $hashes after HTTP $status",
+    async ({ status, hashes }) => {
+      const error = new Error(`HTTP ${status}: report failed`);
+      const walletSendCalls = vi.fn().mockResolvedValue(hashes);
+      const { controller, recovery } = setup({
+        walletSendCalls,
+        reportFailure: { error, saved: reported("0xbundle") },
+      });
+      controller.ingest(leader);
+      controller.ingest(member);
+      await expect(controller.execute(leader.commit_id)).rejects.toBe(error);
+      expect(walletSendCalls).toHaveBeenCalledTimes(1);
+      expect(recovery.records.get(leader.commit_id)?.transactionIds).toEqual(
+        hashes,
+      );
+      controller.close();
+    },
+  );
 
   it("sends every batch member as one bundle and reports its hashes", async () => {
     const walletSendCalls = vi.fn().mockResolvedValue(["0xbundle"]);
@@ -2340,6 +2432,7 @@ describe("send_calls bundles", () => {
     expect(walletSendCalls).toHaveBeenCalledWith(
       expect.objectContaining({ commit_id: leader.commit_id }),
       bundleRequest,
+      expect.any(Function),
       expect.any(Function),
     );
     expect(walletSend).not.toHaveBeenCalled();
@@ -2457,6 +2550,30 @@ describe("send_calls bundles", () => {
         saved: expect.objectContaining({ transactionIds: ["0xone"] }),
       },
     ]);
+    controller.close();
+  });
+
+  it("refreshes the plan when a wallet probe settles without a commit update", async () => {
+    const controller = new CommitController({} as AomiClient, leader.thread_id);
+    controller.ingest(leader);
+    let supported = false;
+    const wallet = {
+      walletSendCalls: vi.fn(),
+      canWalletSendCalls: () => supported,
+      recovery: recoveryStore().store,
+    };
+    controller.setCapabilities(wallet);
+    await Promise.resolve();
+    const listener = vi.fn();
+    controller.subscribe(listener);
+    supported = true;
+    controller.setCapabilities(wallet);
+    await Promise.resolve();
+    expect(controller.plan(leader).transport).toBe("send_calls");
+    expect(listener).toHaveBeenCalledTimes(1);
+    controller.setCapabilities({ ...wallet, canWalletSendCalls: () => true });
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(1);
     controller.close();
   });
 
@@ -2615,6 +2732,109 @@ describe("send_calls bundles", () => {
     expect(controller.groupView(own)).toEqual({ ...own, state: "submitted" });
     controller.close();
   });
+
+  it("keeps a locked wallet out of the attempt and allows retry after unlocking", async () => {
+    const walletSendPreflight = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Unlock MetaMask"));
+    const { controller, attempts, recovery, walletSendCalls } = setup({
+      walletSendPreflight,
+    });
+    await expect(controller.execute(leader.commit_id)).rejects.toThrow(
+      "Unlock MetaMask",
+    );
+    expect(attempts).toHaveLength(0);
+    expect(recovery.records.size).toBe(0);
+    expect(walletSendCalls).not.toHaveBeenCalled();
+    await controller.execute(leader.commit_id);
+    expect(attempts).toHaveLength(1);
+    controller.close();
+  });
+
+  it("recovers accepted calls from the wallet after a status failure without resending", async () => {
+    const current = views(leader, member);
+    const walletCallsStatus = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(["0xverified"]);
+    const walletSendCalls = vi.fn(
+      async (_commit, _request, _phase, accepted) => {
+        accepted("0xid");
+        current.set(leader.commit_id, {
+          ...leader,
+          action: null,
+          version: 2,
+          wallet_attempt: leaderAttempt,
+        });
+        throw Object.assign(new Error("Status failed"), { code: 4100 });
+      },
+    );
+    const { controller, attempts, reports, recovery } = setup({
+      current,
+      walletSendCalls,
+      walletCallsStatus,
+    });
+    await expect(controller.execute(leader.commit_id)).rejects.toThrow(
+      "Status failed",
+    );
+    expect(recovery.records.get(leader.commit_id)?.callsId).toBe("0xid");
+    const pending = await controller.execute(leader.commit_id);
+    expect(controller.canExecute(pending)).toBe(true);
+    expect(walletCallsStatus).toHaveBeenCalledWith(pending, "0xid");
+    expect(reports).toEqual([]);
+    await expect(controller.execute(leader.commit_id)).resolves.toMatchObject({
+      state: "submitted",
+      transaction_id: "0xverified",
+    });
+    expect(walletSendCalls).toHaveBeenCalledTimes(1);
+    expect(attempts).toHaveLength(1);
+    expect(reports).toHaveLength(1);
+    expect(recovery.records.size).toBe(0);
+    controller.close();
+  });
+
+  it.each([
+    ["the hashes it landed", ["0xlanded"], "submitted"],
+    ["that it never went out", [], "failed"],
+  ])(
+    "asks the wallet about an accepted bundle after a reload: %s",
+    async (_, hashes, state) => {
+      vi.useFakeTimers();
+      try {
+        const reloaded = {
+          ...leader,
+          action: null,
+          wallet_attempt: leaderAttempt,
+        };
+        const { controller, recovery, reports, walletSendCalls } = setup({
+          current: views(reloaded, member),
+          walletCallsStatus: vi
+            .fn()
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValue(hashes),
+        });
+        recovery.store.save(leader.thread_id, leader.commit_id, {
+          clientRequestId: "req",
+          attemptId: leaderAttempt.attempt_id,
+          callsId: "0xid",
+        });
+        controller.ingest(reloaded);
+        await vi.advanceTimersByTimeAsync(6_000);
+        expect(controller.all()[0].state).toBe(state);
+        expect(
+          reports.map((report) => (report as { body: unknown }).body),
+        ).toEqual([
+          hashes.length
+            ? { kind: "calls", transaction_ids: hashes }
+            : { kind: "calls_not_submitted", calls_id: "0xid" },
+        ]);
+        expect(walletSendCalls).not.toHaveBeenCalled();
+        controller.close();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("never reads a failure after an accepted bundle as a rejection", async () => {
     const walletSendCalls: NonNullable<CommitCapabilities["walletSendCalls"]> =
@@ -3328,6 +3548,7 @@ describe("an expired commit with an unresolved wallet attempt", () => {
     },
   };
 
+  const getCallsStatus = vi.fn();
   function setup(record?: CommitRecoveryRecord) {
     const recovery = recoveryStore();
     if (record)
@@ -3351,6 +3572,7 @@ describe("an expired commit with an unresolved wallet attempt", () => {
             address: external.signer,
             signTransaction,
             sendPreparedCalls,
+            getCallsStatus,
             preparePreparedTransaction: vi.fn(),
             sendPreparedTransaction: vi.fn(),
           },
@@ -3378,6 +3600,27 @@ describe("an expired commit with an unresolved wallet attempt", () => {
     expect(sendPreparedCalls).not.toHaveBeenCalled();
     expect(signTransaction).not.toHaveBeenCalled();
     controller.close();
+  });
+
+  it("asks the wallet about an accepted bundle on load, without a click", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, writes } = setup({
+        clientRequestId: "req",
+        attemptId: "c04aa830",
+        callsId: "0xid",
+      });
+      getCallsStatus.mockResolvedValue(["0xlate"]);
+      controller.ingest(expired);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(controller.all()[0].state).toBe("submitted");
+      expect(writes).toMatchObject([
+        { body: { kind: "calls", transaction_ids: ["0xlate"] } },
+      ]);
+      controller.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stays blocked without evidence: no report, no wallet, no restage", async () => {

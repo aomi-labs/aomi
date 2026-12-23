@@ -11,6 +11,7 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   treeshake: true,
+  minifySyntax: true,
   banner: { js: '"use client";' },
   tsconfig: "tsconfig.json",
 });

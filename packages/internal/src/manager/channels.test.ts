@@ -54,6 +54,8 @@ describe("manager channels", () => {
               {
                 id: 7,
                 slug: "publisher/world",
+                ready: true,
+                status: "active",
                 label: "world",
                 project_id: null,
               },
@@ -81,10 +83,9 @@ describe("manager channels", () => {
       projectLabel: null,
       name: "publisher/world",
       displayName: "world",
-      platform: null,
     });
     expect(agents).toEqual([
-      { id: 7, slug: "publisher/world", label: "world", projectId: null },
+      { id: 7, slug: "publisher/world", label: "world", ready: true, status: "active", projectId: null },
     ]);
     expect(fetchImpl.mock.calls[0][0]).toContain(
       "/api/integrations/github-app/user/channels?",

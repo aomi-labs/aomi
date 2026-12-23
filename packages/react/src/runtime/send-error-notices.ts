@@ -69,6 +69,26 @@ export function describeSendFailure(
           "This Agent is temporarily unavailable because its builder needs to add funds. Your own balance isn't affected.",
       },
     };
+  // The builder pays for this Agent's models and no key covers this one.
+  // Like debt, that is the builder's to fix, never the user's balance.
+  if (isAomiError(error, "model_not_sponsored"))
+    return {
+      notice: {
+        type: "error",
+        title: "Model not available",
+        message:
+          "This Agent’s builder pays for its models but hasn’t set up this one. Choose another model or contact the builder. Your own balance isn’t affected.",
+      },
+    };
+  if (isAomiError(error, "sponsorship_unavailable"))
+    return {
+      notice: {
+        type: "error",
+        title: "Agent unavailable",
+        message:
+          "The model access this Agent’s builder pays for is no longer available. Your own balance wasn’t charged for this attempt. Check who pays for this Agent before you send again, because a new message could use your balance.",
+      },
+    };
   if (isAomiError(error, "guest_allowance_exhausted"))
     return {
       notice: {

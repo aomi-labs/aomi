@@ -49,6 +49,7 @@ async function capturePostHog(input: RequestInfo | URL): Promise<Response> {
 }
 
 import type { EdgeEnv } from "../env";
+import { getOrCreateAomiUserForBetterAuthSession } from "@aomi-labs/account/account";
 import { handleRequest } from "../handler";
 
 const baseDatabaseUrl = process.env.AOMI_AUTH_TEST_DATABASE_URL?.trim();
@@ -126,6 +127,9 @@ describePostgres("MCP grants keep a refresh token", () => {
     pool = account.getPool();
     await pool.query(`create schema "${schemaName}"`);
     await createAuthSchema(pool);
+    await pool.query(`create table account_connections (
+      user_id text, key text, agent_id bigint, ask_only boolean default false
+    )`);
     // An active agent, whose MCP resource the edge registers at first authorize.
     await pool.query(
       `create table agents (
@@ -266,21 +270,21 @@ describePostgres("MCP grants keep a refresh token", () => {
         );
       }
 
-      const authorized = await getRequest(
-        `/oauth2/authorize?${new URLSearchParams({
-          client_id: clientId,
-          redirect_uri: redirectUri,
-          response_type: "code",
-          scope,
-          resource,
-          state: "mcp-refresh-state",
-          code_challenge: base64Url(
-            createHash("sha256").update(verifier).digest(),
-          ),
-          code_challenge_method: "S256",
-        })}`,
-        sessionCookie,
-      );
+      const askOnly = strategy === "dcr" && path === "/";
+      const authorizeUrl = `/oauth2/authorize?${new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: "code",
+        scope,
+        resource,
+        state: "mcp-refresh-state",
+        ...(askOnly ? { mode: "ask" } : {}),
+        code_challenge: base64Url(
+          createHash("sha256").update(verifier).digest(),
+        ),
+        code_challenge_method: "S256",
+      })}`;
+      const authorized = await getRequest(authorizeUrl, sessionCookie);
       expect(
         authorized.response.status,
         JSON.stringify({
@@ -296,9 +300,19 @@ describePostgres("MCP grants keep a refresh token", () => {
       );
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
+      const metadata = await jsonRequest(
+        "/oauth2/public-client-prelogin",
+        {
+          client_id: clientId,
+          oauth_query: consentQuery.searchParams.toString(),
+        },
+        sessionCookie,
+      );
+      expect(metadata.response.status).toBe(200);
+      expect(metadata.body).toMatchObject({ client_id: clientId });
+
       // Allow clicked after the signed request expired is refused as
-      // `invalid_signature`; the consent page's Start again sends the same
-      // query back to authorize, which signs a fresh one.
+      // `invalid_signature`. The client can initiate another authorization.
       vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });
       try {
         const late = await jsonRequest(
@@ -308,10 +322,7 @@ describePostgres("MCP grants keep a refresh token", () => {
         );
         expect(late.response.status).toBe(400);
         expect(late.body).toMatchObject({ error: "invalid_signature" });
-        const restarted = await getRequest(
-          `/oauth2/authorize${consentQuery.search}`,
-          sessionCookie,
-        );
+        const restarted = await getRequest(authorizeUrl, sessionCookie);
         expect(restarted.response.status).toBe(302);
         consentQuery = new URL(
           restarted.response.headers.get("location") ?? "",
@@ -322,11 +333,32 @@ describePostgres("MCP grants keep a refresh token", () => {
       }
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
+      const session = await getRequest("/get-session", sessionCookie);
+      const owner = await getOrCreateAomiUserForBetterAuthSession({
+        betterAuthUserId: requiredString(recordValue(session.body).user, "id"),
+      });
+      const switched = await jsonRequest("/oauth2/consent", {
+        accept: true, oauth_query: consentQuery.search.slice(1), scope, expected_account_id: "another-account",
+      }, sessionCookie);
+      expect(switched.body).toEqual({ error: "account_changed" });
+      if (askOnly) expect(consentQuery.searchParams.get("mode")).toBe("ask");
+      if (path === "/aomi/world" || askOnly) {
+        const blocked = await jsonRequest("/oauth2/consent", {
+          accept: true, oauth_query: consentQuery.search.slice(1), scope,
+        }, sessionCookie);
+        expect(blocked.response.status).toBe(409);
+        expect(blocked.body).toEqual({ error: "wallet_policy_required" });
+        await pool.query(
+          "insert into account_connections (user_id, key, agent_id, ask_only) values ($1, $2, $3, $4)",
+          [owner.id, `oauth:${clientId}`, askOnly ? null : 90, askOnly],
+        );
+      }
       const consented = await jsonRequest(
         "/oauth2/consent",
         {
           accept: true,
           oauth_query: consentQuery.search.slice(1),
+          expected_account_id: owner.id,
           scope: consentQuery.searchParams.get("scope") ?? "",
         },
         sessionCookie,
@@ -347,29 +379,10 @@ describePostgres("MCP grants keep a refresh token", () => {
         resource,
       };
       posthogEvents.length = 0;
-      const token = await tokenRequest(exchange);
+      // A client can write any cookie; it still speaks for no browser.
+      const token = await tokenRequest(exchange, "aomi-analytics-consent=accepted");
       expect(token.response.status, JSON.stringify(token.body)).toBe(200);
-      // The grant is the MCP funnel start, attributed to the client and the
-      // account in the token, with nothing a client typed but a bounded token.
-      const tokenClaims = accessTokenClaims(token.body) as Record<string, unknown>;
-      expect(posthogEvents).toEqual([
-        expect.objectContaining({
-          event: "mcp_connected",
-          distinct_id: tokenClaims["https://aomi.dev/canonical_user_id"],
-          uuid: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
-          properties: expect.objectContaining({
-            client: dcr
-              ? expect.stringMatching(/^aomi-mcp-client-[0-9a-f-]{36}$/)
-              : strategy === "cimd-extra-grant"
-                ? "web-client.example"
-                : "client.example",
-            resource_kind: path === "/" ? "mcp" : "agentMcp",
-            principal_class: "guest",
-            $geoip_disable: true,
-            $ip: null,
-          }),
-        }),
-      ]);
+      expect(posthogEvents).toEqual([]);
       // Without this the grant cannot outlive one access token.
       const refreshToken = requiredString(token.body, "refresh_token");
       expect(scopesOf(token.body)).toContain("offline_access");
@@ -391,8 +404,6 @@ describePostgres("MCP grants keep a refresh token", () => {
         client_id: clientId,
       });
       expect(refreshed.response.status).toBe(200);
-      // A refresh is not a new connection.
-      expect(posthogEvents).toHaveLength(1);
       expect(accessTokenClaims(refreshed.body)).toMatchObject({
         aud: resource,
       });
@@ -454,7 +465,7 @@ describePostgres("MCP grants keep a refresh token", () => {
       const signedOut = await refresh(requiredString(late.body, "refresh_token"));
       expect(signedOut.body).toMatchObject({ error: "invalid_grant" });
 
-      async function tokenRequest(body: Record<string, string>) {
+      async function tokenRequest(body: Record<string, string>, cookie?: string) {
         const assertion =
           strategy === "cimd-jwt"
             ? {
@@ -471,7 +482,7 @@ describePostgres("MCP grants keep a refresh token", () => {
                   .sign(clientKey),
               }
             : {};
-        return formRequest("/oauth2/token", { ...body, ...assertion });
+        return formRequest("/oauth2/token", { ...body, ...assertion }, cookie);
       }
     },
   );
@@ -514,11 +525,11 @@ describePostgres("MCP grants keep a refresh token", () => {
     );
   }
 
-  async function formRequest(path: string, body: Record<string, string>) {
+  async function formRequest(path: string, body: Record<string, string>, cookie?: string) {
     return dispatch(
       new Request(`${origin}/api/auth${path}`, {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
+        headers: { "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) },
         body: new URLSearchParams(body),
       }),
     );

@@ -24,6 +24,8 @@ import {
   stepOutcome,
   isFinished,
   replyFrame,
+  selectTaskRuns,
+  type TaskRunStatus,
   type TraceItem,
   type TraceRun,
   type StepView,
@@ -53,36 +55,27 @@ export type TurnView = {
 
 type Run = TraceRun & {
   title: string;
-  status?: string;
-  children: Map<number, string>;
+  status: TaskRunStatus;
+  children: string[];
 };
 type Item = TraceItem<TraceToolPart, Run>;
-function runs(events: readonly Event[]) {
-  const all = new Map<string, Run>();
-  for (const e of events) {
-    if (
-      e.type !== "task_started" &&
-      e.type !== "task_activity" &&
-      e.type !== "task_completed"
-    )
-      continue;
-    const key = JSON.stringify([e.call_id, e.agent_id]);
-    const run: Run = all.get(key) ?? {
-      agentId: e.agent_id,
-      callId: e.call_id,
-      title: "Agent",
-      children: new Map(),
-    };
-    if (e.type === "task_started") run.title = e.label || e.agent;
-    else if (e.type === "task_completed") run.status = e.status;
-    else
-      run.children.set(
-        e.child_seq,
-        e.kind === "note" ? e.text : (e.display?.title.done ?? e.tool_name),
-      );
-    all.set(key, run);
-  }
-  return [...all.values()];
+function runs(events: readonly Event[]): Run[] {
+  // A continued agent keeps one row per call.
+  const calls = Map.groupBy(events, (e) => ("call_id" in e ? e.call_id : ""));
+  return [...calls.values()].flatMap((call) =>
+    Object.values(selectTaskRuns(call)).map((run) => ({
+      agentId: run.agentId,
+      callId: run.callId,
+      title: run.label || run.agent || "Agent",
+      status: run.status,
+      children: run.steps.map((s) =>
+        s.kind === "note"
+          ? s.text
+          : ((s.running ? s.display?.title.running : s.display?.title.done) ??
+            s.toolName),
+      ),
+    })),
+  );
 }
 
 function step(item: Item, wallets: readonly PortfolioWalletInfo[]) {
@@ -98,7 +91,7 @@ function step(item: Item, wallets: readonly PortfolioWalletInfo[]) {
     item.kind === "context" ? contextDisplay(item.step) : tool?.display;
   const run = item.kind === "agent" ? item.run : undefined;
   const done = run
-    ? !!run.status
+    ? run.status !== "running"
     : tool
       ? isFinished(tool)
       : item.kind !== "context" || item.step.kind !== "compacting";
@@ -120,7 +113,7 @@ function step(item: Item, wallets: readonly PortfolioWalletInfo[]) {
     chips: display?.chips ?? [],
     outcome: !done
       ? "waiting"
-      : run?.status && run.status !== "completed"
+      : run && run.status !== "completed"
         ? "failed"
         : stepOutcome(display, tool?.result),
   };
@@ -290,7 +283,7 @@ export function timeline(
   const answer = recorded || (events.length ? "" : (turn.reply ?? ""));
   const steps = segments.flatMap((s) => (s.kind === "burst" ? s.items : []));
   const size = steps.reduce(
-    (n, i) => n + 1 + (i.kind === "agent" ? (i.run?.children.size ?? 0) : 0),
+    (n, i) => n + 1 + (i.kind === "agent" ? (i.run?.children.length ?? 0) : 0),
     0,
   );
   const open = expanded ?? live;
@@ -360,12 +353,12 @@ export function timeline(
           for (const child of row.kind === "group" ? row.steps : [row.step]) {
             children.push(...summary(child.view, refs, !!all, width - 4));
             if (child.run)
-              for (const line of child.run.children.values())
+              for (const line of child.run.children)
                 children.push("  " + refs.text(plain(line)));
           }
       }
     } else if (steps[0]?.run)
-      for (const line of steps[0].run.children.values())
+      for (const line of steps[0].run.children)
         children.push(refs.text(plain(line)));
     for (const line of all ? children : children.slice(-4))
       lines.push(paint.dim("  │ ") + line);

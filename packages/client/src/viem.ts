@@ -8,7 +8,11 @@ import {
 } from "viem";
 import { AomiError } from "./api-error";
 import type { EvmWallet } from "./wallet/types";
-import { toViemSignMessageArgs, toViemSignTypedDataArgs } from "./wallet-utils";
+import {
+  uniqueReceiptHashes,
+  toViemSignMessageArgs,
+  toViemSignTypedDataArgs,
+} from "./wallet-utils";
 
 /**
  * `signer.evm` from a viem wallet client. A local account (a private key)
@@ -110,7 +114,7 @@ export function viemSigner(wallet: WalletClient): EvmWallet {
       });
     },
     supportsAtomicBatch: (chainId) => atomic.has(chainId),
-    sendPreparedCalls: async ({ chain_id, calls }, onPhase) => {
+    sendPreparedCalls: async ({ chain_id, calls }, onPhase, onAccepted) => {
       await onChain(chain_id, () => onPhase?.("switching_chain"));
       onPhase?.("awaiting_wallet");
       let id: string;
@@ -128,6 +132,7 @@ export function viemSigner(wallet: WalletClient): EvmWallet {
         if (isUnsupported(error)) atomic.delete(chain_id);
         throw error;
       }
+      onAccepted?.(id);
       onPhase?.("submitting");
       // Accepted: whatever the status query answers, the calls may land.
       const { status, receipts = [] } = await wallet
@@ -143,14 +148,31 @@ export function viemSigner(wallet: WalletClient): EvmWallet {
             { callsId: id },
           );
         });
-      if (status !== "success" || receipts.length === 0)
+      const hashes = uniqueReceiptHashes(receipts);
+      if (status !== "success" || !hashes)
         throw new AomiError(
           "calls_failed",
           `The wallet reports the call bundle ${status ?? "unknown"}`,
         );
-      return receipts.map((receipt) => receipt.transactionHash);
+      return hashes;
     },
+    getCallsStatus: async (id, chainId) =>
+      settledCalls(await wallet.getCallsStatus({ id }), chainId),
   };
+}
+
+/** An accepted bundle's hashes, none when it never went out (EIP-5792 status
+ * 400), undefined while its outcome is unknown. Older wallets omit `chainId`:
+ * pass the connected chain for them. */
+export function settledCalls(
+  calls: Awaited<ReturnType<WalletClient["getCallsStatus"]>>,
+  chainId: number,
+  connectedChainId?: number,
+): string[] | undefined {
+  if ((calls.chainId ?? connectedChainId) !== chainId) return;
+  if (calls.statusCode === 400 && !calls.receipts?.length) return [];
+  if (calls.status === "pending") return;
+  return uniqueReceiptHashes(calls.receipts);
 }
 
 /** EIP-5792 v2 `atomic`, or the older `atomicBatch`. */

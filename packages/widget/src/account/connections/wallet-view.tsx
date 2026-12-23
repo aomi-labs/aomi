@@ -211,7 +211,9 @@ export function FixedAskMode({ brand }: { brand: string }) {
       )}
     >
       <NotePencilIcon />
-      <span className="truncate">Sign in {brand}</span>
+      <span className="truncate">
+        {/^siw[es]$/i.test(brand) ? "Sign with wallet" : `Sign in ${brand}`}
+      </span>
     </span>
   );
 }

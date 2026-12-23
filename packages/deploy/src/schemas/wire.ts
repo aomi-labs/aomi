@@ -62,6 +62,13 @@ export const maybeText = leaf((value) =>
   value == null ? null : String(value),
 );
 
+/** A payload as text, or null: a string as it is, any other value as JSON. */
+export const maybePayload = leaf((value) =>
+  value == null || typeof value === "string"
+    ? (value ?? null)
+    : JSON.stringify(value),
+);
+
 /** A number; absent reads `fallback` (NaN when there is none). */
 export const num = (fallback?: number) =>
   leaf((value) => Number(value ?? fallback));

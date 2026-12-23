@@ -219,7 +219,7 @@ it.each([
           ),
       }),
     provider: "missing-sdk",
-    message: /Missing sign-in needs missing-sdk/,
+    message: /Missing sign-in, run npm install missing-sdk/,
   },
   {
     name: "an unknown provider id",
