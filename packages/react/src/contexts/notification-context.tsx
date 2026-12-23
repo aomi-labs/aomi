@@ -27,6 +27,8 @@ export type Notification = {
    *   matters for routing. Don't bother passing those fields when firing it.
    */
   kind?: "payment_required";
+  /** The server refused guest allowance rather than paid credits. */
+  guestAllowanceExhausted?: boolean;
   /** Exact private agent for the shared Library recovery dialog. */
   agentKeyTarget?: { agent?: string };
   title: string;

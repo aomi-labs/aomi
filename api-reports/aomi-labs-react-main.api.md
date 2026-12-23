@@ -241,6 +241,7 @@ type Notification_2 = {
     id: string;
     type: NotificationType;
     kind?: "payment_required";
+    guestAllowanceExhausted?: boolean;
     agentKeyTarget?: {
         agent?: string;
     };

@@ -94,6 +94,7 @@ export function describeSendFailure(
       notice: {
         type: "error",
         kind: "payment_required",
+        guestAllowanceExhausted: true,
         title: "Guest allowance used up",
       },
     };
