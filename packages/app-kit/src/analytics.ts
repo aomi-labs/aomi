@@ -491,10 +491,16 @@ export function trackOnboarding(
     | "signed_in"
     | "unavailable",
 ) {
-  if (accepted && client)
-    void client.then(
+  const active = client;
+  if (active && readConsent() === "accepted")
+    void active.then(
       (posthog) => {
-        if (accepted && !posthog.has_opted_out_capturing())
+        if (
+          active === client &&
+          posthog === running &&
+          readConsent() === "accepted" &&
+          !posthog.has_opted_out_capturing()
+        )
           posthog.capture("onboarding_" + event);
       },
       () => {},
