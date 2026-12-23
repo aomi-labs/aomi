@@ -24,25 +24,48 @@ const CONSENT_KEY = "aomi-cookie-consent";
 // hook instance in the current tab in sync.
 const CONSENT_EVENT = "aomi-cookie-consent-change";
 
+/**
+ * Set while the choice is `accepted`, absent otherwise. Edge reads it
+ * (`analyticsAccepted` in apps/edge/src/kernel/posthog.ts) so that server
+ * events follow the same choice; localStorage never reaches a server. On HTTPS
+ * its name is prefixed `__Host-`: a browser then takes it from this host only,
+ * so no sibling subdomain can accept on the visitor's behalf.
+ */
+const CONSENT_COOKIE = "aomi-analytics-consent";
+
 export type ConsentStatus = "pending" | "accepted" | "declined";
 
 // The latest choice when storage refused to keep it; it then holds this page.
 let unsaved: ConsentStatus | null = null;
 
-/** The choice right now, including one another tab just made. */
-function readConsent(): ConsentStatus {
+/** What storage holds right now, the same for every tab. */
+function storedConsent(): string | null {
   try {
-    const stored = localStorage.getItem(CONSENT_KEY);
-    // A stored decline always wins: another tab may have made it since.
-    if (stored === "declined") return stored;
-    if (stored === "accepted") return unsaved ?? stored;
+    return localStorage.getItem(CONSENT_KEY);
   } catch {
     // Storage can be unavailable (private mode, disabled storage).
+    return null;
   }
+}
+
+/** The choice right now, including one another tab just made. */
+function readConsent(): ConsentStatus {
+  const stored = storedConsent();
+  // A stored decline always wins: another tab may have made it since.
+  if (stored === "declined") return stored;
+  if (stored === "accepted") return unsaved ?? stored;
   return unsaved ?? "pending";
 }
 
+function tellServer(value: string | null) {
+  const accepted = value === "accepted";
+  const https = window.location.protocol === "https:";
+  const name = https ? `__Host-${CONSENT_COOKIE}` : CONSENT_COOKIE;
+  document.cookie = `${name}=${accepted ? "accepted" : ""}; Path=/; Max-Age=${accepted ? 180 * 24 * 60 * 60 : 0}; SameSite=Lax${https ? "; Secure" : ""}`;
+}
+
 function writeConsent(value: ConsentStatus) {
+  tellServer(value);
   try {
     // First, so that a refused write leaves no earlier accept behind.
     localStorage.removeItem(CONSENT_KEY);
@@ -62,7 +85,10 @@ export function useCookieConsent() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    setConsent(readConsent());
+    const stored = readConsent();
+    // Also renews the cookie, and sets it for a choice older than the cookie.
+    tellServer(stored);
+    setConsent(stored);
     setIsLoaded(true);
     const sync = () => setConsent(readConsent());
     // What the event reports, not what storage holds by now: another tab may
@@ -70,6 +96,9 @@ export function useCookieConsent() {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== CONSENT_KEY && event.key !== null) return;
       if (event.newValue !== "accepted") stopPostHog();
+      // Every tab shares the cookie, so it follows what storage holds by now,
+      // never this page's unsaved choice or an event a newer accept outran.
+      tellServer(storedConsent());
       sync();
     };
     window.addEventListener("storage", onStorage);

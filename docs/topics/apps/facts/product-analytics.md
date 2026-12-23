@@ -28,8 +28,15 @@ PostHog holds product analytics: the acquisition and activation funnels for Chat
 - Landing carries the campaign it was opened with onto its links to Portal (`forwardCampaign`): only the `utm_*` parameters travel, in the URL, and a link that names its own campaign keeps it.
 - Landing's home page (`/`) is static HTML served by `apps/landing/src/server/home.ts`: it loads no analytics and forwards no campaign. A paid campaign that must be measured links straight to Portal (aomi.chat), not to aomi.dev's home page.
 - Portal links the browser's anonymous visits to the signed-in canonical account (`identifyAccount`), also when the account loaded before PostHog did, and resets on sign-out. A guest is not identified (an identified guest person could no longer merge into its account through Edge's `$create_alias`): its canonical account id (the backend principal its task events carry, not its Better Auth user id) is registered as the `guest_id` property and sent once as `guest_linked`, which joins the browser's campaign to the guest's server-side task events. A visitor becomes a guest on its first message, after the account read, so Portal reads the account once more when that first turn ends (it starts before the guest exists); a guest restored on load is named from the account read. A guest's `/v1/account` read carries `session.accountId` for this. That is the only place browser and account identities meet; Landing visits are not linked to accounts.
+- The choice is kept in localStorage (`aomi-cookie-consent`). While it is accept, and only then, a first-party cookie `aomi-analytics-consent=accepted` (`__Host-` prefixed on HTTPS so no other subdomain can set it, SameSite=Lax, 180 days, renewed on load) carries it to Edge; declining removes it, and so does a decline or removal in another tab, which follows what storage holds by then.
 
 ## Server (Edge)
+
+Server events follow the same choice. Edge sends one only for a request from a Portal page whose browser carries that cookie (`analyticsAccepted`): it arrived on a portal host, brings no `Authorization` and passes the CSRF origin check. Any client can write the cookie, so the cookie alone proves nothing. A declined or unanswered banner, the headless API host, and every bearer client (MCP, CLI, device, widget, API key) send nothing. The choice belongs to the browser, not to the account. For a cookie-authenticated agent API call Edge also sets `x-aomi-analytics-consent: accepted`, which clients cannot send themselves; Backend's task events follow it. Someone who scripts their own browser session, with its cookies and origin, cannot be told apart from that browser.
+
+There is no MCP or CLI event. Count those connections in the database (`ba_oauth_*`) and their runs in `payment_runs`.
+
+A guest that accepted and signs in is joined to its account (`$create_alias`); one that did not is merged in the database only.
 
 Edge owns authentication events. They are keyed by the canonical account id, carry allowlisted properties only (no email, wallet address, IP or free text), and are sent after the response.
 
@@ -37,10 +44,8 @@ Edge owns authentication events. They are keyed by the canonical account id, car
 | --- | --- | --- |
 | `signed_up` | A sign-in whose request created the canonical account or its Better Auth login | `method` |
 | `signed_in` | Every new session of a signed-in (not guest) user | `method` |
-| `mcp_connected` | A successful authorization-code grant to an MCP resource | `client`, `client_id_hash`, `resource_kind`, `principal_class` |
-| `cli_connected` | A successful device grant | same as `mcp_connected` |
 | `$create_alias` | A guest account merged into the account it signed in to | `alias` (the guest's account id) |
 
-`method` is one of `evm_wallet`, `solana_wallet`, `provider`, `social`, `other`. `client` is the CIMD client's host or the registered client name reduced to a lowercase `[a-z0-9._/-]` token of at most 64 characters.
+`method` is one of `evm_wallet`, `solana_wallet`, `provider`, `social`, `other`.
 
-Each event's PostHog `uuid` is derived from its deduplication key (the session, the Better Auth user, the grant's token id, or the merged guest) and its timestamp is when the fact happened, so a replayed event is stored once. A refused or failed send never changes the response; it is logged to Workers Logs as `analytics_delivery_failed` with the status or error kind and the event names. Backend task and commit outcomes (`task_started`, `task_finished`, `commit_finished`) are product-mono's.
+Each event's PostHog `uuid` is derived from its deduplication key (the session, the Better Auth user, or the merged guest) and its timestamp is when the fact happened, so a replayed event is stored once. A refused or failed send never changes the response; it is logged to Workers Logs as `analytics_delivery_failed` with the status or error kind and the event names. Backend task and commit outcomes (`task_started`, `task_finished`, `commit_finished`) are product-mono's.

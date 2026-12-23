@@ -16,8 +16,6 @@ import {
   type Route,
 } from "@aomi-labs/account/policy";
 
-import { recordAccountAnalytics } from "@aomi-labs/account/analytics";
-import { hashOAuthClientId } from "@aomi-labs/account/better-auth";
 
 import { edgeService } from "../identity";
 import { config } from "../kernel/config";
@@ -25,6 +23,7 @@ import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from 
 import { minted, unreachable } from "../kernel/errors";
 import { apiOrigins } from "../kernel/manager";
 import { rankedPool } from "../kernel/pool";
+import { analyticsAccepted } from "../kernel/posthog";
 import { passThrough, proxy, target } from "../kernel/proxy";
 import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
@@ -238,6 +237,14 @@ async function toScopedApi(
       budget["x-aomi-grant-budget-microusd"] = "0";
     }
   }
+  // Backend's task events follow the browser's choice. Like the budget,
+  // clients cannot send this header themselves.
+  const analytics: Record<string, string> =
+    service === "agent" &&
+    principal.kind === "cookie" &&
+    analyticsAccepted(request, ctx.trustedOrigins)
+      ? { "x-aomi-analytics-consent": "accepted" }
+      : {};
   // A token jti changes on refresh. Use the same account/client budget as REST.
   const bearer = await scopedBearer(ctx, request, principal, scopes, upstreamResource, service,
     checkout ? undefined : oauth?.grantId);
@@ -246,7 +253,7 @@ async function toScopedApi(
       fetchImpl: ctx.fetchImpl,
       headers: AGENT_API_HEADERS,
       bearer,
-      set: { ...threadId(request), ...budget },
+      set: { ...threadId(request), ...budget, ...analytics },
     });
   return service === "agent"
     ? untilLoaded(request, send, ctx.wait)
@@ -367,18 +374,6 @@ async function serve(
     response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx, call);
     if (row.operation === "aomi.mcp" && call?.method === "tools/list")
       response = await describeToolAuth(response);
-    // HTTP acceptance only. Never inspect a user's streamed tool result.
-    if (isMcp && response.ok && principal.kind === "oauth" && !principal.guest &&
-        principal.clientId && principal.grantId && callScopes(call)[0] === "aomi:read") {
-      const clientHash = hashOAuthClientId(principal.clientId);
-      recordAccountAnalytics({
-        event: "mcp_read_forwarded",
-        distinctId: principal.accountId,
-        dedupKey: `mcp_read_forwarded:${clientHash}:${principal.grantId}`,
-        timestamp: new Date(),
-        properties: { client_id_hash: clientHash },
-      });
-    }
   }
   response = new Response(response.body, response);
   response.headers.append(

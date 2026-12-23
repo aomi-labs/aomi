@@ -40,16 +40,8 @@ audience. The Edge forwards an accepted request to api-server's `/v1/mcp` or
 sees no difference. Sign-in, consent and token
 refresh stay on the portal host.
 
-For onboarding, pair `mcp_connected` with the first subsequent
-`mcp_read_forwarded` for the same account and hashed client ID. The latter
-uses a stable event UUID per access token and records an upstream HTTP 2xx
-for a signed-in user's read tool. JSON-RPC errors can still occur within a
-2xx response. Edge analytics never reads the tool result.
-
-To measure first use in PostHog, filter the connection step to
-`principal_class = user`, hold `client_id_hash` constant across both steps
-and use a 24-hour conversion window. Exclude the last 24 hours of new
-connections when reporting drop-off. A connection alone proves token issuance.
+Edge sends no analytics event for an MCP or CLI client. Count connections from
+`ba_oauth_*` and first use from `payment_runs`.
 
 In Edge logs, filter `better_auth_oauth_endpoint` to `endpoint=/oauth2/token`
 and group by `grant`, `resultClass` and `oauthError`. Compare 4xx and 5xx
@@ -102,8 +94,7 @@ An empty wallet list is valid.
 
 Portal records local User Timing marks for the OAuth request, review,
 decision and callback attempt. Edge endpoint logs include duration and
-classify token requests as exchange, refresh or other. Only a successful
-MCP code exchange emits `mcp_connected`.
+classify token requests as exchange, refresh or other.
 
 An MCP access token holding `aomi:act` or more carries the grant's budget in
 `https://aomi.dev/grant_budget` (`mcpGrantBudget`: $20 per UTC day). On
