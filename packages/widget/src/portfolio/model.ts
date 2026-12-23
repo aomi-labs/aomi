@@ -14,6 +14,7 @@ import {
   type PortfolioLeg,
   type PortfolioPosition,
   type PortfolioPrice,
+  type PortfolioRange,
   type PortfolioResponse,
   type PortfolioToken,
   type PortfolioTokenChoice,
@@ -79,6 +80,16 @@ export function formatAmount(amount: number): string {
   return `${amount < 0 ? "-" : ""}${shownAmount(fixed)}`;
 }
 
+/** Leave more precision for fees and receipt conversions in the open sheet. */
+export function detailAmount(value: number): string {
+  if (!Number.isFinite(value) || Math.abs(value) >= 1e15)
+    return formatAmount(value);
+  return value.toLocaleString("en-US", {
+    maximumSignificantDigits: 8,
+    notation: value && Math.abs(value) < 1e-8 ? "scientific" : "standard",
+  });
+}
+
 /** "just now", "2 min ago", "3 h ago", "2 days ago" from Unix seconds. */
 export function ago(unixSeconds: number, now = Date.now()): string {
   const seconds = Math.max(0, Math.round(now / 1000 - unixSeconds));
@@ -118,13 +129,9 @@ export type TokenRow = {
   address: string;
 };
 
-/** Solana addresses are case-sensitive. */
-export const isControlled = ({
-  wallet,
-  address,
-}: Pick<PositionRow, "wallet" | "address">) =>
-  wallet.controlled?.some((own) => addressKey(own) === addressKey(address)) ===
-  true;
+/** Keep separately tracked addresses out of account-wide action shortcuts. */
+export const isAccountHolding = ({ wallet }: Pick<PositionRow, "wallet">) =>
+  !!wallet.walletIds?.length;
 
 export function oldest(
   times: readonly (number | null | undefined)[],
@@ -139,6 +146,32 @@ export function oldest(
 export const legSymbol = (leg: PortfolioLeg) =>
   leg.symbol || shortKey(leg.asset);
 
+// Perps track the market, even when the venue uses a bridged token as its index.
+// Match the mint, never rewrite a wallet balance or an unrelated token's ticker.
+const perpMarkets = new Map([
+  ["So11111111111111111111111111111111111111112", "SOL"],
+  ["7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "ETH"],
+  ["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "BTC"],
+]);
+
+export function perpMarket(position: PortfolioPosition) {
+  if (position.kind !== "perp") return null;
+  const leg = position.legs.find(
+    (l) => l.role === "long" || l.role === "short",
+  );
+  if (!leg) return null;
+  const quote = position.perp;
+  const leverage =
+    quote && quote.collateral_usd > 0
+      ? Number((quote.size_usd / quote.collateral_usd).toFixed(2))
+      : null;
+  return {
+    leg,
+    symbol: perpMarkets.get(leg.asset) ?? legSymbol(leg),
+    leverage,
+  };
+}
+
 export const activeLeg = (leg: PortfolioLeg) =>
   leg.raw !== "0" &&
   (leg.sign !== 0 || leg.role === "long" || leg.role === "short");
@@ -151,7 +184,8 @@ export const valueLegs = (position: PortfolioPosition) =>
 export function heldAs(position: PortfolioPosition): string | null {
   const held = position.legs.filter((leg) => leg.role === "held");
   if (held.length > 0) return held.map(legSymbol).join(", ");
-  return position.id ? `#${position.id}` : null;
+  if (!position.id) return null;
+  return /^\d+$/.test(position.id) ? `#${position.id}` : shortKey(position.id);
 }
 
 function distinctSymbols(legs: readonly PortfolioLeg[]): string[] {
@@ -168,6 +202,9 @@ export function positionTitle(
   position: PortfolioPosition,
   names?: ReadonlyMap<string, string>,
 ): string {
+  const market = perpMarket(position);
+  if (market && (position.perp || !position.name))
+    return `${market.symbol} ${market.leg.role}`;
   if (position.name) return position.name;
   const assets = distinctSymbols(
     position.legs.filter((leg) =>
@@ -179,8 +216,12 @@ export function positionTitle(
   switch (position.kind) {
     case "lending":
       return packageName(position.package, names);
-    case "concentrated":
-      return `${assets.join(" / ")}${position.id ? ` #${position.id}` : ""}`;
+    case "concentrated": {
+      const id = heldAs(position);
+      return [assets.join(" / "), id].filter(Boolean).join(" ");
+    }
+    case "perp":
+      return packageName(position.package, names);
     case "receipt":
     case "vault":
       return heldAs(position) ?? assets.join(" / ");
@@ -239,6 +280,18 @@ export type Tone = "neutral" | "success" | "warning" | "danger";
 export const healthTone = (factor: number): Tone =>
   factor < 1.1 ? "danger" : factor < 1.5 ? "warning" : "success";
 
+export function rangeState(
+  range: PortfolioRange,
+): { text: string; tone: Tone } | null {
+  const { lower, upper, current, bin_step_bps, liquidity } = range;
+  if (liquidity === "0") return { text: "No liquidity", tone: "neutral" };
+  if (current == null) return null;
+  if (current < lower) return { text: "Below range", tone: "warning" };
+  if (bin_step_bps ? current > upper : current >= upper)
+    return { text: "Above range", tone: "warning" };
+  return { text: "In range", tone: "success" };
+}
+
 /**
  * The state beside a position's value: a lending account's health factor
  * where the protocol reports one, else its debt over supply (never a health
@@ -265,9 +318,19 @@ export function positionState(
       const ratio = health.debt_to_supply;
       return {
         text: `Debt ${Math.round(ratio * 100)}% of supply`,
-        tone: ratio >= 0.8 ? "danger" : ratio >= 0.6 ? "warning" : "neutral",
+        tone: "neutral",
       };
     }
+  }
+  if (position.kind === "concentrated" && position.range)
+    return rangeState(position.range);
+  if (position.kind === "perp" && position.perp) {
+    const { size_usd, collateral_usd } = position.perp;
+    if (collateral_usd > 0)
+      return {
+        text: `${(size_usd / collateral_usd).toFixed(2)}× leverage`,
+        tone: "neutral",
+      };
   }
   if (position.kind === "claim") {
     const ready = position.legs.filter(
@@ -334,6 +397,19 @@ export function addPosition(
   totals: PositionBreakdown,
   position: PortfolioPosition,
 ) {
+  if (position.kind === "perp" && position.perp && position.usd !== null) {
+    const equity = position.usd;
+    const total = totals.get("in perps") ?? { usd: 0, partial: false };
+    total.usd += equity;
+    totals.set("in perps", total);
+    // An open trade can have very little equity near liquidation.
+    return {
+      assets: Math.max(equity, 0),
+      debt: Math.max(-equity, 0),
+      dust: false,
+      quotedAt: position.updated_at,
+    };
+  }
   // Exclude deposit receipts from the total to avoid counting the same assets twice.
   let assets = 0,
     debt = 0;
@@ -1178,7 +1254,7 @@ export function coverageSummary(
 }
 
 /** The positions the "$" picker offers: with nothing typed the four largest;
- * else those whose title, package, kind or assets match. */
+ * else those whose title, ID, package, kind, chain or assets match. */
 export function pickerPositions(
   rows: readonly PositionRow[],
   query: string,
@@ -1191,6 +1267,7 @@ export function pickerPositions(
     const { position } = wallets[0];
     return [
       positionTitle(position, names),
+      position.id,
       packageName(position.package, names),
       kindLabel(position.kind),
       tokenChainLabel(position.chain),

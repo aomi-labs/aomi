@@ -470,7 +470,16 @@ describe("WalletReview", () => {
         digest: "review-1",
         request: {
           type: "execute_evm",
-          transactions: [],
+          transactions: [
+            {
+              chain_id: 8453,
+              from: "0x1111111111111111111111111111111111111111",
+              to: "0x2222222222222222222222222222222222222222",
+              data: "0x01",
+              label: "Transfer USDC",
+              kind: "transfer",
+            },
+          ],
           simulation: simulation(),
         },
         legs: [],
@@ -496,7 +505,8 @@ describe("WalletReview", () => {
     const execute = vi.spyOn(controller, "execute");
     runtime.commitController = controller;
     runtime.commits = [commit];
-    render(<WalletReview />);
+    const reject = vi.spyOn(controller, "reject");
+    render(<ActivitySidebar />);
 
     const checkStatus = screen.getByRole("button", { name: "Check status" });
     expect(checkStatus).toBeEnabled();
@@ -510,6 +520,13 @@ describe("WalletReview", () => {
     );
     expect(execute).not.toHaveBeenCalled();
     expect(walletSend).not.toHaveBeenCalled();
+    const dismiss = screen.getByRole("button", { name: "Dismiss" });
+    await waitFor(() => expect(dismiss).toBeEnabled());
+    fireEvent.click(dismiss);
+    await waitFor(() => expect(screen.queryByTestId(testIds.txReview)).toBeNull());
+    fireEvent.click(screen.getByRole("button", {name: "Show unresolved wallet requests"}));
+    expect(await screen.findByRole("button", {name: "Check status"})).toBeEnabled();
+    expect(reject).not.toHaveBeenCalled();
     controller.close();
   });
 

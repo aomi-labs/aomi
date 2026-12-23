@@ -10,8 +10,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export type AccountAnalyticsEventName =
   | "signed_up"
   | "signed_in"
-  | "mcp_connected"
-  | "cli_connected"
   | "$create_alias";
 
 export type AccountAnalyticsValue = string | number | boolean;
@@ -79,29 +77,4 @@ export function signInMethod(path: string | undefined): string {
   if (!path) return "other";
   if (path.startsWith("/callback/")) return "social";
   return SIGN_IN_METHODS[path] ?? "other";
-}
-
-/**
- * A client identity safe to use as an analytics property: a CIMD client id
- * (an https URL) becomes its host; a registered name becomes a lowercase
- * token of at most 64 characters drawn from `[a-z0-9._/-]`. Free text
- * (spaces, punctuation, anything else) collapses to `-`.
- */
-export function analyticsClientName(
-  clientId: string | null | undefined,
-  registeredName: string | null | undefined,
-): string {
-  if (clientId?.startsWith("https://")) {
-    try {
-      return new URL(clientId).hostname.toLowerCase().slice(0, 64);
-    } catch {
-      // Not a URL after all; fall through to the registered name.
-    }
-  }
-  const token = (registeredName ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9._/-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
-  return token || "unknown";
 }

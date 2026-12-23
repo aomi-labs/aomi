@@ -13,7 +13,9 @@ const mockState = vi.hoisted(() => ({
 const serviceMocks = vi.hoisted(() => ({
   betterAuthWalletSignals: vi.fn(async () => []),
   ensureAccountSchema: vi.fn(async () => undefined),
-  fetchAttestedProviderWallets: vi.fn(async () => null),
+  resolveAttestedProviderWallets: vi.fn(async () => ({
+    status: "unconfigured",
+  })),
   isIdentityAlreadyLinkedError: vi.fn(
     (error: unknown) =>
       error instanceof Error &&

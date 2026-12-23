@@ -1,6 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import {
+  batchRevision,
+  subscribeBatchAvailability,
+} from "./runtime/evm/capability-probe";
 import { Connection as SolanaConnection } from "@solana/web3.js";
 import {
   normalizeSolanaCluster,
@@ -30,6 +34,12 @@ import {
 import { createPublicClient, http } from "viem";
 
 export function useCommitCapabilities(): CommitCapabilities {
+  // A refusal and its expiry change the transport without changing wallets.
+  useSyncExternalStore(
+    subscribeBatchAvailability,
+    batchRevision,
+    batchRevision,
+  );
   const wallet = useAomiWalletKit();
   const storage = useWidgetStorage();
   return useMemo(
@@ -82,6 +92,12 @@ function browserCommitRecoveryStore(
               clientRequestId: record.clientRequestId,
               ...(typeof record.attemptId === "string"
                 ? { attemptId: record.attemptId }
+                : {}),
+              ...(typeof record.callsId === "string"
+                ? { callsId: record.callsId }
+                : {}),
+              ...(record.notSubmitted === true
+                ? { notSubmitted: true as const }
                 : {}),
               ...(typeof record.transactionId === "string"
                 ? { transactionId: record.transactionId }
@@ -165,6 +181,7 @@ function evmWallet(wallet: ReturnType<typeof useAomiWalletKit>): EvmWallet {
     preparePreparedTransaction: wallet.preparePreparedEvmTransaction,
     sendPreparedTransaction: wallet.sendPreparedEvmTransaction,
     sendPreparedCalls: wallet.sendPreparedEvmCalls,
+    getCallsStatus: wallet.getEvmCallsStatus,
     waitForReceipt: wallet.waitForEvmReceipt,
     supportsAtomicBatch: wallet.supportsAtomicEvmBatch,
     signTransaction: wallet.signEvmTransaction,

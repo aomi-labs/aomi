@@ -128,7 +128,7 @@ describePostgres("production Better Auth OAuth device route", () => {
       device_code: deviceCode,
       client_id: clientId,
       resource,
-    });
+    }, { origin, cookie: "aomi-analytics-consent=accepted" });
     expect(token.response.status).toBe(200);
     expect(requiredString(token.body, "access_token")).not.toBe("");
     expect(requiredString(token.body, "refresh_token")).not.toBe("");
@@ -136,16 +136,8 @@ describePostgres("production Better Auth OAuth device route", () => {
       token_type: "Bearer",
       scope,
     });
-    // The CLI funnel start: one cli_connected for the approving account.
-    expect(posthogEvents).toEqual([
-      expect.objectContaining({
-        event: "cli_connected",
-        distinct_id: expect.any(String),
-        properties: expect.objectContaining({
-          resource_kind: expect.stringMatching(/^(agentRest|pipelineRest)$/),
-        }),
-      }),
-    ]);
+    // A device grant is a client's, whatever browser it claims to be.
+    expect(posthogEvents).toEqual([]);
   });
 
   it("uses one device grant for wallet selection, a priced run and commit recovery", async () => {
@@ -298,11 +290,18 @@ describePostgres("production Better Auth OAuth device route", () => {
     );
   }
 
-  async function formRequest(path: string, body: Record<string, string>) {
+  async function formRequest(
+    path: string,
+    body: Record<string, string>,
+    headers: Record<string, string> = {},
+  ) {
     return dispatch(
       new Request(`${origin}/api/auth${path}`, {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          ...headers,
+        },
         body: new URLSearchParams(body),
       }),
     );

@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 5.0.7
+
+- Expose optional liquidity range and perpetual trade details on portfolio positions.
+
 ## 5.0.4
 
 - Preserve the HTTP status on OAuth errors, including failures with an empty response body.

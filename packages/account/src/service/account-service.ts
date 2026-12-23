@@ -25,6 +25,7 @@ import {
   touchAomiUser,
   updateAuthIdentityLabel,
   updateAomiUserProfile,
+  updateWalletApp,
   updateWalletLabel,
   upsertAuthIdentity,
   upsertEmailIdentity,
@@ -650,6 +651,8 @@ export async function syncProviderWallets(input: {
   tenantId: string;
   subject?: string | null;
   attested: AttestedWallet[];
+  /** Partial token claims can add verified wallets, never remove missing rows. */
+  reconcile?: boolean;
   db?: import("pg").Pool | import("pg").PoolClient;
 }): Promise<SignalResolution> {
   if (!input.db) {
@@ -756,6 +759,9 @@ export async function syncProviderWallets(input: {
       throw error;
     }
   }
+
+  if (input.reconcile === false)
+    return input.attested.length ? { status: "linked" } : { status: "noop" };
 
   // 2. Reconcile: soft-revoke embedded wallets from this provider that the
   //    provider no longer attests.
@@ -894,6 +900,7 @@ export async function syncProviderAttestedWallets(input: {
     tenantId: input.tenantId,
     subject: input.subject,
     attested: wallets,
+    reconcile: fetched !== null,
     db: input.db,
   });
 }
@@ -1015,6 +1022,32 @@ export async function renameWallet(input: {
     data: { walletId: input.walletId, label },
   });
   return true;
+}
+
+/**
+ * Saves the app a self-custody wallet signs with now, so chat and the trace
+ * name it on every device. Embedded and agent wallets keep their provider.
+ */
+export async function setWalletApp(input: {
+  userId: AomiUserId;
+  walletId: string;
+  walletApp: string;
+}): Promise<"updated" | "not_found" | "not_self_custody"> {
+  const wallet = await findWalletById(input.walletId);
+  if (!wallet || wallet.userId !== input.userId) return "not_found";
+  if (
+    wallet.kind !== "external" ||
+    (wallet.linkedVia !== "siwe" && wallet.linkedVia !== "siws")
+  )
+    return "not_self_custody";
+  if (wallet.walletApp === input.walletApp) return "updated";
+  await updateWalletApp(input);
+  await logAccountEvent({
+    userId: input.userId,
+    eventType: "wallet.app_updated",
+    data: { walletId: input.walletId, walletApp: input.walletApp },
+  });
+  return "updated";
 }
 
 export async function unlinkWallet(input: {

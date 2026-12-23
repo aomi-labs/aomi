@@ -9,6 +9,13 @@ permissions:
   contents: read
 
 jobs:
+  mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: node scripts/smoke-mcp.mjs
+
   playwright:
     if: vars.PLAYWRIGHT_PREVIEW_MODE == 'nightly' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

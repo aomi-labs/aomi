@@ -13,7 +13,8 @@ import {
   sumChips,
   withoutRepeats,
 } from "@aomi-labs/client/trace";
-import { chipIcon, chipMark, stepView } from "./trace-display";
+import { activityRows } from "./trace-burst";
+import { activityItems, chipIcon, chipMark, stepView } from "./trace-display";
 import {
   allowance,
   amount,
@@ -30,6 +31,60 @@ import {
   token,
   wallet,
 } from "@/test/trace-fixtures";
+
+it("folds only matched successful pages and groups consecutive child reads within a note boundary", () => {
+  const read = {
+    kind: "tool_call" as const,
+    childSeq: 1,
+    toolName: "evm_call",
+    toolCallId: "origin",
+    args: {},
+    display: step("Checked", "balance", { group: { key: "balance" } }),
+    resultPreview: "ok",
+  };
+  const page = {
+    ...read,
+    toolName: "read_tool_output",
+    toolCallId: "page",
+    sourceCallId: "origin",
+    childSeq: 2,
+    resultPreview: "clipped…",
+  };
+  const again = { ...read, childSeq: 3, toolCallId: "second" };
+  const { rows, steps } = activityRows(
+    activityItems([
+      read,
+      page,
+      again,
+      { kind: "note", text: "Next", childSeq: 4 },
+      { ...read, childSeq: 5, toolCallId: "last" },
+    ]),
+    [],
+    "run",
+  );
+  expect(rows).toMatchObject([
+    { row: { kind: "group" } },
+    { text: "Next" },
+    { row: { kind: "step" } },
+  ]);
+  expect(steps).toHaveLength(3);
+  expect(activityItems([page])).toMatchObject([{ kind: "read" }]);
+  expect(
+    activityItems([read, { ...page, resultPreview: '{"error":"expired"}' }]),
+  ).toMatchObject([{ kind: "tool" }, { kind: "read" }]);
+});
+
+it("uses the code glyph for pending code and the host title for a completed calculation", () => {
+  expect(stepView("run_code", undefined, false).icon).toBe("glyph:code");
+  const display: Display = {
+    ...step("Checked", "balance"),
+    icon: "glyph:code",
+  };
+  expect(stepView("run_code", display, true)).toMatchObject({
+    icon: "glyph:code",
+    title: display.title.done,
+  });
+});
 
 const steps = (displays: Display[], done = true) =>
   displays.map((display, index) => ({
@@ -91,6 +146,38 @@ describe("a simulation's moves", () => {
       s.view.chips.map((chip) => chip.label),
     );
 
+  it("places workflow movements like chat without moving notes or guessing missing stages", () => {
+    const simulation = simulated({
+      moves: [{ into: ["call:2"], chips: [usdcOut, aTokenIn] }],
+    });
+    const trace = [approval, supply, simulation];
+    const render = (displays: (Display | undefined)[]) =>
+      activityRows(
+        activityItems(
+          displays.map((display, childSeq) =>
+            display
+              ? {
+                  kind: "tool_call",
+                  toolName: "evm_call",
+                  args: undefined,
+                  display,
+                  resultPreview: "",
+                  childSeq,
+                }
+              : { kind: "note", text: "Note", childSeq },
+          ),
+        ),
+        [],
+        "run",
+      );
+    const { steps, rows } = render([approval, undefined, supply, simulation]);
+    expect(rows[1]).toMatchObject({ text: "Note" });
+    expect(steps.map(({ view }) => view.chips.map((c) => c.label))).toEqual(
+      labels(trace),
+    );
+    expect(render([simulation]).steps[0]?.view.chips).toContainEqual(aTokenIn);
+  });
+
   it("go on the step that staged each transaction; the approval keeps its limit, the simulation its row", () => {
     expect(
       labels([
@@ -104,8 +191,122 @@ describe("a simulation's moves", () => {
       ["Base", "0.1 USDC"],
       // After the step's own amount, before its status.
       ["Base", "0.1 USDC", "−0.1 USDC", "+0.1 aBasUSDC", "Staged"],
-      // The simulation still says it ran, without repeating what moved.
-      ["Base", "2 transactions"],
+      ["Base", "−0.1 USDC", "+0.1 aBasUSDC", "2 transactions"],
+    ]);
+  });
+
+  it("nets intermediate tokens using exact amounts, keeping residuals and ignoring approvals", () => {
+    const withdraw = write("Withdraw", { refs: ["call:1"] });
+    const deposit = write("Deposit", { refs: ["call:3"] });
+    const receive = amount(BASE, "0.5", "USDC", {
+      direction: "in",
+      label: "+0.5 USDC",
+      units: "500038",
+      decimals: 6,
+    });
+    const batch = (units: string) =>
+      simulated({
+        chips: [BASE, count(3, "transactions")],
+        moves: [
+          {
+            into: ["call:1"],
+            chips: [
+              amount(BASE, "0.5", "aBasUSDC", {
+                direction: "out",
+                label: "−0.5 aBasUSDC",
+              }),
+              receive,
+            ],
+          },
+          {
+            into: ["call:3"],
+            chips: [
+              { ...receive, units, direction: "out", label: "−0.5 USDC" },
+              amount(BASE, "0.4357", "fUSDC", {
+                direction: "in",
+                label: "+0.4357 fUSDC",
+              }),
+            ],
+          },
+        ],
+      });
+    const approve = { ...approval, refs: ["call:2"] };
+    expect(labels([withdraw, approve, deposit, batch("500036")])).toEqual([
+      ["Base", "−0.5 aBasUSDC", "+0.5 USDC", "Staged"],
+      ["Base", "0.1 USDC"],
+      ["Base", "−0.5 USDC", "+0.4357 fUSDC", "Staged"],
+      ["Base", "−0.5 aBasUSDC", "+0.4357 fUSDC", "+0.000002 USDC"],
+    ]);
+    expect(labels([batch("500038")])[0]).toEqual([
+      "Base",
+      "−0.5 aBasUSDC",
+      "+0.4357 fUSDC",
+      "3 transactions",
+    ]);
+    expect(labels([batch("500040")])[0]).toContain("−0.000002 USDC");
+  });
+
+  it("never nets unrelated assets or different simulation attempts", () => {
+    const incoming = amount(BASE, "0.1", "USDC", {
+      direction: "in",
+      label: "+0.1 USDC",
+    });
+    for (const other of [
+      { ...incoming, chain: ARBITRUM.chain },
+      { ...incoming, address: "another" },
+      { ...incoming, vouched: false },
+      { ...incoming, whole: undefined },
+    ]) {
+      const row = simulated({
+        moves: [{ into: ["call:1"], chips: [usdcOut, other] }],
+      });
+      expect(labels([row])[0]).toEqual([
+        "Base",
+        "−0.1 USDC",
+        "+0.1 USDC",
+        "2 transactions",
+      ]);
+    }
+    const leg = (chip: typeof incoming) =>
+      simulated({ moves: [{ into: ["call:1"], chips: [chip] }] });
+    expect(labels([leg(usdcOut), leg(incoming)])).toEqual([
+      ["Base", "−0.1 USDC", "2 transactions"],
+      ["Base", "+0.1 USDC", "2 transactions"],
+    ]);
+  });
+
+  it("includes overflow movements in the total and puts excess assets in details", () => {
+    const sent = ["USDC", "ETH", "DAI", "WETH"].map((symbol) =>
+      amount(BASE, "1", symbol, { direction: "out", label: "−1 " + symbol }),
+    );
+    const incoming = amount(BASE, "1", "USDC", {
+      direction: "in",
+      label: "+1 USDC",
+    });
+    const [row] = placeMoves(
+      steps([
+        simulated({
+          moves: [
+            {
+              into: ["call:1"],
+              chips: sent,
+              details: [
+                { label: "Received", chip: incoming },
+                { label: "Received", chip: aTokenIn },
+              ],
+            },
+          ],
+        }),
+      ]),
+    );
+    expect(row!.view.chips.map((c) => c.label)).toEqual([
+      "Base",
+      "−1 ETH",
+      "−1 DAI",
+      "−1 WETH",
+    ]);
+    expect(row!.view.display?.details).toEqual([
+      { label: "Received", chip: aTokenIn },
     ]);
   });
 
@@ -160,7 +361,7 @@ describe("a simulation's moves", () => {
     expect(rows.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
       ["Base", "+0.1 aBasUSDC", "Staged"],
       ["Base", "−0.1 USDC", "Staged"],
-      ["Base", "2 transactions"],
+      ["Base", "−0.2 USDC", "+0.1 aBasUSDC", "2 transactions"],
     ]);
     expect(rows[0]!.view.display?.details).toBeUndefined();
     expect(rows[1]!.view.display?.details).toEqual([
@@ -206,9 +407,9 @@ describe("a simulation's moves", () => {
     );
     expect(rows.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
       ["Base", "0.1 USDC", "+0.1 aBasUSDC", "Staged"],
-      ["Base", "−0.1 USDC", "2 transactions"],
+      ["Base", "−0.2 USDC", "+0.1 aBasUSDC", "2 transactions"],
     ]);
-    expect(rows[1]!.view.display?.details).toEqual([sent]);
+    expect(rows[1]!.view.display?.details).toBeUndefined();
   });
 
   it("still place without `absorb`, and the row keeps the changes no transaction ran", () => {
@@ -226,7 +427,7 @@ describe("a simulation's moves", () => {
       ]),
     ).toEqual([
       ["Base", "0.1 USDC", "+0.1 aBasUSDC", "Staged"],
-      ["Base", "−1 USDC", "2 transactions"],
+      ["Base", "−1 USDC", "+0.1 aBasUSDC", "2 transactions"],
     ]);
   });
 });
@@ -247,7 +448,7 @@ describe("a simulation stored before `moves`", () => {
       result: { kind: "moved", chip, ...extra },
     });
 
-  it("shows on the one step that staged every call it simulated, its own row left with its chain", () => {
+  it("keeps the original amounts and places a copy on the one matching preparation", () => {
     const approval = step("Staged", "USDC approval", {
       tier: 1,
       refs: ["call:1", "eip155:8453:0xusdc"],
@@ -257,12 +458,10 @@ describe("a simulation stored before `moves`", () => {
     const rows = placeMoves(
       steps([approval, swap, simulated(["call:1", "call:2"])]),
     );
-    // Its amounts show once, after the swap's pills, never on the approval
-    // nor again on the simulation's row.
     expect(rows.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
       ["Base"],
       ["Base", "−5 USDC", "+4.99 USDT", "Staged"],
-      ["Base"],
+      ["Base", "−5 USDC", "+4.99 USDT"],
     ]);
   });
 
@@ -309,7 +508,7 @@ describe("a simulation stored before `moves`", () => {
     const rows = placeMoves(steps([withdraw, several]));
     expect(rows.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
       ["Base", "−5 USDC", "−3 USDT", "+4.99 USDT", "Staged"],
-      ["Base"],
+      ["Base", "−5 USDC", "−3 USDT", "+4.99 USDT"],
     ]);
   });
 

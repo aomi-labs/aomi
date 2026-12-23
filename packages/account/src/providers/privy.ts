@@ -198,6 +198,9 @@ export async function listPrivyWalletsForUser(input: {
     "privy-app-id": input.appId,
   };
 
+  // Share one deadline across pages so an outage reaches the account-only
+  // fallback before the browser abandons the login.
+  const signal = AbortSignal.timeout(5_000);
   const out: AttestedWallet[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < 50; page++) {
@@ -205,7 +208,7 @@ export async function listPrivyWalletsForUser(input: {
     url.searchParams.set("user_id", input.userId);
     if (cursor) url.searchParams.set("cursor", cursor);
 
-    const res = await fetch(url, { headers });
+    const res = await fetch(url, { headers, signal });
     if (!res.ok) {
       throw new Error(
         `privy wallets: list failed (${res.status} ${res.statusText})`,
@@ -215,17 +218,18 @@ export async function listPrivyWalletsForUser(input: {
       data?: PrivyWalletRow[];
       next_cursor?: string | null;
     };
-    const rows = Array.isArray(body.data) ? body.data : [];
+    if (!Array.isArray(body.data))
+      throw new Error("privy wallets: missing wallet list");
 
-    for (const row of rows) {
+    for (const row of body.data) {
       const attested = normalizePrivyWalletRow(row);
       if (attested) out.push(attested);
     }
 
     cursor = body.next_cursor ?? undefined;
-    if (!cursor) break;
+    if (!cursor) return out;
   }
-  return out;
+  throw new Error("privy wallets: incomplete wallet list");
 }
 
 /**

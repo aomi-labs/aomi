@@ -21,6 +21,7 @@ import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 import { SignInOffer } from "@/frame/onboarding";
 import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
+import type { TraceToolPart } from "@aomi-labs/client/trace";
 import { ReplyBlock, ReplyLabel, ReplyScope } from "./reply";
 import { TooltipIconButton } from "./tooltip-icon-button";
 import { ReplyLink } from "./reference-preview/labels";
@@ -44,8 +45,10 @@ const EMPTY_EXPLORER_LINKS = new Map<string, string | null>();
 
 const MarkdownTextImpl = ({
   reply = false,
+  replyTools,
 }: {
   reply?: boolean;
+  replyTools?: readonly TraceToolPart[];
   text?: string;
 }) => {
   // Detached trace parts can still inherit their message's explorer context.
@@ -70,7 +73,7 @@ const MarkdownTextImpl = ({
   const body = (
     <MarkdownDisplay remarkPlugins={remarkPlugins} smooth={!reply} />
   );
-  return reply ? <ReplyScope>{body}</ReplyScope> : body;
+  return reply ? <ReplyScope tools={replyTools}>{body}</ReplyScope> : body;
 };
 
 const MarkdownDisplay = memo(function MarkdownDisplay({

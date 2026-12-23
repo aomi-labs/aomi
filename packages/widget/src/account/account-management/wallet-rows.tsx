@@ -90,7 +90,7 @@ export function AddressRow({
 }) {
   const { rename, dialog } = useRenameDialog();
   const short = shortAddress(row.address);
-  const { title, brand: titleBrand } = rowTitle(row);
+  const { title } = rowTitle(row);
   const email = rowEmail(row);
   const hint = pendingHint(row);
   const busy = pending?.endsWith(`:${row.key}`) ?? false;
@@ -153,16 +153,7 @@ export function AddressRow({
         dot={dim ? "off" : row.connected || row.kind === "agent" ? "on" : "off"}
       />
       <span className="flex min-w-0 flex-col gap-0.5">
-        {titleNode ?? (
-          <span className="type-row flex min-w-0 items-baseline gap-1.5">
-            <span className="truncate">{title}</span>
-            {titleBrand ? (
-              <span className="type-meta text-aomi-muted shrink-0">
-                {titleBrand}
-              </span>
-            ) : null}
-          </span>
-        )}
+        {titleNode ?? <span className="type-row truncate">{title}</span>}
         <span className="type-address text-aomi-muted truncate">
           {short}
           {email ? <span className="font-sans"> · {email}</span> : null} ·{" "}

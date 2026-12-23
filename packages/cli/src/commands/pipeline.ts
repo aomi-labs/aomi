@@ -74,11 +74,11 @@ export async function run(
   flags: Flags & { sender?: string; idempotencyKey?: string },
   input: string,
 ): Promise<void> {
-  const program = await readInput(input, !input.startsWith("@"));
-  if (!program.trim()) throw usage("A program is required");
+  const code = await readInput(input, !input.startsWith("@"));
+  if (!code.trim()) throw usage("A TypeScript body is required");
   const aomi = await connect({ ...flags, codeMode: true });
   const { value, builds, warnings } = await aomi.run({
-    program,
+    code,
     sender: flags.sender,
     idempotencyKey: flags.idempotencyKey,
     agent: flags.agent,

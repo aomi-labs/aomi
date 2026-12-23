@@ -4,9 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { userProjectsRoute } from "./routes";
 import { getGitHubSession } from "./harness";
 
-function req(platform?: string, projectId?: string) {
+function req(projectId?: string) {
   const url = new URL("http://localhost:3000/api/build/deployments/projects");
-  if (platform) url.searchParams.set("platform", platform);
   if (projectId) url.searchParams.set("projectId", projectId);
   return new Request(url);
 }
@@ -17,7 +16,6 @@ function sourceRow(id: number) {
     installation_id: 555,
     repository_link: `https://github.com/alice/channel-${id}`,
     github_user_id: "42",
-    platform_name: "community",
     agents: [],
   };
 }
@@ -51,7 +49,6 @@ describe("userProjectsRoute", () => {
             installation_id: 555,
             repository_link: "https://github.com/alice/channel",
             github_user_id: "42",
-            platform_name: "community",
             agents: [
               {
                 id: 5,
@@ -84,44 +81,7 @@ describe("userProjectsRoute", () => {
     expect(String(url)).not.toContain("&platform=");
   });
 
-  it("looks up an exact partner platform without a frontend list", async () => {
-    vi.stubEnv("BUILD_DEFAULT_PLATFORM", "community");
-    getGitHubSession.mockResolvedValueOnce({
-      githubUserId: "42",
-      githubLogin: "alice",
-    });
-    const fetchMock = vi.fn(async () => Response.json({ projects: [] }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const res = await userProjectsRoute(req("somm.finance"));
-
-    expect(res.status).toBe(200);
-    expect(String(fetchMock.mock.calls[0][0])).toContain(
-      "github_user_id=42&platform=somm.finance",
-    );
-  });
-
-  it("preserves the manager's not-found status for an unknown platform", async () => {
-    getGitHubSession.mockResolvedValueOnce({
-      githubUserId: "42",
-      githubLogin: "alice",
-    });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        Response.json(
-          { error: "unknown platform `missing.partner`" },
-          { status: 404 },
-        ),
-      ),
-    );
-
-    const res = await userProjectsRoute(req("missing.partner"));
-
-    expect(res.status).toBe(404);
-  });
-
-  it("reads the exact owned Project without leaking the shell platform", async () => {
+  it("reads the exact owned Project", async () => {
     getGitHubSession.mockResolvedValueOnce({
       githubUserId: "42",
       githubLogin: "alice",
@@ -129,7 +89,7 @@ describe("userProjectsRoute", () => {
     const fetchMock = vi.fn(async () => Response.json(sourceRow(99)));
     vi.stubGlobal("fetch", fetchMock);
 
-    const res = await userProjectsRoute(req("community", "99"));
+    const res = await userProjectsRoute(req("99"));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.projects).toHaveLength(1);
@@ -144,8 +104,6 @@ describe("userProjectsRoute", () => {
     expect(managerUrl).not.toContain("platform");
   });
 
-  // The manager's detail read omits the live SDK summary its list read
-  // carries; the Build server fills it from the list so the page and the index agree.
   it("preserves the project detail without merging a second snapshot", async () => {
     getGitHubSession.mockResolvedValue({
       githubUserId: "42",
@@ -179,7 +137,7 @@ describe("userProjectsRoute", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const res = await userProjectsRoute(req(undefined, "1663"));
+    const res = await userProjectsRoute(req("1663"));
     expect(res.status).toBe(200);
     const [project] = (await res.json()).projects;
     expect(project).toMatchObject({
@@ -213,7 +171,7 @@ describe("userProjectsRoute", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const res = await userProjectsRoute(req(undefined, "1663"));
+    const res = await userProjectsRoute(req("1663"));
     expect((await res.json()).projects[0].sdkVersion).toBe("5.1.0");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -223,7 +181,7 @@ describe("userProjectsRoute", () => {
       githubUserId: "42",
       githubLogin: "alice",
     });
-    const res = await userProjectsRoute(req(undefined, "not-a-number"));
+    const res = await userProjectsRoute(req("not-a-number"));
     expect(res.status).toBe(400);
   });
 });

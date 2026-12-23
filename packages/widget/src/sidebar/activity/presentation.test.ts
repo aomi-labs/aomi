@@ -8,6 +8,15 @@ import {
 } from "./presentation";
 
 describe("reviewErrorTitle", () => {
+  it.each([
+    new Error('HTTP 500: {"code":"commit_internal_error"}'),
+    new AomiApiError(500, "commit_internal_error", "HTTP 500"),
+  ])("avoids suggesting another send when status is unknown", (error) => {
+    expect(reviewErrorTitle(error)).toBe(
+      "Couldn’t verify the transaction. Check your wallet before trying again.",
+    );
+  });
+
   it("keeps the network's reason for a refused send, not its logs", () => {
     const error = new Error(
       'Simulation failed. Message: Transaction simulation failed: Error processing Instruction 6: Computational budget exceeded. Logs: [ "Program L2TE invoke [1]" ]. Catch the `SendTransactionError` and call `getLogs()` on it for full details.',

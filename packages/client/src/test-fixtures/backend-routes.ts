@@ -50,6 +50,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "DELETE",
+    path: "/api/account/workflows/:id",
+    auth: ["account"],
+  },
+  {
+    method: "DELETE",
     path: "/api/agents/:name/tokens/:id",
     auth: ["builder","agent:promote"],
   },
@@ -160,12 +165,22 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
+    path: "/api/account/scheduled-intents/:id/runs",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
     path: "/api/account/status",
     auth: ["account"],
   },
   {
     method: "GET",
     path: "/api/account/transaction-safety",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows",
     auth: ["account"],
   },
   {
@@ -566,6 +581,26 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/account/packages/activate",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/api/account/scheduled-intents/:id/pause",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/api/account/workflows",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/api/account/workflows/:id/run",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/api/account/workflows/:id/schedule",
     auth: ["account"],
   },
   {

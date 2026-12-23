@@ -414,6 +414,7 @@ export function AomiParaAdapterProvider({
             preparePreparedEvmTransaction: undefined,
             sendPreparedEvmTransaction: undefined,
             sendPreparedEvmCalls: undefined,
+            getEvmCallsStatus: undefined,
             supportsAtomicEvmBatch: undefined,
             signEvmTransaction: (
               payload: Parameters<

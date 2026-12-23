@@ -22,7 +22,7 @@ import type { BuildContext } from "./context";
 import { BUILDER_CREDITS_PREFIX, credits } from "./credits";
 import { DEPLOY_ROUTES } from "./deploy";
 import { type BuildRoute, type Handler } from "./endpoint";
-import { failureResponse } from "./failures";
+import { failureResponse } from "./errors";
 import { apiOrigin } from "./manager-client";
 import { OPERATE_ROUTES } from "./operate";
 import { RELEASE_ROUTES } from "./releases";
@@ -50,8 +50,6 @@ async function installStart(
     GITHUB_APP_INSTALL_START_PATH,
     new URL(request.url).search,
   );
-  if (!url.searchParams.get("platform"))
-    url.searchParams.set("platform", ctx.config.defaultPlatform);
   return proxy(request, url, {
     fetchImpl: ctx.fetchImpl,
     headers: BACKEND_API_HEADERS,
@@ -154,7 +152,7 @@ export async function handleBuildRequest(
 ): Promise<Response> {
   const url = new URL(request.url);
   const withKey = carriesApiKey(request);
-  if (ctx.env.BUILD_RUNNER && /^\/api\/build\/runs(?:\/|$)/.test(url.pathname))
+  if ((ctx.env.BUILD_RUNNER || url.pathname === "/api/build/runs/compile") && /^\/api\/build\/runs(?:\/|$)/.test(url.pathname))
     return run("build.runner", withKey ? refuseKey : runnerRequest, request, ctx);
   if (url.pathname === BUILDER_CREDITS_PREFIX || url.pathname.startsWith(`${BUILDER_CREDITS_PREFIX}/`))
     return run("builder.credits", withKey ? refuseKey : credits, request, ctx);

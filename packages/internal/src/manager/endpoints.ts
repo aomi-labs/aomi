@@ -151,7 +151,6 @@ function keys<O>(
     path: `${GITHUB_APP}/user/model-keys${suffix ? `/${suffix}` : ""}`,
     query: {
       github_user_id: required(input.githubUserId, "githubUserId"),
-      platform: required(input.platform, "platform"),
     },
   };
 }
@@ -258,7 +257,6 @@ export const ENDPOINTS = {
   listUserProjects: (input: ListUserProjectsInput) =>
     user(input, "projects", {
       op: "list_user_projects",
-      query: { platform: trimmed(input.platform) },
       read: read(list(UserProject), "projects"),
     }),
   getUserProject: (input: GetUserProjectInput) =>
@@ -336,6 +334,18 @@ export const ENDPOINTS = {
     keys(input, "", {
       op: "list_builder_model_keys",
       read: read(BuilderModelKeysResult),
+    }),
+  testBuilderModelKey: (input: BuilderModelKeysInput & { keyId: number; agentId?: number; modelId?: string }) =>
+    keys(input, `${positive(input.keyId, "keyId")}/test`, {
+      op: "test_builder_model_key",
+      method: "POST",
+      body: { agent_id: input.agentId, model_id: input.modelId },
+      read: (raw) => ({
+        verified: raw.verified === true,
+        funded: raw.funded === true,
+        provider: String(raw.provider ?? ""),
+        modelId: raw.model_id == null ? undefined : String(raw.model_id),
+      }),
     }),
   saveBuilderModelKey: (input: SaveBuilderModelKeyInput) =>
     keys(input, input.keyId === undefined ? "" : segment(input.keyId), {

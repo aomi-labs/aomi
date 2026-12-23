@@ -23,6 +23,7 @@ export { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
  * shows its figures too. */
 export type SheetPurpose = {
   icon?: ReactNode;
+  title?: string;
   text: string;
   plan?: { label: string; value: string }[];
 };

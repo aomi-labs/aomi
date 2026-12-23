@@ -187,7 +187,6 @@ const OBSERVABILITY = {
       scope: "owned_agents",
     },
   ],
-  platformMetrics: [],
   agents: [
     {
       agentId: 2_936_606,

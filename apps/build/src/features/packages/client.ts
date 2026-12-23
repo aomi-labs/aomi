@@ -1,7 +1,5 @@
-// The builder's agents and packages, read through the Edge (`/api/build/...`,
-// the manager's builder reads and release routes). Repo config is read-only
-// here: Build changes only which release is live and a package's builder
-// secret values.
+import { promotionBody } from "@aomi-labs/internal/release-format";
+// Browser authoring and the CLI publish the same release formats through the Edge.
 import type {
   ActivationCode,
   Agent,
@@ -141,9 +139,11 @@ export async function promote(input: {
     input.kind === "package"
       ? paths.packagePromote(input.name)
       : paths.agentPromote(input.name);
+  // Manager refuses a builder-paid agent with no provider key assigned, which
+  // would go live unable to answer.
   const body = {
-    [input.kind === "package" ? "release" : "config"]: input.number,
-    expected_live: input.expectedLive,
+    ...promotionBody(input),
+    ...(input.kind === "agent" && { require_sponsor: true }),
   };
   try {
     return await json<{ live: number }>(url, "Promote", send("POST", body));
@@ -237,3 +237,34 @@ export const removeGrant = (name: string, id: number) =>
     "Remove access",
     send("DELETE"),
   );
+
+export async function buildBundle(input: {
+  publisher: string; name: string; version: string; description: string; skill: string;
+  rust?: string; fixture?: unknown;
+}) {
+  const response = await buildFetch(paths.compile, send("POST",input));
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("application/x-tar")) {
+    const body = await response.json().catch(()=>null);
+    throw new Error(response.status === 413 ? "Keep your source under 32 KB." :
+      response.status === 503 ? "The compiler is offline. Retry later or use the CLI." :
+      body?.message || body?.error || "Build failed. Check your source and retry.");
+  }
+  return { bundle: await response.blob(), tests: Number(response.headers.get("x-aomi-tests")), digest: response.headers.get("x-aomi-digest") };
+}
+
+type PublishedRelease = {release: { number: number }; warnings?: string[]};
+export const publishBundle = (id:string, bundle:Blob) =>
+  json<PublishedRelease>(paths.packageReleases(id),"Publish package",{method:"POST",body:bundle});
+
+/** Who pays for an agent's model usage: each person, or the builder's provider key. */
+export type ModelCost = NonNullable<Agent["live"]>["manifest"]["model_cost"];
+
+export function publishVoice(publisher:string,name:string,packages:string[],instructions:string,modelCost:ModelCost) {
+  const voice = "agents/"+name+".md";
+  // JSON is a YAML document, including for slugs or names that resemble YAML scalars.
+  const root = JSON.stringify({ project:{publisher}, packages:[], agents:[
+    {name,display_name:name,voice,packages,model_cost:modelCost,audience:"public"}
+  ]});
+  return json<PublishedRelease>(paths.agentReleases(publisher+"/"+name),"Publish agent",
+    send("POST",{root,files:{[voice]:instructions}}));
+}

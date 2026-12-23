@@ -354,8 +354,8 @@ export type EvmConnectionBrandInput = {
  * provider exposes no brand flags (embedded SDK wallets, WalletConnect, ...) are
  * absent — callers fall back to the connector name.
  *
- * Re-sniffs whenever the connection set changes, so flipping the wallet's
- * "default wallet" setting is picked up without a page refresh.
+ * A default wallet change can preserve both the injected connector and
+ * address. Refresh on return from the extension as well as membership changes.
  */
 export function useEvmProviderBrands(
   connections: readonly EvmConnectionBrandInput[],
@@ -382,34 +382,46 @@ export function useEvmProviderBrands(
       return;
     }
 
-    let cancelled = false;
-    void Promise.all(
-      connectionsRef.current.map(async (connection) => {
-        const connector = connectorsRef.current.find(
-          (candidate) => candidate.uid === connection.connectorId,
-        );
-        if (!connector?.getProvider) return null;
-        try {
-          const provider = await connector.getProvider();
-          const brand = detectEvmProviderBrand(provider);
-          return brand ? ([connection.connectorId, brand] as const) : null;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((entries) => {
-      if (cancelled) return;
-      setBrands(
-        Object.fromEntries(
-          entries.filter(
-            (entry): entry is readonly [string, string] => entry !== null,
+    let generation = 0;
+    const refresh = () => {
+      const current = ++generation;
+      void Promise.all(
+        connectionsRef.current.map(async (connection) => {
+          const connector = connectorsRef.current.find(
+            (candidate) => candidate.uid === connection.connectorId,
+          );
+          if (!connector?.getProvider) return null;
+          try {
+            const provider = await connector.getProvider();
+            const brand = detectEvmProviderBrand(provider);
+            return brand ? ([connection.connectorId, brand] as const) : null;
+          } catch {
+            return null;
+          }
+        }),
+      ).then((entries) => {
+        if (current !== generation) return;
+        setBrands(
+          Object.fromEntries(
+            entries.filter(
+              (entry): entry is readonly [string, string] => entry !== null,
+            ),
           ),
+        );
+      });
+    };
+    refresh();
+    if (
+      connectionsRef.current.some(({ connectorId }) =>
+        connectorsRef.current.some(
+          (c) => c.uid === connectorId && c.type === "injected",
         ),
-      );
-    });
-
+      )
+    )
+      window.addEventListener("focus", refresh);
     return () => {
-      cancelled = true;
+      generation++;
+      window.removeEventListener("focus", refresh);
     };
   }, [membershipKey]);
 

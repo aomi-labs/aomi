@@ -112,16 +112,14 @@ describe("viemSigner", () => {
             chainId: "0x2105",
             status: options.callsStatus ?? 200,
             atomic: true,
-            receipts: [
-              {
-                transactionHash: "0xabc",
-                status: "0x1",
-                logs: [],
-                blockHash: "0x01",
-                blockNumber: "0x1",
-                gasUsed: "0x5208",
-              },
-            ],
+            receipts: ["0xabc", "0xABC"].map((transactionHash) => ({
+              transactionHash,
+              status: "0x1",
+              logs: [],
+              blockHash: "0x01",
+              blockNumber: "0x1",
+              gasUsed: "0x5208",
+            })),
           };
         throw new Error(`unexpected ${method}`);
       },
@@ -194,6 +192,13 @@ describe("viemSigner", () => {
         calls: [{ to, value: "0", data: "0x", gas_limit: 21_000 }],
       }),
     ).resolves.toEqual(["0xabc"]);
+
+    await expect(signer.getCallsStatus!("bundle-1", 8453)).resolves.toEqual([
+      "0xabc",
+    ]);
+    await expect(
+      signer.getCallsStatus!("bundle-1", 1),
+    ).resolves.toBeUndefined();
 
     const refusing = browserWallet({ capabilities: "refuse" });
     await flush();

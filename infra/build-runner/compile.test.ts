@@ -1,0 +1,90 @@
+import { createHash } from "node:crypto";
+import { expect, test } from "bun:test";
+import { compile } from "./compile";
+
+const draft = {
+  publisher: "builder-1",
+  name: "quote-review",
+  description: 'Review "quotes" and symbols like $&.',
+  version: "1.2.3",
+  skill: "Keep the original wording.",
+};
+const build = (input: unknown) =>
+  compile(
+    new Request("http://runner/compile", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  );
+
+test("rejects path input and incomplete tool drafts in the engine", async () => {
+  for (const fields of [
+    { name: "../outside" },
+    { publisher: "../outside" },
+    { rust: "fn main() {}" },
+    { skill: " " },
+  ]) {
+    expect((await build({ ...draft, ...fields })).status).toBe(422);
+  }
+});
+
+test("the image packs a skill with the pinned CLI engine", async () => {
+  const response = await build(draft);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("x-aomi-tests")).toBe("0");
+  expect(response.headers.get("x-aomi-digest")).toMatch(/^[a-f0-9]{64}$/);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  expect(response.headers.get("x-aomi-digest")).toBe(
+    createHash("sha256").update(bytes).digest("hex"),
+  );
+  expect(bytes.toString()).toContain(draft.skill);
+});
+
+const rust = `#[derive(serde::Deserialize, schemars::JsonSchema)]
+pub struct LookupArgs {
+    query: String,
+}
+
+pub struct Lookup;
+
+impl aomi_sdk::Tool for Lookup {
+    const NAME: &'static str = "lookup";
+    const DESCRIPTION: &'static str = "Return the query for review.";
+    type Args = LookupArgs;
+
+    async fn run(args: LookupArgs, _ctx: &aomi_sdk::Ctx) -> aomi_sdk::Result<aomi_sdk::Outcome> {
+        Ok(aomi_sdk::Outcome::data(serde_json::json!({ "query": args.query })))
+    }
+}
+
+aomi_sdk::package!(Lookup);`;
+const fixture = {
+  tool: "lookup",
+  args: { query: "hello" },
+  expect: { data: { query: "hello" } },
+};
+
+test(
+  "returns the tested Rust archive and refuses a failing fixture",
+  async () => {
+    const response = await build({ ...draft, rust, fixture });
+    if (!response.ok) throw new Error(await response.text());
+    expect(response.headers.get("x-aomi-tests")).toBe("1");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    expect(response.headers.get("x-aomi-digest")).toBe(
+      createHash("sha256").update(bytes).digest("hex"),
+    );
+
+    const failed = await build({
+      ...draft,
+      rust,
+      fixture: { ...fixture, expect: { data: { query: "wrong" } } },
+    });
+    expect(failed.status).toBe(422);
+    expect(failed.headers.get("x-aomi-digest")).toBeNull();
+    expect(await failed.json()).toMatchObject({
+      error: expect.stringMatching(/failed/i),
+    });
+  },
+  process.env.AOMI_BAKE_TARGET ? 620000 : 190000,
+);

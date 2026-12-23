@@ -499,7 +499,7 @@ export async function listIdentitiesForUser(
   db: Db = getPool(),
 ): Promise<DbAomiAuthIdentity[]> {
   const result = await db.query(
-    // Agent wallets' Para identities are internal to signing, never logins.
+    // Agent wallets' identities are internal to signing, never logins.
     `select * from auth_providers
       where user_id = $1 and method <> 'agent'
       order by is_primary desc, created_at asc`,
@@ -609,18 +609,30 @@ export async function updateWalletLabel(input: {
   label: string | null;
   db?: Db;
 }): Promise<DbAomiWallet | null> {
+  return mergeWalletMetadata(input, { display_label: input.label });
+}
+
+/** Saves the app a wallet signs with, e.g. "Phantom". */
+export async function updateWalletApp(input: {
+  userId: AomiUserId;
+  walletId: string;
+  walletApp: string;
+  db?: Db;
+}): Promise<DbAomiWallet | null> {
+  return mergeWalletMetadata(input, { wallet_app: input.walletApp });
+}
+
+async function mergeWalletMetadata(
+  input: { userId: AomiUserId; walletId: string; db?: Db },
+  patch: Record<string, unknown>,
+): Promise<DbAomiWallet | null> {
   const db = input.db ?? getPool();
   await db.query(
     `update public_keys
         set authorization_metadata = authorization_metadata || $3::jsonb,
             updated_at = $4
       where id = $1 and user_id = $2`,
-    [
-      Number(input.walletId),
-      input.userId,
-      JSON.stringify({ display_label: input.label }),
-      nowSeconds(),
-    ],
+    [Number(input.walletId), input.userId, JSON.stringify(patch), nowSeconds()],
   );
   const wallet = await findWalletById(input.walletId, db);
   if (!wallet || wallet.userId !== input.userId) return null;
@@ -1374,8 +1386,9 @@ async function resolveWalletAuthProvider(
     return { id: Number(identity.id), provider };
   }
   const result = await db.query(
+    // An agent wallet's identity can share a login's provider name.
     `select id, provider from auth_providers
-      where user_id = $1 and provider = $2
+      where user_id = $1 and provider = $2 and method <> 'agent'
       order by is_primary desc, created_at desc
       limit 1`,
     [input.userId, provider],

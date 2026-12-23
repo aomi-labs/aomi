@@ -88,11 +88,11 @@ export function ConsentWallets({
   );
 
   const state = useMemo<ConsentWalletsState>(() => {
-    if (failed) return { ready: true, update: null };
+    if (failed) return { ready: !agent && !askOnly, update: null };
     if (!agents || !known) return { ready: false, update: null };
     const wallets = agents.map((wallet) => ({
       id: wallet.id,
-      ask_mode: askModes[wallet.id] ?? "ask_aomi",
+      ask_mode: askOnly ? "ask_aomi" : (askModes[wallet.id] ?? "ask_aomi"),
     }));
     const changed = wallets.some((entry) => entry.ask_mode !== known[entry.id]);
     if (!changed && !agent && !askOnly) return { ready: true, update: null };
@@ -124,6 +124,13 @@ export function ConsentWallets({
   }, [agents, agent, askOnly, failed, known, askModes, pending]);
   useEffect(() => onChange(state), [onChange, state]);
 
+  if (failed && (agent || askOnly))
+    return (
+      <p role="alert" className="type-control">
+        Couldn’t load the required wallet settings. Reload this page to try
+        again.
+      </p>
+    );
   if (!rows) return null;
   const label = agent ? titleCase(agent) : null;
   const shown: WalletViewRow[] = pending
@@ -159,8 +166,7 @@ export function ConsentWallets({
       {askOnly ? (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
           <LockIcon className="mt-px size-3.5 shrink-0" />
-          This link asks you to approve every trade on Aomi. You can change that
-          later in Settings → Connections.
+          This connection requires your approval on Aomi for every trade.
         </p>
       ) : (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">

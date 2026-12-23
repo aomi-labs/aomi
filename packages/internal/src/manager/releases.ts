@@ -1,3 +1,4 @@
+import { promotionBody } from "../release-format";
 /**
  * The release API: package and agent releases, published and promoted
  * by a builder, and the builder's read models over them (its publisher's
@@ -84,6 +85,7 @@ export type Publisher = {
     id: string;
     display_name: string;
     status: AgentStatus;
+    ready: boolean;
     live_release: number | null;
   }[];
   packages: (ListingState & {
@@ -143,6 +145,7 @@ export type Agent = {
     id: string;
     display_name: string;
     status: AgentStatus;
+    ready: boolean;
   };
   /** `digest` is null for a config migrated in without a file. */
   live: (Source & { number: number; digest: string | null; manifest: AgentConfig; packages?: AomiAgentPackageResolution[] }) | null;
@@ -406,12 +409,7 @@ export const RELEASE_ENDPOINTS = {
     op: "promote_release",
     method: "POST",
     path: path(input.kind, input.name, "promote"),
-    body: {
-      ...("version" in input
-        ? { version: input.version, ...(input.keepLive && { keep_live: true }) }
-        : { [input.kind === "package" ? "release" : "config"]: input.number }),
-      expected_live: input.expectedLive,
-    },
+    body: promotionBody(input),
     read: (raw) => ({ id: idOf(input.kind, raw), live: raw.live ?? null, version: raw.version, line: raw.line }),
   }),
 };

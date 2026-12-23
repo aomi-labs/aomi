@@ -19,7 +19,6 @@ const ChannelAgent = wire({
   displayName: text(),
   projectId: maybeNum,
   projectLabel: maybeText,
-  platform: maybeText,
 });
 export type ChannelAgent = z.output<typeof ChannelAgent>;
 
@@ -45,6 +44,8 @@ export type Channel = z.output<typeof Channel>;
 
 /** An agent the builder's publisher owns, offered by the channel and model-key pickers. */
 export const OperableAgent = wire({
+  ready: z.boolean(),
+  status: z.string(),
   id: num(),
   /** `publisher/name`. */
   slug: text(),

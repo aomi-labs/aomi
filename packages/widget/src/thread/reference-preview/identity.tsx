@@ -17,7 +17,7 @@ import {
 } from "@aomi-labs/client/trace";
 import {
   formatAmount,
-  isControlled,
+  isAccountHolding,
   tokenGroups,
   walletTotals,
 } from "@/portfolio/model";
@@ -79,7 +79,8 @@ export function TokenDetail({
     : tokenGroups(
         (portfolio?.tokens ?? []).flatMap((group) =>
           group.rows.filter(
-            (row) => isControlled(row) && allowed.has(deploymentKey(row.token)),
+            (row) =>
+              isAccountHolding(row) && allowed.has(deploymentKey(row.token)),
           ),
         ),
       );
@@ -221,8 +222,10 @@ export function WalletDetail({
   const read = portfolio?.data?.wallets.find(
     (w) => addressKey(w.wallet) === addressKey(address),
   );
-  const wallet = portfolio?.wallets.find((w) =>
-    w.controlled?.some((a) => addressKey(a) === addressKey(address)),
+  const wallet = portfolio?.wallets.find(
+    (w) =>
+      w.walletIds?.length &&
+      w.addresses.some((a) => addressKey(a) === addressKey(address)),
   );
   const total =
     wallet && read

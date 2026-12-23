@@ -7,6 +7,7 @@ review_after_days: 30
 sources_of_truth:
   - apps/edge/src/portal/routes.ts
   - apps/edge/src/auth/routes.ts
+  - apps/edge/src/auth/better-auth.ts
   - apps/edge/src/build/routes.ts
   - apps/edge/src/kernel/config.ts
 ---
@@ -39,10 +40,20 @@ audience. The Edge forwards an accepted request to api-server's `/v1/mcp` or
 sees no difference. Sign-in, consent and token
 refresh stay on the portal host.
 
+Edge sends no analytics event for an MCP or CLI client. Count connections from
+`ba_oauth_*` and first use from `payment_runs`.
+
+In Edge logs, filter `better_auth_oauth_endpoint` to `endpoint=/oauth2/token`
+and group by `grant`, `resultClass` and `oauthError`. Compare 4xx and 5xx
+counts against all attempts separately for `exchange` and `refresh`. These
+counts cover all OAuth clients. For `invalid_target`, check the resource URL
+against discovery. For `invalid_grant` on refresh, check expiry, revocation
+and reuse before prompting reconnection. A 5xx warrants server investigation.
+
 On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), a request without a
 token is forwarded when it is `initialize`, `ping`, `tools/list`,
 `server/discover` or a notification, a public tool (`aomi_search`,
-`aomi_run`) or a cap tool (`aomi_read`, `aomi_retrieve`, whose `cap` argument
+`run_code`) or a cap tool (`aomi_read`, `aomi_retrieve`, whose `cap` argument
 api-server checks). Every other call needs an exact-resource OAuth token with
 the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
 `x-aomi-operations` (`pnpm generate:contracts`): `aomi_read` and `aomi_wallet` need
@@ -51,14 +62,39 @@ the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
 lower one, and the Edge forwards the grant's scopes with the lower rungs added.
 The Edge reads only the JSON-RPC method and tool name, never tool arguments.
 A missing or invalid token gets 401 `error="invalid_token"`; a token without
-the tool's rung gets 403 `error="insufficient_scope"` naming the ladder,
-before api-server is called. An authorized body that is not one JSON-RPC
+the tool's rung gets 403 `error="insufficient_scope"` naming only that rung
+and retaining `offline_access` if the token already carries it. Discovery
+continues to advertise the full ladder and `offline_access`. On the unified
+MCP, JSON `tools/list` responses describe each tool's authentication options
+in `securitySchemes` and `_meta.securitySchemes`. A successful
+`tools/list` therefore cannot verify account access. Test `aomi_wallet`
+and inspect its JSON-RPC result. On 401 try refreshing first. On 403 request
+consent for the missing scope. An authorized body that is not one JSON-RPC
 object (a batch, a scalar, invalid JSON) gets 400 with JSON-RPC error `-32600`.
 Agent-locked MCPs keep their
 agent scopes and require a token even for discovery. `/api/mcp` and `/api/mcp/direct` are removed, without aliases. REST
 accepts either the exact resource OAuth grant or a first-party Better Auth
 session; anonymous/Bearer sessions are bounded to the guest ceiling and are
 never tokenless requests.
+
+Settings → Connections offers ChatGPT and Claude the environment’s root MCP
+URL. The client starts OAuth and exchanges the returned code. Portal enables
+Allow only after Better Auth verifies the signed request and returns matching
+client metadata. Deny stays available during lookup and retry. A general
+authorization leaves wallet settings alone. The signing service defaults new
+OAuth clients to Ask on Aomi and keeps existing modes, including Instant.
+For execution access, expanding Review wallet approvals reads current agent
+wallet modes without saving changes or blocking the decision.
+Agent-specific and Ask-only requests wait for wallet settings to load and save
+before Portal submits consent. Edge checks the signed request and the account’s
+stored client restrictions before issuing a code. A failed write leaves consent
+unsubmitted. A saved policy stays in effect if the later handoff fails. A lost consent response requires a new request from the
+client. To check a connection without trading, call `aomi_wallet` with `{}`.
+An empty wallet list is valid.
+
+Portal records local User Timing marks for the OAuth request, review,
+decision and callback attempt. Edge endpoint logs include duration and
+classify token requests as exchange, refresh or other.
 
 An MCP access token holding `aomi:act` or more carries the grant's budget in
 `https://aomi.dev/grant_budget` (`mcpGrantBudget`: $20 per UTC day). On
@@ -68,7 +104,7 @@ beside the run's own `x-aomi-run-budget-microusd`. Clients cannot send these
 headers; they are not on the forwarding allowlist.
 
 On the api host, the Edge forwards the One Aomi HTTP mirror to api-server:
-`GET /v1/catalog`, `/v1/catalog/dsl` and `/v1/catalog/{publisher}/{name}`,
+`GET /v1/catalog`, `/v1/catalog/{id}` and `/v1/catalog/{publisher}/{name}`,
 `POST /v1/run`, `GET /v1/builds/{bld_id}` and
 `POST /v1/builds/{bld_id}/retrieve` and `/commit`. It checks no credential
 there; `Authorization` (an account token, `Bearer cap_…` or `Bearer rcap_…`),
@@ -80,7 +116,7 @@ writes it, `MCP_TOOL_SCOPES`, the SDK's `ROUTE_SCOPES` and the tool tables in
 `skill.md` and `llms.txt` from `x-aomi-operations`; CI fails on drift. There are no Task
 routes, Task discovery documents or `/openapi.json` on the api host.
 
-The Edge rate-limits `POST /v1/run` and MCP `aomi_run` per Cloudflare
+The Edge rate-limits `POST /v1/run` and MCP `run_code` per Cloudflare
 location, approximately, before api-server sees them; the keys, limits and
 refusal shapes are in
 [`apps/edge/src/kernel/run-limit.ts`](../../../../apps/edge/src/kernel/run-limit.ts).

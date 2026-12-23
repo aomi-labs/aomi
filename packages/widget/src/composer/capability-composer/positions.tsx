@@ -20,7 +20,6 @@ import {
   pickerTokens,
   positionTitle,
   type PositionGroup,
-  isControlled,
   type PositionRow,
   type TokenGroup,
 } from "@/portfolio/model";
@@ -50,30 +49,19 @@ export function positionPickerItem(
   const { position } = wallets[0];
   const label = positionTitle(position, names);
   const pkg = packageName(position.package, names);
-  const members: CapabilityMention["positionMembers"] = wallets.map((row) => ({
-    id: row.position.key,
-    ownership: isControlled(row) ? "controlled" : "watched",
-  }));
-  const watched = members.every((member) => member.ownership === "watched");
   return {
     key: "position:" + market.group,
     kind: "position",
     id: position.key,
     label,
     package: position.package,
-    ownership: watched
-      ? "watched"
-      : wallets.every(isControlled)
-        ? "controlled"
-        : undefined,
-    positionMembers: members,
+    positionMembers: wallets.map((row) => row.position.key),
     description: [
       kindLabel(position.kind),
       ...(position.kind === "lending" ? [] : [pkg]),
       tokenChainLabel(position.chain),
       usd === null ? "–" : formatUsd(usd),
       ...(wallets.length > 1 ? [plural(wallets.length, "wallet")] : []),
-      ...(watched ? ["Watch only"] : []),
     ].join(" · "),
     searchText: `${label} ${pkg} ${tokenChainLabel(position.chain)}`,
     Icon: positionMark(position),
@@ -81,9 +69,8 @@ export function positionPickerItem(
   };
 }
 
-/** A position key ends in its holder, as checked by the server. */
-export const holder = (id: string) =>
-  addressKey(id.slice(id.lastIndexOf("/") + 1));
+/** A position key ends in its holder. */
+const holder = (id: string) => addressKey(id.slice(id.lastIndexOf("/") + 1));
 
 /** No wallet tag means the whole market. Explicit wallet tags narrow the pick. */
 export function expandPositions(
@@ -97,10 +84,10 @@ export function expandPositions(
   return mentions.flatMap((mention) => {
     const members = mention.positionMembers;
     if (!members) return [mention];
-    const picked = members.filter((member) => addresses.has(holder(member.id)));
-    return (picked.length ? picked : members).map((member) => ({
+    const picked = members.filter((id) => addresses.has(holder(id)));
+    return (picked.length ? picked : members).map((id) => ({
       ...mention,
-      ...member,
+      id,
     }));
   });
 }
@@ -127,7 +114,6 @@ export function heldTokenItem(group: TokenGroup): PickerItem {
     holdings: group.rows.map((row) => ({
       deployment: `${row.token.chain}/${row.token.address}`,
       wallet: row.address,
-      ownership: isControlled(row) ? "controlled" : "watched",
     })),
     holding: [amount, usd].filter(Boolean).join(" · ") || undefined,
   };
@@ -162,18 +148,12 @@ export function dollarPickerGroups({
   const groups: PickerGroup[] = [
     {
       kind: "position",
-      label: own.some((item) => item.ownership !== "controlled")
-        ? "Positions"
-        : "Your positions",
+      label: "Positions",
       items: own,
     },
     {
       kind: "token",
-      label: tokens.some((group) =>
-        group.rows.some((row) => !isControlled(row)),
-      )
-        ? "Held tokens"
-        : "Your tokens",
+      label: "Held tokens",
       items: held,
     },
     { kind: "token", label: "Tokens", items: rest },
@@ -182,14 +162,13 @@ export function dollarPickerGroups({
 }
 
 export function positionItemFromHint(
-  hint: Pick<CapabilityHint, "id" | "label" | "ownership" | "package">,
+  hint: Pick<CapabilityHint, "id" | "label" | "package">,
 ): PickerItem {
   return {
     key: `position:${hint.id}`,
     kind: "position",
     id: hint.id,
     label: hint.label || "Position",
-    ownership: hint.ownership,
     package: hint.package,
     searchText: hint.label ?? "",
     Icon: hint.package ? traceIcon(`package:${hint.package}`) : StackIcon,

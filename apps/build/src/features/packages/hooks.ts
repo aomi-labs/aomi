@@ -29,8 +29,8 @@ export const keys = {
     ["build", "releases", kind, name] as const,
 };
 
-export const usePublisher = () =>
-  useQuery({ queryKey: keys.publisher, queryFn: fetchPublisher });
+export const usePublisher = (enabled = true) =>
+  useQuery({ enabled, queryKey: keys.publisher, queryFn: fetchPublisher });
 
 /** Public display metadata only. The agent config determines membership. */
 export const usePackageCatalog = () =>

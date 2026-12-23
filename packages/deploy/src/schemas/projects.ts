@@ -143,20 +143,8 @@ const ProjectConfiguration = z
   .unknown()
   .transform((value) => Configuration.safeParse(value).data);
 
-const platformName = z.unknown().transform((value) => {
-  if (typeof value !== "string" || !value.trim()) {
-    throw new DeployError(
-      "BACKEND",
-      "backend Project response is missing its platform binding",
-    );
-  }
-  return value.trim();
-});
-
-/** A platform-bound project plus its agents. */
 export const UserProject = wire({
   ...projectFields,
-  platformName,
   agents: list(PlatformAgent),
   configuration: ProjectConfiguration,
   latestDeployment: maybe(UserProjectLatestDeployment),
@@ -170,14 +158,12 @@ export type UserProject = z.output<typeof UserProject>;
 /** One project's agents with their live flags. */
 export const UserProjectAgentsResult = wire({
   project: Project,
-  platform: text(),
   agents: list(PlatformAgent),
 });
 export type UserProjectAgentsResult = z.output<typeof UserProjectAgentsResult>;
 
 export const BuilderAgent = wire({
   project: maybe(Project),
-  platform: maybeText,
   agent: PlatformAgent,
 });
 export type BuilderAgent = z.output<typeof BuilderAgent>;
@@ -195,7 +181,6 @@ export type GitHubRepositoryAccessStatus = (typeof ACCESS_STATUSES)[number];
 const GitHubRepositoryAccess = wire({
   projectId: num(),
   githubRepo: text(),
-  platform: text(),
   status: oneOf(ACCESS_STATUSES, "error"),
   settingsUrl: maybeText,
 });

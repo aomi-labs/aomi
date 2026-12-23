@@ -189,7 +189,7 @@ function FamilySlot({
   ];
   const option = (row: WalletRow) => {
     const hint = pendingHint(row);
-    const { title, brand } = rowTitle(row);
+    const { title } = rowTitle(row);
     return (
       <button
         key={row.key}
@@ -200,7 +200,7 @@ function FamilySlot({
           setOpen(false);
           if (!row.active) onActivate?.(row);
         }}
-        className="hover:bg-aomi-hover focus:bg-aomi-hover group flex w-full items-center rounded-control gap-2.5 px-2 py-1.5 text-left outline-none"
+        className="hover:bg-aomi-hover focus:bg-aomi-hover rounded-control group flex w-full items-center gap-2.5 px-2 py-1.5 text-left outline-none"
       >
         <BrandMark
           brand={walletName(row)}
@@ -209,12 +209,7 @@ function FamilySlot({
           box={28}
         />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="type-control flex min-w-0 items-baseline gap-1.5">
-            <span className="truncate">{title}</span>
-            {brand ? (
-              <span className="type-meta text-aomi-muted">{brand}</span>
-            ) : null}
-          </span>
+          <span className="type-control truncate">{title}</span>
           <span className="type-address text-aomi-muted truncate">
             {shortAddress(row.address)}
             {rowEmail(row) ? (
@@ -304,7 +299,7 @@ function FamilySlot({
                 setOpen(false);
                 onAddWallet();
               }}
-              className="hover:bg-aomi-hover focus:bg-aomi-hover type-control flex w-full items-center rounded-control gap-2.5 px-2 py-1.5 text-left outline-none"
+              className="hover:bg-aomi-hover focus:bg-aomi-hover type-control rounded-control flex w-full items-center gap-2.5 px-2 py-1.5 text-left outline-none"
             >
               <span className="flex size-7 shrink-0 items-center justify-center">
                 <PlusIcon className="text-aomi-muted size-4" />

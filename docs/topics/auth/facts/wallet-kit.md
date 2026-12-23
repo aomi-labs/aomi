@@ -136,6 +136,22 @@ through the existing Action lifecycle, not Wallet submission.
 
 ## Client contract
 
+Chat and Workflows use the connected provider's capabilities for the selected
+account and network. MetaMask refreshes on focus, reconnect and every 30
+seconds while visible. A clean bundle refusal suppresses another attempt for
+30 seconds for that provider, address and chain. Rabby skips the probe because
+it can prompt the user.
+
+Before reserving a browser send, the widget checks that the MetaMask connector
+still exposes the reviewed account. If it is locked, disconnected or silent
+for four seconds, the request stays available for retry or rejection.
+Once the wallet accepts a batch, the browser saves its calls ID with the
+attempt. Check status can recover receipt hashes for verification by Commit
+Service without opening another send. If the wallet returns no outcome and
+the model turn has ended, the composer accepts a new message while Aomi
+waits for the receipt. Dismiss hides an unresolved review in
+the sidebar while the controller keeps polling. It cannot cancel a wallet send.
+
 - UI prompts only for Manual. Auto never returns a caller-signature prompt.
 - CLI selects EVM with `--public-key` and SVM with `--solana-public-key`.
   Auto needs account authentication and delegation, not the selected wallet's

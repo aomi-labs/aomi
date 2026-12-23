@@ -13,16 +13,11 @@ export type PortfolioLoader = (
   read: PortfolioRead,
 ) => Promise<PortfolioUpdate>;
 
-/** The API allows ten wallets per read. */
-export const MAX_WALLETS = 10;
-
 /** Read stored data first. A refresh can return as soon as known balances
  * and positions are useful. Poll stored revisions while discovery runs. */
 export function apiLoader(client: AomiClient): PortfolioLoader {
-  return (addresses, { stored, signal, confirmed, revision }) => {
-    const wallets = addresses.slice(0, MAX_WALLETS);
-    return stored && revision
+  return (wallets, { stored, signal, confirmed, revision }) =>
+    stored && revision
       ? client.pollPortfolio(wallets, revision, { signal })
       : client.getPortfolio({ wallets, stored, confirmed }, { signal });
-  };
 }

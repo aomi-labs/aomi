@@ -376,7 +376,7 @@ export function LogRows({
           <EmptyState
             compact
             title="No records"
-            description="No records match these filters."
+            description="No loaded records match these filters."
           />
         ) : null}
       </div>

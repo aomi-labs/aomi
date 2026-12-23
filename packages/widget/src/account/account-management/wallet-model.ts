@@ -44,14 +44,11 @@ export const savedBrand = (row: WalletRow): WalletRow =>
     : row;
 
 /**
- * The row title: the user's own name for the address (with the wallet name
- * muted beside it), else the wallet app ("Rabby", "Privy"). An agent
- * address carries its agent wallet's name alone.
+ * The row title: the user's own name for the address, else the wallet app
+ * ("Rabby", "Privy"). The app's logo beside it already names the app.
  */
-export function rowTitle(row: WalletRow): { title: string; brand?: string } {
-  if (row.label && row.kind === "agent") return { title: row.label };
-  if (row.label) return { title: row.label, brand: walletName(row) };
-  return { title: walletName(row) };
+export function rowTitle(row: WalletRow): { title: string } {
+  return { title: row.label || walletName(row) };
 }
 
 /** The login's email beside an embedded wallet's address. */

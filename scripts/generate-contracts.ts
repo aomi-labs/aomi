@@ -48,7 +48,7 @@ const rows = ROUTES.flatMap((r) => {
 });
 
 const handoffTools = new Set([
-  "aomi_run",
+  "run_code",
   "aomi_read",
   "aomi_retrieve",
   "aomi_commit",

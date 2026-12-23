@@ -237,7 +237,6 @@ export function useAomiBackendAccountRuntime(input: {
     account,
     accountClient,
     onAccount: setAccount,
-    refresh,
     onFailure: () => {
       setStatus("ready");
       setErrorVersion((version) => version + 1);
@@ -374,8 +373,17 @@ export function useAomiBackendAccountRuntime(input: {
       if (linked) setAccount(linked);
       await refresh();
     },
-    updateWallet: async ({ walletId, label }) => {
-      await accountClient.updateWallet(walletId, { label: label ?? null });
+    updateWallet: async ({ walletId, walletApp, ...rest }) => {
+      // An app-only save never touches the label; a rename may clear it.
+      await accountClient.updateWallet(
+        walletId,
+        walletApp === undefined
+          ? { label: rest.label ?? null }
+          : {
+              walletApp,
+              ...("label" in rest ? { label: rest.label ?? null } : {}),
+            },
+      );
       await refresh();
     },
     updateAuthIdentity: async ({ identityId, displayLabel }) => {

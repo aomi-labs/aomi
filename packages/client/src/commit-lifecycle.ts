@@ -162,7 +162,8 @@ export function projectCommitLifecycle(
     return {
       phase: "failed",
       label:
-        view.failure_code === "wallet_not_submitted"
+        view.failure_code === "wallet_not_submitted" ||
+        view.failure_code === "wallet_calls_offchain_failure_400"
           ? "Your wallet refused the request · nothing was sent"
           : view.failure_code
             ? `Transaction failed: ${view.failure_code}`
@@ -175,7 +176,9 @@ export function projectCommitLifecycle(
       label:
         view.approval?.state === "expired"
           ? "Expired · nothing was signed"
-          : "Request expired",
+          : view.wallet_attempt
+            ? "Expired · wallet outcome unknown"
+            : "Request expired",
       transactionId,
     };
   if (view.state === "awaiting_approval")

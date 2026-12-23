@@ -1,5 +1,5 @@
 /**
- * Run admission at the edge for `POST /v1/run` and MCP `aomi_run`, per
+ * Run admission at the edge for `POST /v1/run` and MCP `run_code`, per
  * Cloudflare location and approximate. Tokenless and guest callers count by
  * client IP (IPv6 by its /64); a signed-in caller by its account on MCP, or by
  * its bearer's digest on the mirror. Unbound limiters (`wrangler dev`) admit.
@@ -72,7 +72,7 @@ export async function admitRun(
 export function runRateLimited(rule: Rule, { rpc, signIn }: { rpc?: { id: unknown }; signIn?: string }): Response {
   const { limit, period } = RUN_LIMITS[rule];
   const why = "Retry the same call after Retry-After.";
-  const next: object[] = [rpc ? { tool: "aomi_run", why } : { method: "POST /v1/run", why }];
+  const next: object[] = [rpc ? { tool: "run_code", why } : { method: "POST /v1/run", why }];
   if (rule === "anonymous" && signIn)
     next.push({ method: `GET ${signIn}`, why: `Sign in with OAuth; signed-in callers may start ${RUN_LIMITS.signedIn.limit} runs a minute.` });
   const error = { code: "rate_limited", reason: `This caller started ${limit} runs in the last minute.`, fix: "Wait for Retry-After, then retry the same call.", retryable: true, next };

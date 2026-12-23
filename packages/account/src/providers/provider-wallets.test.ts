@@ -36,6 +36,40 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("listPrivyWalletsForUser", () => {
+  it("aborts a stalled second page without returning partial wallet evidence", async () => {
+    const controller = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    globalThis.fetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ data: [], next_cursor: "more" }))
+      .mockImplementationOnce(async (_, init) => {
+        controller.abort();
+        init?.signal?.throwIfAborted();
+        return jsonResponse({ data: [] });
+      });
+    await expect(
+      listPrivyWalletsForUser({
+        appId: "app",
+        appSecret: "secret",
+        userId: "did:privy:alice",
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(AbortSignal.timeout).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes a missing wallet list from an attested empty list", async () => {
+    mockFetch([jsonResponse({}), jsonResponse({ data: [] })]);
+    const input = {
+      appId: "app",
+      appSecret: "secret",
+      userId: "did:privy:alice",
+    };
+    await expect(listPrivyWalletsForUser(input)).rejects.toThrow(
+      "missing wallet list",
+    );
+    await expect(listPrivyWalletsForUser(input)).resolves.toEqual([]);
+  });
+
   it("returns EVM and Solana wallets owned by the verified user", async () => {
     mockFetch([
       jsonResponse({

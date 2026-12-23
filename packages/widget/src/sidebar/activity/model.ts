@@ -72,13 +72,6 @@ export function selectReviewQueue(
     );
 }
 
-export function selectReviewCommit(
-  commits: readonly CommitView[],
-  controller: Pick<CommitController, "review" | "plan"> | undefined,
-): CommitView | undefined {
-  return selectReviewQueue(commits, controller)[0];
-}
-
 function record(value: unknown): RecordValue | undefined {
   if (typeof value === "string") {
     try {
@@ -307,6 +300,16 @@ export function selectActivity(
     [...ordered].reverse().find((event) => event.turn_id)?.turn_id ??
     null;
   const packages = new Set<string>();
+  const addActivated = (result: RecordValue) => {
+    if (
+      result.error ||
+      result.is_error === true ||
+      !Array.isArray(result.activated)
+    )
+      return;
+    for (const id of result.activated)
+      if (typeof id === "string" && id) packages.add(packageOf(id));
+  };
   const staged = new Map<string, ActivityTransaction>();
   /** Each pending id's card: a bundle's instruction ids share one. */
   const byId = new Map<string, ActivityTransaction>();
@@ -337,6 +340,24 @@ export function selectActivity(
       const prior = actions.get(event.id);
       if (!prior || prior.revision <= event.revision)
         actions.set(event.id, event);
+      continue;
+    }
+    if (event.type === "task_activity") {
+      // Only package attribution crosses this boundary. Child previews
+      // must never supply drafts, commits or other wallet state.
+      if (
+        event.kind === "tool_call" &&
+        event.tool_name === "activate_package"
+      ) {
+        const result = unwrapResult(event.result_preview);
+        if (result) addActivated(result);
+        else if (event.display && !event.display.quiet) {
+          // A clipped preview still has the host's per-activation chips.
+          for (const chip of event.display.chips)
+            if (chip.kind === "text" && chip.icon?.startsWith("package:"))
+              packages.add(packageOf(chip.icon.slice("package:".length)));
+        }
+      }
       continue;
     }
     const tool = toolRecord(event);
@@ -371,10 +392,7 @@ export function selectActivity(
             turnId: event.turn_id,
           });
       }
-    if (name === "activate_package" && Array.isArray(result.activated)) {
-      for (const id of result.activated)
-        if (typeof id === "string") packages.add(packageOf(id));
-    }
+    if (name === "activate_package") addActivated(result);
     // The family comes from the payload: prepared records name it, Solana
     // records carry a cluster, EVM ones a chain id. A tool's name says
     // nothing (a "jupiter" agent may stage on EVM).
@@ -679,9 +697,11 @@ export function selectActivity(
     return sources.every((source) => staged.includes(source));
   };
   for (const tx of transactions) tx.face = faceOf(tx, owns(tx));
+  const runs = Object.values(selectTaskRuns(ordered));
   return {
     turnId,
-    agents: Object.values(selectTaskRuns(ordered)),
+    agents: runs.filter((run) => run.toolName !== "run_workflow"),
+    workflows: runs.filter((run) => run.toolName === "run_workflow"),
     packages: [...packages],
     history: transactions.filter((tx) =>
       tx.action ? tx.action.state !== "pending" : tx.turnId !== turnId,
