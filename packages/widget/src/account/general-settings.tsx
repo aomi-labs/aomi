@@ -25,6 +25,7 @@ import {
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { DetailRow } from "@/ui/aomi/detail-row";
 import { useSettings, type ColorMode } from "./use-settings";
+import { setDetailLevel, useDetailLevel } from "@/ui/aomi/detail-level";
 import {
   Divider,
   SettingsSectionHeading,
@@ -45,6 +46,7 @@ export function GeneralSettings({
   const adapter = useAomiWalletKit();
   const identity = adapter.identity;
   const { settings, updateSetting } = useSettings();
+  const detail = useDetailLevel();
   const account = useAccountOverview();
   const overviewStore = useAccountOverviewStore();
   const [overviewSettled, setOverviewSettled] = useState(false);
@@ -129,6 +131,23 @@ export function GeneralSettings({
                 value: mode,
                 label,
               }))}
+            />
+          </DetailRow>
+
+          <Divider />
+
+          <DetailRow
+            label="Review detail"
+            hint="Pro opens every check and lists each contract call. Warnings always show."
+          >
+            <Segmented
+              label="Review detail"
+              value={detail}
+              onChange={setDetailLevel}
+              options={[
+                { value: "essential", label: "Essential" },
+                { value: "pro", label: "Pro" },
+              ]}
             />
           </DetailRow>
 

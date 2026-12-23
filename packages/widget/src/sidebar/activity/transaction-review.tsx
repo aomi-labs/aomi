@@ -23,12 +23,13 @@ import {
   ArrowSquareOutIcon,
   CaretDownIcon,
   GasPumpIcon,
-  ShieldCheckIcon,
-  ShieldIcon,
-  ShieldWarningIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { Motif } from "@/ui/aomi/motif";
+import { QuoteExpiry } from "@/ui/aomi/quote-expiry";
+import { useDetailLevel } from "@/ui/aomi/detail-level";
+import { useExpiry } from "@/commit/use-expiry";
 import { testIds } from "@/test-ids";
 import { useIsomorphicLayoutEffect } from "@/thread/trace-motion";
 import { useAomiWalletKit } from "@/wallet/context";
@@ -51,13 +52,14 @@ import {
 /** The panel's one decision: 40 px high, with every button's corner. Labels
  * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
  * is the last resort. */
-const reviewButtonClass = cn(focusRing, "rounded-control h-10 min-w-0");
+// One line, and never cut: the wallet mark goes first, then the short form.
+const reviewButtonClass = cn(focusRing, "h-9 min-w-0");
 // One half of the "Send 1 of 3 | Send all" split button. No size variant:
 // the shared container owns the radius, so the halves stay square.
 const splitSegment = cn(
   aomiButton({ variant: "primary", size: null }),
   focusRing,
-  "type-control h-10 rounded-none px-3 @max-[17.5rem]/review:px-2.5",
+  "type-control h-9 rounded-none px-3.5 @max-[17.5rem]/review:px-2.5",
 );
 
 /** A label in its full form, or its short form when the card is narrow
@@ -75,6 +77,19 @@ function Fit({ full, short }: { full: string; short?: string }) {
         aria-hidden="true"
         className="@max-[17.5rem]/review:inline hidden min-w-0 truncate"
       >
+        {short}
+      </span>
+    </>
+  );
+}
+
+/** The Send label: whole, or its short form in a very narrow panel. */
+function SendLabel({ full, short }: { full: string; short: string }) {
+  if (short === full) return <span>{full}</span>;
+  return (
+    <>
+      <span className="@max-[14.5rem]/review:hidden">{full}</span>
+      <span aria-hidden="true" className="@max-[14.5rem]/review:inline hidden">
         {short}
       </span>
     </>
@@ -173,6 +188,17 @@ export function TransactionReview({
   onReject: () => void;
 }) {
   const reviewRef = useRef<HTMLElement>(null);
+  // The earliest deadline of the group: past it no leg may be sent.
+  const deadlines =
+    review.request.type === "execute_evm"
+      ? review.request.transactions.flatMap((tx) => tx.expires_at ?? [])
+      : [];
+  const expiresAt =
+    deadlines.length && !recoveringExistingAttempt
+      ? Math.min(...deadlines)
+      : undefined;
+  const expired = useExpiry(expiresAt) === "expired";
+  const pro = useDetailLevel() === "pro";
   useEffect(() => {
     const review = reviewRef.current;
     if (!review) return;
@@ -249,10 +275,12 @@ export function TransactionReview({
       data-testid={testIds.txReview}
       data-action-id={review.id}
       aria-label="Wallet impact"
-      className="@container/review text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow mt-3 min-w-0 motion-reduce:animate-none"
+      // No frame of its own: the panel or card it sits in is the one outline.
+      className="@container/review text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow mt-4 min-w-0 motion-reduce:animate-none"
     >
+      <div>
       {warnings.length > 0 && (
-        <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning rounded-card type-meta mb-3 border p-3">
+        <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning-ink rounded-card type-meta mb-3 border p-3">
           {warnings.map((warning, index) => (
             <p key={index} className="break-words">
               {warning}
@@ -313,6 +341,12 @@ export function TransactionReview({
           }
         />
       </div>
+      {pro && request.type === "execute_evm" ? (
+        <CallList transactions={request.transactions} />
+      ) : null}
+      {expiresAt !== undefined ? (
+        <QuoteExpiry key={review.id} expiresAt={expiresAt} className="mt-3" />
+      ) : null}
       {/* The exact signed payload, always: rows summarize it, they never
           replace it (a long message's text row is cut short). */}
       {request.type === "sign" && (
@@ -341,10 +375,13 @@ export function TransactionReview({
           </pre>
         </details>
       )}
+      </div>
+      {/* The action bar: what is true now, then the one decision. */}
+      <div className="border-aomi-border mt-4 border-t pt-4">
       {status && (
         <p
           role={statusIsError ? "alert" : "status"}
-          className="type-meta text-aomi-muted mt-3"
+          className="type-meta text-aomi-fg mb-3"
         >
           {status}
           {statusAction ? (
@@ -373,24 +410,28 @@ export function TransactionReview({
         </p>
       )}
       {note && !failed ? (
-        <p className="type-meta text-aomi-muted mt-3">{note}</p>
+        <p className="type-meta text-aomi-muted mb-3">{note}</p>
       ) : null}
       <footer
         className={
           failed || approveHidden
-            ? "mt-3"
-            : split
-              ? "mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2"
-              : "mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] gap-2"
+            ? undefined
+            : "grid grid-cols-[auto_minmax(0,1fr)] gap-2"
         }
       >
         <AomiButton
-          variant={onDismiss ? "secondary" : "danger"}
+          variant={
+            onDismiss
+              ? "secondary"
+              : failed || approveHidden
+                ? "danger"
+                : "danger-outline"
+          }
           className={reviewButtonClass}
           onClick={onDismiss ?? onReject}
           disabled={approving || (!onDismiss && rejectDisabled)}
         >
-          <span className="truncate">
+          <span>
             {onDismiss
               ? "Dismiss"
               : rejecting
@@ -412,11 +453,11 @@ export function TransactionReview({
               {connect.label}
             </AomiButton>
           ) : split ? (
-            <div className="rounded-control bg-aomi-action-primary text-aomi-action-ink flex min-w-0 overflow-hidden">
+            <div className="rounded-pill bg-aomi-action-primary text-aomi-action-ink flex min-w-0 overflow-hidden">
               <button
                 type="button"
                 onClick={onApprove}
-                disabled={approveDisabled}
+                disabled={approveDisabled || expired}
                 aria-label={label[0]}
                 title={label[0]}
                 className={`${splitSegment} min-w-0 flex-1`}
@@ -430,7 +471,7 @@ export function TransactionReview({
               <button
                 type="button"
                 onClick={onApproveAll}
-                disabled={approveDisabled || approveAllDisabled}
+                disabled={approveDisabled || approveAllDisabled || expired}
                 className={splitSegment}
               >
                 Send all
@@ -446,7 +487,7 @@ export function TransactionReview({
                 reviewButtonClass,
               )}
             >
-              <span className="min-w-0 truncate">
+              <span>
                 {approveLabel ?? "Approve on Aomi"}
               </span>
               <ArrowSquareOutIcon />
@@ -456,19 +497,47 @@ export function TransactionReview({
               variant="primary"
               className={reviewButtonClass}
               onClick={onApprove}
-              disabled={busy || approveDisabled}
+              disabled={busy || approveDisabled || expired}
               aria-label={sending ? busyLabel : label[0]}
               title={sending ? busyLabel : label[0]}
             >
-              <WalletIcon />
               {sending ? (
-                <Fit full={busyLabel} />
+                <Motif name="ripple" state="sending" />
               ) : (
-                <Fit full={label[0]} short={label[1]} />
+                <WalletIcon className="@max-[16rem]/review:hidden size-3.5" />
+              )}
+              {sending ? (
+                <span>{busyLabel}</span>
+              ) : (
+                <SendLabel full={label[0]} short={label[1]} />
               )}
             </AomiButton>
           ))}
       </footer>
+      </div>
+    </section>
+  );
+}
+/** Pro only: every contract call, in the order the wallet will ask. */
+function CallList({
+  transactions,
+}: {
+  transactions: Extract<ActionRequest, { type: "execute_evm" }>["transactions"];
+}) {
+  return (
+    <section aria-label="Contract calls" className="type-meta mt-3">
+      <h4 className="text-aomi-muted mb-1.5">Contract calls</h4>
+      <ol className="bg-aomi-well rounded-control divide-aomi-border-soft m-0 list-none divide-y p-0 px-3">
+        {transactions.map((tx, index) => (
+          <li key={index} className="flex flex-col gap-0.5 py-2">
+            <span className="truncate font-medium">{tx.label}</span>
+            <span className="type-address text-aomi-muted flex justify-between gap-3">
+              <span title={tx.to}>{shortAddress(tx.to, { head: 6, tail: 4 })}</span>
+              <span title="Function selector">{tx.data.slice(0, 10)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -567,7 +636,7 @@ function Signer({ address, brand }: { address: string; brand?: string }) {
         ref={shown}
         aria-label={`Signing wallet ${address}`}
         className={cn(
-          "tabular-nums",
+          "type-figure",
           label ? "text-aomi-muted shrink-0" : "min-w-0 truncate",
         )}
       >
@@ -611,7 +680,9 @@ function ReviewFacts({
   /** The simulated fee exactly; `gas` rounds it. */
   fee?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const pro = useDetailLevel() === "pro";
+  const [choice, setOpen] = useState<boolean>();
+  const open = choice ?? pro;
   const reasons = coverage?.split(" · ").filter(Boolean) ?? [];
   const shownGuard = coverage ? "limited" : guard;
   const detailsId = useId();
@@ -661,7 +732,7 @@ function ReviewFacts({
           {networkFee ? (
             <span
               title={`Network fee ≈ ${networkFee}${networkFeeUsd ? ` (${networkFeeUsd})` : ""}`}
-              className="text-aomi-muted ml-1.5 flex shrink-0 items-center gap-1 tabular-nums"
+              className="text-aomi-muted type-figure ml-1.5 flex shrink-0 items-center gap-1"
             >
               <GasPumpIcon aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="sr-only">Network fee</span>
@@ -689,11 +760,10 @@ function ReviewFacts({
               check === "unavailable" ? "text-aomi-muted" : "text-aomi-success",
             )}
           >
-            {check === "unavailable" ? (
-              <ShieldIcon className="size-3.5 shrink-0" />
-            ) : (
-              <ShieldCheckIcon className="size-3.5 shrink-0" />
-            )}
+            <Motif
+              name="veil"
+              layers={check === "unavailable" ? 0 : shownGuard === "full" || check === "check" ? 3 : shownGuard === "limited" ? 2 : 1}
+            />
             <Fit full={checkLabel[0]} short={checkLabel[1]} />
           </span>
         ) : null}
@@ -707,14 +777,14 @@ function ReviewFacts({
             className={cn(
               "inline-flex min-w-0 items-center gap-1.5",
               shownGuard === "limited"
-                ? "text-aomi-warning"
+                ? "text-aomi-warning-ink"
                 : shownGuard === "full"
                   ? "text-aomi-success"
                   : "text-aomi-muted",
             )}
           >
             {shownGuard === "limited" && !check ? (
-              <ShieldWarningIcon className="size-3.5 shrink-0" />
+              <Motif name="veil" layers={2} />
             ) : null}
             <Fit full={guardLabel[0]} short={guardLabel[1]} />
           </span>
@@ -759,7 +829,7 @@ function ReviewFacts({
         <p className="flex items-center gap-1.5">
           <GasPumpIcon className="size-3.5 shrink-0" />
           {gas}
-          {fee ? <span className="tabular-nums">· simulated {fee}</span> : null}
+          {fee ? <span className="type-figure">· simulated {fee}</span> : null}
         </p>
       </div>
     </div>

@@ -127,7 +127,7 @@ export function AomiButton(input: AomiButtonProps): JSX.Element;
 
 // @public
 export const aomiButton: (props?: ({
-    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-fill" | null | undefined;
+    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-outline" | "danger-fill" | null | undefined;
     size?: "icon" | "md" | "sm" | "icon-sm" | null | undefined;
 } & ClassProp) | undefined) => string;
 
@@ -457,14 +457,14 @@ export function CreditCheckoutDialog(input: {
 export const dataTable: {
     readonly frame: "border-aomi-border bg-aomi-raised rounded-card overflow-x-auto border";
     readonly table: "w-full border-collapse text-left type-meta";
-    readonly head: "bg-aomi-surface text-aomi-muted type-meta font-medium";
+    readonly head: "bg-aomi-surface text-aomi-muted-strong type-meta font-medium";
     readonly th: "h-9 whitespace-nowrap px-4 text-left align-middle font-medium";
     readonly headRow: "flex h-9 items-center gap-4 px-4";
     readonly body: "divide-aomi-border border-aomi-border divide-y border-t";
     readonly row: "transition-colors";
     readonly rowInteractive: "hover:bg-aomi-hover cursor-pointer transition-colors";
     readonly td: "aomi-row-padding align-middle";
-    readonly group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 type-meta font-medium";
+    readonly group: "bg-aomi-surface text-aomi-muted-strong px-4 py-1.5 type-meta font-medium";
 };
 
 // @public (undocumented)
@@ -537,6 +537,14 @@ export function HeaderControls(input: {
     showNetwork?: boolean;
 }): JSX.Element;
 
+// @public
+export function IdentityMark(input: {
+    id: string;
+    kind: "agent" | "package";
+    size?: keyof typeof SIZES;
+    className?: string;
+}): JSX.Element;
+
 // @public (undocumented)
 export function inferAuthMethod(authMethods: unknown): AomiLoginMethod | undefined;
 
@@ -599,6 +607,7 @@ export function OutcomeTable(input: {
 
 // @public
 export function PackageMark(input: {
+    id?: string;
     iconUrl?: string | null;
     className?: string;
 }): JSX.Element;
@@ -618,6 +627,7 @@ export type PackageSummaryRow = Pick<AomiPublicPackage, "id" | "display_name" | 
 
 // @public
 export function PackageTile(input: {
+    id?: string;
     iconUrl?: string | null;
     size?: "row" | "detail";
 }): JSX.Element;

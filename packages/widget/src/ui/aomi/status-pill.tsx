@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { Motif } from "./motif";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 export type StatusTone =
@@ -9,7 +10,7 @@ export type StatusTone =
   | "danger";
 
 const TONE: Record<StatusTone, string> = {
-  neutral: "bg-aomi-surface-2 text-aomi-muted",
+  neutral: "bg-aomi-surface-2 text-aomi-muted-strong",
   accent: "bg-aomi-accent-subtle text-aomi-accent-strong",
   success: "bg-aomi-success-tint text-aomi-success",
   // Amber text uses the warning ink: raw amber on its own tint is under AA.
@@ -117,7 +118,7 @@ export function Tag({
 
 /**
  * Sits where a row's "Active" pill or check goes while that row is on its way
- * there: a thin muted ring, like the buttons' loading state.
+ * there: a pearl held until it is set.
  */
 export function PendingMark({
   label = "Activating",
@@ -130,10 +131,9 @@ export function PendingMark({
     <span
       role="status"
       aria-label={label}
-      className={cn(
-        "border-aomi-border border-t-aomi-muted inline-block size-3.5 shrink-0 animate-spin rounded-full border-[1.5px] [animation-duration:var(--aomi-loop-spin)]",
-        className,
-      )}
-    />
+      className={cn("text-aomi-muted inline-flex shrink-0", className)}
+    >
+      <Motif name="pearl" state="held" className="size-3.5" />
+    </span>
   );
 }

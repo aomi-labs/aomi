@@ -118,7 +118,7 @@ claimed success. Child-agent steps render the child's own `display` from
 names the newest step by its done title; the host pushes a child's tool row only
 once the call finished, so each is complete (never "Running") even while the
 child still works.
-Each child starts folded on an independent robot line. It uses the same
+Each child starts folded on an independent planet line. It uses the same
 header, pill fitting and disclosure as grouped tool calls. The newest
 meaningful step supplies the title and chips. Successful simulations show
 wallet movements and transaction count. A single preparation whose references

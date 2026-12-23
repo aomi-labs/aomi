@@ -12,6 +12,7 @@ import {
 } from "react";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { CaretRightIcon } from "@/icons/ui-icons";
+import { Motif } from "@/ui/aomi/motif";
 
 import {
   useChatViewFlag,
@@ -382,15 +383,15 @@ export const WorkingTrace: FC<{
                     role="status"
                     className="aui-working-waiting text-aomi-fg inline-flex items-center gap-2 font-medium"
                   >
-                    <span
-                      aria-hidden
-                      className="bg-aomi-warning size-1.5 animate-pulse rounded-full motion-reduce:animate-none"
-                    />
+                    <Motif name="pearl" state="held" className="text-aomi-warning" />
                     {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="aui-working-shimmer font-medium">
-                    Working
+                  <span className="inline-flex items-center gap-1.5">
+                    <Motif name="orbit" state="working" className="text-aomi-muted" />
+                    <span className="aui-working-shimmer font-medium">
+                      Working
+                    </span>
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">
@@ -411,7 +412,7 @@ export const WorkingTrace: FC<{
               <span
                 data-flip="time"
                 aria-label="Working time"
-                className="text-aomi-muted type-meta tabular-nums"
+                className="text-aomi-muted type-meta type-figure"
               >
                 {runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)}
               </span>
@@ -424,7 +425,7 @@ export const WorkingTrace: FC<{
             {!running && !leaving && stepCount > 0 && (
               <span
                 data-flip="steps"
-                className="text-aomi-muted type-meta tabular-nums"
+                className="text-aomi-muted type-meta type-figure"
               >
                 {stepCount} {stepCount === 1 ? "step" : "steps"}
               </span>

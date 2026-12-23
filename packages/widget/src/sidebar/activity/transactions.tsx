@@ -325,69 +325,97 @@ export function TransactionCard({
             </StatusPill>
           )}
         </div>
-        <div
+        {/* One thread through the steps: a pearl is set when its step is done,
+            held while it is happening. */}
+        <ol
           className={cn(
-            "mt-2.5 grid gap-1.5",
+            "m-0 mt-2.5 grid list-none p-0",
             phases.length === 3 ? "grid-cols-3" : "grid-cols-4",
           )}
           aria-label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}`}
         >
-          {phases.map(({ name, index }) => (
-            <div
-              key={name}
-              title={
-                index === 3
-                  ? rejected
-                    ? "Signing rejected"
-                    : signed
-                      ? "Signed"
-                      : "Not yet signed"
-                  : name
-              }
-            >
-              <div
-                data-active-phase={
-                  (animating && index === animatedStep) || undefined
+          {phases.map(({ name, index }, position) => {
+            const live = animating && index === animatedStep;
+            const last = position === phases.length - 1;
+            const wrong = (index === 1 && failed) || (index === 3 && rejected);
+            const done = index <= step || (index === 3 && signed);
+            return (
+              <li
+                key={name}
+                title={
+                  index === 3
+                    ? rejected
+                      ? "Signing rejected"
+                      : signed
+                        ? "Signed"
+                        : "Not yet signed"
+                    : name
                 }
-                style={
-                  animating && index === animatedStep
-                    ? {
-                        backgroundImage:
-                          "linear-gradient(90deg, var(--aomi-accent-subtle), var(--aomi-accent), var(--aomi-accent-subtle))",
-                        backgroundSize: "200% 100%",
-                      }
-                    : undefined
-                }
-                // A CSS loop, not a motion one: it starts the moment the row
-                // mounts, even inside a presence that skips first-render
-                // animations (that froze a freshly staged row).
-                className={cn(
-                  animating &&
-                    index === animatedStep &&
-                    "animate-phase-sweep motion-reduce:animate-none",
-                  "h-[3px] rounded-full transition-colors motion-reduce:transition-none",
-                  (index === 1 && failed) || (index === 3 && rejected)
-                    ? "bg-aomi-danger"
-                    : index <= step || (index === 3 && signed)
-                      ? "bg-aomi-accent"
-                      : "bg-aomi-border",
-                )}
-              />
-              <span
-                className={cn(
-                  "type-label mt-1.5 block truncate leading-3 transition-colors",
-                  animating && index === animatedStep
-                    ? "text-aomi-fg font-medium"
-                    : index <= step || (index === 3 && signed)
-                      ? "text-aomi-muted"
-                      : "text-aomi-muted-soft",
-                )}
               >
-                {name}
-              </span>
-            </div>
-          ))}
-        </div>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex h-2 items-center",
+                    wrong
+                      ? "text-aomi-danger"
+                      : done || live
+                        ? "text-aomi-accent"
+                        : "text-aomi-border",
+                  )}
+                >
+                  {/* The thread after the live pearl moves. The last pearl has
+                      no thread, so it breathes instead. */}
+                  <span
+                    data-active-phase={(live && last) || undefined}
+                    className={cn(
+                      "size-2 shrink-0 rounded-full border-[1.5px] border-current transition-colors motion-reduce:transition-none",
+                      ((done && !live) || wrong) && "bg-current",
+                      live &&
+                        "bg-aomi-accent-subtle ring-aomi-accent-subtle ring-[3px]",
+                      live &&
+                        last &&
+                        "animate-pulse motion-reduce:animate-none",
+                    )}
+                  />
+                  {last ? null : (
+                    <span
+                      data-active-phase={live || undefined}
+                      style={
+                        live
+                          ? {
+                              backgroundImage:
+                                "linear-gradient(90deg, var(--aomi-border), var(--aomi-accent), var(--aomi-border))",
+                              backgroundSize: "200% 100%",
+                            }
+                          : undefined
+                      }
+                      className={cn(
+                        "h-[1.5px] flex-1",
+                        live
+                          ? "animate-phase-sweep motion-reduce:animate-none"
+                          : done
+                            ? "bg-current"
+                            : "bg-aomi-border",
+                      )}
+                    />
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    "type-label mt-1.5 block truncate leading-3 transition-colors",
+                    live
+                      ? "text-aomi-fg font-medium"
+                      : wrong
+                        ? "text-aomi-danger"
+                        : "text-aomi-muted",
+                  )}
+                >
+                  {name}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </m.div>
   );

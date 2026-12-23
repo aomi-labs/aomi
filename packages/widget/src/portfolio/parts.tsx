@@ -20,8 +20,6 @@ import {
   CaretUpIcon,
   ChartLineUpIcon,
   ChatCircleIcon,
-  CoinsIcon,
-  CreditCardIcon,
   HandCoinsIcon,
   HourglassMediumIcon,
   LockSimpleIcon,
@@ -30,6 +28,8 @@ import {
   TicketIcon,
   VaultIcon,
   WavesIcon,
+  TrayArrowDownIcon,
+  TrayArrowUpIcon,
   type IconComponent,
 } from "@/icons/ui-icons";
 import { traceIcon } from "@/thread/trace-icons";
@@ -408,8 +408,8 @@ const tileClass =
 
 const summaryIcons = {
   "in pools": WavesIcon,
-  deposited: CoinsIcon,
-  borrowed: CreditCardIcon,
+  deposited: TrayArrowDownIcon,
+  borrowed: TrayArrowUpIcon,
   staked: LockSimpleIcon,
   claimable: HandCoinsIcon,
   pending: HourglassMediumIcon,
@@ -456,8 +456,8 @@ export function PortfolioSummary({ totals }: { totals: PositionBreakdown }) {
 export function PositionSummary({ rows }: { rows: PositionRow[] }) {
   const totals = positionTotals(rows);
   const items = [
-    ["supplied", CoinsIcon],
-    ["borrowed", CreditCardIcon],
+    ["supplied", TrayArrowDownIcon],
+    ["borrowed", TrayArrowUpIcon],
     ["claimable", HandCoinsIcon],
   ] as const;
   const visible = items.filter(([role]) => totals[role] !== 0);
@@ -523,12 +523,12 @@ function PositionBalances({ group }: { group: PositionGroup }) {
       {shown.concat(fees).map((leg, index) => {
         const Icon =
           leg.sign < 0
-            ? CreditCardIcon
+            ? TrayArrowUpIcon
             : leg.role === "claimable" ||
                 leg.role === "reward" ||
                 leg.role === "fees"
               ? HandCoinsIcon
-              : CoinsIcon;
+              : TrayArrowDownIcon;
         return (
           <li
             key={index}

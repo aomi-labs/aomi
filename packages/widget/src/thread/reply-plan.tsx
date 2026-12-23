@@ -57,7 +57,9 @@ export function PlanCards({ rows }: { rows: PlanRow[] }) {
           <dd className="m-0 min-w-0">
             <span className="type-amount block [overflow-wrap:anywhere]">
               {value.replace(UNIT, "")}
-              <span className="type-body">{UNIT.exec(value)?.[0]}</span>
+              <span className="type-body tracking-normal">
+                {UNIT.exec(value)?.[0]}
+              </span>
             </span>
             {note && (
               <span className="type-meta text-aomi-muted block">{note}</span>

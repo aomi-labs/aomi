@@ -1,7 +1,13 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { XIcon } from "@/icons/ui-icons";
 
 import { ModalBackdrop } from "@/ui/modal-backdrop";
@@ -41,17 +47,52 @@ export function ModalShell({
   inspector?: boolean;
   children: ReactNode;
 }) {
+  const card = useRef<HTMLDivElement>(null);
+  // Focus moves into the window when it opens and back to its opener when it
+  // closes, so the keyboard never lands behind the backdrop.
+  useEffect(() => {
+    const opener = document.activeElement;
+    card.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
+  }, []);
+  const keepFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab" || !card.current) return;
+    // Menus and dialogs opened from here live outside the card.
+    if (!card.current.contains(event.target as Node)) return;
+    const stops = [
+      ...card.current.querySelectorAll<HTMLElement>(
+        "a[href], button, input, select, textarea, [tabindex]",
+      ),
+    ].filter(
+      (el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.checkVisibility(),
+    );
+    const [first, last] = [stops[0], stops.at(-1)];
+    const edge = event.shiftKey ? first : last;
+    if (
+      event.target === edge ||
+      (event.shiftKey && event.target === card.current)
+    ) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  };
   return (
     // The window layer: dialogs, sheets and menus opened from inside take the
     // higher modal and popover layers, so they land above it and its backdrop.
     <div className="z-window absolute inset-0 flex items-center justify-center">
       <ModalBackdrop aria-label={dismissLabel} onClick={onClose} />
       <div
+        ref={card}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
+        onKeyDown={keepFocus}
         aria-labelledby={labelledBy}
         className={cn(
-          "border-aomi-border bg-aomi-raised text-aomi-fg relative h-full w-full overflow-hidden",
+          "border-aomi-border bg-aomi-raised text-aomi-fg relative h-full w-full overflow-hidden outline-none",
           "max-md:animate-in max-md:fade-in-0 max-md:slide-in-from-bottom-3 motion-reduce:animate-none max-md:pb-[var(--aomi-safe-bottom,0px)] max-md:pt-[var(--aomi-safe-top,0px)] max-md:duration-base",
           "md:rounded-shell md:shadow-modal md:max-h-[92%] md:max-w-[96%] md:border",
           wide ? "md:h-[700px] md:w-[1120px]" : "md:h-[620px] md:w-[1000px]",

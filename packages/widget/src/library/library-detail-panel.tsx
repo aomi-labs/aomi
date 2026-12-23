@@ -318,7 +318,7 @@ export function LibraryDetailPanel({
         <div className="flex flex-1 flex-col gap-6 px-6 pb-6 pt-1">
           <header>
             <div className="flex items-start gap-3 pr-8">
-              <PackageTile iconUrl={packageIconUrl(row)} size="detail" />
+              <PackageTile id={row.id} iconUrl={packageIconUrl(row)} size="detail" />
               <div className="flex min-w-0 flex-col gap-0.5 pt-0.5">
                 <h2 className="type-title [overflow-wrap:anywhere]">
                   {row.display_name}
