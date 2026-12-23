@@ -119,7 +119,13 @@ const NOTICE_PHASES = new Set([
 ]);
 
 /** Presents the next durable Action and submits only an explicit user choice. */
-export function WalletReview() {
+export function WalletReview({
+  queue: visibleQueue,
+  onDismiss,
+}: {
+  queue?: CommitView[];
+  onDismiss?: (id: string) => void;
+} = {}) {
   const {
     pendingActions,
     actionAttempts,
@@ -131,7 +137,7 @@ export function WalletReview() {
     showNotification,
   } = useAomiRuntime();
   const wallet = useAomiWalletKit();
-  const queue = selectReviewQueue(commits, commitController);
+  const queue = visibleQueue ?? selectReviewQueue(commits, commitController);
   const liveCommit = queue[0];
   // Durable commit state owns execution once it can present the review. Keep
   // unrelated pending Actions as compatibility for sessions without one.
@@ -468,6 +474,15 @@ export function WalletReview() {
         connect={signerSwitch.connect}
         note={signerSwitch.note}
         rejectDisabled={Boolean(liveCommit && !liveCommit.action)}
+        onDismiss={
+          checkingSubmission && liveCommit && onDismiss
+            ? () => {
+                setBatchSubmission(null);
+                onDismiss(liveCommit.commit_id);
+              }
+            : undefined
+        }
+        pendingLabel={checkingSubmission ? "Checking…" : undefined}
         status={status ?? signerSwitch.error}
         statusIsError={
           Boolean(!status && signerSwitch.error) ||
@@ -493,7 +508,9 @@ export function WalletReview() {
             : void decide(true)
         }
         onApproveAll={
-          showBatchControls && groupIndex < groups.length - 1
+          !checkingSubmission &&
+          showBatchControls &&
+          groupIndex < groups.length - 1
             ? () => submit(queuedBatches)
             : undefined
         }

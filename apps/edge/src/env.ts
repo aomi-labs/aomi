@@ -39,9 +39,9 @@ export interface EdgeEnv {
   /** Manager cutover switch: set to move the control-plane routes off the backend pool. */
   MANAGER_ORIGIN?: string;
   CORS_ALLOWED_HOST_PATTERNS?: string;
-  /** Fleet-wide `aomi_run` admission per client IP (kernel/run-limit.ts); unbound admits all. */
+  /** Fleet-wide `run_code` admission per client IP (kernel/run-limit.ts); unbound admits all. */
   RUN_LIMIT_ANONYMOUS?: RateLimiter;
-  /** Fleet-wide `aomi_run` admission per signed-in caller (kernel/run-limit.ts); unbound admits all. */
+  /** Fleet-wide `run_code` admission per signed-in caller (kernel/run-limit.ts); unbound admits all. */
   RUN_LIMIT_SIGNED_IN?: RateLimiter;
   /** KV namespace for short-lived caches. */
   EDGE_CACHE?: EdgeCache;

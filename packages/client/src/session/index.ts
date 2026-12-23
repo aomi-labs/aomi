@@ -8,17 +8,12 @@ import type {
   TurnState,
 } from "../agent/types";
 import { ActionHandler } from "../actions";
-import {
-  CommitController,
-  isTerminalCommit,
-  type CommitReview,
-  type CommitView,
-} from "../commits";
+import { CommitController, isTerminalCommit } from "../commits";
 import { AgentApiError } from "../agent/transport";
 import { AomiError, isAomiError } from "../api-error";
 import { GuestSignInError } from "../guest-auth";
 import { AomiClient } from "../client";
-import { conversationMessages } from "./conversation";
+import { conversationMessages, projectCommitEvent } from "./conversation";
 import { activeWalletOf, type AomiActiveWallet } from "../account/wallets";
 import type { AomiClientOptions } from "../types";
 import type {
@@ -494,8 +489,10 @@ export class ClientSession {
       );
       if (
         this.turnState !== "awaiting_action" ||
-        (lastAction?.type === "action" && lastAction.request.type === "user_input")
-      ) this.startStreaming();
+        (lastAction?.type === "action" &&
+          lastAction.request.type === "user_input")
+      )
+        this.startStreaming();
     }
     if (page.has_more) this.startStreaming();
   }
@@ -912,7 +909,7 @@ export class ClientSession {
         this.events.push(event);
         this.storeVersion += 1;
         this.lastPageNewEvents += 1;
-        this.trackCallbackOwner(event);
+        projectCommitEvent(event, this.callbackOwners, this.commits);
         const ownsActiveTurn =
           (!inactiveTurnId || event.turn_id !== inactiveTurnId) &&
           this.canOwnActiveTurn(event);
@@ -926,29 +923,6 @@ export class ClientSession {
           this.turnId = event.turn_id ?? this.turnId;
         switch (event.type) {
           case "message":
-            if (
-              event.tool_result &&
-              [
-                "commit_txs",
-                "evm_commit_txs",
-                "svm_commit_txs",
-                "svm_commit_ix",
-                "svm_commit_tx",
-              ].includes(event.tool_name?.split("::").at(-1) ?? "")
-            ) {
-              try {
-                const result = JSON.parse(event.tool_result[1]) as {
-                  commits?: CommitView[];
-                  reviews?: Record<string, CommitReview>;
-                };
-                for (const [id, review] of Object.entries(result.reviews ?? {}))
-                  this.commits.ingestReview(id, review);
-                for (const view of result.commits ?? [])
-                  this.commits.ingest(view);
-              } catch {
-                /* A failed tool has no commit view. */
-              }
-            }
             if (
               event.sender === "agent" &&
               event.turn_id === this.timingTurnId &&
@@ -1105,56 +1079,6 @@ export class ClientSession {
       );
     }
     return true;
-  }
-
-  private trackCallbackOwner(event: Event): void {
-    if (
-      !event.turn_id ||
-      (event.type !== "message" && event.type !== "tool_complete")
-    )
-      return;
-    if (
-      ![
-        "commit_txs",
-        "evm_commit_txs",
-        "svm_commit_txs",
-        "svm_commit_ix",
-        "svm_commit_tx",
-      ].includes(event.tool_name?.split("::").at(-1) ?? "")
-    )
-      return;
-    try {
-      const value: unknown =
-        event.type === "message"
-          ? event.tool_result
-            ? JSON.parse(event.tool_result[1])
-            : undefined
-          : event.result;
-      if (!value || typeof value !== "object") return;
-      const result = value as { commits?: unknown; status?: unknown };
-      const entries = Array.isArray(result.commits)
-        ? result.commits
-        : result.status === undefined ||
-            result.status === "pending_approval" ||
-            result.status === "commit_staged"
-          ? [result]
-          : [];
-      for (const entry of entries) {
-        if (!entry || typeof entry !== "object") continue;
-        const commit = entry as {
-          commit_id?: unknown;
-          batch?: { batch_id?: unknown };
-        };
-        const operationId = commit.batch?.batch_id ?? commit.commit_id;
-        if (typeof operationId !== "string" || !operationId) continue;
-        const callbackTurnId = `broadcast-terminal:${operationId}`;
-        if (!this.callbackOwners.has(callbackTurnId)) {
-          this.callbackOwners.set(callbackTurnId, event.turn_id);
-        }
-      }
-    } catch {
-      // Failed or malformed tool output does not establish callback ownership.
-    }
   }
 
   private applyMessage(event: MessageEvent): void {
@@ -1512,15 +1436,22 @@ export class ClientSession {
     }
     const previous = this.snapshot;
     let liveMessages = previous?.liveMessages;
-    if (liveMessages?.length !== this.liveMessages.size ||
-        liveMessages.some(m => this.liveMessages.get(m.message_key ?? "") !== m)) {
+    if (
+      liveMessages?.length !== this.liveMessages.size ||
+      liveMessages.some((m) => this.liveMessages.get(m.message_key ?? "") !== m)
+    ) {
       liveMessages = [...this.liveMessages.values()];
     }
     const turns = this.terminalAcknowledgments;
     let terminalTurns = previous?.terminalTurns;
-    if (terminalTurns?.length !== turns.size ||
-        terminalTurns.some(({ turnId, state }) => turns.get(turnId) !== state)) {
-      terminalTurns = Array.from(turns, ([turnId, state]) => ({ turnId, state }));
+    if (
+      terminalTurns?.length !== turns.size ||
+      terminalTurns.some(({ turnId, state }) => turns.get(turnId) !== state)
+    ) {
+      terminalTurns = Array.from(turns, ([turnId, state]) => ({
+        turnId,
+        state,
+      }));
     }
     return {
       sessionId: this.sessionId,
@@ -1568,7 +1499,8 @@ export class ClientSession {
 
   private scheduleLivePublish(): void {
     if (this.livePublishTimer !== null) return;
-    const delay = LIVE_PUBLISH_INTERVAL_MS - (Date.now() - this.lastLivePublishAt);
+    const delay =
+      LIVE_PUBLISH_INTERVAL_MS - (Date.now() - this.lastLivePublishAt);
     const flush = () => {
       if (this.closed) return;
       this.lastLivePublishAt = Date.now();

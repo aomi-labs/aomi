@@ -39,7 +39,14 @@ export interface EvmWallet {
     onPhase?: (
       phase: Exclude<import("../commits").CommitSubmissionPhase, "preparing">,
     ) => void,
+    onAccepted?: (callsId: string) => void,
   ) => Promise<string[]>;
+  /** Read an existing wallet batch: its hashes, none when it never went out,
+   * undefined while the outcome is unknown. */
+  getCallsStatus?: (
+    id: string,
+    chainId: number,
+  ) => Promise<string[] | undefined>;
   /** Wait for a transaction's receipt on the wallet's own public client (one
    * confirmation). Display only: the Commit Service still settles the commit. */
   waitForReceipt?: (input: {

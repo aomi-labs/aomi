@@ -266,3 +266,19 @@ export function toViemSignMessageArgs(
     message: isHexBytes(nonTypedData) ? { raw: nonTypedData } : nonTypedData,
   };
 }
+
+export function uniqueReceiptHashes(
+  receipts:
+    | readonly { transactionHash?: unknown; hash?: unknown }[]
+    | undefined,
+): string[] | undefined {
+  if (!receipts?.length) return;
+  const unique = new Map<string, string>();
+  for (const receipt of receipts) {
+    const hash = receipt?.transactionHash ?? receipt?.hash;
+    if (typeof hash !== "string" || !hash) return;
+    const key = hash.toLowerCase();
+    if (!unique.has(key)) unique.set(key, hash);
+  }
+  return [...unique.values()];
+}

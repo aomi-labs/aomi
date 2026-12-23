@@ -27,7 +27,7 @@ import { useShallowStable } from "@/lib/use-shallow-stable";
 import { ThreadListSidebar } from "@/sidebar/thread-list-sidebar";
 import type { SidebarProduct } from "@/sidebar/product-switcher";
 import { ScheduledView } from "@/scheduled/view";
-import { ScheduledContext, ScheduledProvider } from "@/scheduled/frame";
+import { ScheduledProvider } from "@/scheduled/frame";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
 import { NotificationToaster } from "./notification";
 import { ControlBar, type ControlBarProps } from "@/controls";
@@ -44,9 +44,11 @@ import { useAgentIncludesUnverified } from "../library/use-package-catalog";
 import { UnverifiedAgentMark } from "../library/catalog-row";
 import { CurrentThreadStatus } from "./current-thread-status";
 import {
-  PortfolioProvider,
-  useOptionalPortfolio,
-} from "@/portfolio/portfolio-context";
+  FrameNavigationProvider,
+  useFrameNavigation,
+  type AomiPage,
+} from "./navigation";
+import { PortfolioProvider } from "@/portfolio/portfolio-context";
 import { PortfolioPage } from "@/portfolio/portfolio-page";
 
 // =============================================================================
@@ -120,6 +122,10 @@ type RootProps = {
   onThreadChange?: (threadId: string) => void;
   /** Adds the Portfolio page under New chat using the portfolio API. */
   portfolio?: "api";
+  /** The page to show. Omit it to let the frame keep its own. */
+  page?: AomiPage;
+  /** The person opened another page or picked a chat. */
+  onPageChange?: (page: AomiPage) => void;
 };
 
 type HeaderProps = {
@@ -193,6 +199,8 @@ const Root: FC<RootProps> = ({
   threadId,
   onThreadChange,
   portfolio,
+  page,
+  onPageChange,
 }) => {
   if (backendUrl === undefined)
     throw new Error(
@@ -234,39 +242,44 @@ const Root: FC<RootProps> = ({
           <WalletPickerProvider>
             <DisplayPrefetch />
             <ActivityPanelProvider>
-              <OptionalPortfolio source={portfolio}>
-                <SidebarProvider
-                  defaultOpen={defaultSidebarOpen}
-                  className="min-h-0! h-full"
-                >
-                  <div
-                    data-testid={testIds.frame}
-                    className={cn(
-                      "rounded-shell bg-aomi-bg shadow-modal flex h-full w-full overflow-hidden",
-                      className,
-                    )}
-                    style={frameStyle}
+              <FrameNavigationProvider {...{ page, onPageChange }}>
+                <OptionalPortfolio source={portfolio}>
+                  <SidebarProvider
+                    defaultOpen={defaultSidebarOpen}
+                    className="h-full min-h-0!"
                   >
-                    <ScheduledProvider
-                      viewer={account?.kind === "user" ? account.id : undefined}
-                    >
-                      {showSidebar && (
-                        <ThreadListSidebar
-                          walletPosition={walletPosition}
-                          walletFamilies={walletFamilies}
-                          walletConnectLabel={walletConnectLabel}
-                          walletAccountMenu={walletAccountMenu}
-                          products={products}
-                          currentProductId={currentProductId}
-                        />
+                    <div
+                      data-testid={testIds.frame}
+                      className={cn(
+                        "rounded-shell bg-aomi-bg shadow-modal flex h-full w-full overflow-hidden",
+                        className,
                       )}
-                      <SidebarInset className="@container relative flex min-h-0 min-w-0 flex-col">
-                        {children}
-                      </SidebarInset>
-                    </ScheduledProvider>
-                  </div>
-                </SidebarProvider>
-              </OptionalPortfolio>
+                      style={frameStyle}
+                    >
+                      <ScheduledProvider
+                        viewer={
+                          account?.kind === "user" ? account.id : undefined
+                        }
+                        restoring={account === undefined}
+                      >
+                        {showSidebar && (
+                          <ThreadListSidebar
+                            walletPosition={walletPosition}
+                            walletFamilies={walletFamilies}
+                            walletConnectLabel={walletConnectLabel}
+                            walletAccountMenu={walletAccountMenu}
+                            products={products}
+                            currentProductId={currentProductId}
+                          />
+                        )}
+                        <SidebarInset className="@container relative flex min-h-0 min-w-0 flex-col">
+                          {children}
+                        </SidebarInset>
+                      </ScheduledProvider>
+                    </div>
+                  </SidebarProvider>
+                </OptionalPortfolio>
+              </FrameNavigationProvider>
               <NotificationToaster />
             </ActivityPanelProvider>
             <WalletPicker />
@@ -300,15 +313,15 @@ const Header: FC<HeaderProps> = ({
   const { currentThreadId, getThreadMetadata } = useAomiRuntime();
   const marked = useAgentIncludesUnverified();
   const meta = getThreadMetadata(currentThreadId);
-  const portfolioOpen = useOptionalPortfolio()?.open ?? false;
-  const scheduledPage = useContext(ScheduledContext)?.page;
-  const currentTitle = scheduledPage
-    ? "Scheduled"
-    : portfolioOpen
-      ? "Portfolio"
-      : meta?.title && meta.title !== "New Chat"
-        ? meta.title
-        : null;
+  const { page } = useFrameNavigation();
+  const currentTitle =
+    page.name === "workflows"
+      ? "Workflows"
+      : page.name === "portfolio"
+        ? "Portfolio"
+        : meta?.title && meta.title !== "New Chat"
+          ? meta.title
+          : null;
 
   return (
     <header
@@ -359,8 +372,7 @@ const Composer: FC<ComposerProps> = ({
   className,
 }) => {
   const stableControlBarProps = useShallowStable(controlBarProps);
-  const portfolioOpen = useOptionalPortfolio()?.open ?? false;
-  const scheduledPage = useContext(ScheduledContext)?.page;
+  const { page } = useFrameNavigation();
   // Every thread part reads this context: a new value per host render would
   // re-render the whole transcript on each runtime update.
   const control = useMemo(
@@ -375,9 +387,9 @@ const Composer: FC<ComposerProps> = ({
   );
   return (
     <ComposerControlContext.Provider value={control}>
-      {scheduledPage ? (
-        <ScheduledView {...scheduledPage} />
-      ) : portfolioOpen ? (
+      {page.name === "workflows" ? (
+        <ScheduledView tab={page.tab} id={page.id} />
+      ) : page.name === "portfolio" ? (
         <PortfolioPage />
       ) : null}
       {/* The chat stays mounted under the page, so its draft and scroll
@@ -385,7 +397,7 @@ const Composer: FC<ComposerProps> = ({
       <div
         className={cn(
           "flex flex-1 flex-col overflow-hidden",
-          (portfolioOpen || scheduledPage) && "hidden",
+          page.name !== "chat" && "hidden",
           className,
         )}
       >

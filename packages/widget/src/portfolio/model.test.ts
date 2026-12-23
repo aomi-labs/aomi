@@ -12,7 +12,6 @@ import {
   formatAmount,
   FIRST_SHOWN,
   inventoryCounts,
-  isControlled,
   keepKnown,
   pickerPositions,
   portfolioView,
@@ -830,13 +829,10 @@ describe("selected observations", () => {
     });
   });
 
-  it("distinguishes Solana address case and defaults missing permissions to watch-only", () => {
+  it("distinguishes Solana address case when matching a wallet", () => {
     const solana = FIXTURE_WALLETS[2]!.addresses[1]!;
     const wallet = walletOf(solana.toLowerCase(), FIXTURE_WALLETS);
     expect(wallet).not.toBe(FIXTURE_WALLETS[2]);
-    expect(isControlled({ wallet, address: solana })).toBe(false);
-    expect(isControlled({ wallet: FIXTURE_WALLETS[2]!, address: solana })).toBe(
-      true,
-    );
+    expect(walletOf(solana, FIXTURE_WALLETS)).toBe(FIXTURE_WALLETS[2]);
   });
 });

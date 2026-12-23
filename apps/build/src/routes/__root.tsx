@@ -29,6 +29,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         },
       ],
       links: [
+        { rel: "icon", href: "/favicon.svg" },
         // Same URLs as the @font-face sources, so the preloads are reused.
         ...[
           geistLatin,

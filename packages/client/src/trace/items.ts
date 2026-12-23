@@ -99,8 +99,49 @@ export const buildTraceItems = <
   const invocationKey = (callId: string, agentId: string) =>
     `agent-${JSON.stringify([callId, agentId])}`;
   let agentOrder = 0;
+  const inline = new Map<string, T[]>();
+  const programs = new Map<string, T>();
+  let lastCodeCall: string | undefined;
+  for (const part of content) {
+    if (part.type !== "tool-call") continue;
+    lastCodeCall = part.codeCallId;
+    if (part.toolName === "run_code") programs.set(part.toolCallId, part);
+    if (!part.codeCallId) continue;
+    const steps = inline.get(part.codeCallId) ?? [];
+    steps.push(part);
+    inline.set(part.codeCallId, steps);
+  }
 
-  content.forEach((part, i) => {
+  // The introductory text is finalized after live code steps but before
+  // their parent result. Until that result arrives, its slot is at the end.
+  // Leave older, unrelated activity where it was.
+  const pending =
+    lastCodeCall && !programs.has(lastCodeCall) ? lastCodeCall : undefined;
+  const ordered: (TraceTextPart | T)[] = [];
+  for (const part of content) {
+    if (part.type === "tool-call") {
+      if (
+        part.codeCallId &&
+        (programs.has(part.codeCallId) || part.codeCallId === pending)
+      )
+        continue;
+      const steps = inline.get(part.toolCallId);
+      if (steps) ordered.push(...steps);
+    }
+    ordered.push(part);
+  }
+  if (pending) ordered.push(...(inline.get(pending) ?? []));
+
+  // A rejected program never ran. Once the agent makes progress, its
+  // compiler diagnostic is noise. Runtime checks and tool failures stay.
+  const lastSuccess = ordered.findLastIndex(
+    (part) =>
+      part.type === "tool-call" &&
+      part.toolName !== CONTEXT_STEP_TOOL &&
+      isFinished(part) &&
+      !isFailedStep(part.display, part.result),
+  );
+  ordered.forEach((part, i) => {
     if (part.type === "tool-call") {
       if (part.toolName === CONTEXT_STEP_TOOL) {
         const step = part.args as unknown as ContextStep;
@@ -113,7 +154,25 @@ export const buildTraceItems = <
         });
         return;
       }
-      if (part.toolName === "task") {
+      if (
+        part.toolName === "run_code" &&
+        i < lastSuccess &&
+        (part.result as { error?: { code?: string } } | null)?.error?.code ===
+          "invalid_program"
+      )
+        return;
+      if (part.toolName === "run_code" && inline.has(part.toolCallId)) {
+        // The individual tools tell the story. Keep a separate diagnostic
+        // only if the program failed outside a tool (e.g. a later check).
+        if (
+          !isFailedStep(part.display, part.result) ||
+          inline
+            .get(part.toolCallId)
+            ?.some((step) => isFailedStep(step.display, step.result))
+        )
+          return;
+      }
+      if (part.toolName === "task" || part.toolName === "run_workflow") {
         const resultAgentIds = taskResultAgentIds(part.result);
         const callId = part.toolCallId ?? `task-${i}`;
         // Batch children use <tool call>:<one-based index> on the wire.
@@ -186,9 +245,19 @@ export const buildTraceItems = <
         return;
       }
 
+      // A program can pause between batches. Wait for its own successful
+      // return before using the past-tense topic as the group's title.
+      const parent = part.codeCallId && programs.get(part.codeCallId);
+      const completed =
+        parent &&
+        isFinished(parent) &&
+        !isFailedStep(parent.display, parent.result);
       items.push({
         kind: "tool",
-        tool: part,
+        tool:
+          part.codeTopic && !completed
+            ? { ...part, codeTopic: undefined }
+            : part,
         key: part.toolCallId ?? `tool-${i}`,
       });
       return;
@@ -322,6 +391,31 @@ const inlineToolPart = (
 export const tracePart = (
   event: Event,
 ): { key: string; part: TracePart } | null => {
+  if (
+    event.type === "task_activity" &&
+    event.kind === "code" &&
+    event.parent_tool === "run_code"
+  ) {
+    const key = `code:${event.call_id}:${event.step_index}`;
+    return {
+      key,
+      part: {
+        type: "tool-call",
+        toolCallId: key,
+        codeCallId: event.call_id,
+        ...(event.topic && { codeTopic: event.topic }),
+        toolName: event.tool_name,
+        running: event.ok === undefined,
+        result:
+          event.ok === undefined
+            ? undefined
+            : event.ok
+              ? null
+              : { is_error: true },
+        ...(event.display && { display: event.display }),
+      },
+    };
+  }
   if (event.type === "message") {
     if (event.sender !== "agent") return null;
     const key = event.message_key ?? event.event_id;
@@ -354,12 +448,14 @@ export const mergeTracePart = (
   part: TracePart,
 ): TracePart =>
   previous?.type === "tool-call" && part.type === "tool-call"
-    ? {
-        ...previous,
-        ...part,
-        args: part.args ?? previous.args,
-        display: part.display ?? previous.display,
-      }
+    ? previous.codeCallId && isFinished(previous) && part.running
+      ? previous
+      : {
+          ...previous,
+          ...part,
+          args: part.args ?? previous.args,
+          display: part.display ?? previous.display,
+        }
     : part;
 
 /** One turn's events as trace rows, joined with its live delegated runs. */

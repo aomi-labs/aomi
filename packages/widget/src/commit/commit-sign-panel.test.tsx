@@ -13,7 +13,10 @@ import {
   commitCapabilities,
   type CommitHandle,
   type CommitRefView,
+  type WorkflowRun,
 } from "@aomi-labs/client";
+import { reviewState, RunReview } from "@/scheduled/run-review";
+import { confirmedEffects } from "@/scheduled/settlement";
 import { CommitSignPanel, commitRelativeTime } from "./commit-sign-panel";
 
 const signer = "0x1111111111111111111111111111111111111111";
@@ -123,7 +126,7 @@ const parked = (overrides: Partial<CommitRefView> = {}) =>
     approval: {
       state: "pending",
       client: "mcp",
-      expires_at: 1_760_530_200,
+      expires_at: Math.floor(Date.now() / 1000) + 600,
       approved_at: null,
       approved_by: null,
     },
@@ -278,6 +281,50 @@ describe("CommitSignPanel", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Reject|Send/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
+  });
+
+  it("checks an interrupted bundle without another signature or submission", async () => {
+    const { handle, writes } = await open(
+      view({
+        broadcaster: "wallet",
+        wallet_attempt: {
+          attempt_id: "attempt-1",
+          transport: "send_calls",
+          state: "awaiting_wallet",
+          transaction_id: null,
+          failure_code: null,
+        },
+      }),
+    );
+    kit.identity.address = undefined;
+    const refresh = vi.spyOn(handle, "refresh");
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(writes).toEqual([]);
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("never says nothing was signed once the wallet was asked", async () => {
+    const { handle } = await open(
+      view({
+        state: "expired",
+        failure_code: "commit_expired",
+        action: null,
+        wallet_attempt: {
+          attempt_id: "attempt-1",
+          transport: "send_calls",
+          state: "awaiting_wallet",
+          transaction_id: null,
+          failure_code: null,
+        },
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      screen.getByText(/couldn’t confirm what your wallet did/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Nothing was signed/)).toBeNull();
   });
 
   it("follows Commit Service, not the wallet's receipt, until it confirms", async () => {
@@ -481,6 +528,153 @@ describe("CommitSignPanel · sequential batch", () => {
     return { handle, writes };
   }
 
+  const receipt: WorkflowRun = {
+    job_id: "job",
+    thread_id: "workflow",
+    parent_thread_id: "cli-thread",
+    source: "chat",
+    name: "Swap",
+    permission: "ask",
+    status: "needs_signature",
+    started_at: 1,
+    last_active_at: 2,
+    inputs: {},
+    steps: [],
+    summary: null,
+    transactions: [ref, second].map((id) => ({
+      ref: id,
+      chain: "1",
+      family: "evm",
+      state: "needs_signature",
+      version: 2,
+      signer,
+      expires_at: 1_900_000_000,
+      batch: "batch_1",
+    })),
+  };
+
+  it("opens one matching workflow review and never signs on mount", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+      const path = String(input);
+      if (path.includes(ref)) return Response.json(leg(0));
+      if (path.includes(second)) return Response.json(leg(1, { action: null }));
+      return Response.json({ connections: [] });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const { rerender } = render(<RunReview run={receipt} close={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: SEND })).toBeTruthy();
+    expect(
+      screen.getAllByRole("region", { name: "Transaction request" }),
+    ).toHaveLength(1);
+    expect(signTransaction).not.toHaveBeenCalled();
+    const region = screen.getByRole("region", { name: "Transaction request" });
+    const ahead = {
+      ...receipt,
+      transactions: receipt.transactions!.map((tx) => ({ ...tx, version: 3 })),
+    };
+    rerender(<RunReview run={ahead} close={vi.fn()} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(region.isConnected).toBe(true);
+    expect(region.closest("[inert]")).toBeTruthy();
+    rerender(<RunReview run={receipt} close={vi.fn()} />);
+    expect(region.closest("[inert]")).toBeNull();
+    rerender(<RunReview run={{ ...receipt, test: true }} close={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    rerender(
+      <RunReview run={{ ...receipt, permission: "read" }} close={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+  });
+
+  it("keeps one Send through a receipt update while the wallet is open", async () => {
+    const views = new Map([
+      [ref, leg(0)],
+      [second, leg(1, { action: null })],
+    ]);
+    const writes: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(async (input, init) => {
+        const id = [ref, second].find((key) => String(input).includes(key));
+        if (!id) return Response.json({ connections: [] });
+        if (init?.method === "POST") {
+          writes.push(id);
+          if (id === ref) {
+            views.set(ref, done(0, "confirmed"));
+            views.set(second, leg(1));
+          } else views.set(second, done(1, "confirmed"));
+        }
+        return Response.json(views.get(id));
+      }),
+    );
+    let confirm!: (value: string) => void;
+    signTransaction.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          confirm = resolve;
+        }),
+    );
+    const { rerender } = render(<RunReview run={receipt} close={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: SEND }));
+    await waitFor(() => expect(signTransaction).toHaveBeenCalledTimes(1));
+    const [first, next] = receipt.transactions!;
+    rerender(
+      <RunReview
+        run={{ ...receipt, transactions: [{ ...first!, version: 3 }, next!] }}
+        close={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => confirm("0xsigned"));
+    await waitFor(() => expect(writes).toEqual([ref, second]), {
+      timeout: 3000,
+    });
+    expect(signTransaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a stale, incomplete, rearranged or unrelated workflow batch", async () => {
+    const { handle } = await openBatch("confirmed");
+    const rows = receipt.transactions!;
+    const matches = (requests: typeof rows) =>
+      reviewState(handle, "cli-thread", requests) === "ready";
+    expect(matches(rows)).toBe(true);
+    expect(matches(rows.slice(1))).toBe(false);
+    expect(matches([...rows].reverse())).toBe(false);
+    expect(reviewState(handle, "other", rows)).toBe("invalid");
+    for (const edit of [
+      { signer: "other" },
+      { chain: "2" },
+      { version: 3 },
+      { batch: "elsewhere" },
+    ])
+      expect(matches([{ ...rows[0]!, ...edit }, rows[1]!])).toBe(false);
+  });
+
+  it("counts a shared confirmed receipt once and ignores simulated or failed changes", () => {
+    const effects = {
+      balance_changes: [{ asset: "native", direction: "in", amount: "0.005" }],
+      gas: { native_cost: "0.000000000000000001" },
+    };
+    const one = { ...done(0, "confirmed"), effects };
+    const again = {
+      ...done(1, "confirmed"),
+      transaction_id: one.transaction_id,
+      effects,
+    };
+    expect(confirmedEffects([one, again])).toMatchObject({
+      fee: "0.000000000000000001",
+      changes: [{ amount: "0.005" }],
+    });
+    expect(
+      confirmedEffects([one, { ...again, transaction_id: "new" }]).fee,
+    ).toBe("0.000000000000000002");
+    expect(confirmedEffects([one, done(1, "confirmed")]).fee).toBeUndefined();
+    expect(confirmedEffects([{ ...one, state: "failed" }, leg(1)])).toEqual({
+      changes: [],
+      fee: undefined,
+    });
+  });
+
   it("sends every leg from one click, then reports the batch", async () => {
     const { handle, writes } = await openBatch("confirmed");
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
@@ -505,7 +699,11 @@ describe("CommitSignPanel · sequential batch", () => {
 
     fireEvent.click(screen.getByRole("button", { name: SEND }));
     expect(
-      await screen.findByRole("button", { name: SEND }, { timeout: 3000 }),
+      await screen.findByRole(
+        "button",
+        { name: "Send transaction" },
+        { timeout: 3000 },
+      ),
     ).toBeTruthy();
     expect(writes).toEqual([ref]);
     expect(signTransaction).toHaveBeenCalledTimes(1);

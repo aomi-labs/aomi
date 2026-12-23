@@ -22,7 +22,7 @@ export type Route = {
   /** In failover order. */
   targets: URL[];
   headers?: HeaderPolicy;
-  buildTool?: "aomi_run" | "aomi_read" | "aomi_retrieve" | "aomi_commit";
+  buildTool?: "run_code" | "aomi_read" | "aomi_retrieve" | "aomi_commit";
   /** Hosted-agent placement: probe the targets for this `publisher/name`. */
   agent?: string;
   /** Payment routes admit exact methods only. */
@@ -266,7 +266,7 @@ export function resolveRoute(
     if (mirror)
       return one("builds", cfg.apiServer, pathname, search, {
         headers: MIRROR_HEADERS,
-        buildTool: pathname === "/v1/run" ? "aomi_run"
+        buildTool: pathname === "/v1/run" ? "run_code"
           : !pathname.startsWith("/v1/builds/") ? undefined
           : pathname.endsWith("/retrieve") ? "aomi_retrieve"
           : pathname.endsWith("/commit") ? "aomi_commit" : "aomi_read",

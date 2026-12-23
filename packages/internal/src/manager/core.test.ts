@@ -139,9 +139,7 @@ describe("manager operate observability", () => {
     fetchMock.mockResolvedValueOnce(
       Response.json({
         scope: "owned_agents",
-        projects: [
-          { project: { id: 42, installation_id: 123 } },
-        ],
+        projects: [{ project: { id: 42, installation_id: 123 } }],
         agents: [],
         dashboard_links: [],
       }),
@@ -296,6 +294,34 @@ describe("manager operate logs", () => {
         prefix: "sk-proj",
       },
     });
+  });
+
+  it("reads an invocation's JSON arguments as JSON text", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          projects: [],
+          logs: [
+            {
+              id: "1",
+              kind: "invocation",
+              args: { coin: "eth" },
+              result: "ok",
+            },
+            { id: "2", kind: "event" },
+          ],
+          next_cursor: null,
+        }),
+      ),
+    );
+
+    const { logs } = await client().listUserLogs({ githubUserId: "4738254" });
+
+    expect(logs.map(({ args, result }) => ({ args, result }))).toEqual([
+      { args: '{"coin":"eth"}', result: "ok" },
+      { args: null, result: null },
+    ]);
   });
 });
 

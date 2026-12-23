@@ -56,6 +56,36 @@ const branch: Event = {
 };
 
 describe("durable conversation branches", () => {
+  it("removes a wallet callback and its late events only with the replaced turn", () => {
+    const callback = "broadcast-terminal:old-batch";
+    const events = [
+      ...ledger,
+      {
+        ...message(8, "selected", "agent", ""),
+        tool_name: "evm_commit_txs",
+        tool_result: [
+          "Commit",
+          JSON.stringify({
+            commits: [{ commit_id: "a", batch: { batch_id: "old-batch" } }],
+          }),
+        ],
+      } satisfies MessageEvent,
+      message(9, callback, "agent", "Wallet request expired before signing."),
+      { ...branch, sequence: 10 },
+      message(11, callback, "agent", "Late receipt"),
+      message(12, "broadcast-terminal:other", "agent", "Other receipt"),
+    ];
+    expect(conversationMessages(events).map((event) => event.content)).toEqual([
+      "Earlier context",
+      "Earlier answer",
+      "Remove EURC on Base",
+      "Other receipt",
+    ]);
+    expect(events.filter((event) => event.turn_id === callback)).toHaveLength(
+      2,
+    );
+  });
+
   it("edits the selected request in place, removes later traces, and survives replay", () => {
     const events = [
       ...ledger,

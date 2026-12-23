@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { cn } from "@/lib/cn";
+import { CaretDownIcon } from "@/icons/ui-icons";
 
 const EASE = "cubic-bezier(.22,.8,.26,1)";
 
@@ -227,11 +228,8 @@ export const Fold: FC<{
   </div>
 );
 
-const ROWS = 5;
-const MAX_PX = 320;
-
 /**
- * An opened list: at most five steps high, the rest scrolls under soft edges.
+ * An opened list scrolls under soft edges. Workflow sheets use one flat list.
  * While working it follows the newest step until the reader scrolls up; a
  * finished list opens at its first step.
  */
@@ -241,9 +239,19 @@ export const StepWindow: FC<{
   count: number;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
-  more: (expanded: boolean, count: number) => ReactNode;
+  stepCount?: number;
+  flat?: boolean;
   children: ReactNode;
-}> = ({ open, live, count, expanded, onExpandedChange, more, children }) => {
+}> = ({
+  open,
+  live,
+  count,
+  expanded,
+  onExpandedChange,
+  stepCount = count,
+  flat,
+  children,
+}) => {
   const viewport = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLSpanElement>(null);
@@ -290,8 +298,12 @@ export const StepWindow: FC<{
       ];
       const heights = rows.map((row) => row.scrollHeight);
       const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-      const next = Math.round(Math.min(MAX_PX, sum(heights.slice(-ROWS)))) + 14;
-      setCap(rows.length > ROWS && sum(heights) + 18 - next > 24 ? next : null);
+      const limit = flat ? 4 : 5;
+      const next =
+        Math.round(Math.min(flat ? 276 : 320, sum(heights.slice(-limit)))) + 14;
+      setCap(
+        rows.length > limit && sum(heights) + 18 - next > 24 ? next : null,
+      );
       if (live && follow.current) chase();
       edges();
     };
@@ -302,7 +314,7 @@ export const StepWindow: FC<{
       observer.disconnect();
       cancelAnimationFrame(frame.current);
     };
-  }, [live, count]);
+  }, [live, count, flat]);
 
   useIsomorphicLayoutEffect(() => {
     const el = viewport.current;
@@ -349,7 +361,11 @@ export const StepWindow: FC<{
         >
           <div
             ref={body}
-            className="border-aomi-border ml-[7px] border-l-[1.5px] py-1 pl-[17.5px]"
+            className={cn(
+              "py-1",
+              !flat &&
+                "border-aomi-border ml-[7px] border-l-[1.5px] pl-[17.5px]",
+            )}
           >
             {children}
           </div>
@@ -358,7 +374,7 @@ export const StepWindow: FC<{
           ref={top}
           aria-hidden
           className={cn(
-            "aui-working-trace-edge-fade-top z-1 pointer-events-none absolute inset-x-0 top-0 h-[52px]",
+            "aui-working-trace-edge-fade-top pointer-events-none absolute inset-x-0 top-0 z-1 h-[52px]",
             !capped && "hidden",
           )}
           style={{ opacity: 0 }}
@@ -367,7 +383,7 @@ export const StepWindow: FC<{
           ref={bottom}
           aria-hidden
           className={cn(
-            "aui-working-trace-edge-fade-bottom z-1 pointer-events-none absolute inset-x-0 bottom-0 h-[52px]",
+            "aui-working-trace-edge-fade-bottom pointer-events-none absolute inset-x-0 bottom-0 z-1 h-[52px]",
             !capped && "hidden",
           )}
           style={{ opacity: 0 }}
@@ -377,9 +393,18 @@ export const StepWindow: FC<{
         <button
           type="button"
           onClick={() => onExpandedChange(!expanded)}
-          className="aui-working-trace-more text-aomi-muted hover:text-aomi-fg rounded-control type-control ml-[26px] flex min-h-7 items-center gap-2.5 transition-colors"
+          className={cn(
+            "aui-working-trace-more text-aomi-muted hover:text-aomi-fg rounded-control type-control flex min-h-7 items-center gap-2.5 transition-colors",
+            !flat && "ml-[26px]",
+          )}
         >
-          {more(expanded, count)}
+          <CaretDownIcon
+            className={cn(
+              "duration-slow mx-0.5 size-3 opacity-75 transition-[rotate]",
+              expanded && "rotate-180",
+            )}
+          />
+          {expanded ? "Show fewer" : `Show all ${stepCount} steps`}
         </button>
       )}
     </>

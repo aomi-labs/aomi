@@ -139,7 +139,12 @@ export async function promote(input: {
     input.kind === "package"
       ? paths.packagePromote(input.name)
       : paths.agentPromote(input.name);
-  const body = promotionBody(input);
+  // Manager refuses a builder-paid agent with no provider key assigned, which
+  // would go live unable to answer.
+  const body = {
+    ...promotionBody(input),
+    ...(input.kind === "agent" && { require_sponsor: true }),
+  };
   try {
     return await json<{ live: number }>(url, "Promote", send("POST", body));
   } catch (error) {
@@ -251,11 +256,14 @@ type PublishedRelease = {release: { number: number }; warnings?: string[]};
 export const publishBundle = (id:string, bundle:Blob) =>
   json<PublishedRelease>(paths.packageReleases(id),"Publish package",{method:"POST",body:bundle});
 
-export function publishVoice(publisher:string,name:string,packages:string[],instructions:string) {
+/** Who pays for an agent's model usage: each person, or the builder's provider key. */
+export type ModelCost = NonNullable<Agent["live"]>["manifest"]["model_cost"];
+
+export function publishVoice(publisher:string,name:string,packages:string[],instructions:string,modelCost:ModelCost) {
   const voice = "agents/"+name+".md";
   // JSON is a YAML document, including for slugs or names that resemble YAML scalars.
   const root = JSON.stringify({ project:{publisher}, packages:[], agents:[
-    {name,display_name:name,voice,packages,model_cost:"builder",audience:"public"}
+    {name,display_name:name,voice,packages,model_cost:modelCost,audience:"public"}
   ]});
   return json<PublishedRelease>(paths.agentReleases(publisher+"/"+name),"Publish agent",
     send("POST",{root,files:{[voice]:instructions}}));

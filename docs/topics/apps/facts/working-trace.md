@@ -9,6 +9,9 @@ sources_of_truth:
   - packages/widget/src/thread/trace-display.ts
   - packages/widget/src/thread/trace-icons.tsx
   - packages/widget/src/thread/trace-burst.tsx
+  - packages/widget/src/thread/trace-motion.tsx
+  - packages/widget/src/scheduled/run-trace.tsx
+  - packages/widget/src/scheduled/use-run.ts
   - packages/widget/src/thread/trace-line.tsx
   - packages/widget/src/thread/working-agent.tsx
   - packages/widget/src/thread/working-trace-rows.tsx
@@ -22,6 +25,38 @@ steps, the host supplies the title, icon and chips. Each `tool_update`, `tool_co
 inline tool message carries `display` (OpenAPI `Display`), and so does every
 `CommitView`. The widget supplies group headings and counts. Portal and
 embedded widgets consume the same implementation.
+
+Main chat, subagents, instruction workflows and scripts share tool rows.
+Within each attempt, successful output pages join their producer by call ID.
+Failed or unmatched pages remain visible. Notes separate groups of repeated
+reads. Simulations can still attribute movements across a note. Overview
+chips come from the complete snapshot at execution time, so a clipped
+preview or a receipt can show the same wallet, token and position marks.
+Older full results can supply missing counts. A partial preview never draws
+on today's balances.
+
+In the standalone workflow sheet one run starts expanded. Its steps align
+with the trace header. Chat and the sheet share a scrolling window, edge
+fades, follow behavior and the control to reveal all steps. The sheet has room
+for four steps before folding the overflow. The authenticated activity stream
+merges starts and finishes by step index. A reconnect replays the same
+indices. Completed activity stays visible while a wallet request arrives and
+the host finishes persisting the receipt. The receipt then supplies the steps.
+The workflow header follows the run outcome. A failed program or read that a
+later step made good is left out, any other failed step stays visible. The
+parent presents the final report once. Only the outer trace shows elapsed
+time, anchored to the active turn on rerun.
+
+The wallet review keeps its place while the commit catches up to a newer
+receipt version. Signing pauses during this gap. Changes to the signer,
+network, thread or ordered batch fail verification. Confirmed receipts count
+each transaction hash once and price actual gas using nearby historical
+prices when available. The exact native fee remains available.
+
+A completed turn folds once the answer is ready and the pointer and keyboard
+focus have left the steps. Opening a step preserves its expansion inside the
+folded trace. Reopening the finished trace keeps it open. Waiting, failed and
+interrupted turns do not auto-fold.
 
 ## Questions
 
@@ -37,7 +72,9 @@ These controls never approve a wallet action.
 The widget omits internal `tool_search` calls from main and delegated traces
 unless they fail. Filtering happens before grouping and counting, after
 identifying the final answer. The transcript retains all calls. Package
-activation stays visible.
+activation stays visible. A rejected `run_code` program (`invalid_program`)
+drops out of the trace once a later call succeeds in that turn. Runtime checks,
+guard decisions and failed tool calls stay visible in the expanded list.
 
 A step's row is `display.icon` (always a kind-of-action glyph: read, coins,
 search, quote, prepare, stage, simulate, sign, approve, package, web, wallet,
@@ -134,15 +171,22 @@ Sibling unsigned expiry receipts appear once with a count.
 
 ![Five requests expanded in the Portal browser test](wallet-requests.png)
 
+The sidebar lists packages activated by the main agent or a child, once per
+package in first activation order. Multiple skills from one package share a
+chip. When the child result is clipped, the host's activation chips identify
+the packages. Child previews never create transaction cards.
+
 Package activations appear in order alongside the calls before and
 after them. Open the burst to see each activation's package name and icon.
 The five-row window follows the newest work while running and opens at the
 first step on replay. “Show all” expands the list in place.
 
-A closed burst shows the most recent unresolved failure. A successful retry
-of the same tool with identical recorded, nonempty arguments clears that
-failure from the heading. The original step stays in the list. Otherwise the
-heading shows the newest non-quiet row, or the last row if all are quiet.
+A closed burst shows the most recent unresolved failure. Later successful,
+non-quiet work can take the heading from a failed read. A failed action
+such as staging or simulation keeps the heading until the same tool succeeds
+with identical recorded, nonempty arguments. Signing failures always remain
+prominent. Otherwise the heading shows the newest non-quiet row, or the last
+row if all are quiet.
 A muted “N steps” counts all steps in the list as they arrive, even while
 the heading animates. A single step has no count.
 The old title fades up and out as the new row slides in from below.
