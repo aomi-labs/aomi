@@ -136,7 +136,7 @@ describe("createAccountSessionProvider", () => {
       "signature",
     ].join(".");
     const getCredential = vi.fn().mockResolvedValue({
-      provider: "para",
+      provider: "privy",
       providerToken,
       keyId: "key-1",
     });
@@ -147,7 +147,7 @@ describe("createAccountSessionProvider", () => {
       }),
     );
     const adapter = createProviderCredentialAdapter({
-      provider: "para",
+      provider: "privy",
       environment: "BETA",
       getSubject: () => null,
       getCredential,

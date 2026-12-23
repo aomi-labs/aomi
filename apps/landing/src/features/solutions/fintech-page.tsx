@@ -140,7 +140,7 @@ const controlRows: readonly {
     status: "live",
   },
   {
-    title: "Signing integrations · Privy, Para",
+    title: "Signing integrations · Privy",
     body: "Provider-native scoped delegation through the wallet infrastructure a desk already operates.",
     status: "live",
   },

@@ -47,17 +47,12 @@ describe("published widget package boundaries", () => {
     "keeps %s free of static provider SDK imports",
     (entry) => {
       const imports = [...externalImports(entry)];
-      expect(imports.some((name) => name.startsWith("@getpara/"))).toBe(false);
       expect(imports.some((name) => name.startsWith("@privy-io/"))).toBe(false);
     },
   );
 
-  it("keeps provider entrypoints isolated from each other", () => {
-    const para = externalImports("providers/para.js");
+  it("loads the Privy SDK from its own entrypoint", () => {
     const privy = externalImports("providers/privy.js");
-    expect([...para].some((name) => name.startsWith("@privy-io/"))).toBe(false);
-    expect([...privy].some((name) => name.startsWith("@getpara/"))).toBe(false);
-    expect([...para].some((name) => name.startsWith("@getpara/"))).toBe(true);
     expect([...privy].some((name) => name.startsWith("@privy-io/"))).toBe(true);
   });
 
@@ -66,7 +61,6 @@ describe("published widget package boundaries", () => {
       "index.js",
       "frame.js",
       "host-composition.js",
-      "providers/para.js",
       "providers/privy.js",
     ]) {
       expect(readFileSync(resolve(packageRoot, "dist", entry), "utf8")).toMatch(

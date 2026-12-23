@@ -6,7 +6,6 @@ import type { VerifiedProviderIdentity } from "./descriptor";
 const queryMocks = vi.hoisted(() => ({
   createAomiUser: vi.fn(),
   findAomiUserById: vi.fn(),
-  findProviderSubjectOwners: vi.fn(),
   findSignalOwner: vi.fn(),
   lockIdentityResolutionKeys: vi.fn(),
   touchAomiUser: vi.fn(),
@@ -22,14 +21,10 @@ import {
   resolveVerifiedProviderIdentity,
 } from "../service/identity-resolution";
 
-const globalPolicy = {
-  subjectIsEnvironmentGlobal: true,
-};
-
 function identity(tenantId: string): VerifiedProviderIdentity {
   return {
-    provider: "para",
-    issuerEnvironment: "para:beta",
+    provider: "privy",
+    issuerEnvironment: "privy:prod",
     tenantId,
     subject: "shared-subject",
     expiresAt: 2_000_000_000,
@@ -45,7 +40,6 @@ describe("tenant-scoped identity resolution", () => {
       fn({ tx: true }),
     );
     queryMocks.findSignalOwner.mockResolvedValue(null);
-    queryMocks.findProviderSubjectOwners.mockResolvedValue([]);
     queryMocks.findAomiUserById.mockImplementation(async (id) => ({ id }));
     queryMocks.createAomiUser.mockResolvedValue({ id: "new-user" });
     queryMocks.upsertAuthIdentity.mockImplementation(async (input) => ({
@@ -63,7 +57,6 @@ describe("tenant-scoped identity resolution", () => {
     async (status) => {
       const input = {
         identity: identity("project-a"),
-        policy: globalPolicy,
         nativeWalletLookup: status,
       };
       await expect(resolveVerifiedProviderIdentity(input)).rejects.toThrow(
@@ -90,7 +83,6 @@ describe("tenant-scoped identity resolution", () => {
           email: { value: email, verified: true },
           metadata: { linkedAccounts: [social] },
         },
-        policy: globalPolicy,
         nativeWalletLookup: status,
         recoverySignals: [{ type: "email" as const, email }],
       };
@@ -129,7 +121,6 @@ describe("tenant-scoped identity resolution", () => {
     await expect(
       resolveVerifiedProviderIdentity({
         identity: identity("project-b"),
-        policy: globalPolicy,
         nativeWalletLookup: "attested",
         recoverySignals: [
           { type: "email", email: "shared@example.com" },
@@ -163,7 +154,7 @@ describe("tenant-scoped identity resolution", () => {
           ...identity("project-b"),
           walletAttestations: [
             {
-              provider: "para",
+              provider: "privy",
               providerWalletId: "wallet",
               family: "evm",
               chainScope: null,
@@ -171,7 +162,6 @@ describe("tenant-scoped identity resolution", () => {
             },
           ],
         },
-        policy: globalPolicy,
         nativeWalletLookup: "attested",
         recoverySignals: [
           {
@@ -190,7 +180,6 @@ describe("tenant-scoped identity resolution", () => {
     queryMocks.findSignalOwner.mockResolvedValue("user-a");
     const result = await resolveVerifiedProviderIdentity({
       identity: identity("project-a"),
-      policy: globalPolicy,
     });
 
     expect(result).toMatchObject({ created: false, user: { id: "user-a" } });
@@ -201,7 +190,6 @@ describe("tenant-scoped identity resolution", () => {
     queryMocks.createAomiUser.mockResolvedValue({ id: "stable-user-id" });
     const result = await resolveVerifiedProviderIdentity({
       identity: identity("project-a"),
-      policy: globalPolicy,
     });
 
     expect(result).toMatchObject({
@@ -232,7 +220,6 @@ describe("tenant-scoped identity resolution", () => {
         ...identity("project-a"),
         email: { value: "claimed@example.com", verified: true },
       },
-      policy: globalPolicy,
       displayName: "Claimed profile",
     });
 
@@ -246,29 +233,14 @@ describe("tenant-scoped identity resolution", () => {
     });
   });
 
-  it("keeps a globally stable subject on one canonical user across tenants", async () => {
-    queryMocks.findProviderSubjectOwners.mockResolvedValue(["user-a"]);
-    const result = await resolveVerifiedProviderIdentity({
-      identity: identity("project-b"),
-      policy: globalPolicy,
-    });
-
-    expect(result.user.id).toBe("user-a");
-    expect(queryMocks.upsertAuthIdentity).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user-a", tenantId: "project-b" }),
-    );
-  });
-
   it("fails closed when verified signals point to different owners", async () => {
-    queryMocks.findProviderSubjectOwners.mockResolvedValue(["user-a"]);
     queryMocks.findSignalOwner.mockImplementation(async (signal) =>
-      signal.type === "wallet" ? "user-b" : null,
+      signal.type === "wallet" ? "user-b" : "user-a",
     );
 
     await expect(
       resolveVerifiedProviderIdentity({
         identity: identity("project-b"),
-        policy: globalPolicy,
         recoverySignals: [
           {
             type: "wallet",
@@ -284,31 +256,19 @@ describe("tenant-scoped identity resolution", () => {
     expect(queryMocks.createAomiUser).not.toHaveBeenCalled();
   });
 
-  it("allows a provider policy to keep equal subjects distinct by tenant", async () => {
-    const result = await resolveVerifiedProviderIdentity({
-      identity: identity("project-b"),
-      policy: { ...globalPolicy, subjectIsEnvironmentGlobal: false },
-    });
-
-    expect(result).toMatchObject({ created: true, user: { id: "new-user" } });
-    expect(queryMocks.findProviderSubjectOwners).not.toHaveBeenCalled();
-  });
-
   it("rejects authenticated linking when another user owns the subject", async () => {
-    queryMocks.findProviderSubjectOwners.mockResolvedValue(["user-a"]);
+    queryMocks.findSignalOwner.mockResolvedValue("user-a");
     await expect(
       attachVerifiedProviderIdentityToUser({
         userId: "user-b",
         identity: identity("project-b"),
-        policy: globalPolicy,
       }),
     ).rejects.toBeInstanceOf(IdentityConflictError);
   });
 
   it("does not attach any identity when a recovery wallet belongs to another user", async () => {
-    queryMocks.findProviderSubjectOwners.mockResolvedValue(["user-a"]);
     queryMocks.findSignalOwner.mockImplementation(async (signal) =>
-      signal.type === "wallet" ? "user-b" : null,
+      signal.type === "wallet" ? "user-b" : "user-a",
     );
     const onAttached = vi.fn();
 
@@ -316,7 +276,6 @@ describe("tenant-scoped identity resolution", () => {
       attachVerifiedProviderIdentityToUser({
         userId: "user-a",
         identity: identity("project-a"),
-        policy: globalPolicy,
         recoverySignals: [
           {
             type: "wallet",
@@ -344,7 +303,7 @@ describe("tenant-scoped identity resolution", () => {
     expect(onAttached).not.toHaveBeenCalled();
   });
 
-  it("locks exact and global keys before querying and retries a uniqueness race", async () => {
+  it("locks the exact key before querying and retries a uniqueness race", async () => {
     const race = Object.assign(new Error("unique race"), { code: "23505" });
     queryMocks.withTransaction
       .mockRejectedValueOnce(race)
@@ -353,16 +312,12 @@ describe("tenant-scoped identity resolution", () => {
     await expect(
       resolveVerifiedProviderIdentity({
         identity: identity("project-a"),
-        policy: globalPolicy,
       }),
     ).resolves.toMatchObject({ user: { id: "new-user" } });
 
     expect(queryMocks.withTransaction).toHaveBeenCalledTimes(2);
     expect(queryMocks.lockIdentityResolutionKeys).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.stringContaining("aomi-provider-exact"),
-        expect.stringContaining("aomi-provider-subject"),
-      ]),
+      [expect.stringContaining("aomi-provider-exact")],
       { tx: true },
     );
     const lockKeys = queryMocks.lockIdentityResolutionKeys.mock.calls[0]?.[0];

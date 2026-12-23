@@ -11,8 +11,7 @@ import type {
 } from "@/wallet/config/types";
 import type { SvmNetworkOption } from "@/wallet/types";
 import type { Chain } from "viem";
-import type { ResolvedEvmWalletsConfig } from "@/wallet/catalog/evm-connector-catalog";
-import { loadParaAdapter, loadPrivyAdapter } from "./sdk-loaders";
+import { loadPrivyAdapter } from "./sdk-loaders";
 import type { SafeSvmWalletState } from "@/wallet/runtime/svm/wallet-runtime";
 
 /**
@@ -41,10 +40,6 @@ export type WalletProviderAdapter = {
     auth?: AuthConfig;
     providers?: ProvidersConfig;
   }) => boolean;
-  renderEvmRuntimeProvider?: (props: {
-    children: ReactNode;
-    config: ResolvedEvmWalletsConfig;
-  }) => ReactNode;
   renderComposer?: (props: {
     account?: AccountConfig;
     auth?: AuthConfig;
@@ -80,16 +75,12 @@ function loadOnce(
     }));
 }
 
-// Privy and Para load on demand when `auth` selects them; their eager entry
-// points replace these with adapters that need no load.
+// Privy loads on demand when `auth` selects it; its eager entry point replaces
+// this with an adapter that needs no load.
 const registry = new Map<string, WalletProviderAdapter>([
   [
     "privy",
     { id: "privy", authMode: "additive", load: loadOnce(loadPrivyAdapter) },
-  ],
-  [
-    "para",
-    { id: "para", authMode: "additive", load: loadOnce(loadParaAdapter) },
   ],
 ]);
 
@@ -105,8 +96,7 @@ export function getWalletProvider(
 
 /**
  * Run each registered adapter's sugar detector in registration order; the first
- * match wins. Replaces the previous isParaSugar/isPrivySugar chain without the
- * router naming a provider.
+ * match wins, so the router names no provider.
  */
 export function detectProviderSugar(
   input: AomiWalletKitProviderInput,

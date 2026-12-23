@@ -275,7 +275,7 @@ export function AomiWalletKitComposer({
     () => sheetChannel?.onClosed(() => setActivating(undefined)),
     [sheetChannel],
   );
-  // Privy and Para sign in through their own modal. Once it closes the row
+  // Privy signs in through its own modal. Once it closes the row
   // is Active, or the user gave up; either way stop waiting.
   const modalOpen = Boolean(auth.modalOpen);
   const modalWasOpen = useRef(modalOpen);

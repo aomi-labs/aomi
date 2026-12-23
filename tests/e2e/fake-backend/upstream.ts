@@ -683,7 +683,7 @@ const AGENT_WALLET = {
   label: "Trading",
   custom_label: null,
   browser_app: null,
-  provider: "para",
+  provider: "privy",
   created_at: 1_760_000_000,
   agent_wallet_id: "6f1c2b8e-0000-4000-8000-000000000900",
   maker_agent: null,

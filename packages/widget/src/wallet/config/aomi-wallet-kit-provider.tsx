@@ -457,7 +457,7 @@ function AomiEvmExternalWalletProvider({
   useEffect(() => {
     if (!authAdapter || authAdapterAvailable) return;
     console.warn(
-      `[aomi-wallet-kit] Auth provider "${authAdapter.id}" is requested by \`auth\` but unavailable: its public credential is missing (providers.${authAdapter.id} apiKey/appId). The wallet picker will show browser wallets only.`,
+      `[aomi-wallet-kit] Auth provider "${authAdapter.id}" is requested by \`auth\` but unavailable: its public credential is missing (providers.${authAdapter.id} appId). The wallet picker will show browser wallets only.`,
     );
   }, [authAdapter, authAdapterAvailable]);
   const shouldUseAuthAdapter = Boolean(
@@ -486,12 +486,7 @@ function AomiEvmExternalWalletProvider({
     </MaybeSvmWalletProvider>
   );
   // The provider SDK itself (`authAdapter.wrap`) is mounted above, by the islands.
-  return shouldUseAuthAdapter && authAdapter?.renderEvmRuntimeProvider ? (
-    authAdapter.renderEvmRuntimeProvider({
-      config: evmConfig,
-      children: runtimeChildren,
-    })
-  ) : (
+  return (
     <DefaultEvmRuntimeProvider
       config={evmConfig}
       reconnectOnMount={persistExternalWallet}
@@ -735,7 +730,7 @@ function WalletIslands({
   useEffect(() => {
     if (unknownProvider)
       store.publishFailure(
-        `Unknown wallet provider "${unknownProvider}". Use auth type "privy", "para" or "browser_wallet".`,
+        `Unknown wallet provider "${unknownProvider}". Use auth type "privy" or "browser_wallet".`,
       );
   }, [store, unknownProvider]);
   // Provider SDKs only host the EVM runtime; an SVM-only kit runs without them.

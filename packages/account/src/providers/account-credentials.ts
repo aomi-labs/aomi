@@ -3,11 +3,9 @@ import type {
   AomiAccountCredential,
   AccountCredentialProvider,
 } from "../types";
-import { paraIssuerEnvironmentForJwksUrl, verifyParaJwt } from "./para";
 import { verifyPrivyToken } from "./privy";
 import {
   privyTokenWalletAttestations,
-  validWalletAddress,
   type AttestedWallet,
   type AttestedWalletProvider,
 } from "./wallet-attestation";
@@ -115,7 +113,6 @@ export function createDefaultProviderCredentialVerifiers(
 ): ProviderCredentialVerifierRegistry {
   return {
     privy: createPrivyCredentialVerifier(env),
-    para: createParaCredentialVerifier(env),
   };
 }
 
@@ -157,95 +154,6 @@ function createPrivyCredentialVerifier(
       },
     };
   };
-}
-
-function createParaCredentialVerifier(
-  env: AccountAuthEnv,
-): ProviderCredentialVerifier {
-  return async (credential) => {
-    // The Para session JWT is the only Para token shape accepted today; keep
-    // the verifier branch local so future Para variants do not affect callers.
-    if (!env.paraAudience || !env.paraJwksUrl) {
-      throw new Error("Para JWKS verification is not configured");
-    }
-    const token = await verifyParaJwt({
-      token: credential.providerToken,
-      expectedAudience: env.paraAudience,
-      jwksUrl: env.paraJwksUrl,
-      keyId: credential.keyId,
-    });
-    return {
-      provider: "para",
-      issuerEnvironment: paraIssuerEnvironmentForJwksUrl(env.paraJwksUrl),
-      tenantId: token.audience,
-      walletAttestationProvider: "para",
-      token: {
-        subject: token.subject,
-        expiresAt: token.expiresAt,
-        email: token.email,
-        emailVerified: token.emailVerified,
-        displayLabel: token.displayLabel,
-        providerMetadata: {
-          expiresAt: token.expiresAt,
-          displayLabel: token.displayLabel,
-          wallets: token.wallets,
-          connectedWallets: token.connectedWallets,
-        },
-        walletAttestations: paraTokenWalletAttestations([
-          ...(token.wallets ?? []),
-          ...(token.connectedWallets ?? []),
-        ]),
-      },
-    };
-  };
-}
-
-export function paraTokenWalletAttestations(
-  rows: readonly unknown[],
-): AttestedWallet[] {
-  const wallets: AttestedWallet[] = [];
-  const seen = new Set<string>();
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-    const record = row as Record<string, unknown>;
-    const family = paraTokenWalletFamily(record.type);
-    const address = stringValue(record.address);
-    const providerWalletId = stringValue(record.id);
-    if (!family || !address || !providerWalletId) continue;
-    if (!validWalletAddress(family, address)) continue;
-    const key = `${family}:${family === "evm" ? address.toLowerCase() : address}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    wallets.push({
-      provider: "para",
-      providerWalletId,
-      family,
-      address,
-      chainScope: null,
-    });
-  }
-  return wallets;
-}
-
-function paraTokenWalletFamily(
-  value: unknown,
-): AttestedWallet["family"] | null {
-  switch (String(value ?? "").toUpperCase()) {
-    case "EVM":
-    case "ETHEREUM":
-      return "evm";
-    case "SOLANA":
-    case "SVM":
-      return "svm";
-    default:
-      return null;
-  }
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0
-    ? value.trim()
-    : undefined;
 }
 
 export function providerSessionUserSeed(

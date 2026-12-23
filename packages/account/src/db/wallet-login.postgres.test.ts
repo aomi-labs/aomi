@@ -351,7 +351,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
 
     await pool.query(
       `insert into signing_delegations(user_id, auth_provider_id, public_key_id, provider, kind, secret_handle)
-      values ($1,$2,$3,'para','agent_delegation',$4)`,
+      values ($1,$2,$3,'privy','agent_delegation',$4)`,
       [
         owner.userId,
         identity.rows[0].id,
@@ -406,6 +406,52 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
     expect(revoked.rows).toEqual([
       { revocation_reason: "account_deactivated" },
     ]);
+  });
+
+  it("lists an archived wallet's detached agent key nowhere, and keeps it", async () => {
+    const owner = await wallet("evm").signIn();
+    const provider = async (name: string, method: string) =>
+      (
+        await pool.query(
+          `insert into auth_providers
+             (user_id, provider, issuer_environment, tenant_id, subject, method,
+              value, created_at, updated_at)
+           values ($1, $2, 'test', 'test', $3, $4, $3, 1, 1) returning id`,
+          [owner.userId, name, randomUUID(), method],
+        )
+      ).rows[0].id;
+    // The cutover archived the wallet and set its key row's public_key_id to NULL.
+    const key = await pool.query(
+      `insert into public_keys
+         (chain_type, address, user_id, auth_provider_id, provider_managed,
+          signing_mode, created_at, updated_at)
+       values ('evm', $1, $2, $3, true, 'server_auto', 1, 1) returning id`,
+      [
+        privateKeyToAccount(generatePrivateKey()).address.toLowerCase(),
+        owner.userId,
+        await provider("para", "agent"),
+      ],
+    );
+    const keyId = String(key.rows[0].id);
+    // A Para login that can no longer sign in is not a second factor.
+    await provider("para", "para");
+
+    const { wallets } = await service.getAccountResponseForBetterAuthSession({
+      betterAuthUserId: owner.betterAuthUserId,
+    });
+    expect(wallets).toHaveLength(1);
+    expect(wallets[0]).toMatchObject({ kind: "external" });
+    const unlink = (walletId: string) =>
+      service.unlinkWallet({ userId: owner.userId, walletId });
+    expect(await unlink(keyId)).toBe("not_found");
+    expect(await unlink(wallets[0]!.id)).toBe("last_factor");
+
+    await service.deactivateAomiAccount({ userId: owner.userId });
+    const kept = await pool.query(
+      `select id::text from public_keys where user_id = $1`,
+      [owner.userId],
+    );
+    expect(kept.rows).toEqual([{ id: keyId }]);
   });
 
   for (const family of ["evm", "svm"] as const) {
@@ -517,7 +563,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
         [family === "evm" ? w.address.toLowerCase() : w.address],
       );
       await pool.query(
-        `update auth_providers set provider = 'para', method = 'para' where id = $1`,
+        `update auth_providers set provider = 'privy', method = 'privy' where id = $1`,
         [key.rows[0].auth_provider_id],
       );
       await pool.query(

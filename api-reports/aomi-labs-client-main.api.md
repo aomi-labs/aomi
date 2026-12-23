@@ -265,7 +265,7 @@ export type AccountGraphWallet = {
     providerWalletId?: string;
     chainScope?: string;
     chainId?: number;
-    linkedVia: "siwe" | "siws" | "para" | "privy" | "challenge" | "import" | "observed" | "migration" | (string & {});
+    linkedVia: "siwe" | "siws" | "privy" | "challenge" | "import" | "observed" | "migration" | (string & {});
     label?: string | null;
     walletApp?: string;
     verifiedAt?: number;

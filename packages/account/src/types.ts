@@ -11,7 +11,6 @@ export type KnownLinkedVia =
   | "siwe"
   | "siws"
   | "privy"
-  | "para"
   | "import"
   | "observed"
   | "migration";
@@ -21,7 +20,6 @@ export type KnownAuthIdentityProvider =
   | "siwe"
   | "siws"
   | "privy"
-  | "para"
   | "email"
   | "telegram";
 export type AuthIdentityProvider = KnownAuthIdentityProvider | (string & {});
@@ -169,18 +167,6 @@ export type VerifiedPrivyToken = {
   emailVerified?: boolean;
   displayLabel?: string;
   linkedAccounts?: unknown[];
-  rawClaims: Record<string, unknown>;
-};
-
-export type VerifiedParaJwt = {
-  subject: string;
-  audience: string;
-  expiresAt: number;
-  email?: string;
-  emailVerified?: boolean;
-  displayLabel?: string;
-  wallets?: unknown[];
-  connectedWallets?: unknown[];
   rawClaims: Record<string, unknown>;
 };
 

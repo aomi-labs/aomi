@@ -1,4 +1,4 @@
-import "@aomi-labs/widget/providers/para";
+import "@aomi-labs/widget/providers/privy";
 
 import { createPortalAomi } from "@/lib/portal-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -120,7 +120,7 @@ function WidgetAuthE2EPanel() {
   const exchangeProviderToken = useCallback(async () => {
     const credential = await walletKit.getAccountCredential?.();
     if (!credential) {
-      throw new Error("Para did not return a credential");
+      throw new Error("Privy did not return a credential");
     }
     const exchangePath = walletKit.accountUser
       ? "/v1/account/provider/exchange"
@@ -135,7 +135,7 @@ function WidgetAuthE2EPanel() {
         providerToken: credential.providerToken,
       }),
     });
-    const body = await readJsonOrThrow(response, "Para provider exchange");
+    const body = await readJsonOrThrow(response, "Privy provider exchange");
     pushLog(`provider exchange response: ${JSON.stringify(body)}`);
   }, [pushLog, walletKit]);
 
@@ -170,7 +170,7 @@ function WidgetAuthE2EPanel() {
         <header>
           <h1 className="type-title-page">Widget Auth E2E</h1>
           <p className="text-slate-600">
-            Para + account-backend harness for local verification.
+            Privy + account-backend harness for local verification.
           </p>
         </header>
 
@@ -179,12 +179,12 @@ function WidgetAuthE2EPanel() {
             className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() =>
-              void run("para google login", async () => {
+              void run("privy google login", async () => {
                 await walletKit.connectSocial?.("google");
               })
             }
           >
-            Para Google Login
+            Privy Google Login
           </button>
           <button
             className="rounded-control border px-3 py-2"
@@ -195,7 +195,7 @@ function WidgetAuthE2EPanel() {
               })
             }
           >
-            Open Para Account UI
+            Open Privy Account UI
           </button>
           <button
             className="rounded-control border px-3 py-2"
@@ -231,7 +231,7 @@ function WidgetAuthE2EPanel() {
               void run("exchange provider token", exchangeProviderToken)
             }
           >
-            Exchange Para Token
+            Exchange Privy Token
           </button>
           <button
             className="rounded-control border px-3 py-2"

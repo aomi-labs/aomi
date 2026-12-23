@@ -53,9 +53,6 @@ describe("edge deploy script", () => {
   it("passes provider settings to the deployed Worker", () => {
     const providers = {
       PRIVY_APP_ID: "privy-fixture",
-      PARA_JWT_AUDIENCE: "para-fixture",
-      PARA_JWKS_URL: "https://para.example/.well-known/jwks.json",
-      PARA_API_BASE_URL: "https://para.example",
     };
     const args = deployArgs({ ...staging, ...providers });
     for (const [name, value] of Object.entries(providers)) {

@@ -118,7 +118,7 @@ export type AomiAccount = {
     manageable?: boolean;
     actions?: readonly AomiAccountAction[];
     linked?: boolean;
-    linkedVia?: "para" | "privy" | "challenge" | "import" | "observed" | (string & {});
+    linkedVia?: "privy" | "challenge" | "import" | "observed" | (string & {});
     capability?: "read" | "write";
 };
 
@@ -314,17 +314,6 @@ export function AomiWalletKitProvider(input: AomiWalletKitProviderInput): JSX.El
 // @public (undocumented)
 export type AomiWalletKitProviderInput = AomiWalletKitProviderProps | {
     auth: {
-        provider: "para";
-        apiKey?: string;
-        environment?: "PROD" | "BETA";
-        methods?: readonly AuthMethodId[];
-        appName?: string;
-        appDescription?: string;
-        disableWorkers?: boolean;
-    };
-    children: ReactNode;
-} | {
-    auth: {
         provider: "privy";
         appId?: string;
         methods?: readonly AuthMethodId[];
@@ -340,7 +329,7 @@ export type AomiWalletKitProviderProps = {
         rpcMap: Record<number, string>;
     };
     initializing?: boolean;
-    preset?: "para" | "privy" | "wallets-only" | (string & {});
+    preset?: "privy" | "wallets-only" | (string & {});
     providers?: ProvidersConfig;
     auth?: AuthConfig;
     wallets?: WalletsConfig;

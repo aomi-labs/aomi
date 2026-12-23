@@ -133,7 +133,7 @@ describe("ExtUserProvider.setUser", () => {
 
     act(() => {
       ref.current!.setUser({
-        connection: { is_connected: true, provider: "para" },
+        connection: { is_connected: true, provider: "privy" },
         evm: {
           address: "0x1111111111111111111111111111111111111111",
           chain_id: 8453,
@@ -153,7 +153,7 @@ describe("ExtUserProvider.setUser", () => {
       "0x4444444444444444444444444444444444444444",
     );
     // Identity-static fields persist across the in-place switch.
-    expect(UserState.provider(u)).toBe("para");
+    expect(UserState.provider(u)).toBe("privy");
     expect(UserState.chainId(u)).toBe(8453);
     // ens belonged to the prior address and is cleared on the switch.
     expect(UserState.ensName(u)).toBeUndefined();
@@ -165,7 +165,7 @@ describe("ExtUserProvider.setUser", () => {
 
     act(() => {
       ref.current!.setUser({
-        connection: { is_connected: true, provider: "para" },
+        connection: { is_connected: true, provider: "privy" },
         evm: {
           address: "0x1111111111111111111111111111111111111111",
           chain_id: 8453,
@@ -183,6 +183,6 @@ describe("ExtUserProvider.setUser", () => {
 
     const u = ref.current!.user;
     expect(UserState.chainId(u)).toBe(8453);
-    expect(UserState.provider(u)).toBe("para");
+    expect(UserState.provider(u)).toBe("privy");
   });
 });

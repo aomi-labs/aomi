@@ -16,7 +16,6 @@ import {
 import {
   createDefaultProviderCredentialVerifiers,
   isVerifiedProviderTokenCredential,
-  nativeProviderResolutionPolicy,
   providerSessionUserSeed,
   toVerifiedProviderIdentity,
   type VerifiedProviderTokenCredential,
@@ -26,10 +25,7 @@ import type {
   AttestedWallet,
   AttestedWalletProvider,
 } from "../providers/wallet-attestation";
-import type {
-  VerifiedProviderIdentity,
-  WidgetProviderPolicy,
-} from "../providers/descriptor";
+import type { VerifiedProviderIdentity } from "../providers/descriptor";
 import {
   betterAuthWalletSignals,
   ensureAccountSchema,
@@ -100,7 +96,6 @@ export async function signInWithVerifiedProviderCredential(input: {
 
   const resolution = await signInWithVerifiedProviderIdentity({
     identity: prepared.identity,
-    policy: nativeProviderResolutionPolicy(prepared.identity.provider),
     additionalRecoverySignals: [betterAuthIdentity, ...betterAuthSignals],
     wallets: prepared.wallets,
     nativeWalletLookup: prepared.nativeWalletLookup,
@@ -130,7 +125,6 @@ export async function signInWithVerifiedProviderCredential(input: {
 
 export async function signInWithVerifiedProviderIdentity(input: {
   identity: VerifiedProviderIdentity;
-  policy: Pick<WidgetProviderPolicy, "subjectIsEnvironmentGlobal">;
   wallets?: readonly AttestedWallet[];
   nativeWalletLookup?: AttestedProviderWallets["status"];
   additionalRecoverySignals?: readonly SignalRef[];
@@ -142,7 +136,6 @@ export async function signInWithVerifiedProviderIdentity(input: {
   try {
     const resolution = await resolveVerifiedProviderIdentity({
       identity: input.identity,
-      policy: input.policy,
       nativeWalletLookup: input.nativeWalletLookup,
       recoverySignals: [
         ...(input.additionalRecoverySignals ?? []),
@@ -180,7 +173,6 @@ export async function signInWithVerifiedProviderIdentity(input: {
 export async function linkVerifiedProviderIdentityForUser(input: {
   userId: AomiUserId;
   identity: VerifiedProviderIdentity;
-  policy: Pick<WidgetProviderPolicy, "subjectIsEnvironmentGlobal">;
   wallets?: readonly AttestedWallet[];
   nativeWalletLookup?: AttestedProviderWallets["status"];
 }): Promise<ProviderLinkResult> {
@@ -190,7 +182,6 @@ export async function linkVerifiedProviderIdentityForUser(input: {
     const identity = await attachVerifiedProviderIdentityToUser({
       userId: input.userId,
       identity: input.identity,
-      policy: input.policy,
       recoverySignals: providerRecoverySignals(input.identity, wallets),
       onAttached: async (_identity, db) => {
         if (input.identity.email?.verified) {
@@ -227,7 +218,6 @@ export async function linkVerifiedProviderCredentialForUser(input: {
   return linkVerifiedProviderIdentityForUser({
     userId: input.userId,
     identity: prepared.identity,
-    policy: nativeProviderResolutionPolicy(prepared.identity.provider),
     wallets: prepared.wallets,
     nativeWalletLookup: prepared.nativeWalletLookup,
   });

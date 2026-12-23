@@ -14,7 +14,7 @@ cannot make a package break pass by editing this consumer at the same time.
 pnpm --filter widget-consumer dev
 ```
 
-Copy `.env.example` to `.env.local` and use a Para project key whose allowed
+Copy `.env.example` to `.env.local` and use a Privy app ID whose allowed
 origins include `http://localhost:3001`. The checked-in example contains no
 credential. Local `.env.local` is ignored by Git.
 

@@ -14,9 +14,6 @@ describe("registry chain artifacts", () => {
     const kitSource = readRegistryArtifact(
       "apps/landing/public/r/aomi-wallet-kit.json",
     );
-    const providerSource = readRegistryArtifact(
-      "apps/landing/public/r/aomi-para-provider.json",
-    );
     const privyProviderSource = readRegistryArtifact(
       "apps/landing/public/r/aomi-privy-provider.json",
     );
@@ -30,6 +27,5 @@ describe("registry chain artifacts", () => {
     expect(privyProviderSource).toContain("megaeth");
     expect(privyProviderSource).toContain("arcTestnet");
     expect(privyProviderSource).toContain("arc,");
-    expect(providerSource).toContain("supportedChains={supportedChains}");
   });
 });

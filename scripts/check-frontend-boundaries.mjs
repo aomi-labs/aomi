@@ -20,7 +20,6 @@ const ALLOWED_PORTAL_WIDGET_IMPORTS = new Map([
   ["@aomi-labs/widget/browser-auth", "account/browser-auth.ts"],
   ["@aomi-labs/widget/frame", "frame/aomi-frame.tsx"],
   ["@aomi-labs/widget/icons", "icons/ui-icons.ts"],
-  ["@aomi-labs/widget/providers/para", "wallet/providers/para/index.ts"],
   ["@aomi-labs/widget/providers/privy", "wallet/providers/privy/index.ts"],
 ]);
 

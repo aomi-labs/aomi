@@ -10,11 +10,11 @@ review_after_days: 7
 # Markdown Inventory
 
 - Indexed markdown files: 26
-- Excluded markdown files: 96
+- Excluded markdown files: 95
 
 ## Reasons
 - `indexed`: 26
-- `not-included`: 96
+- `not-included`: 95
 
 ## Indexed Files
 - `AGENTS.md` via `root-guidance`
@@ -71,7 +71,6 @@ review_after_days: 7
 - `api-reports/aomi-labs-widget-frame.api.md` (not-included)
 - `api-reports/aomi-labs-widget-host-composition.api.md` (not-included)
 - `api-reports/aomi-labs-widget-main.api.md` (not-included)
-- `api-reports/aomi-labs-widget-providers-para.api.md` (not-included)
 - `api-reports/aomi-labs-widget-providers-privy.api.md` (not-included)
 - `api-reports/aomi-labs-widget-styles.css.api.md` (not-included)
 - `apps/edge/README.md` (not-included)

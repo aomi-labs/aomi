@@ -32,10 +32,6 @@
       "types": "./dist/browser-auth.d.ts",
       "import": "./dist/browser-auth.js"
     },
-    "./providers/para": {
-      "types": "./dist/providers/para.d.ts",
-      "import": "./dist/providers/para.js"
-    },
     "./providers/privy": {
       "types": "./dist/providers/privy.d.ts",
       "import": "./dist/providers/privy.js"
@@ -113,8 +109,6 @@
   "peerDependencies": {
     "@better-auth/core": "1.7.1",
     "@better-auth/oauth-provider": "1.7.1",
-    "@getpara/react-sdk": "2.19.0",
-    "@getpara/wagmi-v2-connector": "2.19.0",
     "@privy-io/react-auth": "^2.0.0",
     "@privy-io/wagmi": "^1.0.0",
     "better-auth": "1.7.1",
@@ -122,8 +116,6 @@
     "react-dom": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@getpara/react-sdk": "2.19.0",
-    "@getpara/wagmi-v2-connector": "2.19.0",
     "@privy-io/react-auth": "^2.0.0",
     "@privy-io/wagmi": "^1.0.0",
     "@solana/spl-token": "^0.4.15",
@@ -132,12 +124,6 @@
     "tsx": "^4.21.0"
   },
   "peerDependenciesMeta": {
-    "@getpara/react-sdk": {
-      "optional": true
-    },
-    "@getpara/wagmi-v2-connector": {
-      "optional": true
-    },
     "@privy-io/react-auth": {
       "optional": true
     },

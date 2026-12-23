@@ -62,7 +62,6 @@ function localHosts() {
       env: {
         VITE_AOMI_API_URL: portal,
         VITE_AOMI_AGENT: "aomi/main",
-        VITE_PARA_API_KEY: "ci-fixture-not-a-secret",
       },
       timeout: 120_000,
       reuseExistingServer: !process.env.CI,

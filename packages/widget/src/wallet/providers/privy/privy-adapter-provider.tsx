@@ -117,7 +117,7 @@ export function AomiPrivyAdapterProvider({
   const smartAddress = smartWalletClient?.account?.address as Hex | undefined;
   // Embedded EVM EOA from Privy's connected-wallet snapshot or user record.
   // Surfaced as a synthetic EVM connection so it appears in "Connected now"
-  // with write capability, mirroring the Para session source. Falls back to
+  // with write capability. Falls back to
   // the smart wallet address when one is active so account-abstracted
   // execution stays the primary surface when present.
   const embeddedEvmWallet = pickPrivyEmbeddedEvmWallet(connectedWallets);

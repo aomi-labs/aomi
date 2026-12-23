@@ -42,7 +42,7 @@ describe("widget sessions", () => {
     const session = await issueWidgetSession({
       userId: "user-1",
       origin: "https://consumer.example",
-      authMethod: "para",
+      authMethod: "privy",
       now,
       ttlSeconds: 60,
       store,
@@ -64,7 +64,7 @@ describe("widget sessions", () => {
         store,
         isUserActive: async () => true,
       }),
-    ).resolves.toMatchObject({ userId: "user-1", authMethod: "para" });
+    ).resolves.toMatchObject({ userId: "user-1", authMethod: "privy" });
 
     const wrongOrigin = new Request(request, {
       headers: {

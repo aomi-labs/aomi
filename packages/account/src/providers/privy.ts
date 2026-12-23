@@ -35,7 +35,6 @@ export const privyWidgetDescriptor: WidgetProviderDescriptor = {
     key_id: z.string().trim().min(1).optional(),
   }),
   policy: {
-    subjectIsEnvironmentGlobal: false,
     widgetEnabled: true,
   },
   verifyWidgetCredential: async ({ environment, providerToken }) => {
@@ -75,8 +74,7 @@ export const privyWidgetDescriptor: WidgetProviderDescriptor = {
       // Privy, under the same audience as the `sub` bound here, and only
       // Privy-custodied embedded wallets survive the filter — a merely
       // connected external wallet cannot back hosted signing and is dropped.
-      // This is what the native credential path has always done, and what
-      // Para's widget descriptor already contributes.
+      // This is what the native credential path has always done.
       walletAttestations: privyTokenWalletAttestations(token.linkedAccounts),
       metadata: {
         sessionId: token.sessionId,

@@ -49,8 +49,6 @@ jobs:
         env:
           AOMI_DOCS_DIRECTORY: ${{ github.workspace }}/output/canonical-widget-docs
           NEXT_PUBLIC_PRIVY_APP_ID: ${{ vars.AOMI_WIDGET_TEST_PRIVY_APP_ID }}
-          NEXT_PUBLIC_PARA_API_KEY: ${{ vars.AOMI_WIDGET_TEST_PARA_API_KEY }}
-          NEXT_PUBLIC_PARA_ENVIRONMENT: PROD
         # Pack the widget already built and checked in this checkout.
         run: pnpm run check:fresh-widget --use-built-widget
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

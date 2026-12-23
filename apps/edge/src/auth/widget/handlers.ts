@@ -105,7 +105,6 @@ export async function exchangeProvider({ request }: Call): Promise<Response> {
   );
   const resolution = await signInWithVerifiedProviderIdentity({
     identity,
-    policy: descriptor.policy,
     displayName: identity.email?.value,
   });
   if (resolution.status === "conflict") return linkedElsewhere(resolution);

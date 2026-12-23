@@ -89,7 +89,6 @@ export {
 export type {
   AttestedWallet,
   AttestedWalletProvider,
-  ProviderLoginIdentifier,
   WalletAttestationLogger,
   WalletAttester,
   WalletAttesterRegistry,

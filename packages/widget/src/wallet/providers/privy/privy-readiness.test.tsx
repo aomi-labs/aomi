@@ -250,7 +250,7 @@ describe("Privy signer readiness", () => {
     const execution = mount();
     expect(execution.providerSettled?.("evm", "privy")).toBe(false);
     expect(execution.providerSettled?.("svm", "privy")).toBe(true);
-    expect(execution.providerSettled?.("evm", "para")).toBe(false);
+    expect(execution.providerSettled?.("evm", "other")).toBe(false);
   });
   it("keeps the Solana wallet stable while Privy's sign hook churns", () => {
     // Privy's Solana useSignTransaction returns a new object every render.
@@ -405,8 +405,8 @@ describe("Privy signer readiness", () => {
                 family: "evm",
                 address: EXTERNAL,
                 kind: "agent",
-                provider: "para",
-                linkedVia: "para",
+                provider: "privy",
+                linkedVia: "privy",
               },
             ],
           }}

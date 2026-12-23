@@ -90,7 +90,7 @@
      and sheets opened over them, then menus and tooltips, then toasts.
      Anything opened from inside a window must sit on a higher layer than
      the window, never on the same one: ties go to DOM order. Third-party
-     wallet modals (Para, Privy, WalletConnect) bring their own, higher. */
+     wallet modals (Privy, WalletConnect) bring their own, higher. */
   --aomi-z-window: 70;
   --aomi-z-modal: 80;
   --aomi-z-popover: 90;

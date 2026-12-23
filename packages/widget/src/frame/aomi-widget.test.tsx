@@ -45,12 +45,7 @@ vi.mock("@/wallet/context", () => ({
   useAomiWalletKit: () => ({ identity: {} }),
 }));
 
-import {
-  AomiWidget,
-  paraAuth,
-  privyAuth,
-  type AomiWidgetProps,
-} from "./aomi-widget";
+import { AomiWidget, privyAuth, type AomiWidgetProps } from "./aomi-widget";
 
 afterEach(() => {
   cleanup();
@@ -68,10 +63,6 @@ describe("AomiWidget props", () => {
     [
       { agent: "acme/assistant", auth: privyAuth({ appId: " " }) },
       /needs appId/,
-    ],
-    [
-      { agent: "acme/assistant", auth: paraAuth({ apiKey: "" }) },
-      /needs apiKey/,
     ],
     [{ agent: "acme/assistant", auth: { type: "magic" } }, /Unknown auth type/],
   ])("explains invalid props inside the widget: %o", (props, message) => {
@@ -119,15 +110,5 @@ describe("AomiWidget props", () => {
   ] as const)("applies theme=%s as the %s class", (theme, className) => {
     render(<AomiWidget agent="acme/assistant" theme={theme} />);
     expect(screen.getByTestId("widget-root").classList).toContain(className);
-  });
-
-  it("passes Para's environment, defaulting to PROD", () => {
-    render(
-      <AomiWidget agent="acme/assistant" auth={paraAuth({ apiKey: "k" })} />,
-    );
-    expect(kit.provider.mock.calls[0]![0]).toMatchObject({
-      auth: { provider: "para" },
-      providers: { para: { apiKey: "k", environment: "PROD" } },
-    });
   });
 });

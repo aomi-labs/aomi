@@ -43,9 +43,6 @@ const queryMocks = vi.hoisted(() => ({
 vi.mock("../providers", () => ({
   createDefaultProviderCredentialVerifiers: vi.fn(),
   isVerifiedProviderTokenCredential: vi.fn(() => true),
-  nativeProviderResolutionPolicy: vi.fn(() => ({
-    subjectIsEnvironmentGlobal: true,
-  })),
   providerSessionUserSeed: vi.fn(() => ({
     email: "alice@example.com",
     emailVerified: true,
@@ -103,19 +100,19 @@ import {
 
 function verifiedCredential() {
   return {
-    provider: "para" as const,
-    walletAttestationProvider: "para" as const,
-    issuerEnvironment: "para:beta",
+    provider: "privy" as const,
+    walletAttestationProvider: "privy" as const,
+    issuerEnvironment: "privy:prod",
     tenantId: "project-a",
     token: {
-      subject: "para-user",
+      subject: "privy-user",
       expiresAt: 2_000_000_000,
       email: "alice@example.com",
       emailVerified: true,
       providerMetadata: {},
       walletAttestations: [
         {
-          provider: "para" as const,
+          provider: "privy" as const,
           providerWalletId: "wallet-1",
           family: "evm" as const,
           address: "0x0000000000000000000000000000000000000001",
@@ -273,7 +270,7 @@ describe("provider sign-in and linking", () => {
       exchangeProviderForExistingSession({
         betterAuthUserId: "ba-user-1",
         currentUserId: "user-a",
-        credential: { provider: "para", providerToken: "token" },
+        credential: { provider: "privy", providerToken: "token" },
       }),
     ).resolves.toMatchObject({
       status: "linked",
@@ -288,7 +285,7 @@ describe("provider sign-in and linking", () => {
       exchangeProviderForExistingSession({
         betterAuthUserId: "ba-user-1",
         currentUserId: "user-b",
-        credential: { provider: "para", providerToken: "token" },
+        credential: { provider: "privy", providerToken: "token" },
       }),
     ).resolves.toEqual({
       status: "conflict",

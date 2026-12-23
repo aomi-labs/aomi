@@ -87,7 +87,7 @@ The title rule: **24 on a full page, 20 inside a panel or modal.** Fields keep
   tooltips above both), `z-toast` 100. A layer opened from inside another
   takes a higher layer, never the same one: equal z-index falls back to DOM
   order, and portalled overlays are not in opening order. Third-party wallet
-  modals (Para, Privy, WalletConnect) set their own, above ours. No numeric
+  modals (Privy, WalletConnect) set their own, above ours. No numeric
   inline `zIndex`. Small local stacking (`z-10` inside a card) is fine.
 - Focus: one 2 px `aomi-ring` outline with a 2 px offset, set by the base
   rule. Text fields use a 1 px `aomi-field-ring` on the field or its wrapper.

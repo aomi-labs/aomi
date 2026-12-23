@@ -164,9 +164,8 @@ const PRIVY_EMBEDDED_CLIENT_TYPES = new Set(["privy", "privy-v2"]);
  *  app). External wallets and imported embedded wallets are skipped: external
  *  wallets are surfaced through wagmi connectors, and imported wallets are
  *  not custodied by this Privy app. Used to dispatch the embedded-session
- *  signal so the registry injects a synthetic EVM connection (mirroring the
- *  Para session source), giving the embedded EVM wallet "connected now" /
- *  write capability. */
+ *  signal so the registry injects a synthetic EVM connection, giving the
+ *  embedded EVM wallet "connected now" / write capability. */
 export function pickPrivyEmbeddedEvmWallet(
   wallets: readonly ConnectedWallet[],
 ): ConnectedWallet | undefined {

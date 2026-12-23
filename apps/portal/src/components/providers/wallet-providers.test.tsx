@@ -104,7 +104,6 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
   };
 });
 
-vi.mock("@aomi-labs/widget/providers/para", () => ({}));
 vi.mock("@aomi-labs/widget/providers/privy", () => ({}));
 vi.mock("@aomi-labs/widget/browser-auth", () => ({
   authClient: { useSession: () => ({ data: null }) },
@@ -137,14 +136,10 @@ describe("WalletProviders Privy configuration", () => {
 
   it("preserves wallet configuration through chat URL changes while auth selection stays reactive", async () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
-    vi.stubEnv("NEXT_PUBLIC_PARA_API_KEY", "para-key");
-    window.localStorage.setItem("aomi:wallet-provider", "para");
     navigation.pathname = "/";
     const { WalletProviders } = await import("./wallet-providers");
     const view = render(<WalletProviders>chat</WalletProviders>);
-    await waitFor(() =>
-      expect(walletKit.auth).toMatchObject({ provider: "para" }),
-    );
+    await screen.findByRole("button", { name: "privy" });
     const original = {
       wallets: walletKit.wallets,
       auth: walletKit.auth,
@@ -175,7 +170,6 @@ describe("WalletProviders Privy configuration", () => {
 
   it("serves children on the server without mounting an auth SDK", async () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
-    vi.stubEnv("NEXT_PUBLIC_PARA_API_KEY", "para-key");
     const { renderToString } = await import("react-dom/server");
     const { WalletProviders } = await import("./wallet-providers");
     const html = renderToString(
@@ -191,8 +185,7 @@ describe("WalletProviders Privy configuration", () => {
 
   it("keeps children mounted while the remembered provider is restored", async () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
-    vi.stubEnv("NEXT_PUBLIC_PARA_API_KEY", "para-key");
-    window.localStorage.setItem("aomi:wallet-provider", "para");
+    window.localStorage.setItem("aomi:wallet-provider", "privy");
     const { WalletProviders } = await import("./wallet-providers");
     render(
       <WalletProviders>
@@ -201,7 +194,7 @@ describe("WalletProviders Privy configuration", () => {
     );
     expect(screen.getByText("chat")).toBeInTheDocument();
     await waitFor(() =>
-      expect(walletKit.auth).toMatchObject({ provider: "para" }),
+      expect(walletKit.auth).toMatchObject({ provider: "privy" }),
     );
     expect(walletKit.providerMounts).toBe(1);
     expect(screen.getByText("chat")).toBeInTheDocument();
@@ -209,25 +202,24 @@ describe("WalletProviders Privy configuration", () => {
 
   it("restores the selected provider after remount without opening login again", async () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
-    vi.stubEnv("NEXT_PUBLIC_PARA_API_KEY", "para-key");
     const { WalletProviders } = await import("./wallet-providers");
     const view = render(<WalletProviders>chat</WalletProviders>);
-    fireEvent.click(screen.getByRole("button", { name: "para" }));
+    fireEvent.click(screen.getByRole("button", { name: "privy" }));
     await waitFor(() =>
-      expect(walletKit.auth).toMatchObject({ provider: "para" }),
+      expect(walletKit.auth).toMatchObject({ provider: "privy" }),
     );
     expect(
       createScopedStorage({
         backendUrl: window.location.origin,
         agentScope: "portal",
       }).get("walletProvider"),
-    ).toBe("para");
+    ).toBe("privy");
     expect(window.localStorage.getItem("aomi:wallet-provider")).toBeNull();
     view.unmount();
     walletKit.providerMounts = 0;
     render(<WalletProviders>chat</WalletProviders>);
     await waitFor(() =>
-      expect(walletKit.auth).toMatchObject({ provider: "para" }),
+      expect(walletKit.auth).toMatchObject({ provider: "privy" }),
     );
     expect(walletKit.providerMounts).toBe(1);
   });
@@ -248,30 +240,12 @@ describe("WalletProviders Privy configuration", () => {
     expect(view.getAllByTestId("wallet-provider-root")).toHaveLength(1);
   });
 
-  it("offers both configured providers and opens only the selected provider", async () => {
+  it("ignores a remembered provider that no longer exists", async () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
-    vi.stubEnv("NEXT_PUBLIC_PARA_API_KEY", "para-key");
-    navigation.pathname = "/";
+    window.localStorage.setItem("aomi:wallet-provider", "para");
     const { WalletProviders } = await import("./wallet-providers");
-    render(
-      <WalletProviders>
-        <span>chat</span>
-      </WalletProviders>,
-    );
-    expect(screen.getByRole("button", { name: "privy" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "para" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "para" }));
-    await waitFor(() =>
-      expect(walletKit.auth).toEqual({
-        provider: "para",
-        methods: ["email", "google"],
-      }),
-    );
-    expect(screen.getAllByTestId("wallet-provider-root")).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "privy" }));
-    await waitFor(() => expect(walletKit.auth).toEqual({ provider: "privy" }));
-    expect(screen.getAllByTestId("wallet-provider-root")).toHaveLength(1);
+    render(<WalletProviders>chat</WalletProviders>);
+    await screen.findByRole("button", { name: "privy" });
+    expect(walletKit.auth).toBe(false);
   });
 });

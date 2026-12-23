@@ -26,8 +26,8 @@ export function Assistant() {
 ```
 
 The default API origin is `https://aomi.chat`; pass `apiUrl` for another
-Portal/BFF. Browser wallets are the default authentication mode. Optional
-Privy and Para integrations load when selected and require their SDK packages.
+Portal/BFF. Browser wallets are the default authentication mode. The
+optional Privy integration loads when selected and requires its SDK packages.
 The widget scopes its styles, overlays and preferences to each instance.
 
 Advanced hosts compose the compiled `@aomi-labs/widget/frame` entry and supply

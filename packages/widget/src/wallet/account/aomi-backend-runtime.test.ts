@@ -85,12 +85,12 @@ describe("useAomiBackendAccountRuntime", () => {
         baseUrl: "http://localhost:3002",
         widgetAuth: {
           mode: "provider",
-          provider: "para",
+          provider: "privy",
           environment: "BETA",
         },
         auth: {
           status: "unauthenticated",
-          provider: "para",
+          provider: "privy",
           getCredential,
         } as never,
         evm: { accounts: () => [] } as never,
@@ -170,11 +170,11 @@ describe("useAomiBackendAccountRuntime", () => {
             session === "widget-wallet"
               ? { mode: "wallet" }
               : session === "widget-provider"
-                ? { mode: "provider", provider: "para", environment: "BETA" }
+                ? { mode: "provider", provider: "privy", environment: "BETA" }
                 : undefined,
           auth: {
             status: "authenticated",
-            provider: "para",
+            provider: "privy",
             getCredential: vi.fn().mockResolvedValue(null),
           } as never,
           evm: {
@@ -327,12 +327,12 @@ describe("useAomiBackendAccountRuntime", () => {
           baseUrl: "http://localhost:3002",
           widgetAuth: {
             mode: "provider",
-            provider: "para",
+            provider: "privy",
             environment: "BETA",
           },
           auth: {
             status: "authenticated",
-            provider: "para",
+            provider: "privy",
             subject,
             getCredential,
           } as never,
@@ -381,13 +381,13 @@ describe("useAomiBackendAccountRuntime", () => {
         baseUrl: "http://localhost:3002",
         widgetAuth: {
           mode: "provider",
-          provider: "para",
+          provider: "privy",
           environment: "BETA",
         },
         auth: {
           status: "authenticated",
-          provider: "para",
-          subject: "para-user",
+          provider: "privy",
+          subject: "privy-user",
           getCredential,
           logout,
         } as never,
@@ -405,7 +405,7 @@ describe("useAomiBackendAccountRuntime", () => {
 
   it("lets provider-credential session exchange create the account before auto-SIWE", async () => {
     const credential: AomiAccountCredential = {
-      provider: "para",
+      provider: "privy",
       tokenKind: "session_jwt",
       providerToken: "provider-session",
     };
@@ -418,8 +418,8 @@ describe("useAomiBackendAccountRuntime", () => {
         baseUrl: "http://localhost:3000",
         auth: {
           status: "authenticated",
-          provider: "para",
-          subject: "para-user",
+          provider: "privy",
+          subject: "privy-user",
           getCredential,
         } as never,
         evm: {
@@ -437,7 +437,10 @@ describe("useAomiBackendAccountRuntime", () => {
     await waitFor(() => {
       expect(
         mockState.accountClient?.exchangeProviderCredential,
-      ).toHaveBeenCalledWith(credential, { newSession: true });
+      ).toHaveBeenCalledWith(
+        { ...credential, expectedSubject: "privy-user" },
+        { newSession: true },
+      );
     });
 
     expect(mockState.accountClient?.siweNonce).not.toHaveBeenCalled();
@@ -515,88 +518,80 @@ describe("useAomiBackendAccountRuntime", () => {
     await waitFor(() => expect(result.current.user?.id).toBe("real-user"));
   });
 
-  it.each(["para", "privy"] as const)(
-    "restores a matching %s subject without exchanging or signing out",
-    async (provider) => {
-      mockState.accountClient!.getAccount.mockResolvedValue({
-        user: { id: "matching-account" },
-        linkedAccounts: [
-          { id: "identity", provider, subject: "matching-subject" },
-        ],
-        wallets: [],
-        session: null,
-      });
-      const getCredential = vi
-        .fn()
-        .mockResolvedValue({ provider, providerToken: "token" });
-      const logout = vi.fn();
-      const { result } = renderHook(() =>
-        useAomiBackendAccountRuntime({
-          enabled: true,
-          auth: {
-            status: "authenticated",
-            provider,
-            subject: "matching-subject",
-            getCredential,
-            logout,
-          } as never,
-          evm: { accounts: () => [] } as never,
-        }),
-      );
-      await waitFor(() => expect(getCredential).toHaveBeenCalled());
-      expect(result.current.user?.id).toBe("matching-account");
-      expect(
-        mockState.accountClient?.exchangeProviderCredential,
-      ).not.toHaveBeenCalled();
-      expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
-      expect(logout).not.toHaveBeenCalled();
-    },
-  );
+  it("restores a matching Privy subject without exchanging or signing out", async () => {
+    const provider = "privy" as const;
+    mockState.accountClient!.getAccount.mockResolvedValue({
+      user: { id: "matching-account" },
+      linkedAccounts: [
+        { id: "identity", provider, subject: "matching-subject" },
+      ],
+      wallets: [],
+      session: null,
+    });
+    const getCredential = vi
+      .fn()
+      .mockResolvedValue({ provider, providerToken: "token" });
+    const logout = vi.fn();
+    const { result } = renderHook(() =>
+      useAomiBackendAccountRuntime({
+        enabled: true,
+        auth: {
+          status: "authenticated",
+          provider,
+          subject: "matching-subject",
+          getCredential,
+          logout,
+        } as never,
+        evm: { accounts: () => [] } as never,
+      }),
+    );
+    await waitFor(() => expect(getCredential).toHaveBeenCalled());
+    expect(result.current.user?.id).toBe("matching-account");
+    expect(
+      mockState.accountClient?.exchangeProviderCredential,
+    ).not.toHaveBeenCalled();
+    expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
+    expect(logout).not.toHaveBeenCalled();
+  });
 
-  it.each(["para", "privy"] as const)(
-    "logs out an unsolicited foreign %s SDK subject without changing the Aomi account",
-    async (provider) => {
-      mockState.accountClient!.getAccount.mockResolvedValue({
-        user: { id: "current-account" },
-        linkedAccounts: [
-          { id: "identity", provider, subject: "linked-subject" },
-        ],
-        wallets: [],
-        session: null,
-      });
-      const logout = vi.fn().mockResolvedValue(undefined);
-      const { result, rerender } = renderHook(() =>
-        useAomiBackendAccountRuntime({
-          enabled: true,
-          auth: {
-            status: "authenticated",
-            provider,
-            subject: "foreign-subject",
-            getCredential: vi
-              .fn()
-              .mockResolvedValue({ provider, providerToken: "token" }),
-            logout,
-          } as never,
-          evm: { accounts: () => [] } as never,
-        }),
-      );
-      await waitFor(() => expect(logout).toHaveBeenCalledOnce());
-      rerender();
-      expect(
-        mockState.accountClient?.exchangeProviderCredential,
-      ).not.toHaveBeenCalled();
-      expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
-      expect(result.current.user?.id).toBe("current-account");
-      expect(result.current.error).toBeUndefined();
-      expect(result.current.conflict).toBeUndefined();
-    },
-  );
+  it("logs out an unsolicited foreign Privy SDK subject without changing the Aomi account", async () => {
+    const provider = "privy" as const;
+    mockState.accountClient!.getAccount.mockResolvedValue({
+      user: { id: "current-account" },
+      linkedAccounts: [{ id: "identity", provider, subject: "linked-subject" }],
+      wallets: [],
+      session: null,
+    });
+    const logout = vi.fn().mockResolvedValue(undefined);
+    const { result, rerender } = renderHook(() =>
+      useAomiBackendAccountRuntime({
+        enabled: true,
+        auth: {
+          status: "authenticated",
+          provider,
+          subject: "foreign-subject",
+          getCredential: vi
+            .fn()
+            .mockResolvedValue({ provider, providerToken: "token" }),
+          logout,
+        } as never,
+        evm: { accounts: () => [] } as never,
+      }),
+    );
+    await waitFor(() => expect(logout).toHaveBeenCalledOnce());
+    rerender();
+    expect(
+      mockState.accountClient?.exchangeProviderCredential,
+    ).not.toHaveBeenCalled();
+    expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
+    expect(result.current.user?.id).toBe("current-account");
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.conflict).toBeUndefined();
+  });
 
   describe.each([
     ["privy", "wallet"],
-    ["para", "wallet"],
     ["privy", "another provider login"],
-    ["para", "another provider login"],
   ] as const)(
     "adding %s while signed in with %s",
     (provider, existingLogin) => {
@@ -1006,10 +1001,10 @@ describe("useAomiBackendAccountRuntime", () => {
         baseUrl: "http://localhost:3000",
         auth: {
           status: "authenticated",
-          provider: "para",
-          subject: "para-user",
+          provider: "privy",
+          subject: "privy-user",
           getCredential: vi.fn().mockResolvedValue({
-            provider: "para",
+            provider: "privy",
             providerToken: "provider-session",
           }),
         } as never,
@@ -1024,7 +1019,7 @@ describe("useAomiBackendAccountRuntime", () => {
 
   it("exposes an account conflict instead of silently swallowing provider sign-in failure", async () => {
     const credential: AomiAccountCredential = {
-      provider: "para",
+      provider: "privy",
       providerToken: "provider-session",
     };
     mockState.accountClient!.exchangeProviderCredential.mockRejectedValue(
@@ -1041,8 +1036,8 @@ describe("useAomiBackendAccountRuntime", () => {
         baseUrl: "http://localhost:3000",
         auth: {
           status: "authenticated",
-          provider: "para",
-          subject: "para-user",
+          provider: "privy",
+          subject: "privy-user",
           getCredential: vi.fn().mockResolvedValue(credential),
         } as never,
         evm: { accounts: () => [] } as never,
@@ -1057,7 +1052,7 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(result.current.conflict).toEqual({
       code: "already_linked_to_another_account",
       signalType: "wallet",
-      provider: "para",
+      provider: "privy",
     });
     expect(result.current.user).toBeUndefined();
   });
@@ -1096,7 +1091,7 @@ describe("useAomiBackendAccountRuntime", () => {
       useAomiBackendAccountRuntime({
         enabled: true,
         baseUrl: "http://localhost:3000",
-        auth: { status: "unauthenticated", provider: "para" } as never,
+        auth: { status: "unauthenticated", provider: "privy" } as never,
         evm: {
           activeEvmConnection: undefined,
           activeAccount: undefined,
@@ -1189,7 +1184,7 @@ describe("useAomiBackendAccountRuntime", () => {
       useAomiBackendAccountRuntime({
         enabled: true,
         baseUrl: "http://localhost:3000",
-        auth: { status: "unauthenticated", provider: "para" } as never,
+        auth: { status: "unauthenticated", provider: "privy" } as never,
         evm: { accounts: () => [], signMessageAsync: undefined } as never,
         svm: {
           activeAccount: {
@@ -1250,21 +1245,21 @@ describe("useAomiBackendAccountRuntime", () => {
       useAomiBackendAccountRuntime({
         enabled: true,
         baseUrl: "http://localhost:3000",
-        auth: { status: "unauthenticated", provider: "para" } as never,
+        auth: { status: "unauthenticated", provider: "privy" } as never,
         evm: { accounts: () => [], signMessageAsync: undefined } as never,
         svm: {
           activeAccount: {
-            id: "para-solana",
+            id: "privy-solana",
             family: "svm",
-            address: "ParaSvmAddress",
-            walletName: "Para",
+            address: "PrivySvmAddress",
+            walletName: "Privy",
             walletKind: "embedded",
             active: true,
           },
           identity: () => ({
-            address: "ParaSvmAddress",
+            address: "PrivySvmAddress",
             cluster: "solana:mainnet",
-            walletName: "Para",
+            walletName: "Privy",
             walletSource: "embedded",
             transport: "embedded",
           }),
@@ -1304,7 +1299,7 @@ describe("Solana sign-in with the wallet on another cluster", () => {
       useAomiBackendAccountRuntime({
         enabled: true,
         baseUrl: "http://localhost:3000",
-        auth: { status: "unauthenticated", provider: "para" } as never,
+        auth: { status: "unauthenticated", provider: "privy" } as never,
         evm: { accounts: () => [], signMessageAsync: undefined } as never,
         svm: {
           activeAccount: {
@@ -1569,20 +1564,20 @@ describe("normalizeAccountWalletProvider", () => {
           id: "wallet-1",
           family: "evm",
           address: "0xE7700000000000000000000000000000000000A6",
-          linkedVia: "para",
-          label: "Para 1",
+          linkedVia: "privy",
+          label: "Privy 1",
         },
         [
           {
             family: "evm",
             address: "0xe7700000000000000000000000000000000000a6",
-            provider: "para",
+            provider: "privy",
             walletKind: "embedded",
           },
         ],
       ),
     ).toMatchObject({
-      provider: "para",
+      provider: "privy",
       kind: "embedded",
     });
   });

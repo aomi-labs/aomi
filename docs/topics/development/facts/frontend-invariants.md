@@ -232,6 +232,11 @@ The `consumer-baseline/local-signing` tag changes only the Solana signing and
 walkthrough examples. Both exercise the raw family transports. The pinned
 consumer source stays independent of candidate edits.
 
+The `consumer-baseline/privy-only` tag is commit
+`70353298bb319caecc19a7e246d2d6393f239553`, on top of local-signing. It changes
+only the Vite consumer, which imported the removed `paraAuth` helper. Removing
+Para is an intentional break, so old Para hosts are outside this contract.
+
 Portal and Build share the interaction palette and layout scale in `@aomi-labs/widget/design-tokens.css`. Use G1 for neutral controls, labels and outlines, G2 for hover, G3 for secondary copy, B2 for navigation selection, and B3 with white ink for table group headers and summary footers. Segmented controls have a white selected segment. On-band actions use white with black ink. Primary actions use brand blue with white text and icons in both themes. Keep color literals in the shared palette. Use semantic theme aliases in feature code.
 
 Use level 1 for page titles and primary amounts (24px), level 2 for section titles (18px), level 3 for row labels (14px), and captions for supporting text (13px). Use the section stack and section body layouts for 24px between sections and 16px below headings. Rows have 12px vertical and 16px horizontal inset, with 4px between label and detail. Align inline amounts and qualifiers on their text baselines.

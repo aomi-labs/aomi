@@ -42,7 +42,7 @@ const signedInAs = (auth: Pick<AuthRuntime, "provider" | "subject">) =>
   `${auth.provider}:${auth.subject ?? "unknown"}`;
 
 /**
- * Turn a host sign-in (Privy, Para) into an Aomi account session: link the
+ * Turn a host sign-in (Privy) into an Aomi account session: link the
  * provider to the current account after an explicit login, or create one.
  * Restored SDK sessions never add a login to an existing account. Each
  * login is tried once; a failure waits 30 seconds before it is tried again,

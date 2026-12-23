@@ -33,7 +33,7 @@ function canOpenLogin(kit: AomiWalletKit, provider: string): boolean {
 }
 
 /**
- * Privy and Para sign-in. Opening the sheet warms each provider SDK, and a
+ * Privy sign-in. Opening the sheet warms the provider SDK, and a
  * warm SDK stays mounted. Login always opens through the active provider's
  * runtime (`connectSocial`), which first prepares the wallet registry for the
  * new session: inside the click when that runtime is up, otherwise once it

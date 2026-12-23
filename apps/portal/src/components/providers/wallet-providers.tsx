@@ -20,14 +20,13 @@ import {
   E2EWalletProvider,
   useE2EWalletSeed,
 } from "@/components/providers/e2e-wallet-provider";
-type SignInProvider = "privy" | "para";
 
-const paraApiKey = process.env.NEXT_PUBLIC_PARA_API_KEY?.trim() ?? "";
-const paraEnvironmentSetting =
-  process.env.NEXT_PUBLIC_PARA_ENVIRONMENT?.trim() ?? "";
-const paraEnvironment: "PROD" | "BETA" =
-  paraEnvironmentSetting === "PROD" ? "PROD" : "BETA";
 const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim() ?? "";
+
+const PRIVY_AUTH = { provider: "privy" } as const;
+const PROVIDERS = {
+  privy: privyAppId ? { appId: privyAppId, appName: "Aomi Labs" } : false,
+} as const;
 
 const walletConnectProjectId = process.env.NEXT_PUBLIC_PROJECT_ID?.trim() || "";
 
@@ -156,9 +155,7 @@ function SigningProviders({
       }),
     [agent],
   );
-  const [signInProvider, setSignInProvider] = useState<SignInProvider | null>(
-    null,
-  );
+  const [privySelected, setPrivySelected] = useState(false);
   const [providerRestored, setProviderRestored] = useState(false);
   useEffect(() => {
     if (onBack) {
@@ -170,29 +167,21 @@ function SigningProviders({
         "walletProvider",
         "aomi:wallet-provider",
       );
-      if (
-        (provider === "para" && paraApiKey) ||
-        (provider === "privy" && privyAppId)
-      ) {
-        setSignInProvider(provider);
-      }
+      if (provider === "privy" && privyAppId) setPrivySelected(true);
     } catch {
       // Storage can be disabled; provider selection still works for this visit.
     } finally {
       setProviderRestored(true);
     }
   }, [preferenceStorage, onBack]);
-  const chooseProvider = useCallback(
-    async (provider: SignInProvider) => {
-      try {
-        preferenceStorage.set("walletProvider", provider);
-      } catch {
-        // Remembering a UI preference is optional, never an authentication grant.
-      }
-      setSignInProvider(provider);
-    },
-    [preferenceStorage],
-  );
+  const choosePrivy = useCallback(async () => {
+    try {
+      preferenceStorage.set("walletProvider", "privy");
+    } catch {
+      // Remembering a UI preference is optional, never an authentication grant.
+    }
+    setPrivySelected(true);
+  }, [preferenceStorage]);
   const [browserAuthOrigin, setBrowserAuthOrigin] =
     useState<BrowserAuthOrigin | null>(() => getBrowserAuthOrigin());
   useEffect(() => {
@@ -217,30 +206,6 @@ function SigningProviders({
       typeof window !== "undefined" && walletConnectProjectId
         ? (["metamask", "rabby", "coinbase", "walletconnect"] as const)
         : (["metamask", "rabby", "coinbase"] as const),
-    [],
-  );
-  const auth = useMemo(
-    () =>
-      signInProvider
-        ? signInProvider === "privy"
-          ? ({ provider: "privy" } as const)
-          : ({ provider: "para", methods: ["email", "google"] } as const)
-        : false,
-    [signInProvider],
-  );
-  const providers = useMemo(
-    () =>
-      ({
-        para: paraApiKey
-          ? {
-              appName: "Aomi Labs",
-              appDescription: "Aomi portal testing",
-              apiKey: paraApiKey,
-              environment: paraEnvironment,
-            }
-          : false,
-        privy: privyAppId ? { appId: privyAppId, appName: "Aomi Labs" } : false,
-      }) as const,
     [],
   );
   // Route updates must not recreate the provider's Wagmi configuration and
@@ -273,23 +238,16 @@ function SigningProviders({
   const providerTree = (
     <SignInOptions
       privy={
-        providerRestored && privyAppId && !onBack
-          ? () => chooseProvider("privy")
-          : undefined
-      }
-      para={
-        providerRestored && paraApiKey
-          ? () => chooseProvider("para")
-          : undefined
+        providerRestored && privyAppId && !onBack ? choosePrivy : undefined
       }
       back={providerRestored ? onBack : undefined}
     >
       <AomiWalletKitProvider
         fullTestnet={fullTestnet}
         initializing={!providerRestored}
-        auth={auth}
+        auth={privySelected && PRIVY_AUTH}
         account={account}
-        providers={providers}
+        providers={PROVIDERS}
         wallets={wallets}
       >
         {children}

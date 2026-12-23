@@ -238,26 +238,6 @@ export async function findSignalOwner(
   return (result.rows[0]?.user_id as string | undefined) ?? null;
 }
 
-export async function findProviderSubjectOwners(
-  provider: AuthIdentityProvider,
-  issuerEnvironment: string,
-  subject: string,
-  db: Db = getPool(),
-): Promise<AomiUserId[]> {
-  const result = await db.query(
-    `select distinct ap.user_id
-       from auth_providers ap
-       join users u on u.id = ap.user_id
-      where ap.provider = $1
-        and ap.issuer_environment = $2
-        and ap.subject = $3
-        and coalesce(u.status, 'active') = 'active'
-      order by ap.user_id`,
-    [canonicalProvider(provider), issuerEnvironment, subject],
-  );
-  return result.rows.map((row) => String(row.user_id));
-}
-
 export async function countLoginFactors(
   userId: AomiUserId,
   db: Db = getPool(),
@@ -266,7 +246,8 @@ export async function countLoginFactors(
     `select count(*)::int as count
        from auth_providers
       where user_id = $1
-        and provider not in ('betterauth', 'better_auth', 'wallet')
+        -- Para sign-in is gone, so a stored Para identity opens nothing.
+        and provider not in ('betterauth', 'better_auth', 'wallet', 'para')
         -- The identity behind a provider-managed agent key signs; nobody
         -- logs in with it.
         and method <> 'agent'`,
@@ -523,6 +504,7 @@ export async function listWalletsForUser(
        ${AGENT_WALLET_JOIN}
       -- Archived agent wallets are hidden from every wallet list.
       where pk.user_id = $1 and aw.archived_at is null
+        and not ${DETACHED_AGENT_KEY}
       order by pk.is_primary desc, pk.created_at asc`,
     [userId],
   );
@@ -711,7 +693,7 @@ export async function revokeAllAuthIdentitiesForUser(input: {
   await db.query(
     `delete from public_keys
       where auth_provider_id in (
-        select id from auth_providers where user_id = $1
+        select id from auth_providers where user_id = $1 and method <> 'agent'
       )
         and not exists (
           select 1 from agent_wallet_keys awk
@@ -742,6 +724,10 @@ export async function revokeAllWalletsForUser(input: {
         and not exists (
           select 1 from agent_wallet_keys awk
            where awk.public_key_id = public_keys.id
+        )
+        and not exists (
+          select 1 from auth_providers ap
+           where ap.id = public_keys.auth_provider_id and ap.method = 'agent'
         )`,
     [input.userId],
   );
@@ -761,7 +747,7 @@ export async function findWalletById(
        from public_keys pk
        left join auth_providers ap on ap.id = pk.auth_provider_id
        ${AGENT_WALLET_JOIN}
-      where pk.id = $1
+      where pk.id = $1 and not ${DETACHED_AGENT_KEY}
       limit 1`,
     [Number(walletId)],
   );
@@ -1441,7 +1427,12 @@ function mapIdentity(row: Row): DbAomiAuthIdentity {
 const AGENT_WALLET_JOIN = `left join agent_wallet_keys awk on awk.public_key_id = pk.id
        left join agent_wallets aw on aw.id = awk.agent_wallet_id`;
 
-function mapWallet(row: Row, provider: string | null): DbAomiWallet {
+/** An agent key whose wallet let go of it: it signs nothing and is listed nowhere. */
+const DETACHED_AGENT_KEY = `(aw.id is null and coalesce(ap.method, '') = 'agent')`;
+
+function mapWallet(row: Row, owner: string | null): DbAomiWallet {
+  // Para holds no login or signer any more: its addresses are plain ones.
+  const provider = owner === "para" ? null : owner;
   const family = walletFamily(String(row.chain_type));
   const address = String(row.address);
   const walletMetadata = asRecord(row.authorization_metadata);

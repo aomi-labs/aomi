@@ -11,7 +11,7 @@ const stacked = [
   {
     step: "01",
     title: "Logins",
-    body: "Alice signs in with Para and with Privy. Both resolve to one canonical user, so the account is the person, not the credential.",
+    body: "Alice signs in with a wallet and with Privy. Both resolve to one canonical user, so the account is the person, not the credential.",
   },
   {
     step: "02",
@@ -26,7 +26,7 @@ const stacked = [
   {
     step: "04",
     title: "Resolution",
-    body: "Every queue maps to exactly one signer. The EVM wallets resolve to a human signature through Para or MetaMask. The Solana wallet resolves to a delegated key that signs without a prompt.",
+    body: "Every queue maps to exactly one signer. The EVM wallets resolve to a human signature through Privy or MetaMask. The Solana wallet resolves to a delegated key that signs without a prompt.",
   },
 ] as const;
 
@@ -207,7 +207,7 @@ export function WalletTopology() {
           {/* logins */}
           <circle cx="112" cy="190" r="26" className={styles.topoAuthority} />
           <text x="112" y="234" className={styles.topoNodeLabelPink}>
-            para login
+            wallet login
           </text>
 
           <circle cx="112" cy="424" r="26" className={styles.topoAuthority} />
@@ -309,7 +309,7 @@ export function WalletTopology() {
             sync signer
           </text>
           <text x="1062" y="266" className={styles.topoSignerSub}>
-            human · via Para or MetaMask
+            human · via Privy or MetaMask
           </text>
 
           <circle cx="1026" cy="470" r="26" className={styles.topoAuthority} />
@@ -351,8 +351,8 @@ export function WalletTopology() {
       <div className={styles.topoCallouts}>
         <p data-tone="sync">
           A transaction for <strong>Base</strong> is built for{" "}
-          <code>0x456…</code> and resolves to a <strong>Para</strong> signature,
-          with the human in the loop.
+          <code>0x456…</code> and resolves to a <strong>MetaMask</strong>{" "}
+          signature, with the human in the loop.
         </p>
         <p data-tone="async">
           A transaction for <strong>Solana</strong> is built for{" "}

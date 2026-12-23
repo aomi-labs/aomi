@@ -255,12 +255,9 @@ it.each([
   },
 );
 
-it.each(["privy", "para"])(
-  "resolves auth provider %s without importing its provider entry",
-  (provider) => {
-    expect(getWalletProvider(provider)?.load).toBeTypeOf("function");
-  },
-);
+it("resolves auth provider Privy without importing its provider entry", () => {
+  expect(getWalletProvider("privy")?.load).toBeTypeOf("function");
+});
 
 it("keeps a warmed provider SDK mounted and opens login through the active runtime", async () => {
   const sdkMounts: Record<string, number> = {};

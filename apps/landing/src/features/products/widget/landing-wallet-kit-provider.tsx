@@ -12,9 +12,6 @@ const useAnvilForWallet = process.env.NEXT_PUBLIC_ANVIL_FOR_WALLET === "true";
 const LOCALHOST_CHAIN_ID = 31337;
 
 const walletConnectProjectId = process.env.NEXT_PUBLIC_PROJECT_ID;
-const paraApiKey = process.env.NEXT_PUBLIC_PARA_API_KEY;
-const paraEnvironment: "PROD" | "BETA" =
-  process.env.NEXT_PUBLIC_PARA_ENVIRONMENT === "PROD" ? "PROD" : "BETA";
 
 const localhost = defineChain({
   id: LOCALHOST_CHAIN_ID,
@@ -119,19 +116,6 @@ export function LandingWalletKitProvider({
   return (
     <AomiWalletKitProvider
       preset="wallets-only"
-      auth={{ provider: "para", methods: ["google", "email", "wallet"] }}
-      providers={{
-        para: {
-          apiKey: paraApiKey,
-          environment: paraEnvironment,
-          appName: "Aomi Labs",
-          appDescription: "Interactive Aomi widget demo",
-          appUrl:
-            typeof window !== "undefined"
-              ? window.location.origin
-              : "https://aomi.dev",
-        },
-      }}
       execution={{
         aa: "optional",
       }}

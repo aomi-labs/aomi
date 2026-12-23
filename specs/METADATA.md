@@ -52,7 +52,7 @@ packages/account/src/
 ├── policy.ts                      # Capabilities, OAuth resource policies, authorize
 ├── principal.ts                   # Caller identity from one credential
 ├── better-auth/                   # Better Auth config, SIWE, provider plugin, env
-├── providers/                     # Privy/Para token verification and embedded-wallet listing
+├── providers/                     # Privy token verification and embedded-wallet listing
 ├── service/                       # account graph, provider exchange, wallet linking
 ├── db/                            # Account graph schema and queries
 └── widget-auth/                   # Widget sessions and tickets
@@ -101,7 +101,7 @@ BETTER_AUTH_SECRET            # Better Auth secret
 BETTER_AUTH_URL               # Public portal origin Better Auth issues for
 EDGE_SERVICE_PRIVATE_KEY      # Ed25519 key the edge mints service bearers with
 PORTAL_HOSTS, PORTAL_UPSTREAM_ORIGIN   # likewise LANDING_* and BUILD_*
-PRIVY_APP_ID, PRIVY_APP_SECRET, PARA_API_KEY   # provider verification
+PRIVY_APP_ID, PRIVY_APP_SECRET   # provider verification
 ```
 
 The real Better Auth browser cookie is `better-auth.session_token`.

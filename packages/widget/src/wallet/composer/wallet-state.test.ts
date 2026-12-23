@@ -432,7 +432,7 @@ describe("embedded wallets", () => {
 
   it("cannot be connected on a host that does not mount its provider", () => {
     const state = resolveWalletState(
-      input({ linked: [privyLinked], mountedProviders: ["para"] }),
+      input({ linked: [privyLinked], mountedProviders: ["other"] }),
     );
 
     expect(state.wallets).toEqual([
@@ -554,7 +554,7 @@ describe("agent wallets", () => {
     family: "evm",
     address: AGENT,
     kind: "agent",
-    provider: "para",
+    provider: "privy",
   } as const;
   const metamask = { id: "w1", family: "evm", address: METAMASK } as const;
   const metamaskConnection = external("c1", METAMASK.toLowerCase());

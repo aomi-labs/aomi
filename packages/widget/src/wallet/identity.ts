@@ -45,7 +45,6 @@ export function formatWalletProvider(
   if (!provider) return undefined;
   const labelMap: Record<string, string> = {
     none: "Wallet",
-    para: "Para",
     privy: "Privy",
     baseAccount: "Base Account",
   };

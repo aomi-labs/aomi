@@ -322,7 +322,7 @@ export function useSheetFlow(
     [connectAndSign],
   );
 
-  /** Privy or Para: their own modal takes over, so the sheet steps aside. */
+  /** Privy: its own modal takes over, so the sheet steps aside. */
   const pickSocial = useCallback(
     async (connect: () => Promise<void>) => {
       const live = start();
@@ -375,7 +375,7 @@ export function useSheetFlow(
     if (previous && !accountId) close();
   }, [accountId, close]);
 
-  // Adding Privy or Para links it after their own modal closes; when that
+  // Adding Privy links it after its own modal closes; when that
   // login opens another account, offer the merge here, once per offer.
   const providerOffer = kit.accountConflict?.mergeOffer;
   const providerOfferFor = kit.accountConflict?.provider;

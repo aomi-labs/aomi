@@ -36,7 +36,6 @@ import { createDefaultWalletAttesters } from "../providers/default-wallet-attest
 import {
   type AttestedWallet,
   type AttestedWalletProvider,
-  type ProviderLoginIdentifier,
   type WalletAttestationLogger,
   type WalletAttesterRegistry,
 } from "../providers/wallet-attestation";
@@ -114,7 +113,6 @@ export async function getOrCreateAomiUserForBetterAuthSession(input: {
       walletAttestations: [],
       metadata: { source: "betterauth_session" },
     },
-    policy: { subjectIsEnvironmentGlobal: false },
     recoverySignals: [
       ...(input.accessSignals ?? []),
       ...walletSignals,
@@ -809,12 +807,9 @@ export type AttestedProviderWallets =
  *  client claims and never reach this path. */
 export async function resolveAttestedProviderWallets(input: {
   provider: AttestedWalletProvider;
-  /** Verified token subject: `did:privy:…` for Privy, Para user id for Para. */
+  /** Verified token subject, e.g. `did:privy:…`. */
   subject: string;
   email?: string | null;
-  /** The provider-native login handle the token attests, when it carries one.
-   *  Para's wallet API is keyed by it rather than by the subject. */
-  loginIdentifier?: ProviderLoginIdentifier | null;
   attesters?: WalletAttesterRegistry;
   logger?: WalletAttestationLogger;
 }): Promise<AttestedProviderWallets> {
@@ -826,7 +821,6 @@ export async function resolveAttestedProviderWallets(input: {
     const wallets = await attester({
       subject: input.subject,
       email: input.email,
-      loginIdentifier: input.loginIdentifier,
     });
     if (!wallets) return { status: "unavailable", error: null };
     return {
@@ -855,10 +849,9 @@ export async function resolveAttestedProviderWallets(input: {
  *  {@link resolveAttestedProviderWallets} instead. */
 export async function fetchAttestedProviderWallets(input: {
   provider: AttestedWalletProvider;
-  /** Verified token subject: `did:privy:…` for Privy, Para user id for Para. */
+  /** Verified token subject, e.g. `did:privy:…`. */
   subject: string;
   email?: string | null;
-  loginIdentifier?: ProviderLoginIdentifier | null;
   attesters?: WalletAttesterRegistry;
   logger?: WalletAttestationLogger;
 }): Promise<AttestedWallet[] | null> {
@@ -1159,7 +1152,7 @@ export async function deactivateAomiAccount(input: {
     // Last-factor protection guards *unlinking* an individual identity/wallet
     // (see `unlinkAuthIdentity`/`unlinkWallet`), not full account deletion.
     // Deleting an account is meant to revoke every remaining factor, so a
-    // Para-only/SIWE-only single-factor user must still be able to delete.
+    // single-factor user must still be able to delete.
 
     await denyAgentWalletsForUser({ userId: input.userId, db });
     const revokedIdentities = await revokeAllAuthIdentitiesForUser({

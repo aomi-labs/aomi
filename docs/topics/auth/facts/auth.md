@@ -60,12 +60,12 @@ stored list omits it.
 
 ### Account Sign-In
 
-Better Auth owns browser/device sessions. SIWE sign-in verifies an ERC-4361 message through the Better Auth SIWE package. Privy/Para token sign-in goes through the Aomi provider package, which verifies the provider token server-side, creates or finds a Better Auth user, links the provider identity in the `aomi_*` graph, syncs attested provider wallets, and sets the Better Auth session cookie.
+Better Auth owns browser/device sessions. SIWE sign-in verifies an ERC-4361 message through the Better Auth SIWE package. Privy token sign-in goes through the Aomi provider package, which verifies the provider token server-side, creates or finds a Better Auth user, links the provider identity in the `aomi_*` graph, syncs attested provider wallets, and sets the Better Auth session cookie.
 
 Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`
 before starting any wallet SDK. The sign-in sheet offers methods enabled by
 the Privy app, leads with Google when enabled, and loads Privy only on selection. This login disables automatic
-Ethereum and Solana wallet creation. External wallets and Para recovery use the
+Ethereum and Solana wallet creation. External wallets use the
 wallet picker on demand. A Google return carries a one-use nonce for a
 tab-local, expiring signed request. Privy validates its own OAuth state and the
 Portal checks the resulting cookie against the exchanged account and subject
@@ -102,17 +102,33 @@ service mesh through the Aomi EdDSA signer, never through `/api/auth/token`.
 
 ### Providers
 
-Privy and Para provider verification lives under
+Privy verification lives under
 `packages/account/src/providers/`. Provider tokens are verified server-side
 before account sign-in or linking, and provider-attested wallets are synced
 only when the corresponding REST credentials are configured.
 
+Privy is the only provider. Stored `para` identities stay in `auth_providers`
+as history. They sign nobody in and are not counted as a login factor.
+Addresses they linked are ordinary external wallets.
+
+### Archived agent wallets without a key
+
+The backend's move to Privy archives every earlier agent wallet and sets
+`agent_wallet_keys.public_key_id` to NULL. No flag marks these wallets.
+
+- The key's `public_keys` row stays, under an identity with method `agent`. The
+  account graph lists it nowhere, refuses to unlink it and keeps it when the
+  account is deactivated.
+- The agent wallet API returns such a wallet archived, with no addresses. The
+  widget does not show it, so it cannot be restored. An archived wallet that
+  still has an address keeps Restore and Send.
+
 ## Operational Notes
 
 - Raw provider credentials must never be returned to MCP callers or persisted in approval rows.
-- Raw Privy/Para tokens must never be stored in Aomi account tables.
+- Raw Privy tokens must never be stored in Aomi account tables.
 - `PORTAL_SERVICE_PRIVATE_KEY` provides the `aomi-bff` Ed25519 signing key. Only Build reads it, to mint sidecar bearers. The portal and landing mint nothing; the edge mints as `aomi-edge`. The matching public key lives in `packages/account/src/topology-data.ts` and the backend `service.toml`.
-- Privy and Para verification keys/secrets are server-only and must not be exposed to the browser.
+- Privy verification keys/secrets are server-only and must not be exposed to the browser.
 
 ## Related Topics
 
@@ -123,7 +139,7 @@ only when the corresponding REST credentials are configured.
 ### Terminal authentication
 
 `aomi login` uses the OAuth device authorization flow and `/oauth/device`.
-The retired Privy/Para loopback handoff (`/device-auth` and
+The retired provider loopback handoff (`/device-auth` and
 `/v1/account/device-auth/*`) and its SDK grant method are removed. Provider
 sign-in and linking remain available through the browser account flow.
 
