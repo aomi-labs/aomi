@@ -38,9 +38,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: aomi-labs/docs
-          # Reviewed companion docs (aomi-labs/docs#65); main targets the previous contract.
+          # Privy-only widget examples (aomi-labs/docs#81).
           # Update this pin alongside future coordinated docs/package contract changes.
-          ref: ${{ vars.AOMI_WIDGET_DOCS_REF || '00c493ba8f989504b7eb3b2ee1f099d702aecc68' }}
+          ref: ${{ vars.AOMI_WIDGET_DOCS_REF || '1cd0205b3738ee3bd3a8b807984e898da79b9f14' }}
           path: output/canonical-widget-docs
           # aomi-labs/docs is public: no token is needed.
           persist-credentials: false
