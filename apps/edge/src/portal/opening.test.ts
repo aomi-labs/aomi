@@ -52,6 +52,14 @@ function fixture() {
 }
 
 describe("public openings", () => {
+  it("deducts generation time from the cache lifetime", async () => {
+    const { ctx, req } = fixture();
+    const start = ctx.now();
+    const now = vi.fn(() => start + 5100).mockReturnValueOnce(start);
+    const res = await opening(req, { ...ctx, now });
+    expect(res.headers.get("cache-control")).toContain("max-age=894");
+  });
+
   it("sends public data only and caches the exact visible questions", async () => {
     const { ctx, req, run, fetchImpl, items } = fixture();
     const res = await opening(req, ctx);

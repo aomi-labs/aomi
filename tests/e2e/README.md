@@ -65,6 +65,8 @@ environment above, run from the frontend checkout:
 aomi-dev exec --repo frontend -- pnpm exec playwright test -c tests/e2e/onboarding/local.config.ts
 ```
 
+When `JOURNEY_PORTAL_URL` points to an existing build, set `ONBOARDING_FRONTEND_SHA` to its revision. Otherwise the recording reports an unknown revision.
+
 Set `ONBOARDING_CAPTURE=1` for reading pauses between interactions during local capture.
 
 For hosted evidence, set `AOMI_HOSTED_E2E_PORTAL_URL` to the staging or RC
