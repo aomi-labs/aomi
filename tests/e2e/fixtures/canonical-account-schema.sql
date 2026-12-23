@@ -10,16 +10,18 @@
 --   20260725000000_auth_provider_scope.sql
 --   20260726020000_signing_mode_rename.sql
 --   20260726030000_public_keys_provider_managed.sql
---   20261020040000_agent_wallets.sql (agent_wallets, agent_wallet_keys,
+--   20261026040000_agent_wallets.sql (agent_wallets, agent_wallet_keys,
 --     users.agents_paused, account_connections and wallet_access; without
 --     the backfill and the composite same-user foreign keys)
---   20261116120000_unified_packages.sql (agents, channels and the renamed
+--   20261125120000_unified_packages.sql (agents, channels and the renamed
 --     agent columns; users.applications is dropped)
 --   agents: only the columns wallet lists and the connections route read
 --   threads and channels: only the columns the Telegram part of
 --     GET /v1/account/connections reads
 --   20261026060000_account_link.sql (account_link_codes only: the
 --     connections route reads linked_from/linked_at from it)
+--   20261223120000_privy_agent_wallets.sql (agent_wallets.para_subject is
+--     renamed to subject; its data changes do not apply to an empty schema)
 -- Keep this provenance list and the post-migration assertions in
 -- migrate-browser-contract-db.ts aligned when the backend graph changes.
 
@@ -106,7 +108,9 @@ create table if not exists agent_wallets (
   id uuid primary key default gen_random_uuid(),
   user_id text not null references users(id),
   name text not null check (length(name) between 1 and 60),
-  para_subject text not null unique,
+  -- What the wallet's keys are provisioned under, and their
+  -- auth_providers.subject.
+  subject text not null unique,
   paused boolean not null default false,
   archived_at bigint,
   created_by_agent_id bigint references agents(id),
@@ -117,8 +121,8 @@ create table if not exists agent_wallets (
 );
 create index if not exists agent_wallets_user on agent_wallets (user_id);
 
--- One row per family key of a wallet. `public_key_id` is NULL only while
--- Para provisions the key.
+-- One row per family key of a wallet. `public_key_id` is NULL while
+-- Privy provisions the key, and on wallets the move to Privy archived.
 create table if not exists agent_wallet_keys (
   agent_wallet_id uuid not null,
   chain_type text not null check (chain_type in ('evm', 'svm')),

@@ -229,7 +229,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
     );
     const agentId = String(agentKey.rows[0].id);
     const created = await pool.query(
-      `insert into agent_wallets (user_id, name, para_subject, created_at, updated_at)
+      `insert into agent_wallets (user_id, name, subject, created_at, updated_at)
        values ($1, 'Trading', $2, $3, $3)
        returning id`,
       [owner.userId, subject, now],

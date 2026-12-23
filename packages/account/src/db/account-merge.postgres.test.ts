@@ -339,7 +339,7 @@ describe.skipIf(!enabled)("merge_accounts", () => {
     const wallet = async (user: string, createdAt: number) => {
       const created = await db.query(
         `insert into agent_wallets
-           (user_id, name, para_subject, created_by_agent_id, created_at, updated_at)
+           (user_id, name, subject, created_by_agent_id, created_at, updated_at)
          values ($1, 'Hoodit', $2, $3, $4, $4)
          returning id`,
         [user, `p-${user}`, agentId, createdAt],
