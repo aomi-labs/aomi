@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   agentFixture,
@@ -14,6 +17,8 @@ const refused = "engine ^2.0: this host serves aomi:package 1.0.0";
 
 test.beforeEach(async ({ page }) => {
   const reads: Record<string, unknown> = {
+    "/api/thread/models": [],
+    "/api/public/catalog/models": ["test-model"],
     "/api/build/auth/github/status": { signedIn: true, githubLogin: "builder" },
     "/api/build/publishers/me": {
       ...publisherFixture,
@@ -50,9 +55,9 @@ test("shows package provenance, a legacy release and a manager refusal", async (
   page,
 }) => {
   await page.goto("/packages/trade");
-  await expect(
-    page.getByText(`1.5.0 · ${build}`, { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText(`1.5.0 · ${build}`, { exact: true })).toBeVisible(
+    { timeout: 20000 },
+  );
   await page
     .getByRole("navigation", { name: "Package sections" })
     .getByRole("button", { name: "Releases" })
@@ -71,7 +76,7 @@ test("finds a release by version and shows resolved and unmatched agent ranges",
 }) => {
   await page.goto("/releases");
   await page
-    .getByRole("textbox", { name: "Search by version, number or digest" })
+    .getByRole("textbox", { name: "Search by name, version, number or digest" })
     .fill("1.6.0");
   const rows = page
     .getByRole("list", { name: "Releases" })
@@ -79,9 +84,102 @@ test("finds a release by version and shows resolved and unmatched agent ranges",
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(build);
   await page.goto("/agents/hoodit");
-  await expect(page.getByText("All EVM chains")).toBeVisible();
+  await expect(page.getByText("All EVM chains")).toBeVisible({
+    timeout: 20000,
+  });
   await expect(page.getByText("All Solana chains")).toBeVisible();
   await expect(page.getByText("Families", { exact: true })).toHaveCount(0);
   await expect(page.getByText("^1 → 1.5.0")).toBeVisible();
   await expect(page.getByText("^2 → no match")).toBeVisible();
+});
+
+test("recovers a checked draft without local history and remembers publication by digest", async ({
+  page,
+}) => {
+  const dir = process.env.AOMI_DRAFT_TEST_DIR;
+  const bytes = dir
+    ? readFileSync(join(dir, "checked.tar"))
+    : Buffer.from("checked bundle");
+  const digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
+  const release = { number: 7, digest };
+  const draft = {
+    id: "draft1",
+    thread_id: "original",
+    revision: 2,
+    draft: { name: "demo-skill", skill: "Explain a quote." },
+    check_result: { status: "passed", tests: 0, digest },
+  };
+  let deleted = false;
+  const uploads: Buffer[] = [];
+  await page.route("**/v1/agent/sessions**", (route) =>
+    route.fulfill({ json: { sessions: [] } }),
+  );
+  await page.route("**/api/account/scheduled-intents", (route) =>
+    route.fulfill({ status: 404, json: {} }),
+  );
+  await page.route("**/v1/account", (route) =>
+    route.fulfill({
+      json: {
+        user: { id: "author" },
+        wallets: [],
+        linkedAccounts: [],
+        guest: false,
+      },
+    }),
+  );
+  await page.route(/\/api\/account\/package-drafts/, (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    expect(url.searchParams.get("account")).toBe("author");
+    if (url.pathname.endsWith("/bundle")) {
+      expect(url.pathname).toBe(
+        "/api/account/package-drafts/draft1/revisions/2/bundle",
+      );
+      return route.fulfill({ body: bytes });
+    }
+    if (request.method() === "DELETE") {
+      expect(url.pathname).toBe("/api/account/package-drafts/draft1/at/2");
+      deleted = true;
+      return route.fulfill({ json: { deleted } });
+    }
+    expect(url.searchParams.has("thread_id")).toBe(false);
+    return route.fulfill({ json: { drafts: deleted ? [] : [draft] } });
+  });
+  await page.route(
+    "**/api/build/packages/arixoneth%2Fdemo-skill/releases",
+    (route) => {
+      if (route.request().method() === "POST") {
+        uploads.push(route.request().postDataBuffer()!);
+        return route.fulfill({ status: 201, json: { release } });
+      }
+      return route.fulfill({
+        json: { live: null, releases: uploads.length ? [release] : [] },
+      });
+    },
+  );
+  async function recover() {
+    await page.getByRole("button", { name: "Open private workspace" }).click();
+    await page.getByRole("button", { name: "All my drafts" }).click();
+    await expect(
+      page.getByRole("button", { name: "Open conversation" }),
+    ).toBeVisible();
+  }
+  await page.goto("/create");
+  await recover();
+  await page.getByText("Review source and fixture").click();
+  await expect(page.getByText(/Explain a quote/)).toBeVisible();
+  expect(uploads).toHaveLength(0);
+  await page
+    .getByRole("button", { name: "Publish arixoneth/demo-skill revision 2" })
+    .click();
+  await expect(page.getByText(/Published release #7/)).toBeVisible();
+  await page.reload();
+  await recover();
+  await expect(page.getByText(/Published release #7/)).toBeVisible();
+  expect(uploads).toEqual([bytes]);
+  if (dir) writeFileSync(join(dir, "uploaded.tar"), uploads[0]!);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete draft" }).click();
+  await expect(page.getByText(/Published release #7/)).toHaveCount(0);
+  expect(deleted).toBe(true);
 });

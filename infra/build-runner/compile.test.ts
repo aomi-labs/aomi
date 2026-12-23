@@ -88,3 +88,16 @@ test(
   },
   process.env.AOMI_BAKE_TARGET ? 620000 : 190000,
 );
+
+test("a missing compiler is a service failure with no internal details", async () => {
+  const original = process.env.AOMI_BUILD_CORE;
+  try {
+    process.env.AOMI_BUILD_CORE = "/missing/private/compiler";
+    const response = await build(draft);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "compiler_unavailable" });
+  } finally {
+    if (original === undefined) delete process.env.AOMI_BUILD_CORE;
+    else process.env.AOMI_BUILD_CORE = original;
+  }
+});

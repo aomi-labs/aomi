@@ -2718,6 +2718,15 @@ describe("Build Create account transport", () => {
     expect(seen).toEqual([]);
   });
 
+  it("requires an account and matching origin to delete a reviewed draft", async () => {
+    const path = "/api/account/package-drafts/d1/at/2";
+    expect((await call(path, "guest", "DELETE")).status).toBe(403);
+    expect((await call(path, "user", "DELETE", PORTAL)).status).toBe(403);
+    expect(seen).toHaveLength(0);
+    expect((await call(path, "user", "DELETE")).status).toBe(200);
+    expect(seen[0].url).toBe(BACKEND + path);
+  });
+
   it("serves chat through the existing agent transport with canonical OAuth resources", async () => {
     expect((await call("/v1/agent/chat", "user", "POST")).status).toBe(200);
     expect(seen[0].url).toBe(AGENT + "/v1/agent/chat");

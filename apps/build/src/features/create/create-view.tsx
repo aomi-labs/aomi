@@ -8,11 +8,16 @@ import {
   aomiButton,
 } from "@aomi-labs/widget/host-composition";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
-import { publishBundle } from "@/features/packages/client";
+import { fetchReleases, publishBundle } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
 import { readHistory, saveHistory } from "./thread-history";
 import { CreateThreadObserver } from "./thread-observer";
-import { listDrafts, checkedBundle, type PackageDraft } from "./drafts";
+import {
+  deleteDraft,
+  listDrafts,
+  checkedBundle,
+  type PackageDraft,
+} from "./drafts";
 
 export function CreateView() {
   return (
@@ -36,11 +41,19 @@ export function CreateView() {
 }
 function CreateSession() {
   const wallet = useAomiWalletKit();
-  return <CreateWorkspace key={wallet.accountUser?.id ?? "signed-out"} />;
+  const { account } = useGitHubSession();
+  return (
+    <CreateWorkspace
+      key={JSON.stringify([wallet.accountUser?.id, account.githubLogin])}
+    />
+  );
 }
 function CreateWorkspace() {
   const wallet = useAomiWalletKit();
-  const signedIn = Boolean(wallet.accountUser && !wallet.accountGuest);
+  const owner = wallet.accountUser?.id;
+  const signedIn = Boolean(owner && !wallet.accountGuest);
+  const [confirmed, setConfirmed] = useState(false);
+  const [all, setAll] = useState(false);
   const { account } = useGitHubSession();
   const publisher = usePublisher(account.signedIn);
   const [history, setHistory] = useState(() =>
@@ -59,12 +72,35 @@ function CreateWorkspace() {
       "package-drafts",
       account.githubLogin,
       wallet.accountUser?.id,
-      thread,
+      all ? "all" : thread,
     ],
-    enabled: !!thread && signedIn,
-    refetchInterval: 3000,
-    queryFn: ({ signal }) => listDrafts(thread!, signal),
+    enabled: (all || !!thread) && signedIn && confirmed,
+    refetchInterval: all ? false : 3000,
+    queryFn: ({ signal }) =>
+      listDrafts(all ? undefined : thread, signal, owner),
   });
+  if (signedIn && !confirmed)
+    return (
+      <section className="space-y-4">
+        <h1 className="type-section-page">Create with AI</h1>
+        <p>
+          AI usage is charged to Aomi account <strong>{owner}</strong>. GitHub{" "}
+          <strong>@{account.githubLogin}</strong> authorizes publishing.
+        </p>
+        <button
+          className={aomiButton({ size: "sm" })}
+          onClick={() => setConfirmed(true)}
+        >
+          Open private workspace
+        </button>{" "}
+        <button
+          className="underline"
+          onClick={() => void wallet.signOutAccount?.()}
+        >
+          Sign out of Aomi
+        </button>
+      </section>
+    );
   return (
     <div className="grid min-h-[70vh] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
       <section className="min-w-0">
@@ -103,6 +139,7 @@ function CreateWorkspace() {
                 aria-label="Saved conversations"
                 value={thread ?? ""}
                 onChange={(e) => {
+                  setAll(false);
                   selectThread(e.target.value || undefined);
                   if (!e.target.value) setFrameEpoch((n) => n + 1);
                 }}
@@ -118,6 +155,7 @@ function CreateWorkspace() {
             </label>
             <button
               onClick={() => {
+                setAll(false);
                 selectThread();
                 setFrameEpoch((n) => n + 1);
               }}
@@ -144,6 +182,22 @@ function CreateWorkspace() {
       </section>
       <aside aria-label="Draft review" className="min-w-0 space-y-4">
         <h2 className="type-section">Draft review</h2>
+        {signedIn && (
+          <>
+            <p className="type-meta">
+              Aomi {owner} · GitHub @{account.githubLogin}
+            </p>
+            <button className="underline" onClick={() => setAll(!all)}>
+              {all ? "Current conversation" : "All my drafts"}
+            </button>{" "}
+            <button
+              className="underline"
+              onClick={() => void wallet.signOutAccount?.()}
+            >
+              Sign out of Aomi
+            </button>
+          </>
+        )}
         {publisher.isError && (
           <div role="alert">
             <p>
@@ -167,8 +221,25 @@ function CreateWorkspace() {
         )}
         {signedIn &&
           drafts.data?.map((draft) => (
-            <DraftReview
-              key={`${draft.id}:${draft.revision}`}
+            <SavedDraft
+              key={JSON.stringify([
+                draft.id,
+                draft.revision,
+                publisher.data?.publisher,
+              ])}
+              onResume={
+                all && draft.thread_id && draft.thread_id !== thread
+                  ? () => {
+                      setAll(false);
+                      selectThread(draft.thread_id);
+                      setFrameEpoch((n) => n + 1);
+                    }
+                  : undefined
+              }
+              owner={owner!}
+              onDeleted={() =>
+                void query.invalidateQueries({ queryKey: ["package-drafts"] })
+              }
               draft={draft}
               publisher={publisher.data?.publisher}
               onPublished={() => {
@@ -180,18 +251,59 @@ function CreateWorkspace() {
     </div>
   );
 }
+function SavedDraft(props: React.ComponentProps<typeof DraftReview>) {
+  const { draft, publisher } = props;
+  const digest = draft.check_result?.digest;
+  const releases = useQuery({
+    queryKey: ["build", "draft-releases", publisher, draft.draft.name],
+    enabled: !!publisher && !!digest,
+    retry: false,
+    queryFn: () => fetchReleases("package", `${publisher}/${draft.draft.name}`),
+  });
+  const match = releases.data?.releases.find((r) => r.digest === digest);
+  return <DraftReview {...props} published={match?.number} />;
+}
+
 export function DraftReview({
   draft,
   publisher,
   onPublished,
+  owner,
+  onDeleted,
+  onResume,
+  published,
 }: {
+  owner?: string;
+  onDeleted?: () => void;
+  onResume?: () => void;
+  published?: number;
   draft: PackageDraft;
   publisher?: string;
   onPublished: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [release, setRelease] = useState<number>();
+  const [submitted, setRelease] = useState<number>();
+  const release = published ?? submitted;
+  async function remove() {
+    if (
+      !owner ||
+      busy ||
+      !window.confirm(
+        "Delete this draft and its saved revisions? Published releases and chat messages will remain.",
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      await deleteDraft(draft, owner);
+      onDeleted?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const unchecked =
     !draft.check_result || draft.check_result.status === "unchecked";
   async function publish() {
@@ -199,7 +311,7 @@ export function DraftReview({
     setBusy(true);
     setError("");
     try {
-      const bundle = await checkedBundle(draft);
+      const bundle = await checkedBundle(draft, owner);
       const result = await publishBundle(
         `${publisher}/${draft.draft.name}`,
         bundle,
@@ -272,6 +384,16 @@ export function DraftReview({
       <p className="text-aomi-muted type-meta">
         Publishing creates a release. Promotion is a separate step.
       </p>
+      {onResume && (
+        <button className="mr-3 underline" disabled={busy} onClick={onResume}>
+          Open conversation
+        </button>
+      )}
+      {onDeleted && (
+        <button className="underline" disabled={busy} onClick={remove}>
+          Delete draft
+        </button>
+      )}
     </article>
   );
 }

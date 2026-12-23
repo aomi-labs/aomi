@@ -60,6 +60,10 @@ it("requires an Aomi session even when GitHub is signed in", () => {
 it("allows a signed-in Aomi account to compose", () => {
   state.user = { id: "account-1" };
   show();
+  expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open private workspace" }),
+  );
   expect(screen.getByRole("button", { name: "Send" })).not.toBeDisabled();
 });
 it("does not allow a guest to create packages", () => {

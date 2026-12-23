@@ -46,3 +46,22 @@ it("scopes the draft list to the selected conversation", async () => {
     expect.objectContaining({ method: "GET", signal }),
   );
 });
+it("recovers account drafts and binds deletion to the owner and revision", async () => {
+  const { deleteDraft } = await import("./drafts");
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ drafts: [draft] }))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  vi.stubGlobal("fetch", fetch);
+  await expect(
+    listDrafts(undefined, new AbortController().signal, "acct"),
+  ).resolves.toEqual([draft]);
+  expect(fetch.mock.calls[0][0]).toBe(
+    "/api/account/package-drafts?account=acct",
+  );
+  await expect(deleteDraft(draft, "acct")).rejects.toThrow("Draft changed");
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/account/package-drafts/draft-1/at/2?account=acct",
+    expect.objectContaining({ method: "DELETE" }),
+  );
+});

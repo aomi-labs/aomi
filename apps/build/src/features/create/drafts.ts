@@ -4,12 +4,19 @@ function draftClient() {
   return new Aomi({ baseUrl: "", guest: false }).raw;
 }
 
-export async function listDrafts(thread: string, signal: AbortSignal) {
+export async function listDrafts(
+  thread: string | undefined,
+  signal: AbortSignal,
+  account?: string,
+) {
   const response = await draftClient().requestResponse(
     "GET",
     "/api/account/package-drafts",
     {
-      query: { thread_id: thread },
+      query: {
+        ...(thread ? { thread_id: thread } : {}),
+        ...(account ? { account } : {}),
+      },
       signal,
     },
   );
@@ -21,8 +28,9 @@ export async function listDrafts(thread: string, signal: AbortSignal) {
 export type PackageDraft = {
   id: string;
   revision: number;
+  thread_id?: string;
   draft: {
-    publisher: string;
+    publisher?: string;
     name: string;
     version?: string;
     description?: string;
@@ -37,13 +45,17 @@ export type PackageDraft = {
     error?: string;
   };
 };
-export async function checkedBundle(draft: PackageDraft): Promise<Blob> {
+export async function checkedBundle(
+  draft: PackageDraft,
+  account?: string,
+): Promise<Blob> {
   const check = draft.check_result;
   if (check?.status !== "passed" || !check.digest)
     throw Error("This revision needs passing checks before publishing.");
   const response = await draftClient().requestResponse(
     "GET",
     `/api/account/package-drafts/${encodeURIComponent(draft.id)}/revisions/${draft.revision}/bundle`,
+    { query: account ? { account } : undefined },
   );
   if (!response.ok)
     throw Error(
@@ -57,4 +69,14 @@ export async function checkedBundle(draft: PackageDraft): Promise<Blob> {
   if (digest !== check.digest.replace(/^sha256:/, "").toLowerCase())
     throw Error("Bundle digest does not match the reviewed revision.");
   return new Blob([bytes], { type: "application/x-tar" });
+}
+
+export async function deleteDraft(draft: PackageDraft, account: string) {
+  const response = await draftClient().requestResponse(
+    "DELETE",
+    `/api/account/package-drafts/${encodeURIComponent(draft.id)}/at/${draft.revision}`,
+    { query: { account } },
+  );
+  if (!response.ok)
+    throw Error("Draft changed or unavailable. Refresh and try again.");
 }

@@ -85,9 +85,9 @@ export async function compile(request: Request) {
           : error.message.slice(-1500),
       );
     } catch {
-      return bad(
-        output.slice(-1500) || "Build failed. Check your source and retry.",
-      );
+      // Only structured engine diagnostics are attributable to the draft.
+      // Never expose process errors, local paths or stderr to the caller.
+      return Response.json({ error: "compiler_unavailable" }, { status: 503 });
     }
   } finally {
     await rm(root, { recursive: true, force: true });
