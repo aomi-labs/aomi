@@ -6,6 +6,7 @@ import {
   buildBundle,
   publishBundle,
   publishVoice,
+  type ModelCost,
   type Publisher,
 } from "./client";
 import { INPUT } from "./ui";
@@ -58,6 +59,7 @@ export function BrowserBuild({
   const [rust, setRust] = useState(source);
   const [fixture, setFixture] = useState(sample);
   const [packages, setPackages] = useState<string[]>([]);
+  const [modelCost, setModelCost] = useState<ModelCost>("person");
   const [artifact, setArtifact] = useState<Artifact>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -117,6 +119,7 @@ export function BrowserBuild({
               name,
               packages,
               instructions,
+              modelCost,
             )
           : await publishBundle(id, artifact!.bundle),
       );
@@ -139,7 +142,7 @@ export function BrowserBuild({
     <div className="max-w-3xl space-y-5">
       <p>
         {agent
-          ? "Choose live packages and write the agent’s voice. This agent will be public when promoted and will use your model keys."
+          ? "Choose live packages and write the agent’s voice. This agent will be public when promoted."
           : "Write a skill, optionally add a Rust tool, then check the release before publishing."}
       </p>
       <fieldset
@@ -243,6 +246,46 @@ export function BrowserBuild({
             />
           </label>
         )}
+        {agent && (
+          <fieldset className="space-y-2">
+            <legend>Who pays for model usage</legend>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="model-cost"
+                checked={modelCost === "person"}
+                onChange={() => setModelCost("person")}
+              />
+              Each person, from their own Aomi balance
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="model-cost"
+                checked={modelCost === "builder"}
+                onChange={() => setModelCost("builder")}
+              />
+              You, through your own provider key
+            </label>
+            {modelCost === "builder" && (
+              <p className="type-meta">
+                Needs a provider key assigned to this agent. After publishing,
+                assign one in{" "}
+                <Link className="underline" href="/providers">
+                  Provider
+                </Link>
+                , then promote. It only answers with models that key covers, and
+                never falls back to the person’s balance.
+              </p>
+            )}
+            {!published && publisher.agents.some((a) => a.id === id) && (
+              <p className="type-meta">
+                {id} already exists. This adds a release to it, and promoting
+                that release applies the payer chosen here.
+              </p>
+            )}
+          </fieldset>
+        )}
         <label className={field}>
           {agent ? "Agent voice" : "Skill instructions"}
           <textarea
@@ -323,6 +366,15 @@ export function BrowserBuild({
             Published {id} #{published.release.number}. Promote it to make it
             live.
           </p>
+          {agent && modelCost === "builder" && (
+            <p>
+              First assign a provider key to it in{" "}
+              <Link className="underline" href="/providers">
+                Provider
+              </Link>
+              .
+            </p>
+          )}
           {published.warnings?.map((w) => (
             <p key={w}>{w}</p>
           ))}

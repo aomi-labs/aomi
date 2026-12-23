@@ -16,6 +16,7 @@ import {
 import { InventoryView } from "./inventory-view";
 import { OverviewView } from "./overview-view";
 import { PackageDetailView } from "./package-detail-view";
+import { ReleaseHistory } from "./release-history";
 import { ReleasesView } from "./releases-view";
 import { callsLabel, fromDate } from "./usage-view";
 
@@ -647,4 +648,55 @@ it("preserves drafts between tabs and invalidates the bundle after edits", async
   expect(await screen.findByRole("button",{name:"Publish package"})).toBeEnabled();
   fireEvent.change(name,{target:{value:"ticker2"}});
   expect(screen.queryByRole("button",{name:"Publish package"})).toBeNull();
+});
+
+it.each([
+  ["person", undefined],
+  ["builder", /^You, through your own provider key/],
+] as const)("publishes a new agent whose %s pays, person by default", async (cost, choice) => {
+  routes["POST /api/build/agents/arixoneth%2Fticker/releases"] = { status: 201, body: { release: { number: 1 } } };
+  renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Agent"));
+  fireEvent.change(await screen.findByRole("textbox",{name:"Agent name"}),{target:{value:"ticker"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:"arixoneth/trade"}));
+  fireEvent.change(screen.getByRole("textbox",{name:"Agent voice"}),{target:{value:"Quote prices."}});
+  expect(screen.getByRole("radio",{name:/^Each person/})).toBeChecked();
+  expect(screen.queryByText(/Needs a provider key/)).toBeNull();
+  if (choice) {
+    fireEvent.click(screen.getByRole("radio",{name:choice}));
+    expect(screen.getByText(/Needs a provider key assigned/)).toBeVisible();
+  }
+  fireEvent.click(screen.getByRole("button",{name:"Publish agent"}));
+  expect(await screen.findByText(/Published arixoneth\/ticker #1/)).toBeVisible();
+  expect(Boolean(screen.queryByText(/First assign a provider key/))).toBe(cost === "builder");
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
+  const { root } = JSON.parse(String(post[1]!.body));
+  expect(JSON.parse(root).agents[0].model_cost).toBe(cost);
+});
+
+it("says that publishing over an existing agent applies the chosen payer", async () => {
+  renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Agent"));
+  const name = await screen.findByRole("textbox",{name:"Agent name"});
+  fireEvent.change(name,{target:{value:"hoodit2"}});
+  expect(screen.queryByText(/already exists/)).toBeNull();
+  fireEvent.change(name,{target:{value:"hoodit"}});
+  expect(screen.getByText(/arixoneth\/hoodit already exists/)).toBeVisible();
+});
+
+it("asks for a sponsor when promoting an agent and shows the refusal", async () => {
+  const { live, releases } = agentReleasesFixture;
+  routes["POST /api/build/agents/dottie/promote"] = {
+    status: 422,
+    body: { code: "model_not_sponsored", message: "no provider key is assigned to arixoneth/dottie" },
+  };
+  renderWithQueries(<ReleaseHistory kind="agent" name="dottie" />);
+  fireEvent.click((await screen.findAllByRole("button",{name:/^(Promote|Roll back)$/}))[0]);
+  expect(await screen.findByRole("alert")).toHaveTextContent("model_not_sponsored: no provider key is assigned");
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(JSON.parse(String(post[1]!.body))).toEqual({
+    config: releases.find((r) => r.number !== live)!.number,
+    expected_live: live,
+    require_sponsor: true,
+  });
 });
