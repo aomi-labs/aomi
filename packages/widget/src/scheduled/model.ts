@@ -33,6 +33,10 @@ export function running(run: ScheduledRun) {
   );
 }
 
+/** The host stopped the schedule because a package it was saved with changed. */
+export const packageChanged = (task: ScheduledThreadView) =>
+  /package.* (?:changed|updated)/i.test(task.last_error ?? "");
+
 const states: Record<ScheduledRun["status"], StateLabel> = {
   needs_signature: { label: "To sign", tone: "warning" },
   awaiting_approval: { label: "Needs approval", tone: "warning" },

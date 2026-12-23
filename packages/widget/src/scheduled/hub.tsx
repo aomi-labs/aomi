@@ -27,6 +27,7 @@ import {
   sources,
 } from "./model";
 import { Mark } from "./mark";
+import { NotificationToggle } from "./notifications";
 import { Receipt } from "./receipt";
 import { NewWorkflow, Saved } from "./saved";
 import { ScheduleDetail } from "./schedule-detail";
@@ -228,9 +229,12 @@ export function Hub({
     ) : null;
   return (
     <TraceAttributionProvider>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="type-title-page">Workflows</h2>
-        <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
+        <div className="ml-auto flex items-center gap-1">
+          <NotificationToggle viewer={owner} />
+          <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
+        </div>
       </div>
       <PageBar>
         <SectionTabs

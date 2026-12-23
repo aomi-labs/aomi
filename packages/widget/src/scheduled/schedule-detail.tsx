@@ -34,7 +34,12 @@ import { ScheduledContext, useOpenWorkflows } from "./frame";
 import { State } from "./ledger";
 import { LoadState } from "./load-state";
 import { KindIcon, Mark } from "./mark";
-import { cadence, permissionLabel, requiresDecision } from "./model";
+import {
+  cadence,
+  packageChanged,
+  permissionLabel,
+  requiresDecision,
+} from "./model";
 import { PackageNames, repeats, TriggerIcon, whenCondition } from "./plan";
 import { Report, RunRow } from "./receipt";
 import { RemovalMenu } from "./removal-menu";
@@ -48,8 +53,7 @@ const SHOWN = 5;
 function useStopReason(task: ScheduledThreadView) {
   const { packages } = useTraceAttribution();
   if (!task.last_error) return;
-  if (!/package.* (?:changed|updated)/i.test(task.last_error))
-    return { text: task.last_error, review: false };
+  if (!packageChanged(task)) return { text: task.last_error, review: false };
   const ids = task.condition_packages ?? [];
   const name =
     ids.length === 1

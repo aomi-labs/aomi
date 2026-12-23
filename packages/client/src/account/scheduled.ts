@@ -22,6 +22,8 @@ export type ScheduledRun = {
     | "confirming";
   preparing_at?: number | null;
   summary: string | null;
+  /** False when a script finished with nothing worth a notification. */
+  notify?: boolean;
 };
 
 export type ScheduledThreadView = {

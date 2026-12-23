@@ -4309,6 +4309,7 @@ export type ScheduledRun = {
     status: "complete" | "failed" | "interrupted" | "processing" | "pending" | "review" | "superseded" | "partial" | "expired" | "rejected" | "confirmed" | "needs_signature" | "awaiting_approval" | "confirming";
     preparing_at?: number | null;
     summary: string | null;
+    notify?: boolean;
 };
 
 // @public (undocumented)
