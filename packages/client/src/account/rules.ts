@@ -250,8 +250,6 @@ export const rulePaths = {
     `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules`,
   history: (id: string) =>
     `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules/history`,
-  propose: (id: string) =>
-    `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules/propose`,
   catalog: "/v1/account/rules/catalog",
   change: (id: string) => `/v1/account/rule-changes/${encodeURIComponent(id)}`,
   approve: (id: string) =>
@@ -324,7 +322,10 @@ export function allowLabel(ask: AomiRuleAsk, symbol?: string): string | null {
 }
 
 /** `rules` with `rule` in place of the one with its id, or added. */
-export function withRule(rules: readonly AomiRule[], rule: AomiRule): AomiRule[] {
+export function withRule(
+  rules: readonly AomiRule[],
+  rule: AomiRule,
+): AomiRule[] {
   return rule.id && rules.some((held) => held.id === rule.id)
     ? rules.map((held) => (held.id === rule.id ? rule : held))
     : [...rules, rule];
@@ -385,17 +386,22 @@ export function parseRuleChange(value: unknown): AomiRuleChange {
   const record = asRecord(value);
   if (!record) throw invalid("change must be an object");
   const state = CHANGE_STATES.find((known) => known === record.state);
-  if (!state) throw invalid(`unsupported change state: ${String(record.state)}`);
+  if (!state)
+    throw invalid(`unsupported change state: ${String(record.state)}`);
   return {
     id: text(record.id, "change.id"),
     agent_wallet_id: text(record.agent_wallet_id, "change.agent_wallet_id"),
     wallet_name: text(record.wallet_name, "change.wallet_name"),
     lines: list(record.lines, "change.lines").map((entry) => {
       const line = asRecord(entry);
-      return { text: text(line?.text, "line.text"), loosens: line?.loosens === true };
+      return {
+        text: text(line?.text, "line.text"),
+        loosens: line?.loosens === true,
+      };
     }),
     state,
-    proposed_by: typeof record.proposed_by === "string" ? record.proposed_by : "",
+    proposed_by:
+      typeof record.proposed_by === "string" ? record.proposed_by : "",
     expires_at: seconds(record.expires_at, "change.expires_at"),
     signer: asRecord(record.signer) ? parseAdminWallet(record.signer) : null,
     sign_message:
@@ -413,7 +419,8 @@ export function parseWalletRules(value: unknown): AomiWalletRules {
     rules: list(record.rules, "rules").map((entry) => {
       const view = asRecord(entry);
       const rule = asRecord(view?.rule);
-      if (!rule || !asRecord(rule.place)) throw invalid("rule must have a place");
+      if (!rule || !asRecord(rule.place))
+        throw invalid("rule must have a place");
       return {
         rule: rule as AomiRule,
         label: text(view?.label, "rule.label"),

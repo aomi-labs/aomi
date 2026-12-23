@@ -84,7 +84,7 @@ export function RuleForm({
       app ? app.chains : (catalog?.apps.flatMap((one) => one.chains) ?? []),
     ),
   ];
-  const actions = actionsAt(draft.place, catalog);
+  const actions = actionsAt(draft, catalog);
   const onChains = (chainsOf: readonly string[]) =>
     !draft.chains.length ||
     draft.chains.some((chain) => chainsOf.includes(chain));
@@ -148,7 +148,7 @@ export function RuleForm({
                     : value === "any_address"
                       ? { kind: "any_address" }
                       : { kind: "any_app" };
-                const allowed = actionsAt(place, catalog);
+                const allowed = actionsAt({ ...draft, place }, catalog);
                 set({
                   place,
                   action: allowed.includes(draft.action)
@@ -229,7 +229,17 @@ export function RuleForm({
             <button
               type="button"
               aria-pressed={draft.per === null}
-              onClick={() => set({ per: draft.per ? null : "day" })}
+              onClick={() =>
+                set(
+                  draft.per
+                    ? { per: null }
+                    : {
+                        per: "day",
+                        // A limit counts one thing the agent does.
+                        ...(draft.action === "any" ? { action: "spend" } : {}),
+                      },
+                )
+              }
               className={cn(
                 "type-meta font-medium",
                 draft.per === null ? "text-aomi-fg" : "text-aomi-muted",

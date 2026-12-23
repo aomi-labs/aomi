@@ -44,13 +44,17 @@ export function tabRules(
   );
 }
 
-const ACTION_WORDS: Record<AomiRuleAction, string> = {
+/** What a rule lets the agent do; `any` is everything an app does. */
+export type DraftAction = AomiRuleAction | "any";
+
+const ACTION_WORDS: Record<DraftAction, string> = {
+  any: "Anything",
   spend: "Spend",
   take_out: "Take out",
   borrow: "Borrow",
   send: "Send",
 };
-export const actionWords = (action: AomiRuleAction) => ACTION_WORDS[action];
+export const actionWords = (action: DraftAction) => ACTION_WORDS[action];
 
 /** `Uniswap`, `steakUSDC`, `0x9a1b…0c07`, `Any app`. */
 export function placeLabel(
@@ -74,16 +78,25 @@ export function placeLabel(
   }
 }
 
-/** What the agent may do at a place: an address only takes sends. */
+/**
+ * What the agent may do at a place: an address only takes sends, and only a
+ * rule without a limit covers everything.
+ */
 export function actionsAt(
-  place: AomiRulePlace,
+  { place, per }: Pick<RuleDraft, "place" | "per">,
   catalog: AomiRuleCatalog | null,
-): AomiRuleAction[] {
+): DraftAction[] {
   if (place.kind === "address" || place.kind === "any_address") return ["send"];
-  if (place.kind === "any_app") return ["spend", "take_out", "borrow"];
   if (place.kind === "position") return ["spend", "take_out"];
-  const app = catalog?.apps.find((one) => one.id === place.id);
-  return ["spend", ...(app?.actions ?? []).filter((one) => one !== "spend")];
+  const actions: readonly AomiRuleAction[] =
+    place.kind === "any_app"
+      ? ["take_out", "borrow"]
+      : (catalog?.apps.find((one) => one.id === place.id)?.actions ?? []);
+  return [
+    ...(per ? [] : (["any"] as const)),
+    "spend",
+    ...actions.filter((one) => one !== "spend"),
+  ];
 }
 
 /** A rule as its form holds it; `per: null` is no limit. */
@@ -92,7 +105,7 @@ export type RuleDraft = {
   id?: string;
   place: AomiRulePlace;
   chains: string[];
-  action: AomiRuleAction;
+  action: DraftAction;
   /** A catalog id or `<caip2>/<address>`; undefined is any token. */
   token?: string;
   /** What the token is called, for the sentence. */
@@ -121,7 +134,7 @@ export function draftOf(rule: AomiRule): RuleDraft {
       rule.action ??
       (rule.place.kind === "address" || rule.place.kind === "any_address"
         ? "send"
-        : "spend"),
+        : "any"),
     token: rule.token,
     symbol: rule.symbol,
     amount: rule.limit?.amount ?? "",
@@ -141,7 +154,7 @@ export function draftRule(draft: RuleDraft): AomiRule | null {
   if (draft.place.kind === "address" && !draft.place.address.trim())
     return null;
   const rule: AomiRule = {
-    action: draft.action,
+    ...(draft.action === "any" ? {} : { action: draft.action }),
     place:
       draft.place.kind === "address"
         ? { kind: "address", address: draft.place.address.trim() }
@@ -166,18 +179,16 @@ export function draftSentence(
   const what = draft.per
     ? `up to ${draft.amount || "…"} ${token} ${perWords(draft.per)}`
     : `${token} without a limit`;
-  const at =
-    draft.action === "send" ? "to" : draft.action === "spend" ? "in" : "from";
   const chains = draft.chains.length
     ? ` on ${draft.chains.map(chainLabel).join(", ")}`
     : "";
-  const back =
-    draft.action === "take_out" || draft.action === "borrow"
-      ? ", back to this wallet"
-      : "";
+  const taken = draft.action === "take_out" || draft.action === "borrow";
+  const at = draft.action === "send" ? "to" : taken ? "from" : "in";
+  const back = taken ? ", back to this wallet" : "";
   const reset =
     draft.per === "day" || draft.per === "week" ? " Resets at 00:00 UTC." : "";
-  return `${actionWords(draft.action)} ${what} ${at} ${placeLabel(draft.place, catalog)}${chains}${back}.${reset}`;
+  const verb = draft.action === "any" ? "Use" : actionWords(draft.action);
+  return `${verb} ${what} ${at} ${placeLabel(draft.place, catalog)}${chains}${back}.${reset}`;
 }
 
 /** A Portfolio position a Take out rule can name. */

@@ -412,10 +412,14 @@ function RuleRow({
 }) {
   const { rule } = view;
   const use = ruleUse(view);
+  // A limit is on spending unless it says otherwise; without one it can be on
+  // everything, so Spend is named too.
   const sub =
     rule.place.kind === "address"
       ? shortAddress(rule.place.address)
-      : rule.action && rule.action !== "spend" && rule.action !== "send"
+      : rule.action &&
+          rule.action !== "send" &&
+          !(rule.action === "spend" && rule.limit)
         ? actionWords(rule.action)
         : null;
   return (
