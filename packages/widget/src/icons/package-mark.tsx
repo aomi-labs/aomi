@@ -38,7 +38,7 @@ export function useIcon(icon?: string | null): string | null {
 
 /**
  * A package's icon: the SVG its bundle ships (`icon_url`), drawn as a CSS mask
- * in `currentColor`, else the weave of its id, else the package glyph. The one way the UI draws
+ * in `currentColor`, else the mark of its id, else the package glyph. The one way the UI draws
  * a package (a token's `TokenIcon` draws the same way); the release check
  * holds the SVG to a square shape in `currentColor`, so only its silhouette matters here. It has no colour of its
  * own: the surface around it decides, as the curated marks did (accent in the
@@ -74,7 +74,7 @@ export function PackageMark({
 
 /**
  * A package's mark in a Library row (32px) or detail header (48px): its own
- * icon without a tile, else the weave drawn from its id, so a list of packages
+ * icon without a tile, else the mark drawn from its id, so a list of packages
  * without icons is not a column of one box. No id: the package glyph.
  */
 export function PackageTile({

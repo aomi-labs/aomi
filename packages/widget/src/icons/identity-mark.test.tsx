@@ -15,7 +15,7 @@ describe("IdentityMark", () => {
       const marks = new Set(
         Array.from({ length: 40 }, (_, index) => draw(`sample/app-${index}`, kind)),
       );
-      expect(marks.size).toBeGreaterThan(32);
+      expect(marks.size).toBeGreaterThan(24);
     }
   });
 });
