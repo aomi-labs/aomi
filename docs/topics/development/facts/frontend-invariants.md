@@ -75,6 +75,10 @@ widget source graph can compile inside the Portal workspace.
 
 ## Authentication and transport
 
+On a private Codex preview in development, Portal sends same-origin cookies
+for the public models and packages reads so the preview gateway can authenticate
+the owner. Edge still serves a public catalog. SDK and embed defaults are unchanged.
+
 First-party cookies, origin-bound widget sessions, OAuth access tokens, opaque
 Better Auth session bearers, and server-minted internal assertions are distinct
 credentials. Browser code must not import service assertion signing. The BFF

@@ -88,7 +88,23 @@ export function withDebugLogging(
           : input instanceof URL
             ? new URL(url)
             : input;
-      const response = await fetchImpl(normalizedInput, init);
+      // Private Cloud previews authenticate at the gateway before Edge.
+      // Keep public SDK reads anonymous everywhere else, including embeds.
+      const preview =
+        import.meta.env.DEV &&
+        window.location.hostname?.endsWith("--preview.chatgpt.site") &&
+        new URL(url).origin === window.location.origin &&
+        /^\/api\/public\/catalog\/(models|packages)$/.test(
+          new URL(url).pathname,
+        ) &&
+        method === "GET" &&
+        init?.credentials === "omit";
+      const response = await fetchImpl(
+        normalizedInput,
+        preview
+          ? { ...init, credentials: "same-origin", cache: "no-store" }
+          : init,
+      );
       clearTimeout(pendingWarning);
       console.debug("[aomi][portal-fetch] response", {
         fetchName,

@@ -16,6 +16,33 @@ beforeEach(() => {
 });
 
 describe("withDebugLogging", () => {
+  it("authenticates only same-origin public catalogs at the private preview gateway", async () => {
+    vi.stubGlobal("window", {
+      location: new URL("https://demo--8078--preview.chatgpt.site/"),
+    });
+    const fetchImpl = vi.fn(async () => new Response("{}"));
+    const wrapped = withDebugLogging("test.fetch", fetchImpl);
+    const init = { credentials: "omit" } as const;
+    await wrapped("/api/public/catalog/packages", init);
+    await wrapped("/api/public/catalog/models", init);
+    await wrapped("https://example.org/api/public/catalog/packages", init);
+    await wrapped("/api/account", init);
+    await wrapped("/api/public/catalog/models", { ...init, method: "POST" });
+    for (const n of [1, 2]) {
+      expect(fetchImpl).toHaveBeenNthCalledWith(n, expect.any(String), {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+    }
+    for (const n of [3, 4, 5]) {
+      expect(fetchImpl).toHaveBeenNthCalledWith(
+        n,
+        expect.any(String),
+        expect.objectContaining({ credentials: "omit" }),
+      );
+    }
+  });
+
   it("passes Request inputs through untouched", async () => {
     // Regression: rebuilding via `new Request(url, request)` treated the
     // Request as a RequestInit, turning its buffered body into a stream —
