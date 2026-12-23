@@ -3,7 +3,10 @@
 import { useContext } from "react";
 import type { WorkflowsTab } from "@/frame/navigation";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
+import { FlowArrowIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
+import { EmptyState } from "@/ui/aomi/empty-state";
+import { pageLayout } from "@/ui/aomi/page-layout";
 import { ScheduledContext } from "./frame";
 import { Hub } from "./hub";
 import { LoadState } from "./load-state";
@@ -11,12 +14,16 @@ import { LoadState } from "./load-state";
 function SignInPrompt() {
   const { openPicker } = useWalletPicker();
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p className="text-aomi-muted type-row">
-        Sign in to manage your private workflows, schedules and runs.
-      </p>
-      <AomiButton onClick={() => openPicker()}>Sign in</AomiButton>
-    </div>
+    <EmptyState
+      icon={<FlowArrowIcon />}
+      title="Your workflows are private"
+      description="Sign in to manage your private workflows, schedules and runs."
+      action={
+        <AomiButton variant="primary" onClick={() => openPicker()}>
+          Sign in
+        </AomiButton>
+      }
+    />
   );
 }
 
@@ -30,13 +37,17 @@ export function ScheduledView({
   const { viewer, restoring } = useContext(ScheduledContext)!;
   return (
     <div className="text-aomi-fg @container min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-[920px] flex-col gap-5 p-4 @lg:p-8">
+      <div className={pageLayout}>
         {viewer ? (
           <Hub key={viewer} owner={viewer} tab={tab ?? "saved"} id={id} />
         ) : (
           <>
             <h2 className="type-title-page">Workflows</h2>
-            {restoring ? <LoadState what="your workflows" /> : <SignInPrompt />}
+            {restoring ? (
+              <LoadState list what="your workflows" />
+            ) : (
+              <SignInPrompt />
+            )}
           </>
         )}
       </div>

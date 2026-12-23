@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type { ScheduledThreadView, Workflow } from "@aomi-labs/client";
+import type {
+  ScheduledThreadView,
+  Workflow,
+  WorkflowRun,
+} from "@aomi-labs/client";
 import {
   ArrowUpRightIcon,
   BinocularsIcon,
@@ -11,17 +15,20 @@ import {
   FlowArrowIcon,
   InfinityIcon,
   PencilSimpleIcon,
+  PlayIcon,
   PlusIcon,
   ShieldCheckIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
+import { SectionHeader } from "@/ui/aomi/section-header";
 import { PillMenu } from "@/ui/aomi/pill-dropdown";
 import type { Ask } from "./ask";
-import { LedgerRow, ListSearch } from "./ledger";
+import { LedgerRow, ListSearch, State } from "./ledger";
 import { Mark, MarkTile } from "./mark";
-import { cadence } from "./model";
+import { cadence, runState } from "./model";
+import { When } from "./when";
 
 const templates = [
   {
@@ -115,45 +122,57 @@ function scheduleHint(tasks: ScheduledThreadView[]) {
 
 function Templates({ ask }: { ask: Ask }) {
   return (
-    <>
-      <h3 className="type-row font-medium">Start with a template</h3>
+    <section className="flex flex-col gap-3">
+      <SectionHeader
+        title="Start with a template"
+        size="page"
+        className="px-0"
+      />
       <div className="grid gap-3 @2xl:grid-cols-3">
         {templates.map(({ name, hint, kind, prompt, Icon }) => (
           <button
             type="button"
             key={name}
             onClick={() => ask(prompt)}
-            className="border-aomi-border hover:bg-aomi-fill-hover rounded-card flex min-w-0 flex-col gap-3 border p-4 text-left"
+            className="border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft focus-visible:ring-aomi-ring rounded-card group flex min-w-0 items-center gap-3 border p-3 text-left transition-colors outline-none focus-visible:ring-2 @2xl:flex-col @2xl:items-stretch @2xl:p-4"
           >
-            <span className="type-meta text-aomi-muted flex w-full items-center gap-1">
+            <span className="type-meta text-aomi-muted flex items-center gap-1">
               <MarkTile className="bg-aomi-accent-subtle text-aomi-accent-strong">
                 <Icon size={19} />
               </MarkTile>
-              <span className="ml-auto">{kind}</span>
-              <ArrowUpRightIcon size={14} />
+              <span className="ml-auto hidden @2xl:inline">{kind}</span>
+              <ArrowUpRightIcon
+                size={14}
+                className="group-hover:text-aomi-fg hidden transition-colors @2xl:block"
+              />
             </span>
-            <span>
-              <span className="type-row block font-medium">{name}</span>
-              <span className="type-row text-aomi-muted mt-1 block">
+            <span className="min-w-0">
+              <span className="type-row block">{name}</span>
+              <span className="type-meta text-aomi-muted mt-1 block">
                 {hint}
               </span>
             </span>
           </button>
         ))}
       </div>
-    </>
+    </section>
   );
 }
 
 export function Saved({
   workflows,
   tasks,
+  runs,
   view,
+  launch,
   ask,
 }: {
   workflows: Workflow[];
   tasks: ScheduledThreadView[];
+  /** Recent runs, newest first. A workflow's last run may be older. */
+  runs: WorkflowRun[];
   view: (item: Workflow) => void;
+  launch: (item: Workflow) => void;
   ask: Ask;
 }) {
   const [query, search] = useState("");
@@ -175,59 +194,91 @@ export function Saved({
     );
   return (
     <>
-      <Templates ask={ask} />
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <h3 className="type-row shrink-0 font-medium">
-          Your workflows{" "}
-          <span className="text-aomi-muted ml-1">{workflows.length}</span>
-        </h3>
-        <ListSearch label="Search workflows" query={query} search={search} />
-      </div>
-      {visible.length ? (
-        <div>
-          <div className={cn(ledgerTable.three, ledgerTable.head)}>
-            <span>Workflow</span>
-            <span>Type</span>
-            <span className="pr-[22px] text-right">Schedule</span>
-          </div>
-          {visible.map((w) => (
-            <LedgerRow
-              key={w.id}
-              mark={<Mark workflow={w} />}
-              name={w.name}
-              description={
-                <span className="truncate">
-                  {w.description?.trim() ||
-                    (w.kind === "script" ? "Runs without an agent" : w.body)}
-                </span>
-              }
-              cells={[
-                w.kind === "script" ? (
-                  <>
-                    <CodeIcon size={16} /> Script
-                  </>
-                ) : (
-                  <>
-                    <FileTextIcon size={16} /> Instructions
-                  </>
-                ),
-              ]}
-              end={
-                <span className="hidden whitespace-nowrap @[36rem]:inline">
-                  {scheduleHint(
-                    tasks.filter(
-                      (t) => t.workflow_id === w.id && !t.retired && !t.paused,
-                    ),
-                  )}
-                </span>
-              }
-              open={() => view(w)}
+      <section className="flex flex-col gap-3">
+        <SectionHeader
+          title="Your workflows"
+          size="page"
+          count={workflows.length}
+          className="px-0 [&>div:first-child]:shrink-0 [&>div:last-child]:min-w-0 [&>div:last-child]:shrink"
+          action={
+            <ListSearch
+              label="Search workflows"
+              query={query}
+              search={search}
             />
-          ))}
-        </div>
-      ) : (
-        <EmptyState compact title="No matching workflows" />
-      )}
+          }
+        />
+        {visible.length ? (
+          <div>
+            <div className={cn(ledgerTable.three, ledgerTable.head)}>
+              <span>Workflow</span>
+              <span>Last run</span>
+              <span className="pr-[22px] text-right">Schedule</span>
+            </div>
+            {visible.map((w) => {
+              const last = runs.find((r) => r.workflow_id === w.id && !r.test);
+              const schedule = scheduleHint(
+                tasks.filter(
+                  (t) => t.workflow_id === w.id && !t.retired && !t.paused,
+                ),
+              );
+              const script = w.kind === "script";
+              const Kind = script ? CodeIcon : FileTextIcon;
+              return (
+                <LedgerRow
+                  key={w.id}
+                  mark={<Mark workflow={w} />}
+                  name={w.name}
+                  description={
+                    <>
+                      <Kind size={14} className="shrink-0" aria-hidden />
+                      <span className="sr-only">
+                        {script ? "Script" : "Instructions"}
+                      </span>
+                      <span className="truncate">
+                        {w.description?.trim() ||
+                          (script ? "Runs without an agent" : w.body)}
+                      </span>
+                    </>
+                  }
+                  detail={schedule}
+                  cells={[
+                    last ? (
+                      <span className="flex flex-col gap-0.5">
+                        <State {...runState(last)} />
+                        <When at={last.started_at} />
+                      </span>
+                    ) : (
+                      "—"
+                    ),
+                  ]}
+                  end={
+                    <>
+                      <span className="hidden whitespace-nowrap @[36rem]:inline">
+                        {schedule}
+                      </span>
+                      {last && (
+                        <span className="@[36rem]:hidden">
+                          <State {...runState(last)} />
+                        </span>
+                      )}
+                    </>
+                  }
+                  action={{
+                    label: "Run " + w.name,
+                    icon: <PlayIcon />,
+                    run: () => launch(w),
+                  }}
+                  open={() => view(w)}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState compact title="No matching workflows" />
+        )}
+      </section>
+      <Templates ask={ask} />
     </>
   );
 }

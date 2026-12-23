@@ -51,7 +51,7 @@ export function Report({
   );
 }
 
-function ReviewCaption({ run }: { run: WorkflowRun }) {
+export function ReviewCaption({ run }: { run: WorkflowRun }) {
   const requests = (run.transactions ?? []).filter(
     (tx) => tx.state === "needs_signature" || tx.state === "awaiting_approval",
   );
@@ -61,6 +61,7 @@ function ReviewCaption({ run }: { run: WorkflowRun }) {
       : undefined,
   );
   const count = requests.length;
+  if (!count) return null;
   return (
     <span className="tabular-nums">
       {count} {count === 1 ? "transaction" : "transactions"}

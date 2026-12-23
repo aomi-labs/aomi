@@ -13,6 +13,7 @@ import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import { useFrameNavigation, type WorkflowsTab } from "@/frame/navigation";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { running } from "./model";
+import { useRunNotifications } from "./notifications";
 
 export const ScheduledContext = createContext<{
   viewer?: string;
@@ -47,15 +48,21 @@ function ScheduledSync({
 }) {
   const runtime = useAomiRuntime();
   const storage = useWidgetStorage();
-  const { data, dataUpdatedAt, isError, isFetching, refetch } = useDisplayQuery(
-    {
-      resource: "scheduled",
-      enabled: true,
-      staleTime: 0,
-      fetcher: async (signal) =>
-        (await runtime.account.listScheduled(signal)).scheduled_threads,
-    },
-  );
+  const open = useOpenWorkflows();
+  const {
+    data,
+    dataUpdatedAt,
+    isError,
+    isFetching,
+    isFetchedAfterMount,
+    refetch,
+  } = useDisplayQuery({
+    resource: "scheduled",
+    enabled: true,
+    staleTime: 0,
+    fetcher: async (signal) =>
+      (await runtime.account.listScheduled(signal)).scheduled_threads,
+  });
   const reports = useMemo(
     () =>
       runtime.events
@@ -79,6 +86,12 @@ function ScheduledSync({
   let activeCount = 0;
   let pollMs = 30_000;
   let latest = 0;
+  const notify = useRunNotifications(
+    viewer,
+    isFetchedAfterMount ? data : undefined,
+    open,
+  );
+  let outstanding = false;
   let missingId: string | undefined;
   for (const task of data ?? []) {
     if (!task.manual && !task.retired && !task.paused) {
@@ -93,6 +106,14 @@ function ScheduledSync({
     }
     const run = task.last_run;
     if (!run) continue;
+    if (
+      !task.manual &&
+      (running(run) ||
+        run.status === "needs_signature" ||
+        run.status === "awaiting_approval" ||
+        run.status === "review")
+    )
+      outstanding = true;
     if (running(run)) {
       if (active) pollMs = 6_000;
       continue;
@@ -111,16 +132,20 @@ function ScheduledSync({
   useEffect(() => {
     if (active && latest) storage.set(key, String(latest));
   }, [active, latest, key, storage]);
+  // A finished one-time schedule still owes the outcome of its transactions.
   const shouldPoll =
-    active || activeCount > 0 || data?.some((t) => t.manual && !t.retired);
+    active ||
+    activeCount > 0 ||
+    (notify && outstanding) ||
+    data?.some((t) => t.manual && !t.retired);
   useEffect(() => {
     if (report || active) void refetch();
     if (!shouldPoll) return;
     const timer = setInterval(() => {
-      if (!document.hidden) void refetch();
+      if (!document.hidden || notify) void refetch();
     }, pollMs);
     return () => clearInterval(timer);
-  }, [viewer, refetch, report, active, shouldPoll, pollMs]);
+  }, [viewer, refetch, report, active, shouldPoll, pollMs, notify]);
   // The origin chat may already be idle when the background run finishes.
   const { isRunning, refreshThread } = runtime;
   useEffect(() => {

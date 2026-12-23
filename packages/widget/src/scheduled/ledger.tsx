@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import {
   ArrowUpIcon,
@@ -8,6 +8,7 @@ import {
   CaretUpDownIcon,
   FunnelSimpleIcon,
 } from "@/icons/ui-icons";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
 import { PillDropdown } from "@/ui/aomi/pill-dropdown";
@@ -33,7 +34,7 @@ export function ListSearch({
   search: (query: string) => void;
 }) {
   return (
-    <div className="w-full max-w-56 min-w-0">
+    <div className="w-full max-w-56 min-w-0 [&>label]:h-[34px]">
       <SearchField
         label={label}
         placeholder="Search"
@@ -53,6 +54,7 @@ export function LedgerRow({
   detail,
   cells,
   end,
+  action,
   open,
 }: {
   mark: ReactNode;
@@ -61,9 +63,11 @@ export function LedgerRow({
   detail?: ReactNode;
   cells: ReactNode[];
   end: ReactNode;
+  /** A shortcut that takes the caret's place under a mouse. Touch opens the row. */
+  action?: { label: string; icon: ReactNode; run: () => void };
   open: () => void;
 }) {
-  return (
+  const row = (
     <button
       type="button"
       onClick={open}
@@ -96,9 +100,34 @@ export function LedgerRow({
       ))}
       <span className="flex items-center justify-end gap-2">
         {end}
-        <CaretRightIcon size={14} />
+        <CaretRightIcon
+          size={14}
+          className={cn(
+            "shrink-0 transition-[translate,opacity] motion-reduce:transition-none [button:hover>span>&]:translate-x-0.5",
+            action &&
+              "[@media(hover:hover)]:group-focus-within:opacity-0 [@media(hover:hover)]:group-hover:opacity-0",
+          )}
+        />
       </span>
     </button>
+  );
+  if (!action) return row;
+  return (
+    <div className="group relative">
+      {row}
+      <button
+        type="button"
+        aria-label={action.label}
+        title={action.label}
+        onClick={action.run}
+        className={cn(
+          aomiButton({ variant: "secondary", size: "icon-sm" }),
+          "absolute top-1/2 -right-1.5 hidden -translate-y-1/2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:inline-flex",
+        )}
+      >
+        {action.icon}
+      </button>
+    </div>
   );
 }
 
@@ -116,6 +145,8 @@ type Entry = {
   /** Text the search also matches beside the name and status. */
   search: string;
   filters: string[];
+  /** The part of the list the row belongs to. Rows arrive in its order. */
+  group: string;
   open: () => void;
 };
 
@@ -131,7 +162,8 @@ export function WorkflowLedger({
   empty: ComponentProps<typeof EmptyState>;
 }) {
   const [query, search] = useState("");
-  const [filter, select] = useState("All");
+  const [selected, select] = useState("All");
+  const filter = filters.includes(selected) ? selected : "All";
   const [sort, toggle] = useState(false);
   const schedules = kind === "schedules";
   const visible = rows.filter(
@@ -144,11 +176,19 @@ export function WorkflowLedger({
   );
   if (sort)
     visible.sort((a, b) => a.status.label.localeCompare(b.status.label));
+  // Sorting by status is one list. Otherwise name each part of it.
+  const groups = new Map<string, Entry[]>();
+  for (const row of visible) {
+    const group = sort ? "" : row.group;
+    const entries = groups.get(group);
+    if (entries) entries.push(row);
+    else groups.set(group, [row]);
+  }
   const Sort = sort ? ArrowUpIcon : CaretUpDownIcon;
   if (!rows.length) return <EmptyState {...empty} />;
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
+      <div className="-mb-1 flex items-center justify-between gap-2">
         <PillDropdown
           value={filter}
           label={"Filter " + kind}
@@ -188,42 +228,68 @@ export function WorkflowLedger({
               <Sort size={13} />
             </button>
           </div>
-          {visible.map((r) => (
-            <LedgerRow
-              key={r.id}
-              mark={r.mark}
-              name={r.name}
-              description={
-                schedules ? (
-                  <>
-                    {r.icon}
-                    <span className="line-clamp-2 @[36rem]:line-clamp-1">
-                      {r.description}
-                    </span>
-                  </>
-                ) : (
-                  r.description
-                )
-              }
-              detail={r.detail}
-              cells={
-                schedules
-                  ? [r.time]
-                  : [
+          {[...groups].map(([group, rows]) => (
+            <Fragment key={group}>
+              {groups.size > 1 && (
+                <h3 className="type-meta text-aomi-muted border-aomi-border-soft flex items-center gap-1.5 border-b pt-5 pb-2 font-medium first-of-type:pt-3">
+                  {group}
+                  <span className="font-normal tabular-nums">
+                    {rows.length}
+                  </span>
+                </h3>
+              )}
+              {rows.map((r) => (
+                <LedgerRow
+                  key={r.id}
+                  mark={r.mark}
+                  name={r.name}
+                  description={
+                    schedules ? (
                       <>
                         {r.icon}
-                        {r.source}
-                      </>,
-                      r.time,
-                    ]
-              }
-              end={<State {...r.status} />}
-              open={r.open}
-            />
+                        <span className="line-clamp-2 @[36rem]:line-clamp-1">
+                          {r.description}
+                        </span>
+                      </>
+                    ) : (
+                      r.description
+                    )
+                  }
+                  detail={r.detail}
+                  cells={
+                    schedules
+                      ? [r.time]
+                      : [
+                          <>
+                            {r.icon}
+                            {r.source}
+                          </>,
+                          r.time,
+                        ]
+                  }
+                  end={<State {...r.status} />}
+                  open={r.open}
+                />
+              ))}
+            </Fragment>
           ))}
         </div>
       ) : (
-        <EmptyState compact title={`No matching ${kind}`} />
+        <EmptyState
+          compact
+          title={`No matching ${kind}`}
+          action={
+            <AomiButton
+              size="sm"
+              onClick={() => {
+                search("");
+                select("All");
+              }}
+            >
+              Show all
+            </AomiButton>
+          }
+        />
       )}
     </>
   );

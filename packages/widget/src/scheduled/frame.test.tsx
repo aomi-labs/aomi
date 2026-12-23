@@ -27,6 +27,7 @@ import { ReportCard, ScheduledCard } from "./cards";
 
 const runtime = vi.hoisted(() => ({
   currentThreadId: "chat",
+  showNotification: vi.fn(),
   createThread: vi.fn(async () => "new-chat"),
   client: {},
   walletRows: [] as unknown[],
@@ -134,6 +135,131 @@ afterEach(() => {
   runtime.events = [];
   runtime.walletRows = [];
   vi.clearAllMocks();
+});
+
+it("keeps the bell off if the browser reports a grant but blocks delivery", async () => {
+  const requestPermission = vi.fn(async () => "granted");
+  vi.stubGlobal("Notification", { permission: "denied", requestPermission });
+  try {
+    runtime.account.listScheduled.mockResolvedValue({
+      scheduled_threads: [job],
+    });
+    render(
+      <ScheduledProvider viewer="alice">
+        <Nav />
+      </ScheduledProvider>,
+    );
+    fireEvent.click(screen.getByText(/^Tasks/));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Turn on notifications" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on" }));
+    await waitFor(() =>
+      expect(runtime.showNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Notifications are blocked" }),
+      ),
+    );
+    expect(
+      Object.keys(localStorage).some((key) => key.includes("scheduled.notify")),
+    ).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Turn on notifications" }),
+    ).toBeVisible();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("notifies once per settled scheduled run, even in a hidden tab, and opens it", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  vi.spyOn(window, "focus").mockImplementation(() => {});
+  const shown: { title: string; body?: string; onclick?: () => void }[] = [];
+  class FakeNotification {
+    static permission = "default";
+    static requestPermission = async () =>
+      (FakeNotification.permission = "granted");
+    onclick?: () => void;
+    close() {}
+    constructor(
+      readonly title: string,
+      readonly options: { body?: string } = {},
+    ) {
+      shown.push(this);
+    }
+    get body() {
+      return this.options.body;
+    }
+  }
+  vi.stubGlobal("Notification", FakeNotification);
+  const now = 42;
+  const list = (...runs: Record<string, unknown>[]) =>
+    runtime.account.listScheduled.mockResolvedValue({
+      scheduled_threads: runs.map((last, i) => ({
+        ...job,
+        id: `job-${i}`,
+        root_thread_id: "another-chat",
+        intent: `Job ${i}`,
+        last_run: { ...run, thread_id: `run-${i}`, ...last },
+      })),
+    });
+  const poll = async () => {
+    const calls = runtime.account.listScheduled.mock.calls.length;
+    vi.advanceTimersByTime(30_000);
+    expect(runtime.account.listScheduled.mock.calls.length).toBe(calls + 1);
+    await act(() => new Promise((settled) => setTimeout(settled, 20)));
+  };
+  try {
+    list({ thread_id: "historical" });
+    render(
+      <ScheduledProvider viewer="alice">
+        <Nav />
+      </ScheduledProvider>,
+    );
+    fireEvent.click(screen.getByText(/^Tasks/));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Turn on notifications" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on" }));
+    await screen.findByRole("button", { name: "Turn off notifications" });
+    fireEvent.click(screen.getByText("New chat"));
+    expect(shown.splice(0).map((n) => n.title)).toEqual([
+      "Notifications are on",
+    ]);
+
+    const at = { last_active_at: now };
+    list(
+      { ...at, summary: "**ETH** is > $4,000\n\n~~~chart bar\nA | 1\n~~~" },
+      { ...at, status: "processing" },
+      { ...at, notify: false },
+      { ...at, status: "needs_signature", summary: "Repay is ready." },
+    );
+    await poll();
+    expect(shown.map((n) => [n.title, n.body])).toEqual([
+      ["Job 0", "ETH is > $4,000"],
+      ["Job 3", "To sign: Repay is ready."],
+    ]);
+    // The signed run already had its notification. The other one just failed.
+    list(at, { ...at, status: "failed", summary: null }, at, {
+      ...at,
+      status: "confirmed",
+    });
+    await poll();
+    expect(shown.slice(2).map((n) => [n.title, n.body])).toEqual([
+      ["Job 1", "Failed"],
+      ["Job 2", "Price rose"],
+    ]);
+    act(() => shown[0]!.onclick!());
+    await waitFor(() =>
+      expect(runtime.account.getWorkflowRun).toHaveBeenCalledWith(
+        "run-0",
+        expect.any(AbortSignal),
+      ),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
 });
 
 it("keeps Scheduled available before sign-in and clears private data on sign-out", async () => {
@@ -856,6 +982,62 @@ it.each([
     expect(runtime.account.listWorkflows).toHaveBeenCalledTimes(polls);
   },
 );
+
+it("puts runs that need the person first on every tab and groups the rest by day", async () => {
+  openReceipt(sampleRun, {
+    ...sampleRun,
+    job_id: "waiting",
+    thread_id: "waiting",
+    status: "review",
+    started_at: 10,
+  });
+  fireEvent.click(screen.getByText(/^Tasks/));
+  const needs = within(
+    await screen.findByRole("region", { name: "Needs you" }),
+  );
+  expect(needs.getAllByRole("button")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: /^Runs/ }));
+  expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+  const groups = screen.getAllByRole("heading", { level: 3 });
+  expect(groups.map((group) => group.textContent)).toEqual([
+    "Needs you1",
+    expect.stringMatching(/19(69|70)1$/),
+  ]);
+});
+
+it("opens only actionable runs in Needs you and skips test runs", async () => {
+  const waiting = {
+    ...sampleRun,
+    permission: "ask",
+    status: "needs_signature",
+    transactions: [{ state: "needs_signature", expires_at: 3000000000 }],
+  };
+  openReceipt(waiting, { ...waiting, thread_id: "trial", test: true });
+  runtime.account.getWorkflowRun.mockResolvedValue({ run: waiting });
+  fireEvent.click(screen.getByText(/^Tasks/));
+  const queue = within(
+    await screen.findByRole("region", { name: "Needs you" }),
+  );
+  expect(queue.getByRole("button")).toHaveTextContent("1 transaction");
+  fireEvent.click(screen.getByText("Scheduled"));
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "Needs you" })).getByRole(
+      "button",
+    ),
+  );
+  await screen.findByText("Wallet review");
+  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+  expect(runtime.account.prepareWorkflowRun).not.toHaveBeenCalled();
+});
+
+it("starts a workflow from its row, through the same launch step", async () => {
+  openWorkflows();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Run " + workflow.name }),
+  );
+  expect(await screen.findByText("Run report")).toBeVisible();
+  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+});
 
 it("keeps script source out of Saved rows", async () => {
   openWorkflows({

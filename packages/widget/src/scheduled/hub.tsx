@@ -6,9 +6,11 @@ import type { WorkflowsTab } from "@/frame/navigation";
 import { CalendarBlankIcon, ChatCircleIcon, PlayIcon } from "@/icons/ui-icons";
 import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { AomiButton } from "@/ui/aomi/button";
+import { PageBar } from "@/ui/aomi/page-layout";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { useAskWorkflow } from "./ask";
+import { Attention } from "./attention";
 import { Detail } from "./detail";
 import { Dialog } from "./dialog";
 import { Write } from "./editor";
@@ -17,14 +19,15 @@ import { Launch } from "./launch";
 import { WorkflowLedger } from "./ledger";
 import { LoadState } from "./load-state";
 import {
+  dayLabel,
   duration,
   fullTime,
-  requiresDecision,
-  runFilters,
+  needsYou,
   runState,
   sources,
 } from "./model";
 import { Mark } from "./mark";
+import { NotificationToggle } from "./notifications";
 import { Receipt } from "./receipt";
 import { NewWorkflow, Saved } from "./saved";
 import { ScheduleDetail } from "./schedule-detail";
@@ -85,6 +88,7 @@ export function Hub({
   }
   const active = tasks?.filter((t) => !t.manual) ?? [];
   const runs = data?.runs ?? [];
+  const waiting = runs.filter(needsYou);
   const receipt = runs.find((r) =>
     pending ? r.job_id === pending.job : r.thread_id === runId,
   );
@@ -189,12 +193,11 @@ export function Hub({
     ) : detail ? (
       <Detail
         item={detail}
-        activeRun={runs.find(
+        runs={runs.filter((r) => r.workflow_id === detail.id && !r.test)}
+        activeRun={waiting.find(
           (r) =>
             r.workflow_id === detail.id &&
-            r.workflow_version === detail.version &&
-            !r.test &&
-            (requiresDecision(r) || r.status === "review"),
+            r.workflow_version === detail.version,
         )}
         tasks={active.filter((t) => !t.retired && t.workflow_id === detail.id)}
         close={close}
@@ -226,35 +229,42 @@ export function Hub({
     ) : null;
   return (
     <TraceAttributionProvider>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="type-title-page">Workflows</h2>
-        <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
+        <div className="ml-auto flex items-center gap-1">
+          <NotificationToggle viewer={owner} />
+          <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
+        </div>
       </div>
-      <div className="border-aomi-border -mt-2 border-b">
+      <PageBar>
         <SectionTabs
           label="Workflows"
           items={tabs}
           value={TABS[tab]}
           onChange={(label) => open(tabIds[label])}
           counts={count ? { Scheduled: count } : undefined}
-          unread={
-            unread ||
-            runs.some((r) => requiresDecision(r) || r.status === "review")
-              ? "Runs"
-              : undefined
-          }
+          unread={unread || waiting.length ? "Runs" : undefined}
         />
-      </div>
+      </PageBar>
       {!sheet && chatFailure}
       {notice === place && (
         <p role="status" className="type-meta text-aomi-muted">
           Schedule saved.
         </p>
       )}
+      {tab !== "runs" && (
+        <Attention
+          runs={waiting}
+          workflow={workflow}
+          open={(run) => open("runs", run.thread_id)}
+          all={() => open("runs")}
+        />
+      )}
       {tab === "schedules" ? (
         <ScheduleList id={id} workflows={data?.workflows} />
       ) : !data ? (
         <LoadState
+          list
           what="your workflows"
           failed={isError}
           retry={() => void refetch()}
@@ -263,14 +273,16 @@ export function Hub({
         <Saved
           workflows={data.workflows}
           tasks={active}
+          runs={runs}
+          launch={(item) => setPanel({ step: "launch", item })}
           ask={ask}
           view={view}
         />
       ) : (
         <WorkflowLedger
           kind="runs"
-          filters={runFilters}
-          rows={runs.map((r) => {
+          filters={[...new Set(runs.map((r) => runState(r).label))]}
+          rows={[...waiting, ...runs.filter((r) => !needsYou(r))].map((r) => {
             const Icon = sourceIcons[r.source];
             const status = runState(r);
             const source = r.test ? "Test run" : sources[r.source];
@@ -287,6 +299,7 @@ export function Hub({
               status,
               search: source + " " + fullTime(r.started_at),
               filters: [status.label],
+              group: needsYou(r) ? "Needs you" : dayLabel(r.started_at),
               open: () => open("runs", r.thread_id),
             };
           })}

@@ -16,6 +16,7 @@ export { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/icons/ArrowsLeft
 export { ArrowsOutLineHorizontalIcon } from "@phosphor-icons/react/dist/icons/ArrowsOutLineHorizontal";
 export { BankIcon } from "@phosphor-icons/react/dist/icons/Bank";
 export { BellIcon } from "@phosphor-icons/react/dist/icons/Bell";
+export { BellSlashIcon } from "@phosphor-icons/react/dist/icons/BellSlash";
 export { BinocularsIcon } from "@phosphor-icons/react/dist/icons/Binoculars";
 export { BookOpenIcon } from "@phosphor-icons/react/dist/icons/BookOpen";
 export { BooksIcon } from "@phosphor-icons/react/dist/icons/Books";

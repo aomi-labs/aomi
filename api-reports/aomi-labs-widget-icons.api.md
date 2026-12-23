@@ -20,6 +20,7 @@ import { ArrowUpIcon } from '@phosphor-icons/react/dist/icons/ArrowUp';
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/icons/ArrowUpRight';
 import { BankIcon } from '@phosphor-icons/react/dist/icons/Bank';
 import { BellIcon } from '@phosphor-icons/react/dist/icons/Bell';
+import { BellSlashIcon } from '@phosphor-icons/react/dist/icons/BellSlash';
 import { BinocularsIcon } from '@phosphor-icons/react/dist/icons/Binoculars';
 import { BookOpenIcon } from '@phosphor-icons/react/dist/icons/BookOpen';
 import { BooksIcon } from '@phosphor-icons/react/dist/icons/Books';
@@ -189,6 +190,8 @@ export { ArrowUpRightIcon }
 export { BankIcon }
 
 export { BellIcon }
+
+export { BellSlashIcon }
 
 export { BinocularsIcon }
 

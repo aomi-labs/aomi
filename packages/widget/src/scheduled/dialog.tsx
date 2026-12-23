@@ -44,10 +44,41 @@ export function Statement({
   );
 }
 
+/** What starts it, then what it does: the item's substance on one surface. */
+export function Plan({ children }: { children: ReactNode }) {
+  return (
+    <div className="bg-aomi-surface-2 rounded-card flex shrink-0 flex-col gap-4 p-4">
+      {children}
+    </div>
+  );
+}
+
+export function PlanStep({
+  icon,
+  label,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex min-w-0 gap-3">
+      <span aria-hidden className="text-aomi-muted shrink-0 [&>svg]:size-4">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 className="type-meta text-aomi-muted mb-1">{label}</h3>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 /** `Fact` lines as one ruled table. */
 export function Facts({ children }: { children: ReactNode }) {
   return (
-    <div className="divide-aomi-border-soft *:type-row divide-y *:min-h-10 empty:hidden">
+    <div className="divide-aomi-border-soft *:type-row divide-y *:min-h-10 *:font-normal empty:hidden">
       {children}
     </div>
   );
@@ -133,7 +164,7 @@ export function Dialog({
         actions={menu}
         onClose={close}
       />
-      <div className="type-row flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
+      <div className="type-row flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5 font-normal">
         {children}
       </div>
       {actions && (
