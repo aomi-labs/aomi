@@ -34,7 +34,7 @@ function Amount({
     <div className="min-w-0">
       <div
         title={token.whole}
-        className="type-body flex items-center gap-1 font-medium tabular-nums"
+        className="type-body flex items-center gap-1 font-mono font-medium tabular-nums"
       >
         <Icon className="size-[1em] shrink-0" />
         <span>{grouped(token.whole)}</span>
@@ -93,7 +93,7 @@ export function Transfer({
           </Row>
         )}
         {minimum && (
-          <Row label="Minimum received">
+          <Row label="Minimum received" mono>
             {minimum.endsWith(" " + received.symbol) ? (
               <>
                 {minimum.slice(0, -received.symbol.length)}
@@ -132,14 +132,14 @@ function Approval({
       />
       {row ? (
         <div
-          className="type-title-page mt-3 flex items-center gap-1.5 font-medium tabular-nums tracking-tight"
+          className="type-title-page mt-3 flex items-center gap-1.5 font-mono font-medium tabular-nums tracking-tight"
           title={approval.whole}
         >
           {grouped(approval.whole)} <Coin className="size-[1em] shrink-0" />{" "}
           {row.symbol}
         </div>
       ) : (
-        <div className="text-aomi-muted mt-2">{approval.address}</div>
+        <div className="text-aomi-muted mt-2 font-mono">{approval.address}</div>
       )}
     </>
   );

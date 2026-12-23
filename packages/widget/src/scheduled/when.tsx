@@ -25,7 +25,7 @@ export function When({
   }, [every]);
   const text = due && at <= now ? "now" : shortTime(at, now);
   return (
-    <time title={fullTime(at)} className="tabular-nums">
+    <time title={fullTime(at)} className="font-mono tabular-nums">
       {inline ? text.replace(/^(?:To|Yes)/, (day) => day.toLowerCase()) : text}
     </time>
   );

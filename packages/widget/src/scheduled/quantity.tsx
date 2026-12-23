@@ -197,7 +197,7 @@ function AmountEntry({
           {Icon && <Icon className="size-4 shrink-0" />}
           <input
             aria-label={input.name}
-            className="min-w-0 flex-1 bg-transparent tabular-nums outline-none"
+            className="min-w-0 flex-1 bg-transparent font-mono tabular-nums outline-none"
             inputMode="decimal"
             placeholder="0"
             value={value}

@@ -10,32 +10,36 @@ utilities. Components use roles and utilities, never palette names or literals.
 
 | Name | Light | Dark | Used for |
 | --- | --- | --- | --- |
-| `g0` | #fafafa | #202020 | `well` for sidebars, the Chat input and transaction steps |
-| `g1` | #f3f3f3 | #2a2a2a | `surface` and `surface-2` for bands, bubbles, secondary actions and tags |
-| `g1-soft` | #f7f7f7 | #242424 | `hover` for rows and icon buttons |
-| `g2` | #e5e5e5 | #353535 | `fill-hover` for controls with a gray fill |
-| `line` | #e5e5e5 | #353535 | `border` for hairlines and dividers |
-| `g3` | #666666 | #a3a3a3 | `muted` for secondary text |
-| `g4` | #191919 | #ececec | `action-primary` for the main action |
-| `b2` | #e5edf4 | #28354a | `accent-subtle` for selected rows |
-| `sky-strong` | #416cac | #92b8ec | `accent-strong` for links, mentions, selection, switches and verification |
-| `sky` | #5288c2 | #7facd6 | `accent` for progress and charts |
+| `paper` | #faf6ee | #171b26 | page ground |
+| `panel` | #ffffff | #202c40 | raised cards, Chat composer, sheets and menus |
+| `ink` | #1c171d | #faf6ee | primary text |
+| `brand-blue` | #233d69 | #faf6ee | logo mark and wordmark |
+| `g0` | #f5eee6 | #1b2232 | `well` for sidebars and transaction steps |
+| `g1` | #efe6de | #26354d | `surface` and `surface-2` for bands, secondary actions and tags |
+| `g1-soft` | #f4ebe3 | #233048 | `hover` for rows and icon buttons |
+| `g2` | #e7dbd2 | #31415b | `fill-hover` for controls with a gray fill |
+| `line` | #d9d5cf | #455572 | `border` for hairlines and dividers |
+| `g3` | #5c5257 | #bec8d8 | `muted` for secondary text |
+| `g4` | #1c171d | #faf6ee | `action-primary` for the main action |
+| `b2` | #e3edf6 | #273953 | `accent-subtle` for selected rows and user messages |
+| `sky-strong` | #233d69 | #82b5d1 | `accent-strong` for links, focus, selection, switches and verification |
+| `sky` | #233d69 | #82b5d1 | `accent` for progress and charts |
 | `tip` | #333333 | #454545 | `tooltip`: every tooltip fill, white ink |
-| `success` / `warning` / `danger` | #1f8558 / #d9982b / #d2495b | #35b37b / #d9982b / #e2687a | status |
-| `danger-strong`, `r1` | #b8394a, #fae5e7 | #c34255, #49262c | Reject: pale pink with red text |
+| `success` / `warning` / `danger` | #146344 / #804a08 / #9f2d43 | #79dbaf / #f2bf73 / #ff99a6 | status |
+| `danger-strong`, `r1` | #922239, #fbe6e5 | #ffabb5, #492632 | Reject: pale pink with red text |
 
 Every alias is re-declared under `.dark`. Status boxes use `*-tint` (fill) and
 `*-line` (border); the active wallet row uses `success-wash`.
 
 ## Roles that matter
 
-- **Primary** is soft black (`bg-aomi-action-primary text-aomi-action-ink`):
+- **Primary** uses ink on light and paper on dark (`bg-aomi-action-primary text-aomi-action-ink`):
   primary buttons, Send/Sign, the composer arrow. **Tooltips are a neutral
   dark grey** (`tip`) with white ink in both themes, never blue.
 - **Borders are their own hairline** (`border-aomi-border`). Never use `g1` for a
   border: in dark mode it disappears on filled rows.
 - **Navigation** uses b2 and blue ink for the current destination (`aomi-nav-row`).
-  **Dropdowns** use a neutral checkmark for the chosen option (`aomi-menu-row`).
+  **Composer menus** use b2 for selection with an accent checkmark for the chosen model or policy.
   Hover uses g1-soft, or g2 on controls already filled with grey.
 - **Backdrop**: `bg-aomi-backdrop backdrop-blur-aomi` behind every modal, sheet
   and drawer (30% black light, 55% dark, 3 px blur). A confirm inside a sheet
@@ -44,7 +48,8 @@ Every alias is re-declared under `.dark`. Status boxes use `*-tint` (fill) and
 ## Corners
 
 `rounded-check` 4 (checkboxes) · `rounded-chip` 8 (tags, pills, small buttons,
-thread rows) · `rounded-control` 10 (buttons, inputs, tabs, menu rows) ·
+thread rows) · `rounded-control` 10 (inputs, tabs, menu rows)
+· `rounded-pill` (action buttons and segmented controls) ·
 `rounded-account` 12 (sidebar account trigger) · `rounded-card` 16 (cards,
 menus, Build panels, chat composer) · `rounded-shell` 24 (modals,
 sheets, the activity panel, Build composer) · `rounded-full` (package chips,
@@ -53,12 +58,12 @@ avatars, switches). No bare `rounded`, `rounded-md`, `rounded-lg` or
 
 ## Type
 
-Thirteen `type-*` roles, no raw sizes:
+PT Serif sets the display, page and panel titles, page section headings and user messages. Geist sets instructions and controls. Geist Mono sets amounts, addresses, hashes, fees and times.
 
 | Role | Size | Use |
 | --- | --- | --- |
 | `type-display` | 30 serif | the welcome title only |
-| `type-amount` | 32 | hero amounts |
+| `type-amount` | 32 mono | hero amounts |
 | `type-title-page` | 24 | full pages: Build pages, the Settings page title |
 | `type-title` | 20 | inside Chat panels and modals |
 | `type-section-page` | 18 | a section on a page |
@@ -91,7 +96,7 @@ The title rule: **24 on a full page, 20 inside a panel or modal.** Fields keep
   inline `zIndex`. Small local stacking (`z-10` inside a card) is fine.
 - Focus: one 2 px `aomi-ring` outline with a 2 px offset, set by the base
   rule. Text fields use a 1 px `aomi-field-ring` on the field or its wrapper.
-  Chat and Build composers keep their neutral border and raise the shadow on focus.
+  Chat uses the field ring on its raised composer. Build raises its composer shadow on focus.
 - Motion: `duration-fast` 120, `duration-base` 180, `duration-slow` 240, one
   curve `ease-aomi`. Loops: `--aomi-loop-pulse` 2 s, `--aomi-loop-progress`
   1.3 s, `--aomi-loop-working` 3.4 s, `--aomi-loop-spin` 0.9 s; stagger

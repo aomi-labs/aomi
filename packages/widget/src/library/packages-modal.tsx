@@ -331,7 +331,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
       <ModalSidebar
         title="Library"
         titleId="library-title"
-        className={mobileDetailOpen ? "max-md:hidden" : undefined}
+        className={`bg-aomi-raised ${mobileDetailOpen ? "max-md:hidden" : ""}`}
       >
         {desktop ? (
           <ModalNav label="Library sections" className="mt-[17px]">
@@ -399,7 +399,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
       </ModalSidebar>
 
       <main
-        className={`flex min-h-0 min-w-0 flex-col p-4 ${mobileDetailOpen ? "max-md:hidden" : ""}`}
+        className={`bg-aomi-bg flex min-h-0 min-w-0 flex-col p-4 ${mobileDetailOpen ? "max-md:hidden" : ""}`}
       >
         <div
           className={`flex min-w-0 items-center gap-2 ${inspector ? "" : "md:mr-10"}`}

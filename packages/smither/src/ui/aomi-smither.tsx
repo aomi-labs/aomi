@@ -8,6 +8,7 @@
  * operator console shows. All data comes from the stable `gateway-react` hooks;
  * no internal snapshot shapes are relied on.
  */
+import { theme } from "../theme";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createGatewayReactRoot,
@@ -490,28 +491,12 @@ function App() {
 // --- styles (aomi tokens, self-contained) ----------------------------------
 
 const STYLES = `
-:root {
-  --aomi-bg: #fafafa;
-  --aomi-surface: #ffffff;
-  --aomi-ink: #09090b;
-  --aomi-muted: #71717a;
-  --aomi-border: #e4e4e7;
-  --aomi-accent: #d3c2d8;
-  --aomi-accent-soft: #e3d8e6;
-  --aomi-success: #2e9e6b;
-  --aomi-warning: #d9982b;
-  --aomi-danger: #d2495b;
-  --aomi-info: #416cac;
-  --aomi-font-display: "PT Serif", ui-serif, Georgia, serif;
-  --aomi-font-body: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --aomi-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
+${theme}
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--aomi-bg); color: var(--aomi-ink); font-family: var(--aomi-font-body); }
 .page { max-width: 860px; margin: 0 auto; padding: 28px 20px 64px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; padding-bottom: 20px; }
 .brand { display: flex; align-items: baseline; gap: 8px; }
-.wordmark { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 .wordmark-sub { color: var(--aomi-muted); font-size: 15px; }
 .gateway-status { display: flex; align-items: center; gap: 8px; color: var(--aomi-muted); font-size: 13px; }
 .live { width: 8px; height: 8px; border-radius: 9999px; background: var(--aomi-muted); display: inline-block; }
@@ -523,7 +508,7 @@ body { margin: 0; background: var(--aomi-bg); color: var(--aomi-ink); font-famil
 .pill { border: 1px solid; border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 500; text-transform: lowercase; }
 .run-select { font-family: var(--aomi-font-body); font-size: 13px; padding: 7px 12px; border-radius: 9999px; border: 1px solid var(--aomi-border); background: var(--aomi-surface); color: var(--aomi-ink); }
 .summary-note { background: var(--aomi-accent-soft); border-radius: 12px; padding: 12px 16px; font-size: 14px; margin-bottom: 18px; }
-.card { background: var(--aomi-surface); border: 1px solid var(--aomi-border); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(26,22,20,0.04); }
+.card { background: var(--aomi-surface); border: 1px solid var(--aomi-border); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; }
 .card-title { font-size: 13px; font-weight: 500; color: var(--aomi-muted); margin-bottom: 12px; }
 .stage-rail { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .stage-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 10px; border: 0; background: transparent; border-radius: 10px; cursor: pointer; text-align: left; font-family: inherit; font-size: 14px; color: var(--aomi-ink); }
@@ -542,7 +527,7 @@ body { margin: 0; background: var(--aomi-bg); color: var(--aomi-ink); font-famil
 .approval-clarify { border-left-color: var(--aomi-info); }
 .clarify-options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .btn { font-family: inherit; font-size: 14px; font-weight: 500; padding: 9px 18px; border-radius: 9999px; cursor: pointer; border: 1px solid transparent; }
-.btn-primary { background: var(--aomi-ink); color: #fff; }
+.btn-primary { background: var(--aomi-ink); color: var(--aomi-bg); }
 .btn-primary:hover { opacity: 0.9; }
 .btn-ghost { background: transparent; color: var(--aomi-ink); border-color: var(--aomi-border); }
 .btn-ghost:hover { background: var(--aomi-bg); }
@@ -554,7 +539,7 @@ body { margin: 0; background: var(--aomi-bg); color: var(--aomi-ink); font-famil
 .feed-error .feed-event { color: var(--aomi-danger); }
 .feed-wait .feed-event { color: var(--aomi-warning); }
 .feed-node .feed-event { color: var(--aomi-info); }
-.code { background: #18181b; color: #e4e4e7; border-radius: 12px; padding: 14px 16px; overflow-x: auto; font-family: var(--aomi-font-mono); font-size: 12px; line-height: 1.5; margin: 0; }
+.code { background: #1c171d; color: #faf6ee; border-radius: 12px; padding: 14px 16px; overflow-x: auto; font-family: var(--aomi-font-mono); font-size: 12px; line-height: 1.5; margin: 0; }
 .empty { color: var(--aomi-muted); font-size: 14px; padding: 6px 2px; }
 .muted { color: var(--aomi-muted); }
 .mono { font-family: var(--aomi-font-mono); font-size: 13px; }

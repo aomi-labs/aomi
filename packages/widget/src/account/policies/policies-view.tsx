@@ -364,7 +364,7 @@ export function PolicyRow({
             ) : (
               <>
                 Up to{" "}
-                <strong className="font-semibold">
+                <strong className="font-mono font-semibold">
                   {policy.amount} {policy.symbol}
                 </strong>
               </>
@@ -750,7 +750,7 @@ export function PolicyPicker({
             aria-label="Total amount"
             placeholder="amount"
             disabled={saving}
-            className="placeholder:text-aomi-muted rounded-chip type-control h-7 w-20 min-w-0 bg-transparent px-2 tabular-nums outline-none"
+            className="placeholder:text-aomi-muted rounded-chip type-control h-7 w-20 min-w-0 bg-transparent px-2 font-mono tabular-nums outline-none"
             value={draft}
             onChange={(event) =>
               setDraft(
@@ -1094,7 +1094,7 @@ export function PolicyAuthorityPicker({
       <SectionHeader
         title="Policy change authority"
         size="page"
-        className="px-0"
+        className="flex-wrap px-0"
         action={
           <Segmented
             label="Policy change authority"
@@ -1131,7 +1131,7 @@ export function PolicyAuthorityPicker({
           <div
             role="radiogroup"
             aria-label="Wallet that approves changes"
-            className="border-aomi-border bg-aomi-bg divide-aomi-border rounded-control flex flex-col divide-y overflow-hidden border"
+            className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-card flex flex-col divide-y overflow-hidden border"
           >
             {wallets.map((wallet) => {
               const selected = sameAuthority(draft, {
@@ -1155,7 +1155,7 @@ export function PolicyAuthorityPicker({
                   }
                   className={cn(
                     "hover:bg-aomi-hover focus-visible:ring-aomi-ring flex items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2",
-                    selected && "bg-aomi-accent-subtle",
+                    selected && "bg-aomi-surface",
                   )}
                 >
                   <BrandMark brand={wallet.brand} box={28} size={18} />
@@ -1174,7 +1174,7 @@ export function PolicyAuthorityPicker({
                   {selected ? (
                     <CheckIcon
                       aria-hidden
-                      className="text-aomi-accent-strong size-4 shrink-0"
+                      className="text-aomi-fg size-4 shrink-0"
                     />
                   ) : null}
                 </button>

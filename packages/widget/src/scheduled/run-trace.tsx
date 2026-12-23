@@ -1,8 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import type { WorkflowRun } from "@aomi-labs/client";
-import { AomiMark } from "@/ui/aomi-mark";
-import { CaretDownIcon } from "@/icons/ui-icons";
+import { CaretDownIcon, CircleNotchIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { activityItems } from "@/thread/trace-display";
 import { Fold, Grow, StepWindow } from "@/thread/trace-motion";
@@ -22,7 +21,7 @@ function Elapsed({ start }: { start: number }) {
   const seconds = Math.floor(now / 1000 - start);
   if (seconds < 1) return null;
   return (
-    <span className="text-aomi-muted type-meta tabular-nums">
+    <span className="text-aomi-muted type-meta font-mono tabular-nums">
       {formatDuration(seconds)}
     </span>
   );
@@ -86,8 +85,11 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
       >
         {live ? (
           <>
-            <AomiMark className="text-aomi-fg" size={26} />
-            <span role="status" className="aui-working-shimmer font-medium">
+            <CircleNotchIcon
+              aria-hidden
+              className="text-aomi-accent size-4 animate-spin motion-reduce:animate-none"
+            />
+            <span role="status" className="text-aomi-accent font-medium">
               Working
             </span>
             <Elapsed start={run?.preparing_at ?? run?.started_at ?? start} />

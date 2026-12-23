@@ -11,7 +11,14 @@ import {
   useState,
 } from "react";
 import { TextMessagePartProvider } from "@assistant-ui/react";
-import { CaretRightIcon } from "@/icons/ui-icons";
+import {
+  CaretRightIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  LinkBreakIcon,
+  PaperPlaneTiltIcon,
+  ShieldIcon,
+} from "@/icons/ui-icons";
 
 import {
   useChatViewFlag,
@@ -352,18 +359,11 @@ export const WorkingTrace: FC<{
                 : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
-            {(running || leaving) && (
-              // Sending: a dot where the word will be. Both stay mounted, so one
-              // becomes the other without anything moving.
-              <span
+            {sending && (
+              <PaperPlaneTiltIcon
                 aria-hidden
-                className={cn(
-                  "pointer-events-none absolute left-0 flex size-2.5 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none",
-                  sending ? "scale-100 opacity-100" : "scale-[.3] opacity-0",
-                )}
-              >
-                <span className="bg-aomi-fg size-2.5 animate-pulse rounded-full motion-reduce:animate-none" />
-              </span>
+                className="text-aomi-accent absolute left-0 size-4 animate-pulse motion-reduce:animate-none"
+              />
             )}
             <span
               className={cn(
@@ -382,23 +382,41 @@ export const WorkingTrace: FC<{
                     role="status"
                     className="aui-working-waiting text-aomi-fg inline-flex items-center gap-2 font-medium"
                   >
-                    <span
+                    <ShieldIcon
                       aria-hidden
-                      className="bg-aomi-warning size-1.5 animate-pulse rounded-full motion-reduce:animate-none"
+                      className="text-aomi-warning size-4 shrink-0"
                     />
                     {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="aui-working-shimmer font-medium">
+                  <span className="text-aomi-accent inline-flex items-center gap-2 font-medium">
+                    <CircleNotchIcon
+                      aria-hidden
+                      className="size-4 animate-spin motion-reduce:animate-none"
+                    />
                     Working
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">
+                    {doneLabel ? (
+                      <LinkBreakIcon
+                        aria-hidden
+                        className={cn(
+                          "mr-2 inline size-4",
+                          outcome === "failed" && "text-aomi-danger",
+                        )}
+                      />
+                    ) : (
+                      <CheckCircleIcon
+                        aria-hidden
+                        className="text-aomi-success mr-2 inline size-4"
+                      />
+                    )}
                     {doneLabel ?? (duration ? "Worked for" : "Worked it out")}
                     {duration && (
                       <>
                         {doneLabel ? " after " : " "}
-                        <span className="text-aomi-fg font-medium">
+                        <span className="text-aomi-fg font-mono font-medium">
                           {duration}
                         </span>
                       </>
@@ -411,7 +429,7 @@ export const WorkingTrace: FC<{
               <span
                 data-flip="time"
                 aria-label="Working time"
-                className="text-aomi-muted type-meta tabular-nums"
+                className="text-aomi-muted type-meta font-mono tabular-nums"
               >
                 {runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)}
               </span>
@@ -424,7 +442,7 @@ export const WorkingTrace: FC<{
             {!running && !leaving && stepCount > 0 && (
               <span
                 data-flip="steps"
-                className="text-aomi-muted type-meta tabular-nums"
+                className="text-aomi-muted type-meta font-mono tabular-nums"
               >
                 {stepCount} {stepCount === 1 ? "step" : "steps"}
               </span>
@@ -478,7 +496,7 @@ export const WorkingTrace: FC<{
                       tool={segment.tool}
                       review={segment.review}
                       active={running && segment.run?.status === "running"}
-                      animate={running}
+                      animate={running && !waiting}
                     />
                   ) : (
                     <TraceBurst
@@ -491,7 +509,7 @@ export const WorkingTrace: FC<{
                           : before[index]
                       }
                       live={running && index === segments.length - 1}
-                      animate={running}
+                      animate={running && !waiting}
                     />
                   ),
                 )}

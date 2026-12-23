@@ -12,20 +12,18 @@
 
 :root,
 .light {
-  /* Neutrals, pure grey with no blue tint: g0 recessed, g1 every fill,
-     g1-soft hover, g2 hover and structure, line hairline, g3 muted text,
-     g4 the near-black primary fill. */
-  --aomi-paper: #ffffff; /* page */
+  /* Paper ground, white panels, warm fills and an ink hairline. */
+  --aomi-paper: #faf6ee; /* page */
   --aomi-panel: #ffffff; /* menus, modals, panels */
-  --aomi-ink: #191919; /* body text */
-  --aomi-g0: #fafafa;
-  --aomi-g1: #f3f3f3;
-  --aomi-g1-soft: #f7f7f7; /* the light hover on rows and icon buttons */
-  --aomi-g2: #e5e5e5;
-  --aomi-line: #e5e5e5;
-  --aomi-g3: #666666;
-  --aomi-g4: #191919;
-  --aomi-g4-hover: #333333;
+  --aomi-ink: #1c171d; /* body text */
+  --aomi-g0: #f5eee6;
+  --aomi-g1: #efe6de;
+  --aomi-g1-soft: #f4ebe3; /* the light hover on rows and icon buttons */
+  --aomi-g2: #e7dbd2;
+  --aomi-line: #d9d5cf;
+  --aomi-g3: #5c5257;
+  --aomi-g4: #1c171d;
+  --aomi-g4-hover: #39323a;
   /* The selected segment on its g1 track: white in light; in dark one clear
      step above the g2 hover, so selected never looks like hovered. */
   --aomi-segment-fill: #ffffff;
@@ -35,30 +33,29 @@
   --aomi-white: #ffffff;
   --aomi-black: #000000;
 
-  /* Blues: b2 selection, b3 bands, sky for progress, strong blue
-     for links, verification, selected text and keyboard focus. */
-  --aomi-b2: #e5edf4;
-  --aomi-b3: #56759f;
-  --aomi-brand-blue: #416cac;
-  --aomi-sky: #5288c2;
-  --aomi-sky-strong: #416cac;
+  /* b2 selection, b3 bands, brand-blue logo, sky roles for interaction. */
+  --aomi-b2: #e3edf6;
+  --aomi-b3: #416ca3;
+  --aomi-brand-blue: #233d69;
+  --aomi-sky: #233d69;
+  --aomi-sky-strong: #233d69;
 
   /* Status. r1/r2/r3 are the quiet destructive action: fill, hover, ink. */
-  --aomi-success: #1f8558;
-  --aomi-warning: #d9982b;
-  --aomi-danger: #d2495b;
-  --aomi-danger-strong: #b8394a;
-  --aomi-r1: #fae5e7;
-  --aomi-r2: #f5d6da;
-  --aomi-r3: #b8394a;
-  --aomi-pink: #df5d90; /* decorative only */
+  --aomi-success: #146344;
+  --aomi-warning: #804a08;
+  --aomi-danger: #9f2d43;
+  --aomi-danger-strong: #922239;
+  --aomi-r1: #fbe6e5;
+  --aomi-r2: #f6d5d5;
+  --aomi-r3: #922239;
+  --aomi-pink: #e6b7ae; /* decorative only */
 
   /* Corners, "softer": check 4, chip 8, control 10, card 16, shell 24, pill. */
   --aomi-radius-check: 4px; /* checkboxes: chip would be near round at 16 px */
   --aomi-radius-chip: 8px;
   --aomi-radius-control: 10px;
   --aomi-radius-account: calc(var(--aomi-radius-control) + 2px);
-  --aomi-radius-segment: calc(var(--aomi-radius-control) - 3px);
+  --aomi-radius-segment: var(--aomi-radius-pill);
   --aomi-radius-card: 16px;
   --aomi-radius-shell: 24px;
   --aomi-radius-pill: 9999px;
@@ -139,31 +136,33 @@
 }
 
 .dark {
-  --aomi-paper: #1c1c1c;
-  --aomi-panel: #1c1c1c;
-  --aomi-ink: #ececec;
-  --aomi-g0: #202020;
-  --aomi-g1: #2a2a2a;
-  --aomi-g1-soft: #242424;
-  --aomi-g2: #353535;
-  --aomi-line: #353535;
-  --aomi-g3: #a3a3a3;
-  --aomi-g4: #ececec;
-  --aomi-g4-hover: #d4d4d4;
-  --aomi-segment-fill: #404040;
+  /* Ink ground with cobalt in the raised surfaces and dividers. */
+  --aomi-paper: #171b26;
+  --aomi-panel: #202c40;
+  --aomi-ink: #faf6ee;
+  --aomi-g0: #1b2232;
+  --aomi-g1: #26354d;
+  --aomi-g1-soft: #233048;
+  --aomi-g2: #31415b;
+  --aomi-line: #455572;
+  --aomi-g3: #bec8d8;
+  --aomi-g4: #faf6ee;
+  --aomi-g4-hover: #f4e3d9;
+  --aomi-segment-fill: #405377;
   --aomi-tip: #454545;
 
-  --aomi-b2: #28354a;
-  --aomi-sky: #7facd6;
-  --aomi-sky-strong: #92b8ec;
+  --aomi-b2: #273953;
+  --aomi-brand-blue: #faf6ee;
+  --aomi-sky: #82b5d1;
+  --aomi-sky-strong: #82b5d1;
 
-  --aomi-success: #35b37b;
-  --aomi-danger: #e2687a;
-  --aomi-danger-strong: #c34255;
-  --aomi-r1: #49262c;
-  --aomi-r2: #5a2f36;
-  --aomi-r3: #ffb2bc;
-  --aomi-pink: #e77ba6;
+  --aomi-success: #79dbaf;
+  --aomi-warning: #f2bf73;
+  --aomi-danger: #ff99a6;
+  --aomi-danger-strong: #ffabb5;
+  --aomi-r1: #492632;
+  --aomi-r2: #603040;
+  --aomi-r3: #ffb7c1;
 
   /* Dark grounds swallow a soft shadow; deeper black keeps the lift. */
   --aomi-shadow-popover: 0 4px 14px rgb(0 0 0 / 0.18);

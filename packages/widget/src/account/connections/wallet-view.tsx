@@ -99,7 +99,7 @@ function askModeOptions(
 /** The pill the ask mode picker and the fixed ask mode share. */
 const askModePill = cn(
   controlSelectTriggerClass,
-  "border-aomi-border bg-aomi-raised inline-flex shrink-0 items-center border",
+  "bg-aomi-surface-2 rounded-pill inline-flex shrink-0 items-center",
 );
 
 /** The composer's guard-policy menu, as a row's ask mode picker. */
@@ -143,14 +143,9 @@ export function AskModeSelect({
           aria-expanded={open}
           aria-label={`${wallet}: ${current.label}`}
           disabled={disabled}
-          className={cn(askModePill, askMode !== first.id && "text-aomi-fg")}
+          className={askModePill}
         >
-          <current.Icon
-            className={cn(
-              "h-3 w-3 shrink-0",
-              askMode === first.id && "opacity-60",
-            )}
-          />
+          <current.Icon className="size-3.5 shrink-0" />
           <span className="truncate">{current.label}</span>
           <ControlSelectChevron />
         </button>

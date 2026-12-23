@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/cn";
+
 /** Aomi mark (circle-orbit glyph). currentColor — themes automatically. */
 export const AomiMark = ({
   size = 24,
@@ -15,7 +17,7 @@ export const AomiMark = ({
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
-    className={className}
+    className={cn(className, "text-aomi-logo")}
   >
     <path
       d="M321.778 94.2349C321.778 64.4045 297.595 40.2222 267.765 40.2222C237.935 40.2222 213.752 64.4045 213.752 94.2349C213.752 124.065 237.935 148.248 267.765 148.248C297.595 148.248 321.778 124.065 321.778 94.2349ZM362 94.2349C362 146.279 319.81 188.47 267.765 188.47C215.721 188.47 173.53 146.279 173.53 94.2349C173.53 42.1904 215.721 1.33271e-06 267.765 0C319.81 0 362 42.1904 362 94.2349Z"

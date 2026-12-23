@@ -280,9 +280,7 @@ export function Divider({
       <span className="type-meta text-aomi-fg shrink-0 font-medium">
         {title}
       </span>
-      <span className="type-meta text-aomi-muted min-w-0 truncate">
-        {detail}
-      </span>
+      <span className="type-meta text-aomi-muted min-w-0">{detail}</span>
       {action ? (
         <span className="-my-1.5 ml-auto self-center">{action}</span>
       ) : null}

@@ -55,7 +55,7 @@ export const TraceLine: FC<{
       )}
     >
       {agent && <span className="sr-only">{agent.status}</span>}
-      <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
+      <span className="text-aomi-accent group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
         <Swap id={lineId}>
           <span className="flex size-4 items-center justify-center">
             <Icon
@@ -74,7 +74,7 @@ export const TraceLine: FC<{
           className={cn(
             "text-aomi-fg block min-w-0 truncate whitespace-nowrap",
             agent && "aui-working-agent-label",
-            agent?.running && "aui-working-shimmer",
+            agent?.running && "text-aomi-accent",
           )}
         >
           {heading}
@@ -105,7 +105,7 @@ export const TraceLine: FC<{
       {count > 1 && (
         <span
           data-flip="count"
-          className="text-aomi-muted type-meta shrink-0 whitespace-nowrap tabular-nums"
+          className="text-aomi-muted type-meta shrink-0 whitespace-nowrap font-mono tabular-nums"
         >
           {count} steps
         </span>
@@ -114,7 +114,7 @@ export const TraceLine: FC<{
         <span data-flip="arrow" className="shrink-0">
           <CaretRightIcon
             className={cn(
-              "text-aomi-muted group-hover/line:text-aomi-fg duration-slow size-3 opacity-75 transition-[rotate,opacity,color] group-hover/line:opacity-100",
+              "text-aomi-accent group-hover/line:text-aomi-fg duration-slow size-3 opacity-75 transition-[rotate,opacity,color] group-hover/line:opacity-100",
               open && "rotate-90",
             )}
           />

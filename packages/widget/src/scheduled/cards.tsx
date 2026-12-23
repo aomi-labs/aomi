@@ -2,6 +2,7 @@
 
 import { useContext, useEffect } from "react";
 import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
+import { CheckCircleIcon, ClockIcon, LinkBreakIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { asString } from "@aomi-labs/client/trace";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -26,6 +27,9 @@ export function ScheduledCard({
   return (
     <ListGroup className="my-2">
       <ListRow
+        leading={
+          <ClockIcon aria-hidden className="text-aomi-accent size-4 shrink-0" />
+        }
         title="Run now"
         description={intent}
         trailing={
@@ -50,6 +54,19 @@ export function ReportCard({
   return (
     <ListGroup>
       <ListRow
+        leading={
+          report.completed ? (
+            <CheckCircleIcon
+              aria-hidden
+              className="text-aomi-success size-4 shrink-0"
+            />
+          ) : (
+            <LinkBreakIcon
+              aria-hidden
+              className="text-aomi-danger size-4 shrink-0"
+            />
+          )
+        }
         title={report.completed ? "Report ready" : "Run failed"}
         trailing={
           scheduled && (

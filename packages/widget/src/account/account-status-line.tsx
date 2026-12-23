@@ -27,7 +27,9 @@ export function AccountStatusLine({
       {allowanceLeft !== undefined ? (
         <AllowanceRing left={allowanceLeft} size={11} className="mx-px" />
       ) : null}
-      <span title="Available to spend">{creditsLine}</span>
+      <span className="font-mono" title="Available to spend">
+        {creditsLine}
+      </span>
     </span>
   );
 }

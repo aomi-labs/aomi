@@ -218,7 +218,7 @@ function FlowFigure({
         quote.minimum && (
           <figcaption className="border-aomi-border type-meta text-aomi-muted mt-2 flex items-baseline justify-between gap-3 border-t pt-3">
             <span>Quoted minimum</span>
-            <span className="text-aomi-fg text-right font-medium [overflow-wrap:anywhere]">
+            <span className="text-aomi-accent text-right font-mono font-medium [overflow-wrap:anywhere]">
               {quote.minimumToken ? (
                 <>
                   {quote.minimumToken.amount}{" "}
@@ -259,8 +259,8 @@ function NodeBox({
     <div
       data-flow-node={node.name}
       className={cn(
-        "rounded-card border-aomi-border bg-aomi-bg type-row relative z-10 grid min-w-[6.5rem] max-w-[10rem] content-center justify-center justify-items-center gap-1.5 border px-3 py-3 text-center [overflow-wrap:anywhere]",
-        "group-data-[vertical]/flow:min-w-0 group-data-[vertical]/flow:max-w-[13.5rem] group-data-[vertical]/flow:flex-1",
+        "rounded-card border-aomi-border bg-aomi-raised type-row relative z-10 grid max-w-[10rem] min-w-[6.5rem] content-center justify-center justify-items-center gap-1.5 border px-3 py-3 text-center [overflow-wrap:anywhere]",
+        "group-data-[vertical]/flow:max-w-[13.5rem] group-data-[vertical]/flow:min-w-0 group-data-[vertical]/flow:flex-1",
         peers >= 3 && !stop && "group-data-[vertical]/flow:px-1",
         beside &&
           "group-data-[vertical]/flow:grid-cols-[auto_auto] group-data-[vertical]/flow:items-center group-data-[vertical]/flow:gap-x-3",
@@ -271,9 +271,9 @@ function NodeBox({
         <span
           title={stop.amount}
           aria-label={stop.amount}
-          className="type-title group-data-[vertical]/flow:type-section-page whitespace-nowrap font-medium tabular-nums"
+          className="type-title group-data-[vertical]/flow:type-section-page font-medium whitespace-nowrap tabular-nums"
         >
-          {grouped(stop.amount)}
+          <span className="font-mono">{grouped(stop.amount)}</span>
         </span>
       )}
       {caption && (
@@ -312,7 +312,7 @@ function EdgeTag({
           ? cn(
               "bg-aomi-bg absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap opacity-0 group-data-[ready]/flow:opacity-100",
               mark.ref
-                ? "rounded-control border-aomi-border type-meta border px-2 py-1.5 font-medium"
+                ? "border-aomi-border type-meta rounded-full border px-2 py-1.5 font-medium"
                 : "rounded-chip type-label text-aomi-muted px-1.5 py-1",
             )
           : "sr-only"
@@ -327,7 +327,9 @@ function EdgeTag({
         {mark ? ": " : ""}
       </span>
       {mark?.ref ? label(mark.ref) : mark?.text}
-      {mark?.note && <span className="text-aomi-muted">{mark.note}</span>}
+      {mark?.note && (
+        <span className="text-aomi-muted font-mono">{mark.note}</span>
+      )}
     </span>
   );
 }

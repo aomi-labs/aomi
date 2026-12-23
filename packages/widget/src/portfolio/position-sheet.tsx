@@ -93,14 +93,14 @@ function LegRow({
       <LegMark leg={leg} className="size-4 shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="type-row truncate">{symbol}</div>
-        <div className="text-aomi-muted type-label mt-0.5 break-words tabular-nums">
+        <div className="text-aomi-muted type-label mt-0.5 break-words font-mono tabular-nums">
           {leg.amount === null
             ? "Amount unknown"
             : `${detailAmount(leg.amount)} ${symbol}`}
           {(leg.request || kind === "perp") && <> · {legLabel(kind, leg)}</>}
         </div>
       </div>
-      <span className="type-row tabular-nums">
+      <span className="type-row font-mono tabular-nums">
         {usd === null ? "Not priced" : formatUsd(usd)}
       </span>
     </div>
@@ -115,7 +115,7 @@ function Health({ health }: { health: PortfolioHealth }) {
       {factor != null && (
         <>
           <Fact label="Health factor">
-            <span className={cn("type-section-page tabular-nums", tone)}>
+            <span className={cn("type-section-page font-mono tabular-nums", tone)}>
               {factor.toFixed(2)}
             </span>
           </Fact>
@@ -173,7 +173,7 @@ function Assets({
             <Icon aria-hidden className="text-aomi-muted size-4" />
             {groupTitle(kind, title)}
             {legs.length > 1 && legs.every((leg) => leg.usd !== null) && (
-              <span className="type-meta text-aomi-muted ml-auto tabular-nums">
+              <span className="type-meta text-aomi-muted ml-auto font-mono tabular-nums">
                 {formatUsd(legs.reduce((sum, leg) => sum + (leg.usd ?? 0), 0))}
               </span>
             )}

@@ -567,7 +567,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         }}
       />
       <Fold open={open}>
-        <div className="aui-working-agent-rail border-aomi-border mt-0.5 mb-1.5 ml-[7px] flex flex-col gap-0.5 border-l pl-[17px]">
+        <div className="aui-working-agent-rail border-aomi-accent-outline mt-0.5 mb-1.5 ml-[7px] flex flex-col gap-0.5 border-l pl-[17px]">
           {rows.map((entry, i) => {
             const newest =
               current.rows.length > 0 && i === rows.length - 1 && !idleHint;
@@ -613,7 +613,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             <div
               className={cn(
                 "aui-working-agent-idle type-meta py-1 pl-6 leading-5",
-                active ? "aui-working-shimmer font-medium" : "text-aomi-muted",
+                active ? "text-aomi-accent font-medium" : "text-aomi-muted",
               )}
             >
               {idleHint}

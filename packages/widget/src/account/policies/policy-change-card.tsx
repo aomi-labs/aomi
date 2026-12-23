@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpIcon, MinusIcon } from "@/icons/ui-icons";
+import { ArrowUpIcon, MinusIcon, ShieldIcon } from "@/icons/ui-icons";
 import {
   shortAddress,
   type AccountTransport,
@@ -210,10 +210,20 @@ export function PolicyChangeCard({
     >
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="type-row min-w-0 truncate">
+          <ShieldIcon
+            aria-hidden
+            className="text-aomi-accent mr-1.5 inline size-4"
+          />
           Policy change · {change.wallet_name}
         </h4>
         <span className="type-meta text-aomi-muted shrink-0">
-          {left ? `expires in ${left}` : "expired"}
+          {left ? (
+            <>
+              expires in <span className="font-mono">{left}</span>
+            </>
+          ) : (
+            "expired"
+          )}
         </span>
       </div>
       <ChangeLines change={change} />
@@ -418,7 +428,7 @@ export function PolicyChangePanel({
       <PolicyChangeCard
         change={change}
         client={client}
-        className="w-full"
+        className="w-full [&_h4]:whitespace-normal [&_h4]:[overflow-wrap:anywhere]"
         onDecided={(_, outcome) =>
           // A decision that lands after the page moved to another change is
           // that other change's, not this one's.

@@ -75,7 +75,7 @@ export function LedgerRow({
       <span className="flex min-w-0 items-center gap-3">
         {mark}
         <span className="min-w-0">
-          <span className="type-row text-aomi-fg block truncate font-medium">
+          <span className="type-row text-aomi-fg block truncate font-display">
             {name}
           </span>
           <span className="mt-0.5 flex items-center gap-1.5">
@@ -96,7 +96,7 @@ export function LedgerRow({
       ))}
       <span className="flex items-center justify-end gap-2">
         {end}
-        <CaretRightIcon size={14} />
+        <CaretRightIcon className="text-aomi-fg" size={14} />
       </span>
     </button>
   );
