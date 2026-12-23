@@ -38,20 +38,26 @@ export type ConsentStatus = "pending" | "accepted" | "declined";
 // The latest choice when storage refused to keep it; it then holds this page.
 let unsaved: ConsentStatus | null = null;
 
-/** The choice right now, including one another tab just made. */
-function readConsent(): ConsentStatus {
+/** What storage holds right now, the same for every tab. */
+function storedConsent(): string | null {
   try {
-    const stored = localStorage.getItem(CONSENT_KEY);
-    // A stored decline always wins: another tab may have made it since.
-    if (stored === "declined") return stored;
-    if (stored === "accepted") return unsaved ?? stored;
+    return localStorage.getItem(CONSENT_KEY);
   } catch {
     // Storage can be unavailable (private mode, disabled storage).
+    return null;
   }
+}
+
+/** The choice right now, including one another tab just made. */
+function readConsent(): ConsentStatus {
+  const stored = storedConsent();
+  // A stored decline always wins: another tab may have made it since.
+  if (stored === "declined") return stored;
+  if (stored === "accepted") return unsaved ?? stored;
   return unsaved ?? "pending";
 }
 
-function tellServer(value: ConsentStatus) {
+function tellServer(value: string | null) {
   const accepted = value === "accepted";
   const https = window.location.protocol === "https:";
   const name = https ? `__Host-${CONSENT_COOKIE}` : CONSENT_COOKIE;
@@ -90,6 +96,9 @@ export function useCookieConsent() {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== CONSENT_KEY && event.key !== null) return;
       if (event.newValue !== "accepted") stopPostHog();
+      // Every tab shares the cookie, so it follows what storage holds by now,
+      // never this page's unsaved choice or an event a newer accept outran.
+      tellServer(storedConsent());
       sync();
     };
     window.addEventListener("storage", onStorage);

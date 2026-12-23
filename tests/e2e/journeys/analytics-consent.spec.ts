@@ -53,6 +53,13 @@ async function recordPostHog(page: Page) {
   };
 }
 
+/** Whether this browser tells the server that analytics is accepted. */
+const serverConsent = async (page: Page) =>
+  (await page.context().cookies()).some(
+    ({ name, value }) =>
+      name.endsWith("aomi-analytics-consent") && value === "accepted",
+  );
+
 /** A visitor with no session, as an ad click arrives. */
 async function visit(page: Page, search: string) {
   await page.context().clearCookies();
@@ -160,9 +167,11 @@ test("a decline in another tab silences this one at once, and one browser never 
   await recordPostHog(tab);
   await tab.goto("/privacy");
   // The banner is gone once answered; this is the write its Decline makes.
+  expect(await serverConsent(page)).toBe(true);
   await tab.evaluate(() =>
     localStorage.setItem("aomi-cookie-consent", "declined"),
   );
+  await expect.poll(() => serverConsent(page)).toBe(false);
   const sent = posthog.requests.length;
   await page.evaluate(() => history.pushState(null, "", "/?declined=1"));
   await widget.sendAndSettle("declined turn");
@@ -174,6 +183,16 @@ test("a decline in another tab silences this one at once, and one browser never 
       Object.keys(localStorage).filter((key) => key.includes("ph_")),
     ),
   ).toEqual([]);
+
+  // A re-accept's own writes, in order: this tab may hear of the removal after
+  // the cookie is set, and must still leave the newest choice in place.
+  await tab.evaluate(() => {
+    document.cookie = "aomi-analytics-consent=accepted; Path=/";
+    localStorage.removeItem("aomi-cookie-consent");
+    localStorage.setItem("aomi-cookie-consent", "accepted");
+  });
+  await expect.poll(() => posthog.requests.length).toBeGreaterThan(sent);
+  expect(await serverConsent(page)).toBe(true);
 });
 
 test("a decline and quick re-accept in another tab still end this one, with its failed event", async ({
@@ -220,4 +239,5 @@ test("a decline and quick re-accept in another tab still end this one, with its 
   // Longer than the SDK's first retries of the failed event.
   await page.waitForTimeout(12_000);
   expect(posthog.requests).toHaveLength(sent);
+  expect(await serverConsent(page)).toBe(true);
 });
