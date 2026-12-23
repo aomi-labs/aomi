@@ -372,6 +372,14 @@ describe("portal surface: sessions", () => {
     };
     const accepted = "__Host-aomi-analytics-consent=accepted";
     expect(await consent({ cookie: `session=user; ${accepted}` })).toBe("accepted");
+    // api-server believes the header only beside these: product-mono replays
+    // them in aomi/bin/api-server/tests/fixtures/edge-chat-consent.json.
+    const { headers } = seen.at(-1)!;
+    expect(headers.origin).toBe(PORTAL);
+    expect(decodeJwt(headers.authorization!.slice("Bearer ".length))).toMatchObject({
+      iss: "aomi-edge",
+      auth_source: "session",
+    });
     expect(await consent({ cookie: `session=guest; ${accepted}` })).toBe("accepted");
     expect(await consent({ cookie: "session=user" })).toBeUndefined();
     // Neither a sibling subdomain's cookie nor a client's own header counts.

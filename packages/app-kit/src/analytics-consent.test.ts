@@ -79,7 +79,10 @@ function otherTab(...values: ("accepted" | "declined" | null)[]) {
   };
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  document.cookie = "aomi-analytics-consent=; Path=/; Max-Age=0";
+});
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -105,6 +108,34 @@ it("sends each event at once, and none after a decline", async () => {
   expect(posthog.beacon).not.toHaveBeenCalled();
   expect(stored()).toEqual([]);
 });
+
+it.each([
+  ["kept", false],
+  ["refused by storage", true],
+] as const)(
+  "withdraws the server's cookie and stops the SDK in one call (%s)",
+  async (_, refused) => {
+    const page = await acceptedPage();
+    expect(document.cookie).toBe("aomi-analytics-consent=accepted");
+    const refuse = vi.spyOn(localStorage, "setItem");
+    if (refused)
+      refuse.mockImplementation(() => {
+        throw new Error("quota");
+      });
+    act(() => {
+      page.choice.declineCookies();
+      // Before React renders or any task runs.
+      expect(document.cookie).toBe("");
+      expect(stored()).toEqual([]);
+      refuse.mockRestore();
+      page.identify({ kind: "user", id: "acct_1" });
+      visit("/after");
+    });
+    await settle();
+    expect(posthog.names()).toEqual(["$pageview"]);
+    expect(document.cookie).toBe("");
+  },
+);
 
 it("never retries a failed event after a decline, also once accepted again", async () => {
   const page = await acceptedPage();
