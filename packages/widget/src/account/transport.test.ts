@@ -40,10 +40,18 @@ describe("shared account transport", () => {
       .mockResolvedValueOnce(new Response(null, { status: 401 }))
       .mockResolvedValueOnce(
         Response.json({
-          mode: "balanced",
-          revision: 2,
-          scope: "thread",
-          source: "user",
+          status: "applied",
+          rules: {
+            agent_wallet_id: "w",
+            wallet_name: "Trading",
+            revision: 2,
+            rules: [],
+            admin: { kind: "aomi_managed" },
+            admin_wallets: [],
+            stopped_until: null,
+            pending: null,
+            ask_mode: "ask_aomi",
+          },
         }),
       );
     vi.stubGlobal("fetch", fetcher);
@@ -51,14 +59,14 @@ describe("shared account transport", () => {
       .fn()
       .mockResolvedValueOnce("aomi_wst_old")
       .mockResolvedValueOnce("aomi_wst_new");
-    const { guard } = createShellTransport("https://portal.example", bearer)
+    const { rules } = createShellTransport("https://portal.example", bearer)
       .aomi.account;
-    await guard.set({ mode: "balanced", thread: "t", revision: 1 });
+    await rules.change("w", { revision: 1, instant: ["oauth:c1"] });
     expect(bearer.mock.calls).toEqual([
       [{ forceRefresh: false }],
       [{ forceRefresh: true }],
     ]);
-    const body = JSON.stringify({ mode: "balanced", expectedRevision: 1 });
+    const body = JSON.stringify({ revision: 1, instant: ["oauth:c1"] });
     expect(fetcher.mock.calls[0][1].body).toBe(body);
     expect(fetcher.mock.calls[1][1].body).toBe(body);
   });

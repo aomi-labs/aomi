@@ -4,6 +4,7 @@ import { createContext, type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
+  AomiPositionChange,
   Display,
   DisplayChip,
   MessageReview,
@@ -37,7 +38,7 @@ import {
   approvalScope,
   focusRing,
 } from "./presentation";
-import { shortAddress } from "@aomi-labs/client";
+import { chainLabel, positionDelta, shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
 import {
   type Rounding,
@@ -97,6 +98,7 @@ export function ImpactPanel({
   request,
   balanceChanges,
   approvals,
+  positions = [],
   details,
   message,
   supportedChains,
@@ -106,6 +108,8 @@ export function ImpactPanel({
   request: ActionRequest;
   balanceChanges: Simulation["balanceChanges"];
   approvals: Simulation["approvals"];
+  /** Positions the request changes; their own tokens' balance rows are hidden. */
+  positions?: readonly AomiPositionChange[];
   /** The commit card's decoded details, which name approved spenders and a
    * plain send's recipient. */
   details?: Display["details"];
@@ -117,17 +121,20 @@ export function ImpactPanel({
 }) {
   const [page, setPage] = useState(0);
   const size = useContext(ReviewPageSize);
+  // A position's receipt token moving is the position again: show it once.
+  const positionTokens = new Set(positions.flatMap((row) => row.tokens ?? []));
   const entries: Array<
     | { type: "balance"; value: BalanceChange }
+    | { type: "position"; value: AomiPositionChange }
     | { type: "approval"; value: ApprovalChange }
     | { type: "message"; value: MessageReviewRow }
   > = message
     ? message.rows.map((value) => ({ type: "message" as const, value }))
     : [
-        ...balanceChanges.map((value) => ({
-          type: "balance" as const,
-          value,
-        })),
+        ...balanceChanges
+          .filter((value) => !positionTokens.has(value.asset))
+          .map((value) => ({ type: "balance" as const, value })),
+        ...positions.map((value) => ({ type: "position" as const, value })),
         ...approvals.map((value) => ({ type: "approval" as const, value })),
       ];
   const pages = Math.max(1, Math.ceil(entries.length / size));
@@ -135,13 +142,15 @@ export function ImpactPanel({
   const shown = entries.slice(safePage * size, safePage * size + size);
   const heading = message
     ? messageHeading(message)
-    : balanceChanges.length && approvals.length
-      ? "Wallet changes"
-      : balanceChanges.length
-        ? "Balance changes"
-        : approvals.length
-          ? "Permission changes"
-          : "Wallet changes";
+    : positions.length
+      ? "What changes"
+      : balanceChanges.length && approvals.length
+        ? "Wallet changes"
+        : balanceChanges.length
+          ? "Balance changes"
+          : approvals.length
+            ? "Permission changes"
+            : "Wallet changes";
   const recipient = details?.find(({ label }) => label === "Recipient")?.chip;
   const move = (direction: -1 | 1) =>
     setPage((current) => (current + direction + pages) % pages);
@@ -200,6 +209,11 @@ export function ImpactPanel({
                   : undefined
               }
             />
+          ) : entry.type === "position" ? (
+            <PositionEffect
+              key={`${entry.value.id}-${entry.value.asset}-${index}`}
+              change={entry.value}
+            />
           ) : entry.type === "approval" ? (
             <ApprovalEffect
               key={`${entry.value.asset}-${entry.value.kind}-${entry.value.tokenId ?? "all"}-${index}`}
@@ -243,6 +257,28 @@ export function ImpactPanel({
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** One position line: `Aave · USDC supplied · Base   −400`. */
+function PositionEffect({ change }: { change: AomiPositionChange }) {
+  const delta = positionDelta(change);
+  return (
+    <div
+      data-position={change.id}
+      className="type-meta flex items-center justify-between gap-3 py-2"
+    >
+      <span className="min-w-0 truncate">
+        {change.label}
+        <span className="text-aomi-muted"> · {chainLabel(change.chain)}</span>
+      </span>
+      {delta ? (
+        <span className="shrink-0 font-medium tabular-nums">
+          {delta.startsWith("-") ? `−${delta.slice(1)}` : `+${delta}`}
+          {change.symbol ? ` ${change.symbol}` : ""}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

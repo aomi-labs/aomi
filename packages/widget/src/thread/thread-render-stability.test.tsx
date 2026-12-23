@@ -57,10 +57,6 @@ vi.mock("@/controls/payment-required-gate", () => ({
   PaymentRequiredGate: () => null,
   CreditNotice: () => <button>Add funds</button>,
 }));
-vi.mock("@/controls/safety-select", () => ({
-  ThreadSafetyProvider: ({ children }: { children: ReactNode }) => children,
-  useThreadSafety: () => null,
-}));
 vi.mock("@/composer/capability-composer/provider", () => ({
   CapabilityComposerProvider: ({ children }: { children: ReactNode }) =>
     children,

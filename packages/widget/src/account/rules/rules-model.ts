@@ -1,0 +1,217 @@
+import {
+  chainLabel,
+  perWords,
+  ruleUse,
+  shortAddress,
+  type AomiRule,
+  type AomiRuleAction,
+  type AomiRuleCatalog,
+  type AomiRulePer,
+  type AomiRulePlace,
+  type AomiRuleView,
+  type PortfolioWallet,
+} from "@aomi-labs/client";
+
+export const RULE_TABS = [
+  "Active",
+  "Near limit",
+  "No limit",
+  "History",
+] as const;
+export type RuleTab = (typeof RULE_TABS)[number];
+
+/** A limit at least this used is near it. */
+const NEAR = 0.8;
+
+const ended = (view: AomiRuleView, now: number) =>
+  view.rule.until !== undefined && view.rule.until <= now;
+
+/** The rules a tab lists, on `chain` (null: every chain). */
+export function tabRules(
+  views: readonly AomiRuleView[],
+  tab: Exclude<RuleTab, "History">,
+  chain: string | null,
+  now = Date.now() / 1000,
+): AomiRuleView[] {
+  return views.filter(
+    (view) =>
+      !ended(view, now) &&
+      (!chain ||
+        !view.rule.chains?.length ||
+        view.rule.chains.includes(chain)) &&
+      (tab === "Active" ||
+        (tab === "No limit" ? !view.rule.limit : (ruleUse(view) ?? 0) >= NEAR)),
+  );
+}
+
+const ACTION_WORDS: Record<AomiRuleAction, string> = {
+  spend: "Spend",
+  take_out: "Take out",
+  borrow: "Borrow",
+  send: "Send",
+};
+export const actionWords = (action: AomiRuleAction) => ACTION_WORDS[action];
+
+/** `Uniswap`, `steakUSDC`, `0x9a1b…0c07`, `Any app`. */
+export function placeLabel(
+  place: AomiRulePlace,
+  catalog: AomiRuleCatalog | null,
+): string {
+  switch (place.kind) {
+    case "any_app":
+      return "Any app";
+    case "any_address":
+      return "Any address";
+    case "address":
+      return shortAddress(place.address);
+    case "position":
+      return place.label;
+    case "app":
+      return (
+        catalog?.apps.find((app) => app.id === place.id)?.label ??
+        place.id.charAt(0).toUpperCase() + place.id.slice(1)
+      );
+  }
+}
+
+/** What the agent may do at a place: an address only takes sends. */
+export function actionsAt(
+  place: AomiRulePlace,
+  catalog: AomiRuleCatalog | null,
+): AomiRuleAction[] {
+  if (place.kind === "address" || place.kind === "any_address") return ["send"];
+  if (place.kind === "any_app") return ["spend", "take_out", "borrow"];
+  if (place.kind === "position") return ["spend", "take_out"];
+  const app = catalog?.apps.find((one) => one.id === place.id);
+  return ["spend", ...(app?.actions ?? []).filter((one) => one !== "spend")];
+}
+
+/** A rule as its form holds it; `per: null` is no limit. */
+export type RuleDraft = {
+  /** The rule's id when editing it. */
+  id?: string;
+  place: AomiRulePlace;
+  chains: string[];
+  action: AomiRuleAction;
+  /** A catalog id or `<caip2>/<address>`; undefined is any token. */
+  token?: string;
+  /** What the token is called, for the sentence. */
+  symbol?: string;
+  amount: string;
+  per: AomiRulePer | null;
+  name: string;
+  until?: number;
+};
+
+export const emptyDraft = (): RuleDraft => ({
+  place: { kind: "any_app" },
+  chains: [],
+  action: "spend",
+  amount: "",
+  per: "day",
+  name: "",
+});
+
+export function draftOf(rule: AomiRule): RuleDraft {
+  return {
+    id: rule.id,
+    place: rule.place,
+    chains: rule.chains ?? [],
+    action:
+      rule.action ??
+      (rule.place.kind === "address" || rule.place.kind === "any_address"
+        ? "send"
+        : "spend"),
+    token: rule.token,
+    symbol: rule.symbol,
+    amount: rule.limit?.amount ?? "",
+    per: rule.limit?.per ?? null,
+    name: rule.name ?? "",
+    until: rule.until,
+  };
+}
+
+const AMOUNT = /^\d+(\.\d+)?$/;
+
+/** The draft as a rule to save; null while it is incomplete. */
+export function draftRule(draft: RuleDraft): AomiRule | null {
+  const amount = draft.amount.replace(/,/g, "").trim();
+  if (draft.per && (!draft.token || !AMOUNT.test(amount) || !Number(amount)))
+    return null;
+  if (draft.place.kind === "address" && !draft.place.address.trim())
+    return null;
+  const rule: AomiRule = {
+    action: draft.action,
+    place:
+      draft.place.kind === "address"
+        ? { kind: "address", address: draft.place.address.trim() }
+        : draft.place,
+    ...(draft.id ? { id: draft.id } : {}),
+    ...(draft.token ? { token: draft.token } : {}),
+    ...(draft.per ? { limit: { amount, per: draft.per } } : {}),
+    ...(draft.chains.length ? { chains: draft.chains } : {}),
+    ...(draft.name.trim() ? { name: draft.name.trim() } : {}),
+    ...(draft.until ? { until: draft.until } : {}),
+  };
+  return rule;
+}
+
+/** The draft as one sentence: `Take out up to 500 USDC a day from Aave on Base.` */
+export function draftSentence(
+  draft: RuleDraft,
+  catalog: AomiRuleCatalog | null,
+): string {
+  const token =
+    draft.symbol ?? (draft.token ? draft.token.toUpperCase() : "any token");
+  const what = draft.per
+    ? `up to ${draft.amount || "…"} ${token} ${perWords(draft.per)}`
+    : `${token} without a limit`;
+  const at =
+    draft.action === "send" ? "to" : draft.action === "spend" ? "in" : "from";
+  const chains = draft.chains.length
+    ? ` on ${draft.chains.map(chainLabel).join(", ")}`
+    : "";
+  const back =
+    draft.action === "take_out" || draft.action === "borrow"
+      ? ", back to this wallet"
+      : "";
+  const reset =
+    draft.per === "day" || draft.per === "week" ? " Resets at 00:00 UTC." : "";
+  return `${actionWords(draft.action)} ${what} ${at} ${placeLabel(draft.place, catalog)}${chains}${back}.${reset}`;
+}
+
+/** A Portfolio position a Take out rule can name. */
+export type RulePosition = {
+  place: Extract<AomiRulePlace, { kind: "position" }>;
+  chain: string;
+  token: string;
+  symbol: string;
+};
+
+/** The wallet's positions as rule places, with the token each holds. */
+export function walletPositions(
+  wallets: readonly PortfolioWallet[],
+): RulePosition[] {
+  return wallets.flatMap((wallet) =>
+    wallet.packages.flatMap((pkg) =>
+      pkg.positions.flatMap((position) => {
+        const leg = position.legs.find((one) => one.sign > 0 && one.symbol);
+        const cut = position.key.lastIndexOf("/");
+        if (!leg || cut < 0) return [];
+        return [
+          {
+            place: {
+              kind: "position" as const,
+              app: position.package.replace(/^aomi\//, ""),
+              id: position.key.slice(0, cut),
+              label: position.name ?? leg.symbol!,
+            },
+            chain: position.chain,
+            token: `${position.chain}/${leg.asset}`,
+            symbol: leg.symbol!,
+          },
+        ];
+      }),
+    ),
+  );
+}

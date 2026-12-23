@@ -102,7 +102,7 @@ const askModePill = cn(
   "border-aomi-border bg-aomi-raised inline-flex shrink-0 items-center border",
 );
 
-/** The composer's guard-policy menu, as a row's ask mode picker. */
+/** A row's ask mode picker. */
 export function AskModeSelect({
   wallet,
   client,
@@ -182,10 +182,10 @@ export function AskModeSelect({
                 <item.Icon className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block type-meta font-medium">
+                <span className="type-meta block font-medium">
                   {item.label}
                 </span>
-                <span className="text-aomi-muted block type-label">
+                <span className="text-aomi-muted type-label block">
                   {item.description}
                 </span>
               </span>
@@ -344,7 +344,7 @@ export function WalletView({
         }
       />
       {rows.length > SEARCH_FROM ? (
-        <label className="bg-aomi-surface flex h-8 items-center gap-[7px] rounded-control px-2.5">
+        <label className="bg-aomi-surface rounded-control flex h-8 items-center gap-[7px] px-2.5">
           <MagnifyingGlassIcon className="text-aomi-muted size-3.5 shrink-0" />
           <input
             value={query}
@@ -354,7 +354,7 @@ export function WalletView({
             }}
             aria-label="Search wallets"
             placeholder="Search wallets or addresses..."
-            className="placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent type-control outline-none"
+            className="placeholder:text-aomi-muted type-control min-w-0 flex-1 bg-transparent outline-none"
           />
         </label>
       ) : null}

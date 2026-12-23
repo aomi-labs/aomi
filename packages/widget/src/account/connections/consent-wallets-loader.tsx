@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import {
   AomiApiError,
-  POLICY_ERROR_CODES,
+  RULE_ERROR_CODES,
   type AccountTransport,
 } from "@aomi-labs/client";
 import type {
@@ -41,7 +41,7 @@ export function ConsentWallets(props: ConsentWalletsProps) {
  *
  * Instant on a wallet whose admin is a wallet is refused with 403
  * `rules_signature_required`, for the whole write. As in Settings, those
- * wallets are then written on Ask and their Instant filed as a policy change.
+ * wallets are then written on Ask and their Instant filed as a rule change.
  */
 export function useConsentAskModes(client: { account: AccountTransport }) {
   const state = useRef<ConsentWalletsState>({ ready: false, update: null });
@@ -57,7 +57,7 @@ export function useConsentAskModes(client: { account: AccountTransport }) {
     ): Promise<{ saved: boolean; note?: string }> => {
       const { update, instant = [] } = state.current;
       if (!update) return { saved: true };
-      const { connections, policy } = client.account;
+      const { connections, rules: walletRules } = client.account;
       const write = (held: string[] = []) =>
         connections
           .setConnectionWallets(
@@ -79,13 +79,13 @@ export function useConsentAskModes(client: { account: AccountTransport }) {
           );
       const refused = await write();
       if (signal?.aborted) return { saved: false };
-      if (refused !== POLICY_ERROR_CODES.signatureRequired)
+      if (refused !== RULE_ERROR_CODES.signatureRequired)
         return refused ? { saved: false, note: refused } : { saved: true };
       // A wallet whose rules can't be read is held too, so the write lands.
       const held = (
         await Promise.all(
           instant.map((id) =>
-            policy.get(id, { signal }).then(
+            walletRules.get(id, { signal }).then(
               (rules) => ({ id, rules }),
               () => ({ id, rules: null }),
             ),
@@ -97,7 +97,9 @@ export function useConsentAskModes(client: { account: AccountTransport }) {
       if (signal?.aborted) return { saved: false };
       if (again) return { saved: false, note: again };
       const filed = await Promise.all(
-        held.map(({ id }) => policy.change(id, { instant: [key] }, { signal })),
+        held.map(({ id }) =>
+          walletRules.change(id, { instant: [key] }, { signal }),
+        ),
       ).then(
         () => true,
         () => false,
@@ -107,7 +109,7 @@ export function useConsentAskModes(client: { account: AccountTransport }) {
         .join(", ");
       return {
         saved: true,
-        note: `Instant on ${names} needs its admin wallet to sign, so it asks for now. ${filed ? "Approve it in Settings → Policies." : "Turn it on in Settings → Connections."}`,
+        note: `Instant on ${names} needs its admin wallet to sign, so it asks for now. ${filed ? "Approve it in Settings → Rules." : "Turn it on in Settings → Connections."}`,
       };
     },
     [client],

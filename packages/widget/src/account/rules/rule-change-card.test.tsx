@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PolicyChangePanel } from "./policy-change-card";
+import { RuleChangePanel } from "./rule-change-card";
 
 const kit = vi.hoisted(() => ({
   identity: {
@@ -33,14 +33,12 @@ const rules = {
   agent_wallet_id: WALLET.id,
   wallet_name: WALLET.name,
   revision: 4,
-  rules: { mode: "blacklist", rules: [], linked_only: false },
-  sentences: [],
+  rules: [],
   admin: { kind: "aomi_managed" },
+  admin_wallets: [],
   stopped_until: null,
   pending: null,
-  enforced_by: {},
-  enforcement: [],
-  admin_wallets: [],
+  ask_mode: "ask_aomi",
 };
 
 let held: ReturnType<typeof change>;
@@ -62,26 +60,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("PolicyChangePanel", () => {
+describe("RuleChangePanel", () => {
   const client = async () =>
     (await import("@/account/transport")).createShellTransport().aomi;
   const show = async () =>
     render(
-      <PolicyChangePanel
+      <RuleChangePanel
         client={await client()}
         changeId="ch-1"
         onClose={vi.fn()}
       />,
     );
 
-  it("renders the waiting change's card as a policy change, and its outcome once approved", async () => {
+  it("renders the waiting change's card as a rule change, and its outcome once approved", async () => {
     await show();
     const card = await screen.findByRole("region", {
-      name: "Policy change for Trading wallet",
+      name: "Rule change for Trading wallet",
     });
-    expect(card).toHaveTextContent("Policy change · Trading wallet");
-    expect(screen.getByText("Review policy change")).toBeTruthy();
-    expect(screen.queryByText(/rule change/i)).toBeNull();
+    expect(card).toHaveTextContent("Rule change · Trading wallet");
+    expect(screen.getByText("Review rule change")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Later" })).toBeNull();
     respond = (method) =>
       method === "POST" ? Response.json(rules) : undefined;

@@ -163,19 +163,17 @@ const agentRow = (
   }) as WalletRow;
 const rows = [agentRow(EVM, "12"), agentRow(SVM, "13", true)];
 
-/** `GET /v1/account/agent-wallets/g-trading/policy`. */
-const walletPolicies = (extra: object = {}) => ({
+/** `GET /v1/account/agent-wallets/g-trading/rules`. */
+const walletRules = (extra: object = {}) => ({
   agent_wallet_id: "g-trading",
   wallet_name: "Trading",
   revision: 1,
-  rules: { mode: "blacklist", rules: [], linked_only: true },
-  sentences: ["Sends only to your linked wallets"],
+  rules: [],
   admin: { kind: "aomi_managed" },
+  admin_wallets: [],
   stopped_until: null,
   pending: null,
-  enforced_by: {},
-  enforcement: [],
-  admin_wallets: [],
+  ask_mode: "ask_aomi",
   ...extra,
 });
 
@@ -457,31 +455,30 @@ describe("Agent wallets band", () => {
     );
   });
 
-  it("counts a wallet's connections and live policies between its ask modes and its actions, with the way to each tab, and hides them once archived", async () => {
+  it("counts a wallet's connections and live rules between its ask modes and its actions, with the way to each tab, and hides them once archived", async () => {
     const rule = (id: string, extra: object = {}) => ({
-      id,
-      asset: "solana:mainnet-beta/native",
-      amount: "500000000",
-      to: { kind: "protocol", id },
-      active_from: 1_760_000_000,
-      symbol: "SOL",
-      decimals: 9,
-      ...extra,
+      rule: {
+        id,
+        action: "spend",
+        place: { kind: "app", id },
+        since: 1_760_000_000,
+        ...extra,
+      },
+      label: id,
+      sentence: `Spend on ${id}`,
+      used: "0",
+      held: "0",
     });
     respond = (_method, path) =>
-      path.endsWith("/policy")
+      path.endsWith("/rules")
         ? Response.json(
-            walletPolicies({
-              rules: {
-                mode: "whitelist",
-                rules: [
-                  rule("jupiter"),
-                  rule("kamino"),
-                  // Ended: listed in Policies, not counted here.
-                  rule("orca", { active_until: 1_760_000_100 }),
-                ],
-                linked_only: true,
-              },
+            walletRules({
+              rules: [
+                rule("jupiter"),
+                rule("kamino"),
+                // Ended: listed in Rules, not counted here.
+                rule("orca", { until: 1_760_000_100 }),
+              ],
             }),
           )
         : undefined;
@@ -493,16 +490,15 @@ describe("Agent wallets band", () => {
       await renderSection();
       const sheet = await manage("Trading");
       const summary = await within(sheet).findByRole("region", {
-        name: "Connections and policies",
+        name: "Connections and rules",
       });
       // The portal is not a connection to manage: one is left.
       expect(summary).toHaveTextContent("Connections1");
-      await waitFor(() => expect(summary).toHaveTextContent("Policies2"));
-      // The policies themselves are managed in Settings › Policies.
+      await waitFor(() => expect(summary).toHaveTextContent("Rules2"));
+      // The rules themselves are managed in Settings › Rules.
       expect(
         within(sheet).queryByRole("switch", { name: /linked wallet/ }),
       ).toBeNull();
-      expect(sheet).not.toHaveTextContent("Policy change authority");
       const after = (node: Element) =>
         Boolean(
           summary.compareDocumentPosition(node) &
@@ -519,31 +515,31 @@ describe("Agent wallets band", () => {
       );
       expect(
         calls.some(
-          (call) => call.path === "/v1/account/agent-wallets/g-trading/policy",
+          (call) => call.path === "/v1/account/agent-wallets/g-trading/rules",
         ),
       ).toBe(true);
       fireEvent.click(
-        within(summary).getByRole("button", { name: /Manage in Policies/ }),
+        within(summary).getByRole("button", { name: /Manage in Rules/ }),
       );
-      expect(opened).toEqual(["policies"]);
+      expect(opened).toEqual(["rules"]);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       fireEvent.click(
         within(
           within(await manage("Trading")).getByRole("region", {
-            name: "Connections and policies",
+            name: "Connections and rules",
           }),
         ).getByRole("button", { name: /Manage in Connections/ }),
       );
-      expect(opened).toEqual(["policies", "connections"]);
+      expect(opened).toEqual(["rules", "connections"]);
 
       fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
       const archived = await manage("Old");
       expect(
         within(archived).queryByRole("region", {
-          name: "Connections and policies",
+          name: "Connections and rules",
         }),
       ).toBeNull();
-      expect(calls.some((call) => call.path.includes("g-old/policy"))).toBe(
+      expect(calls.some((call) => call.path.includes("g-old/rules"))).toBe(
         false,
       );
     } finally {
@@ -551,7 +547,7 @@ describe("Agent wallets band", () => {
     }
   });
 
-  it("files Instant as a policy change when the wallet's admin must sign it, and says where to review it", async () => {
+  it("files Instant as a rule change when the wallet's admin must sign it, and says where to review it", async () => {
     const pending = {
       id: "ch-9",
       agent_wallet_id: "g-trading",
@@ -564,13 +560,13 @@ describe("Agent wallets band", () => {
       sign_message: "Aomi rule change ch-9",
     };
     respond = (method, path) => {
-      if (path.endsWith("/policy"))
+      if (path.endsWith("/rules"))
         return method === "POST"
           ? Response.json({
               status: "waiting",
-              rules: walletPolicies({ pending }),
+              rules: walletRules({ pending }),
             })
-          : Response.json(walletPolicies());
+          : Response.json(walletRules());
       if (method === "PUT" && path.endsWith("/wallets"))
         return Response.json(
           { error: "rules_signature_required" },
@@ -585,9 +581,9 @@ describe("Agent wallets band", () => {
     await renderSection();
     const sheet = await manage("Trading");
     await within(sheet).findByRole("region", {
-      name: "Connections and policies",
+      name: "Connections and rules",
     });
-    expect(sheet).not.toHaveTextContent("A policy change is waiting");
+    expect(sheet).not.toHaveTextContent("A rule change is waiting");
     fireEvent.click(
       within(sheet).getByRole("combobox", { name: "Trading: Ask on Aomi" }),
     );
@@ -595,11 +591,9 @@ describe("Agent wallets band", () => {
     await act(async () =>
       fireEvent.click(await screen.findByRole("button", { name: "Turn on" })),
     );
-    // The change is decided in Settings › Policies; the sheet says so.
+    // The change is decided in Settings › Rules; the sheet says so.
     const notice = await within(sheet).findByRole("status");
-    expect(notice).toHaveTextContent(
-      "A policy change is waiting for approval.",
-    );
+    expect(notice).toHaveTextContent("A rule change is waiting for approval.");
     expect(writes().slice(-2)).toEqual([
       {
         method: "PUT",
@@ -608,15 +602,15 @@ describe("Agent wallets band", () => {
       },
       {
         method: "POST",
-        path: "/v1/account/agent-wallets/g-trading/policy",
+        path: "/v1/account/agent-wallets/g-trading/rules",
         body: { instant: ["oauth:c1"] },
       },
     ]);
     expect(screen.queryByText("Couldn’t save that. Try again.")).toBeNull();
     fireEvent.click(
-      within(notice).getByRole("button", { name: "Review in Policies" }),
+      within(notice).getByRole("button", { name: "Review in Rules" }),
     );
-    expect(opened).toEqual(["policies"]);
+    expect(opened).toEqual(["rules"]);
     window.removeEventListener("aomi:open-settings", listen);
   });
 
@@ -642,8 +636,7 @@ describe("Agent wallets band", () => {
       path: "/v1/account/connections/oauth%3Ac1/wallets",
       body: { wallets: [{ id: "g-trading", ask_mode: "ask_client" }] },
     });
-    // Send, Rename and a Pause switch, then Archive alone at the bottom; no
-    // Limits while the deployment has Swig off.
+    // Send, Rename and a Pause switch, then Archive alone at the bottom.
     const actions = within(sheet)
       .getAllByRole("button")
       .map((button) => button.textContent)
@@ -671,79 +664,6 @@ describe("Agent wallets band", () => {
     fireEvent.click(within(receive).getByRole("radio", { name: "SVM" }));
     expect(receive).toHaveTextContent(SVM);
     expect(within(receive).queryByText("Base")).toBeNull();
-  });
-
-  it("receives at the operating address, and leaves putting policies on chain to Settings › Policies", async () => {
-    const SWIG = "Swig111111111111111111111111111111111Vault";
-    list.wallets = [
-      {
-        ...trading,
-        addresses: [
-          { family: "evm", address: EVM, wallet_id: "w_12" },
-          {
-            family: "svm",
-            address: SVM,
-            wallet_id: "w_13",
-            operating_address: SWIG,
-          },
-        ],
-      },
-      world,
-    ];
-    respond = (_method, path) =>
-      path.endsWith("/policy")
-        ? Response.json(
-            walletPolicies({
-              enforcement: [
-                {
-                  rule: "solana:mainnet-beta/native@any",
-                  provider: "swig",
-                  name: "Swig",
-                  network: "solana:mainnet-beta",
-                  state: "off",
-                  ready: true,
-                  left: null,
-                  expires_at: null,
-                  account: null,
-                  deployment_tx: null,
-                  note: null,
-                  signer: { family: "svm", address: null },
-                },
-              ],
-            }),
-          )
-        : undefined;
-    await renderSection();
-    const sheet = await manage("Trading");
-    // The policy holds the Solana funds, so deposits go there, not the key.
-    expect(sheet).toHaveTextContent(shortAddress(SWIG));
-    expect(sheet).not.toHaveTextContent(shortAddress(SVM));
-    // The sheet has no Limits step and no on-chain control of its own.
-    await within(sheet).findByRole("region", {
-      name: "Connections and policies",
-    });
-    expect(
-      within(sheet).queryByRole("button", {
-        name: /^(\+|Update|Remove from) Swig/,
-      }),
-    ).toBeNull();
-    expect(
-      within(sheet).queryByRole("button", { name: "Sign to deploy" }),
-    ).toBeNull();
-    expect(within(sheet).queryByRole("button", { name: /^Limits/ })).toBeNull();
-    expect(calls.some((call) => call.path.includes("/policies/"))).toBe(false);
-    fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
-        name: /Receive/,
-      }),
-    );
-    const receive = await screen.findByRole("dialog");
-    fireEvent.click(within(receive).getByRole("radio", { name: "SVM" }));
-    expect(receive).toHaveTextContent(SWIG);
-    expect(
-      within(receive).getByRole("img", { name: `QR code for ${SWIG}` }),
-    ).toBeInTheDocument();
-    await act(async () => seedAccountOverview(null));
   });
 
   it("shows no family tabs on Receive for a one-address wallet, and Restore alone when archived", async () => {

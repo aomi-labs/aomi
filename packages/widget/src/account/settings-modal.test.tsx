@@ -49,17 +49,13 @@ vi.mock("@/account/usage/billing-settings", () => ({
   ),
 }));
 
-vi.mock("@/account/policy/policy-page", () => ({
-  PolicyPage: () => <div>Policy content</div>,
-}));
-
 vi.mock("@/account/connections/connections-settings", () => ({
   ConnectionsSettings: () => <div>Connections content</div>,
 }));
 
-vi.mock("@/account/policies/policies-settings", () => ({
-  PoliciesSettings: ({ active }: { active?: boolean }) => (
-    <div data-active={String(active)}>Policies content</div>
+vi.mock("@/account/rules/rules-settings", () => ({
+  RulesSettings: ({ active }: { active?: boolean }) => (
+    <div data-active={String(active)}>Rules content</div>
   ),
 }));
 
@@ -101,11 +97,6 @@ describe("SettingsModal directory shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
     expect(await screen.findByText("Account content")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "General" }));
-    fireEvent.click(screen.getByRole("button", { name: "Safety" }));
-    expect(screen.getByText("Policy content")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Safety" })).toBeTruthy();
-
     fireEvent.click(screen.getByRole("button", { name: "Connections" }));
     expect(await screen.findByText("Connections content")).toBeTruthy();
 
@@ -114,18 +105,18 @@ describe("SettingsModal directory shell", () => {
     expect(screen.getByText("Billing content")).toBeTruthy();
   });
 
-  it("keeps Policies active only while the section is selected", async () => {
+  it("keeps Rules active only while the section is selected", async () => {
     render(<SettingsModal onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Policies" }));
-    expect(screen.getByRole("heading", { name: "Policies" })).toBeTruthy();
-    expect(await screen.findByText("Policies content")).toHaveAttribute(
+    fireEvent.click(screen.getByRole("button", { name: "Rules" }));
+    expect(screen.getByRole("heading", { name: "Rules" })).toBeTruthy();
+    expect(await screen.findByText("Rules content")).toHaveAttribute(
       "data-active",
       "true",
     );
-    // Safety keeps its own page; a visited tab stays mounted behind it.
-    fireEvent.click(screen.getByRole("button", { name: "Safety" }));
-    expect(screen.getByText("Policy content")).toBeTruthy();
-    expect(screen.getByText("Policies content")).toHaveAttribute(
+    // A visited tab stays mounted behind the next one.
+    fireEvent.click(screen.getByRole("button", { name: "Connections" }));
+    expect(await screen.findByText("Connections content")).toBeTruthy();
+    expect(screen.getByText("Rules content")).toHaveAttribute(
       "data-active",
       "false",
     );

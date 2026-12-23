@@ -8,7 +8,7 @@ import { resolveAgentIdentity } from "@aomi-labs/client";
 import { getAgentIcon } from "@/icons/agent-map";
 import { testIds } from "@/test-ids";
 
-/** Informational agent context beside the composer's model and safety controls. */
+/** Informational agent context beside the composer's model control. */
 export function AgentIndicator({ agent }: { agent?: AgentTagRequest }) {
   const { state } = useAuthEndpoints();
   if (!agent) return null;
@@ -26,7 +26,7 @@ export function AgentIndicator({ agent }: { agent?: AgentTagRequest }) {
       data-testid={testIds.composerSelectedAgent}
       aria-label={`Selected agent: ${identity.displayName}`}
       title={identity.displayName}
-      className="text-aomi-muted inline-flex h-8 shrink-0 items-center gap-px rounded-full px-2.5 type-label md:gap-1.5"
+      className="text-aomi-muted type-label inline-flex h-8 shrink-0 items-center gap-px rounded-full px-2.5 md:gap-1.5"
     >
       {createElement(Icon, {
         "aria-hidden": true,

@@ -5,7 +5,7 @@ import { ArrowRightIcon } from "@/icons/ui-icons";
 import type {
   AomiAccountConnection,
   AomiAskMode,
-  AomiWalletPolicies,
+  AomiWalletRules,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -44,7 +44,7 @@ export function ConnectionAskModes({
   brand,
   disabled = false,
   onClose,
-  onPoliciesFiled,
+  onRulesFiled,
 }: {
   /** The agent wallet whose ask modes this sets; omitted, the ask modes are fixed. */
   agentWallet?: { id: string; name: string };
@@ -54,13 +54,13 @@ export function ConnectionAskModes({
   /** Close the sheet before "Manage in Connections" moves the page. */
   onClose?: () => void;
   /** Instant needed the admin wallet's signature: the change waits in these rules. */
-  onPoliciesFiled?: (policies: AomiWalletPolicies) => void;
+  onRulesFiled?: (rules: AomiWalletRules) => void;
 }) {
   const aomi = useShellAomi();
   const connections = useDisplayQuery(connectionsQuery(aomi));
   const agents = useDisplayQuery(agentWalletsQuery(aomi));
   const goTo = useContext(SettingsNavContext);
-  const { write, saving, error, dialog } = useAccessWrite(onPoliciesFiled);
+  const { write, saving, error, dialog } = useAccessWrite(onRulesFiled);
   const rows = (connections.data?.connections ?? []).filter(
     (connection) => connection.kind !== "portal",
   );
@@ -95,7 +95,7 @@ export function ConnectionAskModes({
                 onClose();
                 goTo("connections");
               }}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg inline-flex items-center gap-1 rounded-chip px-1 py-0.5 font-medium outline-none focus-visible:ring-2"
+              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-chip inline-flex items-center gap-1 px-1 py-0.5 font-medium outline-none focus-visible:ring-2"
             >
               Manage in Connections
               <ArrowRightIcon className="size-3.5" />

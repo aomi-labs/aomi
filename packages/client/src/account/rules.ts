@@ -15,6 +15,7 @@
  * Writes are for the owner's own session: the portal or a CLI login.
  */
 import { AomiApiError } from "../api-error";
+import { SUPPORTED_CHAINS } from "../chains";
 import { asRecord, numberOrNull, responseReader } from "../internal/record";
 import type {
   AomiHttpMethod,
@@ -262,6 +263,65 @@ export const rulePaths = {
 /** The portal page of a rule change. */
 export const ruleChangePath = (id: string) =>
   `/rules/${encodeURIComponent(id)}`;
+
+const PER_WORDS: Record<AomiRulePer, string> = {
+  transaction: "per transaction",
+  day: "a day",
+  week: "a week",
+  total: "in total",
+};
+
+/** `a day`, `per transaction`: how a rule reads its window. */
+export const perWords = (per: AomiRulePer) => PER_WORDS[per];
+
+/** A CAIP-2 chain as the owner reads it: `Base`, `Solana`. */
+export function chainLabel(chain: string): string {
+  const [namespace, reference] = chain.split(":");
+  if (namespace === "solana") return "Solana";
+  const known = SUPPORTED_CHAINS.find((item) => String(item.id) === reference);
+  return known?.name ?? `Chain ${reference ?? chain}`;
+}
+
+/** Base units ("500000000") as a token amount ("0.5"), by string math. */
+export function fromBaseUnits(amount: string, decimals: number): string {
+  const negative = amount.startsWith("-");
+  const digits = (negative ? amount.slice(1) : amount).padStart(
+    decimals + 1,
+    "0",
+  );
+  const whole = digits.slice(0, digits.length - decimals);
+  const fraction = digits.slice(digits.length - decimals).replace(/0+$/, "");
+  return `${negative ? "-" : ""}${fraction ? `${whole}.${fraction}` : whole}`;
+}
+
+/** What a position change moved, signed, in token units; null without decimals. */
+export function positionDelta(
+  change: Pick<AomiPositionChange, "before" | "after" | "decimals">,
+): string | null {
+  if (change.decimals == null) return null;
+  try {
+    const delta = BigInt(change.after) - BigInt(change.before);
+    return fromBaseUnits(delta.toString(), change.decimals);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The words of the button that saves an ask's `allow`: `Raise to 270 USDC a
+ * day` over a rule, `Allow this address` for a new one, else `Allow this`.
+ */
+export function allowLabel(ask: AomiRuleAsk, symbol?: string): string | null {
+  const rule = ask.allow;
+  if (!rule) return null;
+  if (ask.reason === "new_address") return "Allow this address";
+  if (ask.reason === "over_rule" && rule.limit)
+    return `Raise to ${rule.limit.amount} ${rule.symbol ?? symbol ?? ""} ${perWords(rule.limit.per)}`.replace(
+      /\s+/g,
+      " ",
+    );
+  return "Allow this";
+}
 
 /** `rules` with `rule` in place of the one with its id, or added. */
 export function withRule(rules: readonly AomiRule[], rule: AomiRule): AomiRule[] {

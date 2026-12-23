@@ -92,7 +92,7 @@ export { useSvmWalletBinding } from "./wallet/use-svm-wallet-binding";
 export { ShellTransportProvider } from "./account/transport";
 export {
   SettingsModal,
-  type PolicyFocus,
+  type RuleFocus,
   type SettingsTab,
 } from "./account/settings-modal";
 export type { AomiPage, WorkflowsTab } from "./frame/navigation";
@@ -121,10 +121,10 @@ export {
   type TelegramLinkPanelProps,
 } from "./account/telegram-link";
 export {
-  PolicyChangeCard,
-  PolicyChangePanel,
-  type PolicyChangePanelProps,
-} from "./account/policies/policy-change-card";
+  RuleChangeCard,
+  RuleChangePanel,
+  type RuleChangePanelProps,
+} from "./account/rules/rule-change-card";
 export {
   Chip,
   MatrixTable,

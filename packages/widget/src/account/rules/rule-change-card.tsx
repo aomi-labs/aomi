@@ -6,9 +6,9 @@ import { ArrowUpIcon, MinusIcon } from "@/icons/ui-icons";
 import {
   shortAddress,
   type AccountTransport,
-  type AomiPolicyChange,
-  type AomiPolicyAdminWallet,
-  type AomiWalletPolicies,
+  type AomiRuleChange,
+  type AomiRuleAdminWallet,
+  type AomiWalletRules,
 } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
@@ -23,27 +23,27 @@ import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { utf8ToBase64 } from "@/wallet/account/encoding";
 import type { AomiWalletKit } from "@/wallet/types";
 import {
-  policyErrorCode,
-  policyFailure,
+  rulesErrorCode,
+  rulesFailure,
   sameWallet,
   timeUntil,
-} from "./policy-format";
+} from "./rules-format";
 
-/** The client a policy change is read and decided with. */
-export type PolicyClient = { account: Pick<AccountTransport, "policy"> };
+/** The client a rule change is read and decided with. */
+export type RulesClient = { account: Pick<AccountTransport, "rules"> };
 
-const familyName = (family: AomiPolicyAdminWallet["family"]) =>
+const familyName = (family: AomiRuleAdminWallet["family"]) =>
   family === "evm" ? "EVM" : "Solana";
 
 /** The address connected here for a wallet family, if any. */
 export const connectedAddress = (
   kit: Pick<AomiWalletKit, "identity">,
-  family: AomiPolicyAdminWallet["family"],
+  family: AomiRuleAdminWallet["family"],
 ) => (family === "evm" ? kit.identity.address : kit.identity.svmAddress);
 
 /** The signer's name among the account's wallets, else its short address. */
 export function walletName(
-  wallet: AomiPolicyAdminWallet,
+  wallet: AomiRuleAdminWallet,
   kit: Pick<AomiWalletKit, "wallets">,
 ): string {
   const row = kit.wallets.find((entry) =>
@@ -58,7 +58,7 @@ export function walletName(
  * signer, else what to tell the user.
  */
 function signerProblem(
-  signer: AomiPolicyAdminWallet,
+  signer: AomiRuleAdminWallet,
   kit: AomiWalletKit,
 ): string | null {
   const connected = connectedAddress(kit, signer.family);
@@ -74,7 +74,7 @@ function signerProblem(
 
 /** Ask the connected wallet of the signer's family to sign the exact text. */
 async function signChange(
-  signer: AomiPolicyAdminWallet,
+  signer: AomiRuleAdminWallet,
   message: string,
   kit: AomiWalletKit,
 ): Promise<string> {
@@ -87,18 +87,35 @@ async function signChange(
     signer: signer.address,
     message: utf8ToBase64(message),
     cluster: kit.identity.svmCluster,
-    description: "Approve a policy change for your agent wallet.",
+    description: "Approve a rule change for your agent wallet.",
   });
   return signed.signature;
 }
 
 /**
- * One waiting policy change: its lines (a line that
- * gives the agent power is marked), when it expires, Decline, and Approve or,
- * when a wallet is the admin, Sign in wallet. Used in Settings › Policies and
- * on `/policy/:id`.
+ * Approve a waiting change: with the admin wallet's signature over its exact
+ * text when a wallet is the admin, else as the signed-in owner.
  */
-export function PolicyChangeCard({
+export async function approveRuleChange(
+  client: RulesClient,
+  change: AomiRuleChange,
+  kit: AomiWalletKit,
+  onSigned?: () => void,
+): Promise<AomiWalletRules> {
+  const signer = change.signer;
+  if (!signer) return client.account.rules.approveChange(change.id);
+  if (!change.sign_message) throw new Error("No message to sign");
+  const signature = await signChange(signer, change.sign_message, kit);
+  onSigned?.();
+  return client.account.rules.approveChange(change.id, { signature });
+}
+
+/**
+ * One waiting rule change: its lines (a line that gives the agent more is
+ * marked), when it expires, Decline, and Approve or, when a wallet is the
+ * admin, Sign in wallet. Used in Settings › Rules, To sign and `/rules/:id`.
+ */
+export function RuleChangeCard({
   change,
   client,
   onDecided,
@@ -106,14 +123,11 @@ export function PolicyChangeCard({
   onLater,
   className,
 }: {
-  change: AomiPolicyChange;
-  client: PolicyClient;
-  /** The change was approved or declined; `policies` is the wallet after it. */
-  onDecided: (
-    policies: AomiWalletPolicies,
-    outcome: "approved" | "declined",
-  ) => void;
-  /** The change is no longer open, or the policies moved: read them again. */
+  change: AomiRuleChange;
+  client: RulesClient;
+  /** The change was approved or declined; `rules` is the wallet after it. */
+  onDecided: (rules: AomiWalletRules, outcome: "approved" | "declined") => void;
+  /** The change is no longer open, or the rules moved: read them again. */
   onStale: () => void;
   /** Close the card and leave the change waiting. */
   onLater?: () => void;
@@ -161,7 +175,7 @@ export function PolicyChangeCard({
 
   const run = async (
     step: "approve" | "decline",
-    send: () => Promise<AomiWalletPolicies>,
+    send: () => Promise<AomiWalletRules>,
   ) => {
     if (busy) return;
     setBusy(step);
@@ -169,20 +183,20 @@ export function PolicyChangeCard({
     setStale(false);
     signed.current = false;
     try {
-      const policies = await send();
-      onDecided(policies, step === "approve" ? "approved" : "declined");
+      const rules = await send();
+      onDecided(rules, step === "approve" ? "approved" : "declined");
     } catch (caught) {
       if (!mounted.current) return;
-      const code = policyErrorCode(caught);
+      const code = rulesErrorCode(caught);
       if (code === "login_stale") setStale(true);
       else if (code === "rules_change_not_open" || code === "rules_changed") {
-        setError(policyFailure(caught, ""));
+        setError(rulesFailure(caught, ""));
         onStale();
       } else if (code)
-        setError(policyFailure(caught, "Couldn’t do that. Try again."));
+        setError(rulesFailure(caught, "Couldn’t do that. Try again."));
       else if (signed.current)
         setError(
-          "Your wallet signed, but the change couldn’t be sent. Check the policies before trying again.",
+          "Your wallet signed, but the change couldn’t be sent. Check the rules before trying again.",
         );
       // A wallet prompt the user closed is not a failure of the change.
       else if (step === "approve" && signer)
@@ -194,23 +208,21 @@ export function PolicyChangeCard({
   };
 
   const approve = () =>
-    run("approve", async () => {
-      if (!signer) return client.account.policy.approveChange(change.id);
-      if (!change.sign_message) throw new Error("No message to sign");
-      const signature = await signChange(signer, change.sign_message, kit);
-      signed.current = true;
-      return client.account.policy.approveChange(change.id, { signature });
-    });
+    run("approve", () =>
+      approveRuleChange(client, change, kit, () => {
+        signed.current = true;
+      }),
+    );
 
   return (
     <section
-      aria-label={`Policy change for ${change.wallet_name}`}
-      data-policy-change={change.id}
+      aria-label={`Rule change for ${change.wallet_name}`}
+      data-rule-change={change.id}
       className={cn(listGroupClass, "flex flex-col gap-3 p-3.5", className)}
     >
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="type-row min-w-0 truncate">
-          Policy change · {change.wallet_name}
+          Rule change · {change.wallet_name}
         </h4>
         <span className="type-meta text-aomi-muted shrink-0">
           {left ? `expires in ${left}` : "expired"}
@@ -229,7 +241,7 @@ export function PolicyChangeCard({
           role="alert"
           className="rounded-control bg-aomi-warning-tint type-meta flex items-center justify-between gap-3 px-3 py-2"
         >
-          <span>For a policy change, sign in again.</span>
+          <span>For a rule change, sign in again.</span>
           <AomiButton
             variant="primary"
             size="sm"
@@ -258,7 +270,7 @@ export function PolicyChangeCard({
           disabled={busy !== null || !left}
           onClick={() =>
             void run("decline", () =>
-              client.account.policy.declineChange(change.id),
+              client.account.rules.declineChange(change.id),
             )
           }
         >
@@ -284,7 +296,7 @@ export function PolicyChangeCard({
 }
 
 /** A change's lines; one that loosens gets a red up arrow. */
-function ChangeLines({ change }: { change: AomiPolicyChange }) {
+function ChangeLines({ change }: { change: AomiRuleChange }) {
   return (
     <ul className="type-control flex flex-col gap-1.5">
       {change.lines.map((line, index) => (
@@ -314,24 +326,24 @@ function ChangeLines({ change }: { change: AomiPolicyChange }) {
 }
 
 const DECIDED: Record<
-  Exclude<AomiPolicyChange["state"], "awaiting_admin">,
+  Exclude<AomiRuleChange["state"], "awaiting_admin">,
   { title: string; detail: string }
 > = {
-  applied: { title: "Approved", detail: "The new policies are in force." },
-  declined: { title: "Declined", detail: "The policies stay as they were." },
+  applied: { title: "Approved", detail: "The new rules are in force." },
+  declined: { title: "Declined", detail: "The rules stay as they were." },
   expired: {
     title: "Expired",
-    detail: "Nobody approved it in time. The policies stay as they were.",
+    detail: "Nobody approved it in time. The rules stay as they were.",
   },
   superseded: {
     title: "Replaced by a newer change",
-    detail: "Open Policies in Settings to see what is waiting now.",
+    detail: "Open Rules in Settings to see what is waiting now.",
   },
 };
 
-export type PolicyChangePanelProps = {
+export type RuleChangePanelProps = {
   /** The owner's session client; other credentials can read but not decide. */
-  client: PolicyClient;
+  client: RulesClient;
   /** The change id from the page URL. */
   changeId: string;
   onClose: () => void;
@@ -339,18 +351,18 @@ export type PolicyChangePanelProps = {
 
 type PanelState =
   | { step: "loading" }
-  | { step: "ready"; change: AomiPolicyChange }
+  | { step: "ready"; change: AomiRuleChange }
   | { step: "failed"; title: string; detail?: string };
 
 /**
- * The `/policy/:id` page's sheet: the change's card while it waits, else how
+ * The `/rules/:id` page's sheet: the change's card while it waits, else how
  * it ended.
  */
-export function PolicyChangePanel({
+export function RuleChangePanel({
   client,
   changeId,
   onClose,
-}: PolicyChangePanelProps) {
+}: RuleChangePanelProps) {
   const [state, setState] = useState<PanelState>({ step: "loading" });
   const [reload, setReload] = useState(0);
 
@@ -362,14 +374,14 @@ export function PolicyChangePanel({
         ? { step: "loading" }
         : current,
     );
-    client.account.policy.getChange(changeId).then(
+    client.account.rules.getChange(changeId).then(
       (change) => {
         if (!stale) setState({ step: "ready", change });
       },
       (error: unknown) => {
         if (stale) return;
         setState(
-          policyErrorCode(error) === "rules_change_not_found"
+          rulesErrorCode(error) === "rules_change_not_found"
             ? {
                 step: "failed",
                 title: "This change doesn’t exist",
@@ -391,7 +403,7 @@ export function PolicyChangePanel({
   let header: { title: string; description?: string };
   let body: ReactNode = null;
   if (state.step === "loading") {
-    header = { title: "Policy change" };
+    header = { title: "Rule change" };
     body = <WaitingButton>Loading…</WaitingButton>;
   } else if (state.step === "failed") {
     header = { title: state.title, description: state.detail };
@@ -409,13 +421,13 @@ export function PolicyChangePanel({
   } else if (state.change.state === "awaiting_admin") {
     const { change } = state;
     header = {
-      title: "Review policy change",
+      title: "Review rule change",
       description: change.proposed_by.startsWith("agent:")
-        ? "Aomi asks to change this wallet's policies."
-        : "You asked to change this wallet's policies.",
+        ? "Aomi asks to change this wallet's rules."
+        : "You asked to change this wallet's rules.",
     };
     body = (
-      <PolicyChangeCard
+      <RuleChangeCard
         change={change}
         client={client}
         className="w-full"
@@ -458,8 +470,8 @@ export function PolicyChangePanel({
         onClose={onClose}
       />
       <section
-        aria-label="Policy change"
-        data-policy-change-panel={
+        aria-label="Rule change"
+        data-rule-change-panel={
           state.step === "ready" ? state.change.state : state.step
         }
         className="flex min-h-0 flex-col items-center gap-4 overflow-y-auto px-5 pb-5"

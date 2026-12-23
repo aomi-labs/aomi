@@ -2,23 +2,16 @@
 
 import { createContext, useEffect, useRef } from "react";
 
-/**
- * Settings modal tabs; `policy` is the Safety tab and `policies` the agent
- * wallets' policies.
- */
+/** Settings modal tabs; `rules` holds the agent wallets' rules. */
 export type SettingsTab =
   | "general"
   | "account"
   | "connections"
-  | "policies"
-  | "policy"
+  | "rules"
   | "usage";
 
-/**
- * A link into Settings › Policies (`?settings=policies&wallet=&policy=`): the
- * agent wallet's id and, to point at one policy, its id.
- */
-export type PolicyFocus = { wallet: string; policy?: string };
+/** A link into Settings › Rules (`?settings=rules&wallet=`): the agent wallet's id. */
+export type RuleFocus = { wallet: string };
 
 /** Switches the open Settings modal to `tab`; null outside it. */
 export const SettingsNavContext = createContext<

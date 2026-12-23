@@ -18,7 +18,6 @@ import {
   agentWalletsQuery,
   connectionsQuery,
 } from "./account-queries";
-import { accountSafetyQuery } from "./policy/transaction-safety-api";
 
 /**
  * Warm Library and Settings during idle time, with the same query
@@ -41,7 +40,6 @@ export function DisplayPrefetch() {
           agentWalletsQuery(shell),
           accountWalletsQuery(shell),
           connectionsQuery(shell),
-          accountSafetyQuery(shell.account.guard),
         ]
       : [publicPackageQuery(api)];
     const warm = () => {

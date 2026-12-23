@@ -13,7 +13,6 @@ import {
   CreditCardIcon,
   PlugsIcon,
   ScrollIcon,
-  ShieldCheckIcon,
   SlidersHorizontalIcon,
   UserCircleIcon,
 } from "@/icons/ui-icons";
@@ -29,15 +28,11 @@ import {
 } from "@/ui/aomi/modal-shell";
 import { GeneralSettings } from "./general-settings";
 import { BillingSettings } from "@/account/usage/billing-settings";
-import { PolicyPage } from "@/account/policy/policy-page";
 import { useAomiSession, type AomiSessionStatus } from "./aomi-session-bridge";
-/**
- * Tab ids are stable deep-link keys; "policy" is labelled Safety and
- * "policies" holds the agent wallets' policies.
- */
+/** Tab ids are stable deep-link keys. */
 import {
   SettingsNavContext,
-  type PolicyFocus,
+  type RuleFocus,
   type SettingsTab,
 } from "./settings-events";
 
@@ -52,13 +47,13 @@ const ConnectionsSettings = lazy(() =>
     default: module.ConnectionsSettings,
   })),
 );
-const PoliciesSettings = lazy(() =>
-  import("@/account/policies/policies-settings").then((module) => ({
-    default: module.PoliciesSettings,
+const RulesSettings = lazy(() =>
+  import("@/account/rules/rules-settings").then((module) => ({
+    default: module.RulesSettings,
   })),
 );
 
-export type { PolicyFocus, SettingsTab };
+export type { RuleFocus, SettingsTab };
 
 const NAV: {
   id: SettingsTab;
@@ -81,14 +76,9 @@ const NAV: {
     Icon: PlugsIcon,
   },
   {
-    id: "policies",
-    label: "Policies",
+    id: "rules",
+    label: "Rules",
     Icon: ScrollIcon,
-  },
-  {
-    id: "policy",
-    label: "Safety",
-    Icon: ShieldCheckIcon,
   },
   {
     id: "usage",
@@ -172,15 +162,15 @@ export function SettingsModal({
   onTabChange,
   accountOnly = false,
   initialTopUp = false,
-  policyFocus,
+  ruleFocus,
 }: {
   onClose: () => void;
   initialTab?: SettingsTab;
   /** The open tab, for a host that keeps it in its URL. */
   tab?: SettingsTab;
   onTabChange?: (tab: SettingsTab) => void;
-  /** The wallet and policy the Policies tab opens on. */
-  policyFocus?: PolicyFocus;
+  /** The wallet the Rules tab opens on. */
+  ruleFocus?: RuleFocus;
   accountOnly?: boolean;
   initialTopUp?: boolean;
 }) {
@@ -268,17 +258,12 @@ export function SettingsModal({
               <Suspense fallback={<LoadingPane label="Loading connections" />}>
                 <ConnectionsSettings />
               </Suspense>
-            ) : id === "policies" ? (
-              <Suspense fallback={<LoadingPane label="Loading policies" />}>
-                <PoliciesSettings
-                  active={tab === "policies"}
-                  focus={policyFocus}
-                />
+            ) : id === "rules" ? (
+              <Suspense fallback={<LoadingPane label="Loading rules" />}>
+                <RulesSettings active={tab === "rules"} focus={ruleFocus} />
               </Suspense>
-            ) : id === "usage" ? (
-              <BillingSettings initialTopUp={initialTopUp} />
             ) : (
-              <PolicyPage />
+              <BillingSettings initialTopUp={initialTopUp} />
             )}
           </div>
         ))}

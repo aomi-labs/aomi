@@ -40,17 +40,11 @@ import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
   selectActivity,
-  selectPolicyChangeIds,
-  selectPolicyFilings,
+  selectRuleChangeIds,
   selectReviewQueue,
   type ActivityTransaction,
 } from "./model";
-import {
-  WaitingPolicyChange,
-  usePolicyChanges,
-  usePolicyWallets,
-  WalletSignatures,
-} from "./policy-changes";
+import { WaitingRuleChange, useRuleChanges } from "./rule-changes";
 import { focusRing } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
@@ -149,17 +143,8 @@ function ActivitySidebarContent() {
       ),
     [events],
   );
-  const policyChangeIds = useMemo(
-    () => selectPolicyChangeIds(events),
-    [events],
-  );
-  const policy = usePolicyChanges(policyChangeIds);
-  const policyFilings = useMemo(() => selectPolicyFilings(events), [events]);
-  const policyWallets = usePolicyWallets(policyFilings);
-  const policySignatures = policyWallets.signing.reduce(
-    (count, wallet) => count + wallet.rows.length,
-    0,
-  );
+  const ruleChangeIds = useMemo(() => selectRuleChangeIds(events), [events]);
+  const ruleChanges = useRuleChanges(ruleChangeIds);
   const walletPendingActions = useMemo(
     () =>
       pendingActions.filter((action) => action.request.type !== "user_input"),
@@ -270,15 +255,10 @@ function ActivitySidebarContent() {
     walletPendingActions.length ||
     commits.length ||
     scheduled.length ||
-    policy.changes.length ||
-    policySignatures,
+    ruleChanges.changes.length,
   );
   const waiting = Boolean(
-    pending ||
-    pendingCommit ||
-    scheduled.length ||
-    policy.changes.length ||
-    policySignatures,
+    pending || pendingCommit || scheduled.length || ruleChanges.changes.length,
   );
   useEffect(() => {
     setWorthShowing(hasActivity, waiting);
@@ -287,10 +267,7 @@ function ActivitySidebarContent() {
   // A new wallet request reopens the sheet: it holds the only sign controls.
   // Key it like WalletReview picks its request: the live commit comes first.
   const reviewKey =
-    pendingCommit?.commit_id ??
-    pending?.id ??
-    policy.changes[0]?.id ??
-    policyWallets.signing[0]?.rows[0]?.id;
+    pendingCommit?.commit_id ?? pending?.id ?? ruleChanges.changes[0]?.id;
   useEffect(() => {
     if (sheet && reviewKey) setPanelOpen(true);
   }, [sheet, reviewKey, setPanelOpen]);
@@ -369,33 +346,15 @@ function ActivitySidebarContent() {
       )}
       <RunGroup title="Workflows" runs={activity.workflows} />
       <RunGroup title="Subagents" runs={activity.agents} />
-      {policy.changes.length > 0 && (
-        <Group title="Review policy change" count={policy.changes.length}>
+      {ruleChanges.changes.length > 0 && (
+        <Group title="Review rule change" count={ruleChanges.changes.length}>
           <div className="flex flex-col gap-3">
-            {policy.changes.map((change) => (
-              <WaitingPolicyChange
+            {ruleChanges.changes.map((change) => (
+              <WaitingRuleChange
                 key={change.id}
                 change={change}
-                onDecided={(id) => {
-                  policy.drop(id);
-                  policyWallets.reload();
-                }}
-                onStale={policy.reload}
-              />
-            ))}
-          </div>
-        </Group>
-      )}
-      {policySignatures > 0 && (
-        <Group title="Sign policy on chain" count={policySignatures}>
-          <div className="flex flex-col gap-3">
-            {policyWallets.signing.map((wallet) => (
-              <WalletSignatures
-                key={wallet.policies.agent_wallet_id}
-                wallet={wallet.policies}
-                rows={wallet.rows}
-                onConfirmed={policyWallets.update}
-                onStale={policyWallets.reload}
+                onDecided={ruleChanges.drop}
+                onStale={ruleChanges.reload}
               />
             ))}
           </div>
@@ -491,7 +450,7 @@ function ActivitySidebarContent() {
               onClose={() => setPanelOpen(false)}
             >
               {signing ? (
-                <div className="pb-4 pt-1">{transactionContent}</div>
+                <div className="pt-1 pb-4">{transactionContent}</div>
               ) : (
                 <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
                   {groups}
@@ -535,12 +494,12 @@ function ActivitySidebarContent() {
               }
             }}
             className={cn(
-              "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-y-auto overflow-x-hidden",
+              "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-x-hidden overflow-y-auto",
               // z-30: local stacking, the compact panel above the thread.
-              compact ? "absolute right-0 top-0 z-30" : "relative top-0 block",
+              compact ? "absolute top-0 right-0 z-30" : "relative top-0 block",
             )}
           >
-            <div className="w-[352px] max-w-[100cqw] py-4 pl-3 pr-6">
+            <div className="w-[352px] max-w-[100cqw] py-4 pr-6 pl-3">
               <div className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-shell divide-y border px-4">
                 <ReviewPageSize.Provider value={fit.changes}>
                   {groups}
@@ -621,7 +580,7 @@ function ActivitySheet({
         >
           <div
             onPointerDown={(event) => dragControls.start(event)}
-            className="shrink-0 cursor-grab touch-none px-4 pb-2 pt-2 active:cursor-grabbing"
+            className="shrink-0 cursor-grab touch-none px-4 pt-2 pb-2 active:cursor-grabbing"
           >
             <div
               aria-hidden="true"
