@@ -488,18 +488,15 @@ export type {
 export {
   AccountRulesTransport,
   RULE_ACTIONS,
-  RULE_ASK_REASONS,
   RULE_ERROR_CODES,
   RULE_PERS,
   allowLabel,
   chainLabel,
-  commitRules,
   fromBaseUnits,
   perWords,
   positionDelta,
   ruleChangePath,
   ruleUse,
-  simulationPositions,
   withRule,
   withoutRule,
 } from "./account/rules";

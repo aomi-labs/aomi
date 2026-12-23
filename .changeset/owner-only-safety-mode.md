@@ -17,8 +17,8 @@ it.
 `/v1/account/rules/catalog` and `/v1/account/rule-changes/:id`. Policy types,
 on-chain enforcement (`enforce`, `AomiPolicySentError`, Swig and MetaMask
 steps), `transactionSafety`, `account.guard` and `transactionSafetyMode` on
-Pipeline inputs are removed. `commitRules` and `simulationPositions` read a
-commit's asks and limits and a simulation's position changes. A review's
+Pipeline inputs are removed. `CommitView.rules` carries a commit's asks and
+limits, and a simulation's `positions` what it did in each app. A review's
 safety decision refuses only when it is `blocked`.
 
 **Breaking (react).** `AomiRuntimeApi.transactionSafety` is removed.

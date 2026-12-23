@@ -1,6 +1,5 @@
 import {
   CHAIN_NAMES,
-  commitRules,
   isMessageReview,
   reviewEligibility,
   type CommitRefView,
@@ -29,11 +28,10 @@ type Asset = {
  * Empty when it is within the rules.
  */
 export function askLines(view: CommitRefView): string[] {
-  const rules = commitRules(view);
-  return (rules?.asks ?? []).flatMap((ask) => {
+  return (view.rules?.asks ?? []).flatMap((ask) => {
     const over =
       ask.reason === "over_rule" &&
-      rules!.limits.find(
+      view.rules!.limits.find(
         (line) => Number(line.used) + Number(line.adds) > Number(line.limit),
       );
     return [

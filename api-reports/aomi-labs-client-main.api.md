@@ -1253,10 +1253,7 @@ export type AomiClientOptions = {
 export type AomiClientType = "ts_cli" | "web_ui" | (string & {});
 
 // @public
-export type AomiCommitRules = {
-    asks: AomiRuleAsk[];
-    limits: AomiRuleLimitUse[];
-};
+export type AomiCommitRules = components["schemas"]["CommitRules"];
 
 // @public
 export class AomiCommits {
@@ -1790,21 +1787,7 @@ export type AomiPolicyWindow = {
 };
 
 // @public
-export type AomiPositionChange = {
-    app: string;
-    id: string;
-    label: string;
-    chain: string;
-    step?: number | null;
-    side: "assets" | "debt";
-    asset: string;
-    symbol?: string | null;
-    decimals?: number | null;
-    before: string;
-    after: string;
-    tokens?: string[];
-    icon?: string | null;
-};
+export type AomiPositionChange = components["schemas"]["PipelinePositionChange"];
 
 // @public (undocumented)
 export type AomiProviderBinding = {
@@ -1908,12 +1891,7 @@ export type AomiRuleAdminWallet = {
 };
 
 // @public
-export type AomiRuleAsk = {
-    reason: (typeof RULE_ASK_REASONS)[number];
-    title: string;
-    detail: string;
-    allow?: AomiRule;
-};
+export type AomiRuleAsk = AomiCommitRules["asks"][number];
 
 // @public
 export type AomiRuleCatalog = {
@@ -1966,14 +1944,7 @@ export type AomiRuleHistoryLine = {
 };
 
 // @public
-export type AomiRuleLimitUse = {
-    rule: string;
-    label: string;
-    symbol: string;
-    limit: string;
-    used: string;
-    adds: string;
-};
+export type AomiRuleLimitUse = AomiCommitRules["limits"][number];
 
 // @public
 export type AomiRulePer = (typeof RULE_PERS)[number];
@@ -2387,8 +2358,7 @@ export class Build {
     // (undocumented)
     get policy(): {
         guard?: {
-            mode?: components["schemas"]["TransactionSafetyMode"];
-            eligibility: "eligible" | "blocked" | "waiting" | "unavailable";
+            eligibility: "eligible" | "asks" | "blocked" | "unavailable";
             reason_code: string;
         };
         passes: boolean;
@@ -2799,9 +2769,6 @@ export type CommitReview = Exclude<ActionRequest, {
 
 // @public
 export type CommitRouteFamily = "agent" | "pipeline" | "ref";
-
-// @public
-export function commitRules(commit: unknown): AomiCommitRules | null;
 
 // @public
 export class CommitSettleError extends AomiError {
@@ -4072,9 +4039,6 @@ export const robinhood: {
 export const RULE_ACTIONS: readonly ["spend", "take_out", "borrow", "send"];
 
 // @public (undocumented)
-export const RULE_ASK_REASONS: readonly ["over_rule", "no_rule", "new_address", "unknown_contract", "nothing_back", "lasting_approval", "signature", "unmeasured", "warning"];
-
-// @public (undocumented)
 export const RULE_ERROR_CODES: {
     readonly walletNotFound: "agent_wallet_not_found";
     readonly changeNotFound: "rules_change_not_found";
@@ -4437,9 +4401,6 @@ export interface SimulationExecution {
         reason: string;
     };
 }
-
-// @public
-export const simulationPositions: (simulation: unknown) => AomiPositionChange[];
 
 // @public (undocumented)
 export type SiweMessageInput = {

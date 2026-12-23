@@ -21,8 +21,6 @@
     "GET /v1/account/credits/methods",
     "GET /v1/account/packages",
     "GET /v1/account/statement",
-    "GET /v1/account/transaction-safety",
-    "GET /v1/account/transaction-safety/threads/{threadId}",
     "GET /v1/account/wallets",
     "GET /v1/agent/chat/{sessionId}",
     "GET /v1/agent/chat/{sessionId}/stream",
@@ -334,7 +332,7 @@
       "cap": false,
       "price": "free",
       "summary": "Read wallets and their rules",
-      "description": "Your wallets (custody wallets Aomi can sign with), and with `wallet_id` one wallet's rules: each rule as a sentence, the full set to edit with aomi_wallet_set, what is left on chain, who approves changes, and any change waiting for the owner. Read-only.",
+      "description": "Your wallets (custody wallets Aomi can sign with), and with `wallet_id` what the agent may do from one wallet without asking: each rule as a sentence with its id and what it used, who approves changes, and any change waiting for the owner. Read-only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -345,7 +343,7 @@
           },
           "catalog": {
             "type": "boolean",
-            "description": "Also return `catalog`: the apps and tokens a policy can name."
+            "description": "Also return `catalog`: the apps and tokens a rule can name."
           }
         },
         "additionalProperties": false
@@ -365,7 +363,7 @@
       "cap": false,
       "price": "free",
       "summary": "Tighten a wallet, or ask to loosen it",
-      "description": "Ask for an agent wallet's policies to change. Send `rules` as the wallet's full policy set after the change: start from `rules` in aomi_wallet, edit it, and keep every policy that should stay. Pass the `revision` you read so a concurrent change is refused. A change that only takes power away (a lower total, an earlier end, a stricter mode) is live at once: status `applied`. Any change that gives the wallet more power, or names a different admin, only waits: status `waiting`, with change_id and approve_url. Give the human approve_url; they approve or decline it in Aomi, and nothing changes until they do. You cannot approve a change, and no tool here can. A change that waits replaces one an agent filed earlier that is still waiting, never one the owner filed, and a client may file three of them per wallet per hour. A change that is applied ends whatever change was waiting on the wallet, the owner's own included, since that one was asked against the old policies. The answer carries `on_chain`, or null there when the chain could not be read just then (read aomi_wallet for it); an entry with a sign_url is a policy the chain does not hold as it stands, which only the human's own wallet can sign at that sign_url. You cannot put a policy on chain.",
+      "description": "Ask for an agent wallet's rules to change. A rule says you may spend, take out, borrow or send up to an amount of a token, somewhere, without asking. `set` adds rules, and `remove` drops them by the id aomi_wallet gives; every other rule stays. A transaction has to fit every rule that covers it, and one no rule covers waits for the owner. A change that only takes power away is live at once: status `applied`. Any change that gives the wallet more power, or names a different admin, only waits: status `waiting`, with change_id and approve_url. Give the human approve_url; they approve or decline it in Aomi, and nothing changes until they do. You cannot approve a change, and no tool here can. A change that waits replaces one an agent filed earlier that is still waiting, never one the owner filed, and a client may file three of them per wallet per hour. A change that is applied ends whatever change was waiting on the wallet, the owner's own included, since that one was asked against the old rules.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -374,67 +372,95 @@
             "format": "uuid",
             "description": "The agent wallet's agent_wallet_id from aomi_wallet."
           },
-          "rules": {
-            "type": "object",
-            "description": "The wallet's full policy set after the change, in the shape aomi_wallet returns as `rules`. Leave it out to keep the policies and change only `admin` or `instant_here`.",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": ["whitelist", "blacklist"],
-                "description": "`blacklist` (the default): everything may be spent, except as a policy caps it. `whitelist`: only what a policy lists may be spent, and a plain send needs a policy naming its address."
-              },
-              "rules": {
-                "type": "array",
-                "description": "One policy per asset and destination: up to a total of `amount` of `asset` may go to `to`, until `active_until` when it has one.",
-                "items": {
+          "set": {
+            "type": "array",
+            "description": "Rules to add. One that differs from a rule the wallet has only in amount, name or end replaces it.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": ["spend", "take_out", "borrow", "send"],
+                  "description": "`spend`: a token leaves the wallet into an app. `take_out`: a position shrinks. `borrow`: new debt. `send`: a token goes to an address. Leave it out (only without a limit) for everything an app does."
+                },
+                "token": {
+                  "type": "string",
+                  "description": "A token id from the catalog (`usdc` is USDC on every chain), or `<caip2>/<token address>`. Leave it out (only without a limit) for any token."
+                },
+                "limit": {
                   "type": "object",
+                  "description": "Leave it out for no limit.",
                   "properties": {
-                    "asset": {
-                      "type": "string",
-                      "description": "`eip155:<chain id>/native`, `eip155:<chain id>/erc20:<lowercase address>`, `solana:mainnet-beta/native` or `solana:mainnet-beta/token:<mint>`. The catalog lists known tokens."
-                    },
                     "amount": {
                       "type": "string",
-                      "description": "The total in base units (200 USDC is \"200000000\"). It never resets. \"0\" blocks the asset."
+                      "description": "In the token's own units: \"200\" is 200 USDC."
                     },
-                    "to": {
-                      "type": "object",
-                      "description": "Where the money may go: {\"kind\":\"any_protocol\"} for any app in the catalog on the asset's chain, {\"kind\":\"protocol\",\"id\":\"<app id>\"} for one app, or {\"kind\":\"address\",\"address\":\"<address>\"} for a plain send to that address.",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": ["any_protocol", "protocol", "address"]
-                        },
-                        "id": {
-                          "type": "string"
-                        },
-                        "address": {
-                          "type": "string"
-                        }
-                      },
-                      "required": ["kind"]
-                    },
-                    "active_until": {
-                      "type": "integer",
-                      "description": "When the policy ends, in unix seconds, later than now. Leave it out for always on."
+                    "per": {
+                      "type": "string",
+                      "enum": ["transaction", "day", "week", "total"],
+                      "description": "Days and weeks (from Monday) follow UTC. `total` counts everything since the rule was made."
                     }
                   },
-                  "required": ["asset", "amount", "to"]
+                  "required": ["amount", "per"]
+                },
+                "place": {
+                  "type": "object",
+                  "description": "{\"kind\":\"any_app\"}, {\"kind\":\"app\",\"id\":\"<app id from the catalog>\"}, {\"kind\":\"position\",\"app\":\"<app id>\",\"id\":\"<position id>\",\"label\":\"<its name>\"}, or for `send` {\"kind\":\"address\",\"address\":\"<address>\"} or {\"kind\":\"any_address\"}.",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "any_app",
+                        "app",
+                        "position",
+                        "address",
+                        "any_address"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "app": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["kind"]
+                },
+                "chains": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "CAIP-2 ids such as `eip155:8453`, counted together. Leave it out for every chain."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The human's own name for it, such as `Payroll`."
+                },
+                "until": {
+                  "type": "integer",
+                  "description": "When it ends, in unix seconds. Leave it out for no end."
                 }
               },
-              "linked_only": {
-                "type": "boolean",
-                "description": "True when plain sends go only to the owner's own linked wallets."
-              }
+              "required": ["place"]
             }
           },
-          "revision": {
-            "type": "integer",
-            "description": "`revision` from the aomi_wallet read you edited. When the policies changed since, nothing is filed: read them again."
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of rules to remove, from aomi_wallet."
           },
           "admin": {
             "type": "object",
-            "description": "Who may loosen the policies from now on: {\"kind\":\"aomi_managed\"} (the owner approves in Aomi) or one entry of `admin_wallets` from aomi_wallet (only that wallet's signature loosens anything). Always waits for the owner.",
+            "description": "Who may loosen the rules from now on: {\"kind\":\"aomi_managed\"} (the owner approves in Aomi) or one entry of `admin_wallets` from aomi_wallet (only that wallet's signature loosens anything). Always waits for the owner.",
             "properties": {
               "kind": {
                 "type": "string",
@@ -602,7 +628,7 @@
       "cap": false,
       "price": "build",
       "summary": "Pay once and have Aomi sign",
-      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in run_code. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet_set, then commit the same Build.",
+      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in run_code. Committing again returns the first result. A Build the rules don't cover waits for the owner, who approves it once at the sign_url it returns.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2063,7 +2089,7 @@
       },
       "post": {
         "operationId": "buildevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2121,7 +2147,7 @@
       },
       "post": {
         "operationId": "stageevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2179,7 +2205,7 @@
       },
       "post": {
         "operationId": "simulateevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2237,7 +2263,7 @@
       },
       "post": {
         "operationId": "commitevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -2298,7 +2324,7 @@
       },
       "post": {
         "operationId": "buildsvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2356,7 +2382,7 @@
       },
       "post": {
         "operationId": "stagesvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2414,7 +2440,7 @@
       },
       "post": {
         "operationId": "simulatesvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2472,7 +2498,7 @@
       },
       "post": {
         "operationId": "commitsvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the owner's safety mode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -4005,82 +4031,6 @@
         ]
       }
     },
-    "/v1/account/transaction-safety": {
-      "get": {
-        "operationId": "getTransactionSafetyDefault",
-        "description": "The transaction safety mode the owner chose. Only the owner changes it, from the Portal or a key-signed CLI session.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Authoritative policy selection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransactionSafetyPolicy"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:transaction-safety:read"]
-          }
-        ]
-      }
-    },
-    "/v1/account/transaction-safety/threads/{threadId}": {
-      "get": {
-        "operationId": "getTransactionSafetyThread",
-        "description": "The transaction safety mode the owner chose. Only the owner changes it, from the Portal or a key-signed CLI session.",
-        "parameters": [
-          {
-            "name": "threadId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Authoritative policy selection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransactionSafetyPolicy"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:transaction-safety:read"]
-          }
-        ]
-      }
-    },
     "/v1/commits/{ref}": {
       "get": {
         "operationId": "getCommitRef",
@@ -4806,8 +4756,8 @@
         "operationId": "accountFunding",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
@@ -4872,8 +4822,8 @@
         "operationId": "accountCancelFunding",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
@@ -4938,20 +4888,20 @@
         "operationId": "accountLedger",
         "parameters": [
           {
-            "name": "limit",
             "in": "query",
+            "name": "limit",
             "schema": {
-              "type": "integer",
+              "maximum": 100,
               "minimum": 1,
-              "maximum": 100
+              "type": "integer"
             }
           },
           {
-            "name": "before_id",
             "in": "query",
+            "name": "before_id",
             "schema": {
-              "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "type": "integer"
             }
           }
         ],
@@ -5084,31 +5034,31 @@
         "operationId": "getAccountStatement",
         "parameters": [
           {
-            "name": "limit",
             "in": "query",
+            "name": "limit",
             "schema": {
-              "type": "integer",
+              "maximum": 100,
               "minimum": 1,
-              "maximum": 100
+              "type": "integer"
             }
           },
           {
-            "name": "cursor",
             "in": "query",
+            "name": "cursor",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "from",
             "in": "query",
+            "name": "from",
             "schema": {
               "type": "integer"
             }
           },
           {
-            "name": "to",
             "in": "query",
+            "name": "to",
             "schema": {
               "type": "integer"
             }
@@ -5343,8 +5293,8 @@
         "operationId": "builderFunding",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
@@ -5409,8 +5359,8 @@
         "operationId": "builderCancelFunding",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
@@ -5475,20 +5425,20 @@
         "operationId": "builderLedger",
         "parameters": [
           {
-            "name": "limit",
             "in": "query",
+            "name": "limit",
             "schema": {
-              "type": "integer",
+              "maximum": 100,
               "minimum": 1,
-              "maximum": 100
+              "type": "integer"
             }
           },
           {
-            "name": "before_id",
             "in": "query",
+            "name": "before_id",
             "schema": {
-              "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "type": "integer"
             }
           }
         ],
@@ -6547,6 +6497,9 @@
             "type": "string",
             "enum": ["manual", "external", "auto"]
           },
+          "rules": {
+            "$ref": "#/components/schemas/CommitRules"
+          },
           "display": {
             "$ref": "#/components/schemas/Display"
           }
@@ -7323,17 +7276,17 @@
                     "type": "string"
                   },
                   "args": {},
-                  "result_preview": {
-                    "type": "string"
-                  },
-                  "display": {
-                    "$ref": "#/components/schemas/Display"
-                  },
                   "tool_call_id": {
                     "type": "string"
                   },
                   "source_call_id": {
                     "type": "string"
+                  },
+                  "result_preview": {
+                    "type": "string"
+                  },
+                  "display": {
+                    "$ref": "#/components/schemas/Display"
                   }
                 }
               }
@@ -9311,8 +9264,8 @@
       },
       "PipelineLifecycleRequest": {
         "type": "object",
-        "description": "Build request, explicit stage input, or a complete portable Build envelope depending on the endpoint.",
-        "additionalProperties": true
+        "additionalProperties": true,
+        "description": "Build request, explicit stage input, or a complete portable Build envelope depending on the endpoint."
       },
       "PipelineBuild": {
         "type": "object",
@@ -9579,6 +9532,18 @@
           "networkFeeUsd": {
             "type": "string",
             "description": "The network fee's USD value (`$0.03`, `< $0.01`); absent when the coin has no price."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelinePositionChange"
+            }
+          },
+          "unmeasured": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineUnmeasuredApp"
+            }
           }
         }
       },
@@ -10003,11 +9968,8 @@
                 "description": "Simulation-time signing decision. Commit rechecks the transaction.",
                 "required": ["eligibility", "reason_code"],
                 "properties": {
-                  "mode": {
-                    "$ref": "#/components/schemas/TransactionSafetyMode"
-                  },
                   "eligibility": {
-                    "enum": ["eligible", "blocked", "waiting", "unavailable"]
+                    "enum": ["eligible", "asks", "blocked", "unavailable"]
                   },
                   "reason_code": {
                     "type": "string"
@@ -10044,31 +10006,445 @@
           }
         }
       },
-      "TransactionSafetyMode": {
-        "type": "string",
-        "enum": ["strict", "balanced", "yolo"]
-      },
-      "TransactionSafetyPolicy": {
+      "BuildRunResult": {
         "type": "object",
-        "additionalProperties": false,
-        "required": ["mode", "revision", "scope", "source"],
+        "required": ["value", "builds", "next"],
         "properties": {
-          "mode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode"
+          "agent": {
+            "type": "string"
           },
-          "revision": {
-            "type": "integer",
-            "minimum": 1
+          "steps": {
+            "type": "array",
+            "items": {}
           },
-          "scope": {
+          "value": {},
+          "error": {
+            "type": "string"
+          },
+          "cap": {
             "type": "string",
-            "enum": ["account_default", "thread"]
+            "pattern": "^cap_[0-9a-f]{64}$"
           },
-          "source": {
-            "type": "string",
-            "enum": ["default", "user"]
+          "replayed": {
+            "type": "boolean"
+          },
+          "builds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildPreview"
+            }
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
           }
         }
+      },
+      "BuildCommit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "family",
+          "status",
+          "digest",
+          "result",
+          "thread_id",
+          "commits",
+          "build"
+        ],
+        "properties": {
+          "family": {
+            "enum": ["evm", "svm"]
+          },
+          "status": {
+            "const": "committed"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "result": {
+            "type": "object",
+            "description": "The commit tool's result: what was committed and where it is signed."
+          },
+          "thread_id": {
+            "type": "string",
+            "description": "The Build's thread, which owns the commits."
+          },
+          "commits": {
+            "type": "array",
+            "description": "Commit Service commits, in order. Sign, approve and follow them through the commit routes.",
+            "items": {
+              "$ref": "#/components/schemas/CommitView"
+            }
+          },
+          "build": {
+            "type": "string",
+            "pattern": "^bld_[0-9a-f]{32}$"
+          },
+          "session": {
+            "type": "string"
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "UnsignedTransaction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "chain_id", "from", "to", "data", "value"],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "chain_id": {
+                "type": "integer"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "data": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "gas": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "ids",
+              "payer",
+              "cluster",
+              "version",
+              "transaction",
+              "recent_blockhash",
+              "last_valid_block_height"
+            ],
+            "properties": {
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "payer": {
+                "type": "string"
+              },
+              "cluster": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "transaction": {
+                "type": "string"
+              },
+              "recent_blockhash": {
+                "type": "string"
+              },
+              "last_valid_block_height": {
+                "type": ["integer", "null"]
+              },
+              "address_lookup_tables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "renewed_lookup_table": {
+                "type": "object",
+                "required": ["from", "to", "slot"],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "slot": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "BuildPurchase": {
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "chain",
+          "txs",
+          "build",
+          "receipt",
+          "next"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^bld_[0-9a-f]{32}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "txs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnsignedTransaction"
+            }
+          },
+          "build": {
+            "$ref": "#/components/schemas/PipelineBuild"
+          },
+          "receipt": {
+            "type": "object",
+            "required": ["purchased_at", "price"],
+            "properties": {
+              "purchased_at": {
+                "type": "integer"
+              },
+              "price": {
+                "type": "object",
+                "required": ["asset", "unit", "rate"],
+                "properties": {
+                  "asset": {
+                    "const": "USDC"
+                  },
+                  "amount_atomic": {
+                    "type": ["string", "null"]
+                  },
+                  "unit": {
+                    "enum": ["gas", "cu"]
+                  },
+                  "quantity": {
+                    "type": ["string", "null"]
+                  },
+                  "rate": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "CatalogTool": {
+        "type": "object",
+        "required": ["name", "description"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "package": {
+            "type": ["string", "null"]
+          },
+          "chain": {
+            "type": ["string", "null"]
+          },
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "CatalogPackage": {
+        "type": "object",
+        "required": ["id", "description"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {}
+          }
+        }
+      },
+      "CatalogTools": {
+        "type": "object",
+        "required": ["tools", "total"],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogTool"
+            }
+          }
+        }
+      },
+      "CatalogPackages": {
+        "type": "object",
+        "required": ["packages", "total"],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogPackage"
+            }
+          }
+        }
+      },
+      "CatalogHelper": {
+        "type": "object",
+        "required": ["id", "description", "signature", "effect"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogSearch": {
+        "type": "object",
+        "required": ["tools", "packages", "helpers"],
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "agent": {
+            "type": ["string", "null"]
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogHelper"
+            }
+          },
+          "tools": {
+            "$ref": "#/components/schemas/CatalogTools"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/CatalogPackages"
+          }
+        }
+      },
+      "CatalogHelpers": {
+        "type": "object",
+        "required": ["helpers"],
+        "not": {
+          "required": ["tools"]
+        },
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogHelper"
+            }
+          }
+        }
+      },
+      "CatalogEntry": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["tool"],
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "tool": {
+                "$ref": "#/components/schemas/CatalogTool"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["package"],
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "package": {
+                "$ref": "#/components/schemas/CatalogPackage"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/CatalogHelper"
+          }
+        ]
       },
       "GuardCheck": {
         "type": "object",
@@ -10219,44 +10595,17 @@
       "TransactionSafetyDecision": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "assessmentDigest",
-          "mode",
-          "policyRevision",
-          "eligibility",
-          "reasonCode",
-          "bypassedFindingIds",
-          "bypassedRequirements"
-        ],
+        "required": ["assessmentDigest", "eligibility", "reasonCode"],
         "properties": {
           "assessmentDigest": {
             "type": "string"
           },
-          "mode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode"
-          },
-          "policyRevision": {
-            "type": "integer",
-            "minimum": 1
-          },
           "eligibility": {
             "type": "string",
-            "enum": ["eligible", "blocked", "waiting"]
+            "enum": ["eligible", "asks", "blocked"]
           },
           "reasonCode": {
             "type": "string"
-          },
-          "bypassedFindingIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "bypassedRequirements": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -10267,7 +10616,7 @@
         "properties": {
           "eligibility": {
             "type": "string",
-            "enum": ["eligible", "blocked", "waiting"]
+            "enum": ["eligible", "blocked"]
           },
           "reasonCode": {
             "type": "string"
@@ -10291,6 +10640,280 @@
           "simulationStatus": {
             "type": "string",
             "enum": ["pending", "passed", "failed", "unavailable"]
+          }
+        }
+      },
+      "RulePlace": {
+        "description": "Where a rule applies.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "const": "any_app"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id"],
+            "properties": {
+              "kind": {
+                "const": "app"
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "app", "id", "label"],
+            "properties": {
+              "kind": {
+                "const": "position"
+              },
+              "app": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "address"],
+            "properties": {
+              "kind": {
+                "const": "address"
+              },
+              "address": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "const": "any_address"
+              }
+            }
+          }
+        ]
+      },
+      "WalletRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One sentence of what the agent may do with the wallet's money.",
+        "required": ["id", "place", "since"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["spend", "take_out", "borrow", "send"]
+          },
+          "token": {
+            "type": "string",
+            "description": "A token on every chain it is on (`usdc`), else `<caip2>/<address>`. Absent: any token."
+          },
+          "limit": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["amount", "per"],
+            "description": "Absent: no limit.",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "description": "Token units."
+              },
+              "per": {
+                "type": "string",
+                "enum": ["transaction", "day", "week", "total"]
+              }
+            }
+          },
+          "place": {
+            "$ref": "#/components/schemas/RulePlace"
+          },
+          "chains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "CAIP-2 ids counted together. Absent: every chain."
+          },
+          "name": {
+            "type": "string"
+          },
+          "until": {
+            "type": "integer"
+          },
+          "since": {
+            "type": "integer"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        }
+      },
+      "CommitRules": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How the agent wallet's rules judged the whole request. Without asks it is within them.",
+        "required": ["asks", "limits"],
+        "properties": {
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["reason", "title", "detail"],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "over_rule",
+                    "no_rule",
+                    "new_address",
+                    "unknown_contract",
+                    "nothing_back",
+                    "lasting_approval",
+                    "signature",
+                    "unmeasured",
+                    "warning"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "allow": {
+                  "$ref": "#/components/schemas/WalletRule",
+                  "description": "The rule that would let it go."
+                }
+              }
+            }
+          },
+          "limits": {
+            "type": "array",
+            "description": "Each limit it counts against, in token units.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["rule", "label", "symbol", "limit", "used", "adds"],
+              "properties": {
+                "rule": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "symbol": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "string"
+                },
+                "used": {
+                  "type": "string"
+                },
+                "adds": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "PipelinePositionChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What a transaction did to one of the signer's positions in an app, in base units.",
+        "required": [
+          "app",
+          "id",
+          "label",
+          "chain",
+          "side",
+          "asset",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "step": {
+            "type": ["integer", "null"]
+          },
+          "side": {
+            "type": "string",
+            "enum": ["assets", "debt"]
+          },
+          "asset": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": ["string", "null"]
+          },
+          "decimals": {
+            "type": ["integer", "null"]
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wallet tokens that stand for the position: their balance changes are this change seen again."
+          },
+          "icon": {
+            "type": "string"
+          }
+        }
+      },
+      "PipelineUnmeasuredApp": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "An app a transaction uses whose positions could not be read.",
+        "required": ["app"],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "step": {
+            "type": ["integer", "null"]
           }
         }
       },
@@ -11144,6 +11767,9 @@
             "type": "string",
             "enum": ["manual", "external", "auto"]
           },
+          "rules": {
+            "$ref": "#/components/schemas/CommitRules"
+          },
           "display": {
             "$ref": "#/components/schemas/Display"
           },
@@ -11322,446 +11948,6 @@
           }
         }
       },
-      "BuildRunResult": {
-        "type": "object",
-        "required": ["value", "builds", "next"],
-        "properties": {
-          "agent": {
-            "type": "string"
-          },
-          "steps": {
-            "type": "array",
-            "items": {}
-          },
-          "value": {},
-          "error": {
-            "type": "string"
-          },
-          "cap": {
-            "type": "string",
-            "pattern": "^cap_[0-9a-f]{64}$"
-          },
-          "replayed": {
-            "type": "boolean"
-          },
-          "builds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BuildPreview"
-            }
-          },
-          "next": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          }
-        }
-      },
-      "UnsignedTransaction": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": ["id", "chain_id", "from", "to", "data", "value"],
-            "properties": {
-              "id": {
-                "type": "integer"
-              },
-              "chain_id": {
-                "type": "integer"
-              },
-              "from": {
-                "type": "string"
-              },
-              "to": {
-                "type": "string"
-              },
-              "data": {
-                "type": "string"
-              },
-              "value": {
-                "type": "string"
-              },
-              "gas": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
-              "ids",
-              "payer",
-              "cluster",
-              "version",
-              "transaction",
-              "recent_blockhash",
-              "last_valid_block_height"
-            ],
-            "properties": {
-              "ids": {
-                "type": "array",
-                "items": {
-                  "type": "integer"
-                }
-              },
-              "payer": {
-                "type": "string"
-              },
-              "cluster": {
-                "type": "string"
-              },
-              "version": {
-                "type": "string"
-              },
-              "transaction": {
-                "type": "string"
-              },
-              "recent_blockhash": {
-                "type": "string"
-              },
-              "last_valid_block_height": {
-                "type": ["integer", "null"]
-              },
-              "address_lookup_tables": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "renewed_lookup_table": {
-                "type": "object",
-                "required": ["from", "to", "slot"],
-                "properties": {
-                  "from": {
-                    "type": "string"
-                  },
-                  "to": {
-                    "type": "string"
-                  },
-                  "slot": {
-                    "type": "integer"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      },
-      "BuildPurchase": {
-        "type": "object",
-        "required": [
-          "id",
-          "digest",
-          "chain",
-          "txs",
-          "build",
-          "receipt",
-          "next"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^bld_[0-9a-f]{32}$"
-          },
-          "digest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "chain": {
-            "type": "string"
-          },
-          "txs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UnsignedTransaction"
-            }
-          },
-          "build": {
-            "$ref": "#/components/schemas/PipelineBuild"
-          },
-          "receipt": {
-            "type": "object",
-            "required": ["purchased_at", "price"],
-            "properties": {
-              "purchased_at": {
-                "type": "integer"
-              },
-              "price": {
-                "type": "object",
-                "required": ["asset", "unit", "rate"],
-                "properties": {
-                  "asset": {
-                    "const": "USDC"
-                  },
-                  "amount_atomic": {
-                    "type": ["string", "null"]
-                  },
-                  "unit": {
-                    "enum": ["gas", "cu"]
-                  },
-                  "quantity": {
-                    "type": ["string", "null"]
-                  },
-                  "rate": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          },
-          "next": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          }
-        }
-      },
-      "CatalogTool": {
-        "type": "object",
-        "required": ["name", "description"],
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "package": {
-            "type": ["string", "null"]
-          },
-          "chain": {
-            "type": ["string", "null"]
-          },
-          "input_schema": {
-            "type": "object",
-            "additionalProperties": true
-          }
-        }
-      },
-      "CatalogPackage": {
-        "type": "object",
-        "required": ["id", "description"],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "digest": {
-            "type": "string"
-          },
-          "skills": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "tools": {
-            "type": "array",
-            "items": {}
-          }
-        }
-      },
-      "CatalogSearch": {
-        "type": "object",
-        "required": ["tools", "packages", "helpers"],
-        "properties": {
-          "query": {
-            "type": "string"
-          },
-          "agent": {
-            "type": ["string", "null"]
-          },
-          "helpers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CatalogHelper"
-            }
-          },
-          "tools": {
-            "$ref": "#/components/schemas/CatalogTools"
-          },
-          "packages": {
-            "$ref": "#/components/schemas/CatalogPackages"
-          }
-        }
-      },
-      "CatalogEntry": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": ["tool"],
-            "properties": {
-              "agent": {
-                "type": "string"
-              },
-              "tool": {
-                "$ref": "#/components/schemas/CatalogTool"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": ["package"],
-            "properties": {
-              "agent": {
-                "type": "string"
-              },
-              "package": {
-                "$ref": "#/components/schemas/CatalogPackage"
-              }
-            }
-          },
-          {
-            "$ref": "#/components/schemas/CatalogHelper"
-          }
-        ]
-      },
-      "BuildCommit": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "family",
-          "status",
-          "digest",
-          "result",
-          "thread_id",
-          "commits",
-          "build"
-        ],
-        "properties": {
-          "family": {
-            "enum": ["evm", "svm"]
-          },
-          "status": {
-            "const": "committed"
-          },
-          "digest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "result": {
-            "type": "object",
-            "description": "The commit tool's result: what was committed and where it is signed."
-          },
-          "thread_id": {
-            "type": "string",
-            "description": "The Build's thread, which owns the commits."
-          },
-          "commits": {
-            "type": "array",
-            "description": "Commit Service commits, in order. Sign, approve and follow them through the commit routes.",
-            "items": {
-              "$ref": "#/components/schemas/CommitView"
-            }
-          },
-          "build": {
-            "type": "string",
-            "pattern": "^bld_[0-9a-f]{32}$"
-          },
-          "session": {
-            "type": "string"
-          },
-          "next": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          }
-        }
-      },
-      "CatalogTools": {
-        "type": "object",
-        "required": ["tools", "total"],
-        "properties": {
-          "agent": {
-            "type": "string"
-          },
-          "total": {
-            "type": "integer"
-          },
-          "returned": {
-            "type": "integer"
-          },
-          "tools": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CatalogTool"
-            }
-          }
-        }
-      },
-      "CatalogPackages": {
-        "type": "object",
-        "required": ["packages", "total"],
-        "properties": {
-          "agent": {
-            "type": "string"
-          },
-          "total": {
-            "type": "integer"
-          },
-          "returned": {
-            "type": "integer"
-          },
-          "packages": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CatalogPackage"
-            }
-          }
-        }
-      },
-      "CatalogHelper": {
-        "type": "object",
-        "required": ["id", "description", "signature", "effect"],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "signature": {
-            "type": "string"
-          },
-          "effect": {
-            "type": "string"
-          }
-        }
-      },
-      "CatalogHelpers": {
-        "type": "object",
-        "required": ["helpers"],
-        "not": {
-          "required": ["tools"]
-        },
-        "properties": {
-          "query": {
-            "type": "string"
-          },
-          "helpers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CatalogHelper"
-            }
-          }
-        }
-      },
       "CreditBalance": {
         "properties": {
           "available_microusd": {
@@ -11929,27 +12115,27 @@
           "action": {
             "oneOf": [
               {
-                "type": "object",
-                "required": ["kind", "client_secret"],
                 "properties": {
+                  "client_secret": {
+                    "description": "Ephemeral confirmation secret; never log",
+                    "type": "string"
+                  },
                   "kind": {
                     "const": "confirm_card"
-                  },
-                  "client_secret": {
-                    "type": "string",
-                    "description": "Ephemeral confirmation secret; never log"
                   }
-                }
+                },
+                "required": ["kind", "client_secret"],
+                "type": "object"
               },
               {
-                "type": "object",
-                "required": ["kind"],
                 "properties": {
                   "kind": {
-                    "type": "string",
-                    "enum": ["wait", "done"]
+                    "enum": ["wait", "done"],
+                    "type": "string"
                   }
-                }
+                },
+                "required": ["kind"],
+                "type": "object"
               }
             ]
           },
@@ -11973,7 +12159,6 @@
               "aomi:read": "Read your Builds, sessions, wallets and their rules",
               "aomi:act": "Everything in aomi:read, plus chat with hosted agents, pay for and retrieve Builds, and tighten or ask to loosen wallet rules",
               "aomi:execute": "Everything in aomi:act, plus have Aomi custody sign and broadcast Builds within each wallet's rules",
-              "account:transaction-safety:read": "Read owned transaction safety preferences",
               "account:packages:read": "Read the package Library: each package's state and slot status, never values",
               "account:packages:write": "Switch packages on or off, and add and remove private packages",
               "account:credentials:write": "Save and remove the account's own package keys",

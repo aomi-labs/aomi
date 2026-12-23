@@ -1,4 +1,4 @@
-import { commitRules, type CommitHandle } from "@aomi-labs/client";
+import type { CommitHandle } from "@aomi-labs/client";
 import {
   CliError,
   connect,
@@ -93,7 +93,7 @@ export function commitEvent(commit: CommitHandle) {
     kind: commit.kind,
     state: commit.state,
     signUrl: commit.signUrl,
-    asks: commitRules(commit.view)?.asks ?? [],
+    asks: commit.view.rules?.asks ?? [],
   };
 }
 

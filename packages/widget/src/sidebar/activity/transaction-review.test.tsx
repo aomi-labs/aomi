@@ -203,8 +203,6 @@ describe("TransactionReview labels", () => {
           ],
         },
         decision: {
-          mode: "balanced",
-          policyRevision: 1,
           assessmentDigest: "assessment",
           eligibility: "eligible",
           reasonCode: "simulation_passed",

@@ -77,7 +77,7 @@ export function reviewEligibility(
           ? "blocked"
           : "eligible";
     return {
-      state: eligibility === "waiting" ? "unresolved" : eligibility,
+      state: eligibility,
       reason:
         eligibility === "eligible"
           ? coverageLimit(assessment)

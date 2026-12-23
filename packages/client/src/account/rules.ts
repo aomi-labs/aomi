@@ -5,7 +5,7 @@
  * What fits the rules goes; anything else asks the owner. A wallet starts
  * with one rule: any token, any app, no limit.
  *
- * Hand-written wire types until the generated client covers them:
+ * Served by the backend, whose routes the generated client does not cover:
  *   - `GET  /v1/account/agent-wallets/:id/rules`          -> `AomiWalletRules`
  *   - `POST /v1/account/agent-wallets/:id/rules`          -> `AomiRulesChangeResult`
  *   - `GET  /v1/account/agent-wallets/:id/rules/history`  -> `AomiRuleHistoryLine[]`
@@ -15,6 +15,7 @@
  * Writes are for the owner's own session: the portal or a CLI login.
  */
 import { AomiApiError } from "../api-error";
+import type { components } from "../generated/agent-v1/types";
 import { SUPPORTED_CHAINS } from "../chains";
 import { asRecord, numberOrNull, responseReader } from "../internal/record";
 import type {
@@ -175,59 +176,15 @@ export type AomiRuleCatalog = {
   tokens: AomiRuleCatalogToken[];
 };
 
-export const RULE_ASK_REASONS = [
-  "over_rule",
-  "no_rule",
-  "new_address",
-  "unknown_contract",
-  "nothing_back",
-  "lasting_approval",
-  "signature",
-  "unmeasured",
-  "warning",
-] as const;
-
-/** One thing a request asks the owner about. `allow` is the rule that would let it go. */
-export type AomiRuleAsk = {
-  reason: (typeof RULE_ASK_REASONS)[number];
-  title: string;
-  detail: string;
-  allow?: AomiRule;
-};
-
-/** A limited rule a request counts against, amounts in token units. */
-export type AomiRuleLimitUse = {
-  rule: string;
-  label: string;
-  symbol: string;
-  limit: string;
-  used: string;
-  adds: string;
-};
-
 /** How the rules judged a commit's whole request; no asks: within rules. */
-export type AomiCommitRules = {
-  asks: AomiRuleAsk[];
-  limits: AomiRuleLimitUse[];
-};
-
+export type AomiCommitRules = components["schemas"]["CommitRules"];
+/** One thing a request asks the owner about. `allow` is the rule that would let it go. */
+export type AomiRuleAsk = AomiCommitRules["asks"][number];
+/** A limited rule a request counts against, amounts in token units. */
+export type AomiRuleLimitUse = AomiCommitRules["limits"][number];
 /** A position a simulated request changed, in base units. */
-export type AomiPositionChange = {
-  app: string;
-  id: string;
-  label: string;
-  chain: string;
-  step?: number | null;
-  side: "assets" | "debt";
-  asset: string;
-  symbol?: string | null;
-  decimals?: number | null;
-  before: string;
-  after: string;
-  /** Wallet tokens that stand for the position: their balance rows are this change again. */
-  tokens?: string[];
-  icon?: string | null;
-};
+export type AomiPositionChange =
+  components["schemas"]["PipelinePositionChange"];
 
 export const RULE_ERROR_CODES = {
   walletNotFound: "agent_wallet_not_found",
@@ -341,23 +298,6 @@ export function ruleUse(view: Pick<AomiRuleView, "rule" | "used">) {
   if (!limit || view.rule.limit?.per === "transaction") return null;
   return Math.min(Number(view.used) / limit, 1);
 }
-
-/** The commit's rule decision, when the backend sent one. */
-export function commitRules(commit: unknown): AomiCommitRules | null {
-  const rules = asRecord(asRecord(commit)?.rules);
-  if (!rules) return null;
-  return {
-    asks: list(rules.asks, "rules.asks") as AomiRuleAsk[],
-    limits: list(rules.limits, "rules.limits") as AomiRuleLimitUse[],
-  };
-}
-
-/** The positions a simulation changed. */
-export const simulationPositions = (simulation: unknown) =>
-  list(
-    asRecord(simulation)?.positions,
-    "simulation.positions",
-  ) as AomiPositionChange[];
 
 const { invalid, family, list, text } = responseReader("rules");
 

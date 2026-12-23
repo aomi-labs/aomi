@@ -12,7 +12,6 @@ import {
   CommitApprovalForbiddenError,
   CommitExpiredError,
   CommitStaleError,
-  commitRules,
   isMessageCommit,
   type CommitHandle,
   type CommitView,
@@ -44,7 +43,7 @@ export function accountChangeNotices(commit: CommitView): string[] {
 
 export function approveLabel(commit: CommitView): string {
   // Over a rule: approving lets this one through and changes no rule.
-  if (commitRules(commit)?.asks.length) return "Approve once";
+  if (commit.rules?.asks.length) return "Approve once";
   if (isMessageCommit(commit)) return "Approve message";
   const legs = commit.batch?.ordered_commit_ids.length ?? 1;
   return legs > 1 ? `Approve ${legs} transactions` : "Approve transaction";
@@ -101,7 +100,7 @@ function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   const aomi = useShellAomi();
   const kit = useAomiWalletKit();
   const agents = useDisplayQuery(agentWalletsQuery(aomi));
-  const allow = commitRules(commit)?.asks[0]?.allow;
+  const allow = commit.rules?.asks[0]?.allow;
   // A commit names its signer, not its agent wallet.
   const signer = commit.signer.toLowerCase();
   const wallet = agents.data?.wallets.find((entry) =>
@@ -178,7 +177,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
       notices={accountChangeNotices(commit)}
       status={error}
       statusIsError={Boolean(error)}
-      rules={commitRules(commit)}
+      rules={commit.rules}
       onAllow={
         allow && !linkOnly ? () => void run(allow, onApproveError) : undefined
       }
@@ -277,7 +276,7 @@ export function CommitApprovePanel({
       notices={accountChangeNotices(view)}
       status={error}
       statusIsError={Boolean(error)}
-      rules={commitRules(view)}
+      rules={view.rules}
       onAllow={allow ? () => void run(allow, refresh) : undefined}
       allowing={busy}
       onApprove={() => void run(() => handle.approve(view), refresh)}
