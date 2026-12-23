@@ -379,29 +379,10 @@ describePostgres("MCP grants keep a refresh token", () => {
         resource,
       };
       posthogEvents.length = 0;
-      const token = await tokenRequest(exchange);
+      // A client can write any cookie; it still speaks for no browser.
+      const token = await tokenRequest(exchange, "aomi-analytics-consent=accepted");
       expect(token.response.status, JSON.stringify(token.body)).toBe(200);
-      // The grant is the MCP funnel start, attributed to the client and the
-      // account in the token, with nothing a client typed but a bounded token.
-      const tokenClaims = accessTokenClaims(token.body) as Record<string, unknown>;
-      expect(posthogEvents).toEqual([
-        expect.objectContaining({
-          event: "mcp_connected",
-          distinct_id: tokenClaims["https://aomi.dev/canonical_user_id"],
-          uuid: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
-          properties: expect.objectContaining({
-            client: dcr
-              ? expect.stringMatching(/^aomi-mcp-client-[0-9a-f-]{36}$/)
-              : strategy === "cimd-extra-grant"
-                ? "web-client.example"
-                : "client.example",
-            resource_kind: path === "/" ? "mcp" : "agentMcp",
-            principal_class: "guest",
-            $geoip_disable: true,
-            $ip: null,
-          }),
-        }),
-      ]);
+      expect(posthogEvents).toEqual([]);
       // Without this the grant cannot outlive one access token.
       const refreshToken = requiredString(token.body, "refresh_token");
       expect(scopesOf(token.body)).toContain("offline_access");
@@ -423,8 +404,6 @@ describePostgres("MCP grants keep a refresh token", () => {
         client_id: clientId,
       });
       expect(refreshed.response.status).toBe(200);
-      // A refresh is not a new connection.
-      expect(posthogEvents).toHaveLength(1);
       expect(accessTokenClaims(refreshed.body)).toMatchObject({
         aud: resource,
       });
@@ -486,7 +465,7 @@ describePostgres("MCP grants keep a refresh token", () => {
       const signedOut = await refresh(requiredString(late.body, "refresh_token"));
       expect(signedOut.body).toMatchObject({ error: "invalid_grant" });
 
-      async function tokenRequest(body: Record<string, string>) {
+      async function tokenRequest(body: Record<string, string>, cookie?: string) {
         const assertion =
           strategy === "cimd-jwt"
             ? {
@@ -503,7 +482,7 @@ describePostgres("MCP grants keep a refresh token", () => {
                   .sign(clientKey),
               }
             : {};
-        return formRequest("/oauth2/token", { ...body, ...assertion });
+        return formRequest("/oauth2/token", { ...body, ...assertion }, cookie);
       }
     },
   );
@@ -546,11 +525,11 @@ describePostgres("MCP grants keep a refresh token", () => {
     );
   }
 
-  async function formRequest(path: string, body: Record<string, string>) {
+  async function formRequest(path: string, body: Record<string, string>, cookie?: string) {
     return dispatch(
       new Request(`${origin}/api/auth${path}`, {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
+        headers: { "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) },
         body: new URLSearchParams(body),
       }),
     );

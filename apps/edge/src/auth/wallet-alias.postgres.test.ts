@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { getMigrations } from "better-auth/db/migration";
@@ -14,6 +14,7 @@ const enabled = Boolean(
   connectionString && process.env.AOMI_TEST_DATABASE_DISPOSABLE === "1",
 );
 const origin = "http://localhost:3999";
+const alias = "http://localhost:4000";
 
 // skip-reason: Requires an explicitly disposable loopback PostgreSQL database; CI supplies it.
 describe.skipIf(!enabled)("Portal wallet domain aliases", () => {
@@ -68,10 +69,11 @@ describe.skipIf(!enabled)("Portal wallet domain aliases", () => {
     }
   });
 
-  it("binds wallet proofs to each Portal host while retaining the canonical OAuth issuer", async () => {
+  const accepted = "aomi-analytics-consent=accepted";
+
+  /** The edge on both hosts, with the account events it sends to PostHog collected. */
+  async function edge() {
     const { handleRequest } = await import("../handler");
-    const alias = "http://localhost:4000";
-    const signer = privateKeyToAccount(generatePrivateKey());
     const env = {
       NODE_ENV: "test",
       BETTER_AUTH_URL: origin,
@@ -80,15 +82,33 @@ describe.skipIf(!enabled)("Portal wallet domain aliases", () => {
       PORTAL_UPSTREAM_ORIGIN: "http://pages.invalid",
       AOMI_TRUSTED_ORIGINS: `${origin},${alias}`,
       POSTHOG_PROJECT_TOKEN: "phc_test",
+      API_SERVER_ORIGIN: "https://agent.invalid",
+      BACKEND_ORIGINS: "https://backend.invalid",
+      EDGE_TOPOLOGY: "default" as const,
+      EDGE_SERVICE_PRIVATE_KEY: generateKeyPairSync("ed25519")
+        .privateKey.export({ format: "pem", type: "pkcs8" })
+        .toString(),
     };
+    /** What each agent API call told Backend about the visitor's choice. */
+    const consents: Array<string | null> = [];
     // Account events the edge sends to PostHog; every other fetch is real.
     const posthog: Array<Record<string, any>> = [];
     const edgeFetch = async (request: Request) => {
+      if (request.url === "https://agent.invalid/v1/agent/chat") {
+        consents.push(request.headers.get("x-aomi-analytics-consent"));
+        return Response.json({ messages: [] });
+      }
       if (request.url !== "https://us.i.posthog.com/batch/") return fetch(request);
       posthog.push(...((await request.json()) as { batch: [] }).batch);
       return Response.json({ status: 1 });
     };
-    const call = (host: string, path: string, body?: object, cookie?: string) =>
+    const call = (
+      host: string,
+      path: string,
+      body?: object,
+      cookie?: string,
+      headers?: Record<string, string>,
+    ) =>
       handleRequest(
         new Request(`${host}${path}`, {
           method: body ? "POST" : "GET",
@@ -96,18 +116,21 @@ describe.skipIf(!enabled)("Portal wallet domain aliases", () => {
             origin: host,
             "content-type": "application/json",
             ...(cookie ? { cookie } : {}),
+            ...headers,
           },
           ...(body ? { body: JSON.stringify(body) } : {}),
         }),
         env,
         edgeFetch,
       );
-    const userIds: string[] = [];
-    // Revisit the canonical host to catch an auth-server cache shared across domains.
-    for (const host of [origin, alias, origin]) {
-      const nonceResponse = await call(host, "/api/auth/siwe/nonce", {});
-      expect(nonceResponse.status).toBe(200);
-      const { nonce } = await nonceResponse.json();
+    const signIn = async (
+      host: string,
+      signer: ReturnType<typeof privateKeyToAccount>,
+      cookie?: string,
+    ) => {
+      const { nonce } = await (
+        await call(host, "/api/auth/siwe/nonce", {}, cookie)
+      ).json();
       const message = createSiweMessage({
         address: signer.address,
         chainId: 1,
@@ -117,10 +140,90 @@ describe.skipIf(!enabled)("Portal wallet domain aliases", () => {
         uri: host,
         issuedAt: new Date(),
       });
-      const signedIn = await call(host, "/api/auth/siwe/verify", {
-        message,
-        signature: await signer.signMessage({ message }),
+      const signature = await signer.signMessage({ message });
+      return call(host, "/api/auth/siwe/verify", { message, signature }, cookie);
+    };
+    return { call, consents, posthog, signIn };
+  }
+
+  it("follows the browser's analytics choice from guest to account", async () => {
+    const { call, posthog, signIn } = await edge();
+    const signer = privateKeyToAccount(generatePrivateKey());
+    /** A guest who then signs in with `signer`, sending `consent` throughout. */
+    const upgrade = async (consent?: string) => {
+      posthog.length = 0;
+      const guest = await call(origin, "/api/auth/sign-in/anonymous", {}, consent);
+      expect(guest.status).toBe(200);
+      const session = guest.headers.get("set-cookie")!.split(";", 1)[0]!;
+      // The guest account its first message would create.
+      const { user } = await guest.json();
+      const { getOrCreateAomiUserForBetterAuthSession } = await import(
+        "@aomi-labs/account/account"
+      );
+      const { id } = await getOrCreateAomiUserForBetterAuthSession({
+        betterAuthUserId: user.id,
       });
+      const cookie = [session, consent].filter(Boolean).join("; ");
+      expect((await signIn(origin, signer, cookie)).status).toBe(200);
+      return { guest: id, events: posthog.map(({ event }) => event) };
+    };
+    // Unanswered and declined look alike: no account, sign-in or merge event.
+    expect((await upgrade()).events).toEqual([]);
+    expect((await upgrade("aomi-analytics-consent=declined")).events).toEqual([]);
+    // Accepted: this guest joins the existing account, and only this guest.
+    const { guest, events } = await upgrade(accepted);
+    expect(events).toEqual(["$create_alias", "signed_in"]);
+    expect(posthog[0]!.properties.alias).toBe(guest);
+    expect(posthog[0]!.distinct_id).toBe(posthog[1]!.distinct_id);
+  });
+
+  it("keeps one device's choice from the account's other devices and clients", async () => {
+    const { call, consents, posthog, signIn } = await edge();
+    const signer = privateKeyToAccount(generatePrivateKey());
+    const task = (cookie: string, headers?: Record<string, string>) =>
+      call(origin, "/v1/agent/chat", { message: "price of ETH?" }, cookie, headers);
+    const sessionOf = (response: Response) =>
+      response.headers.get("set-cookie")!.split(";", 1)[0]!;
+
+    // The first device accepts, runs a read-only task as a guest, signs in.
+    const guest = sessionOf(
+      await call(origin, "/api/auth/sign-in/anonymous", {}, accepted),
+    );
+    expect((await task(`${guest}; ${accepted}`)).status).toBe(200);
+    const signedIn = await signIn(origin, signer, `${guest}; ${accepted}`);
+    expect(signedIn.status).toBe(200);
+    expect((await task(`${sessionOf(signedIn)}; ${accepted}`)).status).toBe(200);
+    expect(consents.splice(0)).toEqual(["accepted", "accepted"]);
+    const events = posthog.splice(0).map(({ event }) => event);
+    expect(events).toContain("signed_in");
+    expect(events).toContain("$create_alias");
+
+    // The same account on a device that declined, or never answered.
+    for (const choice of ["aomi-analytics-consent=declined", ""]) {
+      const other = await signIn(origin, signer, choice);
+      expect(other.status).toBe(200);
+      expect((await task(`${sessionOf(other)}; ${choice}`)).status).toBe(200);
+    }
+    expect(consents.splice(0)).toEqual([null, null]);
+
+    // A client holding the session as a bearer, with every browser sign forged.
+    const { headers } = await signIn(origin, signer);
+    const forged = await task(accepted, {
+      authorization: `Bearer ${headers.get("set-auth-token")}`,
+      "x-aomi-analytics-consent": "accepted",
+    });
+    expect(forged.status).toBe(200);
+    expect(consents).toEqual([null]);
+    expect(posthog).toEqual([]);
+  });
+
+  it("binds wallet proofs to each Portal host while retaining the canonical OAuth issuer", async () => {
+    const { call, posthog, signIn } = await edge();
+    const signer = privateKeyToAccount(generatePrivateKey());
+    const userIds: string[] = [];
+    // Revisit the canonical host to catch an auth-server cache shared across domains.
+    for (const host of [origin, alias, origin]) {
+      const signedIn = await signIn(host, signer, accepted);
       expect(signedIn.status, host).toBe(200);
       const { user } = await signedIn.json();
       userIds.push(user.id);

@@ -14,7 +14,6 @@ import { config } from "../kernel/config";
 import { observedOrigin, openWidget, preflight, publicRead, withCors } from "../kernel/cors";
 import type { PortalContext } from "../portal/context";
 import { isManagedWidgetClientOrigin } from "../portal/principal";
-import { recordTokenGrant } from "./oauth/grant-analytics";
 import {
   enforceAomiOAuthRequestPolicy,
   oauthClientId,
@@ -209,7 +208,6 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
       { status: response.status, headers },
     );
   }
-  if (grant) await recordTokenGrant(grant, response, ctx.resources);
   return observed(response);
 
   async function observed(response: Response) {

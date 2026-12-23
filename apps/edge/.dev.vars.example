@@ -35,7 +35,7 @@ PARA_JWT_AUDIENCE=
 PARA_JWKS_URL=
 PARA_API_BASE_URL=
 # PostHog project token for account events (signed_up, signed_in,
-# mcp_connected, cli_connected). Public, one per environment; locally use the
+# $create_alias). Public, one per environment; locally use the
 # isolated test project's token or leave blank to send nothing.
 POSTHOG_PROJECT_TOKEN=
 
