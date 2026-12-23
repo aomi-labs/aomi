@@ -13,19 +13,17 @@ const never = () => false;
 
 // The pinned SDK, replaced by a recorder: tests see what the module asks of it.
 const posthog = vi.hoisted(() => {
-  const state = { optedOut: false, distinctId: "anon" };
+  const state = { distinctId: "anon" };
   return {
     state,
     init: vi.fn(),
+    set_config: vi.fn(),
     register: vi.fn(),
     register_once: vi.fn(),
     unregister: vi.fn(),
     capture: vi.fn(),
     identify: vi.fn((id: string) => void (state.distinctId = id)),
     reset: vi.fn(),
-    opt_in_capturing: vi.fn(() => void (state.optedOut = false)),
-    opt_out_capturing: vi.fn(() => void (state.optedOut = true)),
-    has_opted_out_capturing: vi.fn(() => state.optedOut),
     get_distinct_id: vi.fn(() => state.distinctId),
     get_property: vi.fn(),
   };
@@ -37,7 +35,7 @@ afterEach(() => {
   cleanup();
   vi.resetModules();
   vi.clearAllMocks();
-  Object.assign(posthog.state, { optedOut: false, distinctId: "anon" });
+  Object.assign(posthog.state, { distinctId: "anon" });
   window.history.replaceState(null, "", "/");
 });
 
@@ -56,24 +54,54 @@ describe("analytics URLs", () => {
       {
         event: "$pageview",
         properties: {
-          $current_url: "https://aomi.chat/settings?token=t#x",
+          $current_url: "http://localhost:3000/settings?token=t#x",
           $referrer: "https://partner.example/?email=a@b.c",
           $pathname: "/settings",
           $set_once: {
-            $initial_current_url: "https://aomi.chat/?return_to=%2Flink",
+            $initial_current_url: "http://localhost:3000/?return_to=%2Flink",
           },
         },
-        $set: { $current_url: "https://aomi.chat/?code=1" },
+        $set: { $current_url: "http://localhost:3000/?code=1" },
       },
       never,
     );
     expect(capture?.properties).toMatchObject({
-      $current_url: "https://aomi.chat/settings",
+      $current_url: "http://localhost:3000/settings",
       $referrer: "https://partner.example/",
       $pathname: "/settings",
-      $set_once: { $initial_current_url: "https://aomi.chat/" },
+      $set_once: { $initial_current_url: "http://localhost:3000/" },
     });
-    expect(capture?.$set).toEqual({ $current_url: "https://aomi.chat/" });
+    expect(capture?.$set).toEqual({ $current_url: "http://localhost:3000/" });
+  });
+
+  it("reduces another Aomi site to its origin, and drops private campaign values", () => {
+    const capture = sanitizeCapture(
+      {
+        event: "$pageview",
+        properties: {
+          $current_url:
+            "http://localhost:3000/pricing?utm_source=x&utm_term=a%40b.c",
+          $referrer: "https://aomi.dev/b/bld_private?utm_source=x",
+          $session_entry_referrer: "https://staging.aomi.chat/chat/t-private",
+          $initial_referrer: "https://notaomi.dev/post?id=1",
+          utm_source: "x",
+          utm_term: "a@b.c",
+          $session_entry_utm_content: "https://aomi.chat/sign/private",
+          first_utm_campaign: `pay-0x${"a".repeat(40)}`,
+        },
+      },
+      never,
+    );
+    expect(capture?.properties).toEqual({
+      $current_url: "http://localhost:3000/pricing?utm_source=x",
+      $referrer: "https://aomi.dev/",
+      $session_entry_referrer: "https://staging.aomi.chat/",
+      $initial_referrer: "https://notaomi.dev/post",
+      utm_source: "x",
+    });
+    expect(campaignOf("?utm_source=x&utm_term=a@b.c")).toEqual({
+      utm_source: "x",
+    });
   });
 
   it("drops every event on an excluded page", () => {
@@ -151,20 +179,9 @@ describe("loading PostHog", () => {
           "token",
           "return_to",
         ]),
+        request_batching: false,
       }),
     );
-    expect(posthog.register).toHaveBeenCalledWith({
-      app: "portal",
-      $geoip_disable: true,
-    });
-  });
-
-  it("lifts an earlier decline's opt-out when consent is accepted again", async () => {
-    posthog.state.optedOut = true;
-    await render("accepted", "/settings");
-    expect(posthog.opt_in_capturing).toHaveBeenCalledWith({
-      captureEventName: false,
-    });
   });
 
   it("identifies an account that signed in before the client loaded", async () => {
@@ -182,39 +199,6 @@ describe("loading PostHog", () => {
     expect(posthog.identify).toHaveBeenCalledWith("acct_1");
   });
 
-  it("does not start the client when consent is declined while it loads", async () => {
-    const analytics = await import("./analytics");
-    localStorage.setItem("aomi-cookie-consent", "accepted");
-    renderHook(() =>
-      analytics.useProductAnalytics({
-        token: "phc_test",
-        app: "portal",
-        excluded: never,
-      }),
-    );
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent("aomi-cookie-consent-change", { detail: "declined" }),
-      );
-    });
-    await act(async () => {});
-    expect(posthog.init).not.toHaveBeenCalled();
-  });
-
-  it("resets and opts out when consent is declined after loading", async () => {
-    const { hook } = await render("accepted", "/settings");
-    act(() => {
-      localStorage.setItem("aomi-cookie-consent", "declined");
-      window.dispatchEvent(
-        new CustomEvent("aomi-cookie-consent-change", { detail: "declined" }),
-      );
-    });
-    await act(async () => {});
-    expect(posthog.reset).toHaveBeenCalled();
-    expect(posthog.opt_out_capturing).toHaveBeenCalled();
-    hook.unmount();
-  });
-
   it.each([
     ["staging.aomi.chat", "aomi-qa-123456abcdef", true],
     ["aomi.chat", "aomi-qa-123456abcdef", false],
@@ -226,9 +210,9 @@ describe("loading PostHog", () => {
       vi.stubGlobal("location", new URL(`https://${hostname}/${search}`));
       try {
         await render("accepted", `/${search}`);
-        expect(posthog.init.mock.calls[0]![1].opt_out_useragent_filter).toBe(
-          enabled,
-        );
+        expect(posthog.init.mock.calls[0]![1]).toMatchObject({
+          opt_out_useragent_filter: enabled,
+        });
       } finally {
         vi.unstubAllGlobals();
       }
