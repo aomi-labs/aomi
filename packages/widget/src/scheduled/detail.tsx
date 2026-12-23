@@ -33,6 +33,7 @@ import { inputLabel, Instructions } from "./inputs";
 import { Mark } from "./mark";
 import { cadence, permissionLabel } from "./model";
 import { PackageNames, whenCondition } from "./plan";
+import { RunRow } from "./receipt";
 import { RemovalMenu } from "./removal-menu";
 import { When } from "./when";
 
@@ -78,6 +79,7 @@ export function RemoveWorkflow({
 export function Detail({
   item,
   tasks,
+  runs,
   activeRun,
   close,
   ask,
@@ -86,6 +88,8 @@ export function Detail({
 }: {
   item: Workflow;
   tasks: ScheduledThreadView[];
+  /** This workflow's recent runs, newest first. */
+  runs: WorkflowRun[];
   activeRun?: WorkflowRun;
   close: () => void;
   ask: Ask;
@@ -94,6 +98,8 @@ export function Detail({
 }) {
   const script = item.kind === "script";
   const open = useOpenWorkflows();
+  // The run in progress already has its own row at the top.
+  const recent = runs.filter((r) => r.thread_id !== activeRun?.thread_id);
   return (
     <Dialog
       title={item.name}
@@ -199,6 +205,17 @@ export function Detail({
               </span>
               <CaretRightIcon size={14} />
             </button>
+          ))}
+        </Section>
+      )}
+      {recent.length > 0 && (
+        <Section label="Recent runs">
+          {recent.slice(0, 3).map((run) => (
+            <RunRow
+              key={run.thread_id}
+              run={run}
+              select={() => open("runs", run.thread_id)}
+            />
           ))}
         </Section>
       )}

@@ -32,6 +32,19 @@ export function scheduleStatus(task: ScheduledThreadView): StateLabel {
   return { label: task.retired ? "Finished" : "Scheduled" };
 }
 
+/** What still runs comes first, soonest next. */
+function byState(tasks: ScheduledThreadView[]) {
+  const rank = (t: ScheduledThreadView) => (t.retired ? 2 : t.paused ? 1 : 0);
+  return tasks
+    .filter((t) => !t.manual)
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (a.next_run_at ?? Infinity) - (b.next_run_at ?? Infinity) ||
+        0,
+    );
+}
+
 export function ScheduleList({
   id,
   workflows,
@@ -42,7 +55,9 @@ export function ScheduleList({
   const { tasks, error, fetching, refresh } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
   if (!tasks)
-    return <LoadState what="your schedules" failed={error} retry={refresh} />;
+    return (
+      <LoadState list what="your schedules" failed={error} retry={refresh} />
+    );
   return (
     <>
       {id && !fetching && !tasks.some((t) => t.id === id) && (
@@ -53,43 +68,42 @@ export function ScheduleList({
       <WorkflowLedger
         kind="schedules"
         filters={["Time", "Condition", "Paused", "Finished"]}
-        rows={tasks
-          .filter((t) => !t.manual)
-          .map((t) => {
-            const source = t.kind === "condition" ? "Condition" : "Time";
-            const next = !t.paused && !t.retired && t.next_run_at;
-            const description =
-              t.kind === "condition"
-                ? (t.condition_summary ?? "Saved condition")
-                : (cadence(t) ?? "");
-            return {
-              id: t.id,
-              name: t.intent || "Untitled schedule",
-              mark: (
-                <Mark
-                  workflow={workflows?.find((w) => w.id === t.workflow_id)}
-                  packages={t.workflow_id ? undefined : t.condition_packages}
-                  kind={t.action_kind}
-                />
-              ),
-              icon: <TriggerIcon kind={t.kind} size={14} />,
-              description,
-              detail: next && (
-                <>
-                  Next <When at={next} due inline />
-                </>
-              ),
-              time: next ? <When at={next} due /> : "—",
-              status: scheduleStatus(t),
-              search: [description, source, next && shortTime(next)].join(" "),
-              filters: t.retired
-                ? ["Finished"]
-                : t.paused
-                  ? [source, "Paused"]
-                  : [source],
-              open: () => open("schedules", t.id),
-            };
-          })}
+        rows={byState(tasks).map((t) => {
+          const source = t.kind === "condition" ? "Condition" : "Time";
+          const next = !t.paused && !t.retired && t.next_run_at;
+          const description =
+            t.kind === "condition"
+              ? (t.condition_summary ?? "Saved condition")
+              : (cadence(t) ?? "");
+          return {
+            id: t.id,
+            name: t.intent || "Untitled schedule",
+            mark: (
+              <Mark
+                workflow={workflows?.find((w) => w.id === t.workflow_id)}
+                packages={t.workflow_id ? undefined : t.condition_packages}
+                kind={t.action_kind}
+              />
+            ),
+            icon: <TriggerIcon kind={t.kind} size={14} />,
+            description,
+            detail: next && (
+              <>
+                Next <When at={next} due inline />
+              </>
+            ),
+            time: next ? <When at={next} due /> : "—",
+            status: scheduleStatus(t),
+            search: [description, source, next && shortTime(next)].join(" "),
+            group: t.retired ? "Finished" : t.paused ? "Paused" : "Active",
+            filters: t.retired
+              ? ["Finished"]
+              : t.paused
+                ? [source, "Paused"]
+                : [source],
+            open: () => open("schedules", t.id),
+          };
+        })}
         empty={{
           icon: <CalendarBlankIcon />,
           title: "No schedules yet",

@@ -27,7 +27,8 @@ import {
   Disclosure,
   Facts,
   Folds,
-  Section,
+  Plan,
+  PlanStep,
   Statement,
 } from "./dialog";
 import { InputFields, WalletField, useLaunchWallets } from "./launch-inputs";
@@ -38,7 +39,7 @@ import {
   matchesWalletAddress,
   permissionLabel,
 } from "./model";
-import { PackageNames, repeats, whenCondition } from "./plan";
+import { PackageNames, repeats, TriggerIcon, whenCondition } from "./plan";
 import { RunFields, SignerLabel } from "./run-details";
 import {
   ScheduleFields,
@@ -317,23 +318,30 @@ export function Launch({
     >
       {review ? (
         <>
-          <Section label="Starts">
-            {review.condition ? (
-              <Statement detail={repeats(review.condition.recurring)}>
-                {whenCondition(review.condition.summary)}
-              </Statement>
-            ) : (
-              <Statement
-                detail={
-                  <>
-                    First run <When at={review.trigger_at} inline />
-                  </>
-                }
-              >
-                {cadence({ recurrence_seconds: null, ...review }) ?? "Once"}
-              </Statement>
-            )}
-          </Section>
+          <Plan>
+            <PlanStep
+              label="Starts"
+              icon={
+                <TriggerIcon kind={review.condition ? "condition" : "cron"} />
+              }
+            >
+              {review.condition ? (
+                <Statement detail={repeats(review.condition.recurring)}>
+                  {whenCondition(review.condition.summary)}
+                </Statement>
+              ) : (
+                <Statement
+                  detail={
+                    <>
+                      First run <When at={review.trigger_at} inline />
+                    </>
+                  }
+                >
+                  {cadence({ recurrence_seconds: null, ...review }) ?? "Once"}
+                </Statement>
+              )}
+            </PlanStep>
+          </Plan>
           <Facts>
             <RunFields
               fields={review.inputs}
@@ -384,7 +392,7 @@ export function Launch({
         <>
           {scheduled && (
             <section className="flex flex-col gap-3">
-              <h3>When to run</h3>
+              <h3 className="font-medium">When to run</h3>
               <ScheduleFields
                 form={form}
                 previous={previous}
@@ -441,7 +449,7 @@ export function Launch({
           )}
           {scheduled && transactions && (
             <section className="border-aomi-border grid gap-2.5 border-t pt-4">
-              <h3>Signing</h3>
+              <h3 className="font-medium">Signing</h3>
               {scriptsCanSign && (signers.length > 0 || automatic) && (
                 <Segmented
                   label="Signing"

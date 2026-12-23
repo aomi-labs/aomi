@@ -857,6 +857,62 @@ it.each([
   },
 );
 
+it("puts runs that need the person first on every tab and groups the rest by day", async () => {
+  openReceipt(sampleRun, {
+    ...sampleRun,
+    job_id: "waiting",
+    thread_id: "waiting",
+    status: "review",
+    started_at: 10,
+  });
+  fireEvent.click(screen.getByText(/^Tasks/));
+  const needs = within(
+    await screen.findByRole("region", { name: "Needs you" }),
+  );
+  expect(needs.getAllByRole("button")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: /^Runs/ }));
+  expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+  const groups = screen.getAllByRole("heading", { level: 3 });
+  expect(groups.map((group) => group.textContent)).toEqual([
+    "Needs you1",
+    expect.stringMatching(/19(69|70)1$/),
+  ]);
+});
+
+it("opens only actionable runs in Needs you and skips test runs", async () => {
+  const waiting = {
+    ...sampleRun,
+    permission: "ask",
+    status: "needs_signature",
+    transactions: [{ state: "needs_signature", expires_at: 3000000000 }],
+  };
+  openReceipt(waiting, { ...waiting, thread_id: "trial", test: true });
+  runtime.account.getWorkflowRun.mockResolvedValue({ run: waiting });
+  fireEvent.click(screen.getByText(/^Tasks/));
+  const queue = within(
+    await screen.findByRole("region", { name: "Needs you" }),
+  );
+  expect(queue.getByRole("button")).toHaveTextContent("1 transaction");
+  fireEvent.click(screen.getByText("Scheduled"));
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "Needs you" })).getByRole(
+      "button",
+    ),
+  );
+  await screen.findByText("Wallet review");
+  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+  expect(runtime.account.prepareWorkflowRun).not.toHaveBeenCalled();
+});
+
+it("starts a workflow from its row, through the same launch step", async () => {
+  openWorkflows();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Run " + workflow.name }),
+  );
+  expect(await screen.findByText("Run report")).toBeVisible();
+  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+});
+
 it("keeps script source out of Saved rows", async () => {
   openWorkflows({
     ...workflow,

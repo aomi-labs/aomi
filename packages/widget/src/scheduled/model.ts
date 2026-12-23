@@ -4,6 +4,7 @@ import type {
   ScheduledRun,
   ScheduledThreadView,
   Workflow,
+  WorkflowRun,
 } from "@aomi-labs/client";
 import { formatDuration } from "@/thread/working-trace";
 
@@ -18,6 +19,10 @@ export function matchesWalletAddress(address: string, value: string) {
 export function requiresDecision(run: ScheduledRun) {
   return run.status === "needs_signature" || run.status === "awaiting_approval";
 }
+
+/** The run stops here until the person acts. */
+export const needsYou = (run: WorkflowRun) =>
+  !run.test && (requiresDecision(run) || run.status === "review");
 
 /** Work is moving on its own. A run that waits for the person is not. */
 export function running(run: ScheduledRun) {
@@ -44,8 +49,6 @@ const states: Record<ScheduledRun["status"], StateLabel> = {
   failed: { label: "Failed", tone: "danger" },
   interrupted: { label: "Interrupted", tone: "danger" },
 };
-
-export const runFilters = Object.values(states).map((s) => s.label);
 
 export function runState(r: ScheduledRun) {
   return states[r.status];
@@ -87,6 +90,9 @@ export const fullTime = (seconds: number) =>
     timeStyle: "long",
   });
 
+/** The day a run belongs to in the log: "Today", "Yesterday" or "Dec 20". */
+export const dayLabel = (seconds: number) => dayOf(new Date(seconds * 1000));
+
 const clock = (date: Date) =>
   date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
@@ -100,22 +106,23 @@ export function shortTime(seconds: number, now = Date.now() / 1000) {
     return delta > 0 ? "in " + span : span + " ago";
   }
   const date = new Date(seconds * 1000);
-  const today = new Date(now * 1000);
+  return dayOf(date, new Date(now * 1000)) + ", " + clock(date);
+}
+
+function dayOf(date: Date, today = new Date()) {
   const days = Math.round(
-    (new Date(date).setHours(0, 0, 0, 0) - today.setHours(0, 0, 0, 0)) /
+    (new Date(date).setHours(0, 0, 0, 0) -
+      new Date(today).setHours(0, 0, 0, 0)) /
       86_400_000,
   );
   const day = { "-1": "Yesterday", "0": "Today", "1": "Tomorrow" }[days];
   return (
-    (day ??
-      date.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        year:
-          date.getFullYear() === today.getFullYear() ? undefined : "numeric",
-      })) +
-    ", " +
-    clock(date)
+    day ??
+    date.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
+    })
   );
 }
 

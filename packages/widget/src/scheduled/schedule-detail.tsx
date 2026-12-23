@@ -25,15 +25,17 @@ import {
   Disclosure,
   Facts,
   Folds,
+  Plan,
+  PlanStep,
   Section,
   Statement,
 } from "./dialog";
 import { ScheduledContext, useOpenWorkflows } from "./frame";
 import { State } from "./ledger";
 import { LoadState } from "./load-state";
-import { Mark } from "./mark";
+import { KindIcon, Mark } from "./mark";
 import { cadence, permissionLabel, requiresDecision } from "./model";
-import { PackageNames, repeats, whenCondition } from "./plan";
+import { PackageNames, repeats, TriggerIcon, whenCondition } from "./plan";
 import { Report, RunRow } from "./receipt";
 import { RemovalMenu } from "./removal-menu";
 import { RunFields } from "./run-details";
@@ -230,46 +232,49 @@ export function ScheduleDetail({
           {error}
         </p>
       )}
-      <Section label="Starts">
-        <Statement detail={condition && repeats(task.condition_recurring)}>
-          {condition
-            ? whenCondition(task.condition_summary)
-            : (cadence(task) ?? "Once")}
-        </Statement>
-      </Section>
-      <Section
-        label={
-          task.action_kind === "notify"
-            ? "Tells you"
-            : task.workflow_id
-              ? "Runs"
-              : "Asks Aomi to"
-        }
-      >
-        <Statement
-          detail={
-            outdated &&
-            `Uses v${task.workflow_version}, the latest is v${workflow.version}`
+      <Plan>
+        <PlanStep label="Starts" icon={<TriggerIcon kind={task.kind} />}>
+          <Statement detail={condition && repeats(task.condition_recurring)}>
+            {condition
+              ? whenCondition(task.condition_summary)
+              : (cadence(task) ?? "Once")}
+          </Statement>
+        </PlanStep>
+        <PlanStep
+          icon={<KindIcon kind={task.action_kind} size={16} />}
+          label={
+            task.action_kind === "notify"
+              ? "Tells you"
+              : task.workflow_id
+                ? "Runs"
+                : "Asks Aomi to"
           }
         >
-          {!task.workflow_id ? (
-            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap">
-              {task.inline_text ?? task.intent}
-            </p>
-          ) : workflow ? (
-            <button
-              type="button"
-              className="hover:text-aomi-accent-strong text-left"
-              onClick={() => open("saved", workflow.id)}
-            >
-              {workflow.name}{" "}
-              <ArrowUpRightIcon size={14} className="inline align-[-0.1em]" />
-            </button>
-          ) : (
-            task.intent
-          )}
-        </Statement>
-      </Section>
+          <Statement
+            detail={
+              outdated &&
+              `Uses v${task.workflow_version}, the latest is v${workflow.version}`
+            }
+          >
+            {!task.workflow_id ? (
+              <p className="max-h-40 overflow-y-auto whitespace-pre-wrap">
+                {task.inline_text ?? task.intent}
+              </p>
+            ) : workflow ? (
+              <button
+                type="button"
+                className="hover:text-aomi-accent-strong text-left"
+                onClick={() => open("saved", workflow.id)}
+              >
+                {workflow.name}{" "}
+                <ArrowUpRightIcon size={14} className="inline align-[-0.1em]" />
+              </button>
+            ) : (
+              task.intent
+            )}
+          </Statement>
+        </PlanStep>
+      </Plan>
       <Facts>
         {condition && task.last_checked_at && (
           <Fact label="Last check">
