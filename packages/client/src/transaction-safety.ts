@@ -1,6 +1,7 @@
 import type { components } from "./generated/agent-v1/types";
 import type { AomiHttpMethod, AomiRequestOptions } from "./types";
 
+import { AomiApiError, apiErrorFields } from "./api-error";
 import { agentSchemas } from "./generated/agent-v1/schemas";
 import { validatePipelineArguments } from "./pipeline/schema";
 
@@ -86,11 +87,17 @@ export class TransactionSafetyTransport {
         ? { "Content-Type": "application/json", "X-Aomi-CSRF": "1" }
         : undefined,
     });
-    if (!response.ok)
-      throw new Error(
-        (await response.text()) ||
-          `Transaction safety request failed: ${response.status}`,
+    if (!response.ok) {
+      const fields = apiErrorFields(await response.json().catch(() => null));
+      const code = fields.code ?? `http_${response.status}`;
+      throw new AomiApiError(
+        response.status,
+        code,
+        code === "owner_session_required"
+          ? "This sign-in can't change the guard policy. Change it on Aomi, in Settings › Safety."
+          : (fields.message ?? `Transaction safety request failed: ${code}`),
       );
+    }
     const value: unknown = await response.json();
     return transactionSafetyPolicy(value);
   }

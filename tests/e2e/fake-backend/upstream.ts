@@ -523,16 +523,10 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
 
     // The API server's own translation (`BackendClient::account`): the public
     // safety routes the client calls (reaching the API server, so with its
-    // audience) are the backend's account and thread safety routes, the
-    // thread named by X-Thread-Id.
-    const safety =
-      /^\/v1\/account\/transaction-safety(?:\/threads\/([^/]+))?$/.exec(
-        url.pathname,
-      );
+    // audience) are the backend's under `/api`.
+    const safety = url.pathname.startsWith("/v1/account/transaction-safety");
     const backendPath = safety
-      ? safety[1]
-        ? "/api/thread/transaction-safety"
-        : "/api/account/transaction-safety"
+      ? url.pathname.replace("/v1/", "/api/")
       : url.pathname;
     if (backendPath.startsWith("/api/")) {
       const accountRoute = accountResponse(method, backendPath);
@@ -551,13 +545,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       if (!principal)
         return json(response, 401, { error: { code: "invalid_token" } });
       if (accountRoute === "thread-safety") {
-        const threadId = safety?.[1]
-          ? decodeURIComponent(safety[1])
-          : request.headers["x-thread-id"];
-        if (
-          typeof threadId !== "string" ||
-          owners.get(threadId) !== principal.sub
-        )
+        const threadId = decodeURIComponent(backendPath.split("/").at(-1)!);
+        if (owners.get(threadId) !== principal.sub)
           return json(response, 404, { error: { code: "session_not_found" } });
       }
       return json(response, 200, accountBody(accountRoute, principal));
@@ -1100,7 +1089,8 @@ function accountResponse(method: string, path: string): AccountRoute | null {
   if (path === "/api/account") return "account";
   if (path === "/api/account/model-keys") return "model-keys";
   if (path === "/api/account/transaction-safety") return "account-safety";
-  if (path === "/api/thread/transaction-safety") return "thread-safety";
+  if (path.startsWith("/api/account/transaction-safety/threads/"))
+    return "thread-safety";
   return null;
 }
 

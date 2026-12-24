@@ -19,7 +19,11 @@ vi.mock("@/account/transport", async () => {
       try {
         return Response.json(await state.request(String(input), init));
       } catch (cause) {
-        return new Response((cause as Error).message, { status: 409 });
+        const { message } = cause as Error;
+        return Response.json(
+          { error: { code: "conflict", message } },
+          { status: 409 },
+        );
       }
     },
   });

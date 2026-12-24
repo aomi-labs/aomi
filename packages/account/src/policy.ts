@@ -48,7 +48,6 @@ export const ACCOUNT_SCOPES = [
   "account:credits:fund",
   "account:usage:read",
   "account:transaction-safety:read",
-  "account:transaction-safety:write",
   "account:packages:read",
   "account:packages:write",
   "account:credentials:read",
@@ -235,7 +234,7 @@ export type Capability =
   | "actions" // resolve staged actions and commits
   | "account" // own profile, identities, wallets, provider links, deactivation
   | "portal_session" // signed-in portal cookie session only: agent-wallet writes, platform links, disconnects
-  | "owner_session" // the owner's own sign-in, the portal or a CLI session: wallet rule changes
+  | "owner_session" // the owner's own sign-in, the portal or a CLI session: safety mode and wallet rule changes
   | "account_read" // credits and usage statement
   | "payments" // top-ups and payment signatures
   | "settings" // package choices, package secrets, BYOK keys
@@ -290,7 +289,6 @@ const SCOPE_CAPABILITY: Record<string, Capability> = {
   "account:credits:read": "account_read",
   "account:usage:read": "account_read",
   "account:transaction-safety:read": "safety_policy",
-  "account:transaction-safety:write": "safety_policy",
   "account:packages:read": "settings",
   "account:packages:write": "settings",
   "account:credentials:read": "settings",
@@ -340,6 +338,12 @@ export type Denial = {
   requiredScopes?: readonly string[];
 };
 
+/** Why an OAuth grant, which holds scopes, is refused a capability. */
+export const grantDenial = (capability: Capability): Denial =>
+  capability === "owner_session"
+    ? { status: 403, code: "owner_session_required" }
+    : { status: 401, code: "invalid_token" };
+
 /**
  * The one permission check: the scopes to mint for a protected resource
  * (empty for a capability route), or why the caller is refused.
@@ -356,7 +360,7 @@ export function authorize(
   }
   if ("capability" in need) {
     if (principal.kind === "oauth")
-      return { denied: { status: 401, code: "invalid_token" } };
+      return { denied: grantDenial(need.capability) };
     return capabilitiesOf(principal.kind, principal.guest).includes(
       need.capability,
     )
@@ -515,6 +519,7 @@ const renamed =
 /** The secrets vault: BYOK provider keys and values tools use by handle. */
 const keys = renamed("/v1/account/keys", "/api/secrets");
 
+const SAFETY = /^\/v1\/account\/transaction-safety(?:\/threads\/[^/]+)?$/;
 const ID = "[0-9a-f-]+";
 const REF = "[A-Za-z0-9_-]+";
 const AGENT = /^\/v1\/agent(\/.*)?$/;
@@ -624,10 +629,9 @@ export const ROUTES: readonly Route[] = [
     PUT: "account:credentials:write",
     DELETE: "account:credentials:write",
   }),
-  account(/^\/v1\/account\/transaction-safety(?:\/threads\/[^/]+)?$/, {
-    GET: "account:transaction-safety:read",
-    PUT: "account:transaction-safety:write",
-  }),
+  account(SAFETY, { GET: "account:transaction-safety:read" }),
+  // Only the owner decides how strictly guards protect the account.
+  renamed("/v1/account", "/api/account")(SAFETY, { PUT: OWNER_SESSION }),
   keys(/^\/v1\/account\/keys$/, {
     GET: "account:credentials:read",
     POST: "account:credentials:write",

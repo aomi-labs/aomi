@@ -136,6 +136,22 @@ describe("transaction safety client", () => {
     );
     expect(request).toHaveBeenCalledTimes(1);
   });
+  it("says where to change the policy when this sign-in may not", async () => {
+    const refuse = (status: number, error: string) =>
+      new TransactionSafetyTransport(
+        vi.fn().mockResolvedValue(Response.json({ error }, { status })),
+      ).setThread("chat", "yolo", 1);
+    await expect(refuse(403, "owner_session_required")).rejects.toMatchObject({
+      code: "owner_session_required",
+      message: expect.stringContaining("Settings › Safety"),
+    });
+    await expect(
+      refuse(409, "transaction_safety_revision_conflict"),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "transaction_safety_revision_conflict",
+    });
+  });
   it("does not coerce malformed policy into Balanced", () => {
     expect(() =>
       transactionSafetyPolicy({

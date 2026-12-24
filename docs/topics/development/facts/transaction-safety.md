@@ -43,6 +43,11 @@ The UI has two surfaces:
 The authenticated `transactionSafety` SDK namespace reads and updates the
 account default and owned thread selection. Writes carry `expectedRevision`;
 responses are schema-validated and the UI waits for the authoritative reply.
+Every signed-in connection reads the mode. Only the owner's own session changes
+it: the Portal or a key-signed CLI session (`OWNER_SESSION` in
+`packages/account/src/policy.ts`). An OAuth client (the `aomi login` grant
+too) and an embedded widget are told to change it on Aomi. The write goes from
+the edge to the backend, not through the public API.
 
 Runtime integrations may expose `transactionSafety` through `AomiRuntimeApi`.
 Older custom runtimes can omit this optional member. The activity sidebar,
@@ -55,20 +60,13 @@ the normal reconciliation path before any new-eligibility check. Changing a mode
 cannot create another Submit for an uncertain attempt. Ordered Send all checks
 the remaining cohort and stops when any leg is blocked, stale or unavailable.
 
-Standalone EVM Pipeline build requests accept the optional top-level
-`transactionSafetyMode` (`strict`, `balanced`, or `yolo`). When a
-request omits it, the backend uses the thread's saved policy, then the account
-default. An explicit request value overrides both for that request. Portable
-EVM Builds seal the mode they were prepared under. A later simulate or commit
-request that omits the field inherits the sealed mode, and legacy Builds
-without the field use Balanced. An explicit later override requires a fresh
-assessment and review. Existing invoked attempts reconcile their original
-identity and are not rewritten by a mode selection.
+No Pipeline request or Build carries a mode. The backend always uses the
+owner's saved one: the chat's, or the account default. It assesses a Build
+again at commit, so a change made in between applies.
 
-The EVM SDK accepts the mode on build/stage input and mutation options. The API
-may separately authorize limited guard coverage through a signed permission.
-It has no additional UI controls; the signing settings keep their
-original form. Saving a chat safety setting never expands that signing grant.
+The API may separately authorize limited guard coverage through a signed
+permission. It has no additional UI controls; the signing settings keep
+their original form. Saving a chat safety setting never expands that signing grant.
 
 ExecuteEvm Actions may carry server-authored ordered `commitStages`. The SDK
 resolves those exact stage references against canonical session CommitViews and

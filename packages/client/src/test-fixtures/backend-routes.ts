@@ -180,7 +180,27 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
+    path: "/api/account/transaction-safety/threads/:thread_id",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
     path: "/api/account/workflows",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows/balance",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows/runs/:id",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows/runs/:id/activity",
     auth: ["account"],
   },
   {
@@ -415,11 +435,6 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
-    path: "/api/thread/transaction-safety",
-    auth: ["account","thread"],
-  },
-  {
-    method: "GET",
     path: "/api/threads",
     auth: ["account","thread"],
   },
@@ -601,6 +616,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/account/workflows/:id/schedule",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/api/account/workflows/runs/:id/prepare",
     auth: ["account"],
   },
   {
@@ -945,6 +965,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "PUT",
+    path: "/api/account/transaction-safety/threads/:thread_id",
+    auth: ["account"],
+  },
+  {
+    method: "PUT",
     path: "/api/integrations/github-app/user/model-keys/:key_id",
     auth: ["service"],
   },
@@ -962,11 +987,6 @@ export const AOMI_BACKEND_ENDPOINTS = [
     method: "PUT",
     path: "/api/packages/:name/secrets/:slot",
     auth: ["builder","package:secrets"],
-  },
-  {
-    method: "PUT",
-    path: "/api/thread/transaction-safety",
-    auth: ["account","thread"],
   },
   {
     method: "PUT",

@@ -20,7 +20,7 @@ export const ROUTE_SCOPES: readonly {
   { path: /^\/v1\/account\/packages\/[1-9]\d*$/, resource: "/v1/account", paid: false, methods: { DELETE: "account:packages:write account:credentials:write" } },
   { path: /^\/v1\/account\/packages\/[1-9]\d*\/choice$/, resource: "/v1/account", paid: false, methods: { PUT: "account:packages:write", DELETE: "account:packages:write" } },
   { path: /^\/v1\/account\/packages\/[1-9]\d*\/secrets\/[A-Za-z_]\w{0,127}$/, resource: "/v1/account", paid: false, methods: { PUT: "account:credentials:write", DELETE: "account:credentials:write" } },
-  { path: /^\/v1\/account\/transaction-safety(?:\/threads\/[^/]+)?$/, resource: "/v1/account", paid: false, methods: { GET: "account:transaction-safety:read", PUT: "account:transaction-safety:write" } },
+  { path: /^\/v1\/account\/transaction-safety(?:\/threads\/[^/]+)?$/, resource: "/v1/account", paid: false, methods: { GET: "account:transaction-safety:read" } },
   { path: /^\/v1\/account\/keys$/, resource: "/v1/account", paid: false, methods: { GET: "account:credentials:read", POST: "account:credentials:write", DELETE: "account:credentials:write" } },
   { path: /^\/v1\/account\/keys\/[^/]+$/, resource: "/v1/account", paid: false, methods: { DELETE: "account:credentials:write" } },
   { path: /^\/v1\/account\/wallets$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },

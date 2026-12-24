@@ -10,6 +10,7 @@ import {
   AOMI_CANONICAL_USER_CLAIM,
   AOMI_GRANT_BUDGET_CLAIM,
   AOMI_PRINCIPAL_CLASS_CLAIM,
+  grantDenial,
   guestScopesFor,
   OFFLINE_ACCESS_SCOPE,
   OPERATION_SCOPE,
@@ -87,7 +88,10 @@ export async function resolvePrincipal(
 ): Promise<Principal> {
   if (hasWidgetSessionBearer(request)) return widgetPrincipal(request);
   if (isOAuthCredential(request)) {
-    if (!("resource" in need)) throw new PrincipalError(401, "invalid_token");
+    if (!("resource" in need)) {
+      const { status, code } = grantDenial(need.capability);
+      throw new PrincipalError(status, code);
+    }
     return oauthRequestPrincipal(request, need.resource, need.scopes, ctx);
   }
   if (request.headers.has("authorization"))

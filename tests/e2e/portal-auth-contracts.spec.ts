@@ -366,7 +366,8 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     request.getByRole("button", { name: "Reject", exact: true }),
   ).toBeVisible();
   await expect(request.getByRole("button", { name: /Approve/ })).toHaveCount(0);
-  const read = (await upstreamRecords()).find(
+  // The page also reads before sign-in, as a guest when one is signed in.
+  const read = (await upstreamRecords()).findLast(
     (record) => record.path === `/v1/commits/${ref}`,
   );
   expect(read?.principal?.sub).toBe(owner);
