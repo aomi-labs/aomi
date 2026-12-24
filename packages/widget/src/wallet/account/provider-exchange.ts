@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import type { AuthRuntime } from "../composer/types";
-import { AccountGraphApiError, type AomiAccount } from "@aomi-labs/client";
+import {
+  AccountGraphApiError,
+  withBrowserSessionTransition,
+  type AomiAccount,
+} from "@aomi-labs/client";
 import {
   mergeOfferFrom,
   type AccountConflict,
@@ -41,8 +45,6 @@ function writeLinkIntent(key: string, intent: LinkIntent | null) {
   }
 }
 
-const credentialKey = (credential: unknown) =>
-  (JSON.stringify(credential) ?? "").slice(0, 96);
 const signedInAs = (
   auth: Pick<AuthRuntime, "provider" | "instanceId" | "subject">,
 ) => JSON.stringify([auth.provider, auth.instanceId, auth.subject]);
@@ -66,7 +68,8 @@ export function useProviderCredentialExchange(input: {
   const { enabled, auth, status, account, accountClient } = input;
   const [error, setError] = useState<string>();
   const [conflict, setConflict] = useState<AccountConflict>();
-  const signedOutCredential = useRef<string | null>(null);
+  const signedOutSubject = useRef<string | null>(null);
+  const previousUser = useRef(false);
   const inFlight = useRef<string | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
   const exchanged = useRef<string | null>(null);
@@ -117,6 +120,7 @@ export function useProviderCredentialExchange(input: {
               expiresAt: Date.now() + LINK_INTENT_MS,
             }
           : null;
+      signedOutSubject.current = null;
       setPendingLink(intent);
       exchanged.current = null;
       failed.current = null;
@@ -141,11 +145,24 @@ export function useProviderCredentialExchange(input: {
 
   useEffect(() => {
     if (auth.status === "authenticated") return;
-    signedOutCredential.current = null;
+    signedOutSubject.current = null;
     reset();
   }, [auth.status, auth.subject, reset]);
 
   useEffect(() => {
+    // A cookie logout in another tab must survive provider token rotation.
+    if (enabled && status === "ready") {
+      const signedIn = Boolean(account?.user && !account.guest);
+      if (
+        previousUser.current &&
+        !signedIn &&
+        auth.status === "authenticated"
+      ) {
+        signedOutSubject.current = signedInAs(auth);
+        reset();
+      }
+      previousUser.current = signedIn;
+    }
     // Wait for the account: while it loads, a signed-in browser looks signed
     // out and the exchange would replace its session.
     if (!enabled || status !== "ready" || auth.status !== "authenticated")
@@ -157,10 +174,9 @@ export function useProviderCredentialExchange(input: {
       const credential = await auth.getCredential?.().catch(() => null);
       if (!credential || credential.provider !== auth.provider || cancelled)
         return;
-      const key = credentialKey(credential);
       if (
-        !account?.user &&
-        signedOutCredential.current === `${signedInAs(auth)}:${key}`
+        (!account?.user || account.guest) &&
+        signedOutSubject.current === signedInAs(auth)
       )
         return;
       const hasAccount = Boolean(account?.user) && account?.guest !== true;
@@ -222,11 +238,17 @@ export function useProviderCredentialExchange(input: {
       try {
         setError(undefined);
         setConflict(undefined);
-        const result = await accountClient.exchangeProviderCredential(
-          { ...credential, expectedSubject: auth.subject },
-          { newSession: !hasAccount },
-        );
-        if (!current()) return;
+        const exchange = () =>
+          accountClient.exchangeProviderCredential(
+            { ...credential, expectedSubject: auth.subject },
+            { newSession: !hasAccount },
+          );
+        const result = hasAccount
+          ? await exchange()
+          : await withBrowserSessionTransition(() =>
+              current() ? exchange() : Promise.resolve(undefined),
+            );
+        if (!current() || !result) return;
         if (result.status !== "linked" || !result.account?.user)
           throw new Error("Invalid provider session");
         const verified = await accountClient.getAccount();
@@ -312,17 +334,15 @@ export function useProviderCredentialExchange(input: {
     auth,
     enabled,
     sessionBusy,
+    reset,
     status,
   ]);
 
   /** Forget exchange state; the current host credential is not used again. */
   const forgetCredential = useCallback(async () => {
     setPendingLink(null);
-    if (auth.status === "authenticated" && auth.getCredential) {
-      const credential = await auth.getCredential().catch(() => null);
-      if (credential)
-        signedOutCredential.current = `${signedInAs(auth)}:${credentialKey(credential)}`;
-    }
+    if (auth.status === "authenticated")
+      signedOutSubject.current = signedInAs(auth);
     reset();
   }, [auth, reset]);
 

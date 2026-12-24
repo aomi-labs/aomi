@@ -15,6 +15,7 @@ const walletKitState = vi.hoisted(() => ({
     accountStatus?: "loading" | "ready" | "error";
     isReady?: boolean;
     accountUser?: { id: string };
+    refreshAccount?: () => Promise<void>;
     accountGuest?: boolean;
     accountGuestUserId?: string;
     accountGuestAccountId?: string;
@@ -37,7 +38,6 @@ const requestedAgentState = vi.hoisted(() => ({
   } as {
     agent: string | null;
     locked: boolean;
-    guided?: boolean;
   },
 }));
 const runtimeState = vi.hoisted(() => ({
@@ -62,6 +62,9 @@ const settingsOpenRequest = vi.hoisted(() => ({
   current: undefined as undefined | ((tab: string) => void),
 }));
 
+vi.mock("./use-onboarding", () => ({
+  usePortalOnboarding: (enabled: boolean) => (enabled ? {} : undefined),
+}));
 vi.mock("@aomi-labs/react", () => ({
   useAomiRuntime: () => ({
     ...runtimeState.current,
@@ -78,6 +81,8 @@ vi.mock("@aomi-labs/widget/frame", async () => {
   return {
     AomiFrame: {
       Root: ({
+        onboarding,
+        onPageChange,
         accountSessionAvailable,
         agent,
         agentTarget,
@@ -86,6 +91,8 @@ vi.mock("@aomi-labs/widget/frame", async () => {
         persistThread,
         displayPersistence,
       }: {
+        onboarding?: object;
+        onPageChange: (page: { name: "chat" }) => void;
         accountSessionAvailable: boolean;
         agent?: string | null;
         agentTarget?: unknown;
@@ -100,6 +107,7 @@ vi.mock("@aomi-labs/widget/frame", async () => {
         return (
           <Scope.Provider value={true}>
             <div
+              data-guided={String(Boolean(onboarding))}
               data-account-session-available={String(accountSessionAvailable)}
               data-agent={agent ?? ""}
               data-agent-target={agentTarget ? JSON.stringify(agentTarget) : ""}
@@ -109,6 +117,9 @@ vi.mock("@aomi-labs/widget/frame", async () => {
               data-persist-thread={String(persistThread)}
               data-testid="aomi-frame"
             >
+              <button onClick={() => onPageChange({ name: "chat" })}>
+                New chat
+              </button>
               {children}
             </div>
           </Scope.Provider>
@@ -205,7 +216,11 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
     // Mirrors the widget: a user, a confirmed guest, nobody, or not known yet.
     useRuntimeAccount: () => {
       const wallet = walletKitState.current;
-      if (wallet.isReady === false || wallet.accountStatus === "loading")
+      if (
+        wallet.isReady === false ||
+        wallet.accountStatus === "loading" ||
+        wallet.accountStatus === "error"
+      )
         return undefined;
       if (wallet.accountUser)
         return { kind: "user", id: wallet.accountUser.id };
@@ -282,42 +297,93 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
   });
 
-  it("names a visitor who becomes a guest once its first turn ends", async () => {
-    walletKitState.current = { accountStatus: "ready" };
-    const fetchAccount = vi.fn(async () =>
-      Response.json({
-        guest: true,
-        user: null,
-        linkedAccounts: [],
-        wallets: [],
-        session: {
-          carrier: "better_auth",
-          betterAuthUserId: "ba-guest",
-          accountId: "acct-guest",
-        },
-      }),
-    );
-    vi.stubGlobal("fetch", fetchAccount);
+  it("refreshes the shared identity after a visitor finishes a first turn", async () => {
+    const refreshAccount = vi.fn();
+    walletKitState.current = { accountStatus: "ready", refreshAccount };
     const view = await show();
-    expect(analytics.identifyAccount).toHaveBeenLastCalledWith(null);
-    expect(fetchAccount).not.toHaveBeenCalled();
-
-    // A read while the turn runs can precede the guest; read once it ends.
     runtimeState.current.isRunning = true;
     await view.rerender();
-    expect(fetchAccount).not.toHaveBeenCalled();
+    expect(refreshAccount).not.toHaveBeenCalled();
     runtimeState.current.isRunning = false;
     await view.rerender();
+    expect(refreshAccount).toHaveBeenCalledOnce();
+  });
+
+  it("starts guided on anonymous home, keeps that intent on save and leaves it for New chat", async () => {
+    walletKitState.current = { accountStatus: "ready" };
+    const view = await show();
+    const frame = screen.getByTestId("aomi-frame");
+    expect(frame.dataset.guided).toBe("true");
+    runtimeState.current.isRemoteThread.mockReturnValue(true);
+    runtimeState.current.threadMetadata.set("initial", {
+      title: "Saved",
+      status: "regular",
+    });
+    await view.rerender();
     await waitFor(() =>
-      expect(analytics.identifyAccount).toHaveBeenLastCalledWith({
-        kind: "guest",
-        id: "acct-guest",
-      }),
+      expect(location.pathname + location.search).toBe(
+        "/chat/initial?onboarding=1",
+      ),
     );
-    expect(String(fetchAccount.mock.calls[0]?.[0])).toMatch(/\/v1\/account$/);
+    fireEvent.click(screen.getByText("New chat"));
+    await waitFor(() => expect(frame.dataset.guided).toBe("false"));
+    expect(location.search).toBe("?onboarding=0");
+  });
+
+  it.each([
+    ["/chat/saved?onboarding=1", null, false, true],
+    ["/chat/saved", null, false, false],
+    ["/?onboarding=1", "demo", false, false],
+    ["/?onboarding=1", "demo", true, false],
+  ] as const)(
+    "restores guest entry %s agent=%s locked=%s",
+    async (path, agent, locked, guided) => {
+      window.history.replaceState({}, "", path);
+      requestedAgentState.current = { agent, locked };
+      walletKitState.current = {
+        accountStatus: "ready",
+        accountGuest: true,
+        accountGuestUserId: "g",
+      };
+      runtimeState.current.threadListLoading = true;
+      const view = await show();
+      const frame = screen.getByTestId("aomi-frame");
+      expect(frame.dataset.guided).toBe(String(guided));
+      walletKitState.current = {
+        accountStatus: "ready",
+        accountUser: { id: "u" },
+      };
+      await view.rerender();
+      expect(frame.dataset.guided).toBe("false");
+    },
+  );
+
+  it("exchanges only invalidations and re-reads on tab activation", async () => {
+    const postMessage = vi.fn();
+    let receive!: () => void;
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        postMessage = postMessage;
+        close() {}
+        set onmessage(fn: () => void) {
+          receive = fn;
+        }
+      },
+    );
+    const refreshAccount = vi.fn();
+    walletKitState.current = { accountStatus: "ready", refreshAccount };
+    const view = await show();
+    walletKitState.current.accountUser = { id: "private" };
+    await view.rerender();
+    expect(postMessage.mock.calls).toEqual([["refresh"]]);
+    receive();
+    window.dispatchEvent(new Event("focus"));
+    expect(refreshAccount).toHaveBeenCalledTimes(2);
   });
 
   it("shows Settings from the scoped snapshot while pending and hides it on sign-out", async () => {
+    window.history.replaceState({}, "", "/?onboarding=0");
     snapshotState.current = { accountId: "acct-a" };
     const view = await show();
     expect(screen.getByRole("button", { name: "Open settings" })).toBeVisible();
@@ -329,6 +395,7 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("shows the Library to everyone and Settings to a signed-in account", async () => {
+    window.history.replaceState({}, "", "/?onboarding=0");
     walletKitState.current = { accountStatus: "ready" };
     const view = await show();
     expect(
@@ -386,6 +453,7 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("blocks native form submission until the composer has hydrated", async () => {
+    window.history.replaceState({}, "", "/?onboarding=0");
     const { router } = await show();
     const html = renderToString(<RouterProvider router={router as never} />);
     const server = new DOMParser().parseFromString(html, "text/html");
@@ -398,6 +466,7 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("keeps the same frame and Send available through initial account restoration", async () => {
+    window.history.replaceState({}, "", "/?onboarding=0");
     const view = await show();
 
     const initialInstance = screen.getByTestId("aomi-frame").dataset.instance;
@@ -491,7 +560,6 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("keeps regular chat controls out of the guided startup until a user is known", async () => {
-    requestedAgentState.current = { agent: null, locked: false, guided: true };
     walletKitState.current = { accountStatus: "loading" };
     const view = await show();
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
@@ -519,7 +587,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     const frame = screen.getByTestId("aomi-frame");
     expect(screen.getByTestId("composer")).toHaveAttribute(
       "data-send-disabled",
-      "false",
+      "true",
     );
     expect(screen.getByTestId("portal-shell")).toHaveAttribute(
       "aria-busy",
@@ -547,12 +615,17 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("unblocks the Chat frame after a failed account read without trusting guest metadata", async () => {
+    const refreshAccount = vi.fn();
     walletKitState.current = {
+      refreshAccount,
       accountStatus: "error",
       accountGuest: true,
       accountGuestUserId: "old-guest",
     };
     await show();
+    expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("false");
+    fireEvent.click(screen.getByText("Retry"));
+    expect(refreshAccount).toHaveBeenCalledOnce();
     expect(screen.getByTestId("composer")).toHaveAttribute(
       "data-send-disabled",
       "false",
@@ -873,9 +946,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     runtimeState.current.threadMetadata = new Map();
     await view.rerender();
 
-    expect(window.location.pathname + window.location.search).toBe(
-      "/?agent=search",
-    );
+    expect(window.location.pathname + window.location.search).toBe("/");
     expect(runtimeState.current.showNotification).not.toHaveBeenCalled();
     expect(runtimeState.current.selectThread).not.toHaveBeenCalled();
     expect(runtimeState.current.createThread).not.toHaveBeenCalled();

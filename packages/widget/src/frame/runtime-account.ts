@@ -18,7 +18,12 @@ export function useRuntimeAccount(): RuntimeAccount | null | undefined {
   const guestId =
     accountStatus === "ready" && accountGuest ? accountGuestUserId : undefined;
   return useMemo(() => {
-    if (isReady === false || accountStatus === "loading") return undefined;
+    if (
+      isReady === false ||
+      accountStatus === "loading" ||
+      accountStatus === "error"
+    )
+      return undefined;
     if (userId) return { kind: "user", id: userId };
     if (guestId) return { kind: "guest", id: guestId };
     return null;

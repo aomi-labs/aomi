@@ -117,6 +117,24 @@ describe("guest connection diagnostics", () => {
 });
 
 describe("interactive guest preparation", () => {
+  it("does not restore a prepared guest after its owner cleared it", async () => {
+    vi.stubGlobal("location", { origin });
+    const read = Promise.withResolvers<Response>();
+    const fetch = vi
+      .fn()
+      .mockReturnValueOnce(read.promise)
+      .mockResolvedValueOnce(Response.json(session()));
+    const guest = createGuestSessionProvider({ baseUrl: origin, fetch });
+    const prepared = guest.prepare!();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    guest.clear();
+    read.resolve(Response.json(session(true)));
+    await prepared;
+    expect(guest.getIdentity!()).toBeNull();
+    await guest.prepare!();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("refuses to resend a chat request under a renewed guest", async () => {
     vi.stubGlobal("location", { origin: "https://vendor.example" });
     let subject = 0;

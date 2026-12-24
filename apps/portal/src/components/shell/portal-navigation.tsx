@@ -22,8 +22,14 @@ export function usePortalPage(): AomiPage {
 export function useGoToPage() {
   const router = useRouter();
   return useCallback(
-    (page: AomiPage, replace = false) => {
-      const options = { search: true, replace } as const;
+    (page: AomiPage, replace = false, onboarding?: "0" | "1") => {
+      const options = {
+        search:
+          onboarding === undefined
+            ? true
+            : (last: object) => ({ ...last, onboarding }),
+        replace,
+      } as const;
       if (page.name === "portfolio")
         void router.navigate({ to: "/portfolio", ...options });
       else if (page.name === "workflows")
@@ -76,12 +82,16 @@ export type OpenedChat = string | null | undefined;
 export function ChatUrl({
   page,
   ready,
+  guided,
+  adopting,
   opened,
   onOpened,
 }: {
   page: AomiPage;
   /** The account is known, so its chats can be checked. */
   ready: boolean;
+  guided?: boolean;
+  adopting?: boolean;
   opened: OpenedChat;
   onOpened: (chat: string | null) => void;
 }) {
@@ -104,14 +114,21 @@ export function ChatUrl({
   const listLoading = threadListRevalidating ?? threadListLoading;
   const thread = page.name === "chat" ? (page.thread ?? null) : undefined;
 
+  // A local guest id or cached title cannot prove adoption by the user.
+  const verified =
+    !adopting ||
+    !thread ||
+    Boolean(isRemoteThread?.(thread) && !listLoading && !threadListError);
   useLayoutEffect(() => {
-    if (thread && thread === currentThreadId) onOpened(thread);
-  }, [thread, currentThreadId, onOpened]);
+    if (ready && verified && thread && thread === currentThreadId)
+      onOpened(thread);
+  }, [ready, verified, thread, currentThreadId, onOpened]);
 
   // The chat's history loads while the list that validates it does.
   useEffect(() => {
-    if (ready && thread && opened !== thread) prefetchThread?.(thread);
-  }, [ready, thread, opened, prefetchThread]);
+    if (ready && verified && thread && opened !== thread)
+      prefetchThread?.(thread);
+  }, [ready, verified, thread, opened, prefetchThread]);
 
   useEffect(() => {
     // The router renders a moment after the URL changes. Wait for it.
@@ -134,7 +151,7 @@ export function ChatUrl({
       // chat opens as soon as any list page has it; only "unavailable" needs
       // every page.
       const metadata = getThreadMetadata(thread);
-      if (metadata && metadata.status !== "archived") {
+      if (verified && metadata && metadata.status !== "archived") {
         if (thread !== currentThreadId) selectThread(thread);
         return;
       }
@@ -159,9 +176,15 @@ export function ChatUrl({
         : null;
     if (saved === thread) return;
     onOpened(saved);
-    go({ name: "chat", thread: saved ?? undefined }, true);
+    go(
+      { name: "chat", thread: saved ?? undefined },
+      true,
+      saved && guided ? "1" : undefined,
+    );
   }, [
     ready,
+    guided,
+    verified,
     thread,
     opened,
     onOpened,

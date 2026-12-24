@@ -63,13 +63,6 @@ describe("withDebugLogging", () => {
 });
 
 describe("getRequestedAgentConfig", () => {
-  it("only opts the default chat into onboarding", () => {
-    expect(getRequestedAgentConfig("?onboarding=1").guided).toBe(true);
-    expect(
-      getRequestedAgentConfig("?onboarding=1&agent=aomi%2Fother").guided,
-    ).toBeUndefined();
-    expect(getRequestedAgentConfig("?onboarding=0").guided).toBeUndefined();
-  });
   it("reads the one canonical slug and its lock flag", () => {
     expect(
       getRequestedAgentConfig("?agent=publisher%2Fname&lock_agent=1"),

@@ -124,6 +124,13 @@ export function useAomiBackendAccountRuntime(input: {
     promise: Promise<void>;
   } | null>(null);
 
+  // A cookie transition supersedes every read started under the old owner.
+  const replaceAccount = useCallback((next: AomiBackendAccountResponse) => {
+    refreshInFlight.current = null;
+    setAccount(next);
+    setStatus("ready");
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!input.enabled) return;
     // Widget mode cannot mint a WST before it has a usable credential source
@@ -159,6 +166,7 @@ export function useAomiBackendAccountRuntime(input: {
         const next = await accountClient.getAccount();
         const latest = latestRefreshContext.current;
         if (
+          refreshInFlight.current !== entry ||
           latest.accountClient !== accountClient ||
           latest.refreshContextKey !== refreshContextKey
         ) {
@@ -169,6 +177,7 @@ export function useAomiBackendAccountRuntime(input: {
       } catch (error) {
         const latest = latestRefreshContext.current;
         if (
+          refreshInFlight.current !== entry ||
           latest.accountClient !== accountClient ||
           latest.refreshContextKey !== refreshContextKey
         ) {
@@ -191,6 +200,12 @@ export function useAomiBackendAccountRuntime(input: {
     refreshInFlight.current = entry;
     return run;
   }, [accountClient, input.enabled, refreshContextKey, widgetSignedOut]);
+
+  // An explicit cookie change (including another tab) needs a post-change read.
+  const refreshSession = useCallback(() => {
+    if (!input.widgetAuth) refreshInFlight.current = null;
+    return refresh();
+  }, [input.widgetAuth, refresh]);
 
   useEffect(() => {
     void refresh();
@@ -236,7 +251,7 @@ export function useAomiBackendAccountRuntime(input: {
     status,
     account,
     accountClient,
-    onAccount: setAccount,
+    onAccount: replaceAccount,
     onFailure: () => {
       setStatus("ready");
       setErrorVersion((version) => version + 1);
@@ -316,16 +331,23 @@ export function useAomiBackendAccountRuntime(input: {
       input.widgetAuth?.mode === "wallet" && (!account?.user || account.guest)
         ? undefined
         : accountSessionProvider,
-    refresh,
+    refresh: refreshSession,
     loginProvider: exchange.loginProvider,
     signOut: async () => {
+      refreshInFlight.current = null;
       if (!input.widgetAuth) await exchange.forgetCredential();
       // Cookie sessions sign out through Better Auth; widget sessions revoke
       // themselves and tear down their provider.
       if (accountSessionProvider) await accountSessionProvider.signOut();
-      else await accountClient.signOut();
-      setAccount(signedOutAccount);
-      setStatus("ready");
+      else {
+        try {
+          await withBrowserSessionTransition(() => accountClient.signOut());
+        } catch (error) {
+          await refreshSession();
+          throw error;
+        }
+      }
+      replaceAccount(signedOutAccount);
     },
     deleteAccount: async () => {
       if (!input.widgetAuth) await exchange.forgetCredential();
@@ -336,8 +358,7 @@ export function useAomiBackendAccountRuntime(input: {
       } finally {
         await accountSessionProvider?.signOut();
       }
-      setAccount(signedOutAccount);
-      setStatus("ready");
+      replaceAccount(signedOutAccount);
     },
     updateAccount: async ({ displayName, avatarUrl }) => {
       await accountClient.updateAccount({ displayName, avatarUrl });
@@ -370,8 +391,8 @@ export function useAomiBackendAccountRuntime(input: {
         },
         wallet,
       );
-      if (linked) setAccount(linked);
-      await refresh();
+      if (linked) replaceAccount(linked);
+      await refreshSession();
     },
     updateWallet: async ({ walletId, walletApp, ...rest }) => {
       // An app-only save never touches the label; a rename may clear it.
@@ -401,7 +422,7 @@ export function useAomiBackendAccountRuntime(input: {
     mergeAccount: async (ticket) => {
       const result = await accountClient.merge(ticket);
       exchange.resumeAfterMerge();
-      setAccount(result.account);
+      replaceAccount(result.account);
       await refresh();
       return { chats: result.moved.chats };
     },
@@ -413,7 +434,7 @@ export function useAomiBackendAccountRuntime(input: {
           await withBrowserSessionTransition(() =>
             accountClient.switchTo(ticket),
           );
-          await refresh();
+          await refreshSession();
         },
   };
 }

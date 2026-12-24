@@ -54,6 +54,64 @@ describe("account changes without remounting the shell", () => {
       fetch.mock.calls.some(([input]) => String(input).includes("/api/auth/")),
     ).toBe(false);
   });
+  it("scopes guest chats, prepared cookies and payment notices to their owner", async () => {
+    let runtime!: AomiRuntimeApi;
+    let sdk!: Aomi;
+    function Capture() {
+      runtime = useAomiRuntime();
+      sdk = useAomiDisplayCache()!.aomi;
+      return null;
+    }
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      const path = new URL(String(url), window.location.origin).pathname;
+      if (path.endsWith("sessions")) return Response.json({ sessions: [] });
+      if (path.endsWith("get-session"))
+        return Response.json({
+          session: { id: "fresh" },
+          user: { id: "guest-c", isAnonymous: true },
+        });
+      return Response.json([]);
+    });
+    const options = { fetch };
+    const frame = (id: string | null) => (
+      <AomiRuntimeProvider
+        backendUrl={window.location.origin}
+        clientOptions={options}
+        accountSessionAvailable={!!id}
+        account={id ? { kind: "guest", id } : null}
+        displayPersistence="none"
+      >
+        <Capture />
+      </AomiRuntimeProvider>
+    );
+    const view = render(frame("a"));
+    const old = runtime.currentThreadId;
+    act(() => {
+      runtime.showNotification({
+        kind: "payment_required",
+        type: "error",
+        title: "guest",
+        guestAllowanceExhausted: true,
+      });
+    });
+    view.rerender(frame("a"));
+    expect(runtime.currentThreadId).toBe(old);
+    expect(runtime.notifications).toHaveLength(1);
+    view.rerender(frame("b"));
+    expect(runtime.currentThreadId).not.toBe(old);
+    expect(runtime.notifications).toHaveLength(0);
+    await act(() => sdk.raw.prepareGuestSession());
+    expect(
+      fetch.mock.calls.some(([url]) => String(url).includes("get-session")),
+    ).toBe(false);
+    view.rerender(frame(null));
+    await act(() => sdk.raw.prepareGuestSession());
+    expect(sdk.raw.guestIdentity()).toBe("guest-c");
+    expect(
+      fetch.mock.calls.some(([url]) => String(url).includes("get-session")),
+    ).toBe(true);
+  });
+
   it("keeps an unsent draft through sign-in, then clears a previous user's views", async () => {
     const mounts = vi.fn();
     let store!: ChatViewStore;
@@ -436,9 +494,13 @@ describe("account changes without remounting the shell", () => {
     expect(paths.filter((path) => path === "/v1/agent/chat")).toHaveLength(1);
     expect(paths.some((path) => path === "/api/auth/guest")).toBe(false);
   });
-  it.each(["guest-a", "account-b"])(
-    "closes the guest's chat unless the cookie guest becomes the same user (%s)",
-    async (signedInUser) => {
+  it.each([
+    ["guest-a", true],
+    ["account-b", true],
+    ["account-b", false],
+  ] as const)(
+    "requires authenticated confirmation for %s (guest already read=%s)",
+    async (signedInUser, confirmed) => {
       let runtime!: AomiRuntimeApi;
       let threadContext!: ThreadContext;
       let store!: ChatViewStore;
@@ -526,12 +588,14 @@ describe("account changes without remounting the shell", () => {
         <AomiRuntimeProvider
           backendUrl={window.location.origin}
           persistThread={false}
-          clientOptions={options}
-          accountSessionAvailable
+          clientOptions={signed && !confirmed ? { ...options } : options}
+          accountSessionAvailable={signed || confirmed}
           account={
             signed
               ? { kind: "user", id: signedInUser }
-              : { kind: "guest", id: "guest-a" }
+              : confirmed
+                ? { kind: "guest", id: "guest-a" }
+                : null
           }
           displayPersistence="none"
         >
@@ -554,17 +618,25 @@ describe("account changes without remounting the shell", () => {
       fireEvent.change(screen.getByLabelText("Cookie transition draft"), {
         target: { value: "keep this unsent draft" },
       });
+      act(() => {
+        runtime.showNotification({
+          kind: "payment_required",
+          guestAllowanceExhausted: true,
+          title: "Guest quota",
+          type: "error",
+        });
+      });
       cookieSubject = signedInUser;
       view.rerender(frame(true));
-      const sameOwner = signedInUser === "guest-a";
-      expect(runtime.currentThreadId === previousThread).toBe(sameOwner);
+      expect(runtime.notifications).toHaveLength(0);
+      expect(runtime.currentThreadId).not.toBe(previousThread);
       await waitFor(() =>
         expect(screen.getByLabelText("Cookie transition draft")).toHaveValue(
           "keep this unsent draft",
         ),
       );
       expect(mounts).toHaveBeenCalledOnce();
-      if (!sameOwner) expect(store.get(previousThread)).toBeUndefined();
+      expect(store.get(previousThread)).toBeUndefined();
       await act(async () => {
         acknowledge(reply(previousThread, "old anonymous reply"));
         await pending;
@@ -574,19 +646,16 @@ describe("account changes without remounting the shell", () => {
           (event) =>
             event.type === "message" && event.content === "old anonymous reply",
         ),
-      ).toBe(sameOwner);
-      if (!sameOwner) {
-        expect(store.get(previousThread)).toBeUndefined();
-        expect(threadContext.getThreadMetadata(previousThread)).toBeUndefined();
-      }
+      ).toBe(false);
+      expect(requests).toHaveLength(1);
+      expect(store.get(previousThread)).toBeUndefined();
+      expect(threadContext.getThreadMetadata(previousThread)).toBeUndefined();
       await act(() => runtime.sendMessage("signed-in request"));
       expect(requests.at(-1)).toEqual({
         sessionId: runtime.currentThreadId,
         subject: signedInUser,
       });
-      expect(requests.at(-1)!.sessionId === requests[0].sessionId).toBe(
-        sameOwner,
-      );
+      expect(requests.at(-1)!.sessionId).not.toBe(requests[0].sessionId);
       expect(mounts).toHaveBeenCalledOnce();
     },
   );

@@ -2,8 +2,10 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
+import { useRuntimeAccount } from "./runtime-account";
 import { planRows } from "@/thread/reply-plan";
 import {
+  ReplyPrompts,
   ReplyPromptsEnabled,
   ReplySendBlocked,
   useReplySend,
@@ -91,25 +93,18 @@ export function SignInOffer({
   plan?: string;
 }) {
   const mode = useOnboarding();
+  const account = useRuntimeAccount();
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
   const send = useReplySend();
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
-  if (mode ? !enabled || blocked || dismissed : !label || !send) return null;
-  const alternatives = send && others ? others.split("\n") : [];
-  const quiet = alternatives.map((line) => {
-    const [text = "", prompt = text] = line.split("|");
-    return (
-      <AomiButton
-        key={line}
-        variant="ghost"
-        className="border-aomi-border bg-aomi-bg h-10 px-4"
-        onClick={() => send?.(prompt)}
-      >
-        {text}
-      </AomiButton>
-    );
-  });
+  if (
+    mode
+      ? !enabled || blocked || dismissed
+      : account?.kind !== "user" || !label || !send
+  )
+    return null;
+  const quiet = send && others ? <ReplyPrompts source={others} /> : null;
   if (!mode)
     return (
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -130,7 +125,7 @@ export function SignInOffer({
       label={label || undefined}
       plan={plan}
     >
-      {quiet.length ? quiet : undefined}
+      {quiet}
     </Invite>
   );
 }
@@ -146,7 +141,7 @@ export function Invite({
   onDismiss?: () => void;
   label?: string;
   plan?: string;
-  /** Other ways forward. They replace "Keep exploring". */
+  /** Other ways forward. */
   children?: ReactNode;
 }) {
   const { openPicker } = useWalletPicker();
@@ -171,7 +166,7 @@ export function Invite({
         {label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
       </AomiButton>
       {children}
-      {onDismiss && !children && (
+      {onDismiss && (
         <button
           type="button"
           className="type-control text-aomi-muted hover:underline"

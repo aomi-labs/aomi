@@ -37,6 +37,7 @@ vi.mock("@aomi-labs/react", () => ({
   }),
 }));
 
+let adopting = false;
 let ready = true;
 let changed = () => {};
 let go: ReturnType<typeof useGoToPage>;
@@ -53,7 +54,13 @@ function Frame() {
     <>
       <output>{JSON.stringify(page)}</output>
       <p>{runtime.current}</p>
-      <ChatUrl page={page} ready={ready} opened={opened} onOpened={onOpened} />
+      <ChatUrl
+        adopting={adopting}
+        page={page}
+        ready={ready}
+        opened={opened}
+        onOpened={onOpened}
+      />
     </>
   );
 }
@@ -73,6 +80,7 @@ const url = () => window.location.pathname + window.location.search;
 const back = () => act(async () => window.history.back());
 
 beforeEach(() => {
+  adopting = false;
   ready = true;
   runtime.current = "new";
   runtime.loading = false;
@@ -208,3 +216,22 @@ it("drops an archived open chat from the URL", async () => {
   await waitFor(() => expect(url()).toBe("/"));
   expect(runtime.notify).not.toHaveBeenCalled();
 });
+
+it.each([true, false])(
+  "adopts only after authenticated list confirmation (owned=%s)",
+  async (owned) => {
+    adopting = true;
+    runtime.loading = true;
+    save("guest");
+    await start("/chat/guest?onboarding=1");
+    expect(runtime.select).not.toHaveBeenCalled();
+    if (!owned) runtime.saved.clear();
+    runtime.loading = false;
+    await view.rerender();
+    if (owned) expect(runtime.select).toHaveBeenCalledWith("guest");
+    else {
+      expect(runtime.select).not.toHaveBeenCalled();
+      expect(runtime.notify).toHaveBeenCalledOnce();
+    }
+  },
+);

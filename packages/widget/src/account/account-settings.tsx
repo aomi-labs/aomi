@@ -205,10 +205,11 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
           ) : undefined
         }
         onSignOut={() => {
-          // Close first so the panel never renders the signed-out account;
-          // errors from the old session have nowhere useful to go.
-          onClose?.();
-          void signOutAndDisconnect(adapter).catch(() => undefined);
+          void run("signout", () => signOutAndDisconnect(adapter), false).then(
+            (ok) => {
+              if (ok) onClose?.();
+            },
+          );
         }}
         onDeleteAccount={
           adapter.deleteAccount

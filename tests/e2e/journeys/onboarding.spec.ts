@@ -2,6 +2,7 @@ import type { UserInputActionRequest } from "../../../packages/client/src/agent/
 import type { Page } from "@playwright/test";
 import { test as base, expect } from "../journey-fixture";
 import { WidgetPage } from "../pom/widget";
+import { signOutThroughUi } from "../browser-contract-helpers";
 import { fixtureKeys } from "../fixture-wallets";
 import { installBrowserWallet } from "../hosted-wallet-fixture";
 import { holdingsRead } from "../fake-backend/scenarios";
@@ -38,7 +39,7 @@ const test = base.extend({
         },
       });
     });
-    await page.goto("/?onboarding=1");
+    await page.goto("/");
     const widget = new WidgetPage(page);
     await widget.ready();
     await at(page, 0);
@@ -346,6 +347,22 @@ test("guests can close sign-in, decline and keep exploring", async ({
   expect(agent.sessions()).toHaveLength(1);
 });
 
+test("a saved guided thread reopens guided and New chat exits", async ({
+  page,
+  widget,
+  agent,
+}) => {
+  await widget.sendAndSettle("Guest question");
+  await expect(page).toHaveURL(/\/chat\/[^?]+\?onboarding=1$/);
+  await page.reload();
+  await widget.ready();
+  await at(page, 1);
+  await button(page, "New chat").click();
+  await expect(page).toHaveURL(/\/\?onboarding=0$/);
+  await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
+  expect(agent.starts()).toHaveLength(1);
+});
+
 test("wallet login returns the same thread to vertical chat without replaying the guest turn", async ({
   page,
   portal,
@@ -387,6 +404,28 @@ test("wallet login returns the same thread to vertical chat without replaying th
   expect(agent.sessions()).toHaveLength(1);
   expect(agent.starts()).toHaveLength(2);
   expect(agent.starts()[1]?.userState?.ext?.onboarding).not.toBe(true);
+
+  // The account menu is in the desktop sidebar. Watch a second tab without
+  // focusing or reloading it, so only a session invalidation can update it.
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    const other = await page.context().newPage();
+    try {
+      await other.route("**/api/onboarding*", (route) =>
+        route.fulfill({ status: 503 }),
+      );
+      await other.goto(portal + "/?onboarding=1");
+      await expect(button(other, "Open account menu")).toBeVisible();
+      await page.bringToFront();
+      await signOutThroughUi(page);
+      for (const tab of [page, other]) {
+        await expect(tab).toHaveURL(portal + "/");
+        await at(tab, 0);
+      }
+      expect(agent.starts()).toHaveLength(2);
+    } finally {
+      await other.close();
+    }
+  }
 });
 
 test("a failed opening request falls back to the composer and opting out restores normal chat", async ({

@@ -56,7 +56,8 @@ beforeEach(() => {
       wallets: [],
       session: null,
     }),
-    exchangeProviderCredential: vi.fn(() => new Promise(() => undefined)),
+    // Let the shared browser transition finish before the next test.
+    exchangeProviderCredential: vi.fn().mockResolvedValue({ status: "noop" }),
     siweNonce: vi.fn(),
     verifySiwe: vi.fn(),
     siwsNonce: vi.fn(),
@@ -1762,5 +1763,90 @@ describe("auth message config", () => {
       domain: "localhost:3001",
       uri: "http://localhost:3001",
     });
+  });
+});
+
+describe("Portal cookie transitions", () => {
+  const mount = () =>
+    renderHook(() =>
+      useAomiBackendAccountRuntime({
+        enabled: true,
+        auth: { status: "unauthenticated", provider: "wallet" } as never,
+        evm: { accounts: () => [] } as never,
+      }),
+    );
+  const user = (id: string) => ({
+    user: { id },
+    linkedAccounts: [],
+    wallets: [],
+    session: null,
+  });
+  it("discards a delayed old account read after logout and re-login", async () => {
+    const api = mockState.accountClient!;
+    api.getAccount.mockResolvedValue(user("old"));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.user?.id).toBe("old"));
+    const delayed = Promise.withResolvers<ReturnType<typeof user>>();
+    api.getAccount.mockReturnValueOnce(delayed.promise);
+    let read!: Promise<void>;
+    await act(async () => {
+      read = result.current.refresh();
+    });
+    await act(async () => result.current.signOut?.());
+    expect(result.current.user).toBeUndefined();
+    api.getAccount.mockResolvedValue(user("new"));
+    await act(() => result.current.refresh());
+    await act(async () => {
+      delayed.resolve(user("old"));
+      await read;
+    });
+    expect(result.current.user?.id).toBe("new");
+  });
+  it("does not restore a cookie from Privy token rotation after a remote logout, but permits explicit login", async () => {
+    const api = mockState.accountClient!;
+    api.getAccount.mockResolvedValueOnce({
+      ...user("old"),
+      linkedAccounts: [{ provider: "privy", subject: "p" }],
+    });
+    let token = "first";
+    const { result, rerender } = renderHook(() =>
+      useAomiBackendAccountRuntime({
+        enabled: true,
+        evm: { accounts: () => [] } as never,
+        auth: {
+          status: "authenticated",
+          subject: "p",
+          provider: "privy",
+          login: vi.fn(),
+          getCredential: async () => ({
+            provider: "privy",
+            providerToken: token,
+          }),
+        } as never,
+      }),
+    );
+    await waitFor(() => expect(result.current.user?.id).toBe("old"));
+    await act(() => result.current.refresh());
+    token = "rotated";
+    await act(async () => rerender());
+    expect(result.current.user).toBeUndefined();
+    expect(api.exchangeProviderCredential).not.toHaveBeenCalled();
+    await act(() => result.current.loginProvider!("social-login:privy"));
+    rerender();
+    await waitFor(() =>
+      expect(api.exchangeProviderCredential).toHaveBeenCalledOnce(),
+    );
+  });
+  it("reconciles with the cookie and reports a failed logout", async () => {
+    const api = mockState.accountClient!;
+    api.getAccount.mockResolvedValue(user("old"));
+    api.signOut.mockRejectedValue(new Error("offline"));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => {
+      await expect(result.current.signOut?.()).rejects.toThrow("offline");
+    });
+    expect(result.current.user?.id).toBe("old");
+    expect(api.getAccount).toHaveBeenCalledTimes(2);
   });
 });
