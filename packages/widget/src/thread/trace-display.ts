@@ -14,7 +14,7 @@ import {
 import type { TaskRunStep } from "@aomi-labs/react";
 import type { TokenMark } from "./trace-icons";
 
-/** Adapt one attempt to chat parts before joining pages and hiding recovered errors. */
+/** Adapt one attempt to chat parts for the shared chat trace selector. */
 export function activityItems(steps: readonly TaskRunStep[]) {
   const parts: TracePart[] = [];
   for (const step of steps) {

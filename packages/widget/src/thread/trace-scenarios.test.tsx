@@ -1050,6 +1050,87 @@ describe("review scenarios, rendered", () => {
     }
   });
 
+  it("keeps Working and the price row stable through rejected drafts and a failed save", () => {
+    const price = part("price", step("Checked", "SOL price"));
+    const rejected = (id: string) =>
+      part(
+        id,
+        step("Code", "failed", {
+          icon: "glyph:code",
+          chips: [status("failed", "Code check failed")],
+        }),
+        {
+          toolName: "run_code",
+          result: { error: { code: "invalid_program", phase: "draft" } },
+        },
+      );
+    const check = part("check", step("Checked", "threshold"), {
+      toolName: "run_code",
+    });
+    const save = part(
+      "save",
+      step("Alert", "not saved", {
+        chips: [status("failed", "Failed")],
+        tier: 1,
+      }),
+      { toolName: "save_workflow", result: { error: { code: "save_failed" } } },
+    );
+    const ui = renderParts([price], true);
+    const first = ui.container.querySelector(".aui-working-step");
+    expect(first).toHaveTextContent("Checked SOL price");
+    const drafts = [price, rejected("one"), rejected("two")];
+    for (const prefix of [
+      [price, { ...rejected("one"), running: true, result: undefined }],
+      drafts.slice(0, 2),
+      drafts,
+      [...drafts, check],
+      [...drafts, check, save],
+    ]) {
+      ui.rerender(<WorkingTrace running items={buildTraceItems(prefix, [])} />);
+      expect(ui.container).toHaveTextContent("Working");
+      expect(ui.container.querySelector(".aui-working-step")).toBe(first);
+      expect(ui.container).not.toHaveTextContent(
+        /Code failed|Code check failed|Running code/,
+      );
+    }
+    expect(ui.container).toHaveTextContent("Alert not saved");
+    expect(ui.container.querySelectorAll(".aui-working-step")).toHaveLength(3);
+  });
+
+  it("leads with the failed inner simulation and keeps the discard", () => {
+    const failed = part(
+      "child",
+      step("Simulated", "swap", {
+        icon: "glyph:simulate",
+        tier: 1,
+        chips: [status("failed", "Failed")],
+      }),
+      {
+        codeCallId: "code",
+        toolName: "evm_simulate",
+        result: { is_error: true },
+      },
+    );
+    const parent = part(
+      "code",
+      step("Code", "failed", {
+        icon: "glyph:code",
+        chips: [status("failed", "Drafts discarded")],
+      }),
+      {
+        toolName: "run_code",
+        result: {
+          error: { code: "program_tool_failed" },
+          step_discarded: [{ ids: [1] }],
+        },
+      },
+    );
+    const { container } = renderParts([failed, parent, part("read", balance)]);
+    const line = lineOf(container.querySelector(".aui-trace-burst")!);
+    expect(titleOf(line)).toHaveTextContent("Simulated swap");
+    expect(container).toHaveTextContent("Drafts discarded");
+  });
+
   it("keeps a program runtime failure when a later program succeeds", () => {
     const first = part(
       "first",

@@ -169,6 +169,42 @@ describe("AssistantTurnParts lifecycle", () => {
       vi.useRealTimers();
     }
   });
+  it("keeps the terminal status after a draft-only interruption and preserves a real answer", () => {
+    const draft = {
+      type: "tool-call",
+      argsText: "{}",
+      args: {},
+      toolName: "run_code",
+      toolCallId: "draft",
+      result: { error: { code: "invalid_program", phase: "draft" } },
+    } satisfies ToolCallMessagePart;
+    const turn = {
+      messageId: "turn:1",
+      running: false,
+      isLast: true,
+      events: [],
+      taskRuns: {},
+      metadata: { aomiFinalAnswerStartIndex: 1 },
+    };
+    for (const turnState of ["interrupted", "failed"] as const) {
+      expect(turnParts({ ...turn, content: [draft], turnState })).toMatchObject(
+        {
+          hasTrace: true,
+          traceItems: [],
+          live: false,
+          outcome: turnState,
+        },
+      );
+    }
+    const answer = { type: "text", text: "I couldn’t set the alert." } as const;
+    expect(
+      turnParts({ ...turn, content: [draft, answer], turnState: "complete" }),
+    ).toMatchObject({
+      hasTrace: false,
+      traceItems: [],
+      answerParts: [answer],
+    });
+  });
   it("omits internal tool lookup before grouping without moving the answer or hiding a failure", () => {
     const search = {
       type: "tool-call",
@@ -762,7 +798,11 @@ describe("AssistantTurnParts lifecycle", () => {
   it("adds a late explanation to the open trace without settling the question", async () => {
     state.turnState = "awaiting_action";
     state.events = [
-      { type: "turn_state_changed", turn_id: "turn-1", state: "awaiting_action" },
+      {
+        type: "turn_state_changed",
+        turn_id: "turn-1",
+        state: "awaiting_action",
+      },
     ];
     state.pendingActions = [
       {

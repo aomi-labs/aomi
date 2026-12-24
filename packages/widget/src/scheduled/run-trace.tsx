@@ -31,22 +31,13 @@ function Elapsed({ start }: { start: number }) {
 const failedStep = (step: Step) =>
   ["error", "failed", "interrupted"].includes(step.status);
 
-/** Chat drops a failed program or read that a later step made good. A write,
- * simulation or signature that failed always stays. */
-const recovered = (step: Step, i: number, steps: Step[]) =>
-  failedStep(step) &&
-  (step.tool === "run_code" || (step.display?.tier ?? 1) > 1) &&
-  steps
-    .slice(i + 1)
-    .some((next) => !failedStep(next) && next.status !== "running");
-
 export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [chosen, setChosen] = useState<boolean>();
   const { wallets } = useTraceAttribution();
-  const receipts = (run?.steps ?? []).filter(
-    (step, i, steps) => !recovered(step, i, steps),
-  );
+  // The host omits draft checks. Every recorded failure is evidence,
+  // even when an unrelated lookup later succeeds.
+  const receipts = run?.steps ?? [];
   const { rows, steps } = activityRows(
     activityItems(
       receipts.map((step, i) => ({

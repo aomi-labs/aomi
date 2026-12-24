@@ -405,6 +405,26 @@ function leadOf(rows: readonly TraceRow<Step>[]) {
       skipped ??= row;
       continue;
     }
+    if (item.kind === "tool" && item.tool.toolName === "run_code") {
+      const result = parseRecord(item.tool.result);
+      const code = parseRecord(result?.error)?.code;
+      // Preserve an old refusal in details, but lead with the skipped action.
+      if (skipped && code === "invalid_program") continue;
+      // The discard stays visible below its cause. Only a failed tool
+      // belonging to this program can explain the discard.
+      if (result?.step_discarded || code === "program_drafts_discarded") {
+        const cause = rows
+          .slice(0, i)
+          .findLast(
+            (candidate) =>
+              candidate.kind === "step" &&
+              candidate.step.item.kind === "tool" &&
+              candidate.step.item.tool.codeCallId === item.tool.toolCallId &&
+              candidate.step.view.outcome === "failed",
+          );
+        if (cause) return cause;
+      }
+    }
     if (!lookup) return row;
     read ??= row;
   }

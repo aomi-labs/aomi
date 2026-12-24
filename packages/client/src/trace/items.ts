@@ -10,6 +10,7 @@ import {
   contextPart,
   type ContextStep,
 } from "./context";
+import { parseRecord } from "./portfolio";
 import { isReadOutputTool, readOutputId } from "./read-output";
 import type {
   TracePart,
@@ -78,6 +79,36 @@ const taskResultAgentIds = (result: unknown): string[] => {
 export const isFinished = (part: TraceToolPart): boolean =>
   part.result !== undefined && part.running !== true;
 
+/** Only a host-marked rejection without evidence of execution can stay private.
+ * Older invalid_program errors also cover missing dependencies and host failures. */
+export function isRejectedDraft(tool: string, value: unknown): boolean {
+  if (tool !== "run_code") return false;
+  const result = parseRecord(value);
+  const error = parseRecord(result?.error);
+  return (
+    error?.code === "invalid_program" &&
+    error.phase === "draft" &&
+    !("steps" in (result ?? {})) &&
+    !("step_discarded" in (result ?? {}))
+  );
+}
+
+function codeVisibility(part: TraceToolPart, hasSteps: boolean) {
+  const result = parseRecord(part.result);
+  if (
+    result?.step_discarded != null ||
+    parseRecord(result?.error)?.code === "program_drafts_discarded"
+  )
+    return "consequence";
+  if (
+    part.running ||
+    (!isFinished(part) && !isFailedStep(part.display, part.result))
+  )
+    return "pending";
+  if (!hasSteps && isRejectedDraft(part.toolName, result)) return "draft";
+  return "normal";
+}
+
 /**
  * Reconcile the ordered transcript with the live delegation sidecar.
  *
@@ -132,15 +163,6 @@ export const buildTraceItems = <
   }
   if (pending) ordered.push(...(inline.get(pending) ?? []));
 
-  // A rejected program never ran. Once the agent makes progress, its
-  // compiler diagnostic is noise. Runtime checks and tool failures stay.
-  const lastSuccess = ordered.findLastIndex(
-    (part) =>
-      part.type === "tool-call" &&
-      part.toolName !== CONTEXT_STEP_TOOL &&
-      isFinished(part) &&
-      !isFailedStep(part.display, part.result),
-  );
   ordered.forEach((part, i) => {
     if (part.type === "tool-call") {
       if (part.toolName === CONTEXT_STEP_TOOL) {
@@ -154,21 +176,17 @@ export const buildTraceItems = <
         });
         return;
       }
-      if (
-        part.toolName === "run_code" &&
-        i < lastSuccess &&
-        (part.result as { error?: { code?: string } } | null)?.error?.code ===
-          "invalid_program"
-      )
-        return;
-      if (part.toolName === "run_code" && inline.has(part.toolCallId)) {
-        // The individual tools tell the story. Keep a separate diagnostic
-        // only if the program failed outside a tool (e.g. a later check).
+      if (part.toolName === "run_code") {
+        const steps = inline.get(part.toolCallId);
+        const visibility = codeVisibility(part, !!steps);
+        // Working covers preparation. Emit actual tools immediately, and
+        // never mount a draft row that a future result would have to erase.
+        if (visibility === "pending" || visibility === "draft") return;
         if (
-          !isFailedStep(part.display, part.result) ||
-          inline
-            .get(part.toolCallId)
-            ?.some((step) => isFailedStep(step.display, step.result))
+          steps &&
+          visibility === "normal" &&
+          (!isFailedStep(part.display, part.result) ||
+            steps.some((step) => isFailedStep(step.display, step.result)))
         )
           return;
       }
@@ -448,7 +466,9 @@ export const mergeTracePart = (
   part: TracePart,
 ): TracePart =>
   previous?.type === "tool-call" && part.type === "tool-call"
-    ? previous.codeCallId && isFinished(previous) && part.running
+    ? (previous.codeCallId || previous.toolName === "run_code") &&
+      isFinished(previous) &&
+      part.running
       ? previous
       : {
           ...previous,

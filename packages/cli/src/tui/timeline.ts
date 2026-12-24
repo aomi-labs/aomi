@@ -7,6 +7,7 @@ import {
 } from "@aomi-labs/client";
 import {
   traceFromEvents,
+  isRejectedDraft,
   traceDetails,
   parseRecord,
   phaseTimeMs,
@@ -231,7 +232,8 @@ export function timeline(
   const { work, answer: recorded } = separateAnswer(events, live);
   const items: Item[] = traceFromEvents(work, runs(events));
   if (!items.some((i) => i.kind !== "note"))
-    for (const s of turn.steps)
+    for (const s of turn.steps) {
+      if (isRejectedDraft(s.name, s.result)) continue;
       items.push({
         kind: "tool",
         key: s.id,
@@ -243,6 +245,7 @@ export function timeline(
           display: s.display,
         },
       });
+    }
   const facts = replyFacts(
     items.flatMap((i) =>
       i.kind === "read" ? i.parts : "tool" in i && i.tool ? [i.tool] : [],

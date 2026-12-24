@@ -85,9 +85,12 @@ These controls never approve a wallet action.
 The widget omits internal `tool_search` calls from main and delegated traces
 unless they fail. Filtering happens before grouping and counting, after
 identifying the final answer. The transcript retains all calls. Package
-activation stays visible. A rejected `run_code` program (`invalid_program`)
-drops out of the trace once a later call succeeds in that turn. Runtime checks,
-guard decisions and failed tool calls stay visible in the expanded list.
+activation stays visible. Working covers script preparation. A pending
+`run_code` wrapper and a host-confirmed rejected draft (`invalid_program` with
+`error.phase = "draft"` and no steps or discard) contribute no row or count.
+Inline calls appear as they run. Older unclassified errors, failed checks at
+runtime, guard decisions, discarded drafts and failed actions stay in the
+expanded list. A later success never deletes a failure from a scheduled run.
 
 A step's row is `display.icon` (always a kind-of-action glyph: read, coins,
 search, quote, prepare, stage, simulate, sign, approve, package, web, wallet,

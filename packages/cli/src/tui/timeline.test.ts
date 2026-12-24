@@ -34,6 +34,37 @@ const render = (turn: TurnView, open = true, width = 80) =>
   strip(timeline(turn, width, labels, open).lines.join("\n"));
 
 describe("interactive turn display", () => {
+  it("does not restore rejected drafts from the SDK fallback", () => {
+    const result = { error: { code: "invalid_program", phase: "draft" } };
+    const display: TurnView["steps"][number]["display"] = {
+      tier: 2,
+      icon: "glyph:code",
+      title: { done: "Code failed", running: "Running code", source: "host" },
+      chips: [],
+    };
+    const step = { id: "c", name: "run_code", display, result };
+    const event = {
+      ...tool("c", "Code failed"),
+      tool_name: step.name,
+      result,
+    } as Event;
+    for (const ms of [undefined, 60000]) {
+      for (const events of [[], [event]]) {
+        const turn = view(events, { ms, steps: [step] });
+        expect(render(turn)).not.toContain("Code failed");
+      }
+      expect(
+        render(
+          view([], {
+            ms,
+            steps: [
+              { ...step, result: { error: { code: "program_check_failed" } } },
+            ],
+          }),
+        ),
+      ).toContain("Code failed");
+    }
+  });
   it("keeps a late tool completion from swallowing the final answer or duplicating the draft", () => {
     const before = {
       ...text("Partial", "live"),
