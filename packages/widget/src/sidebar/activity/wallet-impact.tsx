@@ -184,7 +184,9 @@ export function ImpactPanel({
       ) : null}
       <div
         data-impact-rows={entries.length}
-        className={cn(failed && "opacity-50")}
+        // Changes that will not happen lose their gain and loss colors but stay
+        // readable: they are the reason to stop.
+        className={cn(failed && "grayscale")}
       >
         {shown.map((entry, index) =>
           entry.type === "balance" ? (
@@ -369,7 +371,7 @@ function AssetChange({
         </p>
         <p
           className={cn(
-            "type-control truncate font-medium tabular-nums",
+            "type-control type-figure truncate font-medium",
             TONE[tone],
           )}
         >
@@ -430,7 +432,9 @@ function ChangeRow({
       </div>
       <p
         className={cn(
-          "type-meta max-w-[60%] truncate text-right font-medium whitespace-nowrap tabular-nums",
+          "type-figure max-w-[60%] truncate text-right font-medium whitespace-nowrap",
+          // What leaves and arrives is the largest thing on the card.
+          "type-section-page",
           TONE[tone],
         )}
         aria-label={valueLabel}
@@ -645,7 +649,7 @@ function MessageEffect({
         data-kind={row.kind}
         className="flex min-w-0 items-center gap-3 py-3"
       >
-        <AssetMark />
+        <AssetMark symbol={tokenOf(tokens, row.token)?.symbol} />
         <div className="min-w-0 flex-1">
           <p className="type-meta text-aomi-muted truncate">
             {incoming
@@ -657,7 +661,7 @@ function MessageEffect({
         </div>
         <p
           className={cn(
-            "type-meta max-w-[60%] truncate text-right font-medium whitespace-nowrap tabular-nums",
+            "type-section-page type-figure max-w-[65%] truncate text-right font-medium whitespace-nowrap",
             incoming ? "text-aomi-success" : "text-aomi-danger",
           )}
           title={groupedExact(exact)}
@@ -711,7 +715,7 @@ function MessageEffect({
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-full border",
           tone === "warning"
-            ? "border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning"
+            ? "border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning-ink"
             : tone === "accent"
               ? "border-aomi-accent-outline bg-aomi-accent-subtle text-aomi-accent-strong"
               : "border-aomi-border bg-aomi-raised text-aomi-muted",
@@ -725,7 +729,7 @@ function MessageEffect({
           className={cn(
             "type-control font-medium",
             row.kind === "text" ? "line-clamp-4 break-words" : "truncate",
-            tone === "warning" ? "text-aomi-warning" : "text-aomi-fg",
+            tone === "warning" ? "text-aomi-warning-ink" : "text-aomi-fg",
           )}
           title={groupedExact(cap?.("exact") ?? title)}
         >

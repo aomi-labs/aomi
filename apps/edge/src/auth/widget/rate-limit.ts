@@ -23,11 +23,13 @@ export async function consumeWidgetBudget(
 ): Promise<Response | null> {
   const header = readAccountAuthEnv().clientIpHeader;
   // Every local test browser shares the loopback address.
-  const rule = LOOPBACK.has(new URL(request.url).hostname)
-    ? WIDGET_BUDGETS.proof
-    : budget;
+  const local = LOOPBACK.has(new URL(request.url).hostname);
+  const rule = local ? WIDGET_BUDGETS.proof : budget;
+  // A bucket stores its expiry. Sharing it across windows lets a local
+  // test inherit a day-long lockout or consume the public guest quota.
+  const scope = local && rule.window !== budget.window ? "local:" : "";
   const result = await accountRateLimitStorage.consume(
-    `widget:${budget.name}:${clientIp(request, header)}`,
+    `widget:${scope}${budget.name}:${clientIp(request, header)}`,
     { window: rule.window, max: rule.max },
   );
   return result.allowed

@@ -80,7 +80,7 @@ export function Pie({ chart, label }: { chart: PieChart; label: Label }) {
             <span className="text-aomi-muted type-label max-w-full truncate font-normal">
               {focused ? rowName(focused, label) : "Total"}
             </span>
-            <b className="type-title font-semibold">
+            <b className="type-title tabular-nums">
               {focused
                 ? formatValue(shares[active!]!, "pct")
                 : formatValue(total, metric, true)}
@@ -109,10 +109,10 @@ export function Pie({ chart, label }: { chart: PieChart; label: Label }) {
             <span className="type-row flex min-w-0 items-center gap-1.5 break-words">
               {rowName(row, label)}
             </span>
-            <span className="text-aomi-muted type-meta w-12 text-right">
+            <span className="text-aomi-muted type-meta type-figure w-12 text-right">
               {metric === "usd" ? formatValue(shares[index]!, "pct") : null}
             </span>
-            <span className="type-row min-w-16 text-right font-semibold">
+            <span className="type-row type-figure min-w-16 text-right font-medium">
               {formatValue(row.value, metric, true)}
             </span>
           </li>

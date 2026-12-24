@@ -99,6 +99,7 @@ export type { AomiPage, WorkflowsTab } from "./frame/navigation";
 export { HeaderControls } from "./frame/header-controls";
 export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";
+export { IdentityMark } from "./icons/identity-mark";
 export { PackageMark, PackageTile } from "./icons/package-mark";
 export { PackagesModal } from "./library/packages-modal";
 export {

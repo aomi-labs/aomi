@@ -359,6 +359,34 @@ describe("portal surface: sessions", () => {
     expect(response.headers.get("server-timing")).toMatch(/edge_auth;dur=/);
   });
 
+  it("tells the agent API about analytics consent only for a browser that accepted", async () => {
+    const consent = async (headers: Record<string, string>) => {
+      const response = await portal("/v1/agent/chat", {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: "{}",
+        origin: PORTAL,
+      });
+      expect(response.status).toBe(200);
+      return seen.at(-1)!.headers["x-aomi-analytics-consent"];
+    };
+    const accepted = "__Host-aomi-analytics-consent=accepted";
+    expect(await consent({ cookie: `session=user; ${accepted}` })).toBe("accepted");
+    // api-server believes the header only beside these: product-mono replays
+    // them in aomi/bin/api-server/tests/fixtures/edge-chat-consent.json.
+    const { headers } = seen.at(-1)!;
+    expect(headers.origin).toBe(PORTAL);
+    expect(decodeJwt(headers.authorization!.slice("Bearer ".length))).toMatchObject({
+      iss: "aomi-edge",
+      auth_source: "session",
+    });
+    expect(await consent({ cookie: `session=guest; ${accepted}` })).toBe("accepted");
+    expect(await consent({ cookie: "session=user" })).toBeUndefined();
+    // Neither a sibling subdomain's cookie nor a client's own header counts.
+    expect(await consent({ cookie: "session=user; aomi-analytics-consent=accepted" })).toBeUndefined();
+    expect(await consent({ cookie: "session=user", "x-aomi-analytics-consent": "accepted" })).toBeUndefined();
+  });
+
   it("refuses a cookie write without a trusted origin (CSRF)", async () => {
     const response = await portal("/v1/agent/chat", {
       method: "POST",
@@ -1055,27 +1083,40 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
   const call = (token: string | null, name: string, args: Record<string, unknown> = {}) =>
     portal("/v1/mcp", {
       method: "POST",
-      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" },
+      headers: {
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        "content-type": "application/json",
+      },
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }),
     });
   const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
 
-  it("counts authenticated read handoffs without tool inputs or write calls", async () => {
-    const bearer = await token("aomi:act");
+  it("sends PostHog nothing for an MCP client, whatever cookie and origin it claims", async () => {
+    const cookie = "session=user; __Host-aomi-analytics-consent=accepted";
     env.POSTHOG_PROJECT_TOKEN = "test";
     try {
-      await call(bearer, "aomi_wallet", { label: "private" });
-      await call(bearer, "aomi_wallet_set");
-      await call(null, "aomi_wallet");
+      for (const claims of [{}, { cookie }, { cookie, origin: PORTAL }])
+        for (const path of ["/v1/mcp", "/v1/agent/chat"]) {
+          const response = await portal(path, {
+            method: "POST",
+            headers: {
+              ...claims,
+              authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:act", aud: `${PORTAL}${path === "/v1/mcp" ? path : "/v1/agent"}` })}`,
+              "content-type": "application/json",
+              "x-aomi-analytics-consent": "accepted",
+            },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_wallet", arguments: {} } }),
+          });
+          expect(response.status).toBe(200);
+        }
     } finally {
       delete env.POSTHOG_PROJECT_TOKEN;
     }
-    const batches = seen.filter(({ url }) => url.startsWith(POSTHOG_HOST));
-    expect(batches).toHaveLength(1);
-    expect(JSON.parse(batches[0].body).batch).toMatchObject([
-      { event: "mcp_read_forwarded", distinct_id: "acct-user", properties: { client_id_hash: expect.any(String) } },
-    ]);
-    expect(batches[0].body).not.toMatch(/private|client-1|grant-1/);
+    expect(seen).toHaveLength(6);
+    for (const { url, headers } of seen) {
+      expect(url.startsWith(POSTHOG_HOST)).toBe(false);
+      expect(headers["x-aomi-analytics-consent"]).toBeUndefined();
+    }
   });
 
   it.each([

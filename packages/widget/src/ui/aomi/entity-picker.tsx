@@ -16,6 +16,8 @@ export type EntityOption = {
   trailing?: ReactNode;
   action?: ReactNode;
   branches?: readonly EntityOption[];
+  /** Why it can't be chosen now. The row stays, disabled, and says this. */
+  unavailable?: string;
 };
 
 type ListProps = {
@@ -60,7 +62,8 @@ export function EntityOptions({
             aria-expanded={branch ? open : undefined}
             aria-pressed={branch ? undefined : value === o.id}
             title={o.keywords}
-            className="aomi-menu-row type-meta text-aomi-fg aria-expanded:bg-aomi-surface-2 flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left"
+            disabled={Boolean(o.unavailable)}
+            className="aomi-menu-row type-meta text-aomi-fg aria-expanded:bg-aomi-surface-2 disabled:text-aomi-muted flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left disabled:cursor-not-allowed disabled:bg-transparent"
             onClick={() =>
               branch ? setExpanded(open ? undefined : o.id) : onChange(o.id)
             }
@@ -72,9 +75,9 @@ export function EntityOptions({
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{o.label}</span>
-              {o.detail && (
+              {(o.unavailable ?? o.detail) && (
                 <span className="type-label text-aomi-muted block truncate font-normal">
-                  {o.detail}
+                  {o.unavailable ?? o.detail}
                 </span>
               )}
             </span>
@@ -106,7 +109,7 @@ export function EntityOptions({
           return;
         const buttons = Array.from(
           e.currentTarget.querySelectorAll<HTMLButtonElement>(
-            "button[data-choice]",
+            "button[data-choice]:enabled",
           ),
         );
         if (e.key === "Enter") {

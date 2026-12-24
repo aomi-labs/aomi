@@ -178,7 +178,7 @@ export function ConnectSheet({
     <SheetForm
       title={`Connect ${row.display_name}`}
       description="Add your secret once (usually an API key). It works in every chat."
-      leading={<PackageTile iconUrl={packageIconUrl(row)} />}
+      leading={<PackageTile id={row.id} iconUrl={packageIconUrl(row)} />}
       submit={replacing ? "Save" : "Connect"}
       canSubmit={complete && filled.length > 0}
       error={error}

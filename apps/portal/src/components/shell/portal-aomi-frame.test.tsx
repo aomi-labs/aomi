@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -43,6 +37,7 @@ const requestedAgentState = vi.hoisted(() => ({
   } as {
     agent: string | null;
     locked: boolean;
+    guided?: boolean;
   },
 }));
 const runtimeState = vi.hoisted(() => ({
@@ -492,6 +487,26 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
       "data-persist-thread",
       "false",
+    );
+  });
+
+  it("keeps regular chat controls out of the guided startup until a user is known", async () => {
+    requestedAgentState.current = { agent: null, locked: false, guided: true };
+    walletKitState.current = { accountStatus: "loading" };
+    const view = await show();
+    expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
+      "data-show-sidebar",
+      "false",
+    );
+    expect(screen.queryByText("Open capability library")).toBeNull();
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountUser: { id: "acct-a" },
+    };
+    await view.rerender();
+    expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
+      "data-show-sidebar",
+      "true",
     );
   });
 

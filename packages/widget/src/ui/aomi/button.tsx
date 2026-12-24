@@ -4,27 +4,31 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 /**
  * The action colours, shared by buttons, links and slotted controls. Primary
- * is near-black with white ink (inverted in dark); secondary is the tonal
- * grey fill with ink text; on-band is white with black ink on a band; ghost
- * has ink text and a grey hover; then the quiet destructive
- * (pale pink, red text) and the committing destructive fill.
+ * is warm charcoal with paper ink (pearl in dark) and the only filled dark
+ * thing in view; secondary is the tonal grey fill with ink text; on-band is
+ * white with black ink on a band; ghost has ink text and a grey hover; then
+ * removing: solid wine, or wine text in a thin outline beside a primary.
  * Built only from `aomi-*` tokens.
  */
 export const actionAppearance = {
   primary:
-    "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
+    "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover disabled:bg-aomi-surface disabled:text-aomi-muted",
   secondary:
-    "bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover",
+    "disabled:opacity-50 bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover active:bg-aomi-border",
   "on-band":
-    "bg-aomi-on-band text-aomi-on-band-ink hover:bg-[color-mix(in_srgb,var(--aomi-on-band)_88%,var(--aomi-on-band-ink))]",
+    "disabled:opacity-50 bg-aomi-on-band text-aomi-on-band-ink hover:bg-[color-mix(in_srgb,var(--aomi-on-band)_88%,var(--aomi-on-band-ink))]",
   ghost:
-    "text-aomi-action-tonal-ink hover:bg-aomi-action-ghost-hover active:bg-aomi-action-ghost-hover",
-  /** Quiet destructive entry point (e.g. a row's "Remove", Reject). */
+    "disabled:opacity-50 text-aomi-action-tonal-ink hover:bg-aomi-action-ghost-hover active:bg-aomi-action-tonal-hover",
+  /** Removes or refuses, and is the only choice (a row's "Remove", a blocked
+   * request's "Reject request"). */
   danger:
-    "bg-aomi-action-danger-bg text-aomi-action-danger-fg hover:bg-aomi-action-danger-hover",
+    "bg-aomi-action-danger-bg text-aomi-action-danger-fg hover:bg-aomi-action-danger-hover disabled:bg-aomi-surface disabled:text-aomi-muted",
+  /** Refusing beside a primary button: never a second filled button. */
+  "danger-outline":
+    "border-aomi-action-danger-line text-aomi-action-danger-ink hover:bg-aomi-danger-tint disabled:border-aomi-border disabled:text-aomi-muted",
   /** The committing destructive action, e.g. inside a confirm. */
   "danger-fill":
-    "aomi-action-fill [--action-bg:var(--aomi-danger-strong)] text-aomi-on-danger",
+    "aomi-action-fill [--action-bg:var(--aomi-danger-strong)] text-aomi-on-danger disabled:[--action-bg:var(--aomi-surface)] disabled:text-aomi-muted",
 };
 
 /**
@@ -34,7 +38,7 @@ export const actionAppearance = {
  * other than a `<button>`.
  */
 export const aomiButton = cva(
-  "duration-fast inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
+  "duration-fast inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent font-medium transition-colors disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       variant: actionAppearance,

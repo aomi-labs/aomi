@@ -295,3 +295,55 @@ The sign page links broadcast transaction hashes to supported explorers while co
 When a wallet rule refuses an approval, the parked-commit card shows the rule's message. If the refusal carries `rule.allow`, the card offers **Allow this**, which files that change on the owner's rules route (`aomi.account.policy.change`) and opens Settings, where the owner approves it; otherwise it offers **Open wallet settings**.
 
 The Portal's `/sign/:ref` page reads the commit and loads the review sheet's code, Approve step included (`preloadCommitSignPanel`), while the session restores, so the review renders when the commit arrives.
+
+## Guest conversation layout
+
+Portal opts into horizontal chat with `?onboarding=1` for visitors and confirmed
+guests on the default agent. Omitting the flag, opening an agent link or signing
+in uses the ordinary vertical transcript. Portal preserves the thread URL across
+guest sign-in. Restoring it uses the usual authenticated history read.
+
+The opening is page zero. Each user message and settled user-input decision
+adds a page. Incomplete form fields, assistant streaming and tool revisions
+stay on the same page. Paging projects the existing assistant-ui messages and
+action history. Back and forward never send a message. The composer remains
+available when suggestions fail.
+
+Portal fetches public opportunities from `GET /api/onboarding` without
+credentials. The edge reads Kalshi decision contracts, CoinGecko spot moves
+and Hyperliquid funding. It builds versioned templates with sourced, expiring
+instances, choices for a view, dollar sizes and a review request for each
+side. The prediction template requires two-sided Friday quotes or all five
+outcomes of one Fed decision. It rejects insufficient displayed depth and
+near-close contracts. Spot and perpetual prices give market context only.
+The signed-in review still has to verify account-specific terms.
+
+New ideas rotates the 15-minute batch by three. Each complete group includes
+one prediction, one spot and one isolated perpetual opportunity. Missing
+feeds leave cells empty. The card selection establishes neither suitability
+nor permission to transact. Free-form chat remains available.
+
+The frame sets `userState.ext.onboarding` for guest turns. A completed answer
+may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
+picker. `{{offer_sign_in:Lend my $372}}` names the button, and up to two prompt
+lines above it become the quiet alternatives. Only the latest actionable reply
+can show the invitation. Dismissal is scoped to the current thread. Read after
+sign-in, a named button sends its label as a normal message.
+
+A reply may carry one `~~~plan` block of up to three `label | figure | note`
+lines. The page draws them as cards, and the sign-in sheet repeats them.
+Neither the hint nor the marker authorizes an action. The service owns the guest allowance. There is no page-count gate.
+
+Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
+composer stay in place as the foreground moves. Up to three earlier exchanges
+stay above the current one. There are no stage labels, page totals or final
+scene. A horizontal swipe or the left and right arrow keys step through history
+outside text entry and interactive controls.
+The background names the asset, then adds the visitor's figure and a chart from
+the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). A bet
+draws its two endings to scale, a leveraged trade its entry and any stated
+liquidation price, and a transfer the two networks it joins. It stays abstract
+until a figure exists, and fades behind the reading column.
+A wallet that `portfolio_read` read for a guest is watched in memory, so forms
+and the background show its public balances. The activity panel is not mounted.
+Reduced motion disables the ambient transitions and page slides.

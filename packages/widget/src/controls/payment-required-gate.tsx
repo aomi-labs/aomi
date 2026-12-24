@@ -1,5 +1,6 @@
 "use client";
 
+import { Invite, useOnboarding } from "@/frame/onboarding";
 import { useState } from "react";
 import { useNotification } from "@aomi-labs/react";
 import { XIcon } from "@/icons/ui-icons";
@@ -21,6 +22,7 @@ export function PaymentRequiredGate() {
       data-testid={testIds.paygate}
     >
       <CreditNotice
+        guestAllowanceExhausted={paymentNotification.guestAllowanceExhausted}
         onPaid={() => dismissNotification(paymentNotification.id)}
       />
       <button
@@ -35,15 +37,30 @@ export function PaymentRequiredGate() {
   );
 }
 
+const ignoreInvite = () => {};
+
 export function CreditNotice({
   onPaid,
   active = true,
+  guestAllowanceExhausted = false,
 }: {
   onPaid?: () => void;
   active?: boolean;
+  guestAllowanceExhausted?: boolean;
 }) {
+  const onboarding = useOnboarding();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paid, setPaid] = useState(false);
+  if (onboarding || guestAllowanceExhausted)
+    return (
+      <div
+        role="status"
+        className="type-control text-aomi-muted flex flex-wrap items-center gap-2"
+      >
+        Sign in to check your credits and continue.
+        {active && <Invite onInvite={onboarding?.onInvite ?? ignoreInvite} />}
+      </div>
+    );
   return (
     <div
       className="type-control text-aomi-muted flex flex-wrap items-baseline gap-x-2 gap-y-1"
@@ -57,7 +74,7 @@ export function CreditNotice({
       {active && !paid && (
         <button
           type="button"
-          className="text-aomi-accent font-medium hover:underline"
+          className="text-aomi-fg font-medium underline underline-offset-2"
           onClick={() => setCheckoutOpen(true)}
         >
           Add funds

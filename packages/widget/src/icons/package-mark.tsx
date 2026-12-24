@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useState } from "react";
+import { IdentityMark } from "@/icons/identity-mark";
 import { PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
@@ -37,22 +38,27 @@ export function useIcon(icon?: string | null): string | null {
 
 /**
  * A package's icon: the SVG its bundle ships (`icon_url`), drawn as a CSS mask
- * in `currentColor`, else the generic package glyph. The one way the UI draws
+ * in `currentColor`, else the mark of its id, else the package glyph. The one way the UI draws
  * a package (a token's `TokenIcon` draws the same way); the release check
  * holds the SVG to a square shape in `currentColor`, so only its silhouette matters here. It has no colour of its
  * own: the surface around it decides, as the curated marks did (accent in the
  * Library tile and a sent tag, muted in the picker, grey in trace chips).
  */
 export function PackageMark({
+  id,
   iconUrl,
   className,
 }: {
+  /** Without an icon, a known package draws its own mark. */
+  id?: string;
   iconUrl?: string | null;
   className?: string;
 }) {
   const url = useIcon(iconUrl);
   if (!url) {
-    return (
+    return id ? (
+      <IdentityMark id={id} kind="package" size={16} className={className} />
+    ) : (
       <PackageIcon aria-hidden="true" className={cn("shrink-0", className)} />
     );
   }
@@ -68,16 +74,22 @@ export function PackageMark({
 
 /**
  * A package's mark in a Library row (32px) or detail header (48px): its own
- * icon without a tile, else the package glyph.
+ * icon without a tile, else the mark drawn from its id, so a list of packages
+ * without icons is not a column of one box. No id: the package glyph.
  */
 export function PackageTile({
+  id,
   iconUrl,
   size = "row",
 }: {
+  id?: string;
   iconUrl?: string | null;
   size?: "row" | "detail";
 }) {
   const detail = size === "detail";
+  const url = useIcon(iconUrl);
+  if (!url && id)
+    return <IdentityMark id={id} kind="package" size={detail ? 48 : 32} />;
   return (
     <span
       className={cn(

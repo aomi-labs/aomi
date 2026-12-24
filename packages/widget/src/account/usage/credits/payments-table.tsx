@@ -29,7 +29,7 @@ const NETWORKS: Record<string, { name: string; explorer: string }> = {
 // Six columns from 560px; below that each row stacks into two lines:
 // description and amount, then date · method and status.
 const COLS =
-  "@[560px]:grid-cols-[64px_minmax(0,1fr)_minmax(0,140px)_80px_76px_28px] gap-x-3";
+  "@[560px]:grid-cols-[60px_minmax(0,1fr)_minmax(0,112px)_72px_92px_20px] gap-x-3";
 
 /** Top-ups, refunds and balance usage, newest first, in a scrolling table. */
 export function PaymentsTable({
@@ -51,14 +51,20 @@ export function PaymentsTable({
               COLS,
             )}
           >
-            <span role="columnheader">Date</span>
-            <span role="columnheader">Description</span>
-            <span role="columnheader">Method</span>
-            <span role="columnheader" className="text-right">
+            <span role="columnheader" aria-colindex={1}>Date</span>
+            <span role="columnheader" aria-colindex={2}>Description</span>
+            <span role="columnheader" aria-colindex={3}>Method</span>
+            <span
+              role="columnheader"
+              aria-colindex={4}
+              className="text-right"
+            >
               Amount
             </span>
-            <span role="columnheader">Status</span>
-            <span role="columnheader" aria-label="Link" />
+            <span role="columnheader" aria-colindex={5} className="@[560px]:pl-3">
+              Status
+            </span>
+            <span role="columnheader" aria-colindex={6} aria-label="Link" />
           </div>
           <div className="divide-aomi-border divide-y">
             {entries.map((entry) => (
@@ -90,10 +96,16 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
         COLS,
       )}
     >
-      <span className="@[560px]:order-2 truncate">
+      <span
+        role="cell"
+        aria-colindex={2}
+        className="@[560px]:order-2 truncate"
+      >
         {description(entry.entry_kind)}
       </span>
       <span
+        role="cell"
+        aria-colindex={4}
         className={cn(
           "@[560px]:order-4 text-right font-medium tabular-nums",
           refunded && "text-aomi-muted",
@@ -103,7 +115,11 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
         {formatDollars(Math.abs(entry.amount_microusd) / 1_000_000)}
       </span>
       <span className="text-aomi-muted type-meta @[560px]:contents @[560px]:type-meta flex min-w-0 items-center gap-1.5">
-        <span className="@[560px]:order-1 shrink-0 tabular-nums">
+        <span
+          role="cell"
+          aria-colindex={1}
+          className="@[560px]:order-1 shrink-0 tabular-nums"
+        >
           {new Date(entry.created_at * 1000).toLocaleDateString("en-US", {
             month: "short",
             day: "numeric",
@@ -113,7 +129,11 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
         <span aria-hidden className="@[560px]:hidden">
           ·
         </span>
-        <span className="@[560px]:order-3 flex min-w-0 items-center gap-1.5">
+        <span
+          role="cell"
+          aria-colindex={3}
+          className="@[560px]:order-3 flex min-w-0 items-center gap-1.5"
+        >
           <Icon
             size={14}
             className="@[560px]:block hidden shrink-0"
@@ -129,7 +149,7 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
         </span>
       </span>
       <span className="@[560px]:contents flex items-center justify-end gap-1">
-        <span className="@[560px]:order-5">
+        <span role="cell" aria-colindex={5} className="@[560px]:order-5 @[560px]:pl-3">
           <StatusPill
             tone={entry.entry_kind === "purchase" ? "success" : "neutral"}
           >
@@ -142,7 +162,7 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
             target="_blank"
             rel="noreferrer"
             aria-label="View transaction"
-            className="text-aomi-muted hover:text-aomi-fg @[560px]:order-6 @[560px]:size-7 flex size-6 items-center justify-center rounded-chip transition-colors"
+            className="text-aomi-muted hover:text-aomi-fg @[560px]:order-6 @[560px]:size-5 flex size-6 items-center justify-center rounded-chip transition-colors"
           >
             <ArrowSquareOutIcon size={14} />
           </a>

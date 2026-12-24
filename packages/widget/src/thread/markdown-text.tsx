@@ -18,6 +18,7 @@ import {
 import { useMessage } from "@assistant-ui/react";
 import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 
+import { SignInOffer } from "@/frame/onboarding";
 import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
 import type { TraceToolPart } from "@aomi-labs/client/trace";
@@ -147,6 +148,14 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   div: ({ children, ...props }) => {
+    const offer = (props as Record<string, string | undefined>)[
+      "data-offer-sign-in"
+    ];
+    if (offer !== undefined) {
+      const { "data-offer-others": others, "data-offer-plan": plan } =
+        props as Record<string, string | undefined>;
+      return <SignInOffer label={offer} others={others} plan={plan} />;
+    }
     const prompts = (props as Record<string, unknown>)["data-reply-prompts"];
     if (typeof prompts === "string") return <ReplyPrompts source={prompts} />;
     const pending = (props as Record<string, unknown>)["data-reply-pending"];
@@ -168,7 +177,11 @@ const defaultComponents = memoizeMarkdownComponents({
               />
             ))}
           </span>
-          {pending === "chart" ? "Drawing chart…" : "Drawing diagram…"}
+          {pending === "chart"
+            ? "Drawing chart…"
+            : pending === "plan"
+              ? "Adding it up…"
+              : "Drawing diagram…"}
         </div>
       );
     const language = (props as Record<string, unknown>)["data-reply-block"];

@@ -173,7 +173,7 @@ const ScheduledRow: FC = () => {
         <span
           role="img"
           aria-label="New report"
-          className="bg-aomi-accent ml-auto size-2 rounded-full"
+          className="bg-aomi-fg ml-auto size-2 rounded-full"
         />
       )}
     </button>
@@ -406,13 +406,14 @@ const ThreadListItem: FC = () => {
         <>
           <ThreadListItemPrimitive.Trigger
             onClick={() => go({ name: "chat", thread: thread.id })}
-            className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 pl-4 text-start max-md:py-2.5"
+            className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 pl-9 text-start max-md:py-2.5"
           >
             {/* The dot pulses while Aomi works and turns amber for pending
-                signatures or approvals. Idle chats have no dot. */}
+                signatures or approvals. Idle chats have no dot. It sits in the icon
+                column, so titles line up with New chat above. */}
             <span
               aria-hidden="true"
-              className="aui-thread-status absolute top-1/2 left-[5px] size-1.5 -translate-y-1/2 rounded-full opacity-0 group-data-active/thread:opacity-100"
+              className="aui-thread-status absolute top-1/2 left-[17px] size-1.5 -translate-y-1/2 rounded-full opacity-0 group-data-active/thread:opacity-100"
             />
             <ThreadListItemTitle />
             {/* At the row's end, always visible; the ⋯ that opens on hover
@@ -471,7 +472,7 @@ export const ThreadOriginBadge: FC<{ origin?: ThreadOrigin }> = ({
       aria-label={badge.label}
       data-origin={origin}
       className={cn(
-        "aui-thread-origin text-aomi-fg size-3.5 shrink-0",
+        "aui-thread-origin text-aomi-muted-soft group-hover/thread:text-aomi-muted size-3.5 shrink-0 transition-colors",
         badge.className,
       )}
     >

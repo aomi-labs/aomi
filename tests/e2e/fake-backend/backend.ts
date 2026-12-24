@@ -85,6 +85,7 @@ export function isAgentPath(pathname: string): boolean {
 
 export class FakeAgentBackend {
   readonly log: LoggedRequest[] = [];
+  readonly replies = new Map<string, string>();
   private readonly threads = new Map<string, Thread>();
   private readonly subscribers = new Map<
     string,
@@ -113,6 +114,7 @@ export class FakeAgentBackend {
 
   reset(): void {
     this.log.length = 0;
+    this.replies.clear();
     this.threads.clear();
     this.idempotent.clear();
     this.actionResults.clear();
@@ -334,7 +336,8 @@ export class FakeAgentBackend {
     const turnId = `turn-${++this.turn}`;
     const before = this.sequence;
     const target = intent.edit ?? intent.regenerate ?? null;
-    let answer = (this.options.reply ?? replyText)(message);
+    let answer =
+      this.replies.get(message) ?? (this.options.reply ?? replyText)(message);
     if (target) {
       const selected = t.events.find(
         (e) => e.type === "message" && e.message_key === target,
@@ -474,9 +477,12 @@ export class FakeAgentBackend {
       this.envelope(turnId, {
         type: "message",
         sender: "agent",
-        content: rejected
-          ? "Fake: transfer rejected."
-          : "Fake: transfer submitted.",
+        content:
+          action.request.type === "user_input"
+            ? "Thanks, I have your preferences."
+            : rejected
+              ? "Fake: transfer rejected."
+              : "Fake: transfer submitted.",
         message_key: `action-reply-${actionId}-${updated.sequence}`,
       }),
       this.envelope(turnId, { type: "turn_state_changed", state: "complete" }),

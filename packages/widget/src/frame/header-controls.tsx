@@ -155,7 +155,7 @@ export function HeaderControls({
               <span
                 aria-hidden="true"
                 data-testid="activity-review-dot"
-                className="bg-aomi-accent ring-aomi-bg absolute right-1 top-1 size-2 rounded-full ring-2"
+                className="bg-aomi-fg ring-aomi-bg absolute right-1 top-1 size-2 rounded-full ring-2"
               />
             ) : null}
           </button>

@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FlowArrowIcon, RobotIcon } from "@/icons/ui-icons";
+import { FlowArrowIcon, PlanetIcon } from "@/icons/ui-icons";
 import { testIds } from "@/test-ids";
 import type { CommitView, Event } from "@aomi-labs/client";
 import { action, runtime, simulation } from "./test-fixtures";
@@ -36,7 +36,7 @@ describe("activity signing strip", () => {
     runtime.events = [current];
     const { rerender } = render(<ActivitySidebar />);
     expect(screen.getByTitle("Not yet signed").firstElementChild).toHaveClass(
-      "bg-aomi-border",
+      "text-aomi-border",
     );
     runtime.pendingActions = [];
     runtime.events = [
@@ -320,10 +320,9 @@ describe("active transaction presentation", () => {
     runtime.events = [current];
     runtime.pendingActions = [current];
     const { rerender } = render(<ActivitySidebar />);
-    expect(screen.getByTitle("Commit").firstElementChild).toHaveAttribute(
-      "data-active-phase",
-      "true",
-    );
+    expect(
+      screen.getByTitle("Commit").querySelector("[data-active-phase]"),
+    ).toHaveClass("animate-phase-sweep");
     expect(
       screen
         .getByTestId("activity-transaction")
@@ -332,8 +331,8 @@ describe("active transaction presentation", () => {
     runtime.actionAttempts.set(current.id, { state: "executing" });
     rerender(<ActivitySidebar />);
     expect(
-      screen.getByTitle("Not yet signed").firstElementChild,
-    ).toHaveAttribute("data-active-phase", "true");
+      screen.getByTitle("Not yet signed").querySelector("[data-active-phase]"),
+    ).toHaveClass("animate-pulse");
     runtime.actionAttempts.clear();
     runtime.pendingActions = [];
     runtime.events = [
@@ -762,11 +761,11 @@ describe("active transaction presentation", () => {
     rerender(<ActivitySidebar />);
     const agents = within(screen.getByRole("region", { name: "Subagents" }));
     expect(agents.queryByText("Brief")).toBeNull();
-    const robot = render(<RobotIcon />).container.querySelector("svg")!;
+    const planet = render(<PlanetIcon />).container.querySelector("svg")!;
     expect(
       agents.getByRole("button", { name: /Research/ }).querySelector("svg")
         ?.innerHTML,
-    ).toBe(robot.innerHTML);
+    ).toBe(planet.innerHTML);
     fireEvent.click(screen.getByRole("button", { name: "Workflows" }));
     expect(workflows.getByText("1 working")).toBeInTheDocument();
     expect(agents.getByRole("status", { name: "Working" })).toBeInTheDocument();

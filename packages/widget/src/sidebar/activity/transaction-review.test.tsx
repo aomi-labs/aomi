@@ -243,7 +243,7 @@ describe("TransactionReview labels", () => {
 
 // jsdom has no layout, so this pins what keeps every label on one line
 // (checked in a browser at 352 to 270 px rails, FX-U): the short forms a
-// narrow card switches to, nowrap 40 px buttons, and ellipsis as last resort.
+// narrow card switches to, nowrap 36 px buttons, and no ellipsis on Send.
 describe("TransactionReview labels stay on one line", () => {
   afterEach(cleanup);
 
@@ -251,19 +251,19 @@ describe("TransactionReview labels stay on one line", () => {
     const { container } = show(transactions(3));
     const send = screen.getByRole("button", { name: "Send 3 transactions" });
     expect(send).toHaveTextContent("Send 3 transactionsSend 3");
-    expect(send.className).toMatch(/(^|\s)h-10(\s|$)/);
+    expect(send.className).toMatch(/(^|\s)h-9(\s|$)/);
     expect(send.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(send.className).not.toMatch(/\bwhitespace-normal\b/);
     expect(
       container.querySelector("[data-testid] footer")?.className,
-    ).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]");
+    ).toContain("grid-cols-[auto_minmax(0,1fr)]");
     // The review is the container the short forms answer to.
     expect(screen.getByTestId("aomi-tx-review").className).toContain(
       "@container/review",
     );
     const short = within(send).getByText("Send 3");
     expect(short).toHaveAttribute("aria-hidden", "true");
-    expect(short.className).toContain("@max-[17.5rem]/review:inline");
+    expect(short.className).toContain("@max-[14.5rem]/review:inline");
     // The meta line: the address short (6…4), then truncated.
     const signer = screen.getByLabelText(`Signing wallet ${SIGNER}`);
     expect(signer).toHaveTextContent("0x1111…1111");
