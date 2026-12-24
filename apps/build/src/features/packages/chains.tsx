@@ -11,6 +11,8 @@ import {
   getChainIcon,
 } from "@aomi-labs/widget/host-composition";
 
+const SHORT_FAMILY = { evm: "All EVM", svm: "All Solana" };
+
 type ChainView = { label: string; Icon?: FC<SVGProps<SVGSVGElement>> };
 
 /** Named networks keep their existing mark. Wildcards use the family mark. */
@@ -25,7 +27,7 @@ export function chainView(name: string): ChainView {
   return { label, Icon: id ? getChainIcon(id) : undefined };
 }
 
-/** Compact rows keep wildcard labels alongside their family icons. */
+/** Compact rows give a wildcard its family icon and a short label on one line. */
 export function Chains({
   chains,
   compact = false,
@@ -37,7 +39,7 @@ export function Chains({
     <span
       className={
         compact
-          ? "text-aomi-fg flex min-w-0 flex-wrap items-center gap-1.5"
+          ? "text-aomi-fg flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5"
           : "inline-flex flex-wrap items-center justify-end gap-x-3 gap-y-1"
       }
     >
@@ -52,9 +54,13 @@ export function Chains({
             </span>
           );
         return (
-          <span key={name} className="inline-flex items-center gap-1.5">
+          <span
+            key={name}
+            title={compact ? label : undefined}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
             {Icon ? <Icon aria-hidden className="size-4 shrink-0" /> : null}
-            {label}
+            {compact ? SHORT_FAMILY[wildcardFamily(name)!] : label}
           </span>
         );
       })}

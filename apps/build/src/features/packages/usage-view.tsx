@@ -184,7 +184,7 @@ export function UsageView() {
           renderItem={({ agent, detail }) => {
             const config = detail?.live?.manifest;
             return (
-              <Row leading={<AgentMark />} label={agent.display_name} hint="Your agent">
+              <Row leading={<AgentMark id={agent.id} />} label={agent.display_name} hint="Your agent">
                 <Cell width={240}>
                   <span className="flex flex-wrap gap-1">
                     {(detail?.channels ?? []).map((channel) => (
@@ -242,12 +242,12 @@ export function UsageView() {
               ]}
             />
           }
-          searchText={({ pkg }) => [pkg.id, pkg.display_name, ...usedIn(pkg.id)]}
+          searchText={({ pkg }) => [pkg.id, pkg.display_name, ...usedIn(pkg.id).map((agent) => agent.display_name)]}
           searchFrom={9}
           empty={<EmptyRow>No packages yet</EmptyRow>}
           renderItem={({ pkg, detail }) => (
             <Row
-              leading={<PackageTile iconUrl={pkg.icon_url} />}
+              leading={<PackageTile id={pkg.id} iconUrl={pkg.icon_url} />}
               label={
                 <>
                   <span className="text-aomi-muted font-normal">
@@ -259,8 +259,10 @@ export function UsageView() {
             >
               <Cell width={240}>
                 <span className="flex flex-wrap gap-1">
-                  {usedIn(pkg.id).map((name) => (
-                    <NameChip key={name}>{name}</NameChip>
+                  {usedIn(pkg.id).map((agent) => (
+                    <NameChip key={agent.id} leading={<AgentMark id={agent.id} size={16} />}>
+                      {agent.display_name}
+                    </NameChip>
                   ))}
                   {pkg.listed && pkg.live_release != null ? (
                     <NameChip>Aomi Chat</NameChip>

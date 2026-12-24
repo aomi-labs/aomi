@@ -72,11 +72,13 @@ export function agentPackageIds(config?: NonNullable<Agent["live"]>["manifest"])
   return [...new Set([...(config?.packages ?? []), ...(config?.defaults ?? [])])];
 }
 
-export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): string[] {
+export type AgentName = Pick<Agent["agent"], "id" | "display_name">;
+
+export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): AgentName[] {
   return agents.flatMap((agent) => {
     const config = agent?.live?.manifest;
     return agent && (config?.packages.includes(id) || config?.defaults?.includes(id))
-      ? [agent.agent.display_name]
+      ? [agent.agent]
       : [];
   });
 }

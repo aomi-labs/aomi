@@ -132,7 +132,7 @@ export function TelegramHowItWorks() {
           <ol className="space-y-5">
             {steps.map((step, index) => (
               <li key={index} className="flex gap-3">
-                <span className="bg-aomi-accent-subtle text-aomi-accent flex size-6 shrink-0 items-center justify-center rounded-full type-label font-semibold">
+                <span className="bg-aomi-surface-2 text-aomi-fg flex size-6 shrink-0 items-center justify-center rounded-full type-label font-semibold">
                   {index + 1}
                 </span>
                 <div className="space-y-1 pt-0.5">
