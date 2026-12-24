@@ -296,5 +296,7 @@ function SigningProviders({
       </AomiWalletKitProvider>
     </SignInOptions>
   );
-  return <ExtUserProvider>{providerTree}</ExtUserProvider>;
+  return (
+    <ExtUserProvider includeDeviceTimeZone>{providerTree}</ExtUserProvider>
+  );
 }

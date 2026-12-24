@@ -105,7 +105,13 @@ export const Thread: FC = () => {
   return (
     <ThreadBody
       hasRuntime={Boolean(runtime)}
-      isReviewingAction={Boolean(runtime?.pendingActions.length)}
+      isReviewingAction={
+        // A question can arrive before its explanation. Keep following the
+        // transcript unless the reader left the bottom or a review is open.
+        runtime?.pendingActions.some(
+          (action) => action.request?.type !== "user_input",
+        ) ?? false
+      }
     />
   );
 };
@@ -827,7 +833,9 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
                     />
                   )}
                 </div>
-                {pause && isLast && <ContinueAfterPause />}
+                {pause && pause.offerContinue !== false && isLast && (
+                  <ContinueAfterPause />
+                )}
               </div>
             )}
 

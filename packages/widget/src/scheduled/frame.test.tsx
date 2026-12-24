@@ -65,6 +65,7 @@ vi.mock("@aomi-labs/react", async () => ({
 vi.mock("@/composer/capability-composer/catalog", async () => ({
   ...(await vi.importActual("@/composer/capability-composer/catalog")),
   usePackagePickerItems: () => [],
+  useTracePackages: () => ({ packages: [], urls: new Map() }),
 }));
 
 vi.mock("@/wallet/context", async () => ({

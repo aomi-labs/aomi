@@ -207,7 +207,7 @@ function Question({
             <button
               type="button"
               aria-expanded={!collapsed}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              className="-my-0.5 flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left"
               onClick={() => fold(!collapsed)}
             >
               <span

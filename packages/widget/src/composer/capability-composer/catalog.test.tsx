@@ -21,6 +21,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock("@aomi-labs/react", async (original) => ({
   ...(await original<typeof import("@aomi-labs/react")>()),
   useDisplayQuery: (query: { resource: string; enabled?: boolean }) => ({
+    isLoading: query.enabled && fixture.reloading,
     data:
       query.enabled === false || fixture.reloading
         ? undefined
@@ -67,6 +68,12 @@ import {
   walletPickerItems,
 } from "./catalog";
 import { pickerGroups } from "./model";
+import { TraceAttributionProvider } from "@/thread/trace-attribution";
+import { traceIcon } from "@/thread/trace-icons";
+
+vi.mock("@/portfolio/portfolio-context", () => ({
+  useOptionalPortfolio: () => null,
+}));
 
 beforeEach(() => {
   fixture.packages = [];
@@ -345,6 +352,72 @@ describe("packagePickerItems", () => {
     const [first] = packagePickerItems([pkg({ icon_url: iconUrl })]);
     const [again] = packagePickerItems([pkg({ icon_url: iconUrl })]);
     expect(again!.Icon).toBe(first!.Icon);
+  });
+
+  it("skips missing package marks and badges without losing historical icons", () => {
+    const Box = traceIcon("package:acme/box");
+    const Badge = traceIcon("token:usdc", undefined, {
+      badge: "package:acme/box",
+    });
+    const Old = traceIcon("package:acme/old");
+    const view = () => (
+      <TraceAttributionProvider>
+        <Box />
+        <Badge />
+        <Old />
+      </TraceAttributionProvider>
+    );
+    const requests: string[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(url: string) {
+          requests.push(url);
+        }
+      },
+    );
+    try {
+      fixture.reloading = true;
+      const { container, rerender } = render(view());
+      const masks = () =>
+        Array.from(
+          container.querySelectorAll<HTMLElement>("[data-package-icon]"),
+          (node) => node.dataset.packageIcon,
+        );
+      const badge = () =>
+        container.querySelector<HTMLElement>("[data-token-mark]")?.dataset
+          .tokenBadge;
+      expect(masks()).toEqual([]);
+      expect(requests).toContain("/api/tokens/usdc/icon");
+      expect(requests.some((url) => url.startsWith("/api/packages/"))).toBe(
+        false,
+      );
+
+      // An empty signed-in catalog can still resolve public history.
+      fixture.reloading = false;
+      fixture.publicPackages = [pkg({ id: "acme/box", icon_url: null })];
+      rerender(view());
+      expect(masks()).toEqual(["/api/packages/acme%2Fold/icon"]);
+      expect(badge()).toBeUndefined();
+      expect(hasIcon(container, PackageIcon)).toBe(true);
+      expect(requests).not.toContain("/api/packages/acme%2Fbox/icon");
+      expect(renderHook(() => usePackagePickerItems()).result.current).toEqual(
+        [],
+      );
+
+      const accountUrl = "/api/account/packages/42/icon";
+      fixture.packages = [pkg({ id: "acme/box", icon_url: accountUrl })];
+      rerender(view());
+      expect(masks()).toContain(accountUrl);
+      expect(badge()).toBe(accountUrl);
+      fixture.signedIn = false;
+      rerender(view());
+      expect(masks()).not.toContain(accountUrl);
+      expect(badge()).toBeUndefined();
+      expect(requests).not.toContain("/api/packages/acme%2Fbox/icon");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps the account's rows while its read reloads under a new key", () => {

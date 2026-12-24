@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type ComponentProps,
 } from "react";
 import { UserState } from "@aomi-labs/client";
 
@@ -122,15 +123,23 @@ export function useUser() {
  * outermost store fixes that without forcing host agents to wire the
  * provider themselves.
  */
-export function ExtUserProvider({ children }: { children: ReactNode }) {
+export function ExtUserProvider(input: {
+  children: ReactNode;
+  /** Include the browser's current time zone as a chat hint. The outermost
+   * provider controls this. Off by default for embedded clients. */
+  includeDeviceTimeZone?: boolean;
+}) {
   const parent = useContext(UserContext);
   if (parent) {
-    return <>{children}</>;
+    return <>{input.children}</>;
   }
-  return <ExtUserProviderImpl>{children}</ExtUserProviderImpl>;
+  return <ExtUserProviderImpl {...input} />;
 }
 
-function ExtUserProviderImpl({ children }: { children: ReactNode }) {
+function ExtUserProviderImpl({
+  children,
+  includeDeviceTimeZone,
+}: ComponentProps<typeof ExtUserProvider>) {
   const [user, setUserState] = useState<UserState>({
     connection: { is_connected: false },
   });
@@ -224,7 +233,23 @@ function ExtUserProviderImpl({ children }: { children: ReactNode }) {
   }, []);
 
   // Stable getters that runtime classes can call
-  const getUserState = useCallback(() => userRef.current, []);
+  const getUserState = useCallback(() => {
+    const state = userRef.current;
+    if (
+      !includeDeviceTimeZone ||
+      typeof window === "undefined" ||
+      state.ext?.device_tz !== undefined ||
+      asRecord(state.preferences?.schedule)?.tz !== undefined
+    )
+      return state;
+    // Refresh on each new turn. Retries reuse the original request body.
+    try {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      return zone ? UserState.withExt(state, "device_tz", zone) : state;
+    } catch {
+      return state;
+    }
+  }, [includeDeviceTimeZone]);
 
   const value = useMemo(
     () => ({ user, setUser, addExtValue, removeExtValue, getUserState }),

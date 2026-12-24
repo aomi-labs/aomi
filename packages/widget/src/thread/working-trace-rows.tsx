@@ -110,6 +110,27 @@ const hasDetailOf = (view: StepView, argsText?: string, detailText?: string) =>
   (!view.portfolio &&
     (!!view.display?.details?.length || argsText !== undefined));
 
+// A failed call can echo a requested time or label as a "Result".
+// The flat row already shows every pill. Keep the last decoded field
+// when removing it would fall back to raw arguments and output.
+function rowDetails(view: StepView) {
+  const details = view.display?.details;
+  if (view.outcome !== "failed" || !details?.length) return details;
+  const kept = details.filter(
+    ({ label, chip, value }) =>
+      label !== "Result" ||
+      chip?.kind !== "text" ||
+      value != null ||
+      !view.chips.some(
+        (row) =>
+          row.kind === "text" &&
+          row.label === chip.label &&
+          row.icon === chip.icon,
+      ),
+  );
+  return kept.length ? kept : details;
+}
+
 /** What the host decoded: the function, each typed result field by name (an
  * address as the chip that names it), the staged call (an argument a line),
  * setup. A long value wraps, never cut. */
@@ -120,7 +141,7 @@ const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
   >
     {details.map(({ label, value, chip }, index) => (
       <div key={index} className="contents">
-        <dt className="text-aomi-muted min-w-0 max-w-[12rem] break-words">
+        <dt className="text-aomi-muted max-w-[12rem] min-w-0 break-words">
           {label}
         </dt>
         <dd className="flex min-w-0 justify-start">
@@ -194,7 +215,11 @@ export const ToolStepRow: FC<{
     `step:${viewKey ?? view.title + (argsText ?? "")}`,
     false,
   );
-  const details = view.display?.details;
+  const details = rowDetails(view);
+  const count = members ? `${members.length} calls` : undefined;
+  const warning = view.chips.find(
+    (chip) => chip.kind === "text" && chip.icon === "glyph:warning",
+  )?.label;
   const hasDetail =
     members !== undefined || hasDetailOf(view, argsText, detailText);
   const toggle = () => hasDetail && setOpen((o) => !o);
@@ -222,7 +247,15 @@ export const ToolStepRow: FC<{
         aria-expanded={hasDetail ? open : undefined}
         onClick={toggle}
         data-testid={testIds.traceStep}
-        className="aui-working-step-header group/step flex w-full min-w-0 items-center gap-2.5 text-left disabled:cursor-default"
+        data-group-size={members?.length}
+        aria-label={
+          count || warning
+            ? [view.title, count, warning, statusText(view)]
+                .filter(Boolean)
+                .join(", ")
+            : undefined
+        }
+        className="aui-working-step-header group/step -my-1.5 flex w-full min-w-0 scroll-mt-12 items-center gap-2.5 py-1.5 text-left disabled:cursor-default"
       >
         <span className="relative flex size-4 shrink-0 items-center justify-center">
           <Icon
@@ -252,7 +285,7 @@ export const ToolStepRow: FC<{
               "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
               open
                 ? "rotate-90 opacity-100"
-                : "pointer-coarse:opacity-100 opacity-0 group-hover/step:opacity-100 group-focus-visible/step:opacity-100",
+                : "opacity-0 group-hover/step:opacity-100 group-focus-visible/step:opacity-100 pointer-coarse:opacity-100",
             )}
           />
         )}
@@ -266,7 +299,7 @@ export const ToolStepRow: FC<{
             if (!(event.target as Element).closest("button")) toggle();
           }}
           className={cn(
-            "aui-working-step-chips ml-[26px] mt-2 flex min-w-0 max-w-full flex-wrap items-center gap-1.5",
+            "aui-working-step-chips mt-2 ml-[26px] flex max-w-full min-w-0 flex-wrap items-center gap-1.5",
             hasDetail && "cursor-pointer",
           )}
         >
@@ -285,7 +318,7 @@ export const ToolStepRow: FC<{
       )}
 
       {open && hasDetail && (
-        <div className="aui-working-step-detail ml-[26px] mt-3 flex flex-col gap-1.5">
+        <div className="aui-working-step-detail mt-3 ml-[26px] flex flex-col gap-1.5">
           {members ? (
             <div
               data-testid="trace-group-members"
@@ -329,10 +362,23 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
   const [open, setOpen] = useChatViewFlag(`member:${member.key}`, false);
   const { view, argsText, detailText } = member;
   const own = memberChips(view, group);
+  const warning = own.find(
+    (chip) => chip.kind === "text" && chip.icon === "glyph:warning",
+  );
   const subject = SUBJECTS.flatMap(
-    (kind) => own.find((chip) => chip.kind === kind) ?? [],
+    (kind) => own.find((chip) => chip !== warning && chip.kind === kind) ?? [],
   )[0];
-  const rest = own.filter((chip) => chip !== subject);
+  const label = subject ? chipLabel(subject) : view.title;
+  const rest = own.filter((chip) => chip !== subject && chip !== warning);
+  // Keep the original one-line summary. Incomplete evidence must stay visible.
+  const quote = rest.find(
+    (chip) =>
+      (chip.kind === "amount" || chip.kind === "unbound") &&
+      chip.basis === "quoted",
+  );
+  const shown = warning
+    ? [...(quote ? [quote] : rest.slice(0, 1)), warning]
+    : rest.slice(0, 2);
   const amount = rest.find((chip) => chip.kind === "amount");
   const Who =
     (subject && chipGlyph(subject, packages)) ?? traceIcon(view.icon, packages);
@@ -345,6 +391,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
         disabled={!hasDetail}
         aria-expanded={hasDetail ? open : undefined}
         onClick={() => setOpen((value) => !value)}
+        aria-label={[label, ...shown.map(chipLabel)].join(", ")}
         className={cn(
           "type-label group/member flex min-h-[30px] w-full min-w-0 items-center gap-2 text-left disabled:cursor-default",
           amount && isEmptyAmount(amount) ? "text-aomi-muted" : "text-aomi-fg",
@@ -355,14 +402,14 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
           title={subject && chipTitle(subject)}
           className="min-w-0 flex-1 truncate whitespace-nowrap"
         >
-          {subject ? chipLabel(subject) : view.title}
+          {label}
         </span>
-        {rest.slice(0, 2).map((chip, index) => (
+        {shown.map((chip, index) => (
           <span
             key={index}
             data-member-chip={chip.kind}
             title={chipTitle(chip)}
-            className="min-w-0 max-w-[45%] shrink truncate whitespace-nowrap text-right tabular-nums"
+            className="max-w-[45%] min-w-0 shrink truncate text-right whitespace-nowrap tabular-nums"
           >
             {chipLabel(chip)}
           </span>
@@ -373,7 +420,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
               "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
               open
                 ? "rotate-90 opacity-100"
-                : "pointer-coarse:opacity-100 opacity-0 group-hover/member:opacity-100 group-focus-visible/member:opacity-100",
+                : "opacity-0 group-hover/member:opacity-100 group-focus-visible/member:opacity-100 pointer-coarse:opacity-100",
             )}
           />
         )}
@@ -398,17 +445,20 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
  * not in the answer). `active` makes it the single live signal.
  */
 export const WorkingNote: FC<{
-  tools?: readonly TraceToolPart[];
+  tools: readonly TraceToolPart[];
+  workflow: boolean;
   text: string;
   animate: boolean;
   active?: boolean;
 }> = memo(function WorkingNote({
   tools,
+  workflow,
   text,
   animate,
   active = false,
 }: {
-  tools?: readonly TraceToolPart[];
+  tools: readonly TraceToolPart[];
+  workflow: boolean;
   text: string;
   animate: boolean;
   active?: boolean;
@@ -429,12 +479,12 @@ export const WorkingNote: FC<{
       </span>
       <div
         className={cn(
-          "type-meta min-w-0 flex-1 leading-5 [&_p+p]:mt-2 [&_p]:my-0",
+          "type-meta min-w-0 flex-1 leading-5 [&_p]:my-0 [&_p+p]:mt-2",
           active ? "aui-working-shimmer font-medium" : "text-aomi-muted",
         )}
       >
         <TextMessagePartProvider text={text}>
-          <MarkdownText reply={!!tools} replyTools={tools} />
+          <MarkdownText reply={workflow || "labels"} replyTools={tools} />
         </TextMessagePartProvider>
       </div>
     </div>

@@ -26,6 +26,7 @@ import {
   status,
   step,
   text,
+  token,
   wallet,
   type Scenario,
 } from "@/test/trace-fixtures";
@@ -134,6 +135,10 @@ describe("the playground scenarios, rendered from display", () => {
     expect(rows).toHaveLength(2);
     const group = within(rows[0] as HTMLElement);
     expect(group.getByText("Checked USDT balance")).toBeTruthy();
+    expect(group.queryByText("9 calls")).toBeNull();
+    expect(
+      group.getByText("Checked USDT balance").closest("button"),
+    ).toHaveAccessibleName("Checked USDT balance, 9 calls, Done");
     expect(
       [...rows[0]!.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["0.4593 USDT"]);
@@ -533,6 +538,127 @@ describe("review scenarios, rendered", () => {
     chips: [BASE, wallet("rabby", "Rabby")],
   });
 
+  it("shows a missing quote without blaming a skipped sibling or claiming that another route recovered it", () => {
+    const failure = (
+      id: string,
+      code: string,
+      icon: Display["icon"],
+      title: string,
+    ) =>
+      part(
+        id,
+        step("Checked", title, {
+          tier: 2,
+          icon,
+          chips: [
+            BASE,
+            text("package:aomi/router", "Router"),
+            status("failed", "Failed"),
+          ],
+          ...problem("Tool call failed"),
+        }),
+        {
+          result: {
+            error: {
+              code,
+              message: "step_staging_failed is only a message here",
+            },
+          },
+        },
+      );
+    const first = failure(
+      "one",
+      "tool_call_failed",
+      "glyph:quote",
+      "first exchange",
+    );
+    const skipped = failure(
+      "two",
+      "step_staging_failed",
+      "glyph:coins",
+      "allowance",
+    );
+    const other = part("third", step("Quoted", "second exchange"));
+    const { container } = renderParts([first, skipped, other]);
+    const line = container.querySelector(".aui-trace-burst > button")!;
+    expect(titleOf(line)).toHaveTextContent("Router quote unavailable");
+    fireEvent.click(line);
+    const rows = container.querySelectorAll(".aui-working-step-header");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent("Skipped");
+    expect(rows[2]).toHaveTextContent("Quoted second exchange");
+    fireEvent.click(rows[1]!);
+    expect(container).toHaveTextContent("An earlier step failed");
+    expect(container).not.toHaveTextContent("step_staging_failed");
+  });
+
+  it("keeps a skipped repayment visible when its cause recovers or disappears", () => {
+    const blocked = part(
+      "b",
+      step("Prepared", "repayment", {
+        tier: 1,
+        icon: "glyph:prepare",
+        chips: [BASE, status("failed", "Failed")],
+      }),
+      {
+        toolName: "evm_stage_tx",
+        result: { error: { code: "step_staging_failed" } },
+      },
+    );
+    const first = part(
+      "a",
+      step("Simulated", "swap", {
+        icon: "glyph:simulate",
+        tier: 1,
+        chips: [BASE, status("failed", "Failed")],
+      }),
+      { toolName: "evm_simulate" },
+    );
+    const retry = part(
+      "r",
+      step("Simulated", "retry", { tier: 1, icon: "glyph:simulate" }),
+      { toolName: first.toolName, argsText: first.argsText, args: first.args },
+    );
+    const invalid = part(
+      "c",
+      step("Checked", "code", {
+        tier: 1,
+        icon: "glyph:code",
+        chips: [status("failed", "Failed")],
+      }),
+      { toolName: "run_code", result: { error: { code: "invalid_program" } } },
+    );
+    for (const original of [first, invalid]) {
+      const ui = renderParts([original, blocked, retry]);
+      const line = ui.container.querySelector(".aui-trace-burst > button")!;
+      expect(titleOf(line)).toHaveTextContent("repayment");
+      expect(line.querySelector('[data-chip="status"]')).toHaveTextContent(
+        "Skipped",
+      );
+      expect(line).not.toHaveTextContent("Simulated retry");
+      ui.unmount();
+    }
+  });
+
+  it("does not mistake an upstream message for a skipped action", () => {
+    const action = part(
+      "act",
+      step("Prepared", "repayment", {
+        tier: 1,
+        icon: "glyph:prepare",
+        chips: [BASE, status("failed", "Failed")],
+      }),
+      {
+        result: {
+          error: { code: "tool_call_failed", message: "step_staging_failed" },
+        },
+      },
+    );
+    const { container } = renderParts([action, part("read", balance)]);
+    const line = container.querySelector(".aui-trace-burst > button")!;
+    expect(titleOf(line)).toHaveTextContent("Prepared repayment");
+  });
+
   it("keeps a failed simulation ahead of later draft cleanup", () => {
     const failure = step("Simulated", "withdrawal", {
       tier: 1,
@@ -552,7 +678,7 @@ describe("review scenarios, rendered", () => {
   });
 
   it("lets later progress lead while keeping failed reads in the expanded trace", () => {
-    const args = { topic: "Read balances", wallet: null };
+    const args = { topic: "Read balances", wallet: null, view: "positions" };
     const input = {
       toolName: "portfolio_read",
       args,
@@ -566,12 +692,22 @@ describe("review scenarios, rendered", () => {
       }),
       input,
     );
-    const retry = part("2", step("Checked", "retry"), input);
+    const renamed = { ...args, topic: "Inspect positions" };
+    const retry = part("2", step("Checked", "retry"), {
+      ...input,
+      args: renamed,
+      argsText: JSON.stringify(renamed),
+    });
     const view = renderParts([failed, retry]);
     const line = () =>
       view.container.querySelector(".aui-trace-burst > button")!;
     expect(titleOf(line())).toHaveTextContent("Checked retry");
-    const other = { topic: "Read another portfolio", wallet: null };
+    expect(line()).not.toHaveTextContent("read failed");
+    const other = {
+      topic: "Read another portfolio",
+      wallet: "0xabc",
+      view: "positions",
+    };
     view.rerender(
       <WorkingTrace
         running={false}
@@ -582,10 +718,377 @@ describe("review scenarios, rendered", () => {
       />,
     );
     expect(titleOf(line())).toHaveTextContent("Checked retry");
+    expect(line()).toHaveTextContent("2 steps");
+    expect(line()).not.toHaveTextContent("read failed");
     fireEvent.click(line());
     expect(view.container.querySelector(".aui-trace-burst")).toHaveTextContent(
       "Portfolio read failed",
     );
+  });
+
+  it("keeps an unresolved action ahead of a more recent failed read", () => {
+    const action = step("Simulated", "swap", {
+      tier: 1,
+      icon: "glyph:simulate",
+      chips: [status("failed", "Failed")],
+    });
+    const read = step("Checked", "price", {
+      tier: 3,
+      chips: [status("failed", "Failed")],
+    });
+    const { container } = renderParts([
+      part("1", action),
+      part("2", read, { toolName: "evm_call" }),
+    ]);
+    const line = lineOf(
+      container.querySelector<HTMLElement>(".aui-trace-burst")!,
+    );
+    expect(titleOf(line)).toHaveTextContent("Simulated swap");
+    expect(line.querySelector('[data-flip="count"]')?.textContent).toBe(
+      "2 steps",
+    );
+  });
+
+  it.each(["save_schedule", "save_workflow", "custom_action"])(
+    "keeps a failed %s ahead of a successful lookup regardless of tier",
+    (toolName) => {
+      const action = step("Saved", "alert", {
+        tier: 3,
+        chips: [status("failed", "Failed")],
+      });
+      const { container } = renderParts([
+        part("1", action, { toolName }),
+        part("2", balance),
+      ]);
+      const line = lineOf(
+        container.querySelector<HTMLElement>(".aui-trace-burst")!,
+      );
+      expect(titleOf(line)).toHaveTextContent("Saved alert");
+      expect(line).not.toHaveTextContent("read failed");
+    },
+  );
+
+  it("leaves additional failures on their own steps without a running tally", () => {
+    const failure = step("Checked", "pool", {
+      chips: [status("failed", "Failed")],
+    });
+    const read = part("a", failure, { toolName: "evm_call" });
+    const { container } = renderParts([
+      part("b", failure),
+      read,
+      part("c", failure),
+    ]);
+    const line = lineOf(
+      container.querySelector<HTMLElement>(".aui-trace-burst")!,
+    );
+    expect(line.querySelector('[data-flip="count"]')?.textContent).toBe(
+      "3 steps",
+    );
+    expect(line).not.toHaveTextContent("reads failed");
+  });
+
+  it("resolves only the matching package read, retaining its failed row", () => {
+    const provider = text("package:vendor/router", "Router");
+    const failed = step("Checked", "first route", {
+      tier: 2,
+      chips: [BASE, provider, status("failed", "Failed")],
+    });
+    const success = step("Checked", "second route", {
+      tier: 2,
+      group: { key: "g:read" },
+      chips: [BASE, provider],
+    });
+    const call = (id: string, display: Display, changes = {}) => {
+      const args = {
+        wallet_id: "w_1",
+        filter: { topic: "pool" },
+        amount: "12",
+        topic: id,
+        ...changes,
+      };
+      return part(id, display, {
+        toolName: "vendor_route",
+        args,
+        argsText: JSON.stringify(args),
+      });
+    };
+    const first = call("a", failed);
+    const retry = call("b", success);
+    const view = renderParts([first, retry, call("c", success)]);
+    const line = () =>
+      view.container.querySelector(".aui-trace-burst > button")!;
+    expect(titleOf(line())).toHaveTextContent("Checked second route");
+    fireEvent.click(line());
+    expect(view.container.querySelector(".aui-working-step")).toHaveTextContent(
+      "Checked first route",
+    );
+    fireEvent.click(line());
+
+    const sameName = text("package:other/router", "Router");
+    const renamed = { ...success, chips: [BASE, sameName] };
+    const noWallet = { wallet_id: null };
+    const otherChain = { ...success, chips: [provider] };
+    const otherOwner = {
+      ...success,
+      chips: [BASE, provider, wallet("x", "B")],
+    };
+    const write: Display = { ...failed, tier: 1, icon: "glyph:prepare" };
+    for (const pair of [
+      [first, call("b", renamed)],
+      [first, call("b", otherChain)],
+      [first, call("b", otherOwner)],
+      [first, call("b", { ...success, group: undefined })],
+      [first, call("b", { ...success, tier: 1 })],
+      [first, call("b", success, { wallet_id: "w_2" })],
+      [first, call("b", success, { amount: "13" })],
+      [first, call("b", success, { filter: { topic: "market" } })],
+      [first, { ...retry, toolName: "other_route" }],
+      [first, { ...retry, argsText: "{" }],
+      [call("a", failed, noWallet), call("b", success, noWallet)],
+      [call("a", write), call("b", success, { topic: "a" })],
+    ]) {
+      view.rerender(
+        <WorkingTrace running={false} items={buildTraceItems(pair, [])} />,
+      );
+      expect(titleOf(line())).toHaveTextContent("Checked first route");
+    }
+  });
+
+  it("recovers an exact walletless market lookup or bound draft only within its scope", () => {
+    const owner = wallet("ledger", "Trading", "WalletA");
+    const venue = text("package:vendor/venue", "Venue");
+    const draft: Display = step("Prepared", "order", {
+      icon: "glyph:prepare",
+      tier: 1,
+      chips: [BASE, venue, owner],
+    });
+    const market = step("Checked", "market", {
+      icon: "glyph:price",
+      tier: 2,
+      chips: [BASE, venue],
+      group: { key: "g:market" },
+    });
+    const order = { wallet_id: "w_1", size: "1", topic: "Prepare order" };
+    const quote = { asset: "EUR", topic: "Market data" };
+    const check = (
+      first: Display,
+      later: Display,
+      input: typeof quote | typeof order,
+      recovered: boolean,
+      retry = input,
+    ) => {
+      const call = (id: string, shown: Display, args: typeof input) =>
+        part(id, shown, {
+          toolName: "vendor_operation",
+          args,
+          argsText: JSON.stringify(args),
+        });
+      const failure: Display = {
+        ...first,
+        group: undefined,
+        title: { ...first.title, done: "Failed first call" },
+        chips: [...first.chips, status("failed", "Failed")],
+      };
+      const view = renderParts([
+        call("first", failure, input),
+        call("next", later, retry),
+      ]);
+      const line = view.container.querySelector(".aui-trace-burst > button")!;
+      expect(titleOf(line)).toHaveTextContent(
+        recovered ? later.title.done : "Failed first call",
+      );
+      view.unmount();
+    };
+    const note = text("glyph:search", "not found");
+    const miss: Display = {
+      ...market,
+      title: {
+        source: "host",
+        running: "Checking results",
+        done: "Checked results",
+      },
+      group: undefined,
+      chips: [BASE, venue, note],
+      result: { kind: "answer", chip: note },
+    };
+    check(market, miss, quote, true);
+    check(market, miss, quote, false, { ...quote, asset: "GBP" });
+    check(draft, miss, order, false);
+    check({ ...draft, icon: "glyph:send" }, miss, order, false);
+    check({ ...draft, icon: "glyph:sign" }, miss, order, false);
+    const rejected: Display[] = [
+      { ...miss, result: undefined },
+      { ...miss, group: { key: "unproven" } },
+      { ...miss, title: { ...miss.title, source: "model" } },
+      { ...miss, title: { ...miss.title, source: "package" } },
+      { ...miss, title: { ...miss.title, running: "Checking price" } },
+      { ...miss, title: { ...miss.title, done: "Found price" } },
+      { ...miss, chips: [BASE, venue] },
+      { ...miss, chips: [BASE, venue, note, text("glyph:warning", "Partial")] },
+      { ...miss, chips: [SOLANA_UNKNOWN, venue, note] },
+      { ...miss, chips: [BASE, text("package:other/venue", "Venue"), note] },
+      {
+        ...miss,
+        result: { kind: "answer", chip: text("glyph:tool", "not found") },
+      },
+      { ...miss, result: undefined, chips: [BASE, venue] },
+    ];
+    for (const later of rejected) check(market, later, quote, false);
+    check(market, market, quote, true);
+    check({ ...market, chips: [venue] }, market, quote, true);
+    check(market, { ...market, chips: [SOLANA_UNKNOWN, venue] }, quote, false);
+    check(
+      market,
+      { ...market, chips: [{ ...BASE, to: "eip155:1" }, venue] },
+      quote,
+      false,
+    );
+    check(market, market, quote, false, { ...quote, topic: "Another market" });
+    check(draft, { ...draft, chips: [venue, owner] }, order, false);
+    check(draft, draft, order, true);
+    check(draft, market, order, false);
+    check(draft, draft, order, false, { ...order, size: "2" });
+    check(draft, draft, order, false, { ...order, wallet_id: "w_2" });
+    check(
+      draft,
+      { ...draft, chips: [BASE, venue, { ...owner, address: "WalletB" }] },
+      order,
+      false,
+    );
+    check(
+      draft,
+      { ...draft, chips: [BASE, text("package:other/venue", "Venue"), owner] },
+      order,
+      false,
+    );
+    for (const icon of ["glyph:sign", "glyph:send", "glyph:tool"] as const) {
+      const action = { ...draft, icon };
+      check(action, action, order, false);
+    }
+  });
+
+  it("accepts scope learned from a portfolio result but never conflicting scope", () => {
+    const owner = wallet("ledger", "Trading", "WalletA");
+    const warning = text("glyph:warning", "Incomplete data");
+    const check = (
+      first: DisplayChip[],
+      second: DisplayChip[],
+      recovered: boolean,
+      wallet: string | null = null,
+    ) => {
+      const args = { view: "positions", wallet };
+      const call = (id: string, chips: DisplayChip[]) =>
+        part(
+          id,
+          step("Checked", id, { tier: 3, chips, quiet: id === "after" }),
+          {
+            toolName: "portfolio_read",
+            args,
+            argsText: JSON.stringify(args),
+          },
+        );
+      const { container, unmount } = renderParts([
+        call("before", [...first, status("failed", "Failed")]),
+        call("after", second),
+      ]);
+      const line = lineOf(container.querySelector(".aui-trace-burst")!);
+      expect(titleOf(line)).toHaveTextContent(
+        recovered ? "Checked after" : "Portfolio read failed",
+      );
+      expect(line).not.toHaveTextContent("1 read failed");
+      unmount();
+    };
+    check([], [owner], true);
+    check([], [BASE, text("package:vendor/pool", "Pool")], false);
+    check([], [owner, warning], false);
+    check([], [owner], false, "WalletB");
+    check([BASE], [SOLANA_UNKNOWN], false);
+    check([owner], [{ ...owner, address: "walletA" }], false);
+    check([owner], [], false);
+  });
+
+  it("keeps mapped attempts on their own steps without adding failure counts", () => {
+    const mapped = (id: string, ok: boolean, codeCallId: string) =>
+      part(id, step("Read", id, { chips: [], tier: 3 }), {
+        codeCallId,
+        toolName: "evm_call",
+        args: {},
+        argsText: "{}",
+        result: ok ? null : { is_error: true },
+      });
+    const parent = (id: string, ok: boolean) =>
+      part(id, step("Ran", "code", { icon: "glyph:code", chips: [] }), {
+        toolName: "run_code",
+        result: ok ? {} : { error: { code: "program_tool_failed" } },
+      });
+    const view = renderParts([
+      mapped("first", false, "old"),
+      parent("old", false),
+      mapped("second", true, "new"),
+      parent("new", true),
+    ]);
+    const line = () =>
+      lineOf(view.container.querySelector(".aui-trace-burst")!);
+    expect(line()).toHaveTextContent("2 steps");
+    expect(titleOf(line())).toHaveTextContent("Read second");
+    for (const failed of [1, 2]) {
+      const parts = [
+        mapped("one", false, "map"),
+        mapped("two", failed === 1, "map"),
+        mapped("three", true, "map"),
+        parent("map", true),
+      ];
+      view.rerender(
+        <WorkingTrace running={false} items={buildTraceItems(parts, [])} />,
+      );
+      expect(line()).toHaveTextContent("3 steps");
+      expect(line()).not.toHaveTextContent("failed attempt");
+      expect(view.container.querySelectorAll(".aui-working-step")).toHaveLength(
+        3,
+      );
+      expect(line()).not.toHaveTextContent("read failed");
+    }
+  });
+
+  it("keeps a program runtime failure when a later program succeeds", () => {
+    const first = part(
+      "first",
+      step("Code", "failed", { icon: "glyph:code", chips: [] }),
+      {
+        toolName: "run_code",
+        result: { error: { code: "program_check_failed" } },
+      },
+    );
+    const second = part("next", step("Ran", "code"), { toolName: "run_code" });
+    const { container } = renderParts([first, second]);
+    const line = lineOf(container.querySelector(".aui-trace-burst")!);
+    expect(titleOf(line)).toHaveTextContent("Code failed");
+    expect(line).toHaveTextContent("2 steps");
+  });
+
+  it("clears a failed read after an exact quiet retry and keeps other failures", () => {
+    const read = step("Checked", "price", {
+      tier: 3,
+      chips: [status("failed", "Failed")],
+    });
+    const first = part("a", read, { toolName: "evm_call" });
+    const retry = part("b", step("Checked", "price", { quiet: true }), {
+      toolName: first.toolName,
+      args: first.args,
+      argsText: first.argsText,
+    });
+    const { container } = renderParts([
+      first,
+      part("c", read, { toolName: "evm_call" }),
+      retry,
+      part("d", balance),
+    ]);
+    const line = lineOf(
+      container.querySelector<HTMLElement>(".aui-trace-burst")!,
+    );
+    expect(titleOf(line)).toHaveTextContent("Checked ETH balance");
+    expect(line).toHaveTextContent("4 steps");
+    expect(line).not.toHaveTextContent("read failed");
   });
 
   it("lets a matching successful retry supersede only its own failure", () => {
@@ -595,12 +1098,12 @@ describe("review scenarios, rendered", () => {
       chips: [BASE, status("failed", "Failed")],
       ...problem("Not enough ETH"),
     });
-    const first = part("1", failed, { toolName: "simulate" });
-    const retry = part("2", step("Simulated", "retry"), {
-      toolName: first.toolName,
-      argsText: first.argsText,
-      args: first.args,
-    });
+    const first = part("1", failed, { toolName: "evm_simulate" });
+    const retry = part(
+      "2",
+      step("Simulated", "retry", { tier: 1, icon: "glyph:simulate" }),
+      { toolName: first.toolName, argsText: first.argsText, args: first.args },
+    );
     const view = renderParts([first, retry]);
     const line = () =>
       view.container.querySelector(".aui-trace-burst > button")!;
@@ -783,6 +1286,223 @@ describe("review scenarios, rendered", () => {
     });
   });
 
+  function openGroup(displays: Display[], toolName = "evm_call") {
+    const { container } = renderParts(
+      displays.map((display, i) => part(String(i), display, { toolName })),
+    );
+    const header = container.querySelector(".aui-working-trace-header");
+    if (header?.getAttribute("aria-expanded") === "false")
+      fireEvent.click(header);
+    const line = lineOf(container.querySelector(".aui-trace-burst")!);
+    fireEvent.click(line);
+    const group = container.querySelector<HTMLElement>("[data-group-size]")!;
+    expect(group.dataset.groupSize).toBe(String(displays.length));
+    fireEvent.click(group);
+    const members = container.querySelector<HTMLElement>(
+      '[data-testid="trace-group-members"]',
+    )!;
+    const buttons = [...members.querySelectorAll(":scope > div > button")];
+    expect(buttons).toHaveLength(displays.length);
+    return { container, line, members, buttons };
+  }
+
+  const grouped = (
+    details: Display["details"],
+    chips: DisplayChip[] = [BASE],
+  ) =>
+    step("Checked", "reserve", {
+      icon: "glyph:contract-read",
+      group: { key: "shared" },
+      tier: 3,
+      chips,
+      details,
+    });
+
+  it("keeps the original call label and the typed subject in its own detail", () => {
+    const { buttons, members } = openGroup(
+      ["USDC", "EUR"].map((symbol) =>
+        grouped([
+          { label: "Function", value: "readReserve(address)" },
+          { label: "Also", chip: token(BASE, symbol, "0x" + symbol) },
+        ]),
+      ),
+    );
+    expect(buttons[1]).toHaveAccessibleName("Checked reserve");
+    fireEvent.click(buttons[1]!);
+    expect(buttons[0]).toHaveAttribute("aria-expanded", "false");
+    expect(
+      members.querySelector('[data-testid="trace-details"]'),
+    ).toHaveTextContent("EUR");
+    expect(members.querySelector("pre")).toBeNull();
+  });
+
+  it("does not turn a returned address into the contract being read", () => {
+    const { buttons, members } = openGroup(
+      ["0xabc", "0xdef"].map((value) =>
+        grouped([
+          { label: "Function", value: "owner()" },
+          { label: "Owner", chip: address(BASE, value, value) },
+        ]),
+      ),
+    );
+    expect(buttons[0]).toHaveAccessibleName("Checked reserve");
+    expect(buttons[1]).toHaveAccessibleName("Checked reserve");
+    fireEvent.click(buttons[0]!);
+    expect(members).toHaveTextContent("Owner0xabc");
+  });
+
+  it("keeps a partial member's warning on the group and never totals its balances", () => {
+    const warning = text("glyph:warning", "No matches · data incomplete");
+    const balance = (who: string, value: string, partial = false) =>
+      grouped(
+        [],
+        [
+          BASE,
+          wallet("ledger", who),
+          amount(BASE, value, "USDC"),
+          ...(partial ? [warning] : []),
+        ],
+      );
+    const first = balance("One", "1");
+    const second = balance("Two", "2", true);
+    const { container } = renderParts([
+      part("first", first, { toolName: "portfolio_read" }),
+      part("second", second, { toolName: "portfolio_read" }),
+    ]);
+    const line = lineOf(container.querySelector(".aui-trace-burst")!);
+    expect(pillsOf(line)).toContain("Incomplete data");
+    expect(line).not.toHaveTextContent("No matches");
+    expect(line).not.toHaveTextContent("3 USDC");
+    fireEvent.click(line);
+    const group = container.querySelector<HTMLElement>("[data-group-size]")!;
+    expect(group.parentElement).toHaveTextContent("Incomplete data");
+    expect(group.parentElement).not.toHaveTextContent("3 USDC");
+    fireEvent.click(group);
+    const members = container.querySelector(
+      '[data-testid="trace-group-members"]',
+    )!;
+    expect(members.children[0]).not.toHaveTextContent("incomplete");
+    expect(members.children[1]).toHaveTextContent(
+      "No matches · data incomplete",
+    );
+    expect(members.children[1]!.querySelector("button")).toHaveAccessibleName(
+      "Two, 2 USDC, No matches · data incomplete",
+    );
+  });
+
+  it("keeps historical misses apart and shows the search fields in the detail", () => {
+    const lookup = (protocol: string) =>
+      part(protocol, grouped([{ label: "Result", value: "not found" }]), {
+        toolName: "evm_get_contract",
+        args: { protocol },
+        result: { found: false, count: 0, contracts: [] },
+      });
+    const { container } = renderParts([lookup("Alpha"), lookup("Beta")]);
+    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
+    expect(container.querySelector("[data-group-size]")).toBeNull();
+    const rows = container.querySelectorAll<HTMLElement>(".aui-working-step");
+    expect(rows).toHaveLength(2);
+    for (const [index, name] of ["Alpha", "Beta"].entries()) {
+      const row = rows[index]!;
+      expect(row).toHaveTextContent("Searched contracts");
+      fireEvent.click(row.querySelector(".aui-working-step-header")!);
+      expect(row).toHaveTextContent(`Protocol${name}`);
+    }
+  });
+
+  it("names the group warning even when the visible count is on the burst", () => {
+    const warning = text("glyph:warning", "Incomplete data");
+    const pair = [
+      part("one", grouped([], [BASE, warning])),
+      part("two", grouped([])),
+    ];
+    for (const withSibling of [false, true]) {
+      const { container, unmount } = renderParts(
+        withSibling ? [...pair, part("other", balance)] : pair,
+      );
+      fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
+      const group = container.querySelector("[data-group-size]");
+      expect(group).toHaveAccessibleName(
+        "Checked reserve, 2 calls, Incomplete data, Done",
+      );
+      expect(container.querySelector("[data-group-count]")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("keeps decoded methods and returns in the original call detail", () => {
+    const { buttons } = openGroup(
+      ["convertToAssets", "previewRedeem"].map((method) =>
+        grouped([
+          { label: "Function", value: `${method}(uint256)` },
+          { label: "Result", value: "319999999" },
+        ]),
+      ),
+    );
+    for (const button of buttons)
+      expect(button).toHaveAccessibleName("Checked reserve");
+    fireEvent.click(buttons[1]!);
+    expect(buttons[1]?.parentElement).toHaveTextContent(
+      "previewRedeem(uint256)",
+    );
+    expect(buttons[0]?.parentElement).not.toHaveTextContent("convertToAssets");
+  });
+
+  it("keeps per-call result counts and untyped values out of the parent", () => {
+    const { buttons, container, members } = openGroup(
+      ["foo", "bar"].map((name) =>
+        grouped(
+          [
+            { label: "Function", value: `${name}(uint256)` },
+            { label: "Amount", value: "40000000" },
+          ],
+          [BASE, { kind: "count", n: 1, of: "results", label: "1 result" }],
+        ),
+      ),
+      "other_tool",
+    );
+    expect(
+      container.querySelector(".aui-working-step-chips"),
+    ).not.toHaveTextContent("1 result");
+    expect(buttons[0]).toHaveAccessibleName("Checked reserve, 1 result");
+    expect(buttons[1]).toHaveAccessibleName("Checked reserve, 1 result");
+    expect(members).not.toHaveTextContent("40000000");
+    fireEvent.click(buttons[0]!);
+    expect(members).toHaveTextContent("40000000");
+  });
+
+  it("keeps quotes short and separate even when their full values differ", () => {
+    const { buttons, container } = openGroup(
+      ["24.996106", "24.996107"].map((whole, i) =>
+        grouped(
+          [],
+          [
+            BASE,
+            text("glyph:search", `Route ${i + 1}`),
+            amount(BASE, "25", "USDC"),
+            amount(BASE, "25", "DAI", {
+              basis: "quoted",
+              whole,
+              label: "≈ 25 DAI",
+            }),
+          ],
+        ),
+      ),
+      "swap_quote",
+    );
+    expect(pillsOf(container)).not.toContain("50 USDC");
+    expect(buttons[0]).toHaveAccessibleName("Route 1, 25 USDC, ≈ 25 DAI");
+    expect(buttons[1]).toHaveAccessibleName("Route 2, 25 USDC, ≈ 25 DAI");
+    for (const button of buttons) {
+      const amounts = button.querySelectorAll('[data-member-chip="amount"]');
+      expect(amounts).toHaveLength(2);
+      expect(button.textContent).not.toContain("24.99610");
+      expect(amounts[1]?.getAttribute("title")).toContain(
+        button === buttons[0] ? "24.996106" : "24.996107",
+      );
+    }
+  });
+
   it("B6: a member keeps its own chips, and an amount shows once", () => {
     const group = { key: "g:3b8f2a6c1d09e754" };
     const holdings = (name: string, chip: DisplayChip, who = true) =>
@@ -802,7 +1522,10 @@ describe("review scenarios, rendered", () => {
       '[data-testid="trace-group-members"]',
     )!;
     expect(members.children[0]).toHaveTextContent("A6 tokens");
-    expect(members.children[2]).toHaveTextContent("Checked holdings5 USDC");
+    // The unnamed member keeps its own title, with the amount only once.
+    expect(members.children[2]!.querySelector("button")).toHaveAccessibleName(
+      "Checked holdings, 5 USDC",
+    );
     expect(members.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
   });
 
@@ -884,6 +1607,171 @@ describe("review scenarios, rendered", () => {
     expect(chip.querySelector('[data-testid="morpho-mark"]')).not.toBeNull();
     expect(container.querySelector('[data-status="failed"]')).toHaveClass(
       "text-aomi-muted",
+    );
+  });
+
+  it("keeps successfully retrieved pages in the failed producer's disclosure", () => {
+    const failed = step("Checked", "pool", {
+      tier: 2,
+      chips: [BASE, status("failed", "Failed")],
+      ...problem("Chain read failed"),
+    });
+    const output = "Failed reserve data";
+    const { container } = renderParts([
+      part("producer", failed, {
+        toolName: "vendor_pool",
+        result: { error: { code: "chain_read_failed" } },
+      }),
+      part("page", step("Read", "result"), {
+        toolName: "read_tool_output",
+        args: { id: "t1", offset: 0 },
+        result: {
+          id: "t1",
+          source_call_id: "producer",
+          slice: output,
+          eof: true,
+          offset: 0,
+          total_chars: output.length,
+        },
+      }),
+    ]);
+    const row = container.querySelector(".aui-working-step-header")!;
+    expect(container.querySelectorAll(".aui-working-step-header")).toHaveLength(
+      1,
+    );
+    expect(container).not.toHaveTextContent(output);
+    fireEvent.click(row);
+    expect(container).toHaveTextContent("Chain read failed");
+    expect(container).toHaveTextContent(output);
+  });
+
+  it("does not suppress the only diagnostic when an old host sent a generic failure", () => {
+    const failed = step("Read", "pool", {
+      tier: 2,
+      chips: [status("failed", "Failed")],
+      ...problem("Tool call failed"),
+    });
+    const { container } = renderParts([
+      part("failed", failed, {
+        toolName: "vendor_pool",
+        result: {
+          error: {
+            code: "tool_call_failed",
+            message: "[upstream_status] service unavailable",
+          },
+        },
+      }),
+    ]);
+    expect(container).not.toHaveTextContent("service unavailable");
+    fireEvent.click(container.querySelector(".aui-working-step-header")!);
+    expect(container).toHaveTextContent("service unavailable");
+  });
+
+  it("prioritizes the output and the warning when a quoted input also varies", () => {
+    const { buttons } = openGroup(
+      ["1", "2"].map((n) =>
+        grouped(
+          [],
+          [
+            BASE,
+            wallet("rabby", "Wallet " + n),
+            amount(BASE, n, "USDC"),
+            amount(BASE, n, "DAI", {
+              basis: "quoted",
+              whole: n,
+              label: "≈ " + n + " DAI",
+            }),
+            text("glyph:warning", "Data incomplete"),
+          ],
+        ),
+      ),
+      "swap_quote",
+    );
+    expect(buttons[0]).toHaveAccessibleName(
+      "Wallet 1, ≈ 1 DAI, Data incomplete",
+    );
+    expect(buttons[1]).toHaveAccessibleName(
+      "Wallet 2, ≈ 2 DAI, Data incomplete",
+    );
+  });
+
+  it("explains a failed step without repeating visible result text", () => {
+    const time = text("glyph:clock", "Dec 25, 18:00 UTC");
+    const failed = step("Couldn’t save", "schedule", {
+      icon: "glyph:clock",
+      chips: [time, status("failed", "Failed")],
+      details: [
+        { label: "Result", chip: { ...time } },
+        { label: "Result", chip: text("glyph:location", time.label) },
+        { label: "Destination", chip: { ...time } },
+      ],
+      ...problem("Unavailable"),
+    });
+    const { container } = renderParts([
+      part("1", failed, { toolName: "save_schedule" }),
+    ]);
+    fireEvent.click(container.querySelector(".aui-working-step-header")!);
+    const details = container.querySelector('[data-testid="trace-details"]')!;
+    expect(within(details as HTMLElement).getAllByText("Result")).toHaveLength(
+      1,
+    );
+    expect(details).toHaveTextContent("Destination");
+    expect(details).toHaveTextContent("ReasonUnavailable");
+    expect(container.querySelector("pre")).toBeNull();
+  });
+
+  it.each(["Failed", "Unavailable"])(
+    "keeps decoded details instead of raw arguments when the reason is %s",
+    (why) => {
+      const hour = text("glyph:clock", "Friday at 9");
+      const failed = step("Couldn’t save", "schedule", {
+        icon: "glyph:clock",
+        chips: [hour, status("failed", "Failed")],
+        details: [{ label: "Result", chip: { ...hour } }],
+        ...problem(why),
+      });
+      const { container } = renderParts([
+        part("1", failed, {
+          toolName: "save_schedule",
+          argsText: "internal arguments",
+          result: { error: "internal response" },
+        }),
+      ]);
+      fireEvent.click(container.querySelector(".aui-working-step-header")!);
+      const details = container.querySelector('[data-testid="trace-details"]');
+      expect(details).toHaveTextContent(
+        why === "Failed" ? "ResultFriday at 9" : "ReasonUnavailable",
+      );
+      expect(container.querySelector("pre")).toBeNull();
+      expect(container).not.toHaveTextContent(/internal/);
+      if (why !== "Failed") expect(details).not.toHaveTextContent("Friday");
+    },
+  );
+
+  it("uses the host reason instead of dumping failed arguments and restaging instructions", () => {
+    const failed = step("Quoted", "swap", {
+      tier: 2,
+      icon: "glyph:quote",
+      chips: [BASE, status("failed", "Failed")],
+      ...problem("Upstream unavailable"),
+    });
+    const { container } = renderParts([
+      part("1", failed, {
+        toolName: "vendor_quote",
+        argsText: JSON.stringify({ wallet_id: "private identifier" }),
+        result: {
+          error: { code: "upstream_unavailable" },
+          step: "internal retry instructions",
+        },
+      }),
+    ]);
+    fireEvent.click(container.querySelector(".aui-working-step-header")!);
+    expect(
+      container.querySelector('[data-testid="trace-details"]'),
+    ).toHaveTextContent("ReasonUpstream unavailable");
+    expect(container.querySelector("pre")).toBeNull();
+    expect(container).not.toHaveTextContent(
+      /private identifier|internal retry instructions/,
     );
   });
 

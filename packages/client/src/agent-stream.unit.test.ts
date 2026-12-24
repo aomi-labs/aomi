@@ -780,3 +780,209 @@ describe("Agent live delivery", () => {
     session.close();
   });
 });
+
+describe("late explanation while a question is open", () => {
+  const request = {
+    type: "user_input",
+    kind: "form",
+    title: "Which item?",
+    call_id: "find-item",
+    fields: [{ name: "item", label: "Item", field_type: "text", required: true }],
+  };
+  const question = {
+    type: "action",
+    id: "question",
+    state: "pending",
+    revision: 0,
+    turn_id: "turn-1",
+    event_id: "evt3",
+    sequence: 3,
+    occurred_at: 3,
+    created_at: 3,
+    expires_at: 903,
+    result: null,
+    request,
+  };
+  const start = [
+    processing,
+    {
+      type: "message",
+      turn_id: "turn-1",
+      occurred_at: 2,
+      is_streaming: false,
+      event_id: "evt2",
+      sequence: 2,
+      sender: "user",
+      message_key: "question-input",
+      content: "Explain",
+    },
+  ];
+  const pause = [
+    question,
+    { ...processing, state: "awaiting_action", event_id: "evt4", sequence: 4 },
+  ];
+  const note = {
+    type: "message",
+    sender: "agent",
+    content: "The name alone is ambiguous.",
+    message_key: "answer",
+    turn_id: "turn-1",
+    event_id: "evt5",
+    sequence: 5,
+    occurred_at: 5,
+    is_streaming: false,
+  };
+  const receipt = {
+    ...note,
+    message_key: "question-call",
+    event_id: "evt6",
+    sequence: 6,
+    occurred_at: 6,
+    content: "",
+    tool_name: "ask_user",
+    tool_call_id: request.call_id,
+    tool_result: ["ask_user", JSON.stringify(request)],
+  };
+
+  it.each(["send", "sendAsync"] as const)(
+    "leaves an immediate signing request paused (%s)",
+    async (via) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(4_000);
+      const signing = {
+        ...question,
+        id: "signing",
+        request: {
+          type: "sign",
+          requestId: "sign-1",
+          chainFamily: "evm",
+          executionKind: "message",
+          signer: "0x1111111111111111111111111111111111111111",
+          chainId: 1,
+          description: "Sign message",
+          payloads: [{ kind: "evm_personal", message: "0x6869" }],
+        },
+      };
+      const fetch = vi.fn(async () =>
+        Response.json({
+          ...page([...start, signing, pause[1]], "at-wallet"),
+          started_turn_id: "turn-1",
+        }),
+      );
+      const session = new Session(
+        new AomiClient({ baseUrl: "https://portal.example", fetch, guest: false }),
+        { sessionId: "session-1" },
+      );
+      const sent = session[via]("Sign");
+      try {
+        await vi.advanceTimersByTimeAsync(1);
+        expect(session.actions.pending()).toEqual([signing]);
+        expect(session.getSnapshot().turnState).toBe("awaiting_action");
+        expect(fetch).toHaveBeenCalledTimes(1);
+      } finally {
+        session.close();
+        await sent;
+      }
+    },
+  );
+
+  it.each(["stream", "renew", "restore", "start", "send"] as const)(
+    "delivers the trailing question note exactly once (%s)",
+    async (via) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(4_000);
+      const pipes: ReadableStreamDefaultController<Uint8Array>[] = [];
+      const cursors: (string | null)[] = [];
+      const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+        const { pathname, searchParams } = new URL(url);
+        if (pathname.endsWith("/stream")) {
+          cursors.push(searchParams.get("cursor"));
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                pipes.push(controller);
+              },
+            }),
+            { headers: { "content-type": "text/event-stream" } },
+          );
+        }
+        if (via === "restore" && pathname.endsWith("/session-1"))
+          return Response.json(page([...start, ...pause], "at-pause"));
+        if (init?.method !== "POST" || !pathname.endsWith("/agent/chat"))
+          throw new Error("Unexpected request");
+        return Response.json({
+          ...(via === "stream" || via === "renew"
+            ? page(start, "at-start")
+            : page([...start, ...pause], "at-pause")),
+          started_turn_id: "turn-1",
+        });
+      });
+      const session = new Session(
+        new AomiClient({
+          baseUrl: "https://portal.example",
+          fetch,
+          guest: false,
+        }),
+        { sessionId: "session-1" },
+      );
+      const sent = via === "send" ? session.send("Explain") : undefined;
+      try {
+        if (via === "restore") await session.fetchCurrentState();
+        else if (!sent) await session.sendAsync("Explain");
+        await vi.advanceTimersByTimeAsync(1);
+        if (via === "stream" || via === "renew") {
+          expect(cursors).toEqual(["at-start"]);
+          pipes[0]!.enqueue(frame("page", page(pause, "at-pause")));
+          await vi.advanceTimersByTimeAsync(1);
+        } else {
+          expect(cursors).toEqual(["at-pause"]);
+        }
+        expect(session.actions.pending()).toEqual([question]);
+        expect(session.getSnapshot()).toMatchObject({
+          cursor: "at-pause",
+          turnState: "awaiting_action",
+          isStreaming: true,
+        });
+        if (via === "renew") {
+          pipes[0]!.close();
+          await vi.advanceTimersByTimeAsync(1);
+          expect(cursors).toEqual(["at-start", "at-pause"]);
+        }
+        // A question can remain open well beyond any short capture grace period.
+        await vi.advanceTimersByTimeAsync(2_000);
+        const pipe = pipes.at(-1)!;
+        // The committed page is sufficient even with no live text frame.
+        if (via !== "restore" && via !== "renew") {
+          pipe.enqueue(frame("message", live("The name alone")));
+          await vi.advanceTimersByTimeAsync(32);
+          expect(session.getSnapshot().liveMessages?.[0]?.content).toBe(
+            "The name alone",
+          );
+          expect(session.getSnapshot().cursor).toBe("at-pause");
+        }
+        pipe.enqueue(frame("page", page([note], "at-note")));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(session.getSnapshot().messages.at(-1)).toEqual(note);
+        expect(session.getSnapshot().liveMessages).toEqual([]);
+        expect(session.actions.pending()).toEqual([question]);
+        pipe.enqueue(frame("page", page([receipt], "at-receipt")));
+        // A replay at the same position must not duplicate either message.
+        pipe.enqueue(frame("page", page([note, receipt], "at-receipt")));
+        await vi.advanceTimersByTimeAsync(1);
+        const snapshot = session.getSnapshot();
+        expect(snapshot.cursor).toBe("at-receipt");
+        expect(snapshot.turnState).toBe("awaiting_action");
+        expect(snapshot.liveMessages).toEqual([]);
+        expect(snapshot.messages.filter((m) => m.sender === "agent")).toEqual([
+          note,
+          receipt,
+        ]);
+        expect(session.actions.pending()).toEqual([question]);
+        expect(fetch).toHaveBeenCalledTimes(1 + cursors.length);
+      } finally {
+        session.close();
+        await sent;
+      }
+    },
+  );
+});

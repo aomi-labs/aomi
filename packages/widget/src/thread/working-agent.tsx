@@ -369,6 +369,7 @@ function agentHeader(
   status: TaskRunStatus,
   stagedCount: number,
   open: boolean,
+  namedResearch: boolean,
 ) {
   // A read-only child may have only quiet context reads. Like a grouped
   // action, use the last of those when there is no more informative row.
@@ -396,11 +397,15 @@ function agentHeader(
       : [];
   const prepared =
     preparations.length === 1 ? preparations[0]?.view : undefined;
+  // The final lookup may be incidental. Keep its title and values together in
+  // the expanded task when the finished child has its own research label.
+  const showTask = namedResearch && !failed;
   const heading =
-    open || endedEarly || !latest?.display
+    open || endedEarly || showTask || !latest?.display
       ? label
       : (prepared?.title ?? latest.title);
-  let chips: readonly DisplayChip[] = open ? [] : (latest?.chips ?? []);
+  let chips: readonly DisplayChip[] =
+    open || showTask ? [] : (latest?.chips ?? []);
   if (
     endedEarly ||
     (failed &&
@@ -433,7 +438,12 @@ function agentHeader(
     ];
   }
 
-  return { heading, chips, failed, lineId: latest?.title ?? label };
+  return {
+    heading,
+    chips,
+    failed,
+    lineId: showTask ? label : (latest?.title ?? label),
+  };
 }
 
 export type WorkingAgentProps = {
@@ -473,21 +483,33 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
       ? "failed"
       : (run?.status ?? fallback.status);
   const live = status === "running";
-  const label =
-    asText(asRecord(tool?.result)?.workflow_name) ||
-    asText(run?.label) ||
-    fallback.label ||
-    (workflow ? "Run workflow" : "Subagent");
+  const taskName = asText(run?.label) || fallback.label;
+  const label = workflow
+    ? asText(asRecord(tool?.result)?.workflow_name) ||
+      taskName ||
+      "Run workflow"
+    : taskName
+      ? taskName + (run?.resumed && !run.earlier?.length ? " · resumed" : "")
+      : "Subagent";
 
   const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
   // Draft IDs belong to one attempt. A retry may use the same IDs.
-  const { rows, current, childTools } = useMemo(() => {
-    const renderSteps = (attempt: TaskRunState) =>
-      activityRows(
+  const { rows, current } = useMemo(() => {
+    const renderSteps = (attempt: TaskRunState) => {
+      const { steps, rows } = activityRows(
         activityItems(visibleAgentSteps(attempt, workflow)),
         wallets,
         `${viewKey}:${attempt.callId}`,
       );
+      // References are local to the attempt, even if a retry reuses IDs.
+      const tools = steps.flatMap(({ item }) =>
+        item.kind === "tool" ? [item.tool] : [],
+      );
+      return {
+        steps,
+        rows: rows.map((row) => ("text" in row ? { ...row, tools } : row)),
+      };
+    };
     const current = renderSteps(
       run && (run.steps.length || !fallback.steps.length) ? run : fallback,
     );
@@ -497,12 +519,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           ...current.rows,
         ]
       : current.rows;
-    const childTools = workflow
-      ? current.steps.flatMap(({ item }) =>
-          item.kind === "tool" ? [item.tool] : [],
-        )
-      : undefined;
-    return { rows, current, childTools };
+    return { rows, current };
   }, [run, wallets, fallback, workflow, viewKey]);
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
@@ -516,6 +533,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     status,
     stagedCount,
     open,
+    !workflow && !!taskName && status === "completed" && stagedCount === 0,
   );
 
   // Children only animate the first time they are shown, so reopening a folded
@@ -578,7 +596,8 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
                 <WorkingNote
                   key={entry.key}
                   text={entry.text}
-                  tools={childTools}
+                  tools={entry.tools}
+                  workflow={workflow}
                   animate={childAnimate}
                   active={childActive}
                 />

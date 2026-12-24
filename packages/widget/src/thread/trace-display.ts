@@ -1,6 +1,7 @@
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
   buildTraceItems,
+  isPackageChip,
   parseRecord,
   showToolStep,
   type TracePart,
@@ -45,6 +46,121 @@ export function activityItems(steps: readonly TaskRunStep[]) {
   return buildTraceItems(parts, []);
 }
 
+// Historical hosts did not tell apart a partial scan, an empty result and
+// an absent account. Only reconstruct them for built-ins with complete data.
+// Never display a chain's free-form failure note or invent a balance.
+function historicalRead(
+  tool: string,
+  result: unknown,
+):
+  | { title?: string; note?: Extract<DisplayChip, { kind: "text" }> }
+  | undefined {
+  if (
+    tool !== "portfolio_read" &&
+    tool !== "svm_get_account_info" &&
+    tool !== "evm_get_contract" &&
+    tool !== "search_tokens"
+  )
+    return;
+  const data = parseRecord(result);
+  if (!data) return;
+  if (tool === "evm_get_contract") {
+    if (
+      Array.isArray(data.contracts) &&
+      !data.contracts.length &&
+      (data.count === undefined || data.count === 0) &&
+      (data.found === undefined || data.found === false)
+    )
+      return {
+        title: "Searched contracts",
+        note: { kind: "text", icon: "glyph:search", label: "not found" },
+      };
+    return;
+  }
+  if (tool === "search_tokens") {
+    if (Array.isArray(data.results) && !data.results.length)
+      return { title: "Searched tokens" };
+    return;
+  }
+  if (tool === "svm_get_account_info") {
+    if (data.found === false)
+      return {
+        title: "Checked account",
+        note: {
+          kind: "text",
+          icon: "glyph:search",
+          label: "Account not found",
+        },
+      };
+    return;
+  }
+  if (!Array.isArray(data.wallets) || !data.wallets.length) return;
+  const limited = data.wallets.some(
+    (wallet) =>
+      Array.isArray(wallet?.chains) &&
+      wallet.chains.some((chain: unknown) => {
+        const status = parseRecord(chain)?.coverage;
+        return (
+          status === "partial" || status === "failed" || status === "unread"
+        );
+      }),
+  );
+  const empty = data.view === "positions" && data.total_matching === 0;
+  if (limited)
+    return {
+      title: empty ? "Checked positions" : undefined,
+      note: {
+        kind: "text",
+        icon: "glyph:warning",
+        label: empty ? "No matches · data incomplete" : "Incomplete data",
+      },
+    };
+  if (empty)
+    return {
+      title: "Checked positions",
+      note: {
+        kind: "text",
+        icon: "glyph:search",
+        label: "No matching positions",
+      },
+    };
+}
+
+// The host refused a sibling of a failed call before invoking the tool.
+// Only the exact refusal code counts. An upstream message can mention it too.
+export function skippedStep(result: unknown) {
+  return (
+    parseRecord(parseRecord(result)?.error)?.code === "step_staging_failed"
+  );
+}
+
+function failureTitle(tool: string, display: Display, result: unknown) {
+  if (skippedStep(result)) return display.title.running;
+  if (tool === "portfolio_read") return failedPortfolioTitle(result);
+  // A past-tense model topic can claim a quote we never received. Keep
+  // this failure visible even if another provider later returned a rate.
+  if (display.icon === "glyph:quote" && display.tier === 2) {
+    const providers = display.chips.filter(isPackageChip);
+    if (providers.length === 1)
+      return `${providers[0]!.label} quote unavailable`;
+  }
+  return display.title.done;
+}
+
+function failedPortfolioTitle(result: unknown) {
+  const err = parseRecord(parseRecord(result)?.error);
+  if (err?.code === "tool_call_failed" && typeof err.message === "string") {
+    const stale = "unavailable: position needs rediscovery";
+    if (
+      err.message === stale ||
+      err.message.startsWith(stale + ". Refresh positions once ") ||
+      err.message.startsWith("position_not_found: ")
+    )
+      return "Position needs refresh";
+  }
+  return "Portfolio read failed";
+}
+
 /** A step's row: the host's display, else its tool name and status. */
 export function stepView(
   toolName: string,
@@ -52,6 +168,7 @@ export function stepView(
   done: boolean,
   result?: unknown,
   wallets?: readonly PortfolioWalletInfo[],
+  args?: unknown,
 ): StepView {
   const outcome = stepOutcome(display, done ? result : undefined);
   if (!display)
@@ -69,24 +186,91 @@ export function stepView(
       outcome,
     };
   const original = display;
+  const skipped = done && outcome === "failed" && skippedStep(result);
   if (done && outcome === "success" && toolName === "portfolio_read")
     display = portfolioReadDisplay(display, result, wallets);
-  const { chips } = display;
-  const details = traceDetails(display);
+  const legacy =
+    done && outcome === "success"
+      ? historicalRead(toolName, result)
+      : undefined;
+  // This is a presentation note, not another wire chip. Retain the host's
+  // original four facts when reconstructing coverage on older snapshots.
+  const note = legacy?.note;
+  const chips = skipped
+    ? display.chips.map((chip) =>
+        chip.kind === "status" && chip.status === "failed"
+          ? { ...chip, label: "Skipped" }
+          : chip,
+      )
+    : note &&
+        !display.chips.some(
+          (chip) =>
+            chip.kind === "text" &&
+            chip.icon === note.icon &&
+            chip.label === note.label,
+        )
+      ? [...display.chips, note]
+      : display.chips;
+  let details = traceDetails(display);
+  // Prefer a specific host explanation. A generic status adds nothing
+  // to the existing detail disclosure and must not replace its contents.
+  const reason = skipped
+    ? "An earlier step failed"
+    : display.result?.kind === "problem" && display.result.chip.label;
+  if (
+    done &&
+    outcome === "failed" &&
+    reason &&
+    !["Failed", "Tool call failed", "Tool failed"].includes(reason) &&
+    !details?.some(
+      (d) =>
+        d.label === "Reason" || d.value === reason || d.chip?.label === reason,
+    ) &&
+    !display.chips.some((c) => c.kind === "status" && c.label === reason)
+  ) {
+    details = [...(details ?? []), { label: "Reason", value: reason }];
+  }
+  const miss =
+    legacy?.title &&
+    (toolName === "evm_get_contract" || toolName === "search_tokens");
+  // Old hosts grouped misses and decoded only the result. Add just the
+  // bounded lookup fields, never the entire request or executable data.
+  if (miss && display.group) {
+    const input = parseRecord(args);
+    const fields =
+      toolName === "search_tokens"
+        ? ["query"]
+        : ["protocol", "name", "symbol", "contract_type", "version"];
+    const search = fields.flatMap((field) => {
+      const value = input?.[field];
+      if (
+        typeof value !== "string" ||
+        !/^[a-z0-9][a-z0-9 _-]{0,47}$/i.test(value)
+      )
+        return [];
+      const label = field[0]!.toUpperCase() + field.slice(1).replace("_", " ");
+      return [{ label, value }];
+    });
+    if (search.length) details = [...search, ...(details ?? [])];
+  }
   return {
     ...(display !== original && { portfolio: true }),
     icon: display.icon,
     title:
-      done && outcome === "failed" && toolName === "portfolio_read"
-        ? "Portfolio read failed"
+      done && outcome === "failed"
+        ? failureTitle(toolName, display, result)
         : done
-          ? display.title.done
+          ? (legacy?.title ?? display.title.done)
           : display.title.running,
     chips,
     quiet: display.quiet === true,
     done,
     outcome,
-    display: details === display.details ? display : { ...display, details },
+    display: miss
+      ? { ...display, group: undefined, details }
+      : details === display.details
+        ? display
+        : { ...display, details },
   };
 }
 

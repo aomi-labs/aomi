@@ -26,6 +26,19 @@ inline tool message carries `display` (OpenAPI `Display`), and so does every
 `CommitView`. The widget supplies group headings and counts. Portal and
 embedded widgets consume the same implementation.
 
+A contract reference can name a verified token issued by that contract.
+For a stored answer the widget also checks its original call's subject
+and detail chips. It uses a token label only when the network, address
+and full name agree and every matching copy is vouched and consistent.
+The contract preview and package mark stay attached to the reference.
+
+In the activity sidebar and the signing page, a later transaction that is
+waiting on its predecessor shows Queued. An available signature stays
+actionable. The wallet plan includes the transport of an existing attempt,
+so a member already sent as part of a bundle keeps the group's progress
+even when the current wallet no longer supports bundling. An unavailable
+or legacy review that cannot be signed does not become a queued action.
+
 Main chat, subagents, instruction workflows and scripts share tool rows.
 Within each attempt, successful output pages join their producer by call ID.
 Failed or unmatched pages remain visible. Notes separate groups of repeated
@@ -160,6 +173,9 @@ step and offers Continue. The widget never retries automatically.
 
 ## Bursts
 
+The entire heading toggles the burst. Decorative chip icons leave pointer
+handling to their wrapper so a redraw during focus cannot consume the click.
+
 A burst groups consecutive steps between child rows and prose. Adjacent
 wallet requests form a separate burst. Two or more share one “Wallet
 requests” heading and count. Each keeps its own wallet, chain and status
@@ -181,12 +197,19 @@ after them. Open the burst to see each activation's package name and icon.
 The five-row window follows the newest work while running and opens at the
 first step on replay. “Show all” expands the list in place.
 
-A closed burst shows the most recent unresolved failure. Later successful,
-non-quiet work can take the heading from a failed read. A failed action
-such as staging or simulation keeps the heading until the same tool succeeds
-with identical recorded, nonempty arguments. Signing failures always remain
-prominent. Otherwise the heading shows the newest non-quiet row, or the last
-row if all are quiet.
+A closed burst keeps unresolved action failures visible. Only a matching
+preparation or simulation can retire its own failure. Signing and submission
+failures remain. A later successful result can lead after a lookup. The
+failed lookup stays in the list. Opening the row shows the host’s short
+reason alongside decoded fields. A generic status leaves the original
+diagnostics available on request. Pages read from saved output stay with
+their producer, including when that step failed.
+
+A group opens into the standard compact list. The header announces the
+number of calls and any coverage warning to screen readers. A quote shows
+its short amount and keeps the supplied precision on hover. The click area
+of a disclosure extends into the gap around its visible label.
+
 A muted “N steps” counts all steps in the list as they arrive, even while
 the heading animates. A single step has no count.
 The old title fades up and out as the new row slides in from below.
@@ -210,7 +233,7 @@ equality only, never parsed) fold silently into one row under the steps' own
 title (a running one's while any runs). Writes, failures and waiting steps stay their own rows, and a
 different step in between starts a new run. Its chips are the ones every
 member shares (chain, target) and, when every member is about a different
-subject, the exact total of one asset. Opening the row lists the members, the
+subject, the exact total of one asset. Quotes and partial results never contribute to a group total. Opening the row lists the members, the
 ones that found something first, each with its own subject (else its title)
 and amount (what the shared chips do not already say), and its own details
 toggle keyed by call id. The header and
@@ -254,3 +277,32 @@ newest row, rolling in live), one-step bursts, group members, counterparty
 contract chips and no-wrap.
 `tests/e2e/journeys/tool-turn-trace.spec.ts` and `tx-review-sign.spec.ts`
 cover the trace and review on the Portal and embedded widget.
+
+### Transferred amounts
+
+A preparation with one exact planned amount and one matching simulated debit
+shows that debit once. This requires a unique link to a single step and the
+same verified asset, scale and raw amount. Quotes, allowances, cross-chain
+routes and ambiguous batches retain their separate evidence. A simulation
+summary gives the first visible incoming amount a place beside the first
+outgoing one before measuring pill widths. The expanded detail keeps all
+evidence from the host.
+
+A completed, named research task keeps its task heading. The last lookup and
+its chips remain together in the expanded rows. A separate continuation adds
+“· resumed” to its name. Retries already grouped with the preceding attempt
+share one heading. Live activity, workflows, failed lookups and transaction
+preparations retain their existing title and status rules.
+
+### Reviewing authority
+
+The approval rows on EVM follow the order of emitted changes. Solana rows
+show differences in account authority. A zero delegate limit and a cleared
+delegate are distinct. A cleared NFT approval does not grant permission to a
+recipient. Pagination keeps permissions together ahead of balance rows and
+counts any left on other pages.
+
+The Permit signature deadline limits submission. A Permit2 expiry describes
+the allowance. Time labels include the year and timezone. Long messages can
+have a shortened preview. Full message preserves the original signing payload
+and shows a UTF-8 interpretation for valid encoded text.

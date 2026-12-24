@@ -25,6 +25,9 @@ import {
   shortAddress,
   normalizeSolanaCluster,
   projectCommitLifecycle,
+  type CommitPresentation,
+  type CommitView,
+  type GroupPlan,
 } from "@aomi-labs/client";
 import { Preview } from "@/thread/reference-preview/card";
 import { Transaction } from "@/thread/reference-preview/transfer";
@@ -34,6 +37,7 @@ import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
 import { faceOf, type ActivityTransaction } from "./model";
 import { focusRing, solanaNetworkName } from "./presentation";
+import { ReviewText } from "./review-text";
 
 /** Where a transaction stands, shared by its card, its History row and the
  * panel's To sign / History split. */
@@ -98,7 +102,7 @@ function useCardFace(tx: ActivityTransaction) {
   return { title, label: tx.label || title, Icon, mark: icon ?? tx.kind };
 }
 
-/** A To sign row's height (`TransactionCard` animates to it). */
+/** A To sign row's minimum height. A wrapped heading may need more. */
 export const ROW_HEIGHT = 84;
 /** How much of the first hidden row shows under a capped well. */
 export const ROW_PEEK = 28;
@@ -119,14 +123,18 @@ export function ToSignWell({
   const count = Children.count(children);
   const capped = max !== undefined && count > max;
   const scroller = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ top: 0, bottom: 0 });
+  const [{ top, below }, setView] = useState({ top: 0, below: 0 });
   const measure = () => {
     const el = scroller.current;
-    if (!el) return;
-    setView({
-      top: el.scrollTop,
-      bottom: el.scrollHeight - el.clientHeight - el.scrollTop,
-    });
+    const rows = el?.firstElementChild;
+    if (!el || !rows) return;
+    // A tall title can take several lines. Count actual rows below the fold,
+    // including the peek, instead of treating extra lines as transactions.
+    const edge = el.getBoundingClientRect().bottom + 2;
+    const hidden = Array.from(rows.children).filter(
+      (row) => row.getBoundingClientRect().bottom > edge,
+    ).length;
+    setView({ top: el.scrollTop, below: hidden });
   };
   useEffect(() => {
     const el = scroller.current;
@@ -135,21 +143,22 @@ export function ToSignWell({
     if (typeof ResizeObserver === "undefined") return;
     // Rows fold open and shut, so the content's height moves on its own.
     const observer = new ResizeObserver(measure);
+    observer.observe(el);
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
   }, [capped]);
-  const below = capped
-    ? Math.max(0, Math.ceil((view.bottom - 2) / ROW_HEIGHT))
-    : 0;
-  const scrollBy = (rows: number) =>
-    scroller.current?.scrollBy({
-      top: rows * ROW_HEIGHT,
+  const move = () => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollBy({
+      top: below ? ROW_HEIGHT : -el.scrollTop,
       behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
     });
+  };
   const rows = (
-    <div className="divide-aomi-border-soft divide-y">
+    <div data-sign-rows className="divide-aomi-border-soft divide-y">
       <AnimatePresence initial={false}>{children}</AnimatePresence>
     </div>
   );
@@ -172,7 +181,7 @@ export function ToSignWell({
           role="region"
           // Scrollable, so it takes focus: arrow keys and Page Down scroll it.
           tabIndex={0}
-          aria-label={`Transactions to sign, in signing order: ${count}, ${max} shown at a time`}
+          aria-label={`Transactions to sign, in signing order: ${count}, up to ${max} shown at a time`}
           onScroll={measure}
           data-scroll
           style={{ maxHeight: max * ROW_HEIGHT + ROW_PEEK }}
@@ -188,7 +197,7 @@ export function ToSignWell({
           data-scroll-fade="top"
           className={cn(
             "from-aomi-well rounded-t-control duration-base pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b to-transparent transition-opacity motion-reduce:transition-none",
-            view.top > 2 ? "opacity-100" : "opacity-0",
+            top > 2 ? "opacity-100" : "opacity-0",
           )}
         />
         <div
@@ -204,7 +213,7 @@ export function ToSignWell({
           scrolls; it names what is out of view and scrolls to it. */}
       <button
         type="button"
-        onClick={() => (below ? scrollBy(1) : scrollBy(-count))}
+        onClick={move}
         className={cn(
           focusRing,
           "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-2 flex items-center gap-2 px-1.5 py-1 transition-colors motion-reduce:transition-none",
@@ -224,16 +233,36 @@ export function isToSign(tx: ActivityTransaction, current: boolean): boolean {
   return live && !transactionProgress(tx).terminal;
 }
 
+/** A send_calls attempt belongs to the whole group even after a wallet
+ * change makes a fresh bundle unavailable. */
+export function waitingForPrevious(
+  commit: CommitView,
+  lifecycle: CommitPresentation,
+  plan?: GroupPlan,
+): string | undefined {
+  return lifecycle.phase === "waiting_predecessor" &&
+    commit.state === "needs_signature" &&
+    commit.signing_mode !== "auto" &&
+    !commit.transaction_id &&
+    !commit.atomic &&
+    !plan?.atomic &&
+    plan?.transport !== "send_calls"
+    ? lifecycle.label
+    : undefined;
+}
+
 /** One transaction's row in the `ToSignWell`: its title, chain and the
  * Stage · Simulate · Commit · Signed bar. The well owns the fill. */
 export function TransactionCard({
   transaction: tx,
   reviewing = false,
+  waitingFor,
   executing,
   current,
 }: {
   transaction: ActivityTransaction;
   reviewing?: boolean;
+  waitingFor?: string;
   executing: boolean;
   /** Staged in the current turn, including its callback turns. */
   current: boolean;
@@ -260,8 +289,9 @@ export function TransactionCard({
   // An unfinished commit or pending action stays live across turns; staged
   // work that never reached either is live only while its turn is current.
   const active = current || tx.commit != null || tx.action?.state === "pending";
-  const animating =
-    (active || executing) && !signed && !rejected && !failed && !terminal;
+  const unfinished = !signed && !rejected && !failed && !terminal;
+  const queued = unfinished && !executing ? waitingFor : undefined;
+  const animating = unfinished && !queued && (active || executing);
   const animatedStep = executing ? 3 : step;
   const pendingStyle = active && !signed && !rejected && !terminal;
   // A message is checked, not simulated: nothing runs on chain. A `signature`
@@ -270,7 +300,7 @@ export function TransactionCard({
   const phases = [
     "Stage",
     tx.kind === "message" ? "Check" : "Simulate",
-    "Commit",
+    queued ? "Queued" : "Commit",
     "Signed",
   ]
     .map((name, index) => ({ name, index }))
@@ -285,7 +315,12 @@ export function TransactionCard({
           ? false
           : { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }
       }
-      animate={{ opacity: 1, height: 84, paddingTop: 12, paddingBottom: 12 }}
+      animate={{
+        opacity: 1,
+        height: "auto",
+        paddingTop: 12,
+        paddingBottom: 12,
+      }}
       exit={
         reduceMotion
           ? undefined
@@ -298,26 +333,26 @@ export function TransactionCard({
       className="group/tx duration-base flex flex-col justify-center overflow-hidden bg-transparent px-3 transition-colors motion-reduce:transition-none"
       data-pending={pendingStyle || undefined}
       aria-description={
-        reviewing && pendingStyle
+        reviewing && pendingStyle && !queued
           ? "Included in the current wallet request"
           : undefined
       }
       data-testid="activity-transaction"
     >
-      <div>
+      <div className="flex min-h-[60px] flex-col justify-center">
         <div className="flex items-center gap-2">
           <span data-card-mark={mark} className="contents">
             <Icon className="text-aomi-muted size-4 shrink-0" />
           </span>
           <span
             data-card-title
-            className="type-control min-w-0 flex-1 truncate font-medium"
+            className="type-control min-w-0 flex-1 leading-4 font-medium wrap-anywhere"
             title={label}
           >
-            {title}
+            <ReviewText>{title}</ReviewText>
           </span>
           {network && (
-            <StatusPill className="max-w-[128px] font-normal">
+            <StatusPill className="max-w-[128px] shrink-0 font-normal">
               {createElement(Chain, { className: "size-3 shrink-0" })}
               <span className="truncate" title={network}>
                 {network}
@@ -330,7 +365,8 @@ export function TransactionCard({
             "mt-2.5 grid gap-1.5",
             phases.length === 3 ? "grid-cols-3" : "grid-cols-4",
           )}
-          aria-label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}`}
+          role="group"
+          aria-label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}${queued ? ". " + queued : ""}`}
         >
           {phases.map(({ name, index }) => (
             <div
@@ -342,7 +378,9 @@ export function TransactionCard({
                     : signed
                       ? "Signed"
                       : "Not yet signed"
-                  : name
+                  : index === 2 && queued
+                    ? queued
+                    : name
               }
             >
               <div
@@ -455,7 +493,7 @@ export function HistoryRow({
       {status.word}
       {href ? (
         <ArrowUpRightIcon
-          className="size-3 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px motion-reduce:transition-none"
+          className="size-3 transition-transform group-hover/row:translate-x-px group-hover/row:-translate-y-px motion-reduce:transition-none"
           aria-hidden="true"
         />
       ) : null}
@@ -547,7 +585,7 @@ export function HistoryRow({
       <div
         role="status"
         className={cn(
-          "type-meta wrap-anywhere pb-1 pl-6",
+          "type-meta pb-1 pl-6 wrap-anywhere",
           check?.state === "failed" ? "text-aomi-danger" : "text-aomi-muted",
         )}
       >

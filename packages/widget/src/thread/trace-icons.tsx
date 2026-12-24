@@ -1,4 +1,4 @@
-import type { FC, SVGProps } from "react";
+import { createContext, useContext, type FC, type SVGProps } from "react";
 import {
   AppWindowIcon,
   ArchiveIcon,
@@ -132,6 +132,24 @@ function markUrl(key?: string): string | undefined {
   return undefined;
 }
 
+// Read at render time. A cached component can appear under different accounts.
+// A null map is still loading. A null value means this row has no icon.
+export const TracePackageUrls = createContext<ReadonlyMap<
+  string,
+  string | null
+> | null>(new Map());
+
+function useMarkUrl(key?: string) {
+  const urls = useContext(TracePackageUrls);
+  if (key?.startsWith("package:")) {
+    if (!urls) return null;
+    const url = urls.get(key.slice("package:".length));
+    if (url !== undefined) return url;
+  }
+  // Old transcripts can reference packages outside the current catalog.
+  return markUrl(key);
+}
+
 /** What a token mark draws besides its key: where a derivative comes from
  * (`badge`, an icon key) and, for the generic disc, the token's `symbol`. */
 export type TokenMark = { badge?: string; symbol?: string };
@@ -141,8 +159,8 @@ export type TokenMark = { badge?: string; symbol?: string };
 const tokenIcon = (id: string, { badge, symbol }: TokenMark) =>
   cached(`token:${id}|${badge ?? ""}|${symbol ?? ""}`, () => {
     const url = markUrl(`token:${id}`);
-    const badgeUrl = markUrl(badge);
     return function TraceToken({ className }) {
+      const badgeUrl = useMarkUrl(badge);
       return (
         <TokenIcon
           iconUrl={url}
@@ -157,8 +175,8 @@ const tokenIcon = (id: string, { badge, symbol }: TokenMark) =>
 /** A package's mark from the icon route, else the package glyph. */
 const packageIcon = (id: string) =>
   cached(`package:${id}`, () => {
-    const url = markUrl(`package:${id}`);
     return function TracePackage({ className }) {
+      const url = useMarkUrl(`package:${id}`);
       return <PackageMark iconUrl={url} className={className} />;
     };
   });

@@ -510,6 +510,7 @@ export type TaskRunState = {
     callId: string;
     toolName?: string;
     label: string;
+    resumed?: boolean;
     agent: string;
     status: TaskRunStatus;
     startedAt: number;

@@ -1,6 +1,7 @@
 import type { Action as WalletAction, SessionAction as Action, ActionResult } from "../agent/types";
 import type { CommitController, CommitView } from "../commits";
 import { TypedEventEmitter } from "../event";
+import { replacesAction } from "../session/action-ack";
 import {
   canExecute,
   execute,
@@ -53,7 +54,7 @@ export class ActionHandler extends TypedEventEmitter<ActionHandlerEvents> {
 
   ingest(action: Action): boolean {
     const previous = this.actions.get(action.id);
-    if (previous && previous.revision >= action.revision) return false;
+    if (previous && !replacesAction(previous, action)) return false;
     this.actions.set(action.id, action);
 
     const attempt = this.attempts.get(action.id);

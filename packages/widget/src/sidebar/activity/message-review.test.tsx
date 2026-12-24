@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
   CommitReview,
@@ -109,6 +109,145 @@ describe("message commit review", () => {
     expect(screen.getByRole("button", { name: "Sign message" })).toBeEnabled();
   });
 
+  it.each(["0", "-1", ""])(
+    "warns about a conflicting unlimited cap %j",
+    (amount) => {
+      show(
+        review({
+          kind: "permit2",
+          rows: [
+            {
+              kind: "allowance",
+              spender: SPENDER,
+              token: USDC,
+              amount,
+              unlimited: true,
+              expires_at: 2 ** 48,
+            },
+          ],
+        }),
+      );
+      const row = rows()[0]!;
+      expect(within(row).getByRole("alert")).toHaveTextContent(
+        "Spending limit unknown",
+      );
+      expect(row).toHaveTextContent("expiry unknown");
+      expect(row).not.toHaveTextContent(/Unlimited|no expiry/);
+    },
+  );
+
+  it.each([
+    {
+      kind: "permit",
+      seconds: Date.UTC(2036, 0, 15) / 1000,
+      match: /Signature deadline .*2036.* · No allowance expiry stated/,
+    },
+    {
+      kind: "permit",
+      seconds: undefined,
+      match: /Signature deadline unknown · No allowance expiry stated/,
+    },
+    {
+      kind: "permit",
+      seconds: 2 ** 48 - 1,
+      match: /No practical signature deadline · No allowance expiry stated/,
+    },
+    { kind: "permit2", seconds: 0, match: /expires in the approval block/ },
+    {
+      kind: "permit2",
+      seconds: Date.UTC(2036, 0, 15) / 1000,
+      match: /until .*2036/,
+    },
+    { kind: "permit2", seconds: undefined, match: /expiry unknown/ },
+    { kind: "permit2", seconds: -1, match: /expiry unknown/ },
+    { kind: "permit2", seconds: 2 ** 48, match: /expiry unknown/ },
+  ] as const)(
+    "distinguishes $kind timing at $seconds",
+    ({ kind, seconds, match }) => {
+      show(
+        review({
+          kind,
+          rows: [
+            {
+              kind: "allowance",
+              token: USDC,
+              spender: SPENDER,
+              amount: "3",
+              unlimited: false,
+              expires_at: seconds,
+            },
+          ],
+        }),
+      );
+      expect(rows()[0]).toHaveTextContent(match);
+      if (kind === "permit")
+        expect(rows()[0]).not.toHaveTextContent(
+          "may spend token 0x8335…2913 · until",
+        );
+    },
+  );
+
+  it.each(["evm", "svm"] as const)(
+    "keeps the full %s UTF-8 message beyond the preview",
+    (chain) => {
+      const prefix = "ë🌊".repeat(140);
+      const full = prefix + " End of message <b>literal</b>";
+      const bytes = new TextEncoder().encode(full);
+      const base64 = btoa(String.fromCharCode(...bytes));
+      const hex =
+        "0x" +
+        Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+          "",
+        );
+      const req = review({
+        kind: "generic",
+        rows: [{ kind: "text", text: prefix }],
+      });
+      if (req.type !== "sign") throw new Error("expected a message signature");
+      show(
+        chain === "svm"
+          ? {
+              ...req,
+              chainFamily: "svm",
+              executionKind: "svm_message",
+              payloads: [{ kind: "svm_message", message_base64: base64 }],
+            }
+          : { ...req, payloads: [{ kind: "evm_personal", message: hex }] },
+      );
+      expect(rows()[0]).toHaveTextContent("Message preview");
+      const detail = screen
+        .getByText("Full message", { selector: "summary" })
+        .closest("details")!;
+      expect(detail).toHaveTextContent("UTF-8 interpretation");
+      expect(detail).toHaveTextContent(full);
+      expect(detail.querySelector("b")).toBeNull();
+      expect(detail).toHaveTextContent(chain === "svm" ? base64 : hex);
+    },
+  );
+
+  it.each(["0x80", "0x686", "0xGG", "0x686i", "plain text"])(
+    "preserves %s without asserting it decodes",
+    (message) => {
+      const req = review({ kind: "generic", rows: [] });
+      if (req.type !== "sign") throw new Error("expected a message signature");
+      show({ ...req, payloads: [{ kind: "evm_personal", message }] });
+      const detail = screen
+        .getByText("Full message", { selector: "summary" })
+        .closest("details")!;
+      expect(detail).toHaveTextContent(message);
+      expect(detail).not.toHaveTextContent("UTF-8 interpretation");
+    },
+  );
+
+  it("uses the same expandable text for a long decoded message", () => {
+    const text = "Long message ".repeat(20).trim();
+    show(review({ kind: "generic", rows: [{ kind: "text", text }] }));
+    expect(screen.getByText(text)).toHaveClass("line-clamp-2", "wrap-anywhere");
+    expect(
+      screen.getByText("Full message", { selector: "summary" }),
+    ).toBeVisible();
+  });
+
   it("reads an unlimited allowance as Unlimited", () => {
     show(
       review({
@@ -153,10 +292,12 @@ describe("message commit review", () => {
     expect(sell).toHaveTextContent("You sell");
     expect(sell).toHaveTextContent("−1 USDC");
     expect(receive).toHaveTextContent("You receive at least");
-    expect(receive).toHaveTextContent("+250000000000000 0x420000…000006");
+    expect(receive).toHaveTextContent(
+      "+250,000,000,000,000 raw units · 0x420000…000006",
+    );
   });
 
-  it("rounds a cap up and a minimum receive down, exact on tap", () => {
+  it("shows the full cap and minimum receive before approval", () => {
     show(
       review({
         kind: "cow_order",
@@ -179,13 +320,10 @@ describe("message commit review", () => {
       }),
     );
     const [cap, receive] = rows();
-    expect(cap).toHaveTextContent("≤ 1,001 USDC");
-    expect(receive).toHaveTextContent("+1,999 USDC");
-    // Touch has no hover: a tap shows the exact amount.
-    const amount = within(receive!).getByRole("button", { pressed: false });
-    expect(amount).toHaveAttribute("title", "1,999.51 USDC");
-    fireEvent.click(amount);
+    expect(cap).toHaveTextContent("≤ 1,000.49 USDC");
     expect(receive).toHaveTextContent("+1,999.51 USDC");
+    expect(within(receive!).queryByRole("button")).toBeNull();
+    expect(within(cap!).getByText("≤ 1,000.49")).toHaveClass("wrap-anywhere");
   });
 
   it("shows a sign-in request's domain and statement", () => {
@@ -207,6 +345,44 @@ describe("message commit review", () => {
     const [row] = rows();
     expect(row).toHaveTextContent("Sign in to hoodit.agent");
     expect(row).toHaveTextContent("Sign in to Hoodit.");
+  });
+
+  it("wraps the full sign-in origin and bounds the statement", () => {
+    const domain = `${"wallet.".repeat(15)}unrelated.example`;
+    const statement = "Sign in. ".repeat(40).trim();
+    show(
+      review({
+        kind: "sign_in",
+        rows: [{ kind: "sign_in", domain, statement }],
+      }),
+    );
+    const row = rows()[0]!;
+    const title = within(row).getByText(`Sign in to ${domain}`);
+    expect(title).toHaveClass("wrap-anywhere");
+    expect(title).not.toHaveClass("truncate");
+    expect(within(row).getByText(statement)).toHaveClass("line-clamp-2");
+  });
+
+  it("cannot turn an invalid signed cap into a zero or unlimited permission", () => {
+    show(
+      review({
+        kind: "permit",
+        rows: [
+          {
+            kind: "allowance",
+            token: USDC,
+            spender: SPENDER,
+            amount: "-1",
+            unlimited: false,
+          },
+        ],
+      }),
+    );
+    const row = rows()[0]!;
+    expect(within(row).getByRole("alert")).toHaveTextContent(
+      "Spending limit unknown",
+    );
+    expect(row).not.toHaveTextContent(/Unlimited|≤/);
   });
 
   it("warns about a message Aomi can't read and shows what is signed", () => {

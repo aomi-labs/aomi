@@ -2841,6 +2841,7 @@ export class CommitHandle {
     canSign(signer?: CommitSigner): boolean;
     // (undocumented)
     close(): void;
+    get groupPlan(): GroupPlan;
     get groupView(): CommitRefView;
     get kind(): CommitKind;
     get members(): CommitHandle[];

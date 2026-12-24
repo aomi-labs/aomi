@@ -86,7 +86,8 @@ export const TraceLine: FC<{
           ref={fit.pills}
           data-testid="trace-burst-chips"
           className={cn(
-            "flex shrink-0 items-center gap-1.5",
+            // The button stays the pointer target when a logo redraws.
+            "flex shrink-0 items-center gap-1.5 [&_svg]:pointer-events-none",
             (icon === "glyph:package" || failed) &&
               "max-w-[50%] [&>*]:shrink-0",
           )}

@@ -63,17 +63,33 @@ const splitSegment = cn(
 /** A label in its full form, or its short form when the card is narrow
  * (the review is the `review` container). One line either way. The
  * element that holds it carries the full form as its accessible name. */
-function Fit({ full, short }: { full: string; short?: string }) {
+function Fit({
+  full,
+  short,
+  batch,
+}: {
+  full: string;
+  short?: string;
+  batch?: boolean;
+}) {
   if (!short || short === full)
     return <span className="min-w-0 truncate">{full}</span>;
   return (
     <>
-      <span className="@max-[17.5rem]/review:hidden min-w-0 truncate">
+      <span
+        className={cn(
+          "min-w-0 truncate",
+          batch ? "@max-[20rem]/review:hidden" : "@max-[17.5rem]/review:hidden",
+        )}
+      >
         {full}
       </span>
       <span
         aria-hidden="true"
-        className="@max-[17.5rem]/review:inline hidden min-w-0 truncate"
+        className={cn(
+          "hidden min-w-0 truncate",
+          batch ? "@max-[20rem]/review:inline" : "@max-[17.5rem]/review:inline",
+        )}
       >
         {short}
       </span>
@@ -187,8 +203,7 @@ export function TransactionReview({
   }, [review.id, review.revision]);
   const request = review.request;
   if (request.type === "user_input") return null;
-  const simulation =
-    request.type === "sign" ? undefined : request.simulation;
+  const simulation = request.type === "sign" ? undefined : request.simulation;
   const eligibility = reviewEligibility(request);
   // A message commit: its decoded rows and its check stand in for the
   // simulation; nothing runs on chain.
@@ -249,7 +264,7 @@ export function TransactionReview({
       data-testid={testIds.txReview}
       data-action-id={review.id}
       aria-label="Wallet impact"
-      className="@container/review text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow mt-3 min-w-0 motion-reduce:animate-none"
+      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow @container/review mt-3 min-w-0 motion-reduce:animate-none"
     >
       {warnings.length > 0 && (
         <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning rounded-card type-meta mb-3 border p-3">
@@ -322,11 +337,22 @@ export function TransactionReview({
           >
             {message ? "Full message" : "Signing request"}
           </summary>
-          <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all p-2">
-            {message
-              ? message.payloads
-                  .map((payload) =>
-                    payload.kind === "evm_personal"
+          {message ? (
+            message.payloads.map((payload, i) => {
+              const decoded = messageText(payload);
+              return (
+                <div key={i}>
+                  {decoded && (
+                    <>
+                      <p className="mt-2">UTF-8 interpretation</p>
+                      <pre dir="auto" className={messageStyle}>
+                        {decoded}
+                      </pre>
+                      <p className="mt-2">Original payload</p>
+                    </>
+                  )}
+                  <pre className={messageStyle}>
+                    {payload.kind === "evm_personal"
                       ? payload.message
                       : JSON.stringify(
                           payload.kind === "evm_typed_data"
@@ -334,11 +360,16 @@ export function TransactionReview({
                             : payload,
                           null,
                           2,
-                        ),
-                  )
-                  .join("\n\n")
-              : JSON.stringify(request, null, 2)}
-          </pre>
+                        )}
+                  </pre>
+                </div>
+              );
+            })
+          ) : (
+            <pre className={messageStyle}>
+              {JSON.stringify(request, null, 2)}
+            </pre>
+          )}
         </details>
       )}
       {status && (
@@ -464,7 +495,7 @@ export function TransactionReview({
               {sending ? (
                 <Fit full={busyLabel} />
               ) : (
-                <Fit full={label[0]} short={label[1]} />
+                <Fit full={label[0]} short={label[1]} batch={count > 1} />
               )}
             </AomiButton>
           ))}
@@ -482,7 +513,7 @@ function SigningRequestMetadata({
     <dl className="border-aomi-border bg-aomi-raised rounded-card type-meta grid gap-2 border p-3">
       <div className="flex items-start justify-between gap-3">
         <dt className="text-aomi-muted">Submitted by</dt>
-        <dd className="max-w-[60%] break-words text-right font-medium">
+        <dd className="max-w-[60%] text-right font-medium break-words">
           {request.broadcaster}
         </dd>
       </div>
@@ -496,6 +527,37 @@ const addressForms = (address: string) =>
   (address.startsWith("0x") ? [6, 4, 2] : [4, 2, 0]).map((head) =>
     shortAddress(address, { head, tail: 4 }),
   );
+
+const messageStyle =
+  "bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto p-2 break-all whitespace-pre-wrap";
+
+/** Render a readable interpretation alongside the bytes, never in their place. */
+function messageText(
+  payload: Extract<ActionRequest, { type: "sign" }>["payloads"][number],
+): string | undefined {
+  try {
+    let bytes: Uint8Array;
+    if (payload.kind === "svm_message") {
+      bytes = Uint8Array.from(atob(payload.message_base64), (c) =>
+        c.charCodeAt(0),
+      );
+    } else if (
+      payload.kind === "evm_personal" &&
+      /^0x(?:[\da-fA-F]{2})+$/.test(payload.message)
+    ) {
+      const hex = payload.message.slice(2);
+      bytes = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < bytes.length; i++)
+        bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    } else return;
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      bytes,
+    );
+  } catch {
+    // Invalid base64 or binary content has no trustworthy text interpretation.
+    return undefined;
+  }
+}
 
 /** The signer's wallet app as the wallet menu names it: the agent wallet,
  * else the person's own wallet row, else the trace's pill. Only a brand with
@@ -679,7 +741,7 @@ function ReviewFacts({
         onClick={() => setOpen(!open)}
         className={cn(
           focusRing,
-          "rounded-control group/facts -mx-1 flex w-fit min-w-0 max-w-[calc(100%_+_0.5rem)] items-center gap-1.5 whitespace-nowrap px-1 text-left",
+          "rounded-control group/facts -my-1.5 flex w-fit max-w-full min-w-0 items-center gap-1.5 py-1.5 text-left whitespace-nowrap",
         )}
       >
         {checkLabel ? (

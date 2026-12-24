@@ -759,6 +759,30 @@ describe("AssistantTurnParts lifecycle", () => {
     expect(view.getByText("Waiting for your signature")).toBeInTheDocument();
   });
 
+  it("adds a late explanation to the open trace without settling the question", async () => {
+    state.turnState = "awaiting_action";
+    state.events = [
+      { type: "turn_state_changed", turn_id: "turn-1", state: "awaiting_action" },
+    ];
+    state.pendingActions = [
+      {
+        type: "action",
+        turn_id: "turn-1",
+        state: "pending",
+        request: { type: "user_input", kind: "form" },
+      },
+    ];
+    const view = render(<AssistantTurnParts />);
+    expect(view.getByText("Waiting for your input")).toBeInTheDocument();
+    state.answerText = "The name alone is ambiguous.";
+    view.rerender(<AssistantTurnParts />);
+    const explanation = await view.findByText(state.answerText);
+    expect(explanation).toBeVisible();
+    expect(explanation.closest(".aui-working-note")).toBeInTheDocument();
+    expect(view.container.querySelector(".aui-working-answer")).toBeNull();
+    expect(view.getByText("Waiting for your input")).toBeInTheDocument();
+  });
+
   it("shows 'Waiting for your input' instead of 'Waiting for your signature' when awaiting a user_input action", () => {
     state.running = false;
     state.turnState = "awaiting_action";

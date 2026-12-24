@@ -86,6 +86,18 @@ Returns an `AomiRuntimeApi` object with:
 | `setUser(data)`  | Update user state (partial merge)                |
 | `getUserState()` | Read the current canonical UserState             |
 
+The outermost `<ExtUserProvider includeDeviceTimeZone>` opts in to a local
+clock hint. Portal enables it for chat. Other clients omit it by default.
+With this option, `getUserState()` reads the browser's current IANA zone at
+the start of each turn and returns it in `ext.device_tz`. A retry uses the
+original request. The stored React state stays unchanged.
+
+An explicit `preferences.schedule.tz` takes precedence. Pass `null` to clear
+the thread preference and suppress automatic inference. A device hint is
+specific to the turn. Clock results, the resulting schedule and the assistant's
+reply can contain the zone and may appear in chat history. Changing devices
+does not edit existing schedules.
+
 **Thread API**
 
 | Property                  | Description                |

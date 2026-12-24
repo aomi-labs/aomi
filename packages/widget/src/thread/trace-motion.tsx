@@ -220,9 +220,9 @@ export const Fold: FC<{
     )}
     style={{ transitionTimingFunction: EASE }}
   >
-    {/* The clip box reaches 8px past each side so the rows' focus outlines and
-        optically nudged icons are not cut; content keeps its position. */}
-    <div className="relative -mx-2 min-h-0 overflow-hidden px-2">
+    {/* Allow room for the last focus outline as well as the nudged icons.
+        Matching negative margins keep the fold's layout unchanged. */}
+    <div className="relative -mx-2 -mb-1.5 min-h-0 overflow-hidden px-2 pb-1.5">
       {children}
     </div>
   </div>
@@ -354,7 +354,7 @@ export const StepWindow: FC<{
           role={capped ? "group" : undefined}
           aria-label={capped ? "Steps" : undefined}
           className={cn(
-            "aui-working-trace-scroll rounded-control",
+            "aui-working-trace-scroll rounded-control -mr-1.5 pr-1.5",
             capped ? "overflow-y-auto" : "overflow-hidden",
           )}
           style={{ maxHeight: capped ? cap : undefined }}

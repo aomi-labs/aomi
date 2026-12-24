@@ -74,6 +74,15 @@ export const ToolChipView: FC<{
 }> = ({ chip, index = 0, animate = false, compact = false, inControl }) => {
   const { packages } = useTraceAttribution();
   const Glyph = chipGlyph(chip, packages);
+  // A partial scan can't establish absence. Save the zero-match detail
+  // for the open step so the action still fits beside the warning.
+  const label =
+    inControl &&
+    chip.kind === "text" &&
+    chip.icon === "glyph:warning" &&
+    chip.label === "No matches · data incomplete"
+      ? "Incomplete data"
+      : chipLabel(chip);
   const quantity =
     chip.kind === "amount" || chip.kind === "unbound" || chip.kind === "count";
   const markClass = cn(
@@ -85,12 +94,12 @@ export const ToolChipView: FC<{
       title={chipTitle(chip)}
       data-chip={chip.kind}
       className={cn(
-        "bg-aomi-surface-2 text-aomi-muted type-label inline-flex items-center gap-1.5 whitespace-nowrap rounded-full tabular-nums leading-none",
+        "bg-aomi-surface-2 text-aomi-muted type-label inline-flex items-center gap-1.5 rounded-full leading-none whitespace-nowrap tabular-nums",
         "max-w-full",
         quantity ? "shrink-0" : "min-w-0",
         compact
           ? "min-h-[22px]"
-          : "has-aria-pressed:h-auto has-aria-pressed:min-h-[26px] h-[26px] px-2.5",
+          : "h-[26px] px-2.5 has-aria-pressed:h-auto has-aria-pressed:min-h-[26px] [&>button]:scroll-mt-12 [&>button]:self-stretch",
         animate &&
           "animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both duration-base motion-reduce:animate-none",
       )}
@@ -113,17 +122,17 @@ export const ToolChipView: FC<{
         Glyph && <Glyph className={markClass} />
       )}
       <ExactAmount
-        shown={chipLabel(chip)}
+        shown={label}
         exact={inControl ? undefined : chipExact(chip)}
         className={cn(
           "min-w-0 leading-4",
           !quantity && "truncate",
           compact &&
             quantity &&
-            "whitespace-normal text-left [overflow-wrap:anywhere]",
+            "text-left [overflow-wrap:anywhere] whitespace-normal",
           !compact &&
             quantity &&
-            "aria-pressed:whitespace-normal aria-pressed:[overflow-wrap:anywhere]",
+            "aria-pressed:[overflow-wrap:anywhere] aria-pressed:whitespace-normal",
         )}
       />
     </span>

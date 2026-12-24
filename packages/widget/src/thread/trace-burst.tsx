@@ -4,9 +4,12 @@ import { type FC, useEffect, useMemo, useRef } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
+  addressKey,
   contextDisplay,
   contextStepDetail,
   isFinished,
+  isPackageChip,
+  parseRecord,
   readOutputDetail,
   type TraceItem as TraceRowItem,
   type TraceToolPart,
@@ -24,7 +27,12 @@ import {
   useTraceAttribution,
   type TraceAttribution,
 } from "./trace-attribution";
-import { type activityItems, stepView, traceArgs } from "./trace-display";
+import {
+  type activityItems,
+  skippedStep,
+  stepView,
+  traceArgs,
+} from "./trace-display";
 import { Arrive, Fold, Grow, StepWindow } from "./trace-motion";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
@@ -60,6 +68,7 @@ function toStep(
         done,
         tool.result,
         wallets,
+        tool.args,
       );
       const reads = item.reads && readOutputDetail(item.reads);
       if (reads && view.display?.details?.length) {
@@ -186,46 +195,228 @@ function burstView(lead: StepView, steps: readonly Step[]): StepView {
   };
 }
 
-/** Reads can give way to later progress. A failed action still leads
- * until its exact retry succeeds, and signing failures always lead. */
-function leadOf(rows: readonly TraceRow<Step>[]) {
-  const progress = rows.findLastIndex((row) => {
-    const view = rowView(row);
-    return view.done && !view.quiet && view.outcome === "success";
-  });
-  const failure = rows.findLast((row, index) => {
-    if (row.kind !== "step" || row.step.view.outcome !== "failed") return false;
-    const { item } = row.step;
-    if (item.kind !== "tool" || row.step.view.icon === "glyph:sign")
-      return true;
-    const tier = row.step.view.display?.tier;
+// Display priority also covers workflow, schedule and package writes. Only
+// known read operations can give way to a later success.
+const reads = new Set([
+  "portfolio_read",
+  "search_tokens",
+  "price_history",
+  "evm_call",
+  "evm_get_contract",
+  "evm_get_account_info",
+  "evm_get_context",
+  "svm_get_context",
+  "svm_get_account_info",
+  "svm_get_program",
+  "svm_derive_address",
+  "get_transaction",
+  "list_transactions",
+  "get_user_state",
+  "read_tool_output",
+  "search_docs",
+  "web_search",
+  "web_fetch",
+  "list_skills",
+  "tool_search",
+  "rules_get",
+  "list_schedules",
+  "search_workflows",
+  "get_workflow",
+  "search_runs",
+  "get_run",
+]);
+
+// Display context can come from the result alone. Compare complete calls
+// first, then reject contradictory provider, route or wallet evidence.
+function retryScope({ item, view }: Step) {
+  if (item.kind !== "tool" || !view.display) return;
+  const { toolName, args, argsText, codeCallId } = item.tool;
+  const { tier, chips, group, title, result } = view.display;
+  // Code activity exposes neither the complete call nor a retry identity.
+  if (
+    codeCallId ||
+    toolName === "run_code" ||
+    tier === 0 ||
+    view.icon === "glyph:sign" ||
+    view.icon === "glyph:send" ||
+    view.chips.some((c) => c.kind === "text" && c.icon === "glyph:warning")
+  )
+    return;
+  const input = parseRecord(argsText ?? args);
+  if (!input) return;
+  const keys = Object.keys(input).sort();
+  if (!keys.some((key) => key !== "topic" && input[key] != null)) return;
+  // A stale argument preview must never supersede the actual call.
+  if (argsText !== undefined && args !== undefined) {
+    const actual = parseRecord(args);
     if (
-      index < progress &&
-      (tier === 2 || tier === 3) &&
-      item.tool.toolName !== "run_code"
+      !actual ||
+      Object.keys(actual).length !== keys.length ||
+      keys.some(
+        (key) => JSON.stringify(actual[key]) !== JSON.stringify(input[key]),
+      )
+    )
+      return;
+  }
+
+  const providers = chips.filter(isPackageChip);
+  const pkg = providers[0];
+  if (
+    pkg &&
+    (providers.length !== 1 || pkg.kind !== "text" || !pkg.icon.includes("/"))
+  )
+    return;
+  const wallets = chips.filter((c) => c.kind === "wallet");
+  const networks = chips.filter((c) => c.kind === "chain");
+  if (wallets.length > 1 || networks.length > 1) return;
+  const owner = wallets[0]?.address;
+  if (wallets.length && !owner) return;
+  const network = networks[0];
+  const bound =
+    owner || (typeof input.wallet_id === "string" && input.wallet_id.trim());
+  const portfolio = toolName === "portfolio_read";
+  const chain = input.chain_id ?? input.chain;
+  if (
+    portfolio &&
+    owner &&
+    typeof input.wallet === "string" &&
+    addressKey(input.wallet) !== addressKey(owner)
+  )
+    return;
+  if (
+    network &&
+    ((typeof chain === "number" && network.chain !== `eip155:${chain}`) ||
+      (typeof chain === "string" &&
+        chain.includes(":") &&
+        network.chain !== chain))
+  )
+    return;
+  const builtin = reads.has(toolName) && tier >= 2;
+  // An ungrouped package read can recover only with a complete host
+  // answer. A topic or package-supplied "not found" tag cannot prove it.
+  const miss = chips.some(
+    (chip) =>
+      chip.kind === "text" &&
+      chip.icon === "glyph:search" &&
+      chip.label === "not found",
+  );
+  const answered =
+    !group &&
+    miss &&
+    title.source === "host" &&
+    title.running === "Checking results" &&
+    title.done === "Checked results" &&
+    result?.kind === "answer" &&
+    result.chip.kind === "text" &&
+    result.chip.icon === "glyph:search" &&
+    result.chip.label === "not found";
+  const packageRead =
+    pkg &&
+    tier === 2 &&
+    (view.outcome === "failed" || (group?.key && !miss) || answered) &&
+    !["glyph:prepare", "glyph:approve", "glyph:stage"].includes(view.icon);
+  const draft =
+    tier === 1 &&
+    bound &&
+    (pkg ||
+      ["evm_stage_tx", "svm_stage_tx", "svm_stage_ix"].includes(toolName)) &&
+    ["glyph:prepare", "glyph:approve", "glyph:stage"].includes(view.icon);
+  const simulation =
+    tier === 1 &&
+    view.icon === "glyph:simulate" &&
+    ["evm_simulate", "svm_simulate"].includes(toolName);
+  if (!builtin && !packageRead && !draft && !simulation) return;
+
+  // Walletless package reads require exact arguments, including topic.
+  // Never strip a nested topic, filter, null, commitment or transaction ID.
+  const ignoreTopic = builtin || (packageRead && bound);
+  const fields = keys.filter((key) => !ignoreTopic || key !== "topic");
+  return {
+    key: JSON.stringify([
+      draft || simulation ? view.icon : "read",
+      fields.map((key) => [key, input[key]]),
+    ]),
+    provider: pkg?.kind === "text" ? pkg.icon : undefined,
+    route: network && JSON.stringify([network.chain, network.to]),
+    wallet: owner && addressKey(owner),
+    name: toolName,
+    read: builtin || packageRead,
+    position:
+      portfolio && typeof input.key === "string" && input.key.length > 0,
+    portfolio,
+  };
+}
+
+function recovered(rows: readonly TraceRow<Step>[], index: number, step: Step) {
+  const before = retryScope(step);
+  if (!before) return false;
+  const matches = (later: Step) => {
+    if (
+      later.item.kind !== "tool" ||
+      later.item.tool.toolName !== before.name ||
+      !later.view.done ||
+      later.view.outcome !== "success"
     )
       return false;
-    const { argsText } = item.tool;
-    if (
-      !argsText ||
-      argsText === "undefined" ||
-      argsText === "{}" ||
-      argsText === "null"
-    )
-      return true;
-    const retried = (step: Step) =>
-      step.item.kind === "tool" &&
-      step.item.tool.toolName === item.tool.toolName &&
-      step.item.tool.argsText === argsText &&
-      step.view.done &&
-      step.view.outcome === "success";
-    return !rows
-      .slice(index + 1)
-      .some((later) =>
-        later.kind === "step" ? retried(later.step) : later.steps.some(retried),
-      );
-  });
-  return failure ?? rows.findLast((row) => !rowView(row).quiet) ?? rows.at(-1)!;
+    const after = retryScope(later);
+    // A package can learn its chain from the response. A direct portfolio
+    // read can also learn the wallet or position's package this way. Never
+    // drop evidence already present on a failure, even for an exact retry.
+    return Boolean(
+      after &&
+      before.key === after.key &&
+      (before.provider === after.provider ||
+        (before.position && !before.provider)) &&
+      (before.wallet === after.wallet ||
+        (before.portfolio && !before.wallet)) &&
+      (before.route === after.route || (before.read && !before.route)),
+    );
+  };
+  return rows
+    .slice(index + 1)
+    .some((row) =>
+      row.kind === "step" ? matches(row.step) : row.steps.some(matches),
+    );
+}
+
+/** A later result can lead past a lookup. Keep action failures in front,
+ * and leave the full history on the steps themselves. */
+function leadOf(rows: readonly TraceRow<Step>[]) {
+  let read: TraceRow<Step> | undefined;
+  let skipped: TraceRow<Step> | undefined;
+  let progress = false;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i]!;
+    const view = rowView(row);
+    if (view.done && !view.quiet && view.outcome === "success") progress = true;
+    if (row.kind !== "step" || view.outcome !== "failed") continue;
+    const { item } = row.step;
+    const lookup =
+      item.kind === "tool" &&
+      reads.has(item.tool.toolName) &&
+      (view.display?.tier ?? 0) >= 2 &&
+      view.icon !== "glyph:sign" &&
+      view.icon !== "glyph:send";
+    if (lookup && progress) continue;
+    if (recovered(rows, i, row.step)) continue;
+    // A retry can retire the original error without ever carrying out a
+    // sibling. Keep the refusal behind the cause, ahead of any success.
+    if (item.kind === "tool" && skippedStep(item.tool.result)) {
+      skipped ??= row;
+      continue;
+    }
+    if (!lookup) return row;
+    read ??= row;
+  }
+  return (
+    skipped ??
+    read ??
+    rows.findLast((row) => {
+      const view = rowView(row);
+      return !view.quiet && view.outcome !== "failed";
+    }) ??
+    rows.at(-1)!
+  );
 }
 
 /** One open row: a step or a group whose members open beneath it. */

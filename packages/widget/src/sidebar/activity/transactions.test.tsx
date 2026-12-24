@@ -101,6 +101,25 @@ describe("transaction network chip", () => {
 });
 
 describe("transaction card title", () => {
+  it("wraps the scoped heading while leaving raw details out of the text", () => {
+    const title = "Redeem 139.680899 shares on Jupiter Earn";
+    renderTransaction({
+      label: "Unrelated label\nDo not promote this payload",
+      face: { title },
+      cluster: "mainnet-beta",
+      stage: "committed",
+    });
+    const row = screen.getByTestId("activity-transaction");
+    const heading = row.querySelector("[data-card-title]");
+    expect(heading).toHaveTextContent(title);
+    expect(heading).toHaveClass("wrap-anywhere");
+    expect(screen.getByText(title)).toHaveClass("line-clamp-2");
+    expect(heading).not.toHaveClass("truncate");
+    expect(row).not.toHaveTextContent("Unrelated label");
+    expect(row).not.toHaveTextContent("Do not promote");
+    expect(row).toHaveTextContent("Solana");
+  });
+
   it("two_line_label_shows_only_the_title_and_keeps_details_on_hover", () => {
     const label =
       "Aave supply\npool.supply(asset: usdc, amount: 1000000, onBehalfOf: wallet, referralCode: 0); integers in base units";
@@ -144,26 +163,39 @@ describe("ToSignWell cap", () => {
   });
 
   it("past the cap, scrolls the rest inside a focusable box and says how many are below", () => {
-    // jsdom has no layout: 5 rows of 84 px in a 280 px box, at the top.
-    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(420);
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(280);
     render(<ToSignWell max={3}>{cards(5)}</ToSignWell>);
     const well = screen.getByRole("region", {
-      name: "Transactions to sign, in signing order: 5, 3 shown at a time",
+      name: "Transactions to sign, in signing order: 5, up to 3 shown at a time",
     });
     expect(well).toHaveAttribute("tabindex", "0");
     expect(well.className).toMatch(/\boverflow-y-auto\b/);
     // Three rows and a peek of the fourth; the box never grows past that.
     expect(well.style.maxHeight).toBe(`${3 * 84 + 28}px`);
-    expect(screen.getAllByTestId("activity-transaction")).toHaveLength(5);
+    // jsdom has no layout. Model a 280px viewport and five measured rows.
+    const rows = screen.getAllByTestId("activity-transaction");
+    const ends = [84, 168, 252, 336, 420];
+    vi.spyOn(well, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 280, 280),
+    );
+    rows.forEach((row, i) => {
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(0, -well.scrollTop, 280, ends[i]!),
+      );
+    });
+    fireEvent.scroll(well);
     expect(screen.getByRole("button", { name: "+2 more" })).toBeInTheDocument();
     const fade = well.parentElement!.querySelector(
       '[data-scroll-fade="bottom"]',
     )!;
     expect(fade.className).toContain("opacity-100");
 
+    // A long second heading pushes the third row below the fold.
+    ends.splice(1, 4, 240, 324, 408, 492);
+    fireEvent.scroll(well);
+    expect(screen.getByRole("button", { name: "+3 more" })).toBeInTheDocument();
+
     // Scrolled to the end: the hint offers the way back, the fade goes.
-    well.scrollTop = 140;
+    well.scrollTop = 212;
     fireEvent.scroll(well);
     expect(
       screen.getByRole("button", { name: "All 5 shown · back to top" }),
