@@ -4,24 +4,37 @@ import type { PortalContext } from "./context";
 import { opening } from "./opening";
 
 function fixture() {
-  const time = Date.now();
+  const time = Date.parse("2026-12-18T13:32:00Z");
+  const items = [
+    { symbol: "ETH", topic: "Markets", question: "What moved ETH?" },
+    { symbol: "BTC", topic: "Risk", question: "How volatile is BTC?" },
+    { symbol: "ETH", topic: "Fees", question: "How does ETH gas work?" },
+    { symbol: "BTC", topic: "Portfolio", question: "How much BTC do I hold?" },
+  ];
   const run = vi.fn(async () => ({
-    response: JSON.stringify([
-      "What moved ETH?",
-      "How do I compare yields?",
-      "What moved ETH?",
-      "What is gas?",
-      "How do I read a portfolio?",
-      "Send my wallet funds?",
-      "https://example.com?",
-    ]),
+    response: JSON.stringify({
+      headline: "What are you curious about today?",
+      suggestions: [
+        { ...items[0], context: "unverified", source: "spoofed" },
+        ...items,
+        { symbol: "ETH", topic: "Swap", question: "Send my ETH?" },
+        { symbol: "ETH", topic: "Read", question: "https://example.com?" },
+        { symbol: "ETH", topic: "Fees", question: "How does BTC work?" },
+        { symbol: "SOL", topic: "Markets", question: "What moved SOL?" },
+      ],
+    }),
   }));
   const fetchImpl = vi.fn(async (_: Request) =>
     Response.json([
       {
         symbol: "eth",
-        price_change_percentage_24h: 1,
+        price_change_percentage_24h: 1.247,
         last_updated: new Date(time).toISOString(),
+      },
+      {
+        symbol: "btc",
+        price_change_percentage_24h: -2,
+        last_updated: new Date(time - 60000).toISOString(),
       },
     ]),
   );
@@ -35,7 +48,7 @@ function fixture() {
     "https://portal.example/api/onboarding?wallet=private",
     { headers: { cookie: "secret" } },
   );
-  return { ctx, req, run, fetchImpl };
+  return { ctx, req, run, fetchImpl, items };
 }
 
 describe("public openings", () => {
@@ -48,27 +61,42 @@ describe("public openings", () => {
   });
 
   it("sends public data only and caches the exact visible questions", async () => {
-    const { ctx, req, run, fetchImpl } = fixture();
+    const { ctx, req, run, fetchImpl, items } = fixture();
     const res = await opening(req, ctx);
     expect(res.headers.get("cache-control")).toContain("max-age=900");
     expect(fetchImpl.mock.calls[0]![0].headers.has("cookie")).toBe(false);
     expect(JSON.stringify(run.mock.calls)).not.toContain("wallet=private");
-    const { suggestions } = await res.json();
+    const { headline, suggestions } = await res.json();
+    expect(headline).toBe("What are you curious about today?");
     expect(suggestions).toEqual(
-      [
-        "What moved ETH?",
-        "How do I compare yields?",
-        "What is gas?",
-        "How do I read a portfolio?",
-      ].map((prompt) => ({
-        label: prompt,
-        prompt,
+      items.map(({ question, topic, symbol }) => ({
+        label: question,
+        prompt: question,
+        topic,
+        context: symbol === "ETH" ? "ETH +1.25% · 24h" : "BTC -2.00% · 24h",
+        source:
+          symbol === "ETH" ? "CoinGecko · 13:32 UTC" : "CoinGecko · 13:31 UTC",
       })),
     );
   });
+
+  it("falls back when too few valid questions remain for rotation", async () => {
+    const { ctx, req, run, items } = fixture();
+    run.mockResolvedValue({
+      response: JSON.stringify({
+        headline: "What would you like to explore?",
+        suggestions: items.slice(0, 3),
+      }),
+    });
+    const res = await opening(req, ctx);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("does not generate from stale data or on a throttled miss", async () => {
     const { ctx, req, run, fetchImpl } = fixture();
-    ctx.now = () => Date.now() + 901000;
+    const stale = ctx.now() + 901000;
+    ctx.now = () => stale;
     expect((await opening(req, ctx)).status).toBe(503);
     ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
     expect((await opening(req, ctx)).status).toBe(503);

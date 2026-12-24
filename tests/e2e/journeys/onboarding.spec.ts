@@ -7,13 +7,19 @@ import { installBrowserWallet } from "../hosted-wallet-fixture";
 import { holdingsRead } from "../fake-backend/scenarios";
 
 const suggestions = [
-  "Explore ETH prices",
-  "Compare stablecoin yields",
-  "Follow a wallet",
-  "Inspect a swap",
-  "Discover staking",
-  "Check exposure",
-].map((label) => ({ label, prompt: label + " for me" }));
+  ["Markets", "ETH −3.21%", "What’s behind the recent move in ETH?"],
+  ["Savings", "USDC +0.01%", "Where could I earn yield on idle USDC?"],
+  ["Staking", "SOL +2.16%", "How does staking SOL work?"],
+  ["Wallets", "BTC +0.57%", "How can I track a BTC wallet?"],
+  ["Trading", "BNB +1.25%", "What affects the cost of swapping BNB?"],
+  ["Risk", "USDT −0.01%", "What should I check before lending USDT?"],
+].map(([topic, quote, label]) => ({
+  label: label!,
+  prompt: label!,
+  topic,
+  context: quote + " · 24h",
+  source: "CoinGecko · 14:32 UTC",
+}));
 
 const test = base.extend({
   widget: async ({ page, agent: _agent }, use) => {
@@ -25,6 +31,7 @@ const test = base.extend({
     await page.route("**/api/onboarding*", async (route) => {
       await route.fulfill({
         json: {
+          headline: "What’s on your mind this week?",
           suggestions,
           generatedAt: new Date().toISOString(),
           expiresAt: new Date(Date.now() + 900_000).toISOString(),
@@ -70,8 +77,14 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
       )
     ).filter(Boolean);
   await expect.poll(visible).toHaveLength(3);
+  await expect(
+    page.getByRole("heading", { name: "What’s on your mind this week?" }),
+  ).toBeVisible();
+  await expect(button(page, suggestions[0]!.label)).toContainText(
+    "ETH −3.21% · 24h",
+  );
   const initial = await visible();
-  await button(page, "Refresh suggestions").click();
+  await button(page, "New ideas").click();
   await expect.poll(visible).not.toEqual(initial);
   await expect.poll(visible).toHaveLength(3);
   expect(agent.starts()).toHaveLength(0);

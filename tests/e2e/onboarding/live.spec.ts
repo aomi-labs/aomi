@@ -69,7 +69,7 @@ if (evalFile) {
   test("Fresh market ideas and ETH price chart", async ({ page }) => {
     const widget = new WidgetPage(page);
     await open(widget);
-    const refresh = page.getByRole("button", { name: "Refresh suggestions" });
+    const refresh = page.getByRole("button", { name: "New ideas" });
     await expect(refresh).toBeEnabled();
     await expect(refresh.locator("..").getByRole("button")).toHaveCount(4);
     await refresh.click();
