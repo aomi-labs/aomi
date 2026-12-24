@@ -78,6 +78,21 @@ test("a first visit without a session opens guided home", async ({ page }) => {
   await page.goto("/");
   await at(page, 0);
   await expect(button(page, "Sign in")).toBeVisible();
+  // Use Edge's real guest bootstrap and its account-scoped fake upstream.
+  const widget = new WidgetPage(page);
+  const guest = page.waitForResponse(
+    async (response) =>
+      new URL(response.url()).pathname === "/v1/account" &&
+      response.ok() &&
+      (await response.json()).guest === true,
+  );
+  await widget.sendAndSettle("First", "Controlled reply for First");
+  await guest;
+  await expect(page).toHaveURL(/\/chat\/.+\?onboarding=1$/);
+  const chat = page.url();
+  await widget.sendAndSettle("Second", "Controlled reply for Second");
+  await expect(page).toHaveURL(chat);
+  await at(page, 2);
   await button(page, "New chat").click();
   await expect(page).toHaveURL(/\/\?onboarding=0$/);
   await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);

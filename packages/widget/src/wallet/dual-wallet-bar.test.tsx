@@ -550,7 +550,7 @@ describe("DualWalletBar account menu", () => {
     adapterState.current.signOutAccount.mockRejectedValueOnce(
       new Error("sign-out failed"),
     );
-    render(
+    const view = render(
       <DualWalletBar
         families={["evm"]}
         accountMenu={{ enabled: true, secondaryLine: "420 credits left" }}
@@ -567,8 +567,15 @@ describe("DualWalletBar account menu", () => {
         family: "all",
       }),
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent("Sign-out failed");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Sign-out failed",
+    );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    adapterState.current.accountUser = { id: "another" };
+    view.rerender(
+      <DualWalletBar families={["evm"]} accountMenu={{ enabled: true }} />,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

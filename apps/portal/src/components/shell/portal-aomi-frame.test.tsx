@@ -321,6 +321,16 @@ describe("PortalAomiFrame account bootstrap", () => {
         "/chat/initial?onboarding=1",
       ),
     );
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountGuest: true,
+      accountGuestUserId: "first-guest",
+    };
+    await view.rerender();
+    expect(screen.getByTestId("composer")).toHaveAttribute(
+      "data-send-disabled",
+      "false",
+    );
     fireEvent.click(screen.getByText("New chat"));
     await waitFor(() => expect(frame.dataset.guided).toBe("false"));
     expect(location.search).toBe("?onboarding=0");

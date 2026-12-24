@@ -29,6 +29,7 @@ import {
   ComposerPrimitive,
   ErrorPrimitive,
   MessagePrimitive,
+  ThreadListPrimitive,
   ThreadPrimitive,
 } from "@assistant-ui/react";
 
@@ -369,13 +370,15 @@ function PagedTranscript({
       <OnboardingAmbient index={index} scene={scene} />
       <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
         <AomiLogo className="type-title md:type-title-page" />
-        <AomiButton
-          variant="ghost"
-          data-testid={testIds.newChat}
-          onClick={() => goToPage({ name: "chat" })}
-        >
-          New chat
-        </AomiButton>
+        <ThreadListPrimitive.New asChild>
+          <AomiButton
+            variant="ghost"
+            data-testid={testIds.newChat}
+            onClick={() => goToPage({ name: "chat" })}
+          >
+            New chat
+          </AomiButton>
+        </ThreadListPrimitive.New>
         <AomiButton
           variant="ghost"
           className="bg-aomi-bg border-aomi-border col-start-3 h-10 justify-self-end px-4"

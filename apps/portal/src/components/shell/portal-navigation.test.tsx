@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useLayoutEffect, useReducer, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
@@ -17,6 +17,7 @@ const runtime = vi.hoisted(() => ({
   chats: new Map<string, unknown>(),
   loading: false,
   failed: false,
+  retry: vi.fn(),
   notify: undefined as unknown as ReturnType<typeof vi.fn>,
   select: undefined as unknown as ReturnType<typeof vi.fn>,
   create: undefined as unknown as ReturnType<typeof vi.fn>,
@@ -31,6 +32,7 @@ vi.mock("@aomi-labs/react", () => ({
     threadListLoading: false,
     threadListRevalidating: runtime.loading,
     threadListError: runtime.failed,
+    refreshAccountData: runtime.retry,
     showNotification: runtime.notify,
     events: [],
     isRemoteThread: (id: string) => runtime.saved.has(id),
@@ -243,6 +245,9 @@ it("retries guest adoption after the authenticated list recovers", async () => {
   await start("/chat/guest?onboarding=1");
   expect(runtime.select).not.toHaveBeenCalled();
   expect(runtime.notify).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(runtime.retry).toHaveBeenCalledOnce();
+  expect(runtime.select).not.toHaveBeenCalled();
   runtime.failed = false;
   await view.rerender();
   expect(runtime.select).toHaveBeenCalledWith("guest");

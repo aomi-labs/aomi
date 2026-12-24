@@ -63,7 +63,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
   const [sessionAction, setSessionAction] = useState<
     "signout" | "disconnect" | null
   >(null);
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  const [failedSignOut, setFailedSignOut] = useState<string>();
   const [sessionActionBusy, setSessionActionBusy] = useState(false);
 
   const connected = Boolean(identity.address || identity.svmAddress);
@@ -219,7 +219,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
   const handleSessionActionConfirm = async () => {
     if (!sessionAction) return;
     if (sessionAction === "signout") {
-      setSignOutFailed(false);
+      setFailedSignOut(undefined);
       setSessionAction(null);
       try {
         if (accountMenu?.onSignOut) {
@@ -232,7 +232,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
           await signOutAndDisconnect(adapter);
         }
       } catch {
-        setSignOutFailed(true);
+        setFailedSignOut(accountId);
       }
       return;
     }
@@ -456,7 +456,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
         ) : null}
       </div>
 
-      {signOutFailed && adapter.accountUser && (
+      {accountId && failedSignOut === accountId && (
         <p role="alert">Sign-out failed. Try again.</p>
       )}
       <DisconnectConfirmDialog

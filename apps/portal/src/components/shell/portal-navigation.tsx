@@ -104,6 +104,7 @@ export function ChatUrl({
     threadListLoading,
     threadListRevalidating,
     threadListError,
+    refreshAccountData,
     showNotification,
     events,
     isRemoteThread,
@@ -120,9 +121,15 @@ export function ChatUrl({
     !thread ||
     Boolean(isRemoteThread?.(thread) && !listLoading && !threadListError);
   useLayoutEffect(() => {
-    if (ready && verified && thread && thread === currentThreadId)
+    if (
+      ready &&
+      verified &&
+      thread &&
+      thread !== opened &&
+      thread === currentThreadId
+    )
       onOpened(thread);
-  }, [ready, verified, thread, currentThreadId, onOpened]);
+  }, [ready, verified, thread, opened, currentThreadId, onOpened]);
 
   // The chat's history loads while the list that validates it does.
   useEffect(() => {
@@ -201,5 +208,12 @@ export function ChatUrl({
     events,
     isRemoteThread,
   ]);
+  if (adopting && threadListError && !listLoading)
+    return (
+      <div role="alert">
+        Could not verify this conversation.{" "}
+        <button onClick={refreshAccountData}>Retry</button>
+      </div>
+    );
   return null;
 }
