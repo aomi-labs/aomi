@@ -71,24 +71,42 @@ export async function compile(request: Request) {
       },
     });
   } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string };
-    const output = (failure.stdout || failure.stderr || "").trim();
-    try {
-      const { error, cases } = JSON.parse(output);
-      const detail = cases?.find(
-        (c: { result: string }) => c.result === "fail",
-      )?.message;
-      return bad(
-        detail
-          ? (error.message + " — " + detail).slice(0, 1500)
-          : error.message.slice(-1500),
-      );
-    } catch {
-      // Only structured engine diagnostics are attributable to the draft.
-      // Never expose process errors, local paths or stderr to the caller.
-      return Response.json({ error: "compiler_unavailable" }, { status: 503 });
-    }
+    return compileFailure(error);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+}
+
+// Resource limits are deterministic draft failures. Retrying the same source
+// would charge the owner again without a chance to fix it.
+export function compileFailure(error: unknown) {
+  const failure = error as NodeJS.ErrnoException & {
+    killed?: boolean;
+    signal?: string;
+    stdout?: string;
+    stderr?: string;
+  };
+  if (failure.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
+    return bad(
+      "Compiler output exceeded 512 KiB. Reduce the source or its diagnostics.",
+    );
+  if (failure.killed && failure.signal === "SIGTERM")
+    return bad(
+      "Compilation exceeded the time limit. Simplify the package before checking again.",
+    );
+  try {
+    const { error, cases } = JSON.parse(failure.stdout || failure.stderr || "");
+    const detail = cases?.find(
+      (c: { result: string }) => c.result === "fail",
+    )?.message;
+    const message = detail ? error.message + " — " + detail : error.message;
+    const clean = message.replace(
+      /\/(?:tmp|workspace|home|root|usr|opt|var|rustc)\/[^\s:"'()<>]+/g,
+      (path: string) => path.slice(path.lastIndexOf("/") + 1),
+    );
+    return bad(detail ? clean.slice(0, 1500) : clean.slice(-1500));
+  } catch {
+    // Never pass through unstructured process errors or stderr.
+    return Response.json({ error: "compiler_unavailable" }, { status: 503 });
   }
 }

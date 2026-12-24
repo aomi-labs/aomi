@@ -2739,6 +2739,28 @@ describe("Build Create account transport", () => {
     expect(payload.resource).toBe(PORTAL + "/v1/agent");
   });
 
+  it("keeps the shared frame's account-wide session index off Build", async () => {
+    const response = await call("/v1/agent/sessions?limit=100", "user");
+    expect(await response.json()).toEqual({ sessions: [] });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(seen).toHaveLength(0);
+  });
+
+  it.each(["sessions/t1", "chat/t1", "chat/t1/stream"])("checks the builder before reading %s", async (path) => {
+    const request = (method: string) => new Request(buildOrigin + "/v1/agent/" + path, {
+      method, headers: { origin: buildOrigin, authorization: "Bearer user" },
+    });
+    const check = BACKEND + "/api/account/package-drafts?thread_id=t1";
+    for (const method of ["GET", "HEAD"]) {
+      const denied = await handleRequest(request(method), buildEnv, async (req) =>
+        req.url === check ? new Response(null, { status: 404 }) : world(req));
+      expect(denied.status).toBe(404);
+      expect(seen).toHaveLength(0);
+    }
+    expect((await handleRequest(request("GET"), buildEnv, world)).status).toBe(200);
+    expect(seen.map((r) => r.url)).toEqual([check, AGENT + "/v1/agent/" + path]);
+  });
+
   it.each(["steer", "interrupt", "actions/a1/result"])("checks the stored builder before %s", async (action) => {
     const url = buildOrigin + "/v1/agent/chat/t1/" + action;
     const request = () => new Request(url, {

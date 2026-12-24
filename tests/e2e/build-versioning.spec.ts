@@ -190,6 +190,7 @@ for (const accepted of [true, false]) {
     page,
   }) => {
     let session: string | undefined;
+    let sends = 0;
     let verified: string | null = null;
     await page.route("**/v1/account", (route) =>
       route.fulfill({
@@ -208,22 +209,24 @@ for (const accepted of [true, false]) {
       const body = route.request().postDataJSON();
       expect(body).toMatchObject({
         agent: "aomi/builder",
-        message: "Make a calculator",
+        message: sends === 0 ? "Make a calculator" : "Edit the calculator",
       });
-      session = body.sessionId;
+      session ??= body.sessionId;
+      expect(body.sessionId).toBe(session);
+      sends++;
       return route.fulfill({
         json: {
           session_id: session,
-          cursor: "1",
+          cursor: String(sends),
           has_more: false,
-          started_turn_id: "first",
+          started_turn_id: "turn-" + sends,
           events: [
             {
               type: "turn_state_changed",
               state: "complete",
-              event_id: "done",
-              sequence: 1,
-              turn_id: "first",
+              event_id: "done-" + sends,
+              sequence: sends,
+              turn_id: "turn-" + sends,
               occurred_at: 1,
             },
           ],
@@ -250,6 +253,14 @@ for (const accepted of [true, false]) {
     await expect.poll(() => session).toBeTruthy();
     await expect.poll(() => verified).toBe(session);
     if (accepted) {
+      await expect(
+        page.getByRole("combobox", { name: "Saved conversations" }),
+      ).toHaveValue(session!);
+      verified = null;
+      await input.fill("Edit the calculator");
+      await input.press("Enter");
+      await expect.poll(() => sends).toBe(2);
+      await expect.poll(() => verified).toBe(session);
       await expect(
         page.getByRole("combobox", { name: "Saved conversations" }),
       ).toHaveValue(session!);

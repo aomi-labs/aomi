@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "bun:test";
-import { compile } from "./compile";
+import { compile, compileFailure } from "./compile";
 
 const draft = {
   publisher: "builder-1",
@@ -100,4 +100,29 @@ test("a missing compiler is a service failure with no internal details", async (
     if (original === undefined) delete process.env.AOMI_BUILD_CORE;
     else process.env.AOMI_BUILD_CORE = original;
   }
+});
+
+test("compilation timeouts and excessive output require a source edit", async () => {
+  for (const [failure, reason] of [
+    [{ killed: true, signal: "SIGTERM" }, /time limit/i],
+    [{ code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" }, /512 KiB/],
+  ] as const) {
+    const response = compileFailure(failure);
+    expect(response.status).toBe(422);
+    expect((await response.json()).error).toMatch(reason);
+  }
+  expect(compileFailure({ killed: false, signal: "SIGKILL" }).status).toBe(503);
+});
+
+test("structured diagnostics keep source locations without sandbox paths", async () => {
+  const response = compileFailure({
+    stdout: JSON.stringify({
+      error: { message: "error at /tmp/build-123/.tmp4/probe/src/lib.rs:2:10" },
+      cases: [{ result: "fail", message: "see /workspace/sdk/src/ctx.rs:5" }],
+    }),
+  });
+  expect(response.status).toBe(422);
+  expect(await response.json()).toEqual({
+    error: "error at lib.rs:2:10 — see ctx.rs:5",
+  });
 });

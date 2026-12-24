@@ -23,11 +23,12 @@ const draftRead: Route = {
 };
 
 export async function buildAccountRequest(request: Request, ctx: BuildContext): Promise<Response> {
-  if (new URL(request.url).pathname === "/v1/account" && request.method !== "GET")
+  const path = new URL(request.url).pathname;
+  if (path === "/v1/account" && request.method !== "GET")
     return new Response(null, { status: 405, headers: { allow: "GET" } });
   const origin = request.headers.get("origin");
   if (origin && origin !== ctx.buildOrigin) throw new EdgeError(403, "origin_not_allowed");
-  if (new URL(request.url).pathname === "/v1/agent/chat" && request.method === "POST") {
+  if (path === "/v1/agent/chat" && request.method === "POST") {
     const body = await bounded(request, 1024 * 1024);
     let input;
     try { input = JSON.parse(await body.text()); } catch { throw new EdgeError(400, "invalid_chat"); }
@@ -37,11 +38,14 @@ export async function buildAccountRequest(request: Request, ctx: BuildContext): 
     request = new Request(request, { body });
   }
   const account = portalContext(request, ctx.env, ctx.fetchImpl, undefined, false, ctx.now, "build")!;
-  // Follow-up operations identify a session without naming an agent. Verify
-  // the stored execution domain with the same account before forwarding.
-  const path = new URL(request.url).pathname;
+  // The shared frame asks for account-wide history on mount. It mixes
+  // domains, so Create uses its verified conversation index instead.
+  if (path === "/v1/agent/sessions" && request.method === "GET")
+    return Response.json({ sessions: [] }, { headers: { "cache-control": "no-store" } });
+  // Reads, streams and follow-up writes omit the agent. Check the stored
+  // domain under this account before exposing any session data.
   const existing = /^\/v1\/agent\/(?:chat|sessions)\/([^/]+)/.exec(path);
-  if (existing && request.method !== "OPTIONS" && !["GET", "HEAD"].includes(request.method)) {
+  if (existing && request.method !== "OPTIONS") {
     const url = new URL("/api/account/package-drafts", request.url);
     try { url.searchParams.set("thread_id", decodeURIComponent(existing[1]!)); }
     catch { throw new EdgeError(400, "invalid_session"); }
@@ -54,12 +58,12 @@ export async function buildAccountRequest(request: Request, ctx: BuildContext): 
   }
   // Reuse account principal validation and backend assertions, including widget
   // origin binding. GitHub session cookies never identify an Aomi account.
-  if (DELETE_DRAFT.test(new URL(request.url).pathname)) {
+  if (DELETE_DRAFT.test(path)) {
     if (origin !== ctx.buildOrigin) throw new EdgeError(403, "origin_not_allowed");
     return served([{ path: DELETE_DRAFT, operation: "package_drafts.delete", to: "backend",
       methods: { DELETE: { capability: "settings" } } }], request, account);
   }
-  return DRAFT.test(new URL(request.url).pathname)
+  return DRAFT.test(path)
     ? served([draftRead], request, account)
     : handlePortalRequest(request, account);
 }
