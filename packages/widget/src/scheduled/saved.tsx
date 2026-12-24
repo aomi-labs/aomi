@@ -217,7 +217,7 @@ export function Saved({
                   detail={schedule}
                   cells={[
                     last ? (
-                      <span className="flex flex-col gap-0.5">
+                      <span className="flex flex-col items-start gap-0.5">
                         <State {...runState(last)} />
                         <When at={last.started_at} />
                       </span>
