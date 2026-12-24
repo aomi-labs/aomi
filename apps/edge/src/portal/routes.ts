@@ -385,7 +385,7 @@ async function serve(
 }
 
 /** Serve the request with the rows its path matches. */
-async function served(rows: readonly Route[], request: Request, ctx: PortalContext, publicResource?: string): Promise<Response> {
+export async function served(rows: readonly Route[], request: Request, ctx: PortalContext, publicResource?: string): Promise<Response> {
   const methods = [...new Set(rows.flatMap((row) => Object.keys(row.methods)))];
   const cfg = config(ctx.env);
   const cors = openWidget(methods);

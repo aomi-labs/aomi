@@ -218,6 +218,32 @@ describe("build control plane: operate", () => {
     expect(seen).toEqual([]);
   });
 
+  it("authenticates service compilation separately and scopes its owner", async () => {
+    const compile = (body: string, token?: string, configured = true) => handleRequest(new Request(
+      BUILD + "/api/_internal/build/compile", { method: "POST", headers: token ? { authorization: "Bearer " + token } : {}, body },
+    ), { ...env, BUILD_COMPILE_SECRET: configured ? "service-only-key" : undefined, BUILD_RUNNER: { fetch: world } }, world);
+    const body = JSON.stringify({ owner_id: "account-123", draft: { name: "example" } });
+    const endpoint = BUILD + "/api/_internal/build/compile";
+    const serviceEnv = { ...env, BUILD_COMPILE_SECRET: "service-only-key", BUILD_RUNNER: { fetch: world } };
+    const sessionOnly = await handleRequest(new Request(endpoint, {
+      method: "POST", headers: { cookie: await sessionCookie(), origin: BUILD }, body,
+    }), serviceEnv, world);
+    expect(sessionOnly.status).toBe(401);
+    expect((await handleRequest(new Request(endpoint), serviceEnv, world)).status).toBe(405);
+    expect((await compile(body)).status).toBe(401);
+    expect((await compile(body, SECRET)).status).toBe(401);
+    expect((await compile(body, "service-only-key", false)).status).toBe(503);
+    expect((await compile("x".repeat(32769), "service-only-key")).status).toBe(413);
+    expect((await compile("{", "service-only-key")).status).toBe(400);
+    expect((await compile('{"owner_id":"bad owner","draft":{}}', "service-only-key")).status).toBe(400);
+    expect(seen).toHaveLength(0);
+    await compile(body, "service-only-key");
+    expect(seen).toHaveLength(1);
+    expect(seen[0].headers["x-aomi-build-owner"]).toBe("account:account-123");
+    expect(seen[0].body).toBe('{"name":"example"}');
+    expect(seen[0].headers.authorization).toBeUndefined();
+  });
+
   it("limits compilation to bounded session requests and forwards no credentials", async () => {
     const cookie = await sessionCookie();
     const compile = (body: string, signedIn = true) => handleRequest(new Request(

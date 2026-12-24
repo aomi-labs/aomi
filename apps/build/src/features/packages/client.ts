@@ -252,7 +252,7 @@ export async function buildBundle(input: {
   return { bundle: await response.blob(), tests: Number(response.headers.get("x-aomi-tests")), digest: response.headers.get("x-aomi-digest") };
 }
 
-type PublishedRelease = {release: { number: number }; warnings?: string[]};
+type PublishedRelease = {release: { number: number; digest?: string }; warnings?: string[]};
 export const publishBundle = (id:string, bundle:Blob) =>
   json<PublishedRelease>(paths.packageReleases(id),"Publish package",{method:"POST",body:bundle});
 
