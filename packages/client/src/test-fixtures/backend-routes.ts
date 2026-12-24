@@ -25,6 +25,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "DELETE",
+    path: "/api/account/package-drafts/:id/at/:revision",
+    auth: ["account"],
+  },
+  {
+    method: "DELETE",
     path: "/api/account/packages/:package_id",
     auth: ["account"],
   },
@@ -36,11 +41,6 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "DELETE",
     path: "/api/account/packages/:package_id/secrets/:slot",
-    auth: ["account"],
-  },
-  {
-    method: "DELETE",
-    path: "/api/account/providers/:provider/delegation",
     auth: ["account"],
   },
   {
@@ -145,6 +145,16 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
+    path: "/api/account/package-drafts",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/package-drafts/:id/revisions/:revision/bundle",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
     path: "/api/account/packages",
     auth: ["account"],
   },
@@ -181,6 +191,21 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/account/workflows",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows/balance",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows/runs/:id",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/workflows/runs/:id/activity",
     auth: ["account"],
   },
   {
@@ -601,6 +626,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/account/workflows/:id/schedule",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/api/account/workflows/runs/:id/prepare",
     auth: ["account"],
   },
   {

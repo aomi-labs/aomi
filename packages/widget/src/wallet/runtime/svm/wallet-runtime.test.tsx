@@ -94,6 +94,20 @@ describe("generic Solana wallet composition", () => {
     expect(result.current.publicKey).toBeUndefined();
   });
 
+  it("does not silently switch to another source after losing the selected signer", () => {
+    const { result, rerender } = renderHook(
+      ({ connected }) =>
+        useMergedSvmWallet(
+          walletState(connected ? { publicKey: "external", connected } : {}),
+          walletState({ publicKey: "embedded", connected: true }),
+        ),
+      { initialProps: { connected: true } },
+    );
+    expect(result.current.publicKey).toBe("external");
+    rerender({ connected: false });
+    expect(result.current.publicKey).toBeUndefined();
+  });
+
   it("does not race WalletProvider autoConnect with a second connect", async () => {
     const connect = vi.fn(async () => undefined);
     let current = walletState({

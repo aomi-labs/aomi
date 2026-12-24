@@ -106,10 +106,10 @@ describe("AomiWalletKitContextProvider user sync", () => {
     });
   });
 
-  it("publishes Para as wallet provider and auth method", async () => {
+  it("publishes Privy as wallet provider and auth method", async () => {
     renderWithAdapter(
       connectedAdapter({
-        sessionProvider: "para",
+        sessionProvider: "privy",
         walletKind: "eoa",
         authMethod: "google",
       }),
@@ -119,7 +119,7 @@ describe("AomiWalletKitContextProvider user sync", () => {
       const state = JSON.parse(screen.getByTestId("user-state").textContent!);
       expect(state).toMatchObject({
         connection: {
-          provider: "para",
+          provider: "privy",
           auth_method: "google",
         },
       });

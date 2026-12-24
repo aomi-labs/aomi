@@ -40,7 +40,7 @@ describe("revokeWidgetSession", () => {
     const session = await issueWidgetSession({
       userId: "user-1",
       origin: "https://consumer.example",
-      authMethod: "para",
+      authMethod: "privy",
       now,
       ttlSeconds: 60,
       store,

@@ -14,7 +14,6 @@ const queryMocks = vi.hoisted(() => ({
   findAomiUserById: vi.fn(),
   findAomiUserByBetterAuthId: vi.fn(),
   findLegacyBackendUserIdByWallet: vi.fn(),
-  findProviderSubjectOwners: vi.fn(),
   findSignalOwner: vi.fn(),
   findWalletById: vi.fn(),
   listBetterAuthSiweWallets: vi.fn(),
@@ -57,8 +56,8 @@ describe("getOrCreateAomiUserForBetterAuthSession adoption", () => {
     await expect(
       linkProviderIdentity({
         userId: "canonical-user",
-        provider: "para",
-        issuerEnvironment: "para:beta",
+        provider: "privy",
+        issuerEnvironment: "privy:prod",
         tenantId: "project-a",
         subject: "provider-subject",
         email: "claimed@example.com",
@@ -80,7 +79,6 @@ describe("getOrCreateAomiUserForBetterAuthSession adoption", () => {
     const db = { tag: "transaction-client" };
     queryMocks.runAomiAuthSchema.mockResolvedValue(undefined);
     queryMocks.withTransaction.mockImplementation(async (fn) => fn(db));
-    queryMocks.findProviderSubjectOwners.mockResolvedValue([]);
     queryMocks.findAomiUserByBetterAuthId.mockResolvedValue(null);
     queryMocks.listBetterAuthSiweWallets.mockResolvedValue([
       {
@@ -127,7 +125,6 @@ describe("getOrCreateAomiUserForBetterAuthSession adoption", () => {
     const db = { tag: "transaction-client" };
     queryMocks.runAomiAuthSchema.mockResolvedValue(undefined);
     queryMocks.withTransaction.mockImplementation(async (fn) => fn(db));
-    queryMocks.findProviderSubjectOwners.mockResolvedValue([]);
     queryMocks.findAomiUserByBetterAuthId.mockResolvedValue(null);
     queryMocks.listBetterAuthSiweWallets.mockResolvedValue([]);
     queryMocks.listBetterAuthSiwsWallets.mockResolvedValue([

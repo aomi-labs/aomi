@@ -11457,7 +11457,7 @@
           },
           "label": {
             "type": "string",
-            "description": "An agent wallet's name; else the user's label or a default: the wallet app, 'Privy' or 'Para'."
+            "description": "An agent wallet's name; else the user's label or a default: the wallet app or 'Privy'."
           },
           "custom_label": {
             "type": ["string", "null"]

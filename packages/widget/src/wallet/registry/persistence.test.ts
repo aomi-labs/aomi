@@ -4,8 +4,6 @@ import { loadPersisted, savePersisted, toPersisted } from "./persistence";
 
 const KEY = "test.aomi.wallet.registry";
 const LEGACY_ACTIVE_EVM_ADDRESS_KEY = "aomi.wallet.active-evm-address";
-const LEGACY_DETACHED_PARA_EVM_ADDRESS_KEY =
-  "aomi.wallet.detached-para-evm-address";
 
 describe("WalletRegistry persistence", () => {
   beforeEach(() => {
@@ -33,16 +31,27 @@ describe("WalletRegistry persistence", () => {
     expect(loadPersisted(KEY)).toEqual(toPersisted(state));
   });
 
+  it("isolates provider state by app and subject without migrating global addresses", () => {
+    localStorage.setItem(LEGACY_ACTIVE_EVM_ADDRESS_KEY, "0xABC");
+    const app = "aomi:v2:origin:agent:first:providerWalletRegistry";
+    const other = "aomi:v2:origin:agent:other:providerWalletRegistry";
+    expect(loadPersisted(app)).toBeNull();
+    const state = createInitialState();
+    state.intents.providerSessionDetached = true;
+    savePersisted(state, app);
+    expect(loadPersisted(app)?.providerSessionDetached).toBe(true);
+    expect(loadPersisted(other)).toBeNull();
+  });
+
   it("migrates legacy keys without deleting them by default", () => {
     localStorage.setItem(LEGACY_ACTIVE_EVM_ADDRESS_KEY, "0xABC");
-    localStorage.setItem(LEGACY_DETACHED_PARA_EVM_ADDRESS_KEY, "0xDEF");
 
     expect(loadPersisted(KEY)).toEqual({
       version: 1,
       active: { evm: { address: "0xabc" } },
-      droppedAddresses: ["0xdef"],
+      droppedAddresses: [],
       order: [],
-      providerSessionDetached: true,
+      providerSessionDetached: false,
     });
     expect(localStorage.getItem(LEGACY_ACTIVE_EVM_ADDRESS_KEY)).toBe("0xABC");
   });

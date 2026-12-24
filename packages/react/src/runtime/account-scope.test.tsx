@@ -157,17 +157,17 @@ describe("account changes without remounting the shell", () => {
     const view = render(frame(owner));
     await waitFor(() => expect(options.fetch).toHaveBeenCalled());
     fireEvent.change(screen.getByLabelText("Restoring draft"), {
-      target: { value: "draft before Para" },
+      target: { value: "draft before Privy" },
     });
     view.rerender(frame(undefined));
     expect(threadId).toBe("original");
     expect(screen.getByLabelText("Restoring draft")).toHaveValue(
-      "draft before Para",
+      "draft before Privy",
     );
     view.rerender(frame(owner));
     expect(threadId).toBe("original");
     expect(screen.getByLabelText("Restoring draft")).toHaveValue(
-      "draft before Para",
+      "draft before Privy",
     );
     view.rerender(frame(undefined));
     view.rerender(frame({ kind: "user", id: "b" }));

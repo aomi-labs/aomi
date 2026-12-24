@@ -10,14 +10,14 @@ npm install @aomi-labs/react @assistant-ui/react react react-dom
 pnpm add @aomi-labs/react @assistant-ui/react react react-dom
 ```
 
-Optional dependencies when wiring wallet UI through Para + wagmi:
+Optional dependencies when wiring wallet UI through Privy + wagmi:
 
 ```bash
 pnpm add wagmi viem
 ```
 
 If you use the registry-installed `AomiFrame` from `@aomi-labs/widget`,
-wallet behavior comes from the surrounding Para + wagmi provider tree.
+wallet behavior comes from the surrounding Privy + wagmi provider tree.
 `@aomi-labs/react` does not ship built-in wallet providers.
 
 ## Quick Start

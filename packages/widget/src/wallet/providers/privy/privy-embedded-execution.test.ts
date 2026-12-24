@@ -62,6 +62,7 @@ describe("sendPrivyEmbeddedTransaction", () => {
     const wallet = embeddedWallet({ chainId: "eip155:1" });
 
     const hash = await sendPrivyEmbeddedTransaction({
+      requireSigner: vi.fn(),
       wallet,
       owner: OWNER,
       chainId: 8453,
@@ -89,6 +90,7 @@ describe("sendPrivyEmbeddedTransaction", () => {
     const wallet = embeddedWallet();
     await expect(
       sendPrivyEmbeddedTransaction({
+        requireSigner: vi.fn(),
         wallet,
         owner: "0x9999999999999999999999999999999999999999",
         chainId: 1,
@@ -103,6 +105,7 @@ describe("sendPrivyEmbeddedTransaction", () => {
     const wallet = embeddedWallet({ request: vi.fn(async () => null) });
     await expect(
       sendPrivyEmbeddedTransaction({
+        requireSigner: vi.fn(),
         wallet,
         owner: OWNER,
         chainId: 1,
@@ -241,6 +244,7 @@ describe("embedded EOA execution through the shared executor", () => {
       currentChainId: 1,
       sendTransactionAsync: async (args) =>
         sendPrivyEmbeddedTransaction({
+          requireSigner: vi.fn(),
           wallet,
           owner: OWNER,
           chainId: args.chainId as number,

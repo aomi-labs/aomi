@@ -1,10 +1,10 @@
+import { IdentityConflictError } from "./identity-conflict";
 import type { AttestedProviderWallets } from "./account-service";
 import type { PoolClient } from "pg";
 import { normalizeWalletAddress } from "./wallet-normalization";
 import {
   createAomiUser,
   findAomiUserById,
-  findProviderSubjectOwners,
   findSignalOwner,
   lockIdentityResolutionKeys,
   touchAomiUser,
@@ -14,16 +14,8 @@ import {
 import type { VerifiedProviderIdentity } from "../providers/descriptor";
 import type { DbAomiAuthIdentity, DbAomiUser, SignalRef } from "../types";
 
-/** Identity resolution only needs to know whether a provider's subject is
- * globally unique across its environments; the rest of a provider descriptor's
- * policy is irrelevant here. */
-export type IdentityResolutionPolicy = {
-  subjectIsEnvironmentGlobal: boolean;
-};
-
 export type ResolveIdentityInput = {
   identity: VerifiedProviderIdentity;
-  policy: IdentityResolutionPolicy;
   recoverySignals?: readonly SignalRef[];
   /** A native session can share an email-derived Better Auth user with another login. */
   nativeWalletLookup?: AttestedProviderWallets["status"];
@@ -42,21 +34,7 @@ export type ResolveIdentityInput = {
   ) => Promise<void>;
 };
 
-export class IdentityConflictError extends Error {
-  readonly code = "identity_conflict";
-
-  constructor(
-    readonly owners: readonly string[],
-    readonly signalType: SignalRef["type"] = "identity",
-    /** A credential an owner other than the caller holds, for a merge offer. */
-    readonly signal?: SignalRef,
-    /** The account that holds `signal`. */
-    readonly signalOwner?: string,
-  ) {
-    super("identity_conflict");
-    this.name = "IdentityConflictError";
-  }
-}
+export { IdentityConflictError };
 
 export type IdentityResolutionResult = {
   user: DbAomiUser;
@@ -68,17 +46,12 @@ export async function resolveVerifiedProviderIdentity(
   input: ResolveIdentityInput,
 ): Promise<IdentityResolutionResult> {
   const exactKey = credentialKey(input.identity);
-  const globalKey = subjectKey(input.identity);
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await withTransaction(async (db) => {
         await lockIdentityResolutionKeys(
-          [
-            exactKey,
-            ...(input.policy.subjectIsEnvironmentGlobal ? [globalKey] : []),
-            ...(input.recoverySignals ?? []).map(signalKey),
-          ],
+          [exactKey, ...(input.recoverySignals ?? []).map(signalKey)],
           db,
         );
         const result = await resolveLocked(input, db);
@@ -95,7 +68,6 @@ export async function resolveVerifiedProviderIdentity(
 export async function attachVerifiedProviderIdentityToUser(input: {
   userId: string;
   identity: VerifiedProviderIdentity;
-  policy: IdentityResolutionPolicy;
   recoverySignals?: readonly SignalRef[];
   onAttached?: (identity: DbAomiAuthIdentity, db: PoolClient) => Promise<void>;
 }): Promise<DbAomiAuthIdentity> {
@@ -103,25 +75,21 @@ export async function attachVerifiedProviderIdentityToUser(input: {
     await lockIdentityResolutionKeys(
       [
         credentialKey(input.identity),
-        ...(input.policy.subjectIsEnvironmentGlobal
-          ? [subjectKey(input.identity)]
-          : []),
         ...(input.recoverySignals ?? []).map(signalKey),
       ],
       db,
     );
-    const owners = await collectIdentityOwners(
-      input.identity,
-      input.policy,
+    const exactOwner = await findSignalOwner(
+      identitySignal(input.identity),
       db,
     );
+    const owners = new Set(exactOwner ? [exactOwner] : []);
     // Several other accounts can hold parts of this login (its wallets in an
     // old account, its email in another). Merge offers go one at a time,
     // strongest proof first: the login itself, then a wallet, then the email.
-    const identityOwner = [...owners].find((owner) => owner !== input.userId);
     let conflict: { signal: SignalRef; owner: string } | undefined =
-      identityOwner
-        ? { signal: identitySignal(input.identity), owner: identityOwner }
+      exactOwner && exactOwner !== input.userId
+        ? { signal: identitySignal(input.identity), owner: exactOwner }
         : undefined;
     for (const signal of dedupeSignals(input.recoverySignals ?? [])) {
       const owner = await findSignalOwner(signal, db);
@@ -158,48 +126,12 @@ export async function attachVerifiedProviderIdentityToUser(input: {
   });
 }
 
-/** Gather every canonical user that already owns this provider identity: the
- * exact `(provider, issuerEnvironment, tenantId, subject)` credential, plus —
- * when the provider's subject is environment-global — every user keyed by the
- * same `(provider, issuerEnvironment, subject)` across tenants. Shared by the
- * anonymous resolve path and the authenticated attach path so the two cannot
- * drift. */
-async function collectIdentityOwners(
-  identity: VerifiedProviderIdentity,
-  policy: IdentityResolutionPolicy,
-  db: PoolClient,
-): Promise<Set<string>> {
-  const owners = new Set<string>();
-  const exactOwner = await findSignalOwner(
-    {
-      type: "identity",
-      provider: identity.provider,
-      issuerEnvironment: identity.issuerEnvironment,
-      tenantId: identity.tenantId,
-      subject: identity.subject,
-    },
-    db,
-  );
-  if (exactOwner) owners.add(exactOwner);
-
-  if (policy.subjectIsEnvironmentGlobal) {
-    for (const owner of await findProviderSubjectOwners(
-      identity.provider,
-      identity.issuerEnvironment,
-      identity.subject,
-      db,
-    )) {
-      owners.add(owner);
-    }
-  }
-  return owners;
-}
-
 async function resolveLocked(
   input: ResolveIdentityInput,
   db: PoolClient,
 ): Promise<IdentityResolutionResult> {
-  const owners = await collectIdentityOwners(input.identity, input.policy, db);
+  const exactOwner = await findSignalOwner(identitySignal(input.identity), db);
+  const owners = new Set(exactOwner ? [exactOwner] : []);
   let conflictType: SignalRef["type"] = "identity";
   let provedOwner = owners.size > 0;
 
@@ -209,15 +141,16 @@ async function resolveLocked(
     // Wallets found through the email-derived session are conflict signals
     // too. Only the provider’s own attestation proves this login owns one.
     if (
-      input.nativeWalletLookup &&
       signal.type === "wallet" &&
-      input.identity.walletAttestations.some(
-        (wallet) =>
-          wallet.family === signal.family &&
-          wallet.chainScope === signal.chainScope &&
-          normalizeWalletAddress(wallet.family, wallet.address) ===
-            signal.normalizedAddress,
-      )
+      (input.identity.provider === "better_auth" ||
+        input.identity.walletAttestations.some(
+          (wallet) =>
+            wallet.provider === input.identity.provider &&
+            wallet.family === signal.family &&
+            wallet.chainScope === signal.chainScope &&
+            normalizeWalletAddress(wallet.family, wallet.address) ===
+              signal.normalizedAddress,
+        ))
     )
       provedOwner = true;
     if (owners.size > 0 && !owners.has(owner)) conflictType = signal.type;
@@ -230,8 +163,9 @@ async function resolveLocked(
 
   // Check under the same locks as creation. An email and the Better Auth
   // record found by that email are a collision check, never independent proof.
+  if (!provedOwner && owners.size)
+    throw new IdentityConflictError([...owners], "email");
   if (input.nativeWalletLookup && !provedOwner) {
-    if (owners.size) throw new IdentityConflictError([...owners], "email");
     // A verified Privy social login can create an account without claiming
     // any wallet. Missing or partial wallet evidence never proves ownership.
     const { provider, email, metadata, walletAttestations } = input.identity;
@@ -304,15 +238,6 @@ function credentialKey(identity: VerifiedProviderIdentity): string {
     identity.provider,
     identity.issuerEnvironment,
     identity.tenantId,
-    identity.subject,
-  ]);
-}
-
-function subjectKey(identity: VerifiedProviderIdentity): string {
-  return lockKey([
-    "aomi-provider-subject",
-    identity.provider,
-    identity.issuerEnvironment,
     identity.subject,
   ]);
 }

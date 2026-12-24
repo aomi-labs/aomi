@@ -41,20 +41,37 @@ type WalletSessionProvider = AccountSessionProvider & {
  */
 export function widgetCredentialsReady(input: {
   widgetAuth: WidgetAuthConfig;
-  authStatus: AuthRuntime["status"];
-  hasAuthCredential: boolean;
+  auth: AuthRuntime;
   evm: EvmWalletRuntime;
   svm?: SvmWalletRuntime;
 }): boolean {
   if (input.widgetAuth.mode === "provider") {
-    return input.authStatus === "authenticated" && input.hasAuthCredential;
+    return (
+      input.auth.status === "authenticated" &&
+      input.auth.provider === input.widgetAuth.provider &&
+      Boolean(
+        input.auth.instanceId?.trim() &&
+        input.auth.subject?.trim() &&
+        input.auth.getCredential,
+      )
+    );
   }
   const connection = input.evm.activeEvmConnection;
-  if (connection?.address && connection.chainId && input.evm.signMessageAsync) {
+  if (
+    connection?.kind !== "embedded-session" &&
+    connection?.address &&
+    connection.chainId &&
+    input.evm.signMessageAsync
+  ) {
     return true;
   }
   const identity = input.svm?.identity(Date.now());
-  return Boolean(identity?.address && input.svm?.execution.signSolanaMessage);
+  return Boolean(
+    identity?.address &&
+    identity.transport !== "embedded" &&
+    identity.walletSource !== "embedded" &&
+    input.svm?.execution.signSolanaMessage,
+  );
 }
 
 /**
@@ -73,6 +90,7 @@ export function useAccountSessionProvider(input: {
   const { baseUrl, widgetAuth, auth, evm, svm } = input;
   const authStatus = auth.status;
   const authSubject = auth.subject;
+  const instanceId = auth.instanceId;
   const hasAuthCredential = Boolean(auth.getCredential);
   const mode = widgetAuth?.mode;
   const provider =
@@ -82,8 +100,7 @@ export function useAccountSessionProvider(input: {
   const credentialsReady = widgetAuth
     ? widgetCredentialsReady({
         widgetAuth,
-        authStatus,
-        hasAuthCredential,
+        auth,
         evm,
         svm,
       })
@@ -114,13 +131,26 @@ export function useAccountSessionProvider(input: {
       // source during that gap: catalog loaders would consume it immediately
       // and turn normal auth boot into "Widget auth identity is unavailable".
       // Same readiness rule the runtime's signed-out gate uses.
-      const config = widgetAuth;
+      if (!instanceId || !authSubject) return undefined;
+      const currentAuth = () => {
+        const current = authRef.current;
+        return current.status === "authenticated" &&
+          current.provider === widgetAuth.provider &&
+          current.instanceId === instanceId &&
+          current.subject === authSubject
+          ? current
+          : undefined;
+      };
       adapter = createProviderCredentialAdapter({
-        provider: config.provider,
-        environment: config.environment,
-        getCredential: async () => authRef.current.getCredential?.() ?? null,
-        getSubject: () => authRef.current.subject ?? null,
-        signOut: async () => authRef.current.logout?.(),
+        provider: widgetAuth.provider,
+        instanceId,
+        environment: widgetAuth.environment,
+        getCredential: async () => {
+          const credential = await currentAuth()?.getCredential?.();
+          return currentAuth() ? (credential ?? null) : null;
+        },
+        getSubject: () => currentAuth()?.subject ?? null,
+        signOut: async () => currentAuth()?.logout?.(),
       });
     } else {
       // Restore an unexpired tab session silently. A new or expired session
@@ -131,7 +161,12 @@ export function useAccountSessionProvider(input: {
         const evmAddress = connection?.address;
         const evmChainId = connection?.chainId;
         const evmSignMessage = evmRuntime.signMessageAsync;
-        if (evmAddress && evmChainId && evmSignMessage) {
+        if (
+          connection?.kind !== "embedded-session" &&
+          evmAddress &&
+          evmChainId &&
+          evmSignMessage
+        ) {
           return createSiweAccountAuthAdapter({
             getSigner: async () => ({
               address: evmAddress,
@@ -144,7 +179,12 @@ export function useAccountSessionProvider(input: {
         const identity = svmRuntime?.identity(Date.now());
         const svmAddress = identity?.address;
         const signMessage = svmRuntime?.execution.signSolanaMessage;
-        if (svmAddress && signMessage) {
+        if (
+          svmAddress &&
+          identity.transport !== "embedded" &&
+          identity.walletSource !== "embedded" &&
+          signMessage
+        ) {
           return createSiwsAccountAuthAdapter({
             getSigner: async () => ({
               address: svmAddress,
@@ -208,6 +248,7 @@ export function useAccountSessionProvider(input: {
     baseUrl,
     authStatus,
     authSubject,
+    instanceId,
     hasAuthCredential,
     mode,
     environment,

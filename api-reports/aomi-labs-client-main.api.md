@@ -265,7 +265,7 @@ export type AccountGraphWallet = {
     providerWalletId?: string;
     chainScope?: string;
     chainId?: number;
-    linkedVia: "siwe" | "siws" | "para" | "privy" | "challenge" | "import" | "observed" | "migration" | (string & {});
+    linkedVia: "siwe" | "siws" | "privy" | "challenge" | "import" | "observed" | "migration" | (string & {});
     label?: string | null;
     walletApp?: string;
     verifiedAt?: number;
@@ -3074,6 +3074,7 @@ export function createPaymentClient(wallet: Wallets & {
 export function createProviderCredentialAdapter(input: {
     provider: string;
     environment: string;
+    instanceId: string;
     getCredential(): Promise<ProviderCredential | null>;
     getSubject(): string | null;
     signOut?: () => Promise<void>;
@@ -4124,7 +4125,6 @@ export type ProviderCredential = {
     provider: string;
     tokenKind?: string;
     providerToken: string;
-    keyId?: string;
 };
 
 // @public (undocumented)

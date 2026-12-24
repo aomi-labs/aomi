@@ -2,13 +2,11 @@
 // themselves use "@aomi-labs/widget/frame" and "@aomi-labs/widget/host-composition".
 export {
   AomiWidget,
-  paraAuth,
   privyAuth,
   type AomiWidgetAuth,
   type AomiWidgetFeatures,
   type AomiWidgetProps,
   type AomiWidgetTheme,
-  type ParaAuthOptions,
   type PrivyAuthOptions,
   type WalletPresentationConfig,
 } from "./frame/aomi-widget";

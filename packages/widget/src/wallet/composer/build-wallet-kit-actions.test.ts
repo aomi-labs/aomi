@@ -50,6 +50,38 @@ describe("buildWalletKitActions", () => {
     );
   });
 
+  it("limits login and explicit sign-out to the selected provider", async () => {
+    const login = vi.fn();
+    const logout = vi.fn();
+    const disconnect = vi.fn();
+    const actions = buildWalletKitActions({
+      accounts: [
+        { id: "external", provider: "wagmi", family: "evm" },
+        {
+          id: "embedded",
+          provider: "privy",
+          family: "evm",
+          walletKind: "embedded",
+        },
+      ] as never,
+      auth: { provider: "privy", login, logout } as never,
+      evm: { disconnect } as never,
+      execution: { evm: {} } as never,
+      registryStore: {} as never,
+      registryEvmConnected: true,
+    });
+    await expect(actions.connectSocial("another")).rejects.toThrow("not ready");
+    await expect(
+      actions.disconnect({ accountId: "external", providerSignOut: true }),
+    ).rejects.toThrow("does not belong");
+    expect(login).not.toHaveBeenCalled();
+    expect(disconnect).not.toHaveBeenCalled();
+    await actions.disconnect({ accountId: "external" });
+    expect(logout).not.toHaveBeenCalled();
+    await actions.disconnect({ accountId: "embedded", providerSignOut: true });
+    expect(logout).toHaveBeenCalledOnce();
+  });
+
   it("uses an embedded runtime switcher before persisting an EVM selection", async () => {
     const switchChainAsync = vi.fn(async () => undefined);
     const selectNetwork = vi.fn(async () => undefined);

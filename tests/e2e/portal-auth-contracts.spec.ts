@@ -334,7 +334,13 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     pageOrigin: portalOrigin,
     evmPrivateKeys: [keys.evm[0]!],
   });
+  // The page preloads the commit while restoring the session. Edge rejects a
+  // missing session, or the backend hides the owner's commit from a guest.
+  const commitPath = `/v1/commits/${ref}`;
+  const earlyRead = signedOut.waitForResponse(`${portalOrigin}${commitPath}`);
   await signedOut.goto(`${portalOrigin}/sign/${ref}`);
+  const earlyStatus = (await earlyRead).status();
+  expect([401, 404]).toContain(earlyStatus);
   const picker = signedOut.getByRole("dialog", { name: "Sign in to Aomi" });
   await expect(picker.getByText("To review a trade")).toBeVisible({
     timeout: 30_000,
@@ -366,11 +372,25 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     request.getByRole("button", { name: "Reject", exact: true }),
   ).toBeVisible();
   await expect(request.getByRole("button", { name: /Approve/ })).toHaveCount(0);
-  const read = (await upstreamRecords()).find(
-    (record) => record.path === `/v1/commits/${ref}`,
+  const reads = (await upstreamRecords()).filter(
+    (record) => record.path === commitPath,
   );
-  expect(read?.principal?.sub).toBe(owner);
-  expect(read?.headers["x-thread-id"]).toBeUndefined();
+  for (const read of reads) {
+    expect(read.headers["x-thread-id"]).toBeUndefined();
+  }
+  if (earlyStatus === 404) {
+    const guest = reads.shift();
+    expect(guest?.principal?.principal_class).toBe("guest");
+    expect(guest?.principal?.sub).not.toBe(owner);
+  }
+  expect(reads.length).toBeGreaterThan(0);
+  for (const read of reads) {
+    expect(read.principal).toMatchObject({
+      sub: owner,
+      auth_source: "session",
+      principal_class: "user",
+    });
+  }
   // The side panel's review: its To sign well, no explorer link.
   await expect(
     request.getByRole("region", {

@@ -6,7 +6,7 @@
 
 import type { Chain } from 'viem';
 import { Connection } from '@solana/web3.js';
-import { CreateConnectorFn } from 'wagmi';
+import type { CreateConnectorFn } from 'wagmi';
 import { JSX } from 'react/jsx-runtime';
 import { PrivyClientConfig } from '@privy-io/react-auth';
 import { ReactNode } from 'react';

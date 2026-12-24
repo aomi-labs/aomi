@@ -1,5 +1,4 @@
 import type { WalletProviderAdapter } from "./provider-registry";
-import { setParaSdk } from "./para/para-sdk";
 import { setPrivySdk } from "./privy/privy-sdk";
 
 /** The host chose a provider whose optional SDK package is not installed. */
@@ -28,22 +27,4 @@ export async function loadPrivyAdapter(): Promise<WalletProviderAdapter> {
     throw new MissingWalletSdkError("Privy", ["@privy-io/react-auth"], cause);
   }
   return (await import("./privy/privy-adapter")).privyAdapter;
-}
-
-export async function loadParaAdapter(): Promise<WalletProviderAdapter> {
-  try {
-    const [react, wagmi] = await Promise.all([
-      import("@getpara/react-sdk"),
-      import("@getpara/wagmi-v2-connector"),
-      import("@getpara/react-sdk/styles.css"),
-    ]);
-    setParaSdk({ react, wagmi });
-  } catch (cause) {
-    throw new MissingWalletSdkError(
-      "Para",
-      ["@getpara/react-sdk", "@getpara/wagmi-v2-connector"],
-      cause,
-    );
-  }
-  return (await import("./para/para-adapter")).paraAdapter;
 }

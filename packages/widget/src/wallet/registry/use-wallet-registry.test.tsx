@@ -8,7 +8,6 @@ const executors = {
   wagmiReconnect: async () => undefined,
   wagmiConnect: async () => undefined,
   wagmiDisconnect: async () => undefined,
-  providerLogout: async () => undefined,
 };
 
 afterEach(() => vi.useRealTimers());

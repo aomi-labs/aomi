@@ -5,25 +5,15 @@ import styles from "./widget-product.module.css";
 const wallets = {
   "Browser wallet": {
     description:
-      "Browser mode authenticates an existing EOA. No Para or Privy SDK is loaded.",
+      "Browser mode authenticates an existing EOA. No Privy SDK is loaded.",
     provider: null,
-    environment: null,
     credential: null,
     credentialEnv: null,
-  },
-  Para: {
-    description:
-      "Pass the host's public Para API key; the widget loads Para on demand.",
-    provider: "para",
-    environment: "PROD",
-    credential: "apiKey",
-    credentialEnv: "NEXT_PUBLIC_PARA_API_KEY",
   },
   Privy: {
     description:
       "Pass the host's public Privy app ID; the widget loads Privy on demand.",
     provider: "privy",
-    environment: null,
     credential: "appId",
     credentialEnv: "NEXT_PUBLIC_PRIVY_APP_ID",
   },
@@ -38,7 +28,7 @@ function uiSnippet(wallet: Wallet) {
   const helper = config.provider ? `${config.provider}Auth` : null;
   const imports = helper ? `{ AomiWidget, ${helper} }` : "{ AomiWidget }";
   const auth = helper
-    ? `\n      auth={${helper}({ ${config.credential}: process.env.${config.credentialEnv}!${config.environment ? `, environment: "${config.environment}"` : ""} })}`
+    ? `\n      auth={${helper}({ ${config.credential}: process.env.${config.credentialEnv}! })}`
     : "";
 
   return `"use client";
@@ -221,7 +211,7 @@ function UiCode({ wallet }: { wallet: Wallet }) {
         {config.provider ? (
           <span className={styles.installSyntaxFocus}>
             <u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;auth</u>=
-            {`{${config.provider}Auth({ ${config.credential}: process.env.${config.credentialEnv}!${config.environment ? `, environment: "${config.environment}"` : ""} })}`}
+            {`{${config.provider}Auth({ ${config.credential}: process.env.${config.credentialEnv}! })}`}
           </span>
         ) : null}
         <span>

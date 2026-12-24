@@ -138,7 +138,7 @@ function WalletApprovals({
         <CaretDownIcon aria-hidden className="size-4 group-open:rotate-180" />
       </summary>
       <p className="text-aomi-muted pb-1">
-        Para manages the keys for Aomi agent wallets.
+        Privy manages the keys for Aomi agent wallets.
       </p>
       {isError ? (
         <p role="alert">Couldn’t load approvals. Reopen to retry.</p>

@@ -15,7 +15,6 @@ export type CommandExecutors = {
   wagmiDisconnect(uid: string): Promise<void>;
   svmConnect?(walletName: string): Promise<void>;
   svmDisconnect?(): Promise<void>;
-  providerLogout(): Promise<void>;
 };
 
 export class WalletRegistryStore {
@@ -23,6 +22,7 @@ export class WalletRegistryStore {
   private readonly subscribers = new Set<() => void>();
   private executors: CommandExecutors;
   private readonly storageKey: string;
+  private disposed = false;
   private settleTimer: number | null = null;
 
   constructor(opts: {
@@ -61,10 +61,12 @@ export class WalletRegistryStore {
 
   // Empty wallet snapshots do not change state; they still finish booting.
   start(): void {
+    this.disposed = false;
     this.scheduleSettledPass(SETTLE_QUIET_MS);
   }
 
   dispatch(event: RegistryEvent): void {
+    if (this.disposed) return;
     const prev = this.state;
     const next = reduce(prev, event);
     if (next === prev) return;
@@ -83,6 +85,7 @@ export class WalletRegistryStore {
   }
 
   dispose(): void {
+    this.disposed = true;
     if (this.settleTimer !== null && typeof window !== "undefined") {
       window.clearTimeout(this.settleTimer);
     }
@@ -128,9 +131,6 @@ export class WalletRegistryStore {
           this.runAsync(command.kind, () => this.executors.svmDisconnect!());
         }
         break;
-      case "provider/logout":
-        this.runAsync(command.kind, () => this.executors.providerLogout());
-        break;
       default:
         break;
     }
@@ -154,12 +154,12 @@ export class WalletRegistryStore {
       Date.now() < this.state.heal.suppressedUntil &&
       (this.state.heal.suppressionReason === "provider-social-login" ||
         this.state.heal.suppressionReason === "provider-auth-modal" ||
-        this.state.heal.suppressionReason === "provider-evm-connect-fallback" ||
         this.state.heal.suppressionReason === "provider-account-modal");
     return authFlowSuppressed ? AUTH_FLOW_RECONNECT_SETTLE_MS : SETTLE_QUIET_MS;
   }
 
   private scheduleSettledPass(delayMs: number): void {
+    if (this.disposed) return;
     const run = () => {
       this.settleTimer = null;
       this.dispatch({ type: "wagmi/settled", now: Date.now() });

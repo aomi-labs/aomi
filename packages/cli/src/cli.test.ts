@@ -1408,8 +1408,8 @@ it("names a wallet signed in by message, not its protocol", () => {
     signsWith({ kind: "connected", label: "w", provider: "siwe" } as never),
   ).toBe("you sign in your wallet");
   expect(
-    signsWith({ kind: "connected", label: "w", provider: "para" } as never),
-  ).toBe("you sign in Para");
+    signsWith({ kind: "connected", label: "w", provider: "privy" } as never),
+  ).toBe("you sign in Privy");
 });
 
 describe("aomi library", () => {

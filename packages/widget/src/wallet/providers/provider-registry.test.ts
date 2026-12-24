@@ -28,10 +28,22 @@ describe("wallet provider adapter registry", () => {
           ? { children: null, preset: "wallets-only" }
           : null,
     });
-    expect(detectProviderSugar(asInput({ kind: "x" }))).toEqual({
+    expect(
+      detectProviderSugar(
+        asInput({ auth: { provider: "sugar-x" }, kind: "x" }),
+      ),
+    ).toEqual({
       children: null,
       preset: "wallets-only",
     });
+  });
+
+  it("never lets an unrelated detector claim another provider's input", () => {
+    registerWalletProvider({
+      id: "unrelated",
+      detectSugar: () => ({ preset: "wallets-only" }),
+    });
+    expect(detectProviderSugar({ auth: { provider: "unknown" } })).toBeNull();
   });
 
   it("returns null when no registered detector matches", () => {

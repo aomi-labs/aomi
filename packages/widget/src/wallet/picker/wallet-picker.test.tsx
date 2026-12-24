@@ -336,7 +336,7 @@ describe("wallet sheet", () => {
         initial={baseKit({
           identity: {
             ...AOMI_BOOTING_WALLET_KIT.identity,
-            embeddedProvider: "para",
+            embeddedProvider: "privy",
           },
           connectSocial,
           wallets: [

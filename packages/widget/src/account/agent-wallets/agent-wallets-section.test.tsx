@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -101,7 +102,13 @@ const hoodit = wallet("g-hoodit", "Hoodit", {
   agent: { id: 86, name: "hoodit", label: "Hoodit" },
 });
 const extra = wallet("g-extra", "Extra");
-const old = wallet("g-old", "Old", { archived_at: 1_760_000_100 });
+const old = wallet("g-old", "Old", {
+  archived_at: 1_760_000_100,
+  addresses: [
+    { family: "evm", address: SOLO, wallet_id: "w_20" },
+    { family: "svm", address: SVM, wallet_id: "w_21" },
+  ],
+});
 const connection = (key: string, kind: string, name: string, extra = {}) => ({
   key,
   kind,
@@ -304,7 +311,7 @@ describe("Agent wallets band", () => {
     expect(screen.queryByText("Pause all")).toBeNull();
     expect(screen.queryByText("Old")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
-    expect(parent("g-old")).toHaveTextContent("0 addresses");
+    expect(parent("g-old")).toHaveTextContent("2 addresses");
     for (const gone of ["$", "Export", "Use for an agent", "Lock"])
       expect(screen.queryByText(gone)).toBeNull();
   });
@@ -329,6 +336,20 @@ describe("Agent wallets band", () => {
     ]);
     fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
     expect(names(menuOf("Old"))).toEqual(["Manage", "Restore"]);
+  });
+
+  it("never shows or restores an archived wallet that lost its key", async () => {
+    const keyless = wallet("g-keyless", "Keyless", { archived_at: 1 });
+    list.wallets = [trading, keyless];
+    await renderSection();
+    expect(screen.queryByRole("button", { name: /Archived/ })).toBeNull();
+    cleanup();
+
+    list.wallets = [trading, keyless, old];
+    await renderSection();
+    fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
+    expect(parent("g-old")).toBeInTheDocument();
+    expect(screen.queryByText("Keyless")).toBeNull();
   });
 
   it("renders a wallet with one address as that address row", async () => {

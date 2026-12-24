@@ -2,16 +2,8 @@ import type { PersistedRegistryV1, WalletRegistryState } from "./types";
 import { REGISTRY_STORAGE_KEY } from "./types";
 import { toRegistryFamily } from "@/wallet/wallet-utils";
 
-// Frozen legacy localStorage identifiers from pre-registry builds. The key
-// string and the `paraDetached` field (read below) name Para only for
-// historical reasons: they migrate real data written by older clients and must
-// run in every mode — including a wallets-only build opened by a user whose
-// previous Para session left a detached address. Moving them into
-// providers/para would skip that migration whenever Para isn't mounted, so they
-// stay core. Do not rename the string values; they must match what was written.
+// The active address pre-registry builds saved.
 const LEGACY_ACTIVE_EVM_ADDRESS_KEY = "aomi.wallet.active-evm-address";
-const LEGACY_DETACHED_PARA_EVM_ADDRESS_KEY =
-  "aomi.wallet.detached-para-evm-address";
 
 export type LoadPersistedOptions = {
   migrateDestructively?: boolean;
@@ -19,16 +11,12 @@ export type LoadPersistedOptions = {
 
 function isPersistedRegistryV1(value: unknown): value is PersistedRegistryV1 {
   if (typeof value !== "object" || value === null) return false;
-  const candidate = value as Partial<PersistedRegistryV1> & {
-    paraDetached?: unknown;
-  };
+  const candidate = value as Partial<PersistedRegistryV1>;
   return (
     candidate.version === 1 &&
     typeof candidate.active === "object" &&
     candidate.active !== null &&
-    Array.isArray(candidate.droppedAddresses) &&
-    (typeof candidate.providerSessionDetached === "boolean" ||
-      typeof candidate.paraDetached === "boolean")
+    Array.isArray(candidate.droppedAddresses)
   );
 }
 
@@ -91,26 +79,19 @@ function migrateLegacyKeys(
   options: LoadPersistedOptions,
 ): PersistedRegistryV1 | null {
   const legacyActiveEvm = readStorage(LEGACY_ACTIVE_EVM_ADDRESS_KEY);
-  const legacyDetachedPara = readStorage(LEGACY_DETACHED_PARA_EVM_ADDRESS_KEY);
-  if (!legacyActiveEvm && !legacyDetachedPara) return null;
+  if (!legacyActiveEvm) return null;
 
   const migrated: PersistedRegistryV1 = {
     version: 1,
-    active: legacyActiveEvm
-      ? { evm: { address: legacyActiveEvm.toLowerCase() } }
-      : {},
-    droppedAddresses: legacyDetachedPara
-      ? [legacyDetachedPara.toLowerCase()]
-      : [],
+    active: { evm: { address: legacyActiveEvm.toLowerCase() } },
+    droppedAddresses: [],
     order: [],
-    providerSessionDetached: !!legacyDetachedPara,
+    providerSessionDetached: false,
   };
 
   writeStorage(storageKey, JSON.stringify(migrated));
-  if (options.migrateDestructively) {
+  if (options.migrateDestructively)
     removeStorage(LEGACY_ACTIVE_EVM_ADDRESS_KEY);
-    removeStorage(LEGACY_DETACHED_PARA_EVM_ADDRESS_KEY);
-  }
   return migrated;
 }
 
@@ -120,6 +101,8 @@ export function loadPersisted(
 ): PersistedRegistryV1 | null {
   try {
     let raw = readStorage(storageKey);
+    // A provider session must never inherit anonymous or global disconnects.
+    if (!raw && storageKey.endsWith(":providerWalletRegistry")) return null;
     if (!raw && storageKey.startsWith("aomi:v2:")) {
       raw = readStorage(REGISTRY_STORAGE_KEY);
       if (raw) {

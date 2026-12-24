@@ -30,16 +30,6 @@ export type AuthMethodId =
   | "wallet";
 
 export type ProvidersConfig = {
-  para?:
-    | {
-        apiKey?: string;
-        environment?: "PROD" | "BETA";
-        appName?: string;
-        appDescription?: string;
-        appUrl?: string;
-        disableWorkers?: boolean;
-      }
-    | false;
   privy?:
     | {
         appId?: string;
@@ -157,7 +147,7 @@ export type AomiWalletKitProviderProps = {
   fullTestnet?: { rpcMap: Record<number, string> };
   /** Render the loading wallet state without starting SDKs while host config is restored. */
   initializing?: boolean;
-  preset?: "para" | "privy" | "wallets-only" | (string & {});
+  preset?: "privy" | "wallets-only" | (string & {});
   providers?: ProvidersConfig;
   auth?: AuthConfig;
   wallets?: WalletsConfig;
@@ -168,18 +158,6 @@ export type AomiWalletKitProviderProps = {
 
 export type AomiWalletKitProviderInput =
   | AomiWalletKitProviderProps
-  | {
-      auth: {
-        provider: "para";
-        apiKey?: string;
-        environment?: "PROD" | "BETA";
-        methods?: readonly AuthMethodId[];
-        appName?: string;
-        appDescription?: string;
-        disableWorkers?: boolean;
-      };
-      children: ReactNode;
-    }
   | {
       auth: {
         provider: "privy";

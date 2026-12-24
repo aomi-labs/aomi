@@ -1,5 +1,4 @@
 import { importSPKI, jwtVerify } from "jose";
-import { z } from "zod";
 import type { VerifiedPrivyToken, WalletFamily } from "../types";
 import type { WidgetProviderDescriptor } from "./descriptor";
 import {
@@ -28,14 +27,10 @@ const PRIVY_USER_BY_CUSTOM_AUTH_URL =
 
 export const privyWidgetDescriptor: WidgetProviderDescriptor = {
   id: "privy",
-  credentialSchema: z.object({
-    provider: z.literal("privy"),
-    environment: z.string().trim().min(1),
-    provider_token: z.string().min(1),
-    key_id: z.string().trim().min(1).optional(),
-  }),
+  acceptsIdentity: ({ issuerEnvironment, tenantId }) =>
+    issuerEnvironment === "privy:prod" &&
+    tenantId === readAccountAuthEnv().privyAppId,
   policy: {
-    subjectIsEnvironmentGlobal: false,
     widgetEnabled: true,
   },
   verifyWidgetCredential: async ({ environment, providerToken }) => {
@@ -75,8 +70,7 @@ export const privyWidgetDescriptor: WidgetProviderDescriptor = {
       // Privy, under the same audience as the `sub` bound here, and only
       // Privy-custodied embedded wallets survive the filter — a merely
       // connected external wallet cannot back hosted signing and is dropped.
-      // This is what the native credential path has always done, and what
-      // Para's widget descriptor already contributes.
+      // This is what the native credential path has always done.
       walletAttestations: privyTokenWalletAttestations(token.linkedAccounts),
       metadata: {
         sessionId: token.sessionId,

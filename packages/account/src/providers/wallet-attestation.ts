@@ -1,23 +1,11 @@
 import type { WalletFamily } from "../types";
 
-export type AttestedWalletProvider = "privy" | "para" | (string & {});
-
-/** The login handle a provider verified for this session, verbatim: Para's
- *  `data.authType` / `data.identifier`. It is what a provider's own wallet API
- *  is keyed by — those APIs are partner-scoped and look wallets up by the
- *  user's login handle, not by the session token's subject — so an attester
- *  that has one can ask a question the subject alone cannot express. */
-export type ProviderLoginIdentifier = {
-  /** Provider-native identifier type, e.g. Para `email` / `telegram`. */
-  type: string;
-  value: string;
-};
+export type AttestedWalletProvider = "privy" | (string & {});
 
 export type WalletAttester = (input: {
   /** Verified provider-token subject. */
   subject: string;
   email?: string | null;
-  loginIdentifier?: ProviderLoginIdentifier | null;
 }) => Promise<AttestedWallet[] | null>;
 
 export type WalletAttesterRegistry = Record<string, WalletAttester | undefined>;
@@ -60,9 +48,9 @@ export function validWalletAddress(
  *
  * Privy's `GET /v1/wallets` is the authoritative source where it has the data,
  * but it does not return every wallet a user created through the client SDK —
- * which is every Telegram Mini App user. So this is the same supplementary
- * source Para's descriptor already contributes, and the reason
- * `requireAttestedProviderWallets` merges two sources rather than trusting one.
+ * which is every Telegram Mini App user. So this is a supplementary source,
+ * and the reason `prepareVerifiedCredential` merges two rather than trusting
+ * one.
  *
  * It is not a client claim: the rows come out of a JWT signed by Privy, under
  * the same audience as the `sub` the canonical account is bound to. The

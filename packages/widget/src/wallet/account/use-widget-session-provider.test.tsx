@@ -53,6 +53,46 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
+describe("provider session isolation", () => {
+  it.each([
+    { instanceId: "another-app", subject: "user" },
+    { instanceId: "app", subject: "another-user" },
+  ])(
+    "rejects a stale logout after switching to $instanceId / $subject",
+    async (next) => {
+      const logout = vi.fn();
+      const { result, rerender } = renderHook(
+        ({ instanceId, subject }) =>
+          useAccountSessionProvider({
+            baseUrl: BASE_URL,
+            widgetAuth: {
+              mode: "provider",
+              provider: "privy",
+              environment: "PROD",
+            },
+            auth: {
+              status: "authenticated",
+              provider: "privy",
+              instanceId,
+              subject,
+              getCredential: vi.fn(),
+              logout,
+            } as never,
+            evm: {} as never,
+          }),
+        { initialProps: { instanceId: "app", subject: "user" } },
+      );
+      const previous = result.current!;
+      rerender(next);
+      expect(result.current).not.toBe(previous);
+      await previous.signOut();
+      expect(logout).not.toHaveBeenCalled();
+      await result.current!.signOut();
+      expect(logout).toHaveBeenCalledOnce();
+    },
+  );
+});
+
 describe("wallet-mode widget session consent", () => {
   it("keeps an automatic account refresh idle without requesting a signature", async () => {
     const signMessageAsync = vi.fn(async () => "0xsigned");

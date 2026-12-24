@@ -247,7 +247,7 @@ describe("OAuthConsentClient", () => {
     expect(fetch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Agent wallet approvals"));
     expect(
-      screen.getByText("Para manages the keys for Aomi agent wallets."),
+      screen.getByText("Privy manages the keys for Aomi agent wallets."),
     ).toBeVisible();
     expect(
       (await screen.findByText("Trading")).parentElement,

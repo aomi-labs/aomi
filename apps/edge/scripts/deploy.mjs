@@ -31,9 +31,6 @@ const SETTINGS = [
   "PORTAL_TRUSTED_ORIGINS",
   "BETTER_AUTH_URL",
   "PRIVY_APP_ID",
-  "PARA_JWT_AUDIENCE",
-  "PARA_JWKS_URL",
-  "PARA_API_BASE_URL",
   "AOMI_AUTH_DOMAIN",
   "AOMI_TRUSTED_ORIGINS",
   "BUILD_HOSTS",
@@ -177,6 +174,9 @@ export function deployArgs(env = process.env) {
   if (vars.LANDING_HOSTS) required("LANDING_PAGES_SERVICE", env);
   // Build's GitHub sign-in needs the environment's own one-shot App.
   if (vars.BUILD_HOSTS) required("BUILD_GITHUB_CLIENT_ID", env);
+  const revision = env.EDGE_SOURCE_SHA;
+  if (revision !== undefined && !/^[0-9a-f]{40}$/.test(revision))
+    throw new Error("EDGE_SOURCE_SHA must be a full lowercase Git SHA");
   return [
     "wrangler",
     "deploy",
@@ -187,6 +187,7 @@ export function deployArgs(env = process.env) {
     "",
     "--name",
     name,
+    ...(revision ? ["--tag", revision] : []),
     ...routes(required("EDGE_ROUTES", env)).flatMap((route) => [
       "--route",
       route,

@@ -9,12 +9,12 @@ const providerMocks = vi.hoisted(() => ({
     name: "Alice",
   })),
   verifyProviderCredential: vi.fn(async () => ({
-    provider: "para",
-    issuerEnvironment: "para:beta",
+    provider: "privy",
+    issuerEnvironment: "privy:prod",
     tenantId: "project-a",
-    walletAttestationProvider: "para",
+    walletAttestationProvider: "privy",
     token: {
-      subject: "para-user",
+      subject: "privy-user",
       expiresAt: 2_000_000_000,
       email: "alice@example.com",
       emailVerified: true,
@@ -54,7 +54,7 @@ describe("provider auth plugin", () => {
           "https://aomi.chat/api/auth/aomi/provider/exchange",
         ),
         body: {
-          provider: "para",
+          provider: "privy",
           providerToken: "token",
           expectedSubject: "different-subject",
         },
@@ -77,7 +77,7 @@ describe("provider auth plugin", () => {
           "https://aomi.chat/api/auth/aomi/provider/exchange",
         ),
         body: {
-          provider: "para",
+          provider: "privy",
           providerToken: "token",
         },
         context: {
@@ -105,7 +105,7 @@ describe("provider auth plugin", () => {
     expect(createSession).not.toHaveBeenCalled();
     expect(diagnostic).toHaveBeenCalledWith({
       kind: "provider.link_conflict",
-      attributes: { provider: "para", signal_type: "wallet" },
+      attributes: { provider: "privy", signal_type: "wallet" },
       context: {
         routeFamily: "/api/auth/aomi/provider/exchange",
         operation: "account.provider_link",

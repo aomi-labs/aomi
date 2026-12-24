@@ -805,7 +805,7 @@ describe("Settings › Policies", () => {
       address,
       kind: "embedded",
       connected: true,
-      provider: "para",
+      provider: "privy",
       loginEmail: "you@example.com",
       ...extra,
     });
@@ -842,7 +842,7 @@ describe("Settings › Policies", () => {
         within(card).getByRole("radiogroup", group),
       ).getAllByRole("radio");
       expect(options).toHaveLength(1);
-      has(options[0], "Para", "0xAbCd…Ef12 · you@example.com · EVM");
+      has(options[0], "Privy", "0xAbCd…Ef12 · you@example.com · EVM");
       expect(options[0]).toBeChecked();
       has(
         card,

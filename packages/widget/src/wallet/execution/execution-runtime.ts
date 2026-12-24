@@ -56,7 +56,7 @@ function errorMessage(error: unknown): string {
 
 /**
  * Map a shared `EvmWalletRuntime` into the composer's `EvmExecutionRuntime`
- * shape. Every provider lane (Para, Privy, wallets-only) passes the same dozen
+ * shape. Every provider lane (Privy, wallets-only) passes the same dozen
  * wagmi passthrough fields; the only differences are provider-specific
  * `overrides` (smart-wallet send/sign), so they spread on top. Keeps the
  * signing surface in one place instead of three copies.

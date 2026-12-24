@@ -218,13 +218,8 @@ describe("EVM cosmetic selection", () => {
 let kit: AomiWalletKit;
 let runtime: ReturnType<typeof useRuntime>;
 let storage: ReturnType<typeof preferenceStorage>;
-function Composer({
-  provider = "privy",
-  twoFamilies = false,
-}: {
-  provider?: "privy" | "para";
-  twoFamilies?: boolean;
-}) {
+function Composer({ twoFamilies = false }: { twoFamilies?: boolean }) {
+  const provider = "privy";
   const evm = useRuntime();
   runtime = evm;
   storage = preferenceStorage(useWidgetStorage());
@@ -318,8 +313,8 @@ function Composer({
               family: "evm",
               address: AGENT,
               kind: "agent",
-              provider: "para",
-              linkedVia: "para",
+              provider: "privy",
+              linkedVia: "privy",
             },
             ...(twoFamilies
               ? [
@@ -336,8 +331,8 @@ function Composer({
                     family: "svm" as const,
                     address: SVM_AGENT,
                     kind: "agent" as const,
-                    provider: "para",
-                    linkedVia: "para",
+                    provider: "privy",
+                    linkedVia: "privy",
                   },
                 ]
               : []),
@@ -443,54 +438,51 @@ describe("composer selection with the EVM runtime and registry", () => {
     expect(kit.identity.address).toBe(AGENT);
     expect(picks().evm).toBe(`evm:${AGENT}`);
   });
-  it.each(["privy", "para"] as const)(
-    "round trips both %s families independently",
-    async (provider) => {
-      saveAgent();
-      saveAgent("svm");
-      render(<Composer provider={provider} twoFamilies />);
-      const expected = { evm: `evm:${AGENT}`, svm: `svm:${SVM_AGENT}` };
-      const backend = { evm: "w_agent", svm: "w_svm-agent" };
-      for (const [family, address, id] of [
-        ["evm", EMBEDDED, "browser"],
-        ["evm", AGENT, "agent"],
-        ["svm", SVM, "svm-browser"],
-        ["svm", SVM_AGENT, "svm-agent"],
-      ] as const) {
-        fixture.setUser.mockClear();
-        await act(async () => {
-          await kit.activateWallet!(`${family}:${address}`);
-        });
-        expected[family] = `${family}:${address}`;
-        backend[family] = `w_${id}`;
-        expect(picks()).toEqual(expected);
-        expect(
-          kit.wallets
-            .filter((w) => w.operating)
-            .map((w) => w.key)
-            .sort(),
-        ).toEqual(Object.values(expected).sort());
-        expect(kit.identity.address).toBe(expected.evm.slice(4));
-        expect(kit.identity.svmAddress).toBe(expected.svm.slice(4));
-        expect(kit.signTypedData).toBe(
-          expected.evm === `evm:${AGENT}` ? undefined : evmSign,
-        );
-        expect(kit.sendTransaction).toBe(
-          expected.evm === `evm:${AGENT}` ? undefined : evmSend,
-        );
-        expect(kit.signSolanaMessage).toBe(
-          expected.svm === `svm:${SVM_AGENT}` ? undefined : svmSign,
-        );
-        const published = fixture.setUser.mock.calls
-          .map(([value]) => value)
-          .filter((value) => value.wallet_pick);
-        expect(published).toEqual([
-          {
-            wallet_pick: backend,
-            wallet_presence: ["w_browser", "w_svm-browser"],
-          },
-        ]);
-      }
-    },
-  );
+  it("round trips both Privy families independently", async () => {
+    saveAgent();
+    saveAgent("svm");
+    render(<Composer twoFamilies />);
+    const expected = { evm: `evm:${AGENT}`, svm: `svm:${SVM_AGENT}` };
+    const backend = { evm: "w_agent", svm: "w_svm-agent" };
+    for (const [family, address, id] of [
+      ["evm", EMBEDDED, "browser"],
+      ["evm", AGENT, "agent"],
+      ["svm", SVM, "svm-browser"],
+      ["svm", SVM_AGENT, "svm-agent"],
+    ] as const) {
+      fixture.setUser.mockClear();
+      await act(async () => {
+        await kit.activateWallet!(`${family}:${address}`);
+      });
+      expected[family] = `${family}:${address}`;
+      backend[family] = `w_${id}`;
+      expect(picks()).toEqual(expected);
+      expect(
+        kit.wallets
+          .filter((w) => w.operating)
+          .map((w) => w.key)
+          .sort(),
+      ).toEqual(Object.values(expected).sort());
+      expect(kit.identity.address).toBe(expected.evm.slice(4));
+      expect(kit.identity.svmAddress).toBe(expected.svm.slice(4));
+      expect(kit.signTypedData).toBe(
+        expected.evm === `evm:${AGENT}` ? undefined : evmSign,
+      );
+      expect(kit.sendTransaction).toBe(
+        expected.evm === `evm:${AGENT}` ? undefined : evmSend,
+      );
+      expect(kit.signSolanaMessage).toBe(
+        expected.svm === `svm:${SVM_AGENT}` ? undefined : svmSign,
+      );
+      const published = fixture.setUser.mock.calls
+        .map(([value]) => value)
+        .filter((value) => value.wallet_pick);
+      expect(published).toEqual([
+        {
+          wallet_pick: backend,
+          wallet_presence: ["w_browser", "w_svm-browser"],
+        },
+      ]);
+    }
+  });
 });

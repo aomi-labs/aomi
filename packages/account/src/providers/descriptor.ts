@@ -1,8 +1,5 @@
 import { z } from "zod";
-import type {
-  AttestedWallet,
-  ProviderLoginIdentifier,
-} from "./wallet-attestation";
+import type { AttestedWallet } from "./wallet-attestation";
 
 export type VerifiedProviderIdentity = {
   provider: string;
@@ -11,15 +8,11 @@ export type VerifiedProviderIdentity = {
   subject: string;
   expiresAt: number;
   email?: { value: string; verified: boolean };
-  /** The provider-native login handle this token attests, when the provider
-   *  publishes one. Wallet attestation is keyed by it. */
-  loginIdentifier?: ProviderLoginIdentifier;
   walletAttestations: AttestedWallet[];
   metadata: Record<string, unknown>;
 };
 
 export type WidgetProviderPolicy = {
-  subjectIsEnvironmentGlobal: boolean;
   widgetEnabled: boolean;
 };
 
@@ -27,18 +20,20 @@ export const widgetCredentialWireSchema = z.object({
   provider: z.string().trim().min(1),
   environment: z.string().trim().min(1),
   provider_token: z.string().min(1),
-  key_id: z.string().trim().min(1).optional(),
+  expected_subject: z.string().min(1),
+  instance_id: z.string().min(1),
 });
 
 export type WidgetCredentialWire = z.infer<typeof widgetCredentialWireSchema>;
 
 export type WidgetProviderDescriptor = {
   id: string;
-  credentialSchema: z.ZodType<WidgetCredentialWire>;
+  acceptsIdentity(
+    identity: Pick<VerifiedProviderIdentity, "issuerEnvironment" | "tenantId">,
+  ): boolean;
   verifyWidgetCredential(input: {
     environment: string;
     providerToken: string;
-    keyId?: string;
   }): Promise<VerifiedProviderIdentity>;
   policy: WidgetProviderPolicy;
 };

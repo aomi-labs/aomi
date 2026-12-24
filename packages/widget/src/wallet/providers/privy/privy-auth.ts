@@ -3,14 +3,10 @@
 import type {
   ConnectedWallet,
   PrivyClientConfig,
-  useIdentityToken,
   usePrivy,
-  useSignTransaction,
-  useWallets,
 } from "@privy-io/react-auth";
 import type { useSolanaWallets } from "@privy-io/react-auth/solana";
 import type { useSmartWallets } from "@privy-io/react-auth/smart-wallets";
-import { privySdk } from "./privy-sdk";
 import type { Chain } from "viem";
 import { formatAuthMethod } from "@/wallet/identity";
 import type { AomiLoginMethod, AomiWalletOption } from "@/wallet/types";
@@ -22,8 +18,6 @@ export type PrivyAccessTokenHook = PrivyHook & {
 };
 export type SmartWalletsHook = ReturnType<typeof useSmartWallets>;
 export type SolanaWalletsHook = ReturnType<typeof useSolanaWallets>;
-export type WalletsHook = ReturnType<typeof useWallets>;
-export type SignTransactionHook = ReturnType<typeof useSignTransaction>;
 export type PrivyUser = PrivyHook["user"];
 export type PrivySolanaWallet = SolanaWalletsHook["wallets"][number];
 export type PrivyConnectedWallet = ConnectedWallet;
@@ -34,36 +28,6 @@ export type PrivyEmbeddedEvmUserWallet = {
   walletClientType?: string;
   connectorType?: string;
   imported?: boolean;
-};
-
-const DISCONNECTED_PRIVY: PrivyAccessTokenHook = {
-  ready: false,
-  authenticated: false,
-  user: null,
-  login: async () => undefined,
-  logout: async () => undefined,
-  getAccessToken: async () => null,
-} as unknown as PrivyAccessTokenHook;
-
-const DISCONNECTED_SMART_WALLETS: SmartWalletsHook = {
-  client: undefined,
-  getClientForChain: async () => undefined,
-} as unknown as SmartWalletsHook;
-
-const DISCONNECTED_SOLANA_WALLETS: SolanaWalletsHook = {
-  wallets: [],
-  ready: false,
-} as unknown as SolanaWalletsHook;
-
-const DISCONNECTED_WALLETS: WalletsHook = {
-  wallets: [],
-  ready: false,
-} as unknown as WalletsHook;
-
-const DISCONNECTED_SIGN_TRANSACTION: SignTransactionHook = {
-  signTransaction: async () => {
-    throw new Error("Privy transaction signing is not available");
-  },
 };
 
 const AOMI_LOGIN_METHODS = new Set<AomiLoginMethod>([
@@ -82,75 +46,6 @@ const AOMI_LOGIN_METHODS = new Set<AomiLoginMethod>([
   "wallet",
 ]);
 
-export function useSafePrivy(): PrivyAccessTokenHook {
-  try {
-    return privySdk().auth.usePrivy() as PrivyAccessTokenHook;
-  } catch {
-    return DISCONNECTED_PRIVY;
-  }
-}
-
-export function useSafePrivyModalOpen(): boolean {
-  try {
-    return privySdk().auth.useModalStatus().isOpen;
-  } catch {
-    return false;
-  }
-}
-
-export function useSafePrivyIdentityToken(): string | null {
-  try {
-    return privySdk().auth.useIdentityToken().identityToken;
-  } catch {
-    return null;
-  }
-}
-
-export function useSafeSmartWallets(): SmartWalletsHook {
-  try {
-    return privySdk().smartWallets.useSmartWallets();
-  } catch {
-    return DISCONNECTED_SMART_WALLETS;
-  }
-}
-
-export function useSafeSvmWallets(): SolanaWalletsHook {
-  try {
-    return privySdk().solana.useSolanaWallets();
-  } catch {
-    return DISCONNECTED_SOLANA_WALLETS;
-  }
-}
-
-export function useSafeWallets(): WalletsHook {
-  try {
-    return privySdk().auth.useWallets();
-  } catch {
-    return DISCONNECTED_WALLETS;
-  }
-}
-
-/** Privy's Solana transaction signing, which shows its confirmation modal. */
-export type SvmSignTransactionHook = ReturnType<
-  typeof import("@privy-io/react-auth/solana").useSignTransaction
->;
-
-export function useSafeSvmSignTransaction(): SvmSignTransactionHook | null {
-  try {
-    return privySdk().solana.useSignTransaction();
-  } catch {
-    return null;
-  }
-}
-
-export function useSafeSignTransaction(): SignTransactionHook {
-  try {
-    return privySdk().auth.useSignTransaction();
-  } catch {
-    return DISCONNECTED_SIGN_TRANSACTION;
-  }
-}
-
 /** Privy embedded EVM wallet client types. `privy` (v1) and `privy-v2` (v2)
  *  are the values `ConnectedWallet.walletClientType` takes for embedded
  *  wallets created within Privy's app (as documented on the `Wallet` type:
@@ -158,24 +53,19 @@ export function useSafeSignTransaction(): SignTransactionHook {
  *  wallets (MetaMask, Rainbow, …) carry their own client type. */
 const PRIVY_EMBEDDED_CLIENT_TYPES = new Set(["privy", "privy-v2"]);
 
-/** Pick the Privy embedded EVM wallet from a `useWallets()` snapshot — the
- *  non-imported, Privy-custodied EOA that the user created on login. Returns
- *  the first match (a user has at most one embedded EVM wallet per Privy
- *  app). External wallets and imported embedded wallets are skipped: external
- *  wallets are surfaced through wagmi connectors, and imported wallets are
- *  not custodied by this Privy app. Used to dispatch the embedded-session
- *  signal so the registry injects a synthetic EVM connection (mirroring the
- *  Para session source), giving the embedded EVM wallet "connected now" /
- *  write capability. */
+/** The connected EOA must match the selected identity's wallet. */
 export function pickPrivyEmbeddedEvmWallet(
   wallets: readonly ConnectedWallet[],
+  owner?: string,
 ): ConnectedWallet | undefined {
-  return wallets.find(
+  const matches = wallets.filter(
     (wallet) =>
       wallet.type === "ethereum" &&
       !wallet.imported &&
-      PRIVY_EMBEDDED_CLIENT_TYPES.has(wallet.walletClientType),
+      PRIVY_EMBEDDED_CLIENT_TYPES.has(wallet.walletClientType) &&
+      (!owner || wallet.address.toLowerCase() === owner.toLowerCase()),
   );
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 function isPrivyEmbeddedEvmUserWallet(
@@ -203,7 +93,8 @@ export function pickPrivyEmbeddedEvmUserWallet(
   if (isPrivyEmbeddedEvmUserWallet(direct)) return direct;
   const linked = ((user as { linkedAccounts?: unknown[] }).linkedAccounts ??
     []) as unknown[];
-  return linked.find(isPrivyEmbeddedEvmUserWallet);
+  const matches = linked.filter(isPrivyEmbeddedEvmUserWallet);
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 function asAomiLoginMethod(

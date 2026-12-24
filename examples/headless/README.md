@@ -298,7 +298,7 @@ EVM; Solana transaction and message signing through the CLI use its separate
 ## Browser authentication
 
 Headless OAuth uses the device browser only for user approval; the agent never
-receives a client secret. SIWE, SIWS, Privy, and Para authentication are
+receives a client secret. SIWE, SIWS and Privy authentication are
 composed by the Aomi wallet kit; see the sibling
 [`widget-consumer`](../widget-consumer) example. Cross-origin browser guests
 receive an origin-bound widget session; signed-in widgets can exchange that

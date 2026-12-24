@@ -49,7 +49,7 @@ export function providerEmailDisplayHint(
   const label = identity.primaryLabel?.trim();
   if (
     identity.status !== "connected" ||
-    (provider !== "privy" && provider !== "para") ||
+    provider !== "privy" ||
     !subject ||
     !label ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(label)
@@ -68,7 +68,7 @@ export function accountDisplayName(
   user: AomiUserRef | undefined,
   displayEmailHint?: string,
 ): string {
-  const generatedProviderName = /^(privy|para) user$/i.test(
+  const generatedProviderName = /^privy user$/i.test(
     user?.displayName?.trim() ?? "",
   );
   const email =

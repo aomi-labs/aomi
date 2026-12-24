@@ -87,6 +87,7 @@ function AomiPrivyProviderInner({
       <WagmiProvider config={wagmiConfig}>
         <SmartWalletsProvider>
           <AomiPrivyAdapterProvider
+            appId={appId}
             supportedChains={networks}
             loginMethods={loginMethods}
             execution={execution}
@@ -103,6 +104,7 @@ function AomiPrivyProviderInner({
 
   return (
     <PrivyAuthProvider
+      key={appId}
       appId={appId}
       config={buildPrivyClientConfig({
         appLogoUrl,
