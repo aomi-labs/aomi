@@ -571,11 +571,13 @@ describe("DualWalletBar account menu", () => {
       "Sign-out failed",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    adapterState.current.accountUser = { id: "another" };
-    view.rerender(
-      <DualWalletBar families={["evm"]} accountMenu={{ enabled: true }} />,
-    );
-    expect(screen.queryByRole("alert")).toBeNull();
+    for (const id of ["another", "owner"]) {
+      adapterState.current.accountUser = { id };
+      view.rerender(
+        <DualWalletBar families={["evm"]} accountMenu={{ enabled: true }} />,
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
   });
 });
 

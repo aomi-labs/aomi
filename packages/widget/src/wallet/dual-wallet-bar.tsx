@@ -106,6 +106,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     .filter(Boolean)
     .join(" · ");
   const accountId = adapter.accountUser?.id;
+  if (failedSignOut && failedSignOut !== accountId) setFailedSignOut(undefined);
   const cachedStatus = snapshot?.accountId === accountId ? snapshot : null;
   const creditsLine = accountMenu?.secondaryLine ?? cachedStatus?.creditsLine;
   const planLabel = accountMenu?.planLabel ?? cachedStatus?.planLabel;

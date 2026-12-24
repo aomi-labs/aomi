@@ -356,7 +356,8 @@ export function useAomiBackendAccountRuntime(input: {
         try {
           await withBrowserSessionTransition(() => accountClient.signOut());
         } catch (error) {
-          await refreshSession();
+          // Recheck the cookie without delaying the error or wallet disconnect.
+          void refreshSession();
           throw error;
         }
       }

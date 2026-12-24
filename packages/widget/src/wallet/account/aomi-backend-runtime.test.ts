@@ -1888,6 +1888,27 @@ describe("Portal cookie transitions", () => {
     await act(() => result.current.refresh({ background: true }));
     expect(result.current.user?.id).toBe("b");
   });
+  it("reports failed logout before a stalled reconciliation and ignores its stale result", async () => {
+    const api = mockState.accountClient!;
+    api.getAccount.mockResolvedValue(user("old"));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.user?.id).toBe("old"));
+    const delayed = Promise.withResolvers<ReturnType<typeof user>>();
+    api.getAccount.mockReturnValueOnce(delayed.promise);
+    const failure = new Error("offline");
+    api.signOut.mockRejectedValueOnce(failure);
+    const rejected = vi.fn();
+    await act(async () => {
+      void result.current.signOut!().catch(rejected);
+    });
+    expect(api.getAccount).toHaveBeenCalledTimes(2);
+    expect(rejected).toHaveBeenCalledWith(failure);
+
+    api.getAccount.mockResolvedValue(user("new"));
+    await act(() => result.current.refresh());
+    await act(async () => delayed.resolve(user("old")));
+    expect(result.current.user?.id).toBe("new");
+  });
   it("reconciles with the cookie and reports a failed logout", async () => {
     const api = mockState.accountClient!;
     api.getAccount.mockResolvedValue(user("old"));
