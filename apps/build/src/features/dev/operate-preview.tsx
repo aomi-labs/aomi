@@ -450,12 +450,14 @@ export default function DevOperatePreview() {
         onClickCapture={(event) => {
           if (kind !== "observability") return;
           const card = (event.target as HTMLElement).closest(
-            "div.rounded-control.border",
+            ".rounded-card.border",
           );
           const name = AGENT_NAMES.find((agentName) =>
             card?.textContent?.includes(agentName),
           );
-          if (name) setDetailAgent(name);
+          if (!name) return;
+          event.preventDefault();
+          setDetailAgent(name);
         }}
       >
         <Suspense fallback={null}>

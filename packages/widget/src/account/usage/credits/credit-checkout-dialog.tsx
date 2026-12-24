@@ -473,7 +473,7 @@ export function CreditCheckoutDialog({
     };
     body = (
       <>
-        <div className="border-aomi-border rounded-card flex flex-col items-center gap-3.5 border px-4 pt-5 pb-4">
+        <div className="border-aomi-border has-[input:focus-visible]:border-aomi-field-ring rounded-card flex flex-col items-center gap-3.5 border px-4 pt-5 pb-4">
           <label className="flex items-baseline gap-0.5">
             <span className="text-aomi-muted type-amount font-medium">$</span>
             <input

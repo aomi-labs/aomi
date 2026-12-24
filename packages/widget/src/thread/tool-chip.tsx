@@ -89,7 +89,7 @@ export const ToolChipView: FC<{
         "max-w-full",
         quantity ? "shrink-0" : "min-w-0",
         compact
-          ? "min-h-[22px]"
+          ? "min-h-[22px] px-2"
           : "has-aria-pressed:h-auto has-aria-pressed:min-h-[26px] h-[26px] px-2.5",
         animate &&
           "animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both duration-base motion-reduce:animate-none",

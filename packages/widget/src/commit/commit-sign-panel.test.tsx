@@ -283,6 +283,40 @@ describe("CommitSignPanel", () => {
     expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
   });
 
+  it("names a network for a message only when the message does", async () => {
+    const message = (typed_data?: unknown) =>
+      view({
+        review: {
+          ...view().review,
+          request: {
+            type: "sign",
+            requestId: "message",
+            chainFamily: "evm",
+            executionKind: "evm_message",
+            signer,
+            chainId: 1,
+            description: "Log in to Hoodit",
+            payloads: [
+              typed_data
+                ? { kind: "evm_typed_data", typed_data }
+                : { kind: "evm_personal", message: "hello" },
+            ],
+          },
+        } as unknown as CommitRefView["review"],
+      });
+    const plain = await open(message());
+    const { unmount } = render(
+      <CommitSignPanel handle={plain.handle} onClose={vi.fn()} />,
+    );
+    expect(screen.getByTitle("Log in to Hoodit")).toBeTruthy();
+    expect(screen.queryByTitle("Ethereum")).toBeNull();
+    unmount();
+
+    const typed = await open(message({ domain: { chainId: 1 }, message: {} }));
+    render(<CommitSignPanel handle={typed.handle} onClose={vi.fn()} />);
+    expect(screen.getByTitle("Ethereum")).toBeTruthy();
+  });
+
   it("checks an interrupted bundle without another signature or submission", async () => {
     const { handle, writes } = await open(
       view({

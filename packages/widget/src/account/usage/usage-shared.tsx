@@ -8,8 +8,8 @@ import type {
   AgentUsageEntry,
   MonthlyStatement,
 } from "./types";
-import { ArrowSquareOutIcon, CircleNotchIcon } from "@/icons/ui-icons";
-import { SectionHeader } from "@/ui/aomi/section-header";
+import { CircleNotchIcon } from "@/icons/ui-icons";
+import { SectionHeader, TapTooltip } from "@/ui/aomi/section-header";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { dataTable } from "@/ui/aomi/data-table";
 import { cn } from "@/lib/cn";
@@ -164,18 +164,22 @@ function MatrixCell({
   if (value === null) {
     return <span className="text-aomi-muted type-meta text-right">–</span>;
   }
-  return (
-    <div className="group relative flex justify-end">
-      <span className="type-meta flex items-center gap-1.5 text-right tabular-nums">
-        {formatUsd(value)}
-        {chip && <StatusPill>{chip}</StatusPill>}
-      </span>
-      {tooltip && (
-        <span className="border-aomi-border bg-aomi-surface-2 text-aomi-fg z-popover rounded-control type-label pointer-events-none absolute right-0 bottom-full mb-1.5 hidden border px-2.5 py-1.5 whitespace-nowrap group-hover:block">
-          {tooltip}
-        </span>
-      )}
-    </div>
+  const className =
+    "type-meta flex items-center gap-1.5 justify-self-end text-right tabular-nums";
+  const content = (
+    <>
+      {formatUsd(value)}
+      {chip && <StatusPill>{chip}</StatusPill>}
+    </>
+  );
+  return tooltip ? (
+    <TapTooltip text={tooltip}>
+      <button type="button" className={cn(className, "rounded-chip")}>
+        {content}
+      </button>
+    </TapTooltip>
+  ) : (
+    <span className={className}>{content}</span>
   );
 }
 
@@ -386,9 +390,8 @@ export function OutcomeTable({
               </span>
             </span>
             <StatusPill className="justify-self-end">{item.chain}</StatusPill>
-            <span className="text-aomi-accent type-address flex items-center justify-end gap-1">
+            <span className="text-aomi-muted type-address text-right">
               {shortAddress(item.tx)}
-              <ArrowSquareOutIcon size={11} />
             </span>
           </div>
         ))}
@@ -433,7 +436,7 @@ export function StatTile({
 }
 
 export const USAGE_MATRIX_HINT =
-  "Hover a cell for counts. — means not billed. $0 with an agent key means the agent uses its own key.";
+  "Point at or tap a cell for counts. — means not billed. $0 with an agent key means the agent uses its own key.";
 
 const SPEND_BREAKDOWN_HINT =
   "Compute is models plus tool calls, billed against your allowance. On-chain fees settle separately, in-token, on your transactions.";
@@ -722,7 +725,7 @@ export function Meter({ pct, over }: { pct: number; over?: boolean }) {
     <div className="bg-aomi-surface-2 h-1.5 w-full overflow-hidden rounded-full">
       <div
         className={`h-full rounded-full ${over ? "bg-aomi-pink" : "bg-aomi-accent"}`}
-        style={{ width: `${Math.max(pct, 2)}%` }}
+        style={{ width: `${pct && Math.max(pct, 2)}%` }}
       />
     </div>
   );

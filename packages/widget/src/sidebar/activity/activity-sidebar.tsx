@@ -401,7 +401,7 @@ function ActivitySidebarContent() {
           </div>
         </Group>
       )}
-      <SectionPresence show={hasToSign} id="to-sign">
+      <SectionPresence show={hasToSign && !(sheet && signing)} id="to-sign">
         <Group
           title={transactionTitle}
           count={toSign.length || undefined}
@@ -490,13 +490,12 @@ function ActivitySidebarContent() {
               title={signing ? "Review transaction" : "Activity"}
               onClose={() => setPanelOpen(false)}
             >
-              {signing ? (
-                <div className="pb-4 pt-1">{transactionContent}</div>
-              ) : (
-                <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
-                  {groups}
-                </div>
-              )}
+              <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
+                {signing && (
+                  <div className="pb-4 pt-1">{transactionContent}</div>
+                )}
+                {groups}
+              </div>
             </ActivitySheet>
           )}
         </AnimatePresence>

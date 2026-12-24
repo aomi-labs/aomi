@@ -56,6 +56,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       <main className="p-8">
         <meta name="robots" content="noindex" />
         <h1>Page not found</h1>
+        <a href="/" className="underline">
+          Back to Build
+        </a>
       </main>
     ),
   },

@@ -43,6 +43,7 @@ import {
   TagIcon,
   XIcon,
 } from "@aomi-labs/widget/icons";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Aomi } from "@aomi-labs/client";
@@ -174,6 +175,7 @@ function AccountCard({
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -217,8 +219,17 @@ function AccountCard({
   }
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      className="relative"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        setOpen(false);
+        trigger.current?.focus();
+      }}
+    >
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-label="Account menu"
@@ -407,7 +418,11 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
 
   // Pages that need a session wait for its status, so a signed-out visitor
   // never sees the console before the sign-in screen.
-  if (!account.signedIn && !activeItem(pathname)?.public)
+  // Billing is the one settings page that reads the builder's account.
+  if (
+    !account.signedIn &&
+    (!activeItem(pathname)?.public || pathname === "/settings/billing")
+  )
     return account.loading ? (
       <div className="bg-aomi-bg h-screen" aria-busy="true" />
     ) : (
@@ -431,34 +446,28 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
         </aside>
       ) : null}
 
-      {mobileOpen ? (
-        <div className="z-modal fixed inset-0 flex lg:hidden">
-          <aside className="border-aomi-border bg-aomi-well flex h-full w-[252px] flex-col border-r">
+      <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="z-modal bg-aomi-backdrop backdrop-blur-aomi fixed inset-0 lg:hidden" />
+          <Dialog.Content
+            aria-describedby={undefined}
+            className="border-aomi-border bg-aomi-well text-aomi-fg z-modal fixed inset-y-0 left-0 flex w-[252px] flex-col border-r outline-none lg:hidden"
+          >
+            <Dialog.Title className="sr-only">Menu</Dialog.Title>
             <Sidebar
               pathname={pathname}
               account={account}
               onSignedOut={onSignedOut}
               onNavigate={() => setMobileOpen(false)}
               closeButton={
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen(false)}
-                  aria-label="Close menu"
-                  className={TOP_BUTTON}
-                >
+                <Dialog.Close aria-label="Close menu" className={TOP_BUTTON}>
                   <XIcon />
-                </button>
+                </Dialog.Close>
               }
             />
-          </aside>
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            className="h-full flex-1 bg-aomi-backdrop backdrop-blur-aomi"
-            aria-label="Close sidebar"
-          />
-        </div>
-      ) : null}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="border-aomi-border flex h-14 shrink-0 items-center gap-2 border-b px-4">

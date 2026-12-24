@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountStatusLine } from "./account-status-line";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import {
@@ -103,6 +103,20 @@ export function AccountMenu({
   useEffect(() => {
     if (!open) setSessionOpen(false);
   }, [open]);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement;
+    menu.current?.focus({ preventScroll: true });
+    return () => {
+      // Whatever a row opened keeps the focus it took.
+      if (
+        opener instanceof HTMLElement &&
+        (!document.activeElement || document.activeElement === document.body)
+      )
+        opener.focus({ preventScroll: true });
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -123,10 +137,12 @@ export function AccountMenu({
         onClick={onClose}
       />
       <div
+        ref={menu}
+        tabIndex={-1}
         role="menu"
         aria-label="Account menu"
         className={cn(
-          "aomi-menu-panel animate-in-pop z-popover absolute flex max-h-[calc(100dvh-1rem)] w-[min(264px,calc(100vw-1.5rem))] flex-col overflow-y-auto p-1.5",
+          "aomi-menu-panel animate-in-pop z-popover absolute flex max-h-[calc(100dvh-1rem)] w-[min(264px,calc(100vw-1.5rem))] flex-col overflow-y-auto p-1.5 outline-none",
           placement === "above"
             ? "bottom-[calc(100%+8px)] left-0"
             : "top-[calc(100%+8px)] right-0",

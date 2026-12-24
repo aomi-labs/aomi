@@ -3,7 +3,11 @@
 import { LazyMotion, domMax } from "motion/react";
 import type { CommitHandle, CommitReview, CommitView } from "@aomi-labs/client";
 import { isMessageReview, projectCommitLifecycle } from "@aomi-labs/client";
-import { faceOf, type ActivityTransaction } from "@/sidebar/activity/model";
+import {
+  faceOf,
+  messageChainId,
+  type ActivityTransaction,
+} from "@/sidebar/activity/model";
 import { svmTransactionLabel } from "@/sidebar/activity/transaction-label";
 import {
   HistoryRow,
@@ -50,7 +54,7 @@ function commitTransactions(
               kind: "message",
               ...(view.chain_family === "svm"
                 ? { cluster: view.chain_ref }
-                : { chainId: Number(view.chain_ref) }),
+                : { chainId: messageChainId(view) }),
             },
           ]
         : [];

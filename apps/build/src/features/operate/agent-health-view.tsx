@@ -478,7 +478,12 @@ export function AgentHealthView({
                     onClick={() => onOpenTrace(row.tool)}
                     className={dataTable.rowInteractive}
                   >
-                    <td className={`${dataTable.td} type-address`}>{row.tool}</td>
+                    <td className={`${dataTable.td} type-address`}>
+                      {/* The row's click, for the keyboard. */}
+                      <button type="button" className="rounded-chip text-left">
+                        {row.tool}
+                      </button>
+                    </td>
                     <td className={`${dataTable.td} text-right tabular-nums`}>{formatCount(row.calls)}</td>
                     <td className={`${dataTable.td} text-right tabular-nums`}>{formatCount(row.errors)}</td>
                     <td
@@ -534,8 +539,13 @@ export function AgentHealthView({
                       <td className={`${dataTable.td} text-aomi-muted type-meta`}>
                         {clockOf(tx)}
                       </td>
-                      <td className={`${dataTable.td} max-w-64 truncate`}>
-                        {tx.description}
+                      <td className={`${dataTable.td} max-w-64`}>
+                        <button
+                          type="button"
+                          className="rounded-chip block max-w-full truncate text-left"
+                        >
+                          {tx.description || "Transaction"}
+                        </button>
                       </td>
                       <td className={dataTable.td}>{tx.chain}</td>
                       <td className={dataTable.td}>

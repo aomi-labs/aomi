@@ -324,15 +324,22 @@ export function LogRows({
                   className={`size-2 self-center rounded-full ${DOT[status]}`}
                 />
                 <span className="text-aomi-muted">{clockLabel(row.occurredAt)}</span>
-                <span className={expandable ? "text-aomi-fg" : "text-aomi-muted"}>
-                  {isInvocation(row)
-                    ? row.tool
-                    : payment === "partner_settlement"
-                      ? "settlement confirmed"
-                      : payment === "partner_fee"
-                        ? "fee accrued"
-                        : row.eventType}
-                </span>
+                {expandable ? (
+                  // The row's click, for the keyboard.
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    className="text-aomi-fg rounded-chip text-left"
+                  >
+                    {isInvocation(row)
+                      ? row.tool
+                      : payment === "partner_settlement"
+                        ? "settlement confirmed"
+                        : "fee accrued"}
+                  </button>
+                ) : (
+                  <span className="text-aomi-muted">{row.eventType}</span>
+                )}
                 <span className="text-aomi-muted hidden text-right sm:block">
                   {row.durationMs != null ? formatMs(row.durationMs) : ""}
                 </span>

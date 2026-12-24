@@ -190,7 +190,7 @@ export function AgentWalletsSection({
           type="button"
           aria-expanded={allOpen}
           onClick={() => setAllOpen((open) => !open)}
-          className="border-aomi-border text-aomi-accent-strong hover:bg-aomi-hover type-control flex min-h-11 w-full items-center justify-center border-t font-medium transition-colors outline-none"
+          className="border-aomi-border text-aomi-accent-strong hover:bg-aomi-hover type-control focus-visible:ring-aomi-ring flex min-h-11 w-full items-center justify-center border-t font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
         >
           {allOpen ? "Show fewer" : `Show all ${live.length} agent wallets`}
         </button>
@@ -206,7 +206,7 @@ export function AgentWalletsSection({
             type="button"
             aria-expanded={archivedOpen}
             onClick={() => setArchivedOpen((open) => !open)}
-            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover flex w-full items-baseline gap-2 border-t px-4 py-1.5 text-left outline-none"
+            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover focus-visible:ring-aomi-ring flex w-full items-baseline gap-2 border-t px-4 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
           >
             <span className="type-meta text-aomi-fg font-medium">Archived</span>
             <span className="type-meta text-aomi-muted truncate">

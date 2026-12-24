@@ -337,7 +337,9 @@ export function TransactionCard({
           {phases.map(({ name, index }, position) => {
             const live = animating && index === animatedStep;
             const last = position === phases.length - 1;
-            const wrong = (index === 1 && failed) || (index === 3 && rejected);
+            const wrong =
+              (index === (tx.commit?.state === "failed" ? 2 : 1) && failed) ||
+              (index === 3 && rejected);
             const done = index <= step || (index === 3 && signed);
             return (
               <li

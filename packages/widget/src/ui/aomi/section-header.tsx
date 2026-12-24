@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { cn } from "@/lib/cn";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { QuestionIcon } from "@/icons/ui-icons";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
@@ -78,22 +78,39 @@ export function SectionHeader({
 
 /** A small (?) button that explains `label` in a tooltip. */
 export function HelpHint({ label, text }: { label: string; text: string }) {
+  return (
+    <TapTooltip text={text}>
+      <button
+        type="button"
+        aria-label={`About ${label}`}
+        className="text-aomi-muted hover:text-aomi-fg flex size-5 shrink-0 items-center justify-center rounded-full transition-colors"
+      >
+        <QuestionIcon size={16} />
+      </button>
+    </TapTooltip>
+  );
+}
+
+/** `text` over a button, on hover, focus and tap. */
+export function TapTooltip({
+  text,
+  children,
+}: {
+  text: string;
+  children: ReactElement;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={`About ${label}`}
-          className="text-aomi-muted hover:text-aomi-fg flex size-5 shrink-0 items-center justify-center rounded-full transition-colors"
-          onClick={(event) => {
-            // Radix normally closes tooltips on activation. Help also opens on tap.
-            event.preventDefault();
-            setOpen(true);
-          }}
-        >
-          <QuestionIcon size={16} />
-        </button>
+      <TooltipTrigger
+        asChild
+        onClick={(event) => {
+          // Radix normally closes tooltips on activation.
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        {children}
       </TooltipTrigger>
       <TooltipContent
         side="top"

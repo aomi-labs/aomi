@@ -317,11 +317,19 @@ export function TransactionRows({
                     className={dataTable.rowInteractive}
                   >
                     <td className={`${dataTable.td} text-aomi-muted`}>
-                      {open ? (
-                        <CaretDownIcon className="size-3.5" />
-                      ) : (
-                        <CaretRightIcon className="size-3.5" />
-                      )}
+                      {/* The row's click, for the keyboard. */}
+                      <button
+                        type="button"
+                        aria-label="Details"
+                        aria-expanded={open}
+                        className="rounded-chip block"
+                      >
+                        {open ? (
+                          <CaretDownIcon className="size-3.5" />
+                        ) : (
+                          <CaretRightIcon className="size-3.5" />
+                        )}
+                      </button>
                     </td>
                     <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap`}>
                       {formatDateTime(tx.createdAt)}

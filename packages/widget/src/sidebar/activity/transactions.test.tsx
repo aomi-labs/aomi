@@ -326,6 +326,27 @@ describe("card headings from the host's display", () => {
     expect(failed).toHaveTextContent("Failed");
   });
 
+  it("paints the commit step red when a sent transaction failed, not Simulate", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "swap",
+          turnId: "turn",
+          family: "evm",
+          label: "Swap",
+          kind: "swap",
+          raw: {},
+          stage: "committed",
+          commit: commit({ state: "failed" }),
+        }}
+        executing={false}
+        current={false}
+      />,
+    );
+    expect(screen.getByText("Commit")).toHaveClass("text-aomi-danger");
+    expect(screen.getByText("Simulate")).not.toHaveClass("text-aomi-danger");
+  });
+
   it("G9: a commit failed only by its expired dependency reads Not sent", () => {
     const { container } = render(
       <HistoryRow

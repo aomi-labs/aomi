@@ -54,7 +54,10 @@ function SheetForm({
         mark={leading}
         onClose={onClose}
       />
-      <form onSubmit={(event) => void send(event)}>
+      <form
+        onSubmit={(event) => void send(event)}
+        className="flex min-h-0 flex-col"
+      >
         <div className={sheetBody}>
           {children}
           {error ? <Notice>{error}</Notice> : null}

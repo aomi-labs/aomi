@@ -233,7 +233,7 @@ function Networks({
           key={network.chain_id}
           type="button"
           onClick={() => onPick(network)}
-          className="hover:bg-aomi-hover block w-full text-left transition-colors outline-none"
+          className="hover:bg-aomi-hover focus-visible:ring-aomi-ring block w-full text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
         >
           <ListRow
             title={network.name}
@@ -363,7 +363,7 @@ function Assets({
           <button
             type="button"
             onClick={() => setAdding("")}
-            className="hover:bg-aomi-hover block w-full text-left transition-colors outline-none"
+            className="hover:bg-aomi-hover focus-visible:ring-aomi-ring block w-full text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
           >
             <ListRow
               title="Add a token by address"
@@ -588,7 +588,7 @@ function Choice({
       role="radio"
       aria-checked={checked}
       onClick={onSelect}
-      className="hover:bg-aomi-hover flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors outline-none"
+      className="hover:bg-aomi-hover focus-visible:ring-aomi-ring flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <CheckMark round checked={checked} />
       {leading}
