@@ -85,6 +85,15 @@ describe("anonymous Build flow", () => {
     expect(() => multi.singleBuild()).toThrow("received 2");
     await expect(aomi.run(input)).rejects.toThrow("failed");
   });
+  it("passes raw calldata in the stage tool's structured data argument", async () => {
+    const { aomi, requests } = client(ok(run));
+    await aomi.tx({ chain: 8453, to: payTo, data: "0x1234" });
+    const { revision, code } = await requests[0].json();
+    expect(revision).toBe(1);
+    expect(code).toContain(
+      JSON.stringify({ signature: "", args: [], raw: "0x1234" }),
+    );
+  });
   it("serializes literal values, simulates and never logs handles", async () => {
     const { aomi, requests } = client(ok(run), ok(preview), challenge());
     const description = 'x"\n$(other)';
@@ -99,6 +108,9 @@ describe("anonymous Build flow", () => {
     expect(requests[0].headers.get("idempotency-key")).toBe("stable");
     const request = await requests[0].json();
     expect(request.revision).toBe(1);
+    expect(request.code).toContain(
+      JSON.stringify({ signature: "", args: [], raw: "0x" }),
+    );
     expect(request.code).toContain(JSON.stringify(description));
     expect(request.code).toContain("evm_simulate");
     expect(request.code).not.toContain(description);

@@ -1,6 +1,6 @@
 {
   "name": "@aomi-labs/cli",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "description": "Aomi terminal client",
   "repository": {
     "type": "git",
@@ -36,7 +36,7 @@
     "typescript": "^5"
   },
   "optionalDependencies": {
-    "@aomi-labs/build-core-darwin-arm64": "workspace:3.0.0",
-    "@aomi-labs/build-core-linux-x64": "workspace:3.0.0"
+    "@aomi-labs/build-core-darwin-arm64": "workspace:3.0.1",
+    "@aomi-labs/build-core-linux-x64": "workspace:3.0.1"
   }
 }
