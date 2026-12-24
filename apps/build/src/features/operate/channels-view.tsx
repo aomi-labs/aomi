@@ -1,3 +1,4 @@
+import { Check, fieldClass } from "@aomi-labs/widget/controls";
 import type {
   Channel,
   ChannelAgent,
@@ -41,7 +42,6 @@ import {
   EmptyState,
   StatusPill,
   statusTone,
-  Tag,
 } from "@aomi-labs/widget/controls";
 
 /** The BFF's `/operate/channels/:id/webhook` result: Telegram's registered
@@ -153,29 +153,6 @@ function channelsUrl(extra: Record<string, string> = {}): string {
 
 // ── shared glyphs (recipes shared with providers-view.tsx) ──────────────────
 
-function RadioGlyph({
-  checked,
-  disabled,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
-        checked ? "border-aomi-fg" : "border-aomi-muted-soft",
-        disabled && "opacity-40",
-      )}
-    >
-      {checked ? (
-        <span className="bg-aomi-fg size-2 rounded-full" />
-      ) : null}
-    </span>
-  );
-}
-
 // ── agent mapping table ───────────────────────────────────────────────────────
 
 function AgentTable({
@@ -220,18 +197,11 @@ function AgentTable({
               )}
             >
               <td className={dataTable.td}>
-                <label className="flex cursor-pointer items-center">
-                  <input
-                    type="radio"
-                    className="sr-only"
-                    name="channel-agent"
+                <Check type="radio" name="channel-agent"
                     checked={agentId === agent.id}
                     disabled={disabled || !agent.ready}
                     onChange={() => onChange(agent.id)}
-                    aria-label={`Select ${agent.label} (${agent.slug})`}
-                  />
-                  <RadioGlyph checked={agentId === agent.id} disabled={!agent.ready} />
-                </label>
+                    aria-label={`Select ${agent.label} (${agent.slug})`} />
               </td>
               <td className={cn(dataTable.td, "text-aomi-fg truncate")}>
                 {agent.label}
@@ -310,7 +280,7 @@ function ProviderRail({
           <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03Z" />
         </svg>
         <span className="type-meta">Discord</span>
-        <Tag>Soon</Tag>
+        <StatusPill>Soon</StatusPill>
       </div>
       <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
         <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
@@ -332,7 +302,7 @@ function ProviderRail({
           />
         </svg>
         <span className="type-meta">Slack</span>
-        <Tag>Soon</Tag>
+        <StatusPill>Soon</StatusPill>
       </div>
       {!addOpen ? (
         <button
@@ -380,7 +350,7 @@ function ChannelCommandFields({
         value={draft[key]}
         disabled={disabled}
         onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
-        className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
+        className={fieldClass}
       />
       <p className="text-aomi-muted type-label">{help}</p>
     </div>
@@ -610,7 +580,7 @@ function ChannelCard({
                     value={secret}
                     aria-label="Command secret"
                     onFocus={(event) => event.currentTarget.select()}
-                    className="border-aomi-border bg-aomi-raised text-aomi-fg h-8 min-w-0 flex-1 rounded-control border px-3 type-address"
+                    className={cn(fieldClass, "flex-1 font-mono")}
                   />
                 ) : (
                   <span className="text-aomi-muted type-label">
@@ -836,7 +806,7 @@ function AddChannelCard({
               onChange={(e) => setToken(e.target.value)}
               placeholder="Paste BotFather token"
               disabled={busy}
-              className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
+              className={fieldClass}
             />
           </label>
           <label className="block space-y-2 type-meta">
@@ -847,7 +817,7 @@ function AddChannelCard({
               onChange={(e) => setLabel(e.target.value)}
               placeholder="Trading assistant"
               disabled={busy}
-              className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
+              className={fieldClass}
             />
           </label>
         </div>

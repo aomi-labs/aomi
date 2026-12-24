@@ -176,7 +176,7 @@ function PaymentActivity({ events }: { events: Row[] }) {
 }
 
 function Receipt({ event }: { event: Row }) {
-  if (!event.receiptId) return <>—</>;
+  if (!event.receiptId) return <>–</>;
   const label = truncateAddress(event.receiptId);
   if (!event.explorerUrl) return <>{label}</>;
   return (

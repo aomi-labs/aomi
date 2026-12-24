@@ -294,7 +294,12 @@ export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
     (name) => {
       const chain = chainItem(name);
       // Keep the full network name in the details panel.
-      const label = name === "avalanche" ? "Avalanche" : name === "bsc" ? "BNB Chain" : chain.label;
+      const label =
+        name === "avalanche"
+          ? "Avalanche"
+          : name === "bsc"
+            ? "BNB Chain"
+            : chain.label;
       return { ...chain, label, icon: chain.icon ?? GlobeIcon };
     },
   );

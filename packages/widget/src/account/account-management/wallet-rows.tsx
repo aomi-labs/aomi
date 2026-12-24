@@ -51,9 +51,9 @@ export type WalletRowHandlers = {
 
 /**
  * A child row sits a step in from its parent: its logo box starts 16px right
- * of the parent's, which is at 22px ([`rowStart`]).
+ * of the parent's, which is at 16px ([`rowStart`]).
  */
-export const CHILD_INDENT = "pl-[38px]";
+export const CHILD_INDENT = "pl-8";
 
 /**
  * One address. Clicking it makes it Active (or verifies it when it is not in
@@ -182,7 +182,7 @@ export function AddressRow({
     >
       {row.active ? (
         <span
-          className="bg-aomi-success absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full"
+          className="bg-aomi-success absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full"
           aria-hidden="true"
         />
       ) : null}
@@ -220,7 +220,7 @@ export function AddressRow({
         ) : hint ? (
           <span
             data-hint
-            className="type-meta text-aomi-muted pointer-fine:inline-flex pointer-events-none hidden items-center gap-0.5 whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-has-[[data-row-main]:focus-visible]:opacity-100"
+            className="type-meta text-aomi-muted pointer-events-none hidden items-center gap-0.5 whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-has-[[data-row-main]:focus-visible]:opacity-100 pointer-fine:inline-flex"
           >
             {hint}
             <CaretRightIcon className="size-3" />

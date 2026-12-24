@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/account/account-management/wallet-model";
 import { useEffect, useState, type ReactNode } from "react";
 import { getChainInfo } from "@aomi-labs/react";
 import type { CreditBalance } from "@aomi-labs/client";
@@ -7,7 +8,7 @@ import { AccountAvatar } from "./account-avatar";
 import { useAccountCredits } from "./use-account-credits";
 import { useAomiWalletKit } from "@/wallet/context";
 import { AomiButton } from "@/ui/aomi/button";
-import { Tag } from "@/ui/aomi/status-pill";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { Segmented } from "@/ui/aomi/segmented";
 import { cn } from "@/lib/cn";
 import { getChainIcon } from "@/icons/chain-map";
@@ -26,11 +27,9 @@ import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { DetailRow } from "@/ui/aomi/detail-row";
 import { useSettings, type ColorMode } from "./use-settings";
 import { setDetailLevel, useDetailLevel } from "@/ui/aomi/detail-level";
-import {
-  Divider,
-  SettingsSectionHeading,
-  settingsPanelClass,
-} from "./settings-rows";
+import { SectionHeader } from "@/ui/aomi/section-header";
+import { listGroupClass } from "@/ui/aomi/list-group";
+import { Divider } from "@/ui/aomi/list-group";
 
 /**
  * Settings › General — design-sync summary card (plan, allowance, identity)
@@ -97,9 +96,10 @@ export function GeneralSettings({
   return (
     <div className="aomi-section-stack">
       <section className="aomi-section-body">
-        <SettingsSectionHeading
+        <SectionHeader
+          size="page"
           title="Account overview"
-          hint="Your plan's monthly allowance pays for usage first. Anything beyond it comes from the funds you add."
+          help="Your plan's monthly allowance pays for usage first. Anything beyond it comes from the funds you add."
         />
         {accountReady ? (
           <AccountSummaryCard
@@ -113,15 +113,15 @@ export function GeneralSettings({
             onViewBilling={onViewBilling}
           />
         ) : (
-          <div className={settingsPanelClass}>
+          <div className={listGroupClass}>
             <LoadingPane label="Loading account overview" />
           </div>
         )}
       </section>
 
       <section className="aomi-section-body">
-        <SettingsSectionHeading title="Preferences" />
-        <div className={settingsPanelClass}>
+        <SectionHeader size="page" title="Preferences" />
+        <div className={listGroupClass}>
           <DetailRow label="Theme">
             <Segmented
               label="Theme"
@@ -154,11 +154,11 @@ export function GeneralSettings({
           <Divider />
 
           <DetailRow label="Default network">
-            <div className="text-aomi-fg flex items-center gap-2 type-meta font-medium">
+            <div className="text-aomi-fg type-meta flex items-center gap-2 font-medium">
               {NetworkIcon ? (
                 <NetworkIcon className="text-aomi-muted size-4 shrink-0" />
               ) : null}
-              <span>{networkName ?? "—"}</span>
+              <span>{networkName ?? "–"}</span>
             </div>
           </DetailRow>
 
@@ -210,18 +210,18 @@ function AccountSummaryCard({
     0;
 
   return (
-    <div className={cn(settingsPanelClass, "@container")}>
+    <div className={cn(listGroupClass, "@container")}>
       {/* The whole account row opens Account. */}
       <button
         type="button"
         onClick={onManageAccount}
-        className="hover:bg-aomi-hover group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors sm:px-5"
+        className="hover:bg-aomi-hover group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors"
       >
         <AccountAvatar seed={accountId} size={36} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2">
             <span className="type-row truncate">{primary}</span>
-            <Tag>{`${tierLabel(tier)} plan`}</Tag>
+            <StatusPill>{`${tierLabel(tier)} plan`}</StatusPill>
           </span>
           <span className="type-meta text-aomi-muted">
             {[walletDesc, memberSince && `member since ${memberSince}`]
@@ -239,7 +239,7 @@ function AccountSummaryCard({
         <>
           <Divider />
           <div className="[&>*]:border-aomi-border grid grid-cols-2">
-            <div className="row-span-2 flex min-w-0 flex-col items-start justify-center gap-3.5 border-r px-4 py-4 @[30rem]:flex-row @[30rem]:items-center @[30rem]:justify-start @[30rem]:px-5">
+            <div className="row-span-2 flex min-w-0 flex-col items-start justify-center gap-3.5 border-r px-4 py-4 @[30rem]:flex-row @[30rem]:items-center @[30rem]:justify-start">
               {billing.allowanceUsd > 0 ? (
                 <AllowanceRing left={billing.allowanceLeft} size={44} />
               ) : null}
@@ -254,7 +254,7 @@ function AccountSummaryCard({
                       </span>
                     </>
                   ) : (
-                    "—"
+                    "–"
                   )
                 }
                 detail={
@@ -264,29 +264,31 @@ function AccountSummaryCard({
                 }
               />
             </div>
-            <div className="border-b px-4 py-3 @[30rem]:px-5">
+            <div className="border-b px-4 py-3">
               <Stat
                 label="Added balance"
                 value={formatDollars(billing.balanceUsd)}
                 detail="Never expires"
               />
             </div>
-            <div className="px-4 py-3 @[30rem]:px-5">
+            <div className="px-4 py-3">
               <Stat
                 label={
                   month
                     ? `Spent in ${month.period.periodLabel.split(" ")[0]}`
                     : "Spent this month"
                 }
-                value={month ? formatDollars(month.summary.totalUsd) : "—"}
+                value={month ? formatDollars(month.summary.totalUsd) : "–"}
                 detail={
-                  month ? `${turns} turns · ${calls} tool calls` : "Loading…"
+                  month
+                    ? `${plural(turns, "turn")} · ${plural(calls, "tool call")}`
+                    : "Loading…"
                 }
               />
             </div>
           </div>
           <Divider />
-          <div className="bg-aomi-surface flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+          <div className="bg-aomi-surface flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
             <span className="type-meta text-aomi-fg">
               Your allowance is used first, then your added balance.
             </span>
@@ -329,9 +331,7 @@ function Stat({
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="type-meta text-aomi-muted">{label}</span>
-      <span className="type-title-page tabular-nums">
-        {value}
-      </span>
+      <span className="type-title-page tabular-nums">{value}</span>
       <span className="type-meta text-aomi-muted truncate">{detail}</span>
     </div>
   );

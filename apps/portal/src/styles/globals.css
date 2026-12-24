@@ -126,9 +126,10 @@
   }
 }
 
-/* iOS zooms the page when a focused field is under 16px. */
+/* iOS zooms the page when a focused field is under 16px. Big amounts keep
+   their own, larger size. */
 @media (max-width: 767px) {
-  input,
+  input:not(.type-amount, .type-title-page, .type-title),
   textarea,
   select {
     font-size: 16px;

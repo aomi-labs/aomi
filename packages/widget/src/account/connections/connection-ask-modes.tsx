@@ -10,7 +10,7 @@ import type {
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
-import { SheetAlert } from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery, connectionsQuery } from "@/account/account-queries";
 import { SettingsNavContext } from "@/account/settings-events";
@@ -78,7 +78,6 @@ export function ConnectionAskModes({
     <section className="flex flex-col gap-2">
       <SectionHeader
         title="Who can use it"
-        size="page"
         count={<span className="normal-nums">{rows.length}</span>}
         action={
           rows.length > PAGE_SIZE ? (
@@ -103,7 +102,7 @@ export function ConnectionAskModes({
           ) : undefined
         }
       />
-      {error ? <SheetAlert>{error}</SheetAlert> : null}
+      {error ? <Notice>{error}</Notice> : null}
       {shown.length ? (
         <ListGroup>
           {shown.map((connection) => {

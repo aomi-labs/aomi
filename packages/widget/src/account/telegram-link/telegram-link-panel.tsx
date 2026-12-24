@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/cn";
 import { ConsentWallets } from "@/account/connections/consent-wallets";
 import { useConsentAskModes } from "@/account/connections/consent-wallets-loader";
 import {
@@ -22,12 +23,8 @@ import {
   type TelegramLinkResult,
 } from "@aomi-labs/client";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
-import {
-  SheetFootnote,
-  SheetHeader,
-  WaitingButton,
-} from "@/wallet/picker/sheet-parts";
+import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetFootnote, WaitingButton } from "@/wallet/picker/sheet-parts";
 import { TelegramMark } from "@/wallet/wallet-brands";
 import { plural } from "@/account/account-management/wallet-model";
 
@@ -238,7 +235,7 @@ export function TelegramLinkPanel({
   const backToBot = bot ? (
     <a
       href={`https://t.me/${bot.slice(1)}`}
-      className={`${aomiButton({ variant: "primary" })} h-10 w-full`}
+      className={`${aomiButton({ variant: "primary", size: "lg" })} w-full`}
     >
       <PaperPlaneTiltIcon />
       Back to {bot}
@@ -284,7 +281,7 @@ export function TelegramLinkPanel({
       <section
         aria-label="Link Telegram"
         data-telegram-link={state.step}
-        className="flex flex-col items-center gap-4 px-5 pb-5"
+        className={cn(sheetBody, "items-center")}
       >
         {state.step === "loading" ? (
           <WaitingButton>Loading link…</WaitingButton>
@@ -319,7 +316,8 @@ export function TelegramLinkPanel({
               ) : (
                 <AomiButton
                   variant="primary"
-                  className="h-10 w-full"
+                  size="lg"
+                  className="w-full"
                   disabled={
                     cancelling ||
                     (Boolean(state.preview.identity.linked_from) &&
@@ -331,7 +329,8 @@ export function TelegramLinkPanel({
                 </AomiButton>
               )}
               <AomiButton
-                className="h-10 w-full"
+                size="lg"
+                className="w-full"
                 disabled={state.step === "linking" || cancelling}
                 onClick={() => void cancel()}
               >
@@ -352,7 +351,8 @@ export function TelegramLinkPanel({
         ) : state.step === "error" ? (
           state.failure.retry ? (
             <AomiButton
-              className="h-10 w-full"
+              size="lg"
+              className="w-full"
               onClick={() =>
                 state.failure.retry === "confirm" && state.preview
                   ? void confirm(state.preview)

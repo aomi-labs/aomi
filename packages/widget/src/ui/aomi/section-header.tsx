@@ -16,7 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
  * `size` follows the type rule in themes/default.css: `panel` (the default,
  * `type-section` 15) inside Chat panels, modals, sheets and the activity
  * panel; `page` (`type-section-page` 18) over a section of a full page
- * (Build pages, the Settings page).
+ * or of Settings.
  */
 export function SectionHeader({
   title,
@@ -45,7 +45,7 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        "flex min-h-7 items-center justify-between gap-3 px-0.5",
+        "flex min-h-7 items-center justify-between gap-3",
         className,
       )}
     >

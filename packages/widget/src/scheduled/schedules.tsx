@@ -2,7 +2,13 @@
 
 import { useContext } from "react";
 import type { ScheduledThreadView, Workflow } from "@aomi-labs/client";
-import { CalendarBlankIcon } from "@/icons/ui-icons";
+import {
+  CalendarBlankIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  PauseIcon,
+  PulseIcon,
+} from "@/icons/ui-icons";
 import { ScheduledContext, useOpenWorkflows } from "./frame";
 import { WorkflowLedger, type StateLabel } from "./ledger";
 import { LoadState } from "./load-state";
@@ -67,7 +73,12 @@ export function ScheduleList({
       )}
       <WorkflowLedger
         kind="schedules"
-        filters={["Time", "Condition", "Paused", "Finished"]}
+        filters={[
+          { id: "Time", leading: <ClockIcon /> },
+          { id: "Condition", leading: <PulseIcon /> },
+          { id: "Paused", leading: <PauseIcon /> },
+          { id: "Finished", leading: <CheckCircleIcon /> },
+        ]}
         rows={byState(tasks).map((t) => {
           const source = t.kind === "condition" ? "Condition" : "Time";
           const next = !t.paused && !t.retired && t.next_run_at;
@@ -92,7 +103,7 @@ export function ScheduleList({
                 Next <When at={next} due inline />
               </>
             ),
-            time: next ? <When at={next} due /> : "—",
+            time: next ? <When at={next} due /> : "–",
             status: scheduleStatus(t),
             search: [description, source, next && shortTime(next)].join(" "),
             group: t.retired ? "Finished" : t.paused ? "Paused" : "Active",

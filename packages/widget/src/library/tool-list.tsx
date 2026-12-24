@@ -132,7 +132,7 @@ const ToolRow: FC<{ tool: Tool; title: string }> = ({ tool, title }) => {
         {line}
         <CaretRightIcon
           className={cn(
-            "text-aomi-muted group-hover/tool:text-aomi-fg size-3 shrink-0 transition-[rotate,opacity,color] duration-slow",
+            "text-aomi-muted group-hover/tool:text-aomi-fg duration-slow size-3 shrink-0 transition-[rotate,opacity,color]",
             open
               ? "rotate-90 opacity-75"
               : "opacity-40 group-hover/tool:opacity-75",
@@ -140,7 +140,7 @@ const ToolRow: FC<{ tool: Tool; title: string }> = ({ tool, title }) => {
         />
       </button>
       <Fold open={open}>
-        <p className="type-meta text-aomi-muted pb-2.5 pl-[26px] pr-2">
+        <p className="type-meta text-aomi-muted pr-2 pb-2.5 pl-[26px]">
           {summary}
         </p>
       </Fold>
@@ -178,11 +178,11 @@ export const ToolList: FC<{ tools: readonly Tool[]; packageId: string }> = ({
             type="button"
             aria-expanded={all}
             onClick={() => setAll((value) => !value)}
-            className="text-aomi-muted hover:text-aomi-fg rounded-control focus-visible:outline-aomi-ring flex min-h-[34px] w-fit items-center gap-2.5 type-control outline-offset-2 transition-colors focus-visible:outline-2"
+            className="text-aomi-muted hover:text-aomi-fg rounded-control focus-visible:outline-aomi-ring type-control flex min-h-[34px] w-fit items-center gap-2.5 outline-offset-2 transition-colors focus-visible:outline-2"
           >
             <CaretDownIcon
               className={cn(
-                "mx-0.5 size-3 opacity-75 transition-[rotate] duration-slow",
+                "duration-slow mx-0.5 size-3 opacity-75 transition-[rotate]",
                 all && "rotate-180",
               )}
             />

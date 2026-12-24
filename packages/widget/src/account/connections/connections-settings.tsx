@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import {
@@ -14,7 +15,7 @@ import type {
   AomiAccountConnection,
   AomiConnectionKind,
 } from "@aomi-labs/client";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { aomiButton } from "@/ui/aomi/button";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { ListGroup, listGroupClass } from "@/ui/aomi/list-group";
@@ -22,7 +23,7 @@ import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { ActionRow } from "@/ui/aomi/action-row";
-import { ChoiceRow, SheetHeader } from "@/wallet/picker/sheet-parts";
+import { ChoiceRow } from "@/wallet/picker/sheet-parts";
 import { useShellAomi } from "@/account/transport";
 import {
   ActionsMenu,
@@ -381,6 +382,7 @@ export function ConnectionsSettings() {
   return (
     <section className="aomi-section-body">
       <SectionHeader
+        size="page"
         title="Connected"
         detail="Each one uses only the agent wallets you allow"
         action={
@@ -395,9 +397,7 @@ export function ConnectionsSettings() {
         }
       />
       {error || query.error ? (
-        <p role="alert" className="type-meta text-aomi-danger px-0.5">
-          {error ?? "Couldn’t load your connections."}
-        </p>
+        <Notice>{error ?? "Couldn’t load your connections."}</Notice>
       ) : null}
       <div className={listGroupClass}>
         {bands.map((band, index) => (
@@ -469,14 +469,14 @@ function TelegramSheet({
   return (
     <AomiSheet onClose={onClose}>
       <SheetHeader
-        leading={<ConnectionMark kind="telegram" name="Telegram" />}
+        mark={<ConnectionMark kind="telegram" name="Telegram" />}
         title="Telegram"
         description={[user, "linked to this account"]
           .filter(Boolean)
           .join(" · ")}
         onClose={onClose}
       />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+      <div className={sheetBody}>
         <section className="aomi-section-body">
           <SectionHeader
             title="Bots"

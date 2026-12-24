@@ -1,12 +1,12 @@
+import { cn } from "@aomi-labs/widget";
+import { SectionTabs, fieldClass } from "@aomi-labs/widget/controls";
 import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
-import { NavigationTab } from "@aomi-labs/widget/controls";
 import {
   aomiButton,
   SectionHeader,
   PackageTile,
   StatusPill,
-  Tag,
   VerificationMark,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
@@ -36,7 +36,6 @@ import {
   Columns,
   EmptyRow,
   Field,
-  INPUT,
   Mono,
   Notice,
   Row,
@@ -94,7 +93,7 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
       </Row>
       {value != null ? (
         <form
-          className="flex flex-wrap items-center gap-2 px-3.5 pb-3"
+          className="flex flex-wrap items-center gap-2 px-4 pb-3"
           onSubmit={(event) => {
             event.preventDefault();
             save();
@@ -104,20 +103,20 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
             type="password"
             autoComplete="off"
             aria-label={`New value for ${slot.name}`}
-            className={`${INPUT} font-mono`}
+            className={cn(fieldClass, "w-auto flex-1 font-mono")}
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />
           <button
             type="submit"
-            className={aomiButton({ size: "sm" })}
+            className={aomiButton({ size: "lg" })}
             disabled={secret.isPending || !value.trim()}
           >
             Save
           </button>
           <button
             type="button"
-            className={aomiButton({ size: "sm" })}
+            className={aomiButton({ size: "lg" })}
             onClick={() => setValue(null)}
           >
             Cancel
@@ -140,7 +139,7 @@ type Tab = (typeof TABS)[number];
 function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
   const dot = <span className="text-aomi-muted-soft">·</span>;
   return (
-    <div className="border-aomi-border bg-aomi-surface rounded-card flex flex-wrap items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 type-meta">
+    <div className="border-aomi-border bg-aomi-surface rounded-card flex flex-wrap items-center gap-x-2 gap-y-1 border px-4 py-2.5 type-meta">
       <span className="w-full">{packageVersion(live, live.release)} · {buildDescription(live)}</span>
       <GithubLogoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
       {live.source_repo ? (
@@ -212,13 +211,13 @@ function ToolsCard({ live }: { live: NonNullable<Package["live"]> }) {
       {live.tools.length === 0 ? (
         <EmptyRow>No tools</EmptyRow>
       ) : (
-        <div className="type-eyebrow text-aomi-muted bg-aomi-surface flex gap-3 px-3.5 py-2.5">
+        <div className="type-eyebrow text-aomi-muted bg-aomi-surface flex gap-3 px-4 py-2.5">
           <span className="flex-1">Tool</span>
           <span className="w-[160px] shrink-0">Audience</span>
         </div>
       )}
       {live.tools.map((tool) => (
-        <div key={tool.name} className="flex min-h-11 items-center gap-3 px-3.5 py-2.5">
+        <div key={tool.name} className="flex min-h-11 items-center gap-3 px-4 py-2.5">
           <span className="min-w-0 flex-1">
             <span className="block truncate font-mono type-meta">{tool.name}</span>
             {tool.description ? (
@@ -318,7 +317,7 @@ export function PackageDetailView({ name }: { name: string }) {
               <StatusPill>No release live</StatusPill>
             )}
             {chains?.length ? <Chains chains={chains} /> : null}
-            {live ? <Tag>{packageKind(live.tools.length)}</Tag> : null}
+            {live ? <StatusPill>{packageKind(live.tools.length)}</StatusPill> : null}
           </>
         }
         description={
@@ -347,20 +346,15 @@ export function PackageDetailView({ name }: { name: string }) {
           promote it under Releases.
         </Notice>
       )}
-      <nav aria-label="Package sections" className="flex flex-wrap gap-1">
-        {TABS.map((name) => (
-          <NavigationTab
-            key={name}
-            active={tab === name}
-            onClick={() => setTab(name)}
-          >
-            {name}
-            {count[name] !== undefined ? (
-              <span className="text-aomi-muted font-normal">{count[name]}</span>
-            ) : null}
-          </NavigationTab>
-        ))}
-      </nav>
+      <div className="border-aomi-border border-b">
+        <SectionTabs
+          label="Package sections"
+          items={TABS}
+          value={tab}
+          onChange={setTab}
+          counts={count}
+        />
+      </div>
       {tab === "Overview" ? (
         <Columns
           main={
@@ -393,7 +387,7 @@ export function PackageDetailView({ name }: { name: string }) {
               <IconCard id={data.package.id} iconUrl={data.package.icon_url} />
               <section className="flex flex-col gap-2">
                 <SectionHeader as="h2" size="page" title="Access" />
-                <div className="border-aomi-border bg-aomi-raised rounded-card type-meta flex flex-col items-start gap-2 border px-3.5 py-3">
+                <div className="border-aomi-border bg-aomi-raised rounded-card type-meta flex flex-col items-start gap-2 border px-4 py-3">
                   <span>
                     {data.package.listing === "delisted"
                       ? "Removed by Aomi"

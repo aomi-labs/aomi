@@ -8,21 +8,21 @@ utilities. Components use roles and utilities, never palette names or literals.
 
 ## Palette
 
-| Name | Light | Dark | Used for |
-| --- | --- | --- | --- |
-| `g0` | #fafafa | #202020 | `well` for sidebars, the Chat input and transaction steps |
-| `g1` | #f3f3f3 | #2a2a2a | `surface` and `surface-2` for bands, bubbles, secondary actions and tags |
-| `g1-soft` | #f7f7f7 | #242424 | `hover` for rows and icon buttons |
-| `g2` | #e5e5e5 | #353535 | `fill-hover` for controls with a gray fill |
-| `line` | #e5e5e5 | #353535 | `border` for hairlines and dividers |
-| `g3` | #666666 | #a3a3a3 | `muted` for secondary text |
-| `g4` | #191919 | #ececec | `action-primary` for the main action |
-| `b2` | #e5edf4 | #28354a | `accent-subtle` for selected rows |
-| `sky-strong` | #416cac | #92b8ec | `accent-strong` for links, mentions, selection, switches and verification |
-| `sky` | #5288c2 | #7facd6 | `accent` for progress and charts |
-| `tip` | #333333 | #454545 | `tooltip`: every tooltip fill, white ink |
-| `success` / `warning` / `danger` | #1f8558 / #d9982b / #d2495b | #35b37b / #d9982b / #e2687a | status |
-| `danger-strong`, `r1` | #b8394a, #fae5e7 | #c34255, #49262c | Reject: pale pink with red text |
+| Name                             | Light                       | Dark                        | Used for                                                                  |
+| -------------------------------- | --------------------------- | --------------------------- | ------------------------------------------------------------------------- |
+| `g0`                             | #fafafa                     | #202020                     | `well` for sidebars, the Chat input and transaction steps                 |
+| `g1`                             | #f3f3f3                     | #2a2a2a                     | `surface` and `surface-2` for bands, bubbles, secondary actions and tags  |
+| `g1-soft`                        | #f7f7f7                     | #242424                     | `hover` for rows and icon buttons                                         |
+| `g2`                             | #e5e5e5                     | #353535                     | `fill-hover` for controls with a gray fill                                |
+| `line`                           | #e5e5e5                     | #353535                     | `border` for hairlines and dividers                                       |
+| `g3`                             | #666666                     | #a3a3a3                     | `muted` for secondary text                                                |
+| `g4`                             | #191919                     | #ececec                     | `action-primary` for the main action                                      |
+| `b2`                             | #e5edf4                     | #28354a                     | `accent-subtle` for selected rows                                         |
+| `sky-strong`                     | #416cac                     | #92b8ec                     | `accent-strong` for links, mentions, selection, switches and verification |
+| `sky`                            | #5288c2                     | #7facd6                     | `accent` for progress and charts                                          |
+| `tip`                            | #333333                     | #454545                     | `tooltip`: every tooltip fill, white ink                                  |
+| `success` / `warning` / `danger` | #1f8558 / #d9982b / #d2495b | #35b37b / #d9982b / #e2687a | status                                                                    |
+| `danger-strong`, `r1`            | #b8394a, #fae5e7            | #c34255, #49262c            | Reject: pale pink with red text                                           |
 
 Every alias is re-declared under `.dark`. Status boxes use `*-tint` (fill) and
 `*-line` (border); the active wallet row uses `success-wash`.
@@ -55,21 +55,21 @@ avatars, switches). No bare `rounded`, `rounded-md`, `rounded-lg` or
 
 Thirteen `type-*` roles, no raw sizes:
 
-| Role | Size | Use |
-| --- | --- | --- |
-| `type-display` | 30 serif | the welcome title only |
-| `type-amount` | 32 | hero amounts |
-| `type-title-page` | 24 | full pages: Build pages, the Settings page title |
-| `type-title` | 20 | inside Chat panels and modals |
-| `type-section-page` | 18 | a section on a page |
-| `type-section` | 15 | a section inside the activity panel or a modal |
-| `type-body` | 15/23 | chat messages |
-| `type-row` | 14/20 | row labels, nav rows |
-| `type-control` | 13/18 | buttons, tabs, inputs |
-| `type-meta` | 13/16 | supporting text |
-| `type-label` | 11/16 | pills, tags, small labels |
-| `type-address` | 11.5 mono | addresses, hashes |
-| `type-eyebrow` | 11 caps | group labels |
+| Role                | Size      | Use                                              |
+| ------------------- | --------- | ------------------------------------------------ |
+| `type-display`      | 30 serif  | the welcome title only                           |
+| `type-amount`       | 32        | hero amounts                                     |
+| `type-title-page`   | 24        | full pages: Build pages, the Settings page title |
+| `type-title`        | 20        | inside Chat panels and modals                    |
+| `type-section-page` | 18        | a section on a page                              |
+| `type-section`      | 15        | a section inside the activity panel or a modal   |
+| `type-body`         | 15/23     | chat messages                                    |
+| `type-row`          | 14/20     | row labels, nav rows                             |
+| `type-control`      | 13/18     | buttons, tabs, inputs                            |
+| `type-meta`         | 13/16     | supporting text                                  |
+| `type-label`        | 11/16     | pills, tags, small labels                        |
+| `type-address`      | 11.5 mono | addresses, hashes                                |
+| `type-eyebrow`      | 11 caps   | group labels                                     |
 
 The title rule: **24 on a full page, 20 inside a panel or modal.** Fields keep
 16 px below `md` so iOS does not zoom.
@@ -112,11 +112,20 @@ Wallet, chain and provider logos come from the brand maps.
 - `NavigationTab`: navigation tabs and filter toggles (b2 when selected, 4 px
   gap).
 - `Segmented`: a 2–4 option switch (white segment on the g1 track).
-- Dropdowns, two kinds: `PillDropdown` for compact filters and pick-one menus;
-  a control-styled select for form fields. Both open on `aomi-menu-panel`
-  with `aomi-menu-row`s.
-- `StatusPill` for states (tone from `statusTone`), `Tag` for plain labels,
-  Build's `NameChip` for names (agents, channels). All borderless.
+- `Menu`: every dropdown, picker and action menu. The trigger is a grey pill
+  (`look="field"` in a form, `raised` on grey, `ghost` for icons); rows are a
+  mark, a name, an optional grey line and a tick. `search` adds a plain search
+  line at the top. Never a native `<select>`.
+- `SearchField`: every search box outside a menu (round, grey, 32 px).
+- `SectionTabs`: tabs that switch a page's content.
+- `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter`: every popup. Footer
+  buttons are 40 px, the main action fills the row. `ConfirmDialog` for a
+  yes/no question.
+- `FormField` + `fieldClass`: a grey label over a 40 px grey field, with its
+  hint or error below. `Check`: every checkbox and radio.
+- `Notice`: every error, warning and note, with "Try again" where it applies.
+- `StatusPill` for states (tone from `statusTone`) and plain labels, `Chip` for
+  values (a token, an amount; `round` for a network), Build's `NameChip` for names. All borderless.
 - `dataTable`: tables with the plain grey header. `EmptyState`: empty lists
   and pages. `AomiButton` / `aomiButton`: every action.
 - Build's `PageHeader`: the one header block on every Build page.
@@ -133,10 +142,11 @@ pnpm run check:design-tokens   # node scripts/check-design-tokens.mjs --stale
 It scans non-test files in `packages/widget/src`, `apps/portal/src` and
 `apps/build/src`. It fails on `#hex` and `rgb(` colours, `text-[Npx]` and named
 text sizes, `rounded-[`, bare `rounded`/`rounded-md`/`rounded-lg`, `shadow-[`,
-`z-[`, `duration-[`, token opacity (`aomi-*/NN`) and `lucide-react` imports.
+`z-[`, `duration-[`, token opacity (`aomi-*/NN`), `lucide-react` imports, and a
+native `<select>` or checkbox (use `Menu` and `Check`).
 Comments do not count. CI runs it in the Packages job.
 
 Exceptions go in `scripts/design-tokens-allowlist.json`, one entry per file
 with the rules it may break and a reason: brand marks, the iOS 16 px fields,
-the trace choreography, local stacking and the unused shadcn primitives.
+the trace choreography and local stacking.
 `--stale` also fails on entries that no longer match anything.

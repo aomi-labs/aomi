@@ -1,5 +1,8 @@
 "use client";
 
+import { Check, CheckMark } from "@/ui/aomi/check";
+import { fieldClass } from "@/ui/aomi/form-field";
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { cn } from "@/lib/cn";
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import {
@@ -22,12 +25,8 @@ import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { Segmented } from "@/ui/aomi/segmented";
-import {
-  SheetAlert,
-  SheetFootnote,
-  SheetHeader,
-  WaitingButton,
-} from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
+import { SheetFootnote, WaitingButton } from "@/wallet/picker/sheet-parts";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
@@ -133,18 +132,7 @@ export function AgentWalletWithdraw({
       title={title}
       description={description}
       onClose={onClose}
-      leading={
-        back ? (
-          <button
-            type="button"
-            aria-label="Back"
-            onClick={back}
-            className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
-          >
-            <CaretLeftIcon className="size-4" />
-          </button>
-        ) : undefined
-      }
+      onBack={back}
     />
   );
 
@@ -156,7 +144,7 @@ export function AgentWalletWithdraw({
       {state.step === "network" ? (
         <>
           {header(`Send from "${wallet.name}"`, "Step 1 of 3 · pick a network")}
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+          <div className={sheetBody}>
             {families.length > 1 ? (
               <Segmented
                 label="Address family"
@@ -172,7 +160,7 @@ export function AgentWalletWithdraw({
             {!loaded ? (
               <LoadingPane label="Loading balances" />
             ) : loaded === "error" ? (
-              <SheetAlert>Couldn’t load the balances. Try again.</SheetAlert>
+              <Notice>Couldn’t load the balances. Try again.</Notice>
             ) : (
               <Networks
                 balances={loaded}
@@ -247,7 +235,7 @@ function Networks({
           key={network.chain_id}
           type="button"
           onClick={() => onPick(network)}
-          className="hover:bg-aomi-hover block w-full text-left outline-none transition-colors"
+          className="hover:bg-aomi-hover block w-full text-left transition-colors outline-none"
         >
           <ListRow
             title={network.name}
@@ -320,22 +308,20 @@ function Assets({
     setAdding(null);
   };
   return (
-    <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+    <div className={sheetBody}>
       <ListGroup>
         {picks.map((pick, index) => (
           <div
             key={pick.token}
             data-asset={pick.token}
-            className="flex min-h-14 items-center gap-3 px-3.5 py-2.5"
+            className="flex min-h-14 items-center gap-3 px-4 py-2.5"
           >
-            <input
-              type="checkbox"
+            <Check
               aria-label={`Send ${pick.symbol}`}
               checked={pick.checked}
               onChange={(event) =>
                 set(index, { checked: event.target.checked })
               }
-              className="accent-aomi-fg size-4 shrink-0"
             />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="type-row truncate">{pick.symbol}</span>
@@ -354,10 +340,7 @@ function Assets({
               onChange={(event) =>
                 set(index, { amount: event.target.value.trim(), max: false })
               }
-              className={cn(
-                "border-aomi-border bg-aomi-bg type-address rounded-control h-7 w-24 shrink-0 border px-2 text-right outline-none disabled:opacity-50",
-                pickError(pick) && "border-aomi-danger",
-              )}
+              className={cn(fieldClass, "w-24 shrink-0 text-right")}
             />
             <button
               type="button"
@@ -381,7 +364,7 @@ function Assets({
           <button
             type="button"
             onClick={() => setAdding("")}
-            className="hover:bg-aomi-hover block w-full text-left outline-none transition-colors"
+            className="hover:bg-aomi-hover block w-full text-left transition-colors outline-none"
           >
             <ListRow
               title="Add a token by address"
@@ -390,7 +373,7 @@ function Assets({
             />
           </button>
         ) : (
-          <div className="flex items-center gap-2 px-3.5 py-2.5">
+          <div className="flex items-center gap-2 px-4 py-2.5">
             <input
               autoFocus
               value={adding}
@@ -401,7 +384,7 @@ function Assets({
                 if (event.key === "Enter") addToken();
                 if (event.key === "Escape") setAdding(null);
               }}
-              className="border-aomi-border bg-aomi-bg type-address rounded-control h-8 min-w-0 flex-1 border px-2 outline-none"
+              className={cn(fieldClass, "flex-1")}
             />
             <AomiButton
               size="sm"
@@ -415,7 +398,8 @@ function Assets({
       </ListGroup>
       <AomiButton
         variant="primary"
-        className="h-10 w-full"
+        size="lg"
+        className="w-full"
         disabled={!ready}
         onClick={onNext}
       >
@@ -522,7 +506,7 @@ function Destination({
   };
 
   return (
-    <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+    <div className={sheetBody}>
       {/* Fixed once the send exists. */}
       <fieldset disabled={ref !== null} className="contents">
         <ListGroup role="radiogroup" aria-label="Destination">
@@ -543,7 +527,7 @@ function Destination({
             description={`Paste an address on ${network.name}`}
           />
           {to === null ? (
-            <div className="px-3.5 pb-3">
+            <div className="px-4 pb-3">
               <input
                 autoFocus
                 value={typed}
@@ -551,7 +535,7 @@ function Destination({
                 aria-invalid={(typed.length > 0 && !valid) || undefined}
                 placeholder={family === "evm" ? "0x…" : "SVM address"}
                 onChange={(event) => setTyped(event.target.value)}
-                className="border-aomi-border bg-aomi-bg type-address rounded-control h-8 w-full border px-2 outline-none"
+                className={cn(fieldClass, "flex-1")}
               />
             </div>
           ) : null}
@@ -565,13 +549,14 @@ function Destination({
             .join(" + ")}
         />
       </ListGroup>
-      {error ? <SheetAlert>{error}</SheetAlert> : null}
+      {error ? <Notice>{error}</Notice> : null}
       {busy ? (
         <WaitingButton>Sending…</WaitingButton>
       ) : (
         <AomiButton
           variant="primary"
-          className="h-10 w-full"
+          size="lg"
+          className="w-full"
           disabled={!valid && !ref}
           onClick={() => void withdraw()}
         >
@@ -604,19 +589,9 @@ function Choice({
       role="radio"
       aria-checked={checked}
       onClick={onSelect}
-      className="hover:bg-aomi-hover flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none transition-colors"
+      className="hover:bg-aomi-hover flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors outline-none"
     >
-      <span
-        aria-hidden
-        className={cn(
-          "flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px]",
-          checked ? "border-aomi-accent-strong" : "border-aomi-border",
-        )}
-      >
-        {checked ? (
-          <span className="bg-aomi-accent-strong size-2 rounded-full" />
-        ) : null}
-      </span>
+      <CheckMark round checked={checked} />
       {leading}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="type-row truncate">{title}</span>
@@ -666,7 +641,7 @@ function Sent({
         data-commit-state={
           failed?.state ?? (done ? "confirmed" : handle.view.state)
         }
-        className="flex flex-col items-center gap-4 px-5 pb-5"
+        className={cn(sheetBody, "items-center")}
       >
         {confirmed ? (
           <CheckCircleIcon className="text-aomi-success size-12" />
@@ -689,7 +664,7 @@ function Sent({
           ) : null,
         )}
         {done ? (
-          <AomiButton className="h-10 w-full" onClick={onClose}>
+          <AomiButton size="lg" className="w-full" onClick={onClose}>
             Done
           </AomiButton>
         ) : null}

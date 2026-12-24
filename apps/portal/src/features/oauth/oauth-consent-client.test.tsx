@@ -492,9 +492,7 @@ describe("Instant on a wallet whose admin is a wallet", () => {
       Response.json({ error: "rules_signature_required" }, { status: 403 }),
     );
     render(<ConsentSheet {...verified} name="Codex" />);
-    fireEvent.click(
-      await screen.findByRole("combobox", { name: /^MetaMask: / }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: /^MetaMask: / }));
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
     vi.stubGlobal("confirm", () => true);
     mocks.signOut.mockRejectedValueOnce(new Error("offline"));

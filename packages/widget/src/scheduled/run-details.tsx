@@ -77,7 +77,7 @@ export function RunFields({
 }) {
   const { wallets } = useAomiWalletKit();
   function display(value: unknown, input?: WorkflowInput): ReactNode {
-    if (value == null) return "—";
+    if (value == null) return "–";
     if (typeof value === "boolean") return value ? "Yes" : "No";
     if (Array.isArray(value))
       return value.length + (value.length === 1 ? " item" : " items");

@@ -38,7 +38,9 @@ import type { ThreadOrigin } from "@aomi-labs/client";
 
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { ScheduledContext } from "@/scheduled/frame";
-import { Button } from "@/ui/button";
+import { AomiButton } from "@/ui/aomi/button";
+import { fieldClass } from "@/ui/aomi/form-field";
+import { MenuDivider, MenuRow } from "@/ui/aomi/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
@@ -377,30 +379,28 @@ const ThreadListItem: FC = () => {
                 setEditing(false);
               }
             }}
-            className="border-aomi-border bg-aomi-bg text-aomi-fg focus-visible:ring-aomi-ring rounded-control type-row min-w-0 flex-1 border px-2 py-1 font-normal outline-none focus-visible:ring-1"
+            className={cn(fieldClass, "flex-1 px-2 py-1")}
           />
-          <Button
+          <AomiButton
             type="submit"
             variant="ghost"
-            size="icon"
-            className="size-7 shrink-0"
+            size="icon-sm"
             aria-label={saving ? "Saving chat title" : "Save chat title"}
             aria-busy={saving}
             disabled={saving || !title.trim()}
           >
             <CheckIcon className="size-3.5" />
-          </Button>
-          <Button
+          </AomiButton>
+          <AomiButton
             type="button"
             variant="ghost"
-            size="icon"
-            className="size-7 shrink-0"
+            size="icon-sm"
             aria-label="Cancel rename"
             disabled={saving}
             onClick={() => setEditing(false)}
           >
             <XIcon className="size-3.5" />
-          </Button>
+          </AomiButton>
         </form>
       ) : (
         <>
@@ -432,7 +432,7 @@ const ThreadListItem: FC = () => {
         </>
       )}
       {editing && error && (
-        <p role="alert" className="text-destructive type-meta w-full px-3 pb-2">
+        <p role="alert" className="text-aomi-danger type-meta w-full px-3 pb-2">
           {error}
         </p>
       )}
@@ -522,14 +522,14 @@ const ThreadListItemMenu: FC<{
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button
+        <AomiButton
           ref={triggerRef}
           className={cn(
             "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg rounded-control h-7 shrink-0 overflow-hidden transition-all max-md:h-9",
             revealClass,
           )}
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           aria-label="Chat options"
           data-testid={testIds.threadItemMenu}
           onClick={(event) => {
@@ -539,47 +539,40 @@ const ThreadListItemMenu: FC<{
           }}
         >
           <DotsThreeIcon className="size-4" />
-        </Button>
+        </AomiButton>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         side="bottom"
         sideOffset={6}
         alignOffset={0}
-        className="aui-thread-list-item-menu-content w-44 p-1.5"
+        className="aui-thread-list-item-menu-content w-[200px] p-1.5"
         onClick={(event) => event.stopPropagation()}
         onPointerEnter={onContentPointerEnter}
         onPointerLeave={onContentPointerLeave}
       >
         {onRename && (
-          <button
-            type="button"
+          <MenuRow
             disabled={!saved}
-            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium transition-colors outline-none"
             data-testid={testIds.rename}
             onClick={onRename}
-          >
-            <PencilSimpleIcon className="text-aomi-muted size-4" />
-            Rename
-          </button>
+            label="Rename"
+            leading={<PencilSimpleIcon />}
+          />
         )}
-        {onRename ? (
-          <div role="separator" className="bg-aomi-border mx-1 my-1 h-px" />
-        ) : null}
+        {onRename ? <MenuDivider /> : null}
         <ThreadListItemPrimitive.Archive asChild>
-          <button
-            type="button"
+          <MenuRow
+            danger
             disabled={!saved}
             data-testid={testIds.archive}
-            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium transition-colors outline-none"
             onClick={(event) => {
               event.stopPropagation();
               onOpenChange(false);
             }}
-          >
-            <ArchiveIcon className="text-aomi-danger size-4" />
-            Archive
-          </button>
+            label="Archive"
+            leading={<ArchiveIcon />}
+          />
         </ThreadListItemPrimitive.Archive>
       </PopoverContent>
     </Popover>

@@ -1,3 +1,5 @@
+import { cn } from "@aomi-labs/widget";
+import { Check, fieldClass, fieldLabel } from "@aomi-labs/widget/controls";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
@@ -9,7 +11,6 @@ import {
   type ModelCost,
   type Publisher,
 } from "./client";
-import { INPUT } from "./ui";
 
 const source = `#[derive(serde::Deserialize, schemars::JsonSchema)]
 pub struct LookupArgs {
@@ -38,9 +39,8 @@ const sample = JSON.stringify(
   null,
   2,
 );
-const area =
-  "w-full rounded-control border border-aomi-border bg-aomi-raised p-3 type-row";
-const field = "flex flex-col gap-2";
+const area = cn(fieldClass, "resize-y");
+const field = cn(fieldLabel, "flex flex-col gap-2");
 type Artifact = Awaited<ReturnType<typeof buildBundle>>;
 
 export function BrowserBuild({
@@ -158,7 +158,7 @@ export function BrowserBuild({
           <label className={field + " min-w-0 flex-1"}>
             {agent ? "Agent" : "Package"} name
             <input
-              className={INPUT + " min-h-9"}
+              className={fieldClass}
               maxLength={64}
               placeholder="market-data"
               value={name}
@@ -169,7 +169,7 @@ export function BrowserBuild({
             <label className={field}>
               Version
               <input
-                className={INPUT + " min-h-9 w-32"}
+                className={cn(fieldClass, "w-32")}
                 value={version}
                 onChange={(e) => setVersion(e.target.value)}
               />
@@ -218,27 +218,21 @@ export function BrowserBuild({
                 </p>
               ))}
             {live.map((p) => (
-              <label key={p.id} className="flex items-center gap-2 break-all">
-                <input
-                  type="checkbox"
-                  checked={packages.includes(p.id)}
+              <Check key={p.id} className="break-all" checked={packages.includes(p.id)}
                   onChange={(e) =>
                     setPackages(
                       e.target.checked
                         ? [...packages, p.id]
                         : packages.filter((x) => x !== p.id),
                     )
-                  }
-                />
-                {p.id}
-              </label>
+                  }>{p.id}</Check>
             ))}
           </fieldset>
         ) : (
           <label className={field}>
             Description
             <input
-              className={INPUT + " min-h-9"}
+              className={fieldClass}
               maxLength={240}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -249,24 +243,14 @@ export function BrowserBuild({
         {agent && (
           <fieldset className="space-y-2">
             <legend>Who pays for model usage</legend>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="model-cost"
+            <Check type="radio" name="model-cost"
                 checked={modelCost === "person"}
-                onChange={() => setModelCost("person")}
-              />
-              Each person, from their own Aomi balance
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="model-cost"
+                onChange={() => setModelCost("person")}>
+Each person, from their own Aomi balance</Check>
+            <Check type="radio" name="model-cost"
                 checked={modelCost === "builder"}
-                onChange={() => setModelCost("builder")}
-              />
-              You, through your own provider key
-            </label>
+                onChange={() => setModelCost("builder")}>
+You, through your own provider key</Check>
             {modelCost === "builder" && (
               <p className="type-meta">
                 Needs a provider key assigned to this agent. After publishing,
@@ -302,14 +286,9 @@ export function BrowserBuild({
           />
         </label>
         {!agent && (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={tool}
-              onChange={(e) => setTool(e.target.checked)}
-            />
-            Include a Rust tool and test fixture
-          </label>
+          <Check checked={tool}
+              onChange={(e) => setTool(e.target.checked)}>
+Include a Rust tool and test fixture</Check>
         )}
         {!agent && tool && (
           <>

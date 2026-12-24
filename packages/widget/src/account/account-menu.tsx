@@ -5,17 +5,24 @@ import { useCallback, useEffect, useState } from "react";
 import { AccountStatusLine } from "./account-status-line";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import {
+  BookOpenIcon,
   CardholderIcon,
-  CaretDownIcon,
-  CaretUpIcon,
-  CheckIcon,
+  GearSixIcon,
   LinkBreakIcon,
   PlusIcon,
   SignOutIcon,
+  SunIcon,
+  UserCircleIcon,
 } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
-import { PendingMark, Tag } from "@/ui/aomi/status-pill";
+import {
+  MenuDivider,
+  MenuRow,
+  MenuRowBody,
+  menuRowClass,
+} from "@/ui/aomi/menu";
+import { PendingMark, StatusPill } from "@/ui/aomi/status-pill";
 import { AccountAvatar } from "./account-avatar";
 import type { WalletFamily } from "@/wallet/types";
 import { BrandMark } from "./account-management/controls";
@@ -27,6 +34,9 @@ import {
   rowTitle,
 } from "./account-management/wallet-model";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+
+/** A row in the grey card that adds something: quieter, on the card's inset. */
+const quietRow = "text-aomi-muted hover:text-aomi-fg px-1.5";
 
 type ActivateResult = "active" | "switching" | "connecting";
 
@@ -59,29 +69,6 @@ export type AccountMenuProps = {
   onSignOut: () => void;
   onDisconnect: () => void;
 };
-
-function MenuRow({
-  label,
-  trailing,
-  onClick,
-}: {
-  label: string;
-  trailing?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-aomi-fg aomi-menu-row flex h-9 w-full items-center justify-between px-2.5 text-left type-control transition-colors"
-    >
-      <span>{label}</span>
-      {trailing ? (
-        <span className="text-aomi-muted type-meta">{trailing}</span>
-      ) : null}
-    </button>
-  );
-}
 
 export function AccountMenu({
   open,
@@ -138,22 +125,26 @@ export function AccountMenu({
         role="menu"
         aria-label="Account menu"
         className={cn(
-          "aomi-menu-panel animate-in-pop z-popover absolute flex max-h-[calc(100dvh-1rem)] w-[min(248px,calc(100vw-1.5rem))] flex-col overflow-y-auto p-2",
+          "aomi-menu-panel animate-in-pop z-popover absolute flex max-h-[calc(100dvh-1rem)] w-[min(264px,calc(100vw-1.5rem))] flex-col overflow-y-auto p-1.5",
           placement === "above"
             ? "bottom-[calc(100%+8px)] left-0"
-            : "right-0 top-[calc(100%+8px)]",
+            : "top-[calc(100%+8px)] right-0",
         )}
       >
-        <div className="bg-aomi-surface mx-0.5 mb-2 rounded-control px-2 pb-1.5 pt-3">
-          <div className="flex min-w-0 items-center gap-2 px-1">
+        <div className="bg-aomi-surface rounded-control mb-1.5 p-1">
+          <div className="flex min-w-0 items-center gap-2.5 px-1.5 pt-2">
             <AccountAvatar seed={accountId} size={20} />
-            <span className="truncate type-meta font-semibold">
+            <span className="type-row truncate">
               {accountLabel ?? walletLabel ?? "Account"}
             </span>
-            {planLabel ? <Tag className="ml-auto">{planLabel}</Tag> : null}
+            {planLabel ? (
+              <StatusPill className="bg-aomi-raised ml-auto">
+                {planLabel}
+              </StatusPill>
+            ) : null}
           </div>
           {allowanceLine || allowanceLoading ? (
-            <div className="text-aomi-muted mt-1.5 px-1 type-meta font-medium">
+            <div className="text-aomi-muted type-meta mt-1.5 px-1.5">
               {allowanceLoading ? (
                 <LoadingLine className="w-24" />
               ) : allowanceLine ? (
@@ -165,7 +156,7 @@ export function AccountMenu({
             </div>
           ) : null}
           {noticeLine ? (
-            <p className="text-aomi-muted mt-2 px-1 type-meta leading-snug">
+            <p className="text-aomi-muted type-meta mt-1.5 px-1.5 leading-snug">
               {noticeLine}
             </p>
           ) : null}
@@ -178,108 +169,86 @@ export function AccountMenu({
             onClose={onClose}
           />
           {onAddWallet ? (
-            <button
-              type="button"
+            <MenuRow
+              label="Add a wallet"
+              leading={<PlusIcon />}
+              className={quietRow}
               onClick={onAddWallet}
-              className="text-aomi-muted hover:text-aomi-fg mt-1 flex w-full items-center gap-2 rounded-control px-1.5 py-1.5 type-control transition-colors"
-            >
-              <PlusIcon size={13} />
-              Add a wallet
-            </button>
+            />
           ) : null}
         </div>
 
         {onSignIn ? (
-          <button
-            type="button"
+          <AomiButton
+            variant="primary"
+            className="mb-1.5"
             onClick={() => {
               onClose();
               onSignIn();
             }}
-            className="bg-aomi-fg text-aomi-bg mx-0.5 mb-1 flex h-9 w-[calc(100%-4px)] items-center justify-center rounded-control px-2.5 type-meta font-medium transition-opacity hover:opacity-90"
           >
             Sign in
-          </button>
+          </AomiButton>
         ) : null}
 
         {onManageAccount ? (
           <MenuRow
             label="Manage account"
-            trailing="›"
+            leading={<UserCircleIcon />}
             onClick={onManageAccount}
           />
         ) : null}
         {onToggleTheme ? (
           <MenuRow
             label="Theme"
-            trailing={`${themeLabel ?? "Auto"} ›`}
+            leading={<SunIcon />}
+            trailing={
+              <span className="text-aomi-muted">{themeLabel ?? "Auto"}</span>
+            }
             onClick={onToggleTheme}
           />
         ) : null}
         {onOpenSettings ? (
-          <MenuRow label={settingsLabel} onClick={onOpenSettings} />
+          <MenuRow
+            label={settingsLabel}
+            leading={<GearSixIcon />}
+            onClick={onOpenSettings}
+          />
         ) : null}
         <a
           href="https://aomi.dev/docs"
           target="_blank"
           rel="noreferrer"
-          className="text-aomi-muted aomi-menu-row hover:text-aomi-fg flex h-9 items-center px-2.5 type-meta transition-colors"
+          className={menuRowClass}
           onClick={onClose}
         >
-          Docs
+          <MenuRowBody label="Docs" leading={<BookOpenIcon />} />
         </a>
-        <div className="border-aomi-border-soft mx-0.5 mt-2 border-t pt-2">
-          <button
-            type="button"
-            aria-expanded={sessionOpen}
-            onClick={() => setSessionOpen((value) => !value)}
-            className="text-aomi-fg aomi-menu-row flex h-9 w-full items-center gap-2 px-2.5 type-control font-medium transition-colors"
-          >
-            <CardholderIcon className="text-aomi-muted" size={14} />
-            <span className="flex-1 text-left">Session &amp; wallet</span>
-            <CaretDownIcon
-              className={`text-aomi-muted transition-transform ${sessionOpen ? "rotate-180" : ""}`}
-              size={14}
+        <MenuDivider />
+        <MenuRow
+          label="Session & wallet"
+          leading={<CardholderIcon />}
+          expanded={sessionOpen}
+          onClick={() => setSessionOpen((value) => !value)}
+        />
+        {sessionOpen ? (
+          <div className="bg-aomi-surface rounded-control mt-1 p-1">
+            {address ? (
+              <MenuRow
+                label={`Disconnect ${walletLabel ?? "wallet"}`}
+                detail="Stay signed in to Aomi"
+                leading={<LinkBreakIcon />}
+                onClick={onDisconnect}
+              />
+            ) : null}
+            <MenuRow
+              danger
+              label="Sign out"
+              leading={<SignOutIcon />}
+              onClick={onSignOut}
             />
-          </button>
-
-          {sessionOpen ? (
-            <div className="bg-aomi-surface border-aomi-border-soft mt-1 overflow-hidden rounded-control border p-1">
-              {address ? (
-                <button
-                  type="button"
-                  onClick={onDisconnect}
-                  className="aomi-menu-row flex w-full items-center gap-2.5 px-2.5 py-2 text-left transition-colors"
-                >
-                  <LinkBreakIcon className="text-aomi-muted shrink-0" size={14} />
-                  <span className="min-w-0 flex-1">
-                    <span className="text-aomi-fg block type-meta font-medium">
-                      Disconnect {walletLabel ?? "wallet"}
-                    </span>
-                    <span className="text-aomi-muted block type-label leading-snug">
-                      Keep the Aomi account signed in
-                    </span>
-                  </span>
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="hover:bg-aomi-danger-tint flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left transition-colors"
-              >
-                <SignOutIcon className="text-aomi-danger shrink-0" size={14} />
-                <span className="min-w-0 flex-1">
-                  <span className="text-aomi-danger block type-meta font-medium">
-                    Sign out
-                  </span>
-                  <span className="text-aomi-muted block type-label leading-snug">
-                    End the session and disconnect this device
-                  </span>
-                </span>
-              </button>
-            </div>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </>
   );
@@ -329,31 +298,29 @@ function SignsWithRows({
   };
 
   return (
-    <div className="bg-aomi-raised mt-2.5 overflow-hidden rounded-control border border-transparent">
+    <div className="bg-aomi-raised rounded-control my-1.5 overflow-hidden">
       {unlinked ? (
-        <div className="border-aomi-border-soft flex items-center gap-2 border-b px-2 py-1.5">
-          <BrandMark
-            brand={walletName(unlinked)}
-            dot="off"
-            size={15}
-            box={26}
+        <div className="border-aomi-border-soft flex items-center gap-2.5 border-b px-1.5 py-1.5">
+          <MenuRowBody
+            label={
+              <span title={`New address in ${walletName(unlinked)}`}>
+                New address
+                <span className="sr-only"> in {walletName(unlinked)}</span>
+              </span>
+            }
+            detail={shortAddress(unlinked.address)}
+            leading={
+              <BrandMark
+                brand={walletName(unlinked)}
+                dot="off"
+                size={16}
+                box={20}
+              />
+            }
           />
-          <span className="min-w-0 flex-1">
-            <span
-              className="text-aomi-fg type-meta block font-medium"
-              title={`New address in ${walletName(unlinked)}`}
-            >
-              New address
-              <span className="sr-only"> in {walletName(unlinked)}</span>
-            </span>
-            <span className="text-aomi-muted type-address block truncate">
-              {shortAddress(unlinked.address)}
-            </span>
-          </span>
           {onVerify ? (
             <AomiButton
               size="sm"
-              className="type-meta h-6 px-2.5"
               onClick={() => {
                 onClose();
                 onVerify();
@@ -382,53 +349,45 @@ function SignsWithRows({
               role="group"
               aria-label={`${slot.family.toUpperCase()} wallets`}
             >
-              <button
-                type="button"
-                aria-expanded
+              <MenuRow
+                expanded
+                className="px-1.5"
+                label={`${slot.family === "evm" ? "EVM" : "SVM"} wallets`}
                 onClick={() => setOpenFamily(null)}
-                className="aomi-nav-row flex w-full items-center justify-between px-2.5 py-2 text-left type-control font-medium transition-colors"
-              >
-                {slot.family === "evm" ? "EVM" : "SVM"} wallets
-                <CaretUpIcon className="text-aomi-muted" size={14} />
-              </button>
+              />
               <div
                 ref={showActive}
-                className="max-h-[140px] overflow-y-auto overscroll-contain"
+                className="aui-command-list max-h-[164px] overflow-y-auto overscroll-contain"
               >
                 {slot.rows.map((row) => (
-                  <button
+                  <MenuRow
                     key={row.key}
-                    type="button"
+                    {...walletLine(row)}
                     role="menuitemradio"
                     aria-checked={row.active}
                     aria-label={`Use ${rowTitle(row).title} ${shortAddress(row.address)}`}
                     disabled={Boolean(switching)}
+                    trailing={
+                      switching === row.key || row.activating ? (
+                        <PendingMark />
+                      ) : undefined
+                    }
+                    checked={row.active}
                     onClick={() => void activate(row)}
-                    className="aomi-menu-row flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors"
-                  >
-                    <WalletLine row={row} />
-                    {switching === row.key || row.activating ? (
-                      <PendingMark />
-                    ) : row.active ? (
-                      <CheckIcon className="text-aomi-fg" size={14} />
-                    ) : null}
-                  </button>
+                  />
                 ))}
               </div>
             </div>
           ) : (
-            <button
-              key={slot.family}
-              type="button"
-              aria-expanded={false}
-              aria-label={`${slot.family.toUpperCase()} default wallet: ${rowTitle(current).title}`}
-              onClick={() => setOpenFamily(slot.family)}
-              className="aomi-nav-row flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors"
-            >
-              <WalletLine row={current} />
-              <FamilyTag family={slot.family} />
-              <CaretDownIcon className="text-aomi-muted" size={14} />
-            </button>
+            <div key={slot.family}>
+              <MenuRow
+                {...walletLine(current)}
+                trailing={<FamilyTag family={slot.family} />}
+                expanded={false}
+                aria-label={`${slot.family.toUpperCase()} default wallet: ${rowTitle(current).title}`}
+                onClick={() => setOpenFamily(slot.family)}
+              />
+            </div>
           );
         })}
       </div>
@@ -446,50 +405,31 @@ function EmptyFamilyRow({
 }) {
   const label = `${family.toUpperCase()} wallet`;
   if (!onAddWallet)
-    return (
-      <div className="text-aomi-muted flex w-full items-center px-2 py-2 pl-3 text-left type-meta">
-        No {label}
-      </div>
-    );
+    return <p className="type-meta text-aomi-muted px-1.5 py-2">No {label}</p>;
   return (
-    <button
-      type="button"
-      onClick={onAddWallet}
-      className="text-aomi-muted aomi-nav-row hover:text-aomi-fg flex w-full items-center gap-2 px-2 py-1.5 text-left type-control transition-colors"
-    >
-      <span className="flex size-[26px] shrink-0 items-center justify-center">
-        <PlusIcon size={14} />
-      </span>
-      Add {label}
-    </button>
+    <div>
+      <MenuRow
+        label={`Add ${label}`}
+        leading={<PlusIcon />}
+        className={quietRow}
+        onClick={onAddWallet}
+      />
+    </div>
   );
 }
 
-function WalletLine({ row }: { row: WalletRow }) {
-  return (
-    <span
-      className={cn(
-        "flex min-w-0 flex-1 items-center gap-2",
-        !row.active && !row.connected && "opacity-60",
-      )}
-    >
-      <BrandMark
-        brand={walletName(row)}
-        dot={row.connected ? "on" : "off"}
-        size={15}
-        box={26}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="text-aomi-fg block truncate type-meta font-medium">
-          {rowTitle(row).title}
-        </span>
-        <span className="text-aomi-muted block truncate type-address">
-          {shortAddress(row.address)}
-          {rowEmail(row) ? (
-            <span className="font-sans"> · {rowEmail(row)}</span>
-          ) : null}
-        </span>
-      </span>
-    </span>
-  );
-}
+const walletLine = (row: WalletRow) => ({
+  label: rowTitle(row).title,
+  detail: [shortAddress(row.address), rowEmail(row)]
+    .filter(Boolean)
+    .join(" · "),
+  leading: (
+    <BrandMark
+      brand={walletName(row)}
+      dot={row.connected ? "on" : "off"}
+      size={16}
+      box={20}
+    />
+  ),
+  className: cn("px-1.5", !row.active && !row.connected && "opacity-60"),
+});

@@ -21,7 +21,7 @@ import type { ButtonHTMLAttributes } from 'react';
 import type { Chain } from 'viem';
 import { ClassProp } from 'class-variance-authority/types';
 import { CommitHandle } from '@aomi-labs/client';
-import type { ComponentProps } from 'react';
+import { ComponentProps } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
 import { Context } from 'react';
 import type { CreateConnectorFn } from 'wagmi';
@@ -127,8 +127,8 @@ export function AomiButton(input: AomiButtonProps): JSX.Element;
 
 // @public
 export const aomiButton: (props?: ({
-    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-outline" | "danger-fill" | null | undefined;
-    size?: "icon" | "md" | "sm" | "icon-sm" | null | undefined;
+    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-fill" | null | undefined;
+    size?: "icon" | "lg" | "md" | "sm" | "icon-sm" | null | undefined;
 } & ClassProp) | undefined) => string;
 
 // @public
@@ -346,33 +346,18 @@ export function AomiWalletNetworkPreferencesProvider(input: {
     storageKey?: string | null;
 }): JSX.Element;
 
-// @public (undocumented)
-export function Button(input: React_2.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
+// @public
+export function Check(input: Omit<ComponentProps<"input">, "type" | "checked"> & {
+    type?: "checkbox" | "radio";
+    checked: boolean;
+    children?: ReactNode;
 }): JSX.Element;
 
-// @public (undocumented)
-export const Card: React_2.ForwardRefExoticComponent<React_2.HTMLAttributes<HTMLDivElement> & React_2.RefAttributes<HTMLDivElement>>;
-
-// @public (undocumented)
-export const CardContent: React_2.ForwardRefExoticComponent<React_2.HTMLAttributes<HTMLDivElement> & React_2.RefAttributes<HTMLDivElement>>;
-
-// @public (undocumented)
-export const CardDescription: React_2.ForwardRefExoticComponent<React_2.HTMLAttributes<HTMLParagraphElement> & React_2.RefAttributes<HTMLParagraphElement>>;
-
-// @public (undocumented)
-export const CardFooter: React_2.ForwardRefExoticComponent<React_2.HTMLAttributes<HTMLDivElement> & React_2.RefAttributes<HTMLDivElement>>;
-
-// @public (undocumented)
-export const CardHeader: React_2.ForwardRefExoticComponent<React_2.HTMLAttributes<HTMLDivElement> & React_2.RefAttributes<HTMLDivElement>>;
-
-// @public (undocumented)
-export const CardTitle: React_2.ForwardRefExoticComponent<React_2.HTMLAttributes<HTMLHeadingElement> & React_2.RefAttributes<HTMLParagraphElement>>;
-
 // @public
-export function Chip(input: {
+export function Chip(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
+    icon?: ReactNode;
+    round?: boolean;
     children: ReactNode;
-    accent?: boolean;
 }): JSX.Element;
 
 // @public
@@ -414,22 +399,6 @@ export type ConsentWalletsState = {
     instant?: string[];
 };
 
-// @public (undocumented)
-export const ControlMenuCheck: FC<{
-    selected: boolean;
-}>;
-
-// @public (undocumented)
-export const controlMenuContentClass = "aomi-menu-panel w-[248px] overflow-hidden p-2";
-
-// @public (undocumented)
-export const controlMenuItemClass = "aomi-menu-row text-aomi-fg aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
-
-// @public (undocumented)
-export const ControlSelectChevron: FC<{
-    className?: string;
-}>;
-
 // @public
 export function createWidgetX402Client(wallet: Pick<AomiWalletKit, "identity" | "signTypedData" | "switchChain" | "signSolanaTransaction" | "supportedNetworks">, terms?: PaymentTerms): ReturnType<typeof createPaymentClient>;
 
@@ -440,7 +409,7 @@ export function CreditCheckoutDialog(input: {
     open: boolean;
     onClose: () => void;
     onSuccess: () => Promise<void>;
-}): JSX.Element;
+}): JSX.Element | null;
 
 // @public
 export const dataTable: {
@@ -498,6 +467,12 @@ export function EmptyState(input: {
 export function EthereumIcon(props: SVGProps<SVGSVGElement>): JSX.Element;
 
 // @public
+export const fieldClass = "bg-aomi-surface-2 type-row max-md:text-base font-normal rounded-control text-aomi-fg placeholder:text-aomi-muted focus-visible:ring-aomi-ring aria-invalid:ring-aomi-danger w-full min-w-0 px-3 py-2.5 outline-none focus-visible:ring-2 aria-invalid:ring-1 disabled:opacity-50";
+
+// @public
+export const fieldLabel = "type-meta text-aomi-muted";
+
+// @public
 export function FootnoteLink(input: {
     children: ReactNode;
     onClick: () => void;
@@ -508,6 +483,14 @@ export function formatAuthMethod(method?: AomiLoginMethod): string | undefined;
 
 // @public (undocumented)
 export function formatWalletProvider(provider?: SessionProvider | AuthProviderId): string | undefined;
+
+// @public (undocumented)
+export function FormField(input: {
+    label: string;
+    children: ReactNode;
+    hint?: ReactNode;
+    error?: string;
+}): JSX.Element;
 
 // @public @deprecated (undocumented)
 export function getBackendUrl(): string;
@@ -536,9 +519,6 @@ export function IdentityMark(input: {
 
 // @public (undocumented)
 export function inferAuthMethod(authMethods: unknown): AomiLoginMethod | undefined;
-
-// @public (undocumented)
-export function Input(input: React_2.ComponentProps<"input">): JSX.Element;
 
 // @public
 export function isFullTestnet(config?: FullTestnetConfig): boolean;
@@ -582,6 +562,15 @@ export type NetworkSelectProps = {
     chains?: readonly Chain[];
     flat?: boolean;
 };
+
+// @public
+export function Notice(input: {
+    tone?: keyof typeof TONE;
+    onRetry?: () => void;
+    action?: ReactNode;
+    className?: string;
+    children: ReactNode;
+}): JSX.Element;
 
 // @public (undocumented)
 export function NotificationToaster(): ReactPortal | null;
@@ -680,7 +669,6 @@ export function requestWalletPickerOpen(): void;
 // @public
 export function SearchField(input: {
     query: string;
-    compact?: boolean;
     onQueryChange: (query: string) => void;
     searchRef?: RefObject<HTMLInputElement | null>;
     label?: string;
@@ -700,6 +688,16 @@ export function SectionHeader(input: {
     detail?: ReactNode;
     action?: ReactNode;
     className?: string;
+}): JSX.Element;
+
+// @public
+export function SectionTabs<T extends string>(input: {
+    label: string;
+    items: readonly T[];
+    value: T;
+    onChange: (item: T) => void;
+    counts?: Partial<Record<T, number>>;
+    unread?: T;
 }): JSX.Element;
 
 // @public
@@ -741,10 +739,11 @@ export function SettingsModal(input: {
 // @public
 export type SettingsTab = "general" | "account" | "connections" | "policies" | "policy" | "usage";
 
-// @public (undocumented)
-export function SheetAlert(input: {
-    children: ReactNode;
-}): JSX.Element;
+// @public
+export const sheetBody = "flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5";
+
+// @public
+export function SheetFooter(input: ComponentProps<"footer">): JSX.Element;
 
 // @public (undocumented)
 export function SheetFootnote(input: {
@@ -756,7 +755,8 @@ export function SheetFootnote(input: {
 export function SheetHeader(input: {
     title: ReactNode;
     description?: ReactNode;
-    leading?: ReactNode;
+    mark?: ReactNode;
+    onBack?: () => void;
     actions?: ReactNode;
     onClose: () => void;
 }): JSX.Element;
@@ -848,11 +848,6 @@ export function statusTone(status: unknown): StatusTone;
 
 // @public (undocumented)
 export function SvmWalletBindingGate(): JSX.Element | null;
-
-// @public
-export function Tag(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
-    children: ReactNode;
-}): JSX.Element;
 
 // @public
 export function TelegramLinkPanel(props: TelegramLinkPanelProps): JSX.Element;

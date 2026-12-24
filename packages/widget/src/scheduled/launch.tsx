@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useCallback, useRef, useState } from "react";
 import {
   type ScheduledThreadView,
@@ -298,21 +299,19 @@ export function Launch({
           >
             {review ? "Edit" : "Back"}
           </AomiButton>
-          <span className="ml-auto flex flex-wrap justify-end gap-2">
-            {!scheduled && workflow.kind === "script" && transactions && (
-              <AomiButton disabled={busy} onClick={() => prepare(true)}>
-                <FlaskIcon size={15} />
-                Test only
-              </AomiButton>
-            )}
-            <AomiButton
-              variant="primary"
-              disabled={busy}
-              onClick={review ? () => void submit(review) : () => prepare()}
-            >
-              {primary}
+          {!scheduled && workflow.kind === "script" && transactions && (
+            <AomiButton disabled={busy} onClick={() => prepare(true)}>
+              <FlaskIcon size={15} />
+              Test only
             </AomiButton>
-          </span>
+          )}
+          <AomiButton
+            variant="primary"
+            disabled={busy}
+            onClick={review ? () => void submit(review) : () => prepare()}
+          >
+            {primary}
+          </AomiButton>
         </>
       }
     >
@@ -500,11 +499,7 @@ export function Launch({
           )}
         </>
       )}
-      {error && (
-        <p role="alert" className="text-aomi-danger">
-          {error}
-        </p>
-      )}
+      {error && <Notice>{error}</Notice>}
     </Dialog>
   );
 }

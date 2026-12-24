@@ -763,7 +763,10 @@ describe("hidden tokens", () => {
     openLeftOut();
     const popover = screen.getByRole("dialog");
     const counts = ["Unverified", "Suspected spam"].map((title) =>
-      within(popover).getByText(title).textContent!.replace(title, ""),
+      within(popover)
+        .getByText(title)
+        .closest("button")!
+        .textContent!.replace(title, ""),
     );
     expect(counts).toEqual(["56", "17"]);
     expect(screen.getByText("Hidden tokens")).toBeVisible();

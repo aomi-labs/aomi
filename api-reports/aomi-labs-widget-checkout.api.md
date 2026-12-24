@@ -27,7 +27,7 @@ export function CreditCheckoutDialog(input: {
     open: boolean;
     onClose: () => void;
     onSuccess: () => Promise<void>;
-}): JSX.Element;
+}): JSX.Element | null;
 
 // (No @packageDocumentation comment for this package)
 

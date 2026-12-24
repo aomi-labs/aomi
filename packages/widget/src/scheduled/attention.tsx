@@ -31,7 +31,6 @@ export function Attention({
         title="Needs you"
         size="page"
         count={runs.length}
-        className="px-0"
         action={
           runs.length > SHOWN && (
             <button

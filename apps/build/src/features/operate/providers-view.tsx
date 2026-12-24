@@ -1,3 +1,4 @@
+import { Check, fieldClass } from "@aomi-labs/widget/controls";
 import { buildFetch } from "@/lib/session-expiry";
 // The global Providers page: builder-owned LLM model keys, provider-centric.
 // One flat card per provider (header + divide-y key rows). Each key row is an
@@ -11,7 +12,7 @@ import { buildFetch } from "@/lib/session-expiry";
 
 import type { OperableAgent } from "@aomi-labs/deploy";
 import { cn } from "@aomi-labs/widget";
-import { aomiButton, dataTable, StatusPill } from "@aomi-labs/widget/controls";
+import { aomiButton, dataTable, Menu, StatusPill } from "@aomi-labs/widget/controls";
 import { CaretDownIcon, CheckIcon, PlusIcon } from "@aomi-labs/widget/icons";
 import { ListGroup, SectionHeader } from "@aomi-labs/widget/host-composition";
 import { useQuery } from "@tanstack/react-query";
@@ -91,7 +92,7 @@ export function keyDisplayName(key: ModelKey): string {
 }
 
 function formatTs(ts?: number | null): string {
-  if (!ts) return "—";
+  if (!ts) return "–";
   return new Date(ts * 1000).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -106,9 +107,9 @@ function formatTokens(count: number): string {
 }
 
 const tokensCell = (count?: number) =>
-  count === undefined ? "—" : formatTokens(count);
+  count === undefined ? "–" : formatTokens(count);
 const costCell = (usd?: number) =>
-  usd === undefined ? "—" : `$${usd.toFixed(2)}`;
+  usd === undefined ? "–" : `$${usd.toFixed(2)}`;
 
 function sumUsage(
   options: OperableAgent[],
@@ -130,8 +131,6 @@ const REPAIR_BTN = aomiButton({ size: "sm" });
 const OUTLINE_BTN = aomiButton({ size: "sm" });
 const GHOST_BTN = aomiButton({ variant: "ghost" });
 const DANGER_BTN = aomiButton({ variant: "danger-fill" });
-const INPUT =
-  "bg-aomi-raised text-aomi-fg placeholder:text-aomi-muted h-8 rounded-control border border-aomi-border px-2.5 type-control";
 
 function StatusBadge({ agentCount }: { agentCount: number }) {
   return agentCount > 0 ? (
@@ -140,22 +139,6 @@ function StatusBadge({ agentCount }: { agentCount: number }) {
     </StatusPill>
   ) : (
     <StatusPill>Unassigned</StatusPill>
-  );
-}
-
-function CheckboxGlyph({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "rounded-check flex size-4 shrink-0 items-center justify-center border transition-colors",
-        checked
-          ? "bg-aomi-action-primary text-aomi-action-ink border-transparent"
-          : "border-aomi-muted-soft bg-transparent",
-      )}
-    >
-      {checked ? <CheckIcon className="size-3" /> : null}
-    </span>
   );
 }
 
@@ -303,18 +286,11 @@ function AgentsTable({
                 className="hover:bg-aomi-hover transition-colors"
               >
                 <td className={dataTable.td}>
-                  <label className="flex cursor-pointer items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={isChecked}
+                  <Check checked={isChecked}
                       onChange={(event) =>
                         onToggle(option.id, event.target.checked)
-                      }
-                    />
-                    <CheckboxGlyph checked={isChecked} />
-                    <span className="text-aomi-fg truncate">{option.label}</span>
-                  </label>
+                      }>
+<span className="text-aomi-fg truncate">{option.label}</span></Check>
                 </td>
                 <td
                   className={cn(
@@ -334,7 +310,7 @@ function AgentsTable({
                               : keyDisplayName(key),
                           )
                           .join(", ")
-                      : "—"}
+                      : "–"}
                   </span>
                 </td>
                 <td
@@ -470,27 +446,26 @@ function KeyCheck({ row, agents }: { row: ModelKey; agents: OperableAgent[] }) {
             for this test.
           </p>
           <div className="flex flex-wrap gap-2">
-            <select
-              aria-label="Funded agent"
-              className={INPUT}
+            <Menu
+              look="field"
+              label="Funded agent"
+              className="flex-1"
               disabled={busy}
               value={target}
-              onChange={(e) => {
-                setTarget(e.target.value);
+              placeholder="Choose agent"
+              options={eligible.map((agent) => ({
+                id: String(agent.id),
+                label: agent.slug,
+              }))}
+              onChange={(id) => {
+                setTarget(id);
                 setModel("");
                 setResult("");
               }}
-            >
-              <option value="">Choose agent</option>
-              {eligible.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {agent.slug}
-                </option>
-              ))}
-            </select>
+            />
             {routes === "*" ? (
               <input
-                className={INPUT}
+                className={cn(fieldClass, "w-auto flex-1")}
                 disabled={busy}
                 aria-label="Model route"
                 placeholder={example}
@@ -501,21 +476,19 @@ function KeyCheck({ row, agents }: { row: ModelKey; agents: OperableAgent[] }) {
                 }}
               />
             ) : (
-              <select
-                className={INPUT}
-                aria-label="Model route"
+              <Menu
+                look="field"
+                label="Model route"
+                className="flex-1"
                 disabled={busy}
                 value={model}
-                onChange={(e) => {
-                  setModel(e.target.value);
+                placeholder="Choose a covered model"
+                options={routes.map((route) => ({ id: route, label: route }))}
+                onChange={(id) => {
+                  setModel(id);
                   setResult("");
                 }}
-              >
-                <option value="">Choose a covered model</option>
-                {routes.map((route) => (
-                  <option key={route}>{route}</option>
-                ))}
-              </select>
+              />
             )}
             <button
               type="button"
@@ -651,9 +624,7 @@ function KeyRow({
                 cancel your changes. Removing an assignment stops its funding.
               </p>
               {unresolved.map((id) => (
-                <label key={id} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
+                <Check key={id}
                     checked={!checked.has(id)}
                     onChange={() =>
                       setChecked((current) => {
@@ -663,9 +634,9 @@ function KeyRow({
                         return next;
                       })
                     }
-                  />
-                  Remove assignment to unavailable agent #{id}
-                </label>
+                  >
+Remove assignment to unavailable agent #{id}
+                </Check>
               ))}
               {pendingRemoval.length > 0 && (
                 <p role="status">
@@ -700,7 +671,7 @@ function KeyRow({
                   value={material}
                   onChange={(event) => setMaterial(event.target.value)}
                   placeholder="Paste the new key — assignments are kept"
-                  className={cn(INPUT, "min-w-[220px] flex-1")}
+                  className={cn(fieldClass, "w-auto min-w-[220px] flex-1")}
                 />
                 <button
                   type="button"
@@ -758,7 +729,7 @@ function KeyRow({
                 aria-label="Sponsored models"
                 value={coverage}
                 onChange={(event) => setCoverage(event.target.value)}
-                className="border-aomi-border bg-aomi-raised rounded-control mt-2 w-full border p-2"
+                className={cn(fieldClass, "mt-2")}
               />
               <span className="text-aomi-muted type-meta mt-1 block">
                 Use * for this provider&apos;s models, or comma-separated route
@@ -912,7 +883,7 @@ function ProviderSection({
               value={label}
               onChange={(event) => setLabel(event.target.value)}
               placeholder="Label (optional), e.g. prod-main"
-              className={cn(INPUT, "w-52")}
+              className={cn(fieldClass, "w-52")}
             />
             <input
               type="password"
@@ -920,7 +891,7 @@ function ProviderSection({
               value={material}
               onChange={(event) => setMaterial(event.target.value)}
               placeholder={`Paste your ${PROVIDER_LABELS[provider]} API key`}
-              className={cn(INPUT, "min-w-[220px] flex-1")}
+              className={cn(fieldClass, "w-auto min-w-[220px] flex-1")}
             />
             <button
               type="button"

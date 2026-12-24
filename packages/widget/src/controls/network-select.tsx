@@ -13,13 +13,12 @@ import {
   type SVGProps,
 } from "react";
 import type { Chain } from "viem";
-import { CaretDownIcon, GlobeIcon } from "@/icons/ui-icons";
-import { Button } from "@/ui/button";
+import { GlobeIcon } from "@/icons/ui-icons";
+import { MenuCaret, menuTriggerClass } from "@/ui/aomi/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { useAomiWalletKit } from "@/wallet/context";
-import { controlSelectTriggerClass } from "./control-menu";
 import { evmNetworkDescription } from "./network-metadata";
 
 export type NetworkSelectProps = {
@@ -149,17 +148,13 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild onClick={keepHoverOpen}>
-        <Button
-          variant="ghost"
+        <button
+          type="button"
           aria-label="Supported networks"
           data-aomi-network-select-trigger
           onPointerEnter={hoverOpen}
           onPointerLeave={hoverClose}
-          className={cn(
-            controlSelectTriggerClass,
-            "group/networks w-auto justify-start",
-            className,
-          )}
+          className={cn(menuTriggerClass("ghost"), "group/networks", className)}
         >
           <span
             className={cn("flex items-center", flat && "gap-0.5")}
@@ -172,11 +167,8 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
             )}
           </span>
           <span className="truncate">All networks</span>
-          <CaretDownIcon
-            aria-hidden="true"
-            className="size-3 shrink-0 opacity-60"
-          />
-        </Button>
+          <MenuCaret />
+        </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -188,12 +180,12 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         onCloseAutoFocus={(event) => event.preventDefault()}
         className="w-[280px] overflow-hidden p-0"
       >
-        <div className="px-4 pb-3 pt-4">
-          <p className="text-aomi-fg flex items-center gap-1.5 type-meta font-medium">
+        <div className="px-4 pt-4 pb-3">
+          <p className="text-aomi-fg type-meta flex items-center gap-1.5 font-medium">
             <GlobeIcon className="text-aomi-fg size-3.5" />
             Every network, no switching
           </p>
-          <p className="text-aomi-muted mt-1 type-label">
+          <p className="text-aomi-muted type-label mt-1">
             Just say where. Aomi runs each step on the right chain and bridges
             between them when it needs to.
           </p>
@@ -207,23 +199,23 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
               key={network.key}
               title={`${network.name} · ${network.description}`}
               style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }}
-              className="group/network border-aomi-border-soft hover:border-aomi-muted-soft hover:bg-aomi-hover animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 transition-colors duration-slow motion-reduce:animate-none motion-reduce:transition-none"
+              className="group/network border-aomi-border-soft hover:border-aomi-muted-soft hover:bg-aomi-hover animate-in fade-in-0 zoom-in-95 fill-mode-both duration-slow flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1 transition-colors motion-reduce:animate-none motion-reduce:transition-none"
             >
-              <span className="text-aomi-muted type-label flex size-5 shrink-0 items-center justify-center font-semibold uppercase transition-transform duration-base ease-aomi group-hover/network:rotate-[-8deg] group-hover/network:scale-110 motion-reduce:transition-none">
+              <span className="text-aomi-muted type-label duration-base ease-aomi flex size-5 shrink-0 items-center justify-center font-semibold uppercase transition-transform group-hover/network:scale-110 group-hover/network:rotate-[-8deg] motion-reduce:transition-none">
                 {network.Icon ? (
                   <network.Icon className="size-4" />
                 ) : (
                   network.fallback
                 )}
               </span>
-              <span className="text-aomi-fg whitespace-nowrap type-label">
+              <span className="text-aomi-fg type-label whitespace-nowrap">
                 {network.name}
               </span>
             </li>
           ))}
         </ul>
         {testnetCount > 0 && mainnets.length > 0 && (
-          <p className="border-aomi-border-soft text-aomi-muted border-t px-4 py-2 type-label">
+          <p className="border-aomi-border-soft text-aomi-muted type-label border-t px-4 py-2">
             Plus {testnetCount} {testnetCount === 1 ? "testnet" : "testnets"}{" "}
             for trying things out.
           </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useState, type ReactNode } from "react";
 import {
   ActionsMenu,
@@ -62,11 +63,7 @@ export function RemovalMenu({
           if (!failure) setOpen(false);
         }}
       >
-        {error && (
-          <p role="alert" className="type-meta text-aomi-danger">
-            {error}
-          </p>
-        )}
+        {error && <Notice>{error}</Notice>}
       </ConfirmDialog>
     </>
   );

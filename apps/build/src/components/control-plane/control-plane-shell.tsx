@@ -1,3 +1,9 @@
+import {
+  MenuDivider,
+  MenuRow,
+  MenuRowBody,
+  menuRowClass,
+} from "@aomi-labs/widget/controls";
 import { usePublisher } from "@/features/packages/hooks";
 import { cn } from "@aomi-labs/widget";
 import {
@@ -157,9 +163,6 @@ function Avatar({ account }: { account: GitHubAccountState }) {
   );
 }
 
-const MENU_ITEM =
-  "aomi-menu-row text-aomi-fg flex w-full items-center gap-2 px-2 py-1.5 type-meta transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:text-aomi-muted";
-
 /** The account card at the foot of the sidebar; it opens the account menu upward. */
 function AccountCard({
   account,
@@ -234,41 +237,35 @@ function AccountCard({
         <CaretUpDownIcon className="text-aomi-muted size-4 shrink-0" />
       </button>
       {open ? (
-        <div className="aomi-menu-panel z-popover absolute inset-x-0 bottom-full mb-2 flex flex-col p-1">
+        <div className="aomi-menu-panel z-popover absolute inset-x-0 bottom-full mb-2 flex flex-col p-1.5">
           {account.githubLogin ? (
             <a
               href={`https://github.com/${encodeURIComponent(account.githubLogin)}`}
               target="_blank"
               rel="noreferrer"
-              className={MENU_ITEM}
+              className={menuRowClass}
             >
-              <GithubLogoIcon />
-              GitHub profile
+              <MenuRowBody label="GitHub profile" leading={<GithubLogoIcon />} />
             </a>
           ) : null}
-          <Link href="/settings" preload={false} className={MENU_ITEM}>
-            <GearSixIcon />
-            Settings
+          <Link href="/settings" preload={false} className={menuRowClass}>
+            <MenuRowBody label="Settings" leading={<GearSixIcon />} />
           </Link>
           <a
             href="https://aomi.dev"
             target="_blank"
             rel="noreferrer"
-            className={MENU_ITEM}
+            className={menuRowClass}
           >
-            <HouseIcon />
-            Home page
+            <MenuRowBody label="Home page" leading={<HouseIcon />} />
           </a>
-          <div className="bg-aomi-border -mx-1 my-1 h-px" />
-          <button
-            type="button"
-            onClick={signOut}
+          <MenuDivider />
+          <MenuRow
+            label={signingOut ? "Signing out" : "Sign out"}
+            leading={<SignOutIcon />}
             disabled={signingOut}
-            className={MENU_ITEM}
-          >
-            <SignOutIcon />
-            {signingOut ? "Signing out" : "Sign out"}
-          </button>
+            onClick={signOut}
+          />
         </div>
       ) : null}
     </div>

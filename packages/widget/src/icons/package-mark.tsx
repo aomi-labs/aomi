@@ -66,7 +66,7 @@ export function PackageMark({
     <span
       aria-hidden="true"
       data-package-icon={url}
-      className={cn("inline-block shrink-0 bg-current", className)}
+      className={cn("inline-block size-4 shrink-0 bg-current", className)}
       style={maskStyle(url)}
     />
   );

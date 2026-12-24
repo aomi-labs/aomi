@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useContext, useState } from "react";
 import type {
   ScheduledThreadView,
@@ -222,20 +223,8 @@ export function ScheduleDetail({
         )
       }
     >
-      {reason && (
-        <p
-          role="alert"
-          className="bg-aomi-warning-tint text-aomi-warning-ink rounded-control flex items-start gap-2 px-3 py-2.5 [overflow-wrap:anywhere]"
-        >
-          <WarningCircleIcon className="mt-0.5 size-4 shrink-0" />
-          {reason.text}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-aomi-danger">
-          {error}
-        </p>
-      )}
+      {reason && <Notice tone="warning">{reason.text}</Notice>}
+      {error && <Notice>{error}</Notice>}
       <Plan>
         <PlanStep label="Starts" icon={<TriggerIcon kind={task.kind} />}>
           <Statement detail={condition && repeats(task.condition_recurring)}>

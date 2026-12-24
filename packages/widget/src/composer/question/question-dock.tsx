@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { type ReactNode, useId, useState, useRef } from "react";
 import { AnimatePresence, useIsPresent, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
@@ -291,12 +292,8 @@ function Question({
                   />
                 </div>
               </m.fieldset>
-              {error && (
-                <p role="alert" className="type-meta text-aomi-danger mt-2 px-3.5">
-                  {error}
-                </p>
-              )}
-              <div className="mt-4 flex items-center gap-1 px-3.5">
+              {error && <Notice className="mt-2">{error}</Notice>}
+              <div className="mt-3 flex items-center gap-1">
                 <span className="type-meta text-aomi-muted mr-auto min-w-0 [overflow-wrap:anywhere]">
                   {reply?.value.trim() && current === undefined ? (
                     "Message only"

@@ -59,8 +59,8 @@ export function statusTone(status: unknown): StatusTone {
 }
 
 /**
- * A state label ("Active", "Needs renewal", "Failed"): borderless, tinted by
- * tone. For plain labels with no state (a plan, a family, a kind) use `Tag`.
+ * A small label: a state ("Active", "Failed") tinted by tone, or a kind (a
+ * plan, an address family) in the neutral grey. A picked value uses `Chip`.
  * Not for the chat's working trace — tool and trace chips have their own
  * component and must stay visually distinct.
  */
@@ -81,7 +81,7 @@ export function StatusPill({
       {...props}
       data-status-tone={tone}
       className={cn(
-        "inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip px-2 type-label leading-none",
+        "rounded-chip type-label inline-flex h-5 shrink-0 items-center gap-1.5 px-2 leading-none whitespace-nowrap",
         TONE[tone],
         className,
       )}
@@ -94,23 +94,31 @@ export function StatusPill({
   );
 }
 
-/** A plain label with no state (a plan, an address family, a kind): one
- * borderless pill. States use `StatusPill`. */
-export function Tag({
+/** A value someone picked or a named thing (a limit, an agent): 24px, in ink.
+ * `round` is a network's label. States and kinds use `StatusPill`. */
+export function Chip({
+  icon,
+  round = false,
   className,
   children,
   ...props
 }: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
+  icon?: ReactNode;
+  round?: boolean;
   children: ReactNode;
 }) {
   return (
     <span
       {...props}
       className={cn(
-        "bg-aomi-tag text-aomi-tag-ink rounded-chip inline-flex h-[18px] shrink-0 items-center whitespace-nowrap px-[7px] font-sans type-label uppercase leading-none tracking-wide",
+        "bg-aomi-surface-2 text-aomi-fg inline-flex max-w-full items-center gap-1.5 whitespace-nowrap [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        round
+          ? "type-meta h-6.5 rounded-full px-2.5"
+          : "rounded-chip type-control h-6 px-2 font-medium",
         className,
       )}
     >
+      {icon}
       {children}
     </span>
   );

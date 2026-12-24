@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import {
   AomiError,
   asksConsent,
@@ -413,7 +414,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           </div>
           {signedIn ? (
             <AomiButton
-              className="h-10 max-md:size-10 max-md:p-0"
+              className="max-md:size-9 max-md:p-0"
               onClick={() => setCodeOpen(true)}
             >
               <PlusIcon /> <span className="max-md:sr-only">Add with code</span>
@@ -439,7 +440,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           </div>
         )}
         {signedIn ? null : (
-          <div className="bg-aomi-surface-2 rounded-control mt-3 flex min-h-8 items-center justify-between gap-3 py-1 pl-3 pr-1 md:hidden">
+          <div className="bg-aomi-surface-2 rounded-control mt-3 flex min-h-8 items-center justify-between gap-3 py-1 pr-1 pl-3 md:hidden">
             <span className="type-meta text-aomi-muted">
               Sign in to turn packages on and add your own
             </span>
@@ -448,14 +449,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
             </AomiButton>
           </div>
         )}
-        {actionError ? (
-          <p
-            role="alert"
-            className="bg-aomi-surface-2 text-aomi-danger rounded-control type-meta mt-3 px-3 py-2"
-          >
-            {actionError}
-          </p>
-        ) : null}
+        {actionError ? <Notice className="mt-3">{actionError}</Notice> : null}
         <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
           {failure ? (
             <LoadFailureNotice
@@ -480,7 +474,6 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
                   as="h2"
                   title={groupTitle(group)}
                   count={members.length}
-                  className="px-1"
                 />
                 <div className="mt-2 space-y-0.5">
                   {members.map((row) => (

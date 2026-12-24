@@ -56,7 +56,7 @@ export function SignInScreen() {
             )}
             <a
               href={launch.githubSigninUrl}
-              className={`${aomiButton({ variant: "primary" })} h-10 gap-2`}
+              className={`${aomiButton({ variant: "primary", size: "lg" })} gap-2`}
             >
               <GithubLogoIcon className="size-4" aria-hidden />
               Continue with GitHub
@@ -98,7 +98,7 @@ export function GitHubSignInPanel() {
       </div>
       <a
         href={launch.githubSigninUrl}
-        className={`${aomiButton({ variant: "primary" })} h-10 gap-2 px-4`}
+        className={`${aomiButton({ variant: "primary", size: "lg" })} gap-2 px-4`}
       >
         <GithubLogoIcon className="size-4" aria-hidden />
         Continue with GitHub

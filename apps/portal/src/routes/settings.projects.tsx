@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { AomiButton, fieldClass } from "@aomi-labs/widget/host-composition";
 
 export const Route = createFileRoute("/settings/projects")({
   component: Projects,
@@ -11,8 +12,6 @@ type Project = {
   revoked_at: string | null;
 };
 const endpoint = "/api/developer/projects";
-const button =
-  "rounded-control border px-3 py-2 type-control font-medium disabled:opacity-50 cursor-pointer";
 async function request(body?: object) {
   const response = await fetch(
     endpoint,
@@ -75,8 +74,8 @@ function Projects() {
       <a className="type-row underline" href="/">
         Back to Aomi
       </a>
-      <h1 className="mt-8 type-title-page font-semibold">Project keys</h1>
-      <p className="text-muted-foreground mt-3 type-row leading-6">
+      <h1 className="type-title-page mt-8 font-semibold">Project keys</h1>
+      <p className="text-muted-foreground type-row mt-3 leading-6">
         Let a backend prepare unsigned transactions for customer wallets.
         Retrieval spends your credits up to each project’s daily limit. Limits
         reset at midnight UTC. Keys cannot sign transactions.
@@ -87,17 +86,20 @@ function Projects() {
         </p>
       )}
       {secret && (
-        <section className="mt-6 rounded-card border p-4">
+        <section className="rounded-card mt-6 border p-4">
           <h2 className="font-semibold">Save this key now</h2>
-          <p className="my-2 type-row">
+          <p className="type-row my-2">
             Store it in your server’s secret manager. Aomi won’t show it again.
           </p>
-          <code data-private className="block select-all break-all type-address">
+          <code
+            data-private
+            className="type-address block break-all select-all"
+          >
             {secret}
           </code>
-          <button className={button + " mt-4"} onClick={() => setSecret("")}>
+          <AomiButton className="mt-4" onClick={() => setSecret("")}>
             I’ve saved it
-          </button>
+          </AomiButton>
         </section>
       )}
       <form
@@ -118,10 +120,10 @@ function Projects() {
           });
         }}
       >
-        <label className="flex-1 type-row">
+        <label className="type-row flex-1">
           Project name
           <input
-            className="type-control mt-2 block w-full rounded-control border px-3 py-2"
+            className={fieldClass + " mt-2"}
             required
             name="name"
             maxLength={80}
@@ -130,19 +132,21 @@ function Projects() {
         <label className="type-row">
           Daily limit in USDC
           <input
-            className="type-control mt-2 block w-40 rounded-control border px-3 py-2"
+            className={fieldClass + " mt-2 block sm:w-40"}
             required
             name="limit"
             inputMode="decimal"
             pattern="[0-9]{1,9}([.][0-9]{1,6})?"
           />
         </label>
-        <button
+        <AomiButton
+          type="submit"
+          variant="primary"
+          size="lg"
           disabled={busy || !!secret}
-          className={button + " bg-foreground text-background"}
         >
           Create key
-        </button>
+        </AomiButton>
       </form>
       {items.map((p) => (
         <section
@@ -159,9 +163,8 @@ function Projects() {
             <span>Revoked</span>
           ) : (
             ["Rotate", "Revoke"].map((action) => (
-              <button
+              <AomiButton
                 key={action}
-                className={button}
                 disabled={busy || !!secret}
                 onClick={() => {
                   if (
@@ -176,7 +179,7 @@ function Projects() {
                 }}
               >
                 {action}
-              </button>
+              </AomiButton>
             ))
           )}
         </section>

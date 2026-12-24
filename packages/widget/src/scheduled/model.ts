@@ -63,7 +63,7 @@ export function duration(run: ScheduledRun) {
     requiresDecision(run) ||
     run.status === "review" ||
     run.status === "superseded"
-    ? "—"
+    ? "–"
     : formatDuration(run.last_active_at - (run.preparing_at ?? run.started_at));
 }
 

@@ -15,10 +15,9 @@ import {
 import {
   aomiButton,
   dataTable,
-  PillDropdown,
+  Menu,
   StatusPill,
   statusTone,
-  Tag,
 } from "@aomi-labs/widget/controls";
 import {
   chainLabel,
@@ -159,14 +158,14 @@ function TxDetail({ tx }: { tx: TxRow }) {
               {svm
                 ? [
                     tx.computeUnits &&
-                      `${tx.computeUnits} CU of ${tx.computeLimit ?? "—"}`,
+                      `${tx.computeUnits} CU of ${tx.computeLimit ?? "–"}`,
                     tx.priorityFee && `priority ${tx.priorityFee}`,
                   ]
                     .filter(Boolean)
                     .join(" · ")
                 : [
                     tx.gasUsed &&
-                      `${tx.gasUsed} gas used of ${tx.gasLimit ?? "—"}`,
+                      `${tx.gasUsed} gas used of ${tx.gasLimit ?? "–"}`,
                     tx.effGasPrice,
                   ]
                     .filter(Boolean)
@@ -272,14 +271,14 @@ export function TransactionRows({
   // A column empty for every row shown is left out, so the table fits.
   const show = {
     to: visible.some((tx) => Boolean(tx.toAddress)),
-    value: visible.some((tx) => valueLabel(tx.value) !== "—"),
+    value: visible.some((tx) => valueLabel(tx.value) !== "–"),
     description: visible.some((tx) => Boolean(tx.description)),
   };
   const columns = 7 + Number(show.to) + Number(show.value) + Number(show.description);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <PillDropdown
+        <Menu
           label="Filter by agent"
           prefix="Agent"
           value={agentFilter ?? ""}
@@ -350,7 +349,7 @@ export function TransactionRows({
                           {tx.agent}
                         </span>
                         {tx.kind === "partner_payout" ? (
-                          <Tag aria-label="Partner payout">Payout</Tag>
+                          <StatusPill aria-label="Partner payout">Payout</StatusPill>
                         ) : null}
                       </div>
                     </td>
@@ -389,14 +388,14 @@ export function TransactionRows({
                         className={`${dataTable.td} max-w-56 truncate type-meta`}
                         title={String(tx.description ?? "")}
                       >
-                        {tx.description ? String(tx.description) : "—"}
+                        {tx.description ? String(tx.description) : "–"}
                       </td>
                     ) : null}
                     <td
                       className={`${dataTable.td} max-w-36 truncate type-address`}
                       title={String(tx.txHash ?? "")}
                     >
-                      {tx.txHash ? truncateAddress(tx.txHash) : "—"}
+                      {tx.txHash ? truncateAddress(tx.txHash) : "–"}
                     </td>
                   </tr>
                   {open ? (

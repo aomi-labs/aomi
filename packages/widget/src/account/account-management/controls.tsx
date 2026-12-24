@@ -9,7 +9,7 @@ import {
 } from "@/icons/ui-icons";
 import { useEffect, useState, type ReactNode } from "react";
 import { aomiButton } from "@/ui/aomi/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
+import { Menu } from "@/ui/aomi/menu";
 import { WalletMark, resolveWalletBrandKey } from "@/wallet/wallet-brands";
 import { AomiMark } from "@/ui/aomi-mark";
 import { AGENT_WALLET } from "./wallet-model";
@@ -159,99 +159,46 @@ export function ActionsMenu({
   disabled?: boolean;
   busy?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const safe = items.filter((item) => !item.danger);
-  const danger = items.filter((item) => item.danger);
-  const row = (item: MenuItem) => {
-    const Icon = item.icon;
-    return (
-      <button
-        key={item.label}
-        type="button"
-        role="menuitem"
-        className={cn(
-          "aomi-menu-row focus:bg-aomi-hover flex min-h-[34px] w-full items-center gap-2.5 px-2.5 py-1.5 text-left type-control font-medium leading-5 outline-none",
-          item.danger ? "text-aomi-danger" : "text-aomi-fg",
-        )}
-        onClick={() => {
-          setOpen(false);
-          void item.onSelect?.();
-        }}
-      >
-        <Icon
-          className={cn(
-            "size-4 shrink-0",
-            item.danger ? "text-aomi-danger" : "text-aomi-muted",
-          )}
-        />
-        {item.label}
-      </button>
-    );
-  };
+  const options = (part: MenuItem[]) => ({
+    options: part.map(({ label, icon: Icon, danger, onSelect }) => ({
+      id: label,
+      label,
+      danger,
+      leading: <Icon />,
+      onSelect: () => onSelect?.(),
+    })),
+  });
   return (
-    <Popover open={open && !disabled} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          aria-haspopup="menu"
-          disabled={disabled}
-          onClick={(event) => event.stopPropagation()}
-          className={aomiButton({ variant: "ghost", size: "icon-sm" })}
-        >
-          {busy ? (
-            <CircleNotchIcon className="animate-spin" />
-          ) : (
-            <DotsThreeIcon className="size-4" />
-          )}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        role="menu"
+    <Menu
+      label={label}
+      align="end"
+      disabled={disabled}
+      groups={[
+        options(items.filter((item) => !item.danger)),
+        options(items.filter((item) => item.danger)),
+      ]}
+    >
+      <button
+        type="button"
         aria-label={label}
-        align="end"
-        sideOffset={5}
-        className="aomi-menu-panel z-popover w-max min-w-48 max-w-[calc(100vw-2rem)] p-1"
         onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key))
-            return;
-          event.preventDefault();
-          const nodes = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>(
-              '[role="menuitem"]',
-            ),
-          );
-          const current = nodes.indexOf(document.activeElement as HTMLElement);
-          const next =
-            event.key === "Home"
-              ? 0
-              : event.key === "End"
-                ? nodes.length - 1
-                : (current +
-                    (event.key === "ArrowDown" ? 1 : -1) +
-                    nodes.length) %
-                  nodes.length;
-          nodes[next]?.focus();
-        }}
+        className={aomiButton({ variant: "ghost", size: "icon-sm" })}
       >
-        {safe.map(row)}
-        {safe.length && danger.length ? (
-          <div role="separator" className="bg-aomi-border mx-1 my-1 h-px" />
-        ) : null}
-        {danger.map(row)}
-      </PopoverContent>
-    </Popover>
+        {busy ? (
+          <CircleNotchIcon className="animate-spin" />
+        ) : (
+          <DotsThreeIcon className="size-4" />
+        )}
+      </button>
+    </Menu>
   );
 }
 
 /**
- * A top-level row's left edge. Every logo box starts at 22px; a row that
- * expands draws its chevron in that gutter, its box against the logo's. The
- * gaps you see then match: 8px + the chevron's own 5px before it, its 5px +
- * the 17px logo's 7.5px inset in its 32px box after it (about 13px each).
+ * A top-level row's left edge. Every logo box starts at 16px, like every other
+ * list; a row that expands draws its 14px chevron in that gutter.
  */
-export const rowStart = (expands: boolean) => (expands ? "pl-2" : "pl-[22px]");
+export const rowStart = (expands: boolean) => (expands ? "pl-0.5" : "pl-4");
 
 export function titleCase(value: string): string {
   return value
@@ -261,7 +208,6 @@ export function titleCase(value: string): string {
 
 /**
  * A section band inside the wallets card, with an optional action at its end.
- * Its text lines up with the logos you see (a 22px box, 7.5px inset).
  */
 export function Divider({
   title,
@@ -275,7 +221,7 @@ export function Divider({
   return (
     <div
       data-band
-      className="border-aomi-border bg-aomi-surface flex items-baseline gap-2 border-y py-1.5 pl-[30px] pr-3.5"
+      className="border-aomi-border bg-aomi-surface flex items-baseline gap-2 border-y px-4 py-1.5"
     >
       <span className="type-meta text-aomi-fg shrink-0 font-medium">
         {title}

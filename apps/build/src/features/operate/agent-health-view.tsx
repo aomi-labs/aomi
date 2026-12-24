@@ -14,7 +14,6 @@ import {
   Segmented,
   StatusPill,
   statusTone,
-  Tag,
   type StatusTone,
 } from "@aomi-labs/widget/controls";
 
@@ -276,15 +275,15 @@ export function AgentHealthView({
         badges={
           <>
             {example ? (
-              <Tag title="Live data for this view isn't connected yet — showing example data.">
+              <StatusPill title="Live data for this view isn't connected yet — showing example data.">
                 Example data
-              </Tag>
+              </StatusPill>
             ) : null}
             <StatusPill dot tone={AGENT_TONE[meta.status] ?? "neutral"}>
               {String(meta.status).replace(/_/g, " ")}
             </StatusPill>
             {meta.families.map((family) => (
-              <Tag key={family}>{family}</Tag>
+              <StatusPill key={family}>{family}</StatusPill>
             ))}
           </>
         }
@@ -292,8 +291,8 @@ export function AgentHealthView({
           <p>
             {[
               meta.releaseTag &&
-                `${meta.releaseTag} · SDK ${meta.sdkVersion ?? "—"}`,
-              meta.repo !== "—" && meta.repo,
+                `${meta.releaseTag} · SDK ${meta.sdkVersion ?? "–"}`,
+              meta.repo !== "–" && meta.repo,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -339,12 +338,12 @@ export function AgentHealthView({
                 {i > 0 ? (
                   <div className="text-aomi-muted px-3 text-center type-meta">
                     <div>→</div>
-                    <div>{prev ? `${conv}%` : "—"}</div>
+                    <div>{prev ? `${conv}%` : "–"}</div>
                   </div>
                 ) : null}
                 <div className="bg-aomi-surface-2 min-w-28 rounded-control px-4 py-3 text-center">
                   <div className="type-title-page tabular-nums">
-                    {stage.value ?? "—"}
+                    {stage.value ?? "–"}
                   </div>
                   <div className="text-aomi-muted type-meta">{stage.label}</div>
                 </div>
@@ -416,7 +415,7 @@ export function AgentHealthView({
               peak{" "}
               {latencySamples.length
                 ? `${Math.max(...latencySamples).toFixed(1)} s`
-                : "—"}
+                : "–"}
             </span>
             <span>Now</span>
           </div>
@@ -441,10 +440,10 @@ export function AgentHealthView({
             ]}
           />
           <div className="text-aomi-muted mt-1 flex justify-between type-label">
-            <span>{detail.creditsDaily.days[0] ?? "—"}</span>
+            <span>{detail.creditsDaily.days[0] ?? "–"}</span>
             <span>
-              {detail.creditsDaily.days.at(-1) ?? "—"} ·{" "}
-              {detail.creditsDaily.values.at(-1) ?? "—"}
+              {detail.creditsDaily.days.at(-1) ?? "–"} ·{" "}
+              {detail.creditsDaily.values.at(-1) ?? "–"}
             </span>
           </div>
         </Panel>
@@ -480,8 +479,8 @@ export function AgentHealthView({
                     className={dataTable.rowInteractive}
                   >
                     <td className={`${dataTable.td} type-address`}>{row.tool}</td>
-                    <td className={dataTable.td}>{row.calls ?? "—"}</td>
-                    <td className={dataTable.td}>{row.errors ?? "—"}</td>
+                    <td className={dataTable.td}>{row.calls ?? "–"}</td>
+                    <td className={dataTable.td}>{row.errors ?? "–"}</td>
                     <td
                       className={`${dataTable.td} font-medium ${row.bad ? "text-aomi-danger" : ""}`}
                     >
@@ -545,10 +544,10 @@ export function AgentHealthView({
                         </StatusPill>
                       </td>
                       <td className={`${dataTable.td} type-address`}>
-                        {tx.txFee ?? "—"}
+                        {tx.txFee ?? "–"}
                       </td>
                       <td className={`${dataTable.td} type-address`}>
-                        {tx.platformFee ?? "—"}
+                        {tx.platformFee ?? "–"}
                       </td>
                     </tr>
                   ))}

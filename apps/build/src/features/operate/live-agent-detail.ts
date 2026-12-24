@@ -27,13 +27,13 @@ const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
 const numberLabel = (value: number | null, digits = 0) =>
-  finite(value) ? value.toFixed(digits) : "—";
+  finite(value) ? value.toFixed(digits) : "–";
 
 const percentLabel = (value: number | null) =>
-  finite(value) ? `${(value * 100).toFixed(1)}%` : "—";
+  finite(value) ? `${(value * 100).toFixed(1)}%` : "–";
 
 const durationLabel = (value: number | null) =>
-  finite(value) ? `${Math.round(value)} ms` : "—";
+  finite(value) ? `${Math.round(value)} ms` : "–";
 
 function relativeTime(timestamp: number): string {
   const seconds = Math.max(0, Math.floor(Date.now() / 1000) - timestamp);
@@ -62,7 +62,7 @@ function transactionRow(tx: OperateTransaction, agent: string): TxRecord {
     time: new Date(tx.createdAt * 1000).toISOString(),
     agent,
     status: txStatus(tx.status),
-    chain: tx.chainName ?? String(tx.chainId || "—"),
+    chain: tx.chainName ?? String(tx.chainId || "–"),
     from: tx.fromAddress,
     fromLabel: tx.fromLabel ?? tx.fromAddress,
     to: tx.toAddress,
@@ -86,7 +86,7 @@ function transactionRow(tx: OperateTransaction, agent: string): TxRecord {
     method: tx.method ?? undefined,
     transfers: tx.transfers ?? undefined,
     revertReason: tx.revertReason ?? undefined,
-    thread: "—",
+    thread: "–",
     externalTxId: tx.externalTxId,
     explorer: tx.explorerUrl ?? undefined,
   };
@@ -121,7 +121,7 @@ function toolsSummaryLabel(
   const errors = tools.every((row) => row.errors !== null)
     ? tools.reduce((sum, row) => sum + (row.errors ?? 0), 0)
     : null;
-  return `${calls ?? "—"} calls · ${errors ?? "—"} ${errors === 1 ? "error" : "errors"}`;
+  return `${calls ?? "–"} calls · ${errors ?? "–"} ${errors === 1 ? "error" : "errors"}`;
 }
 
 export function liveAgentDetailView(
@@ -184,7 +184,7 @@ export function liveAgentDetailView(
     p95: durationLabel(tool.p95Ms),
     last: tool.lastError
       ? `${tool.lastError.message ?? "error"} · ${relativeTime(tool.lastError.occurredAt)}`
-      : "—",
+      : "–",
     bad: finite(tool.errorRate) && tool.errorRate >= 0.1,
   }));
   const chatsHourly = detail.hourly.chats ?? [];
@@ -209,7 +209,7 @@ export function liveAgentDetailView(
         detail.agent.status === "inactive"
           ? detail.agent.status
           : "inactive",
-      repo: detail.project?.repositoryLink || "—",
+      repo: detail.project?.repositoryLink || "–",
     },
     card: {
       requestsPerMinute: health?.requestsPerMinute ?? null,

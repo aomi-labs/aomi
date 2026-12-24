@@ -49,7 +49,6 @@ export {
   type SheetPurpose,
 } from "./wallet/picker/wallet-picker-context";
 export { WalletPicker } from "./wallet/picker/wallet-picker";
-export { AomiSheet } from "./ui/aomi/aomi-sheet";
 export { LoadingPane } from "./ui/aomi/loading-pane";
 export { AomiButton, aomiButton } from "./ui/aomi/button";
 export { ListGroup, ListRow } from "./ui/aomi/list-group";
@@ -57,19 +56,24 @@ export { DetailRow, detailValueClass } from "./ui/aomi/detail-row";
 export { SectionHeader } from "./ui/aomi/section-header";
 export {
   StatusPill,
-  Tag,
+  Chip,
   statusTone,
   type StatusTone,
 } from "./ui/aomi/status-pill";
 export { EmptyState } from "./ui/aomi/empty-state";
 export { dataTable } from "./ui/aomi/data-table";
 export { Segmented, type SegmentedOption } from "./ui/aomi/segmented";
+export { FootnoteLink, SheetFootnote } from "./wallet/picker/sheet-parts";
 export {
-  FootnoteLink,
-  SheetAlert,
-  SheetFootnote,
+  AomiSheet,
+  SheetFooter,
+  sheetBody,
   SheetHeader,
-} from "./wallet/picker/sheet-parts";
+} from "./ui/aomi/aomi-sheet";
+export { Notice } from "./ui/aomi/notice";
+export { Check } from "./ui/aomi/check";
+export { fieldClass, fieldLabel, FormField } from "./ui/aomi/form-field";
+export { SectionTabs } from "./ui/aomi/section-tabs";
 export { WidgetScope } from "./ui/widget-scope";
 export { ConnectionMark } from "./account/connections/connection-mark";
 export {
@@ -127,7 +131,6 @@ export {
   type PolicyChangePanelProps,
 } from "./account/policies/policy-change-card";
 export {
-  Chip,
   MatrixTable,
   Meter,
   OutcomeTable,
@@ -154,12 +157,6 @@ export {
   NetworkSelect,
   type NetworkSelectProps,
 } from "./controls/network-select";
-export {
-  ControlMenuCheck,
-  ControlSelectChevron,
-  controlMenuContentClass,
-  controlMenuItemClass,
-} from "./controls/control-menu";
 export { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 export { EthereumIcon, SolanaIcon } from "./icons/chain-icons";
 export { getChainIcon } from "./icons/chain-map";
@@ -180,17 +177,7 @@ export { useActivityPanel } from "./sidebar/activity/activity-panel-context";
 export { NotificationToaster } from "./frame/notification";
 export { AomiLogo, type AomiLogoProps } from "./ui/aomi-logo";
 export { AomiMark } from "./ui/aomi-mark";
-export { Button } from "./ui/button";
-export { Input } from "./ui/input";
 export { ModalBackdrop } from "./ui/modal-backdrop";
-export {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
 export {
   SidebarMenu,
   SidebarMenuButton,

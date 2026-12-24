@@ -1,17 +1,13 @@
 "use client";
 
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { formatCredits } from "@/account/usage/credits/format";
 import { shortAddress } from "@aomi-labs/client";
 import type { SheetState } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
-import {
-  BrandMark,
-  FootnoteLink,
-  SheetAlert,
-  SheetFootnote,
-  SheetHeader,
-} from "./sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
+import { BrandMark, FootnoteLink, SheetFootnote } from "./sheet-parts";
 
 function creditsText(value: string): string {
   const credits = Number(value);
@@ -49,8 +45,8 @@ export function MergeStep({
         description={`${shortAddress(sheet.target.address)} already signs in to another Aomi account.`}
         onClose={flow.close}
       />
-      <div className="flex flex-col gap-3 px-5 pb-5">
-        <div className="rounded-card border-aomi-border flex items-center gap-3 border px-3.5 py-3">
+      <div className={sheetBody}>
+        <div className="rounded-card border-aomi-border flex items-center gap-3 border px-4 py-3">
           <BrandMark brand={sheet.target.brand} />
           <div className="min-w-0">
             <div className="type-row truncate">{other.name}</div>
@@ -76,9 +72,7 @@ export function MergeStep({
         </p>
         {other.dropped.length ? (
           <div className="rounded-control bg-aomi-surface-2 type-meta text-aomi-muted px-3 py-2">
-            <p>
-              Saved keys from the other account won’t carry over:
-            </p>
+            <p>Saved keys from the other account won’t carry over:</p>
             <ul className="text-aomi-fg mt-1 list-disc pl-4 font-medium">
               {other.dropped.map((key, index) => (
                 <li key={index}>{key}</li>
@@ -86,10 +80,11 @@ export function MergeStep({
             </ul>
           </div>
         ) : null}
-        {flow.error ? <SheetAlert>{flow.error}</SheetAlert> : null}
+        {flow.error ? <Notice>{flow.error}</Notice> : null}
         <AomiButton
           variant="primary"
-          className="h-10 w-full"
+          size="lg"
+          className="w-full"
           disabled={flow.busy}
           onClick={() => void flow.merge()}
         >

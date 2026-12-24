@@ -35,17 +35,14 @@ export function ActionRow({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "hover:bg-aomi-hover focus-visible:ring-aomi-ring flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset disabled:opacity-50",
+        "hover:bg-aomi-hover focus-visible:ring-aomi-ring flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:opacity-50",
         danger ? "text-aomi-danger" : "text-aomi-fg",
       )}
     >
       {/* A 32px box, so labels line up with rows that lead with a mark. */}
       <span className="flex size-8 shrink-0 items-center justify-center">
         <Icon
-          className={cn(
-            "size-4",
-            danger ? "text-aomi-danger" : "text-aomi-fg",
-          )}
+          className={cn("size-4", danger ? "text-aomi-danger" : "text-aomi-fg")}
         />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

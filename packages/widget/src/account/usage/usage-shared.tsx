@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/account/account-management/wallet-model";
 import type { ReactNode } from "react";
 import type {
   AgentModelRow,
@@ -11,7 +12,7 @@ import type {
 } from "./types";
 import { ArrowSquareOutIcon, CircleNotchIcon } from "@/icons/ui-icons";
 import { SectionHeader } from "@/ui/aomi/section-header";
-import { Tag } from "@/ui/aomi/status-pill";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { dataTable } from "@/ui/aomi/data-table";
 import { cn } from "@/lib/cn";
 import { shortAddress } from "@aomi-labs/client";
@@ -150,10 +151,12 @@ export function MatrixTable({
                   MATRIX_COLS,
                 )}
               >
-                <span className="truncate type-meta">{row.agent}</span>
+                <span className="type-meta truncate">{row.agent}</span>
                 <MatrixCell
                   value={row.modelUsd}
-                  tooltip={entry ? `${entry.model.turns} turns` : undefined}
+                  tooltip={
+                    entry ? plural(entry.model.turns, "turn") : undefined
+                  }
                   chip={entry?.settings.agentByok ? "agent key" : undefined}
                 />
                 <MatrixCell
@@ -170,7 +173,7 @@ export function MatrixTable({
                       : undefined
                   }
                 />
-                <span className="text-right type-meta font-semibold tabular-nums">
+                <span className="type-meta text-right font-semibold tabular-nums">
                   {usd(row.totalUsd)}
                 </span>
               </div>
@@ -184,16 +187,16 @@ export function MatrixTable({
               )}
             >
               <span className="type-meta font-semibold">Total</span>
-              <span className="text-right type-meta font-semibold tabular-nums">
+              <span className="type-meta text-right font-semibold tabular-nums">
                 {usd(month.columnTotals.modelUsd)}
               </span>
-              <span className="text-right type-meta font-semibold tabular-nums">
+              <span className="type-meta text-right font-semibold tabular-nums">
                 {usd(month.columnTotals.toolUsd)}
               </span>
-              <span className="text-right type-meta font-semibold tabular-nums">
+              <span className="type-meta text-right font-semibold tabular-nums">
                 {usd(month.columnTotals.outcomeUsd)}
               </span>
-              <span className="text-right type-meta font-semibold tabular-nums">
+              <span className="type-meta text-right font-semibold tabular-nums">
                 {usd(month.columnTotals.totalUsd)}
               </span>
             </div>
@@ -214,18 +217,16 @@ function MatrixCell({
   chip?: string;
 }) {
   if (value === null) {
-    return <span className="text-aomi-muted text-right type-meta">—</span>;
+    return <span className="text-aomi-muted type-meta text-right">–</span>;
   }
   return (
     <div className="group relative flex justify-end">
-      <span className="flex items-center gap-1.5 text-right type-meta tabular-nums">
+      <span className="type-meta flex items-center gap-1.5 text-right tabular-nums">
         {usd(value)}
-        {chip && (
-          <Tag>{chip}</Tag>
-        )}
+        {chip && <StatusPill>{chip}</StatusPill>}
       </span>
       {tooltip && (
-        <span className="border-aomi-border bg-aomi-surface-2 text-aomi-fg z-popover pointer-events-none absolute bottom-full right-0 mb-1.5 hidden whitespace-nowrap rounded-control border px-2.5 py-1.5 type-label group-hover:block">
+        <span className="border-aomi-border bg-aomi-surface-2 text-aomi-fg z-popover rounded-control type-label pointer-events-none absolute right-0 bottom-full mb-1.5 hidden border px-2.5 py-1.5 whitespace-nowrap group-hover:block">
           {tooltip}
         </span>
       )}
@@ -304,34 +305,19 @@ export function AgentGroup({
 }
 
 export function SettingsChip({ agent }: { agent: AgentUsageEntry }) {
-  if (agent.builtin) return <Chip>builtin · base</Chip>;
+  if (agent.builtin) return <StatusPill>builtin · base</StatusPill>;
   const paymentMethods = new Set(
     agent.model.byModel
       .map((row) => row.paymentMethod)
       .filter((method): method is string => Boolean(method)),
   );
   if ([...paymentMethods].some(isOwnKeyFunding) && paymentMethods.size > 1) {
-    return <Chip>mixed billing</Chip>;
+    return <StatusPill>mixed billing</StatusPill>;
   }
-  if (agent.settings.agentByok) return <Chip>agent key · model free</Chip>;
-  return <Chip accent>{`managed · +${agent.settings.managedMarkupPct}%`}</Chip>;
-}
-
-/** A billing label beside an agent or model: a borderless `Tag`; `accent`
- * marks the managed markup. */
-export function Chip({
-  children,
-  accent,
-}: {
-  children: ReactNode;
-  accent?: boolean;
-}) {
+  if (agent.settings.agentByok)
+    return <StatusPill>agent key · model free</StatusPill>;
   return (
-    <Tag
-      className={accent ? "text-aomi-fg" : undefined}
-    >
-      {children}
-    </Tag>
+    <StatusPill tone="accent">{`managed · +${agent.settings.managedMarkupPct}%`}</StatusPill>
   );
 }
 
@@ -355,11 +341,11 @@ export function ModelRow({
           in {formatTokens(row.inputTokens)} · out{" "}
           {formatTokens(row.outputTokens)}
         </span>
-        <span className="text-aomi-muted text-right type-meta tabular-nums">
+        <span className="text-aomi-muted type-meta text-right tabular-nums">
           {row.turns}
         </span>
         <span
-          className={`text-right type-meta tabular-nums ${isByok ? "text-aomi-muted" : ""}`}
+          className={`type-meta text-right tabular-nums ${isByok ? "text-aomi-muted" : ""}`}
         >
           {usd(row.baseUsd)}
         </span>
@@ -372,14 +358,14 @@ export function ModelRow({
                 {usd(row.chargedUsd)}
               </span>
               {hasMarkup && (
-                <Chip accent>{`+${agent.settings.managedMarkupPct}%`}</Chip>
+                <StatusPill tone="accent">{`+${agent.settings.managedMarkupPct}%`}</StatusPill>
               )}
             </>
           )}
         </span>
       </div>
       {isByok && row.note && (
-        <div className="text-aomi-muted -mt-1.5 px-4 pb-2 type-label">
+        <div className="text-aomi-muted type-label -mt-1.5 px-4 pb-2">
           {row.note}
         </div>
       )}
@@ -394,16 +380,14 @@ function isOwnKeyFunding(funding: string): boolean {
 export function ToolRow({ item }: { item: AgentToolItem }) {
   return (
     <div className="grid grid-cols-[1fr_80px_80px_90px] items-center gap-2 px-4 py-2.5">
-      <span className="font-mono type-meta">{item.tool}</span>
-      <span className="text-aomi-muted text-right type-meta">
+      <span className="type-meta font-mono">{item.tool}</span>
+      <span className="text-aomi-muted type-meta text-right">
         {item.calls} calls
       </span>
-      <span className="text-aomi-muted text-right type-meta">
+      <span className="text-aomi-muted type-meta text-right">
         {item.unitCredits} cr
       </span>
-      <span className="text-right type-meta tabular-nums">
-        {usd(item.usd)}
-      </span>
+      <span className="type-meta text-right tabular-nums">{usd(item.usd)}</span>
     </div>
   );
 }
@@ -439,23 +423,23 @@ export function OutcomeTable({
             <span className="text-aomi-muted type-meta">
               {formatShortDate(item.date)}
             </span>
-            <span className="truncate type-meta">
+            <span className="type-meta truncate">
               {agent.name} · {item.action}
             </span>
-            <span className="text-right type-meta tabular-nums">
+            <span className="type-meta text-right tabular-nums">
               {item.flow}
             </span>
-            <span className="text-aomi-muted text-right type-meta">
+            <span className="text-aomi-muted type-meta text-right">
               {item.bps} bps
             </span>
-            <span className="text-right type-meta tabular-nums">
+            <span className="type-meta text-right tabular-nums">
               {item.feeToken}
-              <span className="text-aomi-muted block type-label">
+              <span className="text-aomi-muted type-label block">
                 {usd(item.usd)}
               </span>
             </span>
-            <Tag className="justify-self-end">{item.chain}</Tag>
-            <span className="text-aomi-fg flex items-center justify-end gap-1 type-address">
+            <StatusPill className="justify-self-end">{item.chain}</StatusPill>
+            <span className="text-aomi-accent type-address flex items-center justify-end gap-1">
               {shortAddress(item.tx)}
               <ArrowSquareOutIcon size={11} />
             </span>
@@ -485,8 +469,8 @@ export function StatTile({
   muted?: boolean;
 }) {
   return (
-    <div className="border-aomi-border bg-aomi-raised flex min-w-0 flex-col gap-1 rounded-card border px-3 py-3 sm:px-4 sm:py-3.5">
-      <span className="text-aomi-muted truncate type-meta">{label}</span>
+    <div className="border-aomi-border bg-aomi-raised rounded-card flex min-w-0 flex-col gap-1 border px-3 py-3 sm:px-4 sm:py-3.5">
+      <span className="text-aomi-muted type-meta truncate">{label}</span>
       <span
         className={`truncate tabular-nums ${
           primary ? "type-title" : "type-section-page"
@@ -495,7 +479,7 @@ export function StatTile({
         {value}
       </span>
       {detail && (
-        <span className="text-aomi-muted truncate type-meta">{detail}</span>
+        <span className="text-aomi-muted type-meta truncate">{detail}</span>
       )}
     </div>
   );
@@ -517,7 +501,9 @@ export function SectionHeading({
   detail?: string;
   hint?: string;
 }) {
-  return <SectionHeader title={title} detail={detail} help={hint} />;
+  return (
+    <SectionHeader size="page" title={title} detail={detail} help={hint} />
+  );
 }
 
 export function PeriodTotalHero({
@@ -533,15 +519,11 @@ export function PeriodTotalHero({
     <div className="border-aomi-border flex items-end justify-between gap-4 border-b pb-4">
       <div className="flex min-w-0 flex-col gap-1">
         <span className="text-aomi-muted type-meta">{periodCaption}</span>
-        <span className="type-section-page">
-          {periodLabel}
-        </span>
+        <span className="type-section-page">{periodLabel}</span>
       </div>
       <div className="shrink-0 text-right">
-        <span className="type-title tabular-nums">
-          {usd(totalUsd)}
-        </span>
-        <span className="text-aomi-muted mt-1 block type-label">
+        <span className="type-title tabular-nums">{usd(totalUsd)}</span>
+        <span className="text-aomi-muted type-label mt-1 block">
           Total spend this period
         </span>
       </div>
@@ -616,7 +598,7 @@ export function SpendBreakdownSection({ month }: { month: MonthlyStatement }) {
         <StatTile
           label="Models"
           value={usd(summary.modelUsd)}
-          detail={`${turns} turns`}
+          detail={plural(turns, "turn")}
         />
         <StatTile
           label="Tool calls"
@@ -678,7 +660,7 @@ export function AllowanceSettlementSection({
     <AllowanceSettlementFrame>
       {showAllowance && allowanceStatus === "ready" && hasAllowance ? (
         <>
-          <div className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5">
+          <div className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
             <span className="text-aomi-fg type-meta font-medium">
               Monthly allowance
             </span>
@@ -696,7 +678,7 @@ export function AllowanceSettlementSection({
               {usd(payment.allowanceCredits.used / 100)} used
             </span>
           </div>
-          <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:px-5">
+          <div className="flex flex-col gap-2.5 px-4 py-3.5">
             <Meter pct={creditsPct} over={over} />
             <span className="text-aomi-muted type-meta leading-snug">
               Paid via {payment.settledVia}.{" "}
@@ -738,7 +720,7 @@ function AllowanceSettlementFrame({ children }: { children: ReactNode }) {
         title="Allowance & settlement"
         detail="How usage is paid"
       />
-      <div className="border-aomi-border bg-aomi-raised overflow-hidden rounded-card border">
+      <div className="border-aomi-border bg-aomi-raised rounded-card overflow-hidden border">
         {children}
       </div>
     </section>
@@ -757,7 +739,7 @@ function AllowanceRow({
   summary?: string;
 }) {
   return (
-    <div className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5">
+    <div className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
       <span className="text-aomi-fg type-meta font-medium">
         Monthly allowance
       </span>

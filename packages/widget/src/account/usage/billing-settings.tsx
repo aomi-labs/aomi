@@ -1,5 +1,7 @@
 "use client";
 
+import { plural } from "@/account/account-management/wallet-model";
+import { Notice } from "@/ui/aomi/notice";
 import { useCallback, useState, type ReactNode } from "react";
 import Link from "@/ui/link";
 import {
@@ -12,8 +14,8 @@ import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
-import { Segmented } from "@/ui/aomi/segmented";
-import { Tag } from "@/ui/aomi/status-pill";
+import { SectionTabs } from "@/ui/aomi/section-tabs";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
@@ -40,12 +42,8 @@ import {
   type Billing,
 } from "./credits/format";
 
-type View = "overview" | "usage" | "payments";
-const VIEWS: [View, string][] = [
-  ["overview", "Overview"],
-  ["usage", "Usage"],
-  ["payments", "Payments"],
-];
+const VIEWS = ["Overview", "Usage", "Payments"] as const;
+type View = (typeof VIEWS)[number];
 
 /**
  * Settings › Billing: the monthly allowance and added funds side by side,
@@ -55,7 +53,7 @@ const VIEWS: [View, string][] = [
 export function BillingSettings({
   initialTopUp = false,
 }: { initialTopUp?: boolean } = {}) {
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useState<View>("Overview");
   const [checkoutOpen, setCheckoutOpen] = useState(initialTopUp);
   const credits = useAccountCredits();
   const ledger = useAccountCreditLedger();
@@ -65,17 +63,18 @@ export function BillingSettings({
 
   return (
     <div className="flex flex-col gap-5">
-      <Segmented
-        label="Billing view"
-        value={view}
-        onChange={setView}
-        options={VIEWS.map(([value, label]) => ({ value, label }))}
-        className="w-max"
-      />
+      <div className="border-aomi-border border-b">
+        <SectionTabs
+          label="Billing"
+          items={VIEWS}
+          value={view}
+          onChange={setView}
+        />
+      </div>
 
-      {view === "overview" ? (
+      {view === "Overview" ? (
         <Overview onAddFunds={() => setCheckoutOpen(true)} onView={setView} />
-      ) : view === "usage" ? (
+      ) : view === "Usage" ? (
         <UsageView />
       ) : (
         <Payments full />
@@ -110,25 +109,18 @@ function Overview({
           <BalanceCard billing={billing} onAddFunds={onAddFunds} />
         </div>
       ) : credits.isError ? (
-        <p className="text-aomi-danger type-meta">
+        <Notice onRetry={() => void credits.refetch()}>
           Couldn’t load your balance.
-          <button
-            type="button"
-            onClick={() => void credits.refetch()}
-            className="hover:text-aomi-fg ml-2 underline underline-offset-2"
-          >
-            Retry
-          </button>
-        </p>
+        </Notice>
       ) : (
         <LoadingPane label="Loading your balance" className="min-h-36" />
       )}
 
       {month ? (
-        <MonthSoFar month={month} onSeeUsage={() => onView("usage")} />
+        <MonthSoFar month={month} onSeeUsage={() => onView("Usage")} />
       ) : null}
 
-      <Payments onSeeAll={() => onView("payments")} />
+      <Payments onSeeAll={() => onView("Payments")} />
     </>
   );
 }
@@ -155,14 +147,17 @@ function Card({
 
 function AllowanceCard({ billing, plan }: { billing: Billing; plan: string }) {
   return (
-    <Card title="Monthly allowance" aside={<Tag>{`${plan} plan`}</Tag>}>
+    <Card
+      title="Monthly allowance"
+      aside={<StatusPill>{`${plan} plan`}</StatusPill>}
+    >
       {billing.allowanceUsd > 0 ? (
         <div className="flex items-center gap-4 pb-1">
           <AllowanceRing left={billing.allowanceLeft} size={56} />
           <div className="flex min-w-0 flex-col gap-1">
             <span className="type-title tabular-nums">
               {formatDollars(billing.allowanceLeftUsd)}{" "}
-              <span className="text-aomi-muted whitespace-nowrap type-meta font-medium">
+              <span className="text-aomi-muted type-meta font-medium whitespace-nowrap">
                 of {formatDollars(billing.allowanceUsd)} left
               </span>
             </span>
@@ -231,6 +226,7 @@ function MonthSoFar({
   return (
     <section className="flex flex-col gap-2.5">
       <SectionHeader
+        size="page"
         title={`${month.period.periodLabel.split(" ")[0]} so far`}
         detail={`${usd(summary.totalUsd)} spent`}
         action={
@@ -243,7 +239,7 @@ function MonthSoFar({
         <StatTile
           label="Models"
           value={usd(summary.modelUsd)}
-          detail={`${turns} turns`}
+          detail={plural(turns, "turn")}
         />
         <StatTile
           label="Tool calls"
@@ -274,6 +270,7 @@ function Payments({
   return (
     <section className="flex flex-col gap-2.5">
       <SectionHeader
+        size="page"
         title="Payments"
         count={entries.length || undefined}
         action={
@@ -287,16 +284,9 @@ function Payments({
       {ledger.isPending ? (
         <LoadingPane label="Loading payments" className="min-h-16" />
       ) : ledger.isError ? (
-        <p className="text-aomi-danger type-meta">
+        <Notice onRetry={() => void ledger.refetch()}>
           Couldn’t load payments.
-          <button
-            type="button"
-            onClick={() => void ledger.refetch()}
-            className="hover:text-aomi-fg ml-2 underline underline-offset-2"
-          >
-            Retry
-          </button>
-        </p>
+        </Notice>
       ) : entries.length ? (
         <PaymentsTable entries={entries} maxHeight={full ? 520 : 254} />
       ) : (
@@ -319,16 +309,9 @@ function UsageView() {
   const month = statement.month;
   if (!month) {
     return statement.status === "error" ? (
-      <p className="text-aomi-danger type-meta">
-        {statement.error ?? "Couldn't load usage."}
-        <button
-          type="button"
-          onClick={statement.retry}
-          className="hover:text-aomi-fg ml-2 underline underline-offset-2"
-        >
-          Retry
-        </button>
-      </p>
+      <Notice onRetry={statement.retry}>
+        {statement.error ?? "Couldn’t load usage."}
+      </Notice>
     ) : (
       <LoadingPane label="Loading usage" />
     );
@@ -343,6 +326,7 @@ function UsageView() {
       {month.agents.length > 0 ? (
         <section className="flex flex-col gap-2.5">
           <SectionHeader
+            size="page"
             title="By agent"
             detail="This period"
             help={USAGE_MATRIX_HINT}
@@ -361,10 +345,10 @@ function UsageView() {
       )}
       <Link
         href="/statement"
-        className="border-aomi-border bg-aomi-raised hover:bg-aomi-surface group flex items-center justify-between gap-3 rounded-card border px-4 py-3.5 transition-colors sm:px-5"
+        className="border-aomi-border bg-aomi-raised hover:bg-aomi-surface group rounded-card flex items-center justify-between gap-3 border px-4 py-3.5 transition-colors"
       >
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="type-row font-normal leading-none">
+          <span className="type-row leading-none font-normal">
             Full statement
           </span>
           <span className="text-aomi-muted type-meta leading-snug">

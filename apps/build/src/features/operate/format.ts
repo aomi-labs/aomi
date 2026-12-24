@@ -40,7 +40,7 @@ export function truncateAddress(value: unknown): string {
 
 export function valueLabel(value: unknown): string {
   const raw = String(value ?? "").trim();
-  if (!raw || raw === "0") return "—";
+  if (!raw || raw === "0") return "–";
   return raw;
 }
 
@@ -75,7 +75,7 @@ export function tokensLabel(value: unknown) {
 /** "$12.34" / "−$12.34" for the statement's raw USD floats. */
 export function usdLabel(value: unknown): string {
   const n = Number(value ?? 0);
-  if (!Number.isFinite(n)) return "—";
+  if (!Number.isFinite(n)) return "–";
   const abs = Math.abs(n).toFixed(2);
   return n < 0 ? `−$${abs}` : `$${abs}`;
 }
@@ -83,7 +83,7 @@ export function usdLabel(value: unknown): string {
 /** Signed variant for net amounts: "+$12.34" / "−$12.34". */
 export function signedUsdLabel(value: unknown): string {
   const label = usdLabel(value);
-  return label.startsWith("−") || label === "—" ? label : `+${label}`;
+  return label.startsWith("−") || label === "–" ? label : `+${label}`;
 }
 
 export {
@@ -143,5 +143,5 @@ export function chainLabel(row: {
   if (row.chainName) return row.chainName;
   if (row.family === "svm") return "Solana";
   const id = Number(row.chainId ?? 0);
-  return CHAIN_NAMES[id] ?? (id ? String(id) : "—");
+  return CHAIN_NAMES[id] ?? (id ? String(id) : "–");
 }

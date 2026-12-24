@@ -52,7 +52,6 @@ import {
 /** The panel's one decision: 40 px high, with every button's corner. Labels
  * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
  * is the last resort. */
-// One line, and never cut: the wallet mark goes first, then the short form.
 const reviewButtonClass = cn(focusRing, "h-9 min-w-0");
 // One half of the "Send 1 of 3 | Send all" split button. No size variant:
 // the shared container owns the radius, so the halves stay square.
@@ -420,13 +419,8 @@ export function TransactionReview({
         }
       >
         <AomiButton
-          variant={
-            onDismiss
-              ? "secondary"
-              : failed || approveHidden
-                ? "danger"
-                : "danger-outline"
-          }
+          variant={onDismiss ? "secondary" : "danger"}
+          size="lg"
           className={reviewButtonClass}
           onClick={onDismiss ?? onReject}
           disabled={approving || (!onDismiss && rejectDisabled)}
@@ -446,6 +440,7 @@ export function TransactionReview({
           (connect ? (
             <AomiButton
               variant={connect.variant ?? "secondary"}
+              size="lg"
               className={reviewButtonClass}
               onClick={connect.onClick}
               disabled={approving || connect.disabled}
@@ -483,7 +478,7 @@ export function TransactionReview({
               target="_blank"
               rel="noreferrer"
               className={cn(
-                aomiButton({ variant: "primary" }),
+                aomiButton({ variant: "primary", size: "lg" }),
                 reviewButtonClass,
               )}
             >
@@ -495,6 +490,7 @@ export function TransactionReview({
           ) : (
             <AomiButton
               variant="primary"
+              size="lg"
               className={reviewButtonClass}
               onClick={onApprove}
               disabled={busy || approveDisabled || expired}

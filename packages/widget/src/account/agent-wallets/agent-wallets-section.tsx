@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState } from "react";
 import { CaretDownIcon } from "@/icons/ui-icons";
@@ -126,7 +127,7 @@ export function AgentWalletsSection({
     return (
       <div data-agent-wallets>
         <Divider title="Agent wallets" detail="Hosted by Aomi" />
-        <p className="type-control text-aomi-muted px-3.5 py-3">
+        <p className="type-control text-aomi-muted px-4 py-3">
           Couldn’t load your agent wallets.
         </p>
       </div>
@@ -174,31 +175,27 @@ export function AgentWalletsSection({
               type="button"
               disabled={pending !== null}
               onClick={resumeAll}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-chip px-1.5 py-1 font-medium outline-none transition-colors focus-visible:ring-2 disabled:opacity-50"
+              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-chip px-1.5 py-1 font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
             >
               {busy === "agent:all" ? "Resuming…" : "Resume all"}
             </button>
           ) : undefined
         }
       />
-      {error ? (
-        <p role="alert" className="type-meta text-aomi-danger px-3.5 pt-2">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice className="m-3">{error}</Notice> : null}
       {shown.map(row)}
       {live.length > SHOWN_AGENT_WALLETS ? (
         <button
           type="button"
           aria-expanded={allOpen}
           onClick={() => setAllOpen((open) => !open)}
-          className="border-aomi-border text-aomi-accent-strong hover:bg-aomi-hover type-control flex min-h-11 w-full items-center justify-center border-t font-medium outline-none transition-colors"
+          className="border-aomi-border text-aomi-accent-strong hover:bg-aomi-hover type-control flex min-h-11 w-full items-center justify-center border-t font-medium transition-colors outline-none"
         >
           {allOpen ? "Show fewer" : `Show all ${live.length} agent wallets`}
         </button>
       ) : null}
       {!live.length ? (
-        <p className="type-control text-aomi-muted px-3.5 py-3">
+        <p className="type-control text-aomi-muted px-4 py-3">
           None yet. Create one with Add a wallet.
         </p>
       ) : null}
@@ -208,7 +205,7 @@ export function AgentWalletsSection({
             type="button"
             aria-expanded={archivedOpen}
             onClick={() => setArchivedOpen((open) => !open)}
-            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover flex w-full items-baseline gap-2 border-t px-3.5 py-1.5 text-left outline-none"
+            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover flex w-full items-baseline gap-2 border-t px-4 py-1.5 text-left outline-none"
           >
             <span className="type-meta text-aomi-fg font-medium">Archived</span>
             <span className="type-meta text-aomi-muted truncate">

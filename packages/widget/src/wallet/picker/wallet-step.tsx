@@ -1,19 +1,20 @@
 "use client";
 
+import { cn } from "@/lib/cn";
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { useAomiWalletKit } from "@/wallet/context";
 import { shortAddress } from "@aomi-labs/client";
 import type { SheetState, SheetTarget } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
+import { Notice } from "@/ui/aomi/notice";
 import {
   AddressChip,
   BrandMark,
   ChoiceRow,
   FootnoteLink,
-  SheetAlert,
   SheetFootnote,
-  SheetHeader,
   WaitingButton,
 } from "./sheet-parts";
 
@@ -22,12 +23,12 @@ export function ChainStep({ brand, flow }: { brand: string; flow: SheetFlow }) {
   return (
     <>
       <SheetHeader
-        leading={<BrandMark brand={brand} />}
+        mark={<BrandMark brand={brand} />}
         title={brand}
         description="Which network do you want to use?"
         onClose={flow.close}
       />
-      <div className="flex flex-col gap-4 px-5 pb-5">
+      <div className={sheetBody}>
         <ListGroup>
           <ChoiceRow
             title="EVM"
@@ -110,7 +111,8 @@ export function WalletStep({
           action: (
             <AomiButton
               variant="primary"
-              className="h-10 w-full"
+              size="lg"
+              className="w-full"
               onClick={() => void flow.sign(sheet.target)}
             >
               Sign message
@@ -126,12 +128,13 @@ export function WalletStep({
             <div className="flex flex-col gap-2">
               <AomiButton
                 variant="primary"
-                className="h-10 w-full"
+                size="lg"
+                className="w-full"
                 onClick={() => void flow.sign(sheet.target)}
               >
                 Verify and add to account
               </AomiButton>
-              <AomiButton className="h-10 w-full" onClick={flow.notNow}>
+              <AomiButton size="lg" className="w-full" onClick={flow.notNow}>
                 Not now
               </AomiButton>
             </div>
@@ -157,12 +160,12 @@ export function WalletStep({
         description={content.description}
         onClose={flow.close}
       />
-      <div className="flex flex-col items-center gap-4 px-5 pb-5">
+      <div className={cn(sheetBody, "items-center")}>
         <BrandMark brand={target?.brand ?? brand} size={36} />
         {target ? <AddressChip address={target.address} /> : null}
         {"error" in content && content.error ? (
           <div className="w-full">
-            <SheetAlert>{content.error}</SheetAlert>
+            <Notice>{content.error}</Notice>
           </div>
         ) : null}
         <div className="w-full">{content.action}</div>

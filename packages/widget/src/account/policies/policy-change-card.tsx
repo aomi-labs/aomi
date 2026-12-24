@@ -14,10 +14,10 @@ import { AomiButton } from "@/ui/aomi/button";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import {
-  SheetAlert,
-  SheetHeader,
   WaitingButton,
 } from "@/wallet/picker/sheet-parts";
+import { SheetHeader } from "@/ui/aomi/aomi-sheet";
+import { Notice } from "@/ui/aomi/notice";
 import { useAomiWalletKit } from "@/wallet/context";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { utf8ToBase64 } from "@/wallet/account/encoding";
@@ -223,7 +223,7 @@ export function PolicyChangeCard({
             `Only ${walletName(signer, kit)} can approve this. Aomi can't.`}
         </p>
       ) : null}
-      {error ? <SheetAlert>{error}</SheetAlert> : null}
+      {error ? <Notice>{error}</Notice> : null}
       {stale ? (
         <div
           role="alert"

@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useEffect, useState } from "react";
 import {
   shortAddress,
@@ -8,10 +9,9 @@ import {
 } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
 import { EyeSlashIcon, WarningOctagonIcon } from "@/icons/ui-icons";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
-import { SheetHeader } from "@/wallet/picker/sheet-parts";
 import { SearchField } from "@/library/navigation";
 import { CopyButton } from "@/account/account-management/controls";
 import { CappedList } from "./capped-list";
@@ -294,7 +294,7 @@ export function HiddenTokensSheet({
           />
         </button>
         {open ? (
-          <div className="border-aomi-border-soft flex flex-col gap-2.5 border-t px-4 pb-3 pt-2.5">
+          <div className="border-aomi-border-soft flex flex-col gap-2.5 border-t px-4 pt-2.5 pb-3">
             <div className="flex items-center justify-between gap-4">
               <span className="type-meta text-aomi-muted">Name on chain</span>
               <span className="type-meta min-w-0 truncate">
@@ -401,11 +401,7 @@ export function HiddenTokensSheet({
     <AomiSheet fullMobile onClose={onClose}>
       <SheetHeader
         onClose={onClose}
-        leading={
-          <span className="bg-aomi-surface-2 text-aomi-muted mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full">
-            <EyeSlashIcon aria-hidden className="size-4" />
-          </span>
-        }
+        mark={<EyeSlashIcon aria-hidden className="size-5" />}
         title="Hidden tokens"
         description={
           <span className="tabular-nums">
@@ -418,7 +414,7 @@ export function HiddenTokensSheet({
       />
       <div
         data-testid="portfolio-hidden-sheet"
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5"
+        className={cn(sheetBody, "flex-1")}
       >
         <Segmented
           label="Hidden tokens"
@@ -459,11 +455,7 @@ export function HiddenTokensSheet({
             clearOnEscape
           />
         ) : null}
-        {failure && (
-          <p role="alert" className="type-meta text-aomi-danger">
-            Could not update this token. Please try again.
-          </p>
-        )}
+        {failure && <Notice>Couldn’t update this token. Try again.</Notice>}
         {undo && (
           <div
             role="status"
@@ -483,15 +475,7 @@ export function HiddenTokensSheet({
           </div>
         )}
         {remote?.error ? (
-          <div
-            role="alert"
-            className="type-meta flex items-center justify-between gap-2"
-          >
-            Could not load tokens.
-            <AomiButton size="sm" variant="secondary" onClick={remote.retry}>
-              Retry
-            </AomiButton>
-          </div>
+          <Notice onRetry={remote.retry}>Couldn’t load tokens.</Notice>
         ) : null}
         {q && !remote?.loading && !remote?.error ? (
           <p className="type-label text-aomi-muted -mt-2 font-normal tabular-nums">

@@ -13,7 +13,8 @@ describe("PackageMark", () => {
     const { container } = render(<PackageMark iconUrl={URL} />);
     const mark = container.querySelector<HTMLElement>("[data-package-icon]")!;
     expect(mark.dataset.packageIcon).toBe(URL);
-    expect(mark).toHaveClass("bg-current");
+    // A mask has no size of its own: without one it is invisible.
+    expect(mark).toHaveClass("bg-current", "size-4");
     expect(mark.getAttribute("style")).toContain(`url("${URL}")`);
     expect(container.querySelector("img")).toBeNull();
   });

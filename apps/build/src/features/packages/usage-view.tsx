@@ -76,7 +76,7 @@ export function useUsage(from: string) {
  * started, with the day it started when that falls inside the window.
  */
 export function callsLabel(calls: Package["calls"] | undefined, today = new Date()) {
-  if (calls === undefined) return { count: "—", note: null };
+  if (calls === undefined) return { count: "–", note: null };
   if (!calls?.coverage_from) return { count: "Unavailable", note: null };
   const errors = calls.errors ? ` · ${calls.errors.toLocaleString("en-US")} errors` : "";
   const start = new Date(today.getTime() - (calls.days - 1) * 86_400_000).toISOString().slice(0, 10);
@@ -100,7 +100,7 @@ function CallCells({ detail }: { detail: Package | undefined }) {
       </Cell>
       <Cell width={130}>
         <span className="type-meta">
-          {p95 == null ? "—" : `${Math.round(p95).toLocaleString("en-US")} ms`}
+          {p95 == null ? "–" : `${Math.round(p95).toLocaleString("en-US")} ms`}
         </span>
       </Cell>
     </>
@@ -201,7 +201,7 @@ export function UsageView() {
                   <span className="type-meta">
                     {usage.data
                       ? `${creditsOf([agent.display_name, shortName(agent.id), agent.id]).toLocaleString("en-US")} credits`
-                      : "—"}
+                      : "–"}
                   </span>
                 </Cell>
                 <Cell width={160}>
@@ -289,7 +289,7 @@ export function UsageView() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div className="flex flex-col gap-0.5">
             <span className="type-title-page tabular-nums">
-              {credits.data ? usd(credits.data.balance_microusd) : "—"}
+              {credits.data ? usd(credits.data.balance_microusd) : "–"}
             </span>
             <span className="type-meta text-aomi-muted">
               {credits.error

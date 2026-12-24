@@ -1,5 +1,6 @@
 "use client";
 
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState } from "react";
 import { CaretRightIcon, PencilSimpleIcon, QrCodeIcon } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
@@ -7,7 +8,7 @@ import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { ActionRow } from "@/ui/aomi/action-row";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
-import { SheetFootnote, SheetHeader } from "@/wallet/picker/sheet-parts";
+import { SheetFootnote } from "@/wallet/picker/sheet-parts";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { ReceiveStep } from "@/account/agent-wallets/agent-wallet-manage";
@@ -52,19 +53,19 @@ export function SignInWalletManage({
   return (
     <SheetStack depth={0} onClose={onClose}>
       <SheetHeader
-        leading={<BrandMark brand={wallet.brand} dot="on" />}
+        mark={<BrandMark brand={wallet.brand} dot="on" />}
         title={wallet.name}
         description={`Sign-in wallet · ${addresses
           .map((entry) => familyTag(entry.family))
           .join(" + ")}`}
         onClose={onClose}
       />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+      <div className={sheetBody}>
         <ListGroup>
           <button
             type="button"
             onClick={() => setReceive(addresses[0]!.family)}
-            className="hover:bg-aomi-hover flex min-h-14 w-full items-center gap-3 px-3.5 text-left transition-colors"
+            className="hover:bg-aomi-hover flex min-h-14 w-full items-center gap-3 px-4 text-left transition-colors"
           >
             <QrCodeIcon className="text-aomi-fg size-4 shrink-0" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -121,7 +121,7 @@ export function Detail({
         />
       }
       actions={
-        <span className="ml-auto flex gap-2">
+        <>
           <AomiButton onClick={() => change({ step: "schedule", item })}>
             <CalendarBlankIcon />
             Schedule
@@ -133,7 +133,7 @@ export function Detail({
             <PlayIcon />
             Run now
           </AomiButton>
-        </span>
+        </>
       }
     >
       {activeRun && (

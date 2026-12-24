@@ -1,9 +1,10 @@
 "use client";
 
+import { cn } from "@/lib/cn";
+import { sheetBody, SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
 import { type ReactNode } from "react";
 import { CaretDownIcon } from "@/icons/ui-icons";
 import { SheetPage } from "@/ui/aomi/sheet-stack";
-import { SheetHeader } from "@/wallet/picker/sheet-parts";
 
 /** A row that opens something. Its hover fill hangs outside the sheet's two
  * edges, so its text lines up with everything above and below. */
@@ -154,24 +155,14 @@ export function Dialog({
   return (
     <SheetPage depth={depth}>
       <SheetHeader
-        title={
-          <span className="type-title block text-balance [overflow-wrap:anywhere]">
-            {title}
-          </span>
-        }
+        title={title}
         description={description}
-        leading={leading}
+        mark={leading}
         actions={menu}
         onClose={close}
       />
-      <div className="type-row flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5 font-normal">
-        {children}
-      </div>
-      {actions && (
-        <footer className="border-aomi-border mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-5 py-4">
-          {actions}
-        </footer>
-      )}
+      <div className={cn(sheetBody, "type-row font-normal")}>{children}</div>
+      {actions && <SheetFooter>{actions}</SheetFooter>}
     </SheetPage>
   );
 }

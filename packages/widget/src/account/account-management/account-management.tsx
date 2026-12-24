@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useState, type ReactNode } from "react";
 import type { AomiUserRef, LinkedAuthAccount } from "@/wallet/account/types";
 import {
@@ -115,14 +116,7 @@ export function AccountManagement({
 
   return (
     <div className="aomi-section-stack">
-      {error ? (
-        <div
-          role="alert"
-          className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-control type-control border px-3 py-2"
-        >
-          {error}
-        </div>
-      ) : null}
+      {error ? <Notice>{error}</Notice> : null}
 
       <section className="aomi-section-body">
         <SectionHeader title="Profile" size="page" />

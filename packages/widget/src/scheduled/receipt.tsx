@@ -1,4 +1,5 @@
 "use client";
+import { Notice } from "@/ui/aomi/notice";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { ScheduledRun, Workflow, WorkflowRun } from "@aomi-labs/client";
 import { TextMessagePartProvider } from "@assistant-ui/react";
@@ -303,18 +304,15 @@ export function Receipt({
       }
     >
       {unavailable && (
-        <p role="alert">
+        <Notice>
           Couldn’t open this run. Check the latest run and whether the schedule
           is still active.
-        </p>
+        </Notice>
       )}
       {missing ? (
         <p role="status">This run is no longer available.</p>
       ) : failed ? (
-        <div role="alert" className="flex items-center justify-between gap-2">
-          Couldn’t load the latest progress.{" "}
-          <AomiButton onClick={retry}>Retry</AomiButton>
-        </div>
+        <Notice onRetry={retry}>Couldn’t load the latest progress.</Notice>
       ) : null}
       {main && (
         <>

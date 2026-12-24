@@ -1,8 +1,10 @@
+import { cn } from "@aomi-labs/widget";
+import { fieldClass } from "@aomi-labs/widget/controls";
+import { Menu } from "@aomi-labs/widget/controls";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Select } from "@/components/select";
 
 import {
   fetchCodes,
@@ -19,7 +21,6 @@ import {
   EmptyRow,
   HeaderNote,
   MessageRow,
-  INPUT,
   Mono,
   Row,
   formatTime,
@@ -51,32 +52,34 @@ function NewCode({ packages }: { packages: Private[] }) {
     );
   return (
     <form
-      className="flex flex-wrap items-center gap-2 px-3.5 py-3"
+      className="flex flex-wrap items-center gap-2 px-4 py-3"
       onSubmit={(event) => {
         event.preventDefault();
         issue.mutate();
       }}
     >
-      <Select
+      <Menu
+        look="field"
         label="Package"
+        prefix="Package"
         className="flex-1"
         value={id}
         onChange={setId}
         options={packages.map((option) => ({
-          value: option.id,
+          id: option.id,
           label: option.label,
         }))}
       />
       <input
         aria-label="Agent"
         placeholder="For one agent (optional), e.g. alice/bot"
-        className={INPUT}
+        className={cn(fieldClass, "w-auto flex-1")}
         value={agent}
         onChange={(event) => setAgent(event.target.value)}
       />
       <button
         type="submit"
-        className={aomiButton({ size: "sm" })}
+        className={aomiButton({ size: "lg" })}
         disabled={issue.isPending || !id}
       >
         New activation code

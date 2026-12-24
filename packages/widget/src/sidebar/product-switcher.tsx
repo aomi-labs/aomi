@@ -2,9 +2,10 @@
 
 import { cn } from "@/lib/cn";
 import * as React from "react";
-import { CaretDownIcon, CheckIcon } from "@/icons/ui-icons";
+import { CaretDownIcon } from "@/icons/ui-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
-import { Tag } from "@/ui/aomi/status-pill";
+import { MenuRowBody, menuRowClass } from "@/ui/aomi/menu";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { AomiLogo } from "@/ui/aomi-logo";
 import { AomiMark } from "@/ui/aomi-mark";
 
@@ -54,9 +55,7 @@ export function ProductSwitcher({
         className="aomi-sidebar-header-logo text-[17px]"
         markClassName="aomi-sidebar-header-icon"
       />
-      {current?.badge && (
-        <Tag>{current.badge}</Tag>
-      )}
+      {current?.badge && <StatusPill>{current.badge}</StatusPill>}
     </>
   );
 
@@ -66,7 +65,7 @@ export function ProductSwitcher({
         <button
           type="button"
           aria-label="Switch Aomi product"
-          className="aomi-nav-row -ml-1.5 flex items-center gap-2 rounded-control px-1.5 py-1 outline-none transition-colors"
+          className="aomi-nav-row rounded-control -ml-1.5 flex items-center gap-2 px-1.5 py-1 transition-colors outline-none"
         >
           {wordmark}
           <CaretDownIcon
@@ -81,7 +80,7 @@ export function ProductSwitcher({
         align="start"
         side="bottom"
         sideOffset={6}
-        className="w-60 p-1.5"
+        className="w-[248px] p-1.5"
       >
         {products.map((product) => {
           const isCurrent = product.id === current?.id;
@@ -93,22 +92,14 @@ export function ProductSwitcher({
                 ? {}
                 : { target: "_blank", rel: "noopener noreferrer" })}
               onClick={() => setOpen(false)}
-              className="text-aomi-fg aomi-menu-row flex w-full items-center gap-2.5 px-2.5 py-2 text-start outline-none transition-colors"
+              className={menuRowClass}
             >
-              <AomiMark className="size-4 shrink-0" />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate type-row font-normal">
-                  {product.label}
-                </span>
-                {product.description && (
-                  <span className="text-aomi-muted truncate type-meta">
-                    {product.description}
-                  </span>
-                )}
-              </span>
-              {isCurrent && (
-                <CheckIcon className="text-aomi-muted ml-auto size-4 shrink-0" />
-              )}
+              <MenuRowBody
+                label={product.label}
+                detail={product.description}
+                leading={<AomiMark />}
+                checked={isCurrent}
+              />
             </a>
           );
         })}

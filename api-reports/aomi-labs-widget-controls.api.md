@@ -5,11 +5,13 @@
 ```ts
 
 import { ClassProp } from 'class-variance-authority/types';
-import type { ComponentProps } from 'react';
+import { ComponentProps } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
 import type { ComponentPropsWithRef } from 'react';
 import { JSX } from 'react/jsx-runtime';
+import { ReactElement } from 'react';
 import { ReactNode } from 'react';
+import type { RefObject } from 'react';
 import { VariantProps } from 'class-variance-authority';
 
 // @public
@@ -20,9 +22,23 @@ export function AomiButton(input: AomiButtonProps): JSX.Element;
 
 // @public
 export const aomiButton: (props?: ({
-    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-outline" | "danger-fill" | null | undefined;
-    size?: "icon" | "md" | "sm" | "icon-sm" | null | undefined;
+    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-fill" | null | undefined;
+    size?: "icon" | "lg" | "md" | "sm" | "icon-sm" | null | undefined;
 } & ClassProp) | undefined) => string;
+
+// @public
+export function Check(input: Omit<ComponentProps<"input">, "type" | "checked"> & {
+    type?: "checkbox" | "radio";
+    checked: boolean;
+    children?: ReactNode;
+}): JSX.Element;
+
+// @public
+export function Chip(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
+    icon?: ReactNode;
+    round?: boolean;
+    children: ReactNode;
+}): JSX.Element;
 
 // @public
 export const dataTable: {
@@ -49,6 +65,79 @@ export function EmptyState(input: {
 }): JSX.Element;
 
 // @public
+export const fieldClass = "bg-aomi-surface-2 type-row max-md:text-base font-normal rounded-control text-aomi-fg placeholder:text-aomi-muted focus-visible:ring-aomi-ring aria-invalid:ring-aomi-danger w-full min-w-0 px-3 py-2.5 outline-none focus-visible:ring-2 aria-invalid:ring-1 disabled:opacity-50";
+
+// @public
+export const fieldLabel = "type-meta text-aomi-muted";
+
+// @public (undocumented)
+export function FormField(input: {
+    label: string;
+    children: ReactNode;
+    hint?: ReactNode;
+    error?: string;
+}): JSX.Element;
+
+// @public (undocumented)
+export function Menu(input: MenuProps): JSX.Element;
+
+// @public
+export const MenuDivider: () => JSX.Element;
+
+// @public (undocumented)
+export type MenuGroup = {
+    label?: string;
+    options: readonly MenuOption[];
+};
+
+// @public (undocumented)
+export const MenuLabel: (input: {
+    children: ReactNode;
+}) => JSX.Element;
+
+// @public
+export type MenuOption = {
+    id: string;
+    label: string;
+    detail?: ReactNode;
+    leading?: ReactNode;
+    trailing?: ReactNode;
+    action?: ReactNode;
+    keywords?: string;
+    branches?: readonly MenuOption[];
+    danger?: boolean;
+    disabled?: boolean;
+    onSelect?: () => unknown;
+};
+
+// @public (undocumented)
+export type MenuProps = ListProps & {
+    label?: string;
+    look?: MenuLook;
+    trigger?: ReactNode;
+    placeholder?: ReactNode;
+    prefix?: string;
+    footer?: (close: () => void) => ReactNode;
+    align?: "start" | "end";
+    disabled?: boolean;
+    className?: string;
+    contentClassName?: string;
+    onOpenChange?: (open: boolean) => void;
+    children?: ReactElement;
+};
+
+// @public (undocumented)
+export function MenuRow(input: RowContent & {
+    danger?: boolean;
+} & Omit<ComponentProps<"button">, "children">): JSX.Element;
+
+// @public (undocumented)
+export function MenuRowBody(input: RowContent): JSX.Element;
+
+// @public
+export const menuRowClass = "aomi-menu-row text-aomi-fg flex min-h-9 w-full min-w-0 items-center gap-2.5 px-2.5 py-1.5 text-left outline-none disabled:cursor-not-allowed disabled:opacity-40 max-md:min-h-11";
+
+// @public
 export function NavigationTab(input: ComponentPropsWithRef<"button"> & {
     active: boolean;
 }): JSX.Element;
@@ -57,26 +146,34 @@ export function NavigationTab(input: ComponentPropsWithRef<"button"> & {
 export const navigationTabClass = "aomi-nav-row text-aomi-control-ink focus-visible:ring-aomi-ring rounded-control type-control inline-flex shrink-0 items-center gap-[7px] whitespace-nowrap px-[11px] py-[7px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset";
 
 // @public
-export function PillDropdown(input: {
-    label?: string;
-    prefix?: string;
-    align?: "start" | "end";
-    optionIcon?: ReactNode;
-    searchLabel?: string;
-    value: string;
-    options: PillDropdownOption[];
-    onChange: (id: string) => void;
-    trigger?: ReactNode;
+export function Notice(input: {
+    tone?: keyof typeof TONE;
+    onRetry?: () => void;
+    action?: ReactNode;
     className?: string;
+    children: ReactNode;
 }): JSX.Element;
 
-// @public (undocumented)
-export type PillDropdownOption = {
-    id: string;
+// @public
+export function SearchField(input: {
+    query: string;
+    onQueryChange: (query: string) => void;
+    searchRef?: RefObject<HTMLInputElement | null>;
+    label?: string;
+    placeholder?: string;
+    shortcut?: string | null;
+    clearOnEscape?: boolean;
+}): JSX.Element;
+
+// @public
+export function SectionTabs<T extends string>(input: {
     label: string;
-    count?: number | string;
-    leading?: ReactNode;
-};
+    items: readonly T[];
+    value: T;
+    onChange: (item: T) => void;
+    counts?: Partial<Record<T, number>>;
+    unread?: T;
+}): JSX.Element;
 
 // @public
 export function Segmented<T extends string>(input: {
@@ -125,11 +222,6 @@ export type StatusTone = "neutral" | "accent" | "success" | "warning" | "danger"
 
 // @public
 export function statusTone(status: unknown): StatusTone;
-
-// @public
-export function Tag(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
-    children: ReactNode;
-}): JSX.Element;
 
 // (No @packageDocumentation comment for this package)
 

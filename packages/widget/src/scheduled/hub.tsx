@@ -1,9 +1,19 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useContext, useState } from "react";
 import { type Workflow, type WorkflowRun } from "@aomi-labs/client";
 import type { WorkflowsTab } from "@/frame/navigation";
-import { CalendarBlankIcon, ChatCircleIcon, PlayIcon } from "@/icons/ui-icons";
+import {
+  ArrowsClockwiseIcon,
+  CalendarBlankIcon,
+  ChatCircleIcon,
+  CheckCircleIcon,
+  HourglassMediumIcon,
+  PlayIcon,
+  ProhibitIcon,
+  XCircleIcon,
+} from "@/icons/ui-icons";
 import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { AomiButton } from "@/ui/aomi/button";
 import { PageBar } from "@/ui/aomi/page-layout";
@@ -51,6 +61,14 @@ const sourceIcons = {
   manual: PlayIcon,
   chat: ChatCircleIcon,
   schedule: CalendarBlankIcon,
+};
+
+const toneIcons = {
+  success: CheckCircleIcon,
+  danger: XCircleIcon,
+  warning: HourglassMediumIcon,
+  accent: ArrowsClockwiseIcon,
+  neutral: ProhibitIcon,
 };
 
 export function Hub({
@@ -126,9 +144,7 @@ export function Hub({
     void refetch();
   };
   const chatFailure = failure && (
-    <p role="alert" className="type-meta text-aomi-danger px-5 py-2">
-      Couldn’t open a chat. Try again.
-    </p>
+    <Notice>Couldn’t open a chat. Try again.</Notice>
   );
   const [linked, version] = (tab === "saved" && id?.split("@")) || [];
   const linkedWorkflow = workflow(linked);
@@ -281,7 +297,14 @@ export function Hub({
       ) : (
         <WorkflowLedger
           kind="runs"
-          filters={[...new Set(runs.map((r) => runState(r).label))]}
+          filters={[
+            ...new Map(
+              runs.map(runState).map(({ label, tone = "neutral" }) => {
+                const Icon = toneIcons[tone];
+                return [label, { id: label, leading: <Icon /> }];
+              }),
+            ).values(),
+          ]}
           rows={[...waiting, ...runs.filter((r) => !needsYou(r))].map((r) => {
             const Icon = sourceIcons[r.source];
             const status = runState(r);
@@ -294,7 +317,7 @@ export function Hub({
               source,
               icon: <Icon size={16} />,
               detail:
-                duration(r) === "—" ? source : `${source} · ${duration(r)}`,
+                duration(r) === "–" ? source : `${source} · ${duration(r)}`,
               time: duration(r),
               status,
               search: source + " " + fullTime(r.started_at),

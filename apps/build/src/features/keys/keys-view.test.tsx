@@ -34,7 +34,7 @@ it("makes an observe key bound to the builder's publisher", async () => {
   expect(screen.getByRole("link", {name: "Provider"})).toHaveAttribute("href", "/model-keys");
   fireEvent.click(screen.getByRole("button", { name: /^Allows/ }));
   fireEvent.click(
-    await screen.findByRole("menuitemradio", { name: /Observe agents/ }),
+    await screen.findByRole("button", { name: /Observe agents/ }),
   );
   expect(screen.getByText(/statements of alice's agents/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "New builder key" }));

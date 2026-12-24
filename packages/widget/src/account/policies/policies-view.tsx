@@ -1,6 +1,6 @@
 "use client";
 
-import { EntitySearch } from "@/ui/aomi/entity-picker";
+import { SearchField } from "@/ui/aomi/search-field";
 import { cn } from "@/lib/cn";
 import {
   useEffect,
@@ -33,7 +33,7 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { Segmented } from "@/ui/aomi/segmented";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { Switch } from "@/ui/aomi/switch";
-import { SheetAlert } from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import {
   dayFromToday,
   periodLine,
@@ -186,7 +186,7 @@ export function WalletPolicyCard({
               Stopped by the agent until 00:00 UTC
             </p>
           ) : null}
-          {error ? <SheetAlert>{error}</SheetAlert> : null}
+          {error ? <Notice>{error}</Notice> : null}
           <SwitchLine
             label="Only allow transfers to linked wallet"
             detail="Transfers go only to wallets linked to your account."
@@ -448,7 +448,7 @@ export function PolicyRow({
         <p className="type-meta text-aomi-muted">{deploy.hint}</p>
       ) : null}
       {enforcement.deploy && deploy?.error ? (
-        <SheetAlert>{deploy.error}</SheetAlert>
+        <Notice>{deploy.error}</Notice>
       ) : null}
     </div>
   );
@@ -534,7 +534,7 @@ export function RemovedPolicyRow({
         <p className="type-meta text-aomi-muted">{takeOff.hint}</p>
       ) : null}
       {enforcement.deploy && takeOff?.error ? (
-        <SheetAlert>{takeOff.error}</SheetAlert>
+        <Notice>{takeOff.error}</Notice>
       ) : null}
     </div>
   );
@@ -803,7 +803,7 @@ export function PolicyPicker({
         </p>
       ) : open === "token" ? (
         <>
-          <EntitySearch label="tokens" query={query} onChange={setQuery} />
+          <SearchField label="Search tokens" placeholder="Search tokens" query={query} onQueryChange={setQuery} shortcut={null} />
           <div className="flex flex-wrap gap-1.5">
             {shownTokens.map((entry) => (
               <PickChip
@@ -830,11 +830,7 @@ export function PolicyPicker({
         token ? (
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="w-full">
-              <EntitySearch
-                label="chains"
-                query={chainQuery}
-                onChange={searchChains}
-              />
+              <SearchField label="Search chains" placeholder="Search chains" query={chainQuery} onQueryChange={searchChains} shortcut={null} />
             </div>
             {token.chains
               .filter((entry) =>
@@ -868,11 +864,7 @@ export function PolicyPicker({
         )
       ) : open === "to" ? (
         <>
-          <EntitySearch
-            label="protocols"
-            query={appQuery}
-            onChange={searchApps}
-          />
+          <SearchField label="Search protocols" placeholder="Search protocols" query={appQuery} onQueryChange={searchApps} shortcut={null} />
           <div
             role="group"
             aria-label="To: a protocol, or an address"

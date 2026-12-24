@@ -137,13 +137,13 @@ export function OverviewView() {
         <Stat
           href="/operate/usage"
           label="Credits used"
-          value={credits?.toLocaleString("en-US") ?? "—"}
+          value={credits?.toLocaleString("en-US") ?? "–"}
           hint={credits == null ? missing : "Last 7 days"}
         />
         <Stat
           href="/operate/usage"
           label="Tool calls"
-          value={calls?.toLocaleString("en-US") ?? "—"}
+          value={calls?.toLocaleString("en-US") ?? "–"}
           hint={calls == null ? missing : "Last 7 days"}
         />
       </section>
@@ -190,7 +190,7 @@ export function OverviewView() {
                     }
                     hint={
                       pkg.live_release == null
-                        ? releases.entries.some(row => row.kind === "package" && row.id === pkg.id) ? "Uploaded" : "—"
+                        ? releases.entries.some(row => row.kind === "package" && row.id === pkg.id) ? "Uploaded" : "–"
                         : counts(detail)
                     }
                   >

@@ -1,5 +1,8 @@
 "use client";
 
+import { fieldClass, fieldLabel } from "./form-field";
+import { cn } from "@/lib/cn";
+import { Notice } from "@/ui/aomi/notice";
 import { useState } from "react";
 import { CircleNotchIcon } from "@/icons/ui-icons";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -57,9 +60,7 @@ export function RenameDialogBody({
       footer={
         <>
           <Dialog.Close asChild>
-            <AomiButton variant="ghost" disabled={busy}>
-              Cancel
-            </AomiButton>
+            <AomiButton disabled={busy}>Cancel</AomiButton>
           </Dialog.Close>
           <AomiButton
             variant="primary"
@@ -73,7 +74,7 @@ export function RenameDialogBody({
       }
     >
       <form
-        className="flex flex-col gap-1.5"
+        className="flex flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -81,29 +82,24 @@ export function RenameDialogBody({
       >
         <label
           htmlFor="aomi-rename-input"
-          className="type-meta text-aomi-fg font-medium"
+          className={cn(fieldLabel, "flex justify-between")}
         >
-          Name
-        </label>
-        <div className="border-aomi-border bg-aomi-bg focus-within:border-aomi-field-ring rounded-control flex h-10 items-center gap-2 border px-3 transition-colors">
-          <input
-            id="aomi-rename-input"
-            value={draft}
-            maxLength={options.maxLength ?? 60}
-            placeholder={options.placeholder}
-            disabled={busy}
-            onChange={(event) => setDraft(event.target.value)}
-            className="type-control text-aomi-fg placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent outline-none"
-          />
-          <span className="type-meta text-aomi-muted shrink-0 tabular-nums">
+          Name{" "}
+          <span aria-hidden className="tabular-nums">
             {draft.length}/{options.maxLength ?? 60}
           </span>
-        </div>
-        {error ? (
-          <p role="alert" className="type-meta text-aomi-danger">
-            {error}
-          </p>
-        ) : null}
+        </label>
+        <input
+          id="aomi-rename-input"
+          value={draft}
+          maxLength={options.maxLength ?? 60}
+          placeholder={options.placeholder}
+          disabled={busy}
+          onChange={(event) => setDraft(event.target.value)}
+          className={fieldClass}
+        />
+
+        {error ? <Notice>{error}</Notice> : null}
       </form>
     </DialogFrame>
   );

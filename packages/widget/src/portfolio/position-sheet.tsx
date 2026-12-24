@@ -255,9 +255,7 @@ export function MarketSheet({
       className={
         manyLegs || first.position.range ? "sm:h-[720px]" : "sm:h-[612px]"
       }
-      mark={
-        <PositionMarkIcon row={first} className="size-7 shrink-0 self-center" />
-      }
+      mark={<PositionMarkIcon row={first} className="size-6 shrink-0" />}
       title={<PositionHeading position={first.position} names={names} />}
       description={
         <PositionDescription position={first.position} names={names} />

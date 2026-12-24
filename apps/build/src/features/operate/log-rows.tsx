@@ -13,8 +13,8 @@ import {
   dataTable,
   EmptyState,
   NavigationTab,
-  PillDropdown,
-  Tag,
+  Menu,
+  StatusPill,
 } from "@aomi-labs/widget/controls";
 import {
   clockLabel,
@@ -146,7 +146,7 @@ function PaymentDetail({
           Beneficiary
         </div>
         <div className="mt-1 font-mono" title={String(details.recipient ?? "")}>
-          {truncateAddress(details.recipient) || "—"}
+          {truncateAddress(details.recipient) || "–"}
         </div>
       </div>
       <div>
@@ -158,7 +158,7 @@ function PaymentDetail({
           title={String(details.receipt_id ?? "")}
         >
           {truncateAddress(details.receipt_id) ||
-            (settled ? "—" : "awaiting recipient-bucket settlement")}
+            (settled ? "–" : "awaiting recipient-bucket settlement")}
         </div>
       </div>
       {billingItems.length ? (
@@ -238,7 +238,7 @@ export function LogRows({
             clearOnEscape
           />
         </div>
-        <PillDropdown
+        <Menu
           label="Filter by agent"
           prefix="Agent"
           value={filter.agent ?? ""}
@@ -249,7 +249,7 @@ export function LogRows({
           ]}
         />
         {tools.length ? (
-          <PillDropdown
+          <Menu
             label="Filter by tool"
             prefix="Tool"
             value={filter.tool ?? ""}
@@ -350,12 +350,11 @@ export function LogRows({
                     {row.summary}
                   </span>
                   {keyLabel ? (
-                    <Tag
-                      className="normal-case tracking-normal"
+                    <StatusPill
                       title={`Funded by model key ${keyLabel}`}
                     >
                       {keyLabel}
-                    </Tag>
+                    </StatusPill>
                   ) : null}
                 </span>
                 <span className="text-aomi-muted hidden truncate text-right sm:block">

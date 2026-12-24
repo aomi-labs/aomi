@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/cn";
 import {
   lazy,
   Suspense,
@@ -23,8 +24,8 @@ import {
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { aomiButton } from "@/ui/aomi/button";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
-import { BrandMark, SheetHeader } from "@/wallet/picker/sheet-parts";
+import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { BrandMark } from "@/wallet/picker/sheet-parts";
 import { useAomiWalletKit } from "@/wallet/context";
 import { walletKey } from "@/wallet/wallet-utils";
 import { useCommitCapabilities } from "@/wallet/use-action-capabilities";
@@ -397,7 +398,7 @@ export function CommitSignPanel({
     telegramBack ? (
       <a
         href={telegramBack}
-        className={`${aomiButton({ variant: primary ? "primary" : "secondary" })} h-10 w-full`}
+        className={`${aomiButton({ variant: primary ? "primary" : "secondary", size: "lg" })} w-full`}
       >
         <PaperPlaneTiltIcon />
         Back to {source!.name}
@@ -405,7 +406,7 @@ export function CommitSignPanel({
     ) : !goBack && view.origin !== "telegram" ? (
       <a
         href={`/chat/${encodeURIComponent(view.thread_id)}`}
-        className={`${aomiButton({ variant: "secondary" })} h-10 w-full`}
+        className={`${aomiButton({ variant: "secondary", size: "lg" })} w-full`}
       >
         Open the chat
       </a>
@@ -422,7 +423,7 @@ export function CommitSignPanel({
       <div
         data-commit-ref={handle.ref}
         data-commit-state={view.state}
-        className="flex flex-col items-center gap-4 px-5 pb-5"
+        className={cn(sheetBody, "items-center")}
       >
         {icon}
         {action}

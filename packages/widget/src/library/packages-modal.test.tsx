@@ -8,10 +8,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import {
-  unreadableScope,
-  type AomiPackage,
-} from "@aomi-labs/client";
+import { unreadableScope, type AomiPackage } from "@aomi-labs/client";
 import { useAomiDisplayCache } from "@aomi-labs/react";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
@@ -253,7 +250,9 @@ describe("packages modal", () => {
     const headings = within(screen.getByRole("main"))
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings.join("|")).toMatch(/Used by Aomi.*More packages.*Not verified/);
+    expect(headings.join("|")).toMatch(
+      /Used by Aomi.*More packages.*Not verified/,
+    );
     expect(screen.queryAllByRole("switch")).toEqual([]);
     // The first package listed is open and locked on.
     const aave = within(details("Aave"));
@@ -461,7 +460,9 @@ describe("packages modal", () => {
     expect(notice.getByText("Base")).toBeTruthy();
     expect(notice.queryByText("Prepares EVM transactions")).toBeNull();
     expect(
-      notice.getByText('Asks you to sign "Order" for any name on Base at "0xabc" (any version)'),
+      notice.getByText(
+        'Asks you to sign "Order" for any name on Base at "0xabc" (any version)',
+      ),
     ).toBeTruthy();
     expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
     fireEvent.click(notice.getByRole("button", { name: "Cancel" }));
@@ -562,7 +563,9 @@ describe("packages modal", () => {
     ]);
     await renderModal();
     expect(
-      rowOf("Hoodit trade").getByRole("button", { name: "Turn on Hoodit trade" }),
+      rowOf("Hoodit trade").getByRole("button", {
+        name: "Turn on Hoodit trade",
+      }),
     ).toBeTruthy();
     expect(
       rowOf("Hoodit trade").queryByRole("button", {
@@ -1024,7 +1027,13 @@ describe("packages modal", () => {
     const panel = within(details("Jupiter"));
     expect(
       panel.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-    ).toEqual(["Networks in Aomi", "Wallet", "Instructions", "Tools", "Connects to"]);
+    ).toEqual([
+      "Networks in Aomi",
+      "Wallet",
+      "Instructions",
+      "Tools",
+      "Connects to",
+    ]);
     // The tally sits beside the heading, not inside it.
     expect(
       panel.getByRole("heading", { name: "Tools" }).nextElementSibling,

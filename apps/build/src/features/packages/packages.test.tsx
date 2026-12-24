@@ -319,7 +319,7 @@ it("shows a migrated agent config, which has no digest, as #1", async () => {
   expect(await screen.findByText("#1")).toBeInTheDocument();
   const releases = await screen.findByRole("list", { name: "Releases" });
   expect(within(releases).getByText("Release #1")).toBeInTheDocument();
-  expect(within(releases).getByText("—")).toBeInTheDocument();
+  expect(within(releases).getByText("–")).toBeInTheDocument();
   detail.unmount();
 
   routes["GET /api/build/packages/token-notes/releases"] = { body: { live: null, releases: [] } };
@@ -443,7 +443,7 @@ it("says so when the live release moved before a promote", async () => {
   renderWithQueries(<PackageDetailView name="trade" />);
   fireEvent.click(
     within(
-      await screen.findByRole("navigation", { name: "Package sections" }),
+      await screen.findByRole("group", { name: "Package sections" }),
     ).getByRole("button", { name: "Releases" }),
   );
   await screen.findByText("1.6.0");
@@ -470,14 +470,14 @@ it("replaces a builder secret through the package's secret route, never showing 
   renderWithQueries(<PackageDetailView name="trade" />);
   fireEvent.click(
     within(
-      await screen.findByRole("navigation", { name: "Package sections" }),
+      await screen.findByRole("group", { name: "Package sections" }),
     ).getByRole("button", { name: "Guards" }),
   );
   expect(screen.getByText("api.gmgn.ai")).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Verified" })).toBeInTheDocument();
   fireEvent.click(
     within(
-      screen.getByRole("navigation", { name: "Package sections" }),
+      screen.getByRole("group", { name: "Package sections" }),
     ).getByRole("button", { name: "Secrets" }),
   );
   expect(screen.getByText("Users add their own")).toBeInTheDocument();

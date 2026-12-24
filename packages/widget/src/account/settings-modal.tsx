@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
 import {
   lazy,
@@ -133,11 +134,7 @@ function GateNotice({
             Your wallet is connected, but your account session isn’t set up yet.
             Sign in to view and manage your settings.
           </span>
-          {detail && (
-            <span className="type-meta text-aomi-danger max-w-sm">
-              {detail}
-            </span>
-          )}
+          {detail && <Notice className="max-w-sm text-left">{detail}</Notice>}
           <GateAction onClick={onRetry}>Sign in</GateAction>
         </>
       )}

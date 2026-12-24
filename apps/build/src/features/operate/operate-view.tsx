@@ -34,7 +34,7 @@ import {
   aomiButton,
   dataTable,
   EmptyState,
-  PillDropdown,
+  Menu,
   StatusPill,
   type StatusTone,
 } from "@aomi-labs/widget/controls";
@@ -716,7 +716,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
         description={meta[kind].summary ? <p>{meta[kind].summary}</p> : null}
         actions={
           projects.length ? (
-            <PillDropdown
+            <Menu
               label="Filter by source repository"
               prefix="Repository"
               align="end"

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { type ScheduledThreadView } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
-import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { Menu } from "@/ui/aomi/menu";
 import { Segmented } from "@/ui/aomi/segmented";
 import { TriggerIcon, whenCondition } from "./plan";
 
@@ -167,9 +167,9 @@ function TimeFields({ form }: { form: ScheduleForm }) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <Field label="Repeat">
-        <PillDropdown
+        <Menu
           label="Repeat"
-          className="rounded-control h-10 w-full justify-between px-3"
+          look="field"
           value={frequency}
           options={["Once", "Daily", "Weekly"].map((id) => ({
             id,
@@ -198,9 +198,9 @@ function TimeFields({ form }: { form: ScheduleForm }) {
       )}
       {frequency === "Weekly" && (
         <Field label="Day of week">
-          <PillDropdown
+          <Menu
             label="Day of week"
-            className="rounded-control h-10 w-full justify-between px-3"
+            look="field"
             value={String(form.day)}
             options={days.map((label, i) => ({ label, id: String(i) }))}
             onChange={(id) => form.setDay(Number(id))}

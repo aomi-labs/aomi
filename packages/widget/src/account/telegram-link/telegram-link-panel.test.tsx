@@ -193,13 +193,13 @@ describe("TelegramLinkPanel", () => {
     // A wallet the bot's agent didn't make starts on Aomi; it can be moved
     // before linking.
     fireEvent.click(
-      await screen.findByRole("combobox", {
+      await screen.findByRole("button", {
         name: "Trading: Ask on Aomi",
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
     expect(
-      screen.getByRole("combobox", { name: "Trading: Instant" }),
+      screen.getByRole("button", { name: "Trading: Instant" }),
     ).toBeTruthy();
     await click("Link");
     expect(linkCalls(calls).at(-1)).toEqual({

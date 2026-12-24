@@ -242,10 +242,9 @@ describe("Wallets & access", () => {
     expect(items).toEqual(["Manage", "Rename", "Remove from account"]);
     // The destructive item sits alone after a separator.
     const menu = screen.getByRole("menu");
-    expect(menu.lastElementChild?.previousElementSibling).toHaveAttribute(
-      "role",
-      "separator",
-    );
+    expect(
+      within(menu).getByRole("separator").nextElementSibling,
+    ).toHaveTextContent("Remove from account");
 
     openMenu(main, "Main");
     expect(

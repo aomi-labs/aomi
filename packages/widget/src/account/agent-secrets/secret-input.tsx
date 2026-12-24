@@ -3,7 +3,6 @@
 import { cn } from "@/lib/cn";
 import { useState, type FC } from "react";
 import {
-  CheckIcon,
   EyeIcon,
   EyeSlashIcon,
   PlusIcon,
@@ -11,18 +10,9 @@ import {
   XIcon,
 } from "@/icons/ui-icons";
 import { useControl } from "@aomi-labs/react";
-import { Button } from "@/ui/button";
-import { Input } from "@/ui/input";
-import { Label } from "@/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-} from "@/ui/dialog";
+import { AomiButton } from "@/ui/aomi/button";
+import { DialogFrame } from "@/ui/aomi/confirm-dialog";
+import { fieldClass, fieldLabel } from "@/ui/aomi/form-field";
 
 export type SecretInputProps = {
   className?: string;
@@ -99,119 +89,106 @@ export const SecretInput: FC<SecretInputProps> = ({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn("relative rounded-full", className)}
-          aria-label={hasSecrets ? "Secrets configured" : "Add secrets"}
-        >
-          <ShieldIcon
-            className={cn("h-4 w-4", hasSecrets && "text-green-500")}
-          />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-[340px] rounded-shell pl-4">
-        <DialogHeader className="border-0">
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3 py-4">
+    <>
+      <AomiButton
+        variant="ghost"
+        size="icon"
+        className={cn("relative", className)}
+        aria-label={hasSecrets ? "Secrets configured" : "Add secrets"}
+        onClick={() => setOpen(true)}
+      >
+        <ShieldIcon
+          className={cn("size-4", hasSecrets && "text-aomi-success")}
+        />
+      </AomiButton>
+      <DialogFrame
+        role="dialog"
+        open={open}
+        onOpenChange={setOpen}
+        title={title}
+        description={description}
+        footer={
+          <>
+            {hasSecrets && (
+              <AomiButton onClick={() => void handleClear()} disabled={saving}>
+                Clear all
+              </AomiButton>
+            )}
+            <AomiButton
+              variant="primary"
+              onClick={() => void handleSave()}
+              disabled={validEntries.length === 0 || saving}
+            >
+              Save
+            </AomiButton>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
           {hasSecrets && (
-            <div className="text-muted-foreground type-meta">
-              <CheckIcon className="mr-1 inline h-3 w-3 text-green-500" />
+            <p className="type-meta text-aomi-muted">
               {savedNames.length} secret{savedNames.length > 1 ? "s" : ""}{" "}
               configured: {savedNames.join(", ")}
-            </div>
+            </p>
           )}
 
+          <div className={cn(fieldLabel, "flex items-center gap-2")}>
+            <span className="flex-1">Name</span>
+            <span className="flex flex-1 items-center gap-1">
+              Value
+              <AomiButton
+                variant="ghost"
+                size="icon-sm"
+                className="-my-1.5"
+                onClick={() => setShowValues(!showValues)}
+                aria-label={showValues ? "Hide values" : "Show values"}
+              >
+                {showValues ? <EyeIcon /> : <EyeSlashIcon />}
+              </AomiButton>
+            </span>
+          </div>
           {entries.map((entry, index) => (
-            <div key={index} className="flex items-end gap-2">
-              <div className="grid flex-1 gap-1">
-                {index === 0 && <Label className="type-meta">Name</Label>}
-                <Input
-                  type="text"
-                  placeholder="MY_API_KEY"
-                  value={entry.name}
-                  onChange={(e) => updateEntry(index, "name", e.target.value)}
-                  className="h-8 rounded-full type-label"
-                />
-              </div>
-              <div className="grid flex-1 gap-1">
-                {index === 0 && (
-                  <Label className="flex items-center gap-1 type-meta">
-                    Value
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-4 w-4 p-0 hover:bg-transparent"
-                      onClick={() => setShowValues(!showValues)}
-                      aria-label={showValues ? "Hide values" : "Show values"}
-                    >
-                      {showValues ? (
-                        <EyeIcon className="h-3 w-3" />
-                      ) : (
-                        <EyeSlashIcon className="h-3 w-3" />
-                      )}
-                    </Button>
-                  </Label>
-                )}
-                <Input
-                  type={showValues ? "text" : "password"}
-                  placeholder="sk-..."
-                  value={entry.value}
-                  onChange={(e) => updateEntry(index, "value", e.target.value)}
-                  className="h-8 rounded-full type-label"
-                />
-              </div>
+            <div key={index} className="flex items-center gap-2">
+              <input
+                type="text"
+                aria-label="Name"
+                placeholder="MY_API_KEY"
+                value={entry.name}
+                onChange={(e) => updateEntry(index, "name", e.target.value)}
+                className={cn(fieldClass, "flex-1")}
+              />
+              <input
+                type={showValues ? "text" : "password"}
+                aria-label="Value"
+                placeholder="sk-..."
+                value={entry.value}
+                onChange={(e) => updateEntry(index, "value", e.target.value)}
+                className={cn(fieldClass, "flex-1")}
+              />
               {entries.length > 1 && (
-                <Button
-                  type="button"
+                <AomiButton
                   variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 shrink-0 rounded-full"
+                  size="icon-sm"
                   onClick={() => removeEntry(index)}
                   aria-label="Remove entry"
                 >
-                  <XIcon className="h-3 w-3" />
-                </Button>
+                  <XIcon />
+                </AomiButton>
               )}
             </div>
           ))}
 
-          <Button
-            type="button"
+          <AomiButton
             variant="ghost"
             size="sm"
-            className="w-fit rounded-full type-label"
+            className="-ml-1 self-start"
             onClick={addEntry}
           >
-            <PlusIcon className="mr-1 h-3 w-3" />
+            <PlusIcon />
             Add another
-          </Button>
+          </AomiButton>
         </div>
-        <DialogFooter>
-          {hasSecrets && (
-            <Button
-              variant="outline"
-              className="rounded-full"
-              onClick={() => void handleClear()}
-              disabled={saving}
-            >
-              Clear all
-            </Button>
-          )}
-          <Button
-            className="rounded-full"
-            onClick={() => void handleSave()}
-            disabled={validEntries.length === 0 || saving}
-          >
-            Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </DialogFrame>
+    </>
   );
 };

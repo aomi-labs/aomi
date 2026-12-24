@@ -2,15 +2,15 @@ import { tokenChainLabel } from "@aomi-labs/client";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
+  ArrowCounterClockwiseIcon,
   BankIcon,
-  CaretDownIcon,
   PulseIcon,
   CoinsIcon,
   FunnelSimpleIcon,
   StackIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
-import { EntityOptions } from "@/ui/aomi/entity-picker";
+import { MenuList, MenuRow } from "@/ui/aomi/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   activeLeg,
@@ -166,8 +166,6 @@ export function HoldingsFilter({
     ["all", { label: "All " + key + "s", mark: null }],
     ...choices[key],
   ];
-  const row =
-    "aomi-menu-row type-row flex w-full items-center gap-2.5 px-3 py-2 font-normal";
   return (
     <Popover onOpenChange={() => setExpanded(null)}>
       <PopoverTrigger
@@ -177,7 +175,7 @@ export function HoldingsFilter({
       >
         <FunnelSimpleIcon className="size-[18px]" />
         {count > 0 && (
-          <span className="bg-aomi-accent-strong text-aomi-bg type-label absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full font-medium">
+          <span className="bg-aomi-accent-strong text-aomi-bg type-label absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full font-medium">
             {count}
           </span>
         )}
@@ -185,70 +183,65 @@ export function HoldingsFilter({
       <PopoverContent
         align="end"
         aria-label="Filter holdings"
-        className="max-h-[var(--radix-popover-content-available-height)] w-72 overflow-y-auto p-[5px]"
+        collisionPadding={8}
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-[300px] flex-col overflow-hidden p-0"
       >
-        <div className="type-meta border-aomi-border mx-2 mb-1 flex items-center justify-between border-b px-1 py-2 font-medium">
-          Filters
-          <button
-            type="button"
-            className="text-aomi-muted hover:text-aomi-fg disabled:opacity-40"
-            disabled={!count}
-            onClick={() => {
-              onChange(allHoldings);
-              setExpanded(null);
-            }}
-          >
-            Clear all
-          </button>
-        </div>
-        {fields.map(([key, label, Icon]) => {
-          const open = expanded === key;
-          const selected = choices[key].get(value[key]);
-          return (
-            <div key={key}>
-              <button
-                type="button"
-                className={row}
-                aria-expanded={open}
-                onClick={() => setExpanded(open ? null : key)}
-              >
-                <Icon className="size-4 shrink-0" />
-                {label}
-                <span className="text-aomi-muted ml-auto truncate">
-                  {selected?.label ??
-                    (value[key] === "all" ? "All" : "Unavailable")}
-                </span>
-                <CaretDownIcon
-                  className={
-                    open ? "size-3 shrink-0 rotate-180" : "size-3 shrink-0"
+        <div className="aui-command-list min-h-0 overflow-y-auto p-1.5">
+          {fields.map(([key, label, Icon]) => {
+            const open = expanded === key;
+            const selected = choices[key].get(value[key]);
+            return (
+              <div key={key}>
+                <MenuRow
+                  label={label}
+                  leading={<Icon />}
+                  trailing={
+                    <span className="text-aomi-muted truncate">
+                      {selected?.label ??
+                        (value[key] === "all" ? "All" : "Unavailable")}
+                    </span>
                   }
+                  expanded={open}
+                  onClick={() => setExpanded(open ? null : key)}
                 />
-              </button>
-              {open && (
-                <div
-                  role="group"
-                  aria-label={label}
-                  className="border-aomi-border ml-3 border-l pl-1"
-                >
-                  <EntityOptions
-                    label={key + "s"}
-                    value={value[key]}
-                    options={entries(key).map(([id, item]) => ({
-                      id,
-                      label: item.label,
-                      leading: item.mark,
-                      detail: item.detail,
-                    }))}
-                    onChange={(id) => {
-                      onChange({ ...value, [key]: id });
-                      setExpanded(null);
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          );
-        })}
+                {open && (
+                  <div
+                    role="group"
+                    aria-label={label}
+                    className="border-aomi-border ml-3 border-l pl-1"
+                  >
+                    <MenuList
+                      search={key + "s"}
+                      value={value[key]}
+                      options={entries(key).map(([id, item]) => ({
+                        id,
+                        label: item.label,
+                        leading: item.mark,
+                        detail: item.detail,
+                      }))}
+                      onChange={(id) => {
+                        onChange({ ...value, [key]: id });
+                        setExpanded(null);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {count > 0 ? (
+          <div className="border-aomi-border shrink-0 border-t p-1.5">
+            <MenuRow
+              label="Clear all"
+              leading={<ArrowCounterClockwiseIcon />}
+              onClick={() => {
+                onChange(allHoldings);
+                setExpanded(null);
+              }}
+            />
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

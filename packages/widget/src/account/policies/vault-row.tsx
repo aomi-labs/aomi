@@ -6,7 +6,7 @@ import { shortAddress } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { isExpectedWalletCancellation } from "@/wallet/picker/wallet-cancellation";
-import { SheetAlert } from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import { ChainMark, INPUT, PickChip, tokenGlyph } from "./policies-view";
 import {
   exactAmount,
@@ -309,7 +309,7 @@ export function VaultRow({
           </div>
         </div>
       ) : null}
-      {error ? <SheetAlert>{error}</SheetAlert> : null}
+      {error ? <Notice>{error}</Notice> : null}
     </div>
   );
 }

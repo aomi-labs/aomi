@@ -83,10 +83,10 @@ export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): A
   });
 }
 
-/** A release digest's first six hex digits; "—" when there is none (an agent
+/** A release digest's first six hex digits; "–" when there is none (an agent
  * config migrated in without a file). */
 export const digestLabel = (digest: string | null | undefined) =>
-  digest ? digest.replace(/^sha256:/, "").slice(0, 6) : "—";
+  digest ? digest.replace(/^sha256:/, "").slice(0, 6) : "–";
 
 /** `#14 · a3f9c1`: a release number and its digest label; just `#1` without a digest. */
 export function releaseLabel(release: {

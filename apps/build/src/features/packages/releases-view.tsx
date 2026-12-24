@@ -15,7 +15,7 @@ import {
 import { ListPanel } from "@/components/control-plane/list-panel";
 
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import { PillDropdown } from "@aomi-labs/widget/controls";
+import { Menu } from "@aomi-labs/widget/controls";
 import {
   ErrorPanel,
   LoadingPanel,
@@ -188,7 +188,7 @@ export function ReleasesView() {
             clearOnEscape
           />
         </div>
-        <PillDropdown
+        <Menu
           label="Showing"
           prefix="Showing"
           value={owner}
@@ -205,15 +205,15 @@ export function ReleasesView() {
             })),
           ]}
         />
-        <PillDropdown
+        <Menu
           label="Status"
           prefix="Status"
           value={status}
           onChange={(id) => setStatus(id as typeof status)}
           options={[
-            { id: "", label: "All", count: ofOwner.length },
+            { id: "", label: "All", trailing: ofOwner.length },
             ...["Live", "Selected", "Uploaded", "Previous"].map(label => ({
-              id: label, label, count: ofOwner.filter(entry => stateOf(entry) === label).length,
+              id: label, label, trailing: ofOwner.filter(entry => stateOf(entry) === label).length,
             })),
           ]}
         />
@@ -287,7 +287,7 @@ export function ReleasesView() {
                     }
                   >
                     <Cell width={VERSION_COLUMN.width}>
-                      <span className="break-all">{version ?? "—"}</span>
+                      <span className="break-all">{version ?? "–"}</span>
                     </Cell>
                     {sourced ? (
                       <Cell width={SOURCE_COLUMN.width}>

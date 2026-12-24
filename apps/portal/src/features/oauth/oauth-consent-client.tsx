@@ -13,9 +13,11 @@ import {
   ConsentWallets,
   ConnectionMark,
   FootnoteLink,
-  SheetAlert,
+  Notice,
   SheetFootnote,
   SheetHeader,
+  SheetFooter,
+  sheetBody,
   signOutAndDisconnect,
   accountDisplayName,
   useAomiWalletKit,
@@ -295,7 +297,7 @@ export function ConsentSheet({
     return (
       <AomiSheet backdrop={false}>
         <SheetHeader title={title} onClose={() => window.close()} />
-        <div className="flex flex-col gap-4 px-5 pb-5">
+        <div className={sheetBody}>
           {outcome.kind === "restart" ? (
             <>
               <SheetFootnote>
@@ -307,7 +309,7 @@ export function ConsentSheet({
             </>
           ) : (
             <>
-              {outcome.note && <SheetAlert>{outcome.note}</SheetAlert>}
+              {outcome.note && <Notice>{outcome.note}</Notice>}
               <AomiButton
                 onClick={() => window.location.assign(outcome.redirect)}
               >
@@ -328,7 +330,7 @@ export function ConsentSheet({
       className="max-sm:mt-8 max-sm:max-h-[calc(100%-2rem)]"
     >
       <SheetHeader
-        leading={
+        mark={
           // Only brand recognized return origins, never a caller-controlled name.
           destination && (
             <ConnectionMark
@@ -360,7 +362,7 @@ export function ConsentSheet({
         <div className="flex flex-wrap items-center justify-between gap-1 pb-3">
           <span className="leading-5">
             Signed in as{" "}
-            <bdi className="break-all font-medium">
+            <bdi className="font-medium break-all">
               {accountDisplayName(kit.accountUser)}
             </bdi>
           </span>
@@ -483,38 +485,32 @@ export function ConsentSheet({
           in Aomi Settings → Connections → {name} → ⋯ → Manage.
         </p>
       </div>
-      <div className="flex shrink-0 flex-col gap-2 px-5 pb-5 pt-1">
+      <div className="flex shrink-0 flex-col gap-2 px-5 not-empty:pb-4">
         {verification === "expired" && (
-          <SheetAlert>
+          <Notice>
             This link expired. Start a new connection from your app.
-          </SheetAlert>
+          </Notice>
         )}
         {verification === "failed" && (
-          <SheetAlert>
-            Couldn’t verify the app.{" "}
-            <FootnoteLink onClick={retry}>Try again</FootnoteLink>
-          </SheetAlert>
+          <Notice onRetry={retry}>Couldn’t verify the app.</Notice>
         )}
-        {error ? <SheetAlert>{error}</SheetAlert> : null}
-        <div className="grid grid-cols-2 gap-2">
-          {" "}
-          <AomiButton
-            className="h-10 w-full"
-            disabled={pending || !clientId}
-            onClick={() => void decide(false)}
-          >
-            Deny
-          </AomiButton>
-          <AomiButton
-            variant="primary"
-            className="h-10 w-full"
-            disabled={pending || !verified || (constrained && !askModes.ready)}
-            onClick={() => void decide(true)}
-          >
-            Allow
-          </AomiButton>
-        </div>{" "}
+        {error ? <Notice>{error}</Notice> : null}
       </div>
+      <SheetFooter>
+        <AomiButton
+          disabled={pending || !clientId}
+          onClick={() => void decide(false)}
+        >
+          Deny
+        </AomiButton>
+        <AomiButton
+          variant="primary"
+          disabled={pending || !verified || (constrained && !askModes.ready)}
+          onClick={() => void decide(true)}
+        >
+          Allow
+        </AomiButton>
+      </SheetFooter>
     </AomiSheet>
   );
 }

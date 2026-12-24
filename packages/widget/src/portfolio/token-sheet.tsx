@@ -146,7 +146,7 @@ export function PriceBlock({
         data-testid="token-price"
         className={
           compact
-            ? "type-title font-medium tabular-nums tracking-tight"
+            ? "type-title font-medium tracking-tight tabular-nums"
             : "type-amount tabular-nums"
         }
       >
@@ -257,7 +257,7 @@ export function PriceBlock({
           <div className="flex items-center justify-between gap-3">
             <span className="type-meta tabular-nums">
               <span className={toneText[changeTone(change)]}>
-                {Number.isFinite(change) ? formatChange(change) : "—"}
+                {Number.isFinite(change) ? formatChange(change) : "–"}
               </span>
               <span className="text-aomi-muted"> in {words(current.span)}</span>
             </span>
@@ -274,7 +274,7 @@ export function PriceBlock({
             formatPrice(prices[dot]!)
           }
           className={cn(
-            "text-aomi-accent focus-visible:ring-aomi-ring relative cursor-default touch-none select-none outline-none focus-visible:ring-2",
+            "text-aomi-accent focus-visible:ring-aomi-ring relative cursor-default touch-none outline-none select-none focus-visible:ring-2",
             compact ? "h-[44px] [@media(max-height:480px)]:h-9" : "h-[88px]",
           )}
         >
@@ -433,7 +433,7 @@ export function TokenSheet({
         <TokenMark
           icon={all.icon}
           symbol={symbol}
-          className="size-7 shrink-0 self-center"
+          className="size-6 shrink-0"
         />
       }
       title={all.symbol}

@@ -15,10 +15,6 @@ import {
   SealCheckIcon,
 } from "@aomi-labs/widget/icons";
 
-/** The kit's text input (h36, r10, 14px). */
-export const INPUT =
-  "border-aomi-border bg-aomi-raised text-aomi-fg rounded-control h-9 min-w-0 flex-1 border px-3 type-row font-normal";
-
 /**
  * A fixed-width trailing cell, so the cells of one list line up as columns.
  * Text and pills sit at the start; `end` pushes an action to the right.

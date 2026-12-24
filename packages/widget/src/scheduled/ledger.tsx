@@ -7,21 +7,18 @@ import {
   CaretRightIcon,
   CaretUpDownIcon,
   FunnelSimpleIcon,
+  ListBulletsIcon,
 } from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
-import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { Menu, type MenuOption } from "@/ui/aomi/menu";
 import { SearchField } from "@/ui/aomi/search-field";
 import { StatusPill, type StatusTone } from "@/ui/aomi/status-pill";
 
 export type StateLabel = { label: string; tone?: StatusTone };
 export function State({ label, tone }: StateLabel) {
-  return (
-    <StatusPill dot tone={tone} className="type-meta bg-transparent px-0">
-      {label}
-    </StatusPill>
-  );
+  return <StatusPill tone={tone}>{label}</StatusPill>;
 }
 
 export function ListSearch({
@@ -34,7 +31,7 @@ export function ListSearch({
   search: (query: string) => void;
 }) {
   return (
-    <div className="w-full max-w-56 min-w-0 [&>label]:h-[34px]">
+    <div className="w-full max-w-56 min-w-0">
       <SearchField
         label={label}
         placeholder="Search"
@@ -158,12 +155,12 @@ export function WorkflowLedger({
 }: {
   kind: "schedules" | "runs";
   rows: Entry[];
-  filters: string[];
+  filters: Pick<MenuOption, "id" | "leading">[];
   empty: ComponentProps<typeof EmptyState>;
 }) {
   const [query, search] = useState("");
   const [selected, select] = useState("All");
-  const filter = filters.includes(selected) ? selected : "All";
+  const filter = filters.some((f) => f.id === selected) ? selected : "All";
   const [sort, toggle] = useState(false);
   const schedules = kind === "schedules";
   const visible = rows.filter(
@@ -189,14 +186,14 @@ export function WorkflowLedger({
   return (
     <>
       <div className="-mb-1 flex items-center justify-between gap-2">
-        <PillDropdown
+        <Menu
           value={filter}
           label={"Filter " + kind}
           onChange={select}
-          options={["All", ...filters].map((id) => ({
-            id,
-            label: id === "All" ? "All " + kind : id,
-          }))}
+          options={[
+            { id: "All", label: "All " + kind, leading: <ListBulletsIcon /> },
+            ...filters.map((f) => ({ ...f, label: f.id })),
+          ]}
           trigger={
             <>
               <FunnelSimpleIcon size={15} />

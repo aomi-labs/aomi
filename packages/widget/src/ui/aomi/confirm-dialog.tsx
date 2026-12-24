@@ -14,7 +14,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { AomiButton } from "./button";
-import { SheetCardContext } from "./aomi-sheet";
+import { SheetCardContext, SheetFooter } from "./aomi-sheet";
 
 export type ConfirmDialogOptions = {
   title: ReactNode;
@@ -78,9 +78,7 @@ export function ConfirmDialog({
         <>
           {cancelLabel !== null && (
             <Dialog.Close asChild>
-              <AomiButton variant="ghost" disabled={busy}>
-                {cancelLabel}
-              </AomiButton>
+              <AomiButton disabled={busy}>{cancelLabel}</AomiButton>
             </Dialog.Close>
           )}
           <AomiButton
@@ -103,7 +101,7 @@ export function ConfirmDialog({
 
 /**
  * The small modal every Aomi dialog shares: title, optional description,
- * a body, and a right-aligned footer (Cancel first, the committing button
+ * a body, and the `SheetFooter` (Cancel first, the committing button
  * last). `busy` blocks dismissal while work runs. Opened from a sheet, it is
  * the bottom of that sheet's card.
  */
@@ -169,20 +167,24 @@ export function DialogFrame({
             opener.current.focus({ preventScroll: true });
           }}
           className={cn(
-            "border-aomi-border bg-aomi-raised text-aomi-fg z-modal overflow-y-auto p-5 focus:outline-none",
+            "border-aomi-border bg-aomi-raised text-aomi-fg z-modal flex flex-col focus:outline-none",
             card
               ? "animate-in slide-in-from-bottom-4 fade-in-0 ease-aomi absolute inset-x-0 bottom-0 max-h-full border-t duration-(--aomi-duration-base) motion-reduce:animate-none"
               : "rounded-shell shadow-modal fixed top-1/2 left-1/2 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 border",
           )}
         >
-          <Dialog.Title className="type-title">{title}</Dialog.Title>
-          {description ? (
-            <Dialog.Description className="type-control text-aomi-muted mt-1.5">
-              {description}
-            </Dialog.Description>
-          ) : null}
-          {children ? <div className="mt-4">{children}</div> : null}
-          <div className="mt-5 flex justify-end gap-2">{footer}</div>
+          <div className="min-h-0 overflow-y-auto p-5">
+            <Dialog.Title className="type-title leading-7 text-balance [overflow-wrap:anywhere]">
+              {title}
+            </Dialog.Title>
+            {description ? (
+              <Dialog.Description className="type-control text-aomi-muted mt-1">
+                {description}
+              </Dialog.Description>
+            ) : null}
+            {children ? <div className="mt-4">{children}</div> : null}
+          </div>
+          <SheetFooter>{footer}</SheetFooter>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

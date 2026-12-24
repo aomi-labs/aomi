@@ -263,10 +263,9 @@ describe("Connections tab", () => {
     const claude = menuOf("Claude");
     expect(names(claude)).toEqual(["Manage", "Rename", "Disconnect"]);
     // Disconnect is destructive: last, after a separator.
-    expect(claude.lastElementChild?.previousElementSibling).toHaveAttribute(
-      "role",
-      "separator",
-    );
+    expect(
+      within(claude).getByRole("separator").nextElementSibling,
+    ).toHaveTextContent("Disconnect");
     close();
     // A bot is disconnected with Telegram as a whole.
     expect(names(menuOf("@HooditBot"))).toEqual(["Manage", "Rename"]);
@@ -288,10 +287,10 @@ describe("Connections tab", () => {
     // No Approvals switch: the ask mode is the whole choice.
     expect(within(sheet).queryByRole("switch")).toBeNull();
     expect(
-      within(sheet).getByRole("combobox", { name: "Hoodit: Instant" }),
+      within(sheet).getByRole("button", { name: "Hoodit: Instant" }),
     ).toBeInTheDocument();
     // A wallet the bot has no row on: the server says Ask in the bot.
-    const trading = within(sheet).getByRole("combobox", {
+    const trading = within(sheet).getByRole("button", {
       name: "Trading: Ask in Hoodit",
     });
     fireEvent.click(trading);
@@ -343,7 +342,9 @@ describe("Connections tab", () => {
       await within(sheet).findByText(/asks before every trade/),
     ).toBeInTheDocument();
     expect(await within(sheet).findAllByText("Ask on Aomi")).toHaveLength(2);
-    expect(within(sheet).queryByRole("combobox")).toBeNull();
+    expect(
+      within(sheet).queryByRole("button", { name: /: Ask on Aomi/ }),
+    ).toBeNull();
   });
 
   it("renames in a dialog and disconnects an OAuth client after a confirm", async () => {

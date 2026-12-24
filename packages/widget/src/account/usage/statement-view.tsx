@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useState, type ReactNode } from "react";
 import Link from "@/ui/link";
 import type { MonthlyStatement } from "./types";
@@ -20,7 +21,7 @@ import {
   usd,
 } from "./usage-shared";
 import { shortAddress } from "@aomi-labs/client";
-import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { Menu } from "@/ui/aomi/menu";
 import { Segmented } from "@/ui/aomi/segmented";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { listGroupClass } from "@/ui/aomi/list-group";
@@ -90,20 +91,14 @@ export function StatementView() {
           <div className="mx-auto flex max-w-4xl flex-col gap-6 px-6 py-8">
             <Link
               href="/"
-              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 type-meta transition-colors"
+              className="text-aomi-muted hover:text-aomi-fg type-meta flex w-fit items-center gap-1.5 transition-colors"
             >
               <ArrowLeftIcon size={14} />
               Back to chat
             </Link>
-            <p className="text-aomi-danger type-meta">
-              {statement.error ?? "Couldn't load the statement."}{" "}
-              <button
-                onClick={statement.retry}
-                className="hover:text-aomi-fg underline underline-offset-2"
-              >
-                Retry
-              </button>
-            </p>
+            <Notice onRetry={statement.retry}>
+              {statement.error ?? "Couldn’t load the statement."}
+            </Notice>
           </div>
         </div>
       </div>
@@ -113,7 +108,7 @@ export function StatementView() {
   const { summary } = month;
   const identityLine = overview
     ? (overview.user.verified_email ?? overview.user.user_id)
-    : "—";
+    : "–";
   const identityKey = overview?.user.public_key;
   return (
     <div className="h-screen overflow-y-auto">
@@ -122,15 +117,13 @@ export function StatementView() {
           <header className="flex flex-col gap-5">
             <Link
               href="/"
-              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 type-meta transition-colors"
+              className="text-aomi-muted hover:text-aomi-fg type-meta flex w-fit items-center gap-1.5 transition-colors"
             >
               <ArrowLeftIcon size={14} />
               Back to chat
             </Link>
             <div className="flex flex-col gap-1">
-              <h1 className="type-title-page">
-                Usage statement
-              </h1>
+              <h1 className="type-title-page">Usage statement</h1>
               <span className="text-aomi-muted type-meta">
                 {identityLine}
                 {identityKey && (
@@ -145,7 +138,7 @@ export function StatementView() {
             </div>
 
             <StatementPeriodHero totalUsd={summary.totalUsd}>
-              <PillDropdown
+              <Menu
                 label="Statement period"
                 value={statement.selectedKey}
                 options={statement.monthKeys.map((key) => ({
@@ -186,7 +179,7 @@ export function StatementView() {
                 ]}
               />
 
-              <PillDropdown
+              <Menu
                 label="Filter by agent"
                 align="end"
                 value={agentFilter}
@@ -248,7 +241,7 @@ function StatementPeriodHero({
         <span className="type-title-page font-mono tabular-nums">
           {usd(totalUsd)}
         </span>
-        <span className="text-aomi-muted mt-1 block type-label">
+        <span className="text-aomi-muted type-label mt-1 block">
           Total spend
         </span>
       </div>
@@ -373,7 +366,9 @@ function ItemizedContent({
         </StatementSection>
       )}
 
-      <div className={`${listGroupClass} flex items-center justify-between px-4 py-3.5`}>
+      <div
+        className={`${listGroupClass} flex items-center justify-between px-4 py-3.5`}
+      >
         <span className="type-row font-semibold">
           {filtersActive ? "Filtered total" : `Total · ${period.periodLabel}`}
         </span>
@@ -386,10 +381,8 @@ function ItemizedContent({
 
       {!filtersActive && (
         <div className={`${listGroupClass} flex flex-col gap-2.5 p-4`}>
-          <span className="type-meta font-semibold">
-            Where your money went
-          </span>
-          <div className="flex flex-col gap-2 type-meta">
+          <span className="type-meta font-semibold">Where your money went</span>
+          <div className="type-meta flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span>Aomi · model compute on managed/builtin</span>
               <span className="font-mono tabular-nums">{usd(aomiTotal)}</span>

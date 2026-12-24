@@ -1,5 +1,7 @@
 "use client";
 import { MarkStack } from "@/icons/mark-stack";
+import { cn } from "@/lib/cn";
+import { MenuLabel, MenuRowBody, menuRowClass } from "@/ui/aomi/menu";
 import type { RefObject } from "react";
 import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import type { FC } from "react";
@@ -83,52 +85,41 @@ export function TokenRowBody({
     }),
   );
   return (
-    <>
-      <span className="text-aomi-fg flex size-7 shrink-0 items-center justify-center">
-        <item.Icon className="size-4" />
-      </span>
-      <span className="flex min-w-0 flex-1 items-baseline gap-2 whitespace-nowrap">
-        <span className="type-meta shrink-0 font-medium">{token.symbol}</span>
-        {token.name ? (
-          <span className="text-aomi-muted type-label min-w-0 truncate">
-            {token.name}
-          </span>
-        ) : null}
-      </span>
-      <span className="ml-2 flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap">
-        {item.holding ? (
-          <span className="text-aomi-muted type-label tabular-nums">
-            {item.holding}
-          </span>
-        ) : null}
-        {scoped ? (
-          <>
-            {scoped.address !== NATIVE ? (
-              <span
-                title={scoped.address}
-                className="text-aomi-muted type-label tabular-nums"
-              >
-                {shortAddress(scoped.address)}
-              </span>
-            ) : null}
-            <ToolChipView
-              compact
-              chip={{
-                kind: "chain",
-                chain: scoped.chain,
-                icon: `chain:${scoped.chain}`,
-                label: tokenChainLabel(scoped.chain),
-              }}
+    <MenuRowBody
+      label={token.symbol}
+      detail={token.name || undefined}
+      leading={<item.Icon />}
+      trailing={
+        <span className="flex min-w-0 items-center gap-2">
+          {item.holding ? (
+            <span className="text-aomi-muted">{item.holding}</span>
+          ) : null}
+          {scoped ? (
+            <>
+              {scoped.address !== NATIVE ? (
+                <span title={scoped.address} className="text-aomi-muted">
+                  {shortAddress(scoped.address)}
+                </span>
+              ) : null}
+              <ToolChipView
+                compact
+                chip={{
+                  kind: "chain",
+                  chain: scoped.chain,
+                  icon: `chain:${scoped.chain}`,
+                  label: tokenChainLabel(scoped.chain),
+                }}
+              />
+            </>
+          ) : (
+            <ChainMarkStack
+              chains={chains}
+              label={`On ${chains.map(({ name }) => name).join(", ")}`}
             />
-          </>
-        ) : (
-          <ChainMarkStack
-            chains={chains}
-            label={`On ${chains.map(({ name }) => name).join(", ")}`}
-          />
-        )}
-      </span>
-    </>
+          )}
+        </span>
+      }
+    />
   );
 }
 
@@ -138,27 +129,16 @@ export function TokenRowBody({
 function PositionRowBody({ item }: { item: PickerItem }) {
   const Chain = traceIcon(`chain:${item.position!.chain}`);
   return (
-    <>
-      <span className="text-aomi-fg flex size-7 shrink-0 items-center justify-center">
-        <item.Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1 py-px">
-        <span className="type-meta block truncate font-medium">
-          {item.label}
+    <MenuRowBody
+      label={item.label}
+      detail={item.description}
+      leading={<item.Icon />}
+      trailing={
+        <span title={tokenChainLabel(item.position!.chain)}>
+          <Chain className="size-3" />
         </span>
-        {item.description ? (
-          <span className="text-aomi-muted type-label mt-px block truncate">
-            {item.description}
-          </span>
-        ) : null}
-      </span>
-      <span
-        className="text-aomi-muted ml-2 flex size-5 shrink-0 items-center justify-center"
-        title={tokenChainLabel(item.position!.chain)}
-      >
-        <Chain className="size-3" />
-      </span>
-    </>
+      }
+    />
   );
 }
 
@@ -207,7 +187,7 @@ export function CapabilityPicker({
     <div
       ref={containerRef}
       style={{ maxHeight: height }}
-      className={`aomi-menu-panel animate-in-pop z-popover absolute left-0 flex w-full flex-col overflow-hidden p-2 ${above ? "bottom-full mb-8" : "top-full mt-2"}`}
+      className={`aomi-menu-panel animate-in-pop z-popover absolute left-0 flex w-full flex-col overflow-hidden ${above ? "bottom-full mb-8" : "top-full mt-2"}`}
     >
       {hasItems ? (
         <div
@@ -215,7 +195,7 @@ export function CapabilityPicker({
           role="listbox"
           aria-label={`Search ${searched}`}
           ref={pickerRef}
-          className="aui-command-list min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pr-1"
+          className="aui-command-list min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-1.5"
         >
           {visibleGroups.map((group, groupIndex) => {
             const priorCount = visibleGroups
@@ -223,10 +203,10 @@ export function CapabilityPicker({
               .reduce((count, prior) => count + prior.items.length, 0);
             return (
               <section key={group.label} aria-label={group.label}>
-                <div className="text-aomi-muted type-eyebrow px-2.5 pb-1 pt-2 first:pt-1.5">
-                  {group.label}
+                <div className={groupIndex > 0 ? "pt-1.5" : undefined}>
+                  <MenuLabel>{group.label}</MenuLabel>
                 </div>
-                <div className="flex flex-col gap-0.5">
+                <div>
                   {group.items.map((item, itemIndex) => {
                     const index = priorCount + itemIndex;
                     return (
@@ -242,7 +222,10 @@ export function CapabilityPicker({
                         onMouseDown={(event) => event.preventDefault()}
                         onPointerMove={() => onHighlight(index)}
                         onClick={() => onSelect(item)}
-                        className="hover:bg-aomi-hover aria-selected:bg-aomi-hover rounded-control flex min-h-11 w-full items-center gap-2.5 px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                        className={cn(
+                          menuRowClass,
+                          "aria-selected:bg-aomi-hover",
+                        )}
                       >
                         {item.token ? (
                           <TokenRowBody item={item} token={item.token} />
@@ -250,27 +233,28 @@ export function CapabilityPicker({
                           <PositionRowBody item={item} />
                         ) : (
                           <>
-                            <span className="text-aomi-muted flex size-7 shrink-0 items-center justify-center">
-                              <item.Icon className="size-3.5" />
-                            </span>
-                            <span className="min-w-0 flex-1 py-px">
-                              <span className="type-meta block truncate font-medium">
-                                {item.label}
-                              </span>
-                              {item.description ? (
-                                <span
-                                  title={
-                                    item.fullDescription ?? item.description
-                                  }
-                                  className="text-aomi-muted type-label mt-px block truncate"
-                                >
-                                  {item.description}
-                                </span>
-                              ) : null}
-                            </span>
-                            {item.kind !== "chain" ? (
-                              <SupportedChainStack chainIds={item.chainIds} />
-                            ) : null}
+                            <MenuRowBody
+                              label={item.label}
+                              detail={
+                                item.description && (
+                                  <span
+                                    title={
+                                      item.fullDescription ?? item.description
+                                    }
+                                  >
+                                    {item.description}
+                                  </span>
+                                )
+                              }
+                              leading={<item.Icon />}
+                              trailing={
+                                item.kind !== "chain" ? (
+                                  <SupportedChainStack
+                                    chainIds={item.chainIds}
+                                  />
+                                ) : undefined
+                              }
+                            />
                             <span className="sr-only">
                               {MENTION_NOUN[item.kind]}
                             </span>
@@ -301,7 +285,7 @@ export function CapabilityPicker({
           </div>
         </div>
       )}
-      <div className="border-aomi-border-soft text-aomi-muted type-label mt-1.5 flex min-h-8 shrink-0 items-center justify-between gap-3 border-t px-2.5 pb-0.5 pt-2">
+      <div className="border-aomi-border text-aomi-muted type-label flex min-h-9 shrink-0 items-center justify-between gap-3 border-t px-4">
         <span className="truncate">
           {trigger === "$"
             ? `Type a symbol or name to search ${searched}`

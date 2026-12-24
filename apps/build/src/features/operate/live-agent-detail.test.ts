@@ -231,14 +231,14 @@ describe("liveAgentDetailView", () => {
         view.agent.detail.kpis.map((kpi) => [kpi.label, kpi.value]),
       ),
     ).toMatchObject({
-      "Active users": "—",
-      Credits: "—",
-      "Credits / turn": "—",
+      "Active users": "–",
+      Credits: "–",
+      "Credits / turn": "–",
       "P95 latency": "No samples",
       Inflight: "Unavailable",
       "Chat errors": "No samples",
-      "Tool errors": "—",
-      "Tx failures": "—",
+      "Tool errors": "–",
+      "Tx failures": "–",
     });
     expect(view.agent.transactions).toEqual([]);
     expect(view.agent.logs).toEqual([]);
@@ -273,6 +273,6 @@ describe("liveAgentDetailView", () => {
       calls: null,
       errors: null,
     });
-    expect(view.agent.detail.toolsSummary).toBe("— calls · — errors");
+    expect(view.agent.detail.toolsSummary).toBe("– calls · – errors");
   });
 });

@@ -1,4 +1,6 @@
 "use client";
+import { fieldClass } from "@/ui/aomi/form-field";
+import { Notice } from "@/ui/aomi/notice";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 
@@ -11,9 +13,7 @@ import {
   ArrowClockwiseIcon,
   ArrowDownIcon,
   CaretDownIcon,
-  CaretRightIcon,
   ChatCircleIcon,
-  CheckIcon,
   ChartPieSliceIcon,
   CoinsIcon,
   CurrencyCircleDollarIcon,
@@ -36,8 +36,13 @@ import { aomiButton, AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { ListGroup } from "@/ui/aomi/list-group";
-import { EntityOptions } from "@/ui/aomi/entity-picker";
-import { PillDropdown, PillMenu } from "@/ui/aomi/pill-dropdown";
+import {
+  Menu,
+  MenuDivider,
+  MenuLabel,
+  MenuRow,
+  MenuRowBody,
+} from "@/ui/aomi/menu";
 import { SectionHeader } from "@/ui/aomi/section-header";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
@@ -658,9 +663,9 @@ function PageHeader({
           onChange={(wallet) => onFilter({ ...filter, wallet })}
         />
         {chains.length > 1 || picked ? (
-          <PillDropdown
+          <Menu
             label="Filter by chain"
-            searchLabel="chains"
+            search="chains"
             align="end"
             value={filter.chain}
             onChange={(chain) => onFilter({ ...filter, chain })}
@@ -686,7 +691,7 @@ function PageHeader({
                 id: "all",
                 label: "All chains",
                 leading: <StackIcon aria-hidden className="size-4 shrink-0" />,
-                count: chainUsd(
+                trailing: chainUsd(
                   chains.reduce((sum, chain) => sum + chain.usd, 0),
                 ),
               },
@@ -696,7 +701,7 @@ function PageHeader({
                   id: chain,
                   label: tokenChainLabel(chain),
                   leading: <Mark aria-hidden className="size-4 shrink-0" />,
-                  count: chainUsd(usd),
+                  trailing: chainUsd(usd),
                 };
               }),
             ]}
@@ -780,59 +785,42 @@ function BalanceDetails({
           <FreshnessLine view={view} />
         </div>
         {rows.length > 0 && (
-          <ul className="border-aomi-border-soft mt-1 border-t pt-1">
-            {rows.map(({ icon: Icon, title, count, tab }, index) => {
-              const inner = (
-                <>
-                  <Icon
-                    aria-hidden
-                    className="text-aomi-muted size-4 shrink-0"
-                  />
-                  <span className="flex flex-1 items-center justify-between gap-2">
-                    {title}
-                    <span className="tabular-nums">
-                      {count.toLocaleString("en-US")}
-                    </span>
-                  </span>
-                  {tab ? (
-                    <CaretRightIcon
-                      aria-hidden
-                      className="text-aomi-muted size-3"
-                    />
-                  ) : (
-                    <span className="size-3" />
-                  )}
-                </>
-              );
-              const row =
-                "type-meta text-aomi-fg flex min-h-9 w-full items-center gap-2.5 px-2.5 text-left";
-              return (
-                <li key={title}>
-                  {(index === 0 || tab === "dust") && (
-                    <div className="type-label text-aomi-muted px-2.5 pt-1.5 pb-0.5">
-                      {tab === "dust"
-                        ? "Included in total"
-                        : "Excluded from total"}
-                    </div>
-                  )}
-                  {tab ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        onOpen(tab);
-                      }}
-                      className={cn("aomi-menu-row", row)}
-                    >
-                      {inner}
-                    </button>
-                  ) : (
-                    <div className={row}>{inner}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <MenuDivider />
+            <ul>
+              {rows.map(({ icon: Icon, title, count, tab }, index) => {
+                const row = {
+                  label: title,
+                  leading: <Icon aria-hidden />,
+                  trailing: count.toLocaleString("en-US"),
+                };
+                return (
+                  <li key={title}>
+                    {(index === 0 || tab === "dust") && (
+                      <MenuLabel>
+                        {tab === "dust"
+                          ? "Included in total"
+                          : "Excluded from total"}
+                      </MenuLabel>
+                    )}
+                    {tab ? (
+                      <MenuRow
+                        {...row}
+                        onClick={() => {
+                          setOpen(false);
+                          onOpen(tab);
+                        }}
+                      />
+                    ) : (
+                      <div className="flex min-h-9 items-center gap-2.5 px-2.5 py-1.5">
+                        <MenuRowBody {...row} />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </PopoverContent>
     </Popover>
@@ -954,10 +942,12 @@ function WalletSwitcher({
   const current = wallets.find((wallet) => wallet.id === value);
   const all = [...totals.values()].reduce((sum, total) => sum + total, 0);
   return (
-    <PillMenu
+    <Menu
       label="Choose wallet"
+      search="wallets"
       align="end"
-      contentClassName="max-h-[70dvh] w-80 max-w-[calc(100vw-1rem)]"
+      contentClassName="w-80"
+      value={value}
       onChange={onChange}
       trigger={
         current ? (
@@ -993,119 +983,83 @@ function WalletSwitcher({
           </span>
         )
       }
-    >
-      {(select) => (
-        <>
-          <EntityOptions
-            label="wallets"
-            value={value}
-            onChange={select}
-            options={[
-              {
-                id: "all",
-                label: "All wallets",
-                detail: plural(wallets.length, "wallet"),
-                leading: <StackIcon size={16} />,
-                trailing: totals.size ? formatUsd(all, true) : "–",
-              },
-              ...wallets.map((wallet) => ({
-                id: wallet.id,
-                label: walletTitle(wallet),
-                leading: (
-                  <BrandMark
-                    brand={wallet.brand ?? "Wallet"}
-                    size={15}
-                    box={24}
-                  />
-                ),
-                detail: wallet.name
-                  ? (wallet.agent ? "Agent wallet · " : "") +
-                    wallet.addresses.map((a) => shortAddress(a)).join(" · ")
-                  : "Tracked address",
-                keywords: wallet.addresses.join(" "),
-                trailing: (
-                  <span className="type-meta tabular-nums">
-                    {totals.has(wallet.id)
-                      ? formatUsd(totals.get(wallet.id)!, true)
-                      : "–"}
-                  </span>
-                ),
-                action: wallet.id.startsWith("watch:") && (
-                  <AomiButton
-                    variant="ghost"
-                    size="icon-sm"
-                    title="Stop watching"
-                    aria-label={`Stop watching ${walletTitle(wallet)}`}
-                    onClick={() => {
-                      if (value === wallet.id) onChange("all");
-                      portfolio.unwatch(wallet.addresses[0]);
-                    }}
-                  >
-                    <EyeSlashIcon aria-hidden className="size-4" />
-                  </AomiButton>
-                ),
-              })),
-            ]}
+      options={[
+        {
+          id: "all",
+          label: "All wallets",
+          detail: plural(wallets.length, "wallet"),
+          leading: <StackIcon size={16} />,
+          trailing: totals.size ? formatUsd(all, true) : "–",
+        },
+        ...wallets.map((wallet) => ({
+          id: wallet.id,
+          label: walletTitle(wallet),
+          leading: (
+            <BrandMark brand={wallet.brand ?? "Wallet"} size={16} box={20} />
+          ),
+          detail: wallet.name
+            ? (wallet.agent ? "Agent wallet · " : "") +
+              wallet.addresses.map((a) => shortAddress(a)).join(" · ")
+            : "Tracked address",
+          keywords: wallet.addresses.join(" "),
+          trailing: totals.has(wallet.id)
+            ? formatUsd(totals.get(wallet.id)!, true)
+            : "–",
+          action: wallet.id.startsWith("watch:") && (
+            <AomiButton
+              variant="ghost"
+              size="icon-sm"
+              title="Stop watching"
+              aria-label={`Stop watching ${walletTitle(wallet)}`}
+              onClick={() => {
+                if (value === wallet.id) onChange("all");
+                portfolio.unwatch(wallet.addresses[0]);
+              }}
+            >
+              <EyeSlashIcon aria-hidden className="size-4" />
+            </AomiButton>
+          ),
+        })),
+      ]}
+      footer={() =>
+        watching ? (
+          <form
+            className="flex flex-wrap items-center gap-2 p-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const validation = portfolio.watch(address);
+              setError(validation);
+              if (validation) return;
+              setAddress("");
+              setWatching(false);
+            }}
+          >
+            <input
+              autoFocus
+              value={address}
+              onChange={(event) => {
+                setAddress(event.target.value);
+                setError(null);
+              }}
+              aria-label="Address to watch"
+              placeholder="0x… or a Solana address"
+              className={cn(fieldClass, "flex-1")}
+            />
+            <AomiButton type="submit" size="lg" disabled={!address.trim()}>
+              Watch
+            </AomiButton>
+            {error && <Notice className="basis-full">{error}</Notice>}
+          </form>
+        ) : (
+          <MenuRow
+            label="Watch an address"
+            detail="Track balances and positions"
+            leading={<EyeIcon />}
+            onClick={() => setWatching(true)}
           />
-          <div className="border-aomi-border-soft mt-[5px] border-t pt-[5px]">
-            {watching ? (
-              <form
-                className="flex flex-wrap items-center gap-2 px-2 py-1.5"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const validation = portfolio.watch(address);
-                  setError(validation);
-                  if (validation) return;
-                  setAddress("");
-                  setWatching(false);
-                }}
-              >
-                <input
-                  autoFocus
-                  value={address}
-                  onChange={(event) => {
-                    setAddress(event.target.value);
-                    setError(null);
-                  }}
-                  aria-label="Address to watch"
-                  placeholder="0x… or a Solana address"
-                  className="border-aomi-border bg-aomi-surface rounded-control type-address h-8 min-w-0 flex-1 border px-2 outline-none"
-                />
-                <AomiButton type="submit" size="sm" disabled={!address.trim()}>
-                  Watch
-                </AomiButton>
-                {error && (
-                  <span
-                    role="alert"
-                    className="text-aomi-danger type-meta basis-full"
-                  >
-                    {error}
-                  </span>
-                )}
-              </form>
-            ) : (
-              <button
-                type="button"
-                className="aomi-menu-row text-aomi-fg flex min-h-11 w-full items-center gap-2.5 px-2 py-1.5 text-left"
-                onClick={() => setWatching(true)}
-              >
-                <span className="text-aomi-muted flex size-[26px] shrink-0 items-center justify-center">
-                  <EyeIcon size={16} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="type-meta block font-medium">
-                    Watch an address
-                  </span>
-                  <span className="text-aomi-muted type-label block font-normal">
-                    Track balances and positions
-                  </span>
-                </span>
-              </button>
-            )}
-          </div>
-        </>
-      )}
-    </PillMenu>
+        )
+      }
+    />
   );
 }
 
@@ -1128,14 +1082,11 @@ function ViewBar({
   onLayout: (layout: Layout) => void;
   onHidden?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const counts = {
     All: tokenCount + positionCount,
     Tokens: tokenCount,
     Positions: positionCount,
   };
-  const menuRow =
-    "aomi-menu-row type-row flex w-full items-center gap-2.5 px-3 py-2 font-normal";
   return (
     <div className="border-aomi-border flex items-center justify-between gap-1 border-b">
       <SectionTabs
@@ -1146,58 +1097,41 @@ function ViewBar({
         onChange={onSection}
       />
       {filters}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
+      <Menu
+        label="Portfolio settings"
+        align="end"
+        value={layout}
+        groups={[
+          {
+            options: [
+              { id: "cards", label: "Cards", leading: <SquaresFourIcon /> },
+              { id: "ledger", label: "Ledger", leading: <ListBulletsIcon /> },
+            ],
+          },
+          {
+            options: onHidden
+              ? [
+                  {
+                    id: "hidden",
+                    label: "Hidden tokens",
+                    leading: <EyeSlashIcon />,
+                    onSelect: onHidden,
+                  },
+                ]
+              : [],
+          },
+        ]}
+        onChange={(id) => onLayout(id as Layout)}
+      >
+        <button
+          type="button"
           aria-label="Portfolio settings"
           title="Portfolio settings"
           className="aomi-icon-trigger text-aomi-muted size-8 shrink-0"
         >
           <SlidersHorizontalIcon className="size-[18px]" />
-        </PopoverTrigger>
-        <PopoverContent
-          align="end"
-          aria-label="Portfolio settings"
-          className="grid w-48 gap-0.5 p-[5px]"
-        >
-          {(
-            [
-              ["cards", "Cards", SquaresFourIcon],
-              ["ledger", "Ledger", ListBulletsIcon],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              type="button"
-              key={id}
-              aria-pressed={layout === id}
-              className={menuRow}
-              onClick={() => {
-                onLayout(id);
-                setOpen(false);
-              }}
-            >
-              <Icon aria-hidden className="size-4" /> {label}{" "}
-              {layout === id && (
-                <CheckIcon aria-hidden className="ml-auto size-4" />
-              )}
-            </button>
-          ))}
-          {onHidden && (
-            <>
-              <div className="bg-aomi-border mx-2 my-1 h-px" />
-              <button
-                type="button"
-                className={menuRow}
-                onClick={() => {
-                  setOpen(false);
-                  onHidden();
-                }}
-              >
-                <EyeSlashIcon aria-hidden className="size-4" /> Hidden tokens
-              </button>
-            </>
-          )}
-        </PopoverContent>
-      </Popover>
+        </button>
+      </Menu>
     </div>
   );
 }

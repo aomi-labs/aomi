@@ -1,21 +1,37 @@
 // Shared controls for Chat and Build (`@aomi-labs/widget/controls`). Which to
 // use where:
-// - Tabs: `NavigationTab` for navigation-style tabs and filter toggles
-//   (selected is the grey nav row); `Segmented` for a 2–4 option switch
-//   (selected is the chip on the grey track).
-// - Dropdowns: `PillDropdown` for compact filters and pick-one menus; form
-//   fields keep a control-styled select on the same `aomi-menu-panel` and
-//   `aomi-menu-row`s.
-// - Status: `StatusPill` for states (tone from `statusTone`), `Tag` for
-//   plain labels. Both borderless.
+// - Tabs: `SectionTabs` switches a page or popup between its parts (the
+//   underline); `Segmented` only sets a value of 2–4 options.
+// - Fields: `fieldClass` under a `FormField` label, `Check` for a checkbox or
+//   radio, `SearchField` in a toolbar.
+// - Messages: `Notice`, with `onRetry` for a failed load.
+// - Dropdowns: `Menu`, always. `look="pill"` in a toolbar, `"field"` in a form.
+//   `MenuRow` is one row, for a panel that holds more than a list.
+// - Labels: `StatusPill` for states (tone from `statusTone`) and kinds,
+//   `Chip` for a picked value.
 // - Tables: `dataTable`. Empty lists and pages: `EmptyState`.
-export { PillDropdown, type PillDropdownOption } from "./aomi/pill-dropdown";
+export {
+  Menu,
+  MenuDivider,
+  MenuLabel,
+  MenuRow,
+  MenuRowBody,
+  menuRowClass,
+  type MenuGroup,
+  type MenuOption,
+  type MenuProps,
+} from "./aomi/menu";
 export { NavigationTab, navigationTabClass } from "./aomi/navigation-tab";
+export { SectionTabs } from "./aomi/section-tabs";
+export { Check } from "./aomi/check";
+export { fieldClass, fieldLabel, FormField } from "./aomi/form-field";
+export { SearchField } from "./aomi/search-field";
+export { Notice } from "./aomi/notice";
 export { Segmented, type SegmentedOption } from "./aomi/segmented";
 export { aomiButton, AomiButton } from "./aomi/button";
 export {
   StatusPill,
-  Tag,
+  Chip,
   statusTone,
   type StatusTone,
 } from "./aomi/status-pill";

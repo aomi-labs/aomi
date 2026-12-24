@@ -99,7 +99,7 @@ export function SettingsBillingPanel() {
           separate.
         </p>
         <div className="type-amount my-5">
-          {position ? dollars(position.balance_microusd) : "—"}
+          {position ? dollars(position.balance_microusd) : "–"}
         </div>
         {position && position.debt_microusd > 0 && (
           <p role="alert" className="mb-4 text-aomi-danger">

@@ -410,7 +410,7 @@ describe("DualWalletBar account menu", () => {
     expect(onSignIn).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps session actions collapsed and disconnects only the wallet", async () => {
+  it("disconnects only the wallet", async () => {
     const onDisconnect = vi.fn(async () => undefined);
     render(
       <DualWalletBar
@@ -424,16 +424,12 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    expect(screen.queryByRole("button", { name: /Sign out/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Session & wallet" }));
-    expect(
-      screen.getByText("End the session and disconnect this device"),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(
       screen.getByRole("button", { name: /Disconnect MetaMask/ }),
     );
 
-    expect(screen.getByRole("dialog")).toHaveTextContent(
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
       "Your Aomi account stays signed in.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
@@ -452,10 +448,10 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Session & wallet" }));
+    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
 
-    expect(screen.getByRole("dialog")).toHaveTextContent(
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
       "disconnects wallets from this browser.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
@@ -467,7 +463,7 @@ describe("DualWalletBar account menu", () => {
       family: "all",
     });
     await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
     );
   });
 
@@ -485,7 +481,7 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Session & wallet" }));
+    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -504,7 +500,7 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Session & wallet" }));
+    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(
       screen.getByRole("button", { name: /Disconnect MetaMask/ }),
     );
@@ -531,7 +527,7 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Session & wallet" }));
+    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -557,7 +553,7 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Session & wallet" }));
+    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -597,7 +593,9 @@ it("keeps one chip shape and expand icon when signed out and signed in", () => {
   );
   const signedOut = screen.getByRole("button", { name: "Sign in" });
   const signedOutClass = signedOut.className;
-  const signedOutIcon = signedOut.querySelector(":scope > svg")?.getAttribute("class");
+  const signedOutIcon = signedOut
+    .querySelector(":scope > svg")
+    ?.getAttribute("class");
   unmount();
 
   render(

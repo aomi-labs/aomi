@@ -1,15 +1,14 @@
 "use client";
 
+import { fieldClass, fieldLabel, FormField } from "@/ui/aomi/form-field";
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState } from "react";
 import { PlugIcon, WalletIcon } from "@/icons/ui-icons";
 import type { AomiWalletFamily } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
-import {
-  SheetAlert,
-  SheetHeader,
-  WaitingButton,
-} from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
+import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import { useShellAomi } from "@/account/transport";
 import { FamilyLabel } from "./family-label";
 import { useRefreshWallets } from "./use-refresh-wallets";
@@ -86,25 +85,24 @@ export function NewAgentWalletStep({
         onClose={onClose}
       />
       <form
-        className="flex flex-col gap-4 px-5 pb-5"
+        className={sheetBody}
         onSubmit={(event) => {
           event.preventDefault();
           if (trimmed && !busy) void create();
         }}
       >
-        <label className="flex flex-col gap-1.5">
-          <span className="type-meta text-aomi-fg font-medium">Name</span>
+        <FormField label="Name">
           <input
             autoFocus
             value={name}
             maxLength={60}
             onChange={(event) => setName(event.target.value)}
             onFocus={(event) => event.target.select()}
-            className="border-aomi-border bg-aomi-bg text-aomi-fg focus:border-aomi-field-ring type-control rounded-control h-10 border px-3 outline-none transition-colors"
+            className={fieldClass}
           />
-        </label>
-        <div className="flex flex-col gap-1.5">
-          <span className="type-meta text-aomi-fg font-medium">Chains</span>
+        </FormField>
+        <div className="flex flex-col gap-2">
+          <span className={fieldLabel}>Chains</span>
           <Segmented
             label="Chains"
             fullWidth
@@ -123,14 +121,15 @@ export function NewAgentWalletStep({
           Every connection sees it and trades from it in its ask mode; set ask
           modes in Connections.
         </p>
-        {error ? <SheetAlert>{error}</SheetAlert> : null}
+        {error ? <Notice>{error}</Notice> : null}
         {busy ? (
           <WaitingButton>Creating wallet…</WaitingButton>
         ) : (
           <AomiButton
             type="submit"
             variant="primary"
-            className="h-10 w-full"
+            size="lg"
+            className="w-full"
             disabled={!trimmed}
           >
             Create wallet

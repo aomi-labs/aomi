@@ -321,10 +321,9 @@ describe("Agent wallets band", () => {
     const worldMenu = menuOf("World");
     expect(names(worldMenu)).toEqual(["Manage", "Rename", "Pause", "Archive"]);
     // Archive is destructive: last, after a separator.
-    expect(worldMenu.lastElementChild?.previousElementSibling).toHaveAttribute(
-      "role",
-      "separator",
-    );
+    expect(
+      within(worldMenu).getByRole("separator").nextElementSibling,
+    ).toHaveTextContent("Archive");
     fireEvent.keyDown(document.activeElement ?? document.body, {
       key: "Escape",
     });
@@ -610,7 +609,7 @@ describe("Agent wallets band", () => {
     });
     expect(sheet).not.toHaveTextContent("A policy change is waiting");
     fireEvent.click(
-      within(sheet).getByRole("combobox", { name: "Trading: Ask on Aomi" }),
+      within(sheet).getByRole("button", { name: "Trading: Ask on Aomi" }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
     await act(async () =>
@@ -648,7 +647,7 @@ describe("Agent wallets band", () => {
     // listed.
     expect(within(sheet).getByText("Who can use it")).toBeInTheDocument();
     expect(await within(sheet).findByText("Claude Code")).toBeInTheDocument();
-    const askMode = within(sheet).getByRole("combobox", {
+    const askMode = within(sheet).getByRole("button", {
       name: "Trading: Ask on Aomi",
     });
     expect(within(sheet).queryByText("Aomi")).toBeNull();

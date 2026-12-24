@@ -1,3 +1,6 @@
+import { cn } from "@aomi-labs/widget";
+import { fieldClass } from "@aomi-labs/widget/controls";
+import { Menu } from "@aomi-labs/widget/controls";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -10,7 +13,6 @@ import {
 } from "@/components/control-plane/state-panels";
 import { createKey, fetchKeys, revokeKey } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
-import { Select } from "@/components/select";
 import { AccessKeys } from "@/features/keys/access-keys";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
@@ -18,7 +20,6 @@ import {
   Card,
   Cell,
   EmptyRow,
-  INPUT,
   ListHeader,
   Mono,
   NameChip,
@@ -38,10 +39,10 @@ const CAPABILITIES = [
 const KEYS = ["build", "keys"] as const;
 
 const KINDS = [
-  { value: "release", label: "Publish and promote" },
-  { value: "observe", label: "Observe agents" },
+  { id: "release", label: "Publish and promote" },
+  { id: "observe", label: "Observe agents" },
 ] as const;
-type Kind = (typeof KINDS)[number]["value"];
+type Kind = (typeof KINDS)[number]["id"];
 
 function NewKey() {
   const queries = useQueryClient();
@@ -70,7 +71,7 @@ function NewKey() {
     );
   return (
     <form
-      className="flex flex-wrap items-center gap-2 px-3.5 py-3"
+      className="flex flex-wrap items-center gap-2 px-4 py-3"
       onSubmit={(event) => {
         event.preventDefault();
         create.mutate();
@@ -79,19 +80,22 @@ function NewKey() {
       <input
         aria-label="Key name"
         placeholder="Key name, e.g. CI publish"
-        className={INPUT}
+        className={cn(fieldClass, "w-auto flex-1")}
         value={label}
         onChange={(event) => setLabel(event.target.value)}
       />
-      <Select
+      <Menu
+        look="field"
         label="Allows"
+        prefix="Allows"
+        className="w-auto"
         value={kind}
-        onChange={setKind}
-        options={[...KINDS]}
+        onChange={(id) => setKind(id as Kind)}
+        options={KINDS}
       />
       <button
         type="submit"
-        className={aomiButton({ size: "sm" })}
+        className={aomiButton({ size: "lg" })}
         disabled={create.isPending || (kind === "observe" && !publisher)}
       >
         New builder key

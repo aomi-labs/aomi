@@ -1,5 +1,6 @@
 "use client";
 
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useContext, useMemo } from "react";
 import { GoogleLogoIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
@@ -13,13 +14,8 @@ import type { SheetMode } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
 import type { SheetPurpose } from "./wallet-picker-context";
 import { AomiMark } from "@/ui/aomi-mark";
-import {
-  BrandMark,
-  ChoiceRow,
-  SheetAlert,
-  SheetFootnote,
-  SheetHeader,
-} from "./sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
+import { BrandMark, ChoiceRow, SheetFootnote } from "./sheet-parts";
 
 /** Social sign-in, then the wallets in this browser, then other ways to connect. */
 export function ChooseStep({
@@ -112,7 +108,7 @@ export function ChooseStep({
         }
         onClose={flow.close}
       />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+      <div className={sheetBody}>
         {purpose?.plan?.length ? (
           <section
             data-sheet-purpose
@@ -141,7 +137,7 @@ export function ChooseStep({
           </p>
         ) : null}
         {error || flow.error || kit.accountError ? (
-          <SheetAlert>{error ?? flow.error ?? kit.accountError}</SheetAlert>
+          <Notice>{error ?? flow.error ?? kit.accountError}</Notice>
         ) : null}
         {agent ? (
           <section className="flex flex-col gap-2">
@@ -166,7 +162,8 @@ export function ChooseStep({
         {google && (
           <AomiButton
             variant="primary"
-            className="h-10 w-full"
+            size="lg"
+            className="w-full"
             disabled={flow.busy}
             onClick={() => void flow.pickSocial(google.connect)}
           >

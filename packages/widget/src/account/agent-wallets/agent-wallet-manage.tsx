@@ -1,5 +1,6 @@
 "use client";
 
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { cn } from "@/lib/cn";
 import { useState } from "react";
 import {
@@ -24,10 +25,9 @@ import { aomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { Segmented } from "@/ui/aomi/segmented";
-import { StatusPill } from "@/ui/aomi/status-pill";
+import { Chip, StatusPill } from "@/ui/aomi/status-pill";
 import { Switch } from "@/ui/aomi/switch";
 import { ActionRow } from "@/ui/aomi/action-row";
-import { SheetHeader } from "@/wallet/picker/sheet-parts";
 import type { WalletFamily } from "@/wallet/types";
 import { BrandMark, CopyButton } from "@/account/account-management/controls";
 import {
@@ -100,7 +100,7 @@ export function AgentWalletManage({
   return (
     <SheetStack depth={0} onClose={onClose}>
       <SheetHeader
-        leading={
+        mark={
           <BrandMark
             brand={AGENT_WALLET}
             dot={paused ? "off" : "on"}
@@ -121,10 +121,10 @@ export function AgentWalletManage({
           .join(" · ")}
         onClose={onClose}
       />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+      <div className={sheetBody}>
         {addresses.length ? (
           <ListGroup>
-            <div className="hover:bg-aomi-hover has-[[data-row-main]:focus-visible]:ring-aomi-ring relative flex min-h-14 items-center gap-3 px-3.5 transition-colors has-[[data-row-main]:focus-visible]:ring-2 has-[[data-row-main]:focus-visible]:ring-inset">
+            <div className="hover:bg-aomi-hover has-[[data-row-main]:focus-visible]:ring-aomi-ring relative flex min-h-14 items-center gap-3 px-4 transition-colors has-[[data-row-main]:focus-visible]:ring-2 has-[[data-row-main]:focus-visible]:ring-inset">
               {/* The whole row opens Receive; only Copy sits above it. */}
               <button
                 type="button"
@@ -257,19 +257,6 @@ export function AgentWalletManage({
   );
 }
 
-function BackButton({ onBack }: { onBack: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label="Back"
-      onClick={onBack}
-      className={aomiButton({ variant: "ghost", size: "icon-sm" })}
-    >
-      <CaretLeftIcon className="size-4" />
-    </button>
-  );
-}
-
 /** Receive: a tab per family (only with two), the QR, the address, its networks. */
 export function ReceiveStep({
   wallet,
@@ -298,12 +285,12 @@ export function ReceiveStep({
   return (
     <>
       <SheetHeader
-        leading={<BackButton onBack={onBack} />}
+        onBack={onBack}
         title="Receive"
         description={`${wallet.name} · send only on the networks listed`}
         onClose={onClose}
       />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+      <div className={sheetBody}>
         {wallet.addresses.length > 1 ? (
           <Segmented
             label="Address family"
@@ -359,7 +346,9 @@ export function ReceiveStep({
               />
               <div className="flex flex-wrap gap-1.5">
                 {(family === "evm" ? EVM_NETWORKS : ["Solana"]).map((name) => (
-                  <StatusPill key={name}>{name}</StatusPill>
+                  <Chip round key={name}>
+                    {name}
+                  </Chip>
                 ))}
               </div>
               <p className="type-meta text-aomi-muted flex items-start gap-1.5">

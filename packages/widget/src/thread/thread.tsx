@@ -37,7 +37,6 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { LazyMotion, MotionConfig, domMax } from "motion/react";
 import * as m from "motion/react-m";
 
-import { Button } from "@/ui/button";
 import { AomiButton } from "@/ui/aomi/button";
 import { Skeleton } from "@/ui/skeleton";
 import { MarkdownText } from "./markdown-text";
@@ -564,9 +563,8 @@ const ThreadScrollToBottom: FC = () => {
     <ThreadPrimitive.ScrollToBottom asChild behavior="smooth">
       <TooltipIconButton
         tooltip="Scroll to bottom"
-        variant="outline"
         /* z-10: local stacking, the button above the messages. */
-        className="aui-thread-scroll-to-bottom dark:bg-background dark:hover:bg-accent absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
+        className="aui-thread-scroll-to-bottom border-aomi-border bg-aomi-raised shadow-lift hover:bg-aomi-surface-2 absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
       >
         <ArrowDownIcon />
       </TooltipIconButton>
@@ -850,7 +848,7 @@ const ThreadSuggestions: FC = () => {
                   exit={{ opacity: 0, y: 20 }}
                   transition={{ delay: 0.05 * index }}
                   key={`suggested-action-${row.id}-${duplicate ? "duplicate" : "primary"}-${suggestedAction.label}`}
-                  className="aui-thread-welcome-suggestion-display @max-md:[&:nth-child(n+5)]:hidden @max-xs:[&:nth-child(n+4)]:hidden"
+                  className="aui-thread-welcome-suggestion-display @max-xs:[&:nth-child(n+4)]:hidden @max-md:[&:nth-child(n+5)]:hidden"
                 >
                   <ThreadPrimitive.Suggestion
                     prompt={suggestedAction.action}
@@ -871,7 +869,7 @@ const ThreadSuggestions: FC = () => {
                     <button
                       type="button"
                       tabIndex={duplicate ? -1 : undefined}
-                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control @max-md:type-meta @max-md:gap-1 @max-md:px-2 flex h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-[11px] transition-colors"
+                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control @max-md:type-meta flex h-[34px] items-center gap-2 rounded-full px-[11px] whitespace-nowrap transition-colors @max-md:gap-1 @max-md:px-2"
                       aria-label={suggestedAction.action}
                     >
                       <suggestedAction.icon className="size-4 shrink-0" />
@@ -1071,7 +1069,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
     !aomiRuntime.isSubmitting;
 
   return (
-    <div className="aui-composer-action-wrapper relative mx-1 mb-3 mt-2 flex min-h-[38px] items-center gap-1">
+    <div className="aui-composer-action-wrapper relative mx-1 mt-2 mb-3 flex min-h-[38px] items-center gap-1">
       {/* Inline controls — horizontally scrollable on mobile */}
       {composerControl.enabled && !onboarding && (
         <ComposerControls
@@ -1090,12 +1088,12 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
       <div className="flex shrink-0 items-center">
         {answering === undefined && (!running || followUp) && (
           <ComposerPrimitive.Send asChild>
-            <Button
+            <AomiButton
               type="submit"
-              variant="default"
+              variant="primary"
               size="icon"
               data-testid={testIds.send}
-              className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) duration-fast mr-2 size-8 shrink-0 rounded-full p-1 transition-colors md:mr-2.5"
+              className="aui-composer-send duration-fast mr-2 size-8 shrink-0 rounded-full bg-(--aomi-g4) p-1 text-(--aomi-paper) transition-colors hover:bg-(--aomi-g4-hover) md:mr-2.5"
               aria-label="Send message"
               // Focus stays in the input. Send swaps this button for Stop, and
               // removing the focused element restyles the page inside the click.
@@ -1108,15 +1106,15 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
               title={hostError ?? undefined}
             >
               <ArrowUpIcon className="aui-composer-send-icon size-4" />
-            </Button>
+            </AomiButton>
           </ComposerPrimitive.Send>
         )}
 
         {running && !followUp && (
           <ComposerPrimitive.Cancel asChild>
-            <Button
+            <AomiButton
               type="button"
-              variant="default"
+              variant="primary"
               size="icon"
               data-testid={testIds.stop}
               className="aui-composer-cancel bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
@@ -1144,20 +1142,20 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
                   className="aui-composer-cancel-icon size-3"
                 />
               )}
-            </Button>
+            </AomiButton>
           </ComposerPrimitive.Cancel>
         )}
         {answering && (
-          <Button
+          <AomiButton
             type="submit"
-            variant="default"
+            variant="primary"
             size="icon"
             aria-label="Submit answer"
             disabled={Boolean(aomiRuntime?.isStopping)}
-            className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
+            className="aui-composer-send mr-2 size-8 shrink-0 rounded-full bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) md:mr-2.5"
           >
             <ArrowUpIcon className="size-4" />
-          </Button>
+          </AomiButton>
         )}
       </div>
     </div>
@@ -1167,7 +1165,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
 const MessageError: FC = () => {
   return (
     <MessagePrimitive.Error>
-      <ErrorPrimitive.Root className="aui-message-error-root border-destructive bg-destructive/10 text-destructive dark:bg-destructive/5 rounded-control type-row mt-2 border p-3 font-normal dark:text-red-200">
+      <ErrorPrimitive.Root className="aui-message-error-root bg-aomi-danger-tint text-aomi-danger rounded-control type-row mt-2 p-3 font-normal">
         <ErrorPrimitive.Message className="aui-message-error-message line-clamp-2" />
       </ErrorPrimitive.Root>
     </MessagePrimitive.Error>
@@ -1374,10 +1372,10 @@ const AssistantActionBar: FC = () => {
       hideWhenRunning
       autohide={touchActions ? "never" : "not-last"}
       autohideFloat="single-branch"
-      className="aui-assistant-action-bar-root animate-in fade-in text-aomi-muted data-floating:absolute data-floating:rounded-control data-floating:border data-floating:bg-aomi-raised data-floating:p-1 duration-slow -ml-1 flex items-center gap-3.5 pt-0.5 motion-reduce:animate-none"
+      className="aui-assistant-action-bar-root animate-in fade-in text-aomi-muted data-floating:rounded-control data-floating:bg-aomi-raised duration-slow -ml-1 flex items-center gap-3.5 pt-0.5 data-floating:absolute data-floating:border data-floating:p-1 motion-reduce:animate-none"
     >
       <ActionBarPrimitive.Copy asChild>
-        <Button
+        <AomiButton
           variant="ghost"
           size="icon"
           className="aui-button-icon hover:text-aomi-fg size-5 p-0 transition-colors hover:bg-transparent"
@@ -1389,10 +1387,10 @@ const AssistantActionBar: FC = () => {
           <MessagePrimitive.If copied={false}>
             <CopyIcon className="size-4" />
           </MessagePrimitive.If>
-        </Button>
+        </AomiButton>
       </ActionBarPrimitive.Copy>
       <ActionBarPrimitive.Reload asChild>
-        <Button
+        <AomiButton
           variant="ghost"
           size="icon"
           className="aui-button-icon hover:text-aomi-fg size-5 p-0 transition-colors hover:bg-transparent"
@@ -1400,7 +1398,7 @@ const AssistantActionBar: FC = () => {
           data-testid={testIds.rerun}
         >
           <ArrowsClockwiseIcon className="size-4" />
-        </Button>
+        </AomiButton>
       </ActionBarPrimitive.Reload>
       <MessageTime />
     </ActionBarPrimitive.Root>
@@ -1444,7 +1442,7 @@ const UserMessage: FC = () => {
         data-role="user"
         data-testid={testIds.userMessage}
       >
-        <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0 max-w-[32rem] justify-self-end">
+        <div className="aui-user-message-content-wrapper relative col-start-2 max-w-[32rem] min-w-0 justify-self-end">
           <div
             ref={content}
             onCopy={(event) => copySelection(event, scope)}
@@ -1459,7 +1457,7 @@ const UserMessage: FC = () => {
             )}
           </div>
           {!isEmpty && (
-            <div className="aui-user-action-bar-wrapper absolute left-0 top-1/2 -translate-x-full -translate-y-1/2 pr-2">
+            <div className="aui-user-action-bar-wrapper absolute top-1/2 left-0 -translate-x-full -translate-y-1/2 pr-2">
               <UserActionBar
                 copy={() => copyMessage(content.current!, scope)}
               />
@@ -1470,7 +1468,7 @@ const UserMessage: FC = () => {
         {sendFailure && (
           <p
             role="alert"
-            className="aui-user-message-error text-destructive type-meta col-start-2 max-w-[32rem] justify-self-end"
+            className="aui-user-message-error text-aomi-danger type-meta col-start-2 max-w-[32rem] justify-self-end"
           >
             Message wasn&apos;t sent. {sendFailure}
           </p>
@@ -1494,7 +1492,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
       autohide={touchActions ? "never" : "always"}
       className="aui-user-action-bar-root flex flex-col items-end"
     >
-      <Button
+      <AomiButton
         variant="ghost"
         size="icon"
         className="aui-button-icon text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
@@ -1511,9 +1509,9 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
         ) : (
           <CopyIcon className="size-3.5" />
         )}
-      </Button>
+      </AomiButton>
       <ActionBarPrimitive.Edit asChild>
-        <Button
+        <AomiButton
           variant="ghost"
           size="icon"
           className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
@@ -1521,7 +1519,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
           data-testid={testIds.editMessage}
         >
           <PencilSimpleIcon className="size-3.5" />
-        </Button>
+        </AomiButton>
       </ActionBarPrimitive.Edit>
     </ActionBarPrimitive.Root>
   );
@@ -1532,35 +1530,26 @@ const EditComposer: FC = () => {
   return (
     <div className="aui-edit-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-4 px-2 first:mt-4">
       <EditCapabilityComposerProvider>
-        <ComposerPrimitive.Root className="aui-edit-composer-root border-aomi-border bg-aomi-surface-2 max-w-7/8 rounded-card ml-auto flex w-full flex-col border pt-3">
+        <ComposerPrimitive.Root className="aui-edit-composer-root border-aomi-border bg-aomi-surface-2 rounded-card ml-auto flex w-full max-w-7/8 flex-col border pt-3">
           <CapabilityMentionInput
             placeholder=""
             ariaLabel="Edit message"
             originalHints={originalHints}
             testId={testIds.editComposerInput}
-            className="aui-edit-composer-input text-aomi-fg placeholder:text-aomi-muted type-control min-h-[60px] w-full resize-none whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 outline-none"
+            className="aui-edit-composer-input text-aomi-fg placeholder:text-aomi-muted type-control min-h-[60px] w-full resize-none bg-transparent px-4 pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none"
             autoFocus
           />
 
           <div className="aui-edit-composer-footer mx-3 mb-3 flex items-center gap-2 self-end">
             <ComposerPrimitive.Cancel asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-aomi-muted hover:text-aomi-fg type-control rounded-full hover:bg-transparent"
-                aria-label="Cancel edit"
-              >
+              <AomiButton variant="ghost" aria-label="Cancel edit">
                 Cancel
-              </Button>
+              </AomiButton>
             </ComposerPrimitive.Cancel>
             <ComposerPrimitive.Send asChild>
-              <Button
-                size="sm"
-                className="bg-aomi-fg text-aomi-bg hover:bg-aomi-fg type-control rounded-full transition-opacity hover:opacity-90"
-                aria-label="Save and resend"
-              >
+              <AomiButton variant="primary" aria-label="Save and resend">
                 Save and resend
-              </Button>
+              </AomiButton>
             </ComposerPrimitive.Send>
           </div>
         </ComposerPrimitive.Root>

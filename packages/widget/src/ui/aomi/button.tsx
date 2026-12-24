@@ -32,10 +32,8 @@ export const actionAppearance = {
 };
 
 /**
- * Aomi action buttons. `ui/button` keeps the shadcn vocabulary for registry
- * consumers; redesigned surfaces use this. Use `aomiButton({ variant, size })`
- * directly on links or Radix `asChild` triggers that must render something
- * other than a `<button>`.
+ * Every action button. Use `aomiButton({ variant, size })` directly on links or
+ * Radix `asChild` triggers that must render something other than a `<button>`.
  */
 export const aomiButton = cva(
   "duration-fast inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent font-medium transition-colors disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
@@ -46,6 +44,8 @@ export const aomiButton = cva(
       // see that `rounded-control` and a stock `rounded-*` (or `type-control` and a
       // `text-*` size) conflict, so a base default would never be replaced.
       size: {
+        // Heights: 28 inside rows, 32 in toolbars, 40 in forms and popups.
+        lg: "rounded-pill type-control h-10 px-5",
         md: "rounded-pill type-control h-8 px-3.5",
         sm: "rounded-pill type-control h-7 px-3",
         icon: "rounded-pill size-8",
@@ -69,6 +69,7 @@ export function AomiButton({
   return (
     <button
       type={type}
+      data-variant={variant ?? "secondary"}
       className={cn(aomiButton({ variant, size }), className)}
       {...props}
     />
