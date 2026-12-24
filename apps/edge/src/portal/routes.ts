@@ -31,6 +31,7 @@ import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
 import { PUBLIC_ICON, publicIcon } from "../kernel/public-icon";
 import type { PortalContext } from "./context";
 import { projects } from "./projects";
+import { opening } from "./opening";
 import { portalError } from "./errors";
 import { callScopes, describeToolAuth, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
@@ -503,6 +504,7 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
   }
   if (ctx.env.AGENT_MCP_HOST && (pathname === "/v1/mcp" || pathname.startsWith("/v1/mcp/")))
     return new Response(null, { status: 404 });
+  if (pathname === "/api/onboarding") return opening(request, ctx);
   if (pathname === "/api/developer/projects") {
     try {
       if (request.headers.has("authorization") || (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin))

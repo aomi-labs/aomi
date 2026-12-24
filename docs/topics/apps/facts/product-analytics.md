@@ -40,12 +40,19 @@ A guest that accepted and signs in is joined to its account (`$create_alias`); o
 
 Edge owns authentication events. They are keyed by the canonical account id, carry allowlisted properties only (no email, wallet address, IP or free text), and are sent after the response.
 
-| Event | When | Properties |
-| --- | --- | --- |
-| `signed_up` | A sign-in whose request created the canonical account or its Better Auth login | `method` |
-| `signed_in` | Every new session of a signed-in (not guest) user | `method` |
-| `$create_alias` | A guest account merged into the account it signed in to | `alias` (the guest's account id) |
+| Event           | When                                                                           | Properties                       |
+| --------------- | ------------------------------------------------------------------------------ | -------------------------------- |
+| `signed_up`     | A sign-in whose request created the canonical account or its Better Auth login | `method`                         |
+| `signed_in`     | Every new session of a signed-in (not guest) user                              | `method`                         |
+| `$create_alias` | A guest account merged into the account it signed in to                        | `alias` (the guest's account id) |
 
 `method` is one of `evm_wallet`, `solana_wallet`, `provider`, `social`, `other`.
 
 Each event's PostHog `uuid` is derived from its deduplication key (the session, the Better Auth user, or the merged guest) and its timestamp is when the fact happened, so a replayed event is stored once. A refused or failed send never changes the response; it is logged to Workers Logs as `analytics_delivery_failed` with the status or error kind and the event names. Backend task and commit outcomes (`task_started`, `task_finished`, `commit_finished`) are product-mono's.
+
+Portal records guest onboarding only with analytics consent. The fixed events
+`onboarding_viewed`, `onboarding_suggestion`, `onboarding_refresh`,
+`onboarding_advance`, `onboarding_unavailable`, `onboarding_offered`,
+`onboarding_dismissed`, `onboarding_started`, `onboarding_exhausted` and
+`onboarding_signed_in` carry no chat text or wallet data. Started means the
+visitor opened the sign-in picker from the conversation.

@@ -14,12 +14,18 @@ import {
   useAomiWalletKit,
 } from "@aomi-labs/widget/host-composition";
 
-export type RequestedAgentConfig = { agent: string | null; locked: boolean };
+export type RequestedAgentConfig = {
+  agent: string | null;
+  locked: boolean;
+  guided?: boolean;
+};
 
 export function getRequestedAgentConfig(search: string): RequestedAgentConfig {
   const params = new URLSearchParams(search);
+  const agent = params.get("agent")?.trim() || null;
   return {
-    agent: params.get("agent")?.trim() || null,
+    agent,
+    ...(!agent && params.get("onboarding") === "1" ? { guided: true } : {}),
     locked: params.get("lock_agent") === "1",
   };
 }

@@ -20,6 +20,7 @@ import {
   type AomiRuntimeApi,
 } from "@aomi-labs/react";
 import { AomiFrame } from "@/frame/aomi-frame";
+import { OnboardingContext } from "@/frame/onboarding";
 import { testIds } from "@/test-ids";
 
 const work = vi.hoisted(() => ({ catalog: vi.fn(), row: vi.fn() }));
@@ -209,6 +210,37 @@ const pendingResponse = (): ThreadMessageLike[] => [
 ];
 
 describe("thread rendering under live runtime updates", () => {
+  it("renders the first guest exchange while the native message store synchronizes", async () => {
+    const onboarding = {
+      suggestions: [],
+      refresh: vi.fn(),
+      onAdvance: vi.fn(),
+      onInvite: vi.fn(),
+    };
+    const renderThread = (messages: ThreadMessageLike[]) => (
+      <OnboardingContext.Provider value={onboarding}>
+        <Fixture api={api({ isSubmitting: false })} messages={messages} />
+      </OnboardingContext.Provider>
+    );
+    const view = render(renderThread([]));
+    const input = view.getByRole("textbox");
+    const question: ThreadMessageLike = {
+      id: "question",
+      role: "user",
+      content: "My question",
+    };
+    view.rerender(renderThread([question]));
+    expect(await view.findByText("My question")).toBeVisible();
+    view.rerender(renderThread([question, ...history]));
+    expect(await view.findByText("Saved answer")).toBeVisible();
+    expect(view.getByTestId(testIds.messageList)).toHaveAttribute(
+      "data-page",
+      "1",
+    );
+    expect(view.getByRole("textbox")).toBe(input);
+    expect(onboarding.onAdvance).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps Stop available for unanswered questions even with a draft reply", () => {
     const cancelGeneration = vi.fn();
     const respondToAction = vi.fn();

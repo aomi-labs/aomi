@@ -18,6 +18,7 @@ import {
 import { useMessage } from "@assistant-ui/react";
 import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 
+import { SignInOffer } from "@/frame/onboarding";
 import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
 import type { TraceToolPart } from "@aomi-labs/client/trace";
@@ -147,6 +148,8 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   div: ({ children, ...props }) => {
+    if ((props as Record<string, unknown>)["data-offer-sign-in"] === "yes")
+      return <SignInOffer />;
     const prompts = (props as Record<string, unknown>)["data-reply-prompts"];
     if (typeof prompts === "string") return <ReplyPrompts source={prompts} />;
     const pending = (props as Record<string, unknown>)["data-reply-pending"];

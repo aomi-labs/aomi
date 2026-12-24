@@ -6,6 +6,18 @@ const apiError = (status: number, code: string) =>
   new AgentApiError(status, code, `${code} from server`, false);
 
 describe("send failure notices", () => {
+  it("distinguishes an exhausted guest from a temporary rate limit", () => {
+    expect(
+      describeSendFailure(apiError(429, "guest_allowance_exhausted"), false)
+        .notice,
+    ).toMatchObject({
+      kind: "payment_required",
+      guestAllowanceExhausted: true,
+    });
+    expect(
+      describeSendFailure(apiError(429, "rate_limited"), false).notice.kind,
+    ).toBeUndefined();
+  });
   it("keeps a send rate-limit refusal visible without suggesting acceptance", () => {
     expect(
       describeSendFailure(apiError(429, "rate_limited"), false).notice,
@@ -126,27 +138,34 @@ describe("send failure notices", () => {
   });
 
   it.each([
-    ["model_not_sponsored", "Model not available", /Your own balance isn’t affected/],
+    [
+      "model_not_sponsored",
+      "Model not available",
+      /Your own balance isn’t affected/,
+    ],
     [
       "sponsorship_unavailable",
       "Agent unavailable",
       // The live release may have moved to person-pays since.
       /wasn’t charged for this attempt.*Check who pays.*before you send again/,
     ],
-  ])("blames the builder's sponsorship, not the user, for %s", (code, title, balance) => {
-    // 403 is what the API sends; 402 must not open the payment modal either.
-    for (const status of [403, 402])
-      for (const directAgent of [true, false]) {
-        const { notice } = describeSendFailure(
-          apiError(status, code),
-          false,
-          directAgent,
-        );
-        expect(notice.kind).toBeUndefined();
-        expect(notice.title).toBe(title);
-        expect(notice.message).toMatch(balance);
-      }
-  });
+  ])(
+    "blames the builder's sponsorship, not the user, for %s",
+    (code, title, balance) => {
+      // 403 is what the API sends; 402 must not open the payment modal either.
+      for (const status of [403, 402])
+        for (const directAgent of [true, false]) {
+          const { notice } = describeSendFailure(
+            apiError(status, code),
+            false,
+            directAgent,
+          );
+          expect(notice.kind).toBeUndefined();
+          expect(notice.title).toBe(title);
+          expect(notice.message).toMatch(balance);
+        }
+    },
+  );
 
   it("names a guest sign-in rate limit with the server's wait", () => {
     const limited = (retryAfter?: string) =>

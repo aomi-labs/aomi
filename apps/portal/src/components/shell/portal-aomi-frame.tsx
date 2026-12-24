@@ -9,6 +9,7 @@ import {
 import { useHydrated } from "@tanstack/react-router";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
+import { usePortalOnboarding } from "./use-onboarding";
 import {
   DEFAULT_SIDEBAR_PRODUCTS,
   getBackendUrl,
@@ -196,6 +197,11 @@ export function PortalAomiFrame() {
     clearThreadUrl: false,
   }));
   const requestedAgent = useRequestedAgentConfig();
+  const guided = Boolean(requestedAgent.guided);
+  const onboarding = usePortalOnboarding(
+    guided && account !== undefined && account?.kind !== "user",
+    account?.kind === "user",
+  );
   const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
   const lockedTarget = useMemo(
     () => (lockedAgent ? { agent: lockedAgent } : undefined),
@@ -336,7 +342,8 @@ export function PortalAomiFrame() {
   // While the URL's chat is confirmed, a reload shows nothing instead of
   // flashing the new-chat screen, and Send cannot start a different chat.
   const opening =
-    page.name === "chat" && !!page.thread && chat.opened !== page.thread;
+    (guided && account === undefined) ||
+    (page.name === "chat" && !!page.thread && chat.opened !== page.thread);
 
   return (
     <main
@@ -362,6 +369,7 @@ export function PortalAomiFrame() {
       )}
       <div data-testid="portal-frame-content" className="h-full w-full">
         <AomiFrame.Root
+          onboarding={onboarding}
           products={DEFAULT_SIDEBAR_PRODUCTS}
           portfolio="api"
           page={page}

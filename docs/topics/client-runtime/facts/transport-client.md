@@ -57,3 +57,7 @@ A Build is simulated and committed as the agent its `origin.agent` seals.
 
 - [client-runtime/facts/react-runtime.md](../../client-runtime/facts/react-runtime.md)
 - [client-runtime/facts/cli.md](../../client-runtime/facts/cli.md)
+
+Portal calls `Aomi.raw.getPublicCatalog("onboarding")` on its own origin to
+request public opening questions. The transport omits credentials and thread
+headers and supports aborting the read when the account changes.

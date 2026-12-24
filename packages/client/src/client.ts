@@ -596,12 +596,15 @@ export class AomiClient {
   }
 
   /** Credential-free projection suitable for shared caching and public
-   * persistence: the models, or the listed packages with their skills. */
+   * persistence: models, listed packages, or public guest questions. */
   async getPublicCatalog<T = unknown>(
-    kind: "models" | "packages",
+    kind: "models" | "packages" | "onboarding",
     options?: { signal?: AbortSignal },
   ): Promise<T> {
-    const url = buildApiUrl(this.baseUrl, `/api/public/catalog/${kind}`);
+    const url = buildApiUrl(
+      this.baseUrl,
+      kind === "onboarding" ? "/api/onboarding" : `/api/public/catalog/${kind}`,
+    );
     const response = await this.publicFetchImpl(url, {
       method: "GET",
       credentials: "omit",

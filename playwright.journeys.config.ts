@@ -73,7 +73,8 @@ function localHosts() {
 const desktop = { width: 1440, height: 1000 };
 // Embeds take their agent from props, not from the page URL, and carry no
 // analytics.
-const portalOnly = /(?:url-agent-context|analytics-consent)\.spec\.ts$/;
+const portalOnly =
+  /(?:url-agent-context|onboarding|analytics-consent)\.spec\.ts$/;
 
 export default defineConfig<JourneyOptions>({
   testDir: "tests/e2e",

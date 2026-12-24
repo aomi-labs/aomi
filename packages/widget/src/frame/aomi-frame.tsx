@@ -19,6 +19,11 @@ import {
 } from "@aomi-labs/react";
 import { DisplayPrefetch } from "../account/display-prefetch";
 import { WidgetStorageProvider } from "../lib/widget-storage";
+import {
+  OnboardingContext,
+  OnboardingHint,
+  type Onboarding,
+} from "./onboarding";
 import { WidgetScope } from "../ui/widget-scope";
 import { WalletPickerProvider } from "@/wallet/picker/wallet-picker-context";
 import { WalletPicker } from "@/wallet/picker/wallet-picker";
@@ -73,6 +78,7 @@ export const useComposerControl = () => useContext(ComposerControlContext);
 // =============================================================================
 
 type RootProps = {
+  onboarding?: Onboarding;
   /** What the runtime saves across reloads. Defaults to the public catalogs. */
   displayPersistence?: DisplayPersistence;
   children?: ReactNode;
@@ -172,6 +178,7 @@ function storagePartition(account: RuntimeAccount | null | undefined) {
  * Root component - provides all context and layout container
  */
 const Root: FC<RootProps> = ({
+  onboarding,
   children,
   width = "100%",
   height = "80vh",
@@ -237,54 +244,57 @@ const Root: FC<RootProps> = ({
         initialThreadId={initialThreadId}
         {...{ threadId, onThreadChange }}
       >
-        <WidgetScope className={className}>
-          <CurrentThreadStatus />
-          <WalletPickerProvider>
-            <DisplayPrefetch />
-            <ActivityPanelProvider>
-              <FrameNavigationProvider {...{ page, onPageChange }}>
-                <OptionalPortfolio source={portfolio}>
-                  <SidebarProvider
-                    defaultOpen={defaultSidebarOpen}
-                    className="h-full min-h-0!"
-                  >
-                    <div
-                      data-testid={testIds.frame}
-                      className={cn(
-                        "rounded-shell bg-aomi-bg shadow-modal flex h-full w-full overflow-hidden",
-                        className,
-                      )}
-                      style={frameStyle}
+        <OnboardingContext.Provider value={onboarding}>
+          {onboarding && <OnboardingHint />}
+          <WidgetScope className={className}>
+            <CurrentThreadStatus />
+            <WalletPickerProvider>
+              <DisplayPrefetch />
+              <ActivityPanelProvider>
+                <FrameNavigationProvider {...{ page, onPageChange }}>
+                  <OptionalPortfolio source={portfolio}>
+                    <SidebarProvider
+                      defaultOpen={defaultSidebarOpen}
+                      className="h-full min-h-0!"
                     >
-                      <ScheduledProvider
-                        viewer={
-                          account?.kind === "user" ? account.id : undefined
-                        }
-                        restoring={account === undefined}
-                      >
-                        {showSidebar && (
-                          <ThreadListSidebar
-                            walletPosition={walletPosition}
-                            walletFamilies={walletFamilies}
-                            walletConnectLabel={walletConnectLabel}
-                            walletAccountMenu={walletAccountMenu}
-                            products={products}
-                            currentProductId={currentProductId}
-                          />
+                      <div
+                        data-testid={testIds.frame}
+                        className={cn(
+                          "rounded-shell bg-aomi-bg shadow-modal flex h-full w-full overflow-hidden",
+                          className,
                         )}
-                        <SidebarInset className="@container relative flex min-h-0 min-w-0 flex-col">
-                          {children}
-                        </SidebarInset>
-                      </ScheduledProvider>
-                    </div>
-                  </SidebarProvider>
-                </OptionalPortfolio>
-              </FrameNavigationProvider>
-              <NotificationToaster />
-            </ActivityPanelProvider>
-            <WalletPicker />
-          </WalletPickerProvider>
-        </WidgetScope>
+                        style={frameStyle}
+                      >
+                        <ScheduledProvider
+                          viewer={
+                            account?.kind === "user" ? account.id : undefined
+                          }
+                          restoring={account === undefined}
+                        >
+                          {showSidebar && (
+                            <ThreadListSidebar
+                              walletPosition={walletPosition}
+                              walletFamilies={walletFamilies}
+                              walletConnectLabel={walletConnectLabel}
+                              walletAccountMenu={walletAccountMenu}
+                              products={products}
+                              currentProductId={currentProductId}
+                            />
+                          )}
+                          <SidebarInset className="@container relative flex min-h-0 min-w-0 flex-col">
+                            {children}
+                          </SidebarInset>
+                        </ScheduledProvider>
+                      </div>
+                    </SidebarProvider>
+                  </OptionalPortfolio>
+                </FrameNavigationProvider>
+                <NotificationToaster />
+              </ActivityPanelProvider>
+              <WalletPicker />
+            </WalletPickerProvider>
+          </WidgetScope>
+        </OnboardingContext.Provider>
       </AomiRuntimeProvider>
     </WidgetStorageProvider>
   );

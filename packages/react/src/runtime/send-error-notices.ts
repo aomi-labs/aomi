@@ -89,6 +89,15 @@ export function describeSendFailure(
           "The model access this Agent’s builder pays for is no longer available. Your own balance wasn’t charged for this attempt. Check who pays for this Agent before you send again, because a new message could use your balance.",
       },
     };
+  if (isAomiError(error, "guest_allowance_exhausted"))
+    return {
+      notice: {
+        type: "error",
+        kind: "payment_required",
+        guestAllowanceExhausted: true,
+        title: "Guest allowance used up",
+      },
+    };
   // Too many guest sign-ins from this network; the message was never sent.
   if (isAomiError(error, "guest_rate_limited")) {
     const seconds = (error as { retryAfterSeconds?: number }).retryAfterSeconds;
