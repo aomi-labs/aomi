@@ -20,23 +20,20 @@ export const widgetCredentialWireSchema = z.object({
   provider: z.string().trim().min(1),
   environment: z.string().trim().min(1),
   provider_token: z.string().min(1),
-  expected_subject: z.string().min(1).optional(),
-  instance_id: z.string().min(1).optional(),
-  key_id: z.string().trim().min(1).optional(),
+  expected_subject: z.string().min(1),
+  instance_id: z.string().min(1),
 });
 
 export type WidgetCredentialWire = z.infer<typeof widgetCredentialWireSchema>;
 
 export type WidgetProviderDescriptor = {
   id: string;
-  credentialSchema: z.ZodType<WidgetCredentialWire>;
   acceptsIdentity(
     identity: Pick<VerifiedProviderIdentity, "issuerEnvironment" | "tenantId">,
   ): boolean;
   verifyWidgetCredential(input: {
     environment: string;
     providerToken: string;
-    keyId?: string;
   }): Promise<VerifiedProviderIdentity>;
   policy: WidgetProviderPolicy;
 };

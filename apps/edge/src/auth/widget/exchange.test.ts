@@ -35,6 +35,8 @@ it("agrees with the release contract on enabled human logins and the login app",
       provider: "agent",
       environment: "prod",
       provider_token: "unused",
+      expected_subject: "current",
+      instance_id: "login-app",
     }),
   ).rejects.toMatchObject({ code: "unknown_provider" });
 });
@@ -57,6 +59,17 @@ it("checks the selected subject and instance before issuing or linking a session
     expected_subject: "current",
     instance_id: "login-app",
   };
+  for (const missing of [
+    { expected_subject: undefined },
+    { instance_id: undefined },
+    { expected_subject: "" },
+    { instance_id: "" },
+  ]) {
+    await expect(
+      verifyWidgetProviderCredential({ ...selected, ...missing }),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+  }
+  expect(privyWidgetDescriptor.verifyWidgetCredential).not.toHaveBeenCalled();
   await expect(verifyWidgetProviderCredential(selected)).resolves.toMatchObject(
     {
       identity: { subject: "current", tenantId: "login-app" },

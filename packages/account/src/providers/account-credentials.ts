@@ -29,17 +29,10 @@ export type VerifiedProviderTokenCredential = {
   walletAttestationProvider: AttestedWalletProvider;
 };
 
-export type VerifiedProviderCredential = VerifiedProviderTokenCredential;
-
-type NormalizedProviderCredential = {
-  kind: "provider";
-} & ProviderTokenCredential;
-
 export type ProviderTokenCredential = {
   provider: AccountCredentialProvider;
   tokenKind?: string;
   providerToken: string;
-  keyId?: string;
 };
 
 export type ProviderCredentialVerifier = (
@@ -59,7 +52,7 @@ export type VerifyProviderCredentialOptions = {
 export async function verifyProviderCredential(
   credential: AomiAccountCredential,
   optionsOrEnv: VerifyProviderCredentialOptions | AccountAuthEnv = {},
-): Promise<VerifiedProviderCredential> {
+): Promise<VerifiedProviderTokenCredential> {
   const options = normalizeVerifyOptions(optionsOrEnv);
   const parsed = normalizeCredential(credential);
 
@@ -74,18 +67,7 @@ export async function verifyProviderCredential(
       `Unsupported account credential provider: ${parsed.provider}`,
     );
   }
-  return verifier({
-    provider: parsed.provider,
-    tokenKind: parsed.tokenKind,
-    providerToken: parsed.providerToken,
-    ...(parsed.keyId ? { keyId: parsed.keyId } : {}),
-  });
-}
-
-export function isVerifiedProviderTokenCredential(
-  verified: VerifiedProviderCredential,
-): verified is VerifiedProviderTokenCredential {
-  return "token" in verified;
+  return verifier(parsed);
 }
 
 export function toVerifiedProviderIdentity(
@@ -197,18 +179,16 @@ function resolvePrivyTokenKind(
 
 function normalizeCredential(
   credential: AomiAccountCredential,
-): NormalizedProviderCredential {
+): ProviderTokenCredential {
   const provider = credential.provider.trim().toLowerCase();
   if (!provider) throw new Error("Account credential provider is required");
   if (!credential.providerToken) {
     throw new Error("Account provider credential is required");
   }
   return {
-    kind: "provider",
     provider,
     tokenKind: credential.tokenKind,
     providerToken: credential.providerToken,
-    keyId: credential.keyId,
   };
 }
 

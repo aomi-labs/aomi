@@ -4125,7 +4125,6 @@ export type ProviderCredential = {
     provider: string;
     tokenKind?: string;
     providerToken: string;
-    keyId?: string;
 };
 
 // @public (undocumented)

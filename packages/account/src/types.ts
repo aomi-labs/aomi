@@ -155,7 +155,6 @@ export type AomiAccountCredential = {
   provider: string;
   tokenKind?: string;
   providerToken: string;
-  keyId?: string;
 };
 
 export type VerifiedPrivyToken = {

@@ -15,7 +15,6 @@ import {
 } from "../types";
 import {
   createDefaultProviderCredentialVerifiers,
-  isVerifiedProviderTokenCredential,
   providerSessionUserSeed,
   toVerifiedProviderIdentity,
   type VerifiedProviderTokenCredential,
@@ -45,7 +44,6 @@ import { normalizeWalletAddress } from "./wallet-normalization";
 
 export {
   createDefaultProviderCredentialVerifiers,
-  isVerifiedProviderTokenCredential,
   providerSessionUserSeed,
   verifyProviderCredential,
 };

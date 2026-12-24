@@ -1,5 +1,4 @@
 import { importSPKI, jwtVerify } from "jose";
-import { z } from "zod";
 import type { VerifiedPrivyToken, WalletFamily } from "../types";
 import type { WidgetProviderDescriptor } from "./descriptor";
 import {
@@ -31,12 +30,6 @@ export const privyWidgetDescriptor: WidgetProviderDescriptor = {
   acceptsIdentity: ({ issuerEnvironment, tenantId }) =>
     issuerEnvironment === "privy:prod" &&
     tenantId === readAccountAuthEnv().privyAppId,
-  credentialSchema: z.object({
-    provider: z.literal("privy"),
-    environment: z.string().trim().min(1),
-    provider_token: z.string().min(1),
-    key_id: z.string().trim().min(1).optional(),
-  }),
   policy: {
     widgetEnabled: true,
   },

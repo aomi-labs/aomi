@@ -51,7 +51,6 @@ export type ProviderCredential = {
   provider: string;
   tokenKind?: string;
   providerToken: string;
-  keyId?: string;
 };
 
 export function createProviderCredentialAdapter(input: {
@@ -94,7 +93,6 @@ export function createProviderCredentialAdapter(input: {
           provider_token: credential.providerToken,
           expected_subject: subject,
           instance_id: input.instanceId,
-          key_id: credential.keyId,
         },
       );
       if (subject !== input.getSubject()) {

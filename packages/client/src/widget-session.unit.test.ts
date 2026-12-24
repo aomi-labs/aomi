@@ -102,7 +102,6 @@ describe("createAccountSessionProvider", () => {
       getCredential: async () => ({
         provider: "fake-provider",
         providerToken: "signed-token",
-        keyId: "key-1",
       }),
     });
     const provider = createAccountSessionProvider({
@@ -124,7 +123,6 @@ describe("createAccountSessionProvider", () => {
           provider_token: "signed-token",
           expected_subject: "subject-1",
           instance_id: "test-app",
-          key_id: "key-1",
         }),
       }),
     );

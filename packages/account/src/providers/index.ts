@@ -1,13 +1,11 @@
 export {
   createDefaultProviderCredentialVerifiers,
-  isVerifiedProviderTokenCredential,
   providerSessionUserSeed,
   toVerifiedProviderIdentity,
   verifyProviderCredential,
   type ProviderCredentialVerifier,
   type ProviderCredentialVerifierRegistry,
   type ProviderTokenCredential,
-  type VerifiedProviderCredential,
   type VerifiedProviderToken,
   type VerifiedProviderTokenCredential,
   type VerifyProviderCredentialOptions,

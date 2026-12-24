@@ -42,7 +42,6 @@ const queryMocks = vi.hoisted(() => ({
 
 vi.mock("../providers", () => ({
   createDefaultProviderCredentialVerifiers: vi.fn(),
-  isVerifiedProviderTokenCredential: vi.fn(() => true),
   providerSessionUserSeed: vi.fn(() => ({
     email: "alice@example.com",
     emailVerified: true,
