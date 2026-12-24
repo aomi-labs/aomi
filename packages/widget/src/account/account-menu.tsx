@@ -145,7 +145,7 @@ export function AccountMenu({
           "aomi-menu-panel animate-in-pop z-popover absolute flex max-h-[calc(100dvh-1rem)] w-[min(264px,calc(100vw-1.5rem))] flex-col overflow-y-auto p-1.5 outline-none",
           placement === "above"
             ? "bottom-[calc(100%+8px)] left-0"
-            : "top-[calc(100%+8px)] right-0",
+            : "top-[calc(100%+8px)] right-0 [--aui-pop-origin:top_right]",
         )}
       >
         <div className="bg-aomi-surface rounded-control mb-1.5 p-1">

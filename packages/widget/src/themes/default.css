@@ -193,6 +193,8 @@
   --shadow-popover: var(--aomi-shadow-popover);
   --shadow-modal: var(--aomi-shadow-modal);
   --ease-aomi: var(--aomi-ease-out);
+  --default-transition-duration: var(--aomi-duration-fast);
+  --default-transition-timing-function: var(--aomi-ease-out);
   --blur-aomi: var(--aomi-backdrop-blur);
 }
 
@@ -208,13 +210,22 @@
 @utility z-toast {
   z-index: var(--aomi-z-toast);
 }
+/* `animate-in` and `animate-out` read --tw-duration. It must not reach an
+   element's children. */
+@property --tw-duration {
+  syntax: "*";
+  inherits: false;
+}
 @utility duration-fast {
+  --tw-duration: var(--aomi-duration-fast);
   transition-duration: var(--aomi-duration-fast);
 }
 @utility duration-base {
+  --tw-duration: var(--aomi-duration-base);
   transition-duration: var(--aomi-duration-base);
 }
 @utility duration-slow {
+  --tw-duration: var(--aomi-duration-slow);
   transition-duration: var(--aomi-duration-slow);
 }
 
@@ -1200,9 +1211,16 @@
   animation: aui-fade var(--aomi-duration-base) linear both;
 }
 
+/* Every overlay sits inside its own .aomi-widget, so a host page keeps its
+   motion. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-in-pop,
-  .animate-in-fade {
-    animation: none;
+  .aomi-widget {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

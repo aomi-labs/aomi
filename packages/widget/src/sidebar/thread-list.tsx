@@ -525,7 +525,7 @@ const ThreadListItemMenu: FC<{
         <AomiButton
           ref={triggerRef}
           className={cn(
-            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg rounded-control h-7 shrink-0 overflow-hidden transition-all max-md:h-9",
+            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg rounded-control h-7 shrink-0 overflow-hidden transition-[opacity,color,background-color] max-md:h-9",
             revealClass,
           )}
           variant="ghost"

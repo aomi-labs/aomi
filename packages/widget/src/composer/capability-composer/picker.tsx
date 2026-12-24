@@ -187,7 +187,7 @@ export function CapabilityPicker({
     <div
       ref={containerRef}
       style={{ maxHeight: height }}
-      className={`aomi-menu-panel animate-in-pop z-popover absolute left-0 flex w-full flex-col overflow-hidden ${above ? "bottom-full mb-8" : "top-full mt-2"}`}
+      className={`aomi-menu-panel animate-in-pop z-popover absolute left-0 flex w-full flex-col overflow-hidden ${above ? "bottom-full mb-8" : "top-full mt-2 [--aui-pop-origin:top_left]"}`}
     >
       {hasItems ? (
         <div
