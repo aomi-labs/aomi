@@ -36,3 +36,27 @@ export async function runnerRequest(request: Request, ctx: BuildContext): Promis
     method, body, headers: { "x-aomi-build-owner": owner, "content-type": "application/json" },
   }));
 }
+
+/** Dedicated service credential: browser sessions and builder keys are never accepted. */
+export async function serviceCompileRequest(request: Request, ctx: BuildContext): Promise<Response> {
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
+  const secret = ctx.env.BUILD_COMPILE_SECRET;
+  if (!secret || !ctx.env.BUILD_RUNNER) throw new EdgeError(503, "compiler_unavailable");
+  const supplied = request.headers.get("authorization") ?? "";
+  const digest = (value: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  const [expected, actual] = await Promise.all([digest("Bearer " + secret), digest(supplied)]);
+  let difference = 0;
+  const a = new Uint8Array(expected), b = new Uint8Array(actual);
+  for (let i = 0; i < a.length; i++) difference |= a[i]! ^ b[i]!;
+  if (difference) throw new EdgeError(401, "unauthorized");
+  const raw = await bounded(request, 32 * 1024);
+  let input;
+  try { input = JSON.parse(await raw.text()); } catch { throw new EdgeError(400, "invalid_compile_request"); }
+  if (!input || typeof input.owner_id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(input.owner_id) ||
+      !input.draft || typeof input.draft !== "object" || Array.isArray(input.draft))
+    throw new EdgeError(400, "invalid_compile_request");
+  return ctx.env.BUILD_RUNNER.fetch(new Request("https://build-runner.internal/compile", {
+    method: "POST", headers: { "x-aomi-build-owner": "account:" + input.owner_id, "content-type": "application/json" },
+    body: JSON.stringify(input.draft),
+  }));
+}

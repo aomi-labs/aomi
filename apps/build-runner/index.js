@@ -9,7 +9,7 @@ export { ContainerProxy } from "@cloudflare/containers";
 const MAX_ARTIFACT_BYTES = 2_000_000;
 
 // R2 requires a known length. Buffer at most the runner's small crate archive.
-async function readArtifact(body) {
+async function readArtifact(body, limit = MAX_ARTIFACT_BYTES) {
   const reader = body.getReader();
   const chunks = [];
   let size = 0;
@@ -18,7 +18,7 @@ async function readArtifact(body) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_ARTIFACT_BYTES) {
+      if (size > limit) {
         await reader.cancel();
         throw new Error("Build artifact exceeds the size limit");
       }
@@ -42,7 +42,7 @@ export default {
     const match = /^\/runs\/([0-9a-f-]{36})(\/artifact|\/file)?$/.exec(pathname);
     if (!create && !match) return new Response(null, { status: 404 });
     const id = create ? crypto.randomUUID() : match[1];
-    const run = env.RUNS.getByName(JSON.stringify([owner, id]));
+    const run = env.RUNS.getByName(JSON.stringify([owner, compile ? "compile" : id]));
     const path = compile ? "/compile" : create ? "/start" : (match[2] ?? "/status") + new URL(request.url).search;
     return run.fetch(new Request("https://run.internal" + path, {
       method: request.method, headers: { "x-run-id": id }, body: request.body,
@@ -56,12 +56,22 @@ export class BuildRun extends Container {
   }
   defaultPort = 8080;
   sleepAfter = "5m";
+  compileActive = false;
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/compile" && request.method === "POST") {
+      // One named Durable Object is active globally for this owner. Claim synchronously
+      // before I/O, so a second request cannot enter while admission awaits storage.
+      if (this.compileActive) return Response.json({ error: "compile_in_progress" }, { status: 429 });
+      this.compileActive = true;
       const capability = crypto.randomUUID();
       try {
+        // A marker with no active request survived eviction or failed cleanup. Stop
+        // the orphan container before admitting new work; never reuse its process.
+        const orphaned = await this.ctx.storage.get("compileBusy");
+        await this.ctx.storage.put("compileBusy", true);
+        if (orphaned) await this.destroy();
         await this.startAndWaitForPorts({ ports: 8080, startOptions: {
           entrypoint: ["bun", "/workspace/container.ts"], enableInternet: false,
           envVars: { AOMI_COMPILE_ONLY: "1", AOMI_RUN_ID: request.headers.get("x-run-id"),
@@ -71,9 +81,17 @@ export class BuildRun extends Container {
           method: "POST", headers: { authorization: "Bearer " + capability }, body: request.body,
           signal: AbortSignal.timeout(120000),
         });
-        return new Response(await response.arrayBuffer(), {status: response.status, headers: response.headers});
+        const limit = response.ok ? 10 * 1024 * 1024 : 8192;
+        const bytes = response.body ? await readArtifact(response.body, limit) : null;
+        return new Response(bytes, {status: response.status, headers: response.headers});
       } finally {
-        await this.destroy();
+        try {
+          await this.destroy();
+          await this.ctx.storage.delete("compileBusy");
+        } finally {
+          // Failed cleanup retains the marker, forcing another stop before reuse.
+          this.compileActive = false;
+        }
       }
     }
     let run = await this.ctx.storage.get("run");

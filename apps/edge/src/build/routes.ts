@@ -11,7 +11,8 @@
  * and release routes, whose manager calls carry the key's builder bearer. Every other
  * route, builder credits and the pass-through answer it 403.
  */
-import { runnerRequest } from "./runner";
+import { buildAccountRequest, isBuildAccountPath } from "./account";
+import { serviceCompileRequest, runnerRequest } from "./runner";
 import { EdgeError } from "../kernel/errors";
 import { PUBLIC_ICON, publicIcon } from "../kernel/public-icon";
 import { passThrough as passThroughTo, proxy, target } from "../kernel/proxy";
@@ -151,7 +152,11 @@ export async function handleBuildRequest(
   ctx: BuildContext,
 ): Promise<Response> {
   const url = new URL(request.url);
+  if (url.pathname === "/api/_internal/build/compile")
+    return run("build.service_compile", serviceCompileRequest, request, ctx);
   const withKey = carriesApiKey(request);
+  if (isBuildAccountPath(url.pathname))
+    return run("build.account", withKey ? refuseKey : buildAccountRequest, request, ctx);
   if ((ctx.env.BUILD_RUNNER || url.pathname === "/api/build/runs/compile") && /^\/api\/build\/runs(?:\/|$)/.test(url.pathname))
     return run("build.runner", withKey ? refuseKey : runnerRequest, request, ctx);
   if (url.pathname === BUILDER_CREDITS_PREFIX || url.pathname.startsWith(`${BUILDER_CREDITS_PREFIX}/`))

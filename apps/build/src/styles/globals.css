@@ -124,10 +124,7 @@
 
 /* Filled pills below the composer: the shared soft-black primary. */
 .action-pill {
-  @apply bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 type-control transition-colors;
-}
-.action-pill span {
-  color: color-mix(in srgb, var(--aomi-action-ink) 72%, transparent);
+  @apply bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover duration-fast inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 type-control transition-colors;
 }
 
 .context-chip {

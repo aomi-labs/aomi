@@ -29,6 +29,28 @@ describe("CommandPalette", () => {
     window.localStorage.clear();
   });
 
+  it("gives focus back to what opened it", async () => {
+    render(
+      <>
+        <button onClick={openCommandPalette}>Search</button>
+        <CommandPalette />
+      </>,
+    );
+    const opener = screen.getByRole("button", { name: "Search" });
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() =>
+      expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
+        true,
+      ),
+    );
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("opens from the header Search event", async () => {
     render(<CommandPalette />);
     expect(

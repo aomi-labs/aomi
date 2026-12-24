@@ -29,7 +29,7 @@ import { useChannelUsernames } from "@/features/operate/channel-names";
 
 import { agentPackageRows, PackageItem } from "./agent-packages";
 import { Chains } from "./chains";
-import { agentPackageIds, agentsUsingPackage, shortName, type Agent, type Publisher } from "./client";
+import { agentPackageIds, agentsUsingPackage, shortName, type Agent, type AgentName, type Publisher } from "./client";
 import { useAgents, usePackageCatalog, usePackages, usePublisher } from "./hooks";
 import {
   AgentMark,
@@ -148,7 +148,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
   const channels = details.flatMap((agent) =>
     (agent?.channels ?? []).map((channel) => ({
       channel,
-      agent: agent!.agent.display_name,
+      agent: agent!.agent,
     })),
   );
   return (
@@ -168,7 +168,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
               const status = agentStatus(agent);
               return (
                 <Row
-                  leading={<AgentMark />}
+                  leading={<AgentMark id={agent.id} />}
                   label={
                     <Link
                       href={`/agents/${shortName(agent.id)}`}
@@ -249,7 +249,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             channel.external_bot_id,
             usernames.get(channel.external_bot_id),
             channelLabel(channel.kind),
-            agent,
+            agent.display_name,
           ]}
           searchFrom={9}
           empty={<EmptyRow>No channels yet</EmptyRow>}
@@ -272,7 +272,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                 }
               >
                 <Cell width={144}>
-                  <AgentChip name={agent} />
+                  <AgentChip agent={agent} />
                 </Cell>
                 <Cell width={132}>
                   <StatusPill
@@ -300,17 +300,19 @@ function AgentList({ publisher }: { publisher: Publisher }) {
 }
 
 /** An agent's name in a chip, after its 16px mark. */
-function AgentChip({ name }: { name: string }) {
+function AgentChip({ agent }: { agent: AgentName }) {
   return (
-    <NameChip leading={<AgentMark size={16} />}>{name}</NameChip>
+    <NameChip leading={<AgentMark id={agent.id} size={16} />}>
+      {agent.display_name}
+    </NameChip>
   );
 }
 
 /** The agents that use a package: one as a chip, more as a count. */
-function UsedBy({ names }: { names: string[] }) {
-  if (names.length === 0) return <Quiet>No agent yet</Quiet>;
-  if (names.length === 1) return <AgentChip name={names[0]} />;
-  return <span className="type-meta">{plural(names.length, "agent")}</span>;
+function UsedBy({ agents }: { agents: AgentName[] }) {
+  if (agents.length === 0) return <Quiet>No agent yet</Quiet>;
+  if (agents.length === 1) return <AgentChip agent={agents[0]} />;
+  return <span className="type-meta">{plural(agents.length, "agent")}</span>;
 }
 
 const PACKAGE_COLUMNS = [
@@ -346,13 +348,13 @@ function OwnedPackageRow({
   usedBy,
 }: {
   item: OwnedPackage;
-  usedBy: string[];
+  usedBy: AgentName[];
 }) {
   const status = packageStatus(pkg);
   const live = detail?.live;
   return (
     <Row
-      leading={<PackageTile iconUrl={pkg.icon_url} />}
+      leading={<PackageTile id={pkg.id} iconUrl={pkg.icon_url} />}
       label={
         <Link href={`/packages/${shortName(pkg.id)}`} className={ROW_LINK}>
           <PackageName id={pkg.id} verified={pkg.verified} />
@@ -380,7 +382,7 @@ function OwnedPackageRow({
         ) : null}
       </Cell>
       <Cell width={140}>
-        <UsedBy names={usedBy} />
+        <UsedBy agents={usedBy} />
       </Cell>
       <Cell width={120}>
         <StatusPill tone={status.tone} dot={status.tone === "success"}>
@@ -393,11 +395,11 @@ function OwnedPackageRow({
 }
 
 /** The same agents use every row: say it once in the header, not per row. */
-function sameUsers(lists: string[][]): string[] | null {
+function sameUsers(lists: AgentName[][]): AgentName[] | null {
   const first = lists[0];
   if (!first) return null;
-  const key = (names: string[]) => [...names].sort().join("\n");
-  return lists.every((names) => key(names) === key(first)) ? first : null;
+  const key = (agents: AgentName[]) => agents.map((agent) => agent.id).sort().join("\n");
+  return lists.every((agents) => key(agents) === key(first)) ? first : null;
 }
 
 function PackageList({ publisher }: { publisher: Publisher }) {
@@ -464,7 +466,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
           action={
             shared?.length ? (
               <span className="type-meta text-aomi-muted flex items-center gap-1.5 max-sm:hidden">
-                Used by <UsedBy names={shared} />
+                Used by <UsedBy agents={shared} />
               </span>
             ) : null
           }
@@ -472,7 +474,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
           footer={
             shared?.length ? (
               <span className="flex items-center gap-1.5 sm:hidden">
-                Used by <UsedBy names={shared} />
+                Used by <UsedBy agents={shared} />
               </span>
             ) : null
           }
@@ -494,7 +496,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
             renderItem={(row) => (
               <PackageItem
                 row={row}
-                trailing={shared ? null : <UsedBy names={usedBy(row.id)} />}
+                trailing={shared ? null : <UsedBy agents={usedBy(row.id)} />}
               />
             )}
           />

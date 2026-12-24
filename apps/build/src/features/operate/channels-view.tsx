@@ -165,12 +165,12 @@ function RadioGlyph({
       aria-hidden
       className={cn(
         "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
-        checked ? "border-aomi-accent" : "border-aomi-muted-soft",
+        checked ? "border-aomi-fg" : "border-aomi-muted-soft",
         disabled && "opacity-40",
       )}
     >
       {checked ? (
-        <span className="bg-aomi-accent size-2 rounded-full" />
+        <span className="bg-aomi-fg size-2 rounded-full" />
       ) : null}
     </span>
   );
@@ -284,7 +284,7 @@ function ProviderRail({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="border-aomi-accent-outline bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2">
+      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2">
         <svg
           viewBox="0 0 24 24"
           className="size-4 text-[#2AABEE]"
@@ -496,7 +496,7 @@ function ChannelCard({
   return (
     <div className={cn(editing && "bg-aomi-surface")}>
       <div className="flex min-h-14 flex-wrap items-center gap-3 [padding:var(--aomi-row-padding)]">
-        <div className="bg-aomi-accent-subtle text-aomi-accent flex size-8 shrink-0 items-center justify-center rounded-full type-label font-semibold">
+        <div className="bg-aomi-surface-2 text-aomi-fg flex size-8 shrink-0 items-center justify-center rounded-full type-label font-semibold">
           {monogram(channel)}
         </div>
         <div className="flex min-w-0 flex-col gap-[var(--aomi-caption-gap)]">
@@ -522,7 +522,7 @@ function ChannelCard({
           {!assigned && <span className="type-meta">Agent unavailable · choose another agent</span>}
           {assigned && !assigned.ready && <span className="type-meta">Agent · {unavailableReason(assigned)}</span>}
           {editing ? (
-            <span className="text-aomi-accent type-meta font-medium">
+            <span className="text-aomi-muted type-meta font-medium">
               Editing
             </span>
           ) : (

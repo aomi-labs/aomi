@@ -1,6 +1,6 @@
 // Run only in a fresh, offline sandbox with no account or provider credentials.
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -60,10 +60,9 @@ export async function compile(request: Request) {
     );
     job.child.stdin!.end(JSON.stringify(draft));
     const { digest, tests } = JSON.parse((await job).stdout);
-    const bytes = await readFile(file);
-    if (bytes.length > 10 * 1024 * 1024)
+    if ((await stat(file)).size > 10 * 1024 * 1024)
       return bad("The bundle exceeds the release size limit.");
-    return new Response(bytes, {
+    return new Response(await readFile(file), {
       headers: {
         "content-type": "application/x-tar",
         "x-aomi-tests": String(tests.passed),
@@ -72,24 +71,42 @@ export async function compile(request: Request) {
       },
     });
   } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string };
-    const output = (failure.stdout || failure.stderr || "").trim();
-    try {
-      const { error, cases } = JSON.parse(output);
-      const detail = cases?.find(
-        (c: { result: string }) => c.result === "fail",
-      )?.message;
-      return bad(
-        detail
-          ? (error.message + " — " + detail).slice(0, 1500)
-          : error.message.slice(-1500),
-      );
-    } catch {
-      return bad(
-        output.slice(-1500) || "Build failed. Check your source and retry.",
-      );
-    }
+    return compileFailure(error);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+}
+
+// Resource limits are deterministic draft failures. Retrying the same source
+// would charge the owner again without a chance to fix it.
+export function compileFailure(error: unknown) {
+  const failure = error as NodeJS.ErrnoException & {
+    killed?: boolean;
+    signal?: string;
+    stdout?: string;
+    stderr?: string;
+  };
+  if (failure.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
+    return bad(
+      "Compiler output exceeded 512 KiB. Reduce the source or its diagnostics.",
+    );
+  if (failure.killed && failure.signal === "SIGTERM")
+    return bad(
+      "Compilation exceeded the time limit. Simplify the package before checking again.",
+    );
+  try {
+    const { error, cases } = JSON.parse(failure.stdout || failure.stderr || "");
+    const detail = cases?.find(
+      (c: { result: string }) => c.result === "fail",
+    )?.message;
+    const message = detail ? error.message + " — " + detail : error.message;
+    const clean = message.replace(
+      /\/(?:tmp|workspace|home|root|usr|opt|var|rustc)\/[^\s:"'()<>]+/g,
+      (path: string) => path.slice(path.lastIndexOf("/") + 1),
+    );
+    return bad(detail ? clean.slice(0, 1500) : clean.slice(-1500));
+  } catch {
+    // Never pass through unstructured process errors or stderr.
+    return Response.json({ error: "compiler_unavailable" }, { status: 503 });
   }
 }

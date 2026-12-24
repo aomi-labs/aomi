@@ -2,12 +2,11 @@ import { releaseState } from "@aomi-labs/internal/release-format";
 import {
   ArrowUpRightIcon,
   CaretRightIcon,
-  PackageIcon,
   PlusIcon,
-  RobotIcon,
 } from "@aomi-labs/widget/icons";
 import {
   aomiButton,
+  IdentityMark,
   ListRow,
   PackageTile,
   StatusPill,
@@ -179,7 +178,7 @@ export function OverviewView() {
                 const status = packageStatus(pkg);
                 return (
                   <Row
-                    leading={<PackageTile iconUrl={pkg.icon_url} />}
+                    leading={<PackageTile id={pkg.id} iconUrl={pkg.icon_url} />}
                     label={
                       <Link
                         href={`/packages/${shortName(pkg.id)}`}
@@ -241,7 +240,7 @@ export function OverviewView() {
                   : undefined;
                 return (
                   <Row
-                    leading={<AgentMark />}
+                    leading={<AgentMark id={agent.id} />}
                     label={
                       <Link
                         href={`/agents/${shortName(agent.id)}`}
@@ -290,11 +289,7 @@ export function OverviewView() {
                 <ListRow
                   key={`${entry.kind}:${entry.id}:${entry.release.number}`}
                   leading={
-                    entry.kind === "agent" ? (
-                      <RobotIcon className="size-4" />
-                    ) : (
-                      <PackageIcon className="size-4" />
-                    )
+                    <IdentityMark id={entry.id} kind={entry.kind} size={24} />
                   }
                   title={`${entry.kind === "agent" ? entry.name : shortName(entry.id)} #${entry.release.number}`}
                   description={new Date(

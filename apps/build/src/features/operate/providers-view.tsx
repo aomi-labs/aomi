@@ -150,7 +150,7 @@ function CheckboxGlyph({ checked }: { checked: boolean }) {
       className={cn(
         "rounded-check flex size-4 shrink-0 items-center justify-center border transition-colors",
         checked
-          ? "bg-aomi-accent text-aomi-bg border-transparent"
+          ? "bg-aomi-action-primary text-aomi-action-ink border-transparent"
           : "border-aomi-muted-soft bg-transparent",
       )}
     >
