@@ -32,10 +32,10 @@ function embeddedSession(address: string, now: number, chainId?: number) {
   return {
     type: "provider/embedded-session-changed" as const,
     up: true,
-    providerId: "para",
-    uid: "para-session",
-    stableId: "para",
-    walletName: "Para",
+    providerId: "privy",
+    uid: "privy-session",
+    stableId: "privy",
+    walletName: "Privy",
     embeddedEvmAddress: address,
     chainId,
     now,
@@ -60,7 +60,7 @@ describe("WalletRegistry reducer", () => {
     });
     state = reduce(state, {
       type: "wagmi/connections-changed",
-      connections: [evm("para-1", "para", "0xaaa", "Para")],
+      connections: [evm("privy-1", "privy", "0xaaa", "Privy")],
       now: 10,
     });
     expect(state.activeByFamily.evm?.address).toBe("0xbbb");
@@ -69,7 +69,7 @@ describe("WalletRegistry reducer", () => {
     state = reduce(state, {
       type: "wagmi/connections-changed",
       connections: [
-        evm("para-1", "para", "0xaaa", "Para"),
+        evm("privy-1", "privy", "0xaaa", "Privy"),
         evm("rabby-new-uid", "rabby", "0xbbb", "Rabby"),
       ],
       now: 20,
@@ -91,7 +91,7 @@ describe("WalletRegistry reducer", () => {
     state = reduce(state, {
       type: "wagmi/connections-changed",
       connections: [
-        evm("para-1", "para", "0xaaa", "Para"),
+        evm("privy-1", "privy", "0xaaa", "Privy"),
         evm("mm-1", "metaMaskSDK", "0xbbb", "MetaMask"),
       ],
       now: 10,
@@ -104,25 +104,25 @@ describe("WalletRegistry reducer", () => {
     });
   });
 
-  it("falls back to Para when it is the only EVM connection", () => {
+  it("falls back to Privy when it is the only EVM connection", () => {
     let state = boot();
     state = reduce(state, {
       ...embeddedSession("0xAAA", 5),
     });
     state = reduce(state, {
       type: "wagmi/connections-changed",
-      connections: [evm("para-1", "para", "0xaaa", "Para")],
+      connections: [evm("privy-1", "privy", "0xaaa", "Privy")],
       now: 10,
     });
     state = reduce(state, { type: "wagmi/settled", now: 20 });
 
     expect(state.activeByFamily.evm).toMatchObject({
       address: "0xaaa",
-      stableId: "para",
+      stableId: "privy",
     });
   });
 
-  it("creates an active Para connection from the Para session when wagmi has none", () => {
+  it("creates an active Privy connection from the Privy session when wagmi has none", () => {
     let state = boot();
     state = reduce(state, {
       ...embeddedSession("0xAAA", 10, 8453),
@@ -132,20 +132,20 @@ describe("WalletRegistry reducer", () => {
     expect(state.connections).toContainEqual(
       expect.objectContaining({
         family: "evm",
-        uid: "para-session",
-        stableId: "para",
+        uid: "privy-session",
+        stableId: "privy",
         address: "0xaaa",
         chainId: 8453,
-        walletName: "Para",
+        walletName: "Privy",
       }),
     );
     expect(state.activeByFamily.evm).toMatchObject({
       address: "0xaaa",
-      stableId: "para",
+      stableId: "privy",
     });
   });
 
-  it("keeps external active while representing a connected Para session", () => {
+  it("keeps external active while representing a connected Privy session", () => {
     let state = boot();
     state = reduce(state, {
       ...embeddedSession("0xAAA", 10),
@@ -158,7 +158,7 @@ describe("WalletRegistry reducer", () => {
     state = reduce(state, { type: "wagmi/settled", now: 30 });
 
     expect(state.connections.map((connection) => connection.stableId)).toEqual(
-      expect.arrayContaining(["para", "rabby"]),
+      expect.arrayContaining(["privy", "rabby"]),
     );
     expect(state.activeByFamily.evm).toMatchObject({
       address: "0xbbb",
@@ -309,7 +309,7 @@ describe("WalletRegistry reducer", () => {
     ]);
   });
 
-  it("makes Para active after an explicit Para connect when the old active wallet is absent", () => {
+  it("makes Privy active after an explicit Privy connect when the old active wallet is absent", () => {
     let state = boot();
     state = reduce(state, {
       type: "wagmi/connections-changed",
@@ -337,12 +337,12 @@ describe("WalletRegistry reducer", () => {
 
     expect(state.activeByFamily.evm).toMatchObject({
       address: "0xaaa",
-      uid: "para-session",
-      stableId: "para",
+      uid: "privy-session",
+      stableId: "privy",
     });
   });
 
-  it("makes Para active after an explicit Para connect even if an external wallet is live", () => {
+  it("makes Privy active after an explicit Privy connect even if an external wallet is live", () => {
     let state = boot();
     state = reduce(state, {
       type: "wagmi/connections-changed",
@@ -360,13 +360,13 @@ describe("WalletRegistry reducer", () => {
 
     expect(state.activeByFamily.evm).toMatchObject({
       address: "0xaaa",
-      uid: "para-session",
-      stableId: "para",
+      uid: "privy-session",
+      stableId: "privy",
     });
     expect(state.intents.preferEmbeddedOnConnect).toBe(false);
   });
 
-  it("does not recreate the synthetic Para connection while locally detached", () => {
+  it("does not recreate the synthetic Privy connection while locally detached", () => {
     let state = boot();
     state = {
       ...state,
@@ -381,6 +381,28 @@ describe("WalletRegistry reducer", () => {
 
     expect(state.connections).toEqual([]);
     expect(state.activeByFamily.evm).toBeUndefined();
+  });
+
+  it("keeps an embedded account detached through late snapshots without dropping its address", () => {
+    let state = reduce(boot(), embeddedSession("0xAAA", 1));
+    state = reduce(state, { type: "wagmi/settled", now: 2 });
+    state = reduce(state, {
+      type: "user/disconnect-account",
+      uids: ["privy-session"],
+      address: "0xaaa",
+      isProviderOwnedAccount: true,
+      now: 3,
+    });
+    state = reduce(state, embeddedSession("0xAAA", 4));
+    expect(state.activeByFamily.evm).toBeUndefined();
+    expect(state.evmGrace.last).toBeNull();
+    expect(state.connections).toEqual([]);
+    expect(state.intents.droppedAddresses).toEqual([]);
+    state = reduce(state, {
+      type: "user/provider-reconnect-requested",
+      now: 5,
+    });
+    expect(state.activeByFamily.evm?.address).toBe("0xaaa");
   });
 
   it("stamps EVM grace once when the active connection vanishes and clears when it returns", () => {
@@ -421,14 +443,13 @@ describe("WalletRegistry reducer", () => {
       address: "0xBBB",
       uids: ["mm-1"],
       isProviderOwnedAccount: false,
-      othersRemain: false,
       now: 10,
     });
     state = {
       ...state,
       intents: {
         ...state.intents,
-        droppedAddresses: [...state.intents.droppedAddresses, "0xpara"],
+        droppedAddresses: [...state.intents.droppedAddresses, "0xdead"],
       },
     };
 
@@ -440,17 +461,17 @@ describe("WalletRegistry reducer", () => {
       stableId: "metaMaskSDK",
       now: 20,
     });
-    expect(state.intents.droppedAddresses).toEqual(["0xpara"]);
+    expect(state.intents.droppedAddresses).toEqual(["0xdead"]);
   });
 
-  it("clears local Para detach only for an explicit Para reconnect request", () => {
+  it("clears local Privy detach only for an explicit Privy reconnect request", () => {
     let state = boot();
     state = {
       ...state,
       intents: {
         ...state.intents,
         providerSessionDetached: true,
-        droppedAddresses: ["0xpara"],
+        droppedAddresses: ["0xdead"],
       },
     };
 
@@ -460,7 +481,7 @@ describe("WalletRegistry reducer", () => {
     });
 
     expect(state.intents.providerSessionDetached).toBe(false);
-    expect(state.intents.droppedAddresses).toEqual(["0xpara"]);
+    expect(state.intents.droppedAddresses).toEqual(["0xdead"]);
   });
 
   it("does not mark a dropped address when a same-address wallet remains", () => {
@@ -468,9 +489,8 @@ describe("WalletRegistry reducer", () => {
     state = reduce(state, {
       type: "user/disconnect-account",
       address: "0xAAA",
-      uids: ["para-1"],
+      uids: ["privy-1"],
       isProviderOwnedAccount: true,
-      othersRemain: true,
       markDroppedAddress: false,
       now: 10,
     });
@@ -492,7 +512,6 @@ describe("WalletRegistry reducer", () => {
       address: "0xBBB",
       uids: ["mm-1"],
       isProviderOwnedAccount: false,
-      othersRemain: false,
       now: 30,
     });
 
@@ -518,6 +537,31 @@ describe("WalletRegistry reducer", () => {
     expect(selectEvmIdentity(state, 31, 8453).address).toBeUndefined();
   });
 
+  it("ignores a late Solana snapshot after detach until a new connection request", () => {
+    const snapshot = {
+      type: "svm/changed",
+      publicKey: "sol",
+      walletName: "Solana",
+      now: 1,
+    } as const;
+    let state = reduce(boot(), snapshot);
+    state = reduce(state, {
+      type: "user/disconnect-family",
+      family: "svm",
+      now: 2,
+    });
+    state = reduce(state, { ...snapshot, now: 3 });
+    expect(state.activeByFamily.svm).toBeUndefined();
+    expect(state.connections.some((row) => row.family === "svm")).toBe(false);
+    state = reduce(state, {
+      type: "svm/connect-requested",
+      walletName: "Solana",
+      now: 4,
+    });
+    state = reduce(state, { ...snapshot, now: 5 });
+    expect(state.activeByFamily.svm?.address).toBe("sol");
+  });
+
   it("tracks and clears a pending SVM connect request", () => {
     let state = boot();
     state = reduce(state, {
@@ -541,15 +585,15 @@ describe("WalletRegistry reducer", () => {
     });
   });
 
-  it("preserves Para embedded Solana when external Solana adapter changes", () => {
+  it("preserves Privy embedded Solana when external Solana adapter changes", () => {
     let state = boot();
     state = reduce(state, {
       type: "svm/changed",
-      publicKey: "para-sol",
-      uid: "para-solana-session",
-      stableId: "para",
+      publicKey: "privy-sol",
+      uid: "privy-solana-session",
+      stableId: "privy",
       kind: "embedded-session",
-      walletName: "Para Solana",
+      walletName: "Privy Solana",
       now: 10,
     });
     state = reduce(state, {
@@ -562,9 +606,9 @@ describe("WalletRegistry reducer", () => {
     expect(state.connections).toContainEqual(
       expect.objectContaining({
         family: "svm",
-        stableId: "para",
+        stableId: "privy",
         kind: "embedded-session",
-        address: "para-sol",
+        address: "privy-sol",
       }),
     );
 
@@ -577,7 +621,7 @@ describe("WalletRegistry reducer", () => {
 
     expect(state.connections).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ stableId: "para", address: "para-sol" }),
+        expect.objectContaining({ stableId: "privy", address: "privy-sol" }),
         expect.objectContaining({
           stableId: "Phantom",
           address: "phantom-sol",
@@ -588,10 +632,10 @@ describe("WalletRegistry reducer", () => {
     state = reduce(state, {
       type: "svm/changed",
       publicKey: null,
-      uid: "para-solana-session",
-      stableId: "para",
+      uid: "privy-solana-session",
+      stableId: "privy",
       kind: "embedded-session",
-      walletName: "Para Solana",
+      walletName: "Privy Solana",
       now: 40,
     });
 
@@ -601,7 +645,7 @@ describe("WalletRegistry reducer", () => {
     expect(
       state.connections.some(
         (connection) =>
-          connection.family === "svm" && connection.stableId === "para",
+          connection.family === "svm" && connection.stableId === "privy",
       ),
     ).toBe(false);
   });

@@ -41,7 +41,6 @@ const bodySchema = z.object({
   tokenKind: z.string().trim().min(1).optional(),
   providerToken: z.string().min(1),
   expectedSubject: z.string().min(1).optional(),
-  keyId: z.string().trim().min(1).optional(),
 });
 
 export function aomiProviderAuthPlugin(): BetterAuthPlugin {

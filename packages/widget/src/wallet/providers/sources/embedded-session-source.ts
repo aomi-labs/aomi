@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect } from "react";
 import type { WalletRegistryStore } from "@/wallet/registry/store";
 
 export type EmbeddedSessionSourceSnapshot = {
@@ -26,18 +26,7 @@ export function useEmbeddedSessionSource(
     up,
     walletName,
   } = snapshot;
-  const snapshotKey = useMemo(
-    () =>
-      `${up ? "up" : "down"}:${providerId}:${uid}:${stableId}:${walletName}:${
-        embeddedEvmAddress?.toLowerCase() ?? ""
-      }:${chainId ?? ""}`,
-    [chainId, embeddedEvmAddress, providerId, stableId, uid, up, walletName],
-  );
-  const previousKeyRef = useRef<string | null>(null);
-
   useEffect(() => {
-    if (previousKeyRef.current === snapshotKey) return;
-    previousKeyRef.current = snapshotKey;
     store.dispatch({
       type: "provider/embedded-session-changed",
       up,
@@ -55,7 +44,6 @@ export function useEmbeddedSessionSource(
     providerId,
     stableId,
     store,
-    snapshotKey,
     uid,
     up,
     walletName,

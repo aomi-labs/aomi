@@ -2382,7 +2382,6 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
 describe("portal surface: removed routes", () => {
   it.each([
     ["POST", "/api/delegation/privy/begin"],
-    ["POST", "/api/delegation/para/begin"],
     ["GET", "/api/widget/v1/execution-profile"],
     ["PUT", "/api/widget/v1/aa-accounts/8453"],
     ["POST", "/api/widget/v1/signing-requests/sign%3Aabc"],

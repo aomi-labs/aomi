@@ -7,7 +7,6 @@ import { evmConnectorUid } from "@/wallet/wallet-utils";
 export type EvmAccountDisconnectPlan = {
   connectorIds: Set<string>;
   isProviderOwnedAccount: boolean;
-  otherConnectionsRemain: boolean;
   sameAddressConnectionsRemain: boolean;
   shouldMarkDroppedAddress: boolean;
   targetAddress: string;
@@ -17,11 +16,12 @@ export function planEvmAccountDisconnect({
   target,
   connections,
 }: {
-  target: Pick<AomiAccount, "id" | "address" | "connectorIds" | "manageable">;
+  target: Pick<AomiAccount, "id" | "address" | "connectorIds" | "walletKind">;
   connections: readonly WagmiConnectionShape[];
 }): EvmAccountDisconnectPlan {
   const targetAddress = target.address.toLowerCase();
-  const isProviderOwnedAccount = Boolean(target.manageable);
+  const isProviderOwnedAccount =
+    target.walletKind === "embedded" || target.walletKind === "smart_account";
   const targetUid = evmConnectorUid(target.id);
   const targetConnectorIds = new Set(
     isProviderOwnedAccount
@@ -50,9 +50,9 @@ export function planEvmAccountDisconnect({
   return {
     connectorIds,
     isProviderOwnedAccount,
-    otherConnectionsRemain: remainingConnections.length > 0,
     sameAddressConnectionsRemain,
-    shouldMarkDroppedAddress: !sameAddressConnectionsRemain,
+    shouldMarkDroppedAddress:
+      !isProviderOwnedAccount && !sameAddressConnectionsRemain,
     targetAddress,
   };
 }

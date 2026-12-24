@@ -824,7 +824,7 @@ describe("manager cutover routing", () => {
       "/api/account/grants",
       "/api/account/packages",
       "/api/account/channels/channel_1/extra",
-      "/api/account/providers/para/agent-wallet",
+      "/api/account/providers/privy/agent-wallet",
     ]) {
       const route = resolveRoute(
         new URL(`https://api-staging.aomi.dev${path}`),

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { findAomiUserById } from "../db/queries";
+import { findAomiUserById, findAuthIdentityById } from "../db/queries";
+import { getWidgetProvider } from "../providers";
 import { WIDGET_TOKEN_PREFIX, widgetBearerToken } from "../principal";
 import { observedWidgetOrigin } from "./origin";
 import {
@@ -76,7 +77,7 @@ export async function resolveWidgetSession(input: {
   const active = input.isUserActive
     ? await input.isUserActive(ticket.userId)
     : Boolean(await findAomiUserById(ticket.userId));
-  if (!active) return null;
+  if (!active || !(await currentLogin(ticket))) return null;
   return {
     userId: ticket.userId,
     origin: ticket.origin,
@@ -144,9 +145,33 @@ export async function validateWidgetSessionBinding(input: {
   ) {
     return false;
   }
-  return Boolean(await findAomiUserById(ticket.userId));
+  return Boolean(await findAomiUserById(ticket.userId)) && currentLogin(ticket);
 }
 
+// A ticket cannot outlive its provider registration, user binding or app.
+async function currentLogin(ticket: {
+  userId: string;
+  authMethod: string;
+  providerIdentityId?: string;
+}): Promise<boolean> {
+  const { authMethod, providerIdentityId } = ticket;
+  if (!providerIdentityId)
+    return (
+      authMethod === "anonymous" ||
+      authMethod === "siwe" ||
+      authMethod === "siws"
+    );
+  const provider = getWidgetProvider(authMethod);
+  if (!provider?.policy.widgetEnabled) return false;
+  const identity = await findAuthIdentityById(providerIdentityId);
+  return Boolean(
+    identity &&
+    identity.userId === ticket.userId &&
+    identity.provider === authMethod &&
+    identity.revokedAt === null &&
+    provider.acceptsIdentity(identity),
+  );
+}
 
 function sessionIdentifier(token: string): string {
   return `${WIDGET_SESSION_NAMESPACE}${createHash("sha256").update(token).digest("hex")}`;

@@ -60,8 +60,7 @@ export async function verifyConsumer({ origin, upstream, css, provider }) {
     });
     const startedAt = performance.now();
     page.on("request", (request) => {
-      if (/privy|para-adapter/.test(request.url()))
-        providerRequests.push(request.url());
+      if (/privy/.test(request.url())) providerRequests.push(request.url());
     });
     await page.goto(origin);
     const widgets = page.locator(".aomi-widget");
@@ -170,12 +169,6 @@ export async function verifyConsumer({ origin, upstream, css, provider }) {
       assert.ok(
         providerRequests.some((url) => url.includes(`${provider}-adapter`)),
         "Chosen embedded wallet loads its own provider island",
-      );
-      const other = provider === "privy" ? "para" : "privy";
-      assert.equal(
-        providerRequests.some((url) => url.includes(`${other}-adapter`)),
-        false,
-        "Chosen embedded wallet does not load the other provider island",
       );
     }
     stage = "host-stylesheet-isolation";

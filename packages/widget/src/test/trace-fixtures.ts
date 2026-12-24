@@ -386,7 +386,7 @@ export const SCENARIOS: Scenario[] = [
               [ARBITRUM, "Hot wallet"],
               [BASE, "other Wallet"],
               [BASE, "Privy wallet"],
-              [ETHEREUM, "Para wallet"],
+              [ETHEREUM, "Privy wallet"],
             ] as const
           ).map(([on, name]) =>
             balance(on, "0", "USDT", name, { group: USDT_GROUP }),

@@ -15,7 +15,6 @@ export default defineConfig({
       "@aomi-labs/client/browser-auth": resolve(workspaceDir, "packages/client/src/browser-auth.ts"),
       "@aomi-labs/client": resolve(workspaceDir, "packages/client/src"),
       "@aomi-labs/react": resolve(workspaceDir, "packages/react/src"),
-      "@getpara/react-sdk/styles.css": resolve(appDir, "src/test/empty-style.ts"),
     },
   },
   test: {

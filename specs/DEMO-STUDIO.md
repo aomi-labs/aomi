@@ -153,14 +153,14 @@ execution.
 
 Recordings use the portal's E2E executor, not the production wallet stack:
 `viem` / `@solana/web3.js` + `tweetnacl` + an HMAC session cookie, with **zero
-`@getpara/*` imports**. The `providers/para/` adapter is not on the recording
+`@privy-io/*` imports**. The `providers/privy/` adapter is not on the recording
 path.
 
 Consequence for claims: a take proves the agent, backend, skills, permit,
 simulation, broadcast and chain state — it proves **nothing** about the wallet
-integration. And because the stub hardcodes `walletProvider: "para"`, the
-account chip in current takes shows a **Para badge it has not earned**; relabel
-the stub or wire real Para before any partner-facing cut.
+integration. And because the stub hardcodes `sessionProvider: "privy"`, the
+account chip in current takes shows a **Privy badge it has not earned**; relabel
+the stub or wire real Privy before any partner-facing cut.
 
 Full detail, including why no signature popup appears (`client_auto` mode + the
 permit ceremony) and caption guidance: `demo/README.md` → "What a take proves —

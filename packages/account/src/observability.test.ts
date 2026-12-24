@@ -17,7 +17,7 @@ describe("account observers", () => {
     const observer = vi.fn();
     const diagnostic = {
       kind: "provider.credential_rejected",
-      attributes: { provider: "para", subject_present: true },
+      attributes: { provider: "privy", subject_present: true },
       context: {
         routeFamily: "/api/auth/[...all]",
         operation: "account.provider_exchange",

@@ -452,17 +452,6 @@ function AomiEvmExternalWalletProvider({
     }),
     [evmWallets, persistExternalWallet, routing.routedChains],
   );
-  const authAdapterAvailable =
-    authAdapter?.isAvailable?.({ auth, providers }) ?? true;
-  useEffect(() => {
-    if (!authAdapter || authAdapterAvailable) return;
-    console.warn(
-      `[aomi-wallet-kit] Auth provider "${authAdapter.id}" is requested by \`auth\` but unavailable: its public credential is missing (providers.${authAdapter.id} apiKey/appId). The wallet picker will show browser wallets only.`,
-    );
-  }, [authAdapter, authAdapterAvailable]);
-  const shouldUseAuthAdapter = Boolean(
-    authAdapter?.renderComposer && authAdapterAvailable,
-  );
   const runtimeChildren = (
     <MaybeSvmWalletProvider resolvedSvm={resolvedSvm}>
       <WalletChainRouter
@@ -473,7 +462,7 @@ function AomiEvmExternalWalletProvider({
         <WalletKitComposerOutlet
           account={account}
           auth={auth}
-          authAdapter={shouldUseAuthAdapter ? authAdapter : undefined}
+          authAdapter={authAdapter}
           execution={execution}
           providers={providers}
           resolvedSvm={resolvedSvm}
@@ -486,12 +475,7 @@ function AomiEvmExternalWalletProvider({
     </MaybeSvmWalletProvider>
   );
   // The provider SDK itself (`authAdapter.wrap`) is mounted above, by the islands.
-  return shouldUseAuthAdapter && authAdapter?.renderEvmRuntimeProvider ? (
-    authAdapter.renderEvmRuntimeProvider({
-      config: evmConfig,
-      children: runtimeChildren,
-    })
-  ) : (
+  return (
     <DefaultEvmRuntimeProvider
       config={evmConfig}
       reconnectOnMount={persistExternalWallet}
@@ -619,24 +603,6 @@ function WalletAuthBridge({
   );
 }
 
-/** Hands the previous runtime's kit over when the active provider changes. */
-function RuntimeMount({
-  store,
-  children,
-}: {
-  store: WalletAuthStore;
-  children: ReactNode;
-}) {
-  useLayoutEffect(
-    () => () => {
-      store.beginHandover();
-      store.publishFailure(null);
-    },
-    [store],
-  );
-  return <>{children}</>;
-}
-
 /** One provider SDK. It stays mounted once loaded; only the active one hosts the runtime. */
 function ProviderShell({
   adapter,
@@ -675,11 +641,10 @@ function ProviderShell({
     : children;
 }
 
-type LoadedAdapter = WalletProviderAdapter | "failed";
+type LoadedAdapter = WalletProviderAdapter | { failure: string };
 
 function useLoadedAdapters(
   ids: readonly string[],
-  onFailed: (id: string, message: string) => void,
 ): Record<string, LoadedAdapter> {
   const [loaded, setLoaded] = useState<Record<string, LoadedAdapter>>({});
   const loading = useRef(new Set<string>());
@@ -687,26 +652,24 @@ function useLoadedAdapters(
     for (const id of ids) {
       const adapter = getWalletProvider(id);
       if (!adapter || loaded[id] || loading.current.has(id)) continue;
-      if (!adapter.load) {
-        setLoaded((current) => ({ ...current, [id]: adapter }));
-        continue;
-      }
+      if (!adapter.load) continue;
       loading.current.add(id);
       void adapter
         .load()
-        .then((next) => setLoaded((current) => ({ ...current, [id]: next })))
+        .then((next) => {
+          if (next.id !== id) throw new Error("Wallet adapter ID mismatch");
+          setLoaded((current) => ({ ...current, [id]: next }));
+        })
         .catch((error: unknown) => {
-          setLoaded((current) => ({ ...current, [id]: "failed" }));
-          onFailed(
-            id,
+          const failure =
             error instanceof MissingWalletSdkError
               ? error.message
-              : `Couldn’t load ${id}. Choose the provider again to retry.`,
-          );
+              : `Couldn’t load ${id}. Choose the provider again to retry.`;
+          setLoaded((current) => ({ ...current, [id]: { failure } }));
         })
         .finally(() => loading.current.delete(id));
     }
-  }, [ids, loaded, onFailed]);
+  }, [ids, loaded]);
   // Adapters registered without a loader are ready on the first render.
   return useMemo(() => {
     const ready: Record<string, LoadedAdapter> = { ...loaded };
@@ -733,12 +696,10 @@ function WalletIslands({
 }) {
   const [queryClient] = useState(() => new QueryClient());
   useEffect(() => {
-    if (unknownProvider)
-      store.publishFailure(
-        `Unknown wallet provider "${unknownProvider}". Use auth type "privy", "para" or "browser_wallet".`,
-      );
+    if (unknownProvider !== undefined)
+      store.publishFailure(`Unknown wallet provider "${unknownProvider}".`);
   }, [store, unknownProvider]);
-  // Provider SDKs only host the EVM runtime; an SVM-only kit runs without them.
+  // The provider composer currently requires an EVM runtime.
   const evmEnabled = props.wallets?.evm !== false;
   const { warmProviders, fail } = signIn;
   const shellIds = useMemo(
@@ -750,14 +711,32 @@ function WalletIslands({
         : [],
     [active, evmEnabled, warmProviders],
   );
-  const adapters = useLoadedAdapters(shellIds, fail);
+  const adapters = useLoadedAdapters(shellIds);
   const activeAdapter = active ? adapters[active] : undefined;
-  const activeLoading = Boolean(
-    active && getWalletProvider(active)?.load && !activeAdapter,
-  );
-  const runtimeAdapter = activeAdapter === "failed" ? undefined : activeAdapter;
-  const runtime = activeLoading ? null : (
-    <RuntimeMount key={active ?? "browser-wallet"} store={store}>
+  const runtimeAdapter =
+    activeAdapter && "id" in activeAdapter ? activeAdapter : undefined;
+  const unavailable =
+    !evmEnabled ||
+    (runtimeAdapter &&
+      (!runtimeAdapter.renderComposer ||
+        runtimeAdapter.isAvailable?.({ auth, providers: props.providers }) ===
+          false));
+  useEffect(() => {
+    if (active && activeAdapter && "failure" in activeAdapter) {
+      fail(active, activeAdapter.failure);
+    } else if (active && unavailable) {
+      fail(
+        active,
+        `Wallet provider "${active}" is unavailable. Check its configuration.`,
+      );
+    }
+  }, [active, activeAdapter, unavailable, fail]);
+
+  // Browser wallets are a deliberate host choice. An unavailable or still
+  // loading SDK leaves the shell mounted without a runtime or a signer.
+  const runtime =
+    unknownProvider !== undefined ||
+    (active && (!runtimeAdapter || unavailable)) ? null : (
       <AomiExternalWalletProvider
         {...props}
         auth={auth}
@@ -765,20 +744,16 @@ function WalletIslands({
       >
         {null}
       </AomiExternalWalletProvider>
-    </RuntimeMount>
-  );
-  const runtimeInShell = Boolean(
-    runtimeAdapter && active && shellIds.includes(active),
-  );
+    );
   return (
     <QueryClientProvider client={queryClient}>
       <WalletAuthPublisherContext.Provider value={store.publish}>
         {shellIds.map((id) => {
           const adapter = adapters[id];
-          if (!adapter || adapter === "failed") return null;
+          if (!adapter || "failure" in adapter) return null;
           return (
             <ProviderShell
-              key={id}
+              key={JSON.stringify([id, adapter.instanceId?.(props.providers)])}
               adapter={adapter}
               auth={auth}
               active={id === active}
@@ -789,14 +764,14 @@ function WalletIslands({
             </ProviderShell>
           );
         })}
-        {runtimeInShell ? null : runtime}
+        {active ? null : runtime}
       </WalletAuthPublisherContext.Provider>
     </QueryClientProvider>
   );
 }
 
 class WalletIslandErrorBoundary extends Component<
-  { children: ReactNode; store: WalletAuthStore; provider?: string },
+  { children: ReactNode; store: WalletAuthStore },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -804,11 +779,12 @@ class WalletIslandErrorBoundary extends Component<
     return { failed: true };
   }
   // Choosing another provider retries without remounting the SDKs that work.
-  componentDidUpdate(previous: { provider?: string }) {
-    if (this.state.failed && previous.provider !== this.props.provider)
+  componentDidUpdate(previous: { store: WalletAuthStore }) {
+    if (this.state.failed && previous.store !== this.props.store)
       this.setState({ failed: false });
   }
   componentDidCatch() {
+    this.props.store.publish(AOMI_BOOTING_WALLET_KIT);
     this.props.store.publishFailure(
       "Couldn’t start the wallet provider. Choose it again to retry.",
     );
@@ -819,7 +795,6 @@ class WalletIslandErrorBoundary extends Component<
 }
 
 export function AomiWalletKitProvider(input: AomiWalletKitProviderInput) {
-  const [store] = useState(createWalletAuthStore);
   const props =
     detectProviderSugar(input) ?? (input as AomiWalletKitProviderProps);
   const presetProvider =
@@ -828,11 +803,24 @@ export function AomiWalletKitProvider(input: AomiWalletKitProviderInput) {
     props.auth === undefined && presetProvider
       ? ({ provider: presetProvider } satisfies AuthConfig)
       : props.auth;
-  const authProvider =
-    auth !== false && auth?.provider ? auth.provider : undefined;
-  const knownProvider =
-    authProvider && getWalletProvider(authProvider) ? authProvider : undefined;
-  const signIn = useSocialSignIn(store, knownProvider);
+  const authProvider = auth ? auth.provider : undefined;
+  const selected = authProvider ? getWalletProvider(authProvider) : undefined;
+  const knownProvider = selected?.id;
+  const instance = selected?.instanceId?.(props.providers);
+  // A stale publisher retains its own store. It cannot replace the selected
+  // session or expose a previous signer's methods while a new SDK loads.
+  const backendUrl =
+    props.account && props.account.mode === "aomi-backend"
+      ? (props.account.baseUrl ?? "")
+      : "";
+  const scope = JSON.stringify([
+    backendUrl,
+    props.agent,
+    Boolean(props.initializing),
+    props.wallets?.evm !== false,
+  ]);
+  const store = useMemo(createWalletAuthStore, [authProvider, instance, scope]);
+  const signIn = useSocialSignIn(store, knownProvider, scope, props.providers);
   const [sheetChannel] = useState(createSheetChannel);
   const networkPreferencesStorageKey =
     props.account && props.account.mode === "aomi-backend"
@@ -842,10 +830,7 @@ export function AomiWalletKitProvider(input: AomiWalletKitProviderInput) {
   return (
     <WidgetStorageProvider
       scope={{
-        backendUrl:
-          props.account && props.account.mode === "aomi-backend"
-            ? (props.account.baseUrl ?? "")
-            : "",
+        backendUrl,
         agentScope: props.agent,
       }}
     >
@@ -874,8 +859,7 @@ export function AomiWalletKitProvider(input: AomiWalletKitProviderInput) {
               {!props.initializing && (
                 <WalletIslandErrorBoundary
                   store={store}
-                  provider={knownProvider}
-                  key={signIn.attempt}
+                  key={JSON.stringify([scope, signIn.attempt])}
                 >
                   <WalletIslands
                     store={store}

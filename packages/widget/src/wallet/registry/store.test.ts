@@ -19,9 +19,6 @@ function executors(): CommandExecutors & {
     async wagmiDisconnect(uid: string) {
       calls.push(["wagmi/disconnect", uid]);
     },
-    async providerLogout() {
-      calls.push(["provider/logout"]);
-    },
   };
 }
 
@@ -51,6 +48,27 @@ describe("WalletRegistryStore", () => {
     vi.advanceTimersByTime(SETTLE_QUIET_MS);
     expect(store.getSnapshot().phase).toBe("stable");
     store.dispose();
+  });
+
+  it("ignores late SDK events after its session is disposed", () => {
+    const store = new WalletRegistryStore({
+      executors: executors(),
+      storageKey: KEY,
+      initialNow: 0,
+    });
+    const snapshot = store.getSnapshot();
+    const subscriber = vi.fn();
+    store.subscribe(subscriber);
+    store.dispose();
+    store.dispatch({
+      type: "svm/changed",
+      publicKey: "late",
+      walletName: "Solana",
+      now: 1,
+    });
+    expect(store.getSnapshot()).toBe(snapshot);
+    expect(subscriber).not.toHaveBeenCalled();
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   it("notifies subscribers and persists active changes", () => {
@@ -91,7 +109,6 @@ describe("WalletRegistryStore", () => {
       address: "0xABC",
       uids: ["mm-1"],
       isProviderOwnedAccount: false,
-      othersRemain: false,
       now: 1,
     });
     await Promise.resolve();
@@ -296,7 +313,6 @@ describe("WalletRegistryStore", () => {
         address: "0xABC",
         uids: ["mm-1"],
         isProviderOwnedAccount: false,
-        othersRemain: false,
         now: 1,
       }),
     ).not.toThrow();

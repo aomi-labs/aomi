@@ -18,7 +18,7 @@ export type WalletAccountMenuOptions = {
    * it wrapped instead of clipping it mid-sentence.
    */
   noticeLine?: string;
-  /** Menu header wallet label (e.g. MetaMask, Para). */
+  /** Menu header wallet label (e.g. MetaMask, Privy). */
   walletLabel?: string;
   /** Shown on the Theme row trailing label. */
   themeLabel?: string;

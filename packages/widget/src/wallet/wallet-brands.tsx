@@ -32,12 +32,6 @@ export const RainbowMark = markup(
   "#174299",
 );
 
-export const ParaMark = markup(
-  "-1 -1 27 26",
-  '<path d="M16.7506 0.114342H7.01716V13.267C7.01716 14.2305 6.24304 15.0128 5.28576 15.0128H0V23.8289H8.74337V18.4992C8.74337 17.5357 9.51749 16.7534 10.4748 16.7534H16.8854C21.4904 16.7534 25.2124 12.9517 25.1363 8.29101C25.0603 3.63032 21.2761 0.114342 16.7506 0.114342Z" fill="currentColor"/>',
-  "#FF4E1B",
-);
-
 // Connection marks: the apps and bots that use an account.
 
 /** The Telegram mark (Simple Icons). */
@@ -115,7 +109,6 @@ const WALLET_MARKS: Record<string, (p: BrandProps) => React.ReactNode> = {
   rainbow: RainbowMark,
   phantom: PhantomMark,
   backpack: BackpackMark,
-  para: ParaMark,
   privy: PrivyMark,
 };
 
@@ -129,7 +122,6 @@ export function resolveWalletBrandKey(value: string): string | null {
   if (key.includes("rainbow")) return "rainbow";
   if (key.includes("phantom")) return "phantom";
   if (key.includes("backpack")) return "backpack";
-  if (key.includes("para")) return "para";
   if (key.includes("privy")) return "privy";
   return null;
 }

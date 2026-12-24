@@ -15,12 +15,11 @@ sources_of_truth:
 
 # Wallet routing
 
-Portal exposes both configured account providers, Privy and Para, in the wallet
-picker. The host selects one provider SDK at a time and opens its sign-in flow;
-choosing a login provider does not grant delegation or select an Auto transaction account.
-The explicit provider choice is remembered on this browser. Restore it before
-mounting an SDK; a reload must neither open login again nor briefly exchange
-credentials from a different default provider.
+Portal offers Privy next to external wallets in the wallet picker. The Privy SDK
+loads only once chosen. Choosing it does not grant delegation or select an Auto
+transaction account. The choice is remembered on this browser. Restore it before
+mounting the SDK; a reload must not open login again. A remembered provider that
+no longer exists is ignored.
 
 The composer is the account-aware authority for wallet state. It intersects
 live transport connections with the account's linked wallets, provider signer
@@ -51,10 +50,7 @@ stored selection, exactly one eligible wallet is selected; multiple eligible
 wallets require an explicit choice. Connecting another wallet never takes over,
 while an explicit successful Link records that wallet as the selection.
 
-Authorization and bind requests name the exact operating signer. Para resolves
-that address to its SDK wallet ID, signs EIP-712 once and checks EVM recovery,
-or signs Solana message bytes unchanged. Its Web SDK returns Ed25519 signatures
-in base64. A mode stays pending until the existing backend permit commit
+Authorization and bind requests name the exact operating signer. A mode stays pending until the existing backend permit commit
 succeeds; no UI availability check replaces backend linked-owner, exact-wallet,
 expiry, or version checks.
 
@@ -84,7 +80,7 @@ requires another review; repeated confirmation cannot duplicate signing work.
 
 After confirmation, an embedded wallet may sign using its existing session
 without another popup. The dialog discloses this explicitly. Aomi does not force
-a native provider popup or block Para for lacking one. Ordinary signing is
+a native provider popup. Ordinary signing is
 unchanged. The backend still verifies the signed permit's exact authority,
 version, and expiry; the Aomi dialog is not cryptographic proof of user presence.
 
@@ -97,8 +93,8 @@ before new preparation; an explicit Venue choice for that same account stays
 Venue. Already-authorized agent accounts can be selected with **Use for this
 session**. This selection is session-local: select it again after a reload.
 Network/auth refreshes preserve it; an actual wallet switch or disconnect clears
-the prior account's route. Para's login address is never replaced implicitly
-with a Para agent address.
+the prior account's route. A login address is never replaced implicitly
+with an agent address.
 
 The shared `ClientSession` boundary refreshes AccountProfile and resolves the
 selected account with `UserState.route`. `route` only selects and never blocks

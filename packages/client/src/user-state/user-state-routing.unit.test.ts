@@ -34,7 +34,7 @@ function profile(
     user_accounts: [
       {
         address,
-        auth_provider: "para",
+        auth_provider: "privy",
         is_primary: true,
         provider_managed: true,
       },
@@ -52,7 +52,7 @@ function profile(
       {
         id: 1,
         address,
-        delegation_provider: "para",
+        delegation_provider: "privy",
         status: "active",
         kind: "agent_delegation",
         created_at: 0,
@@ -236,7 +236,7 @@ describe("preparation route selection", () => {
       { status: "revoked" as const },
       { revoked_at: 1 },
       { expires_at: 1 },
-      { delegation_provider: "privy" },
+      { delegation_provider: "other" },
       { address: { chain: "svm" as const, address: "solana" } },
     ];
     for (const change of cases) {

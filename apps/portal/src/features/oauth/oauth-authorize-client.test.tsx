@@ -97,7 +97,7 @@ const account = {
   wallets: [],
   linkedAccounts: [
     { provider: "privy", subject: "did:privy:user" },
-    { provider: "para", subject: "other" },
+    { provider: "other-provider", subject: "other" },
   ],
 };
 const completion = {

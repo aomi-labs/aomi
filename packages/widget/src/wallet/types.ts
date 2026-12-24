@@ -56,8 +56,8 @@ export type AomiNetworkTarget =
   | { family: "evm"; chainId: number }
   | { family: "svm"; networkId: string };
 export type AomiWalletKind = "eoa" | "smart-account";
-export type SessionProvider = "para" | "privy" | "custom" | (string & {});
-export type EmbeddedProvider = "para" | "privy" | "aomi" | (string & {});
+export type SessionProvider = "privy" | "custom" | (string & {});
+export type EmbeddedProvider = "privy" | "aomi" | (string & {});
 export type AuthProviderId = SessionProvider | "none" | "baseAccount";
 export type WalletSource =
   | "injected"
@@ -97,7 +97,7 @@ export type AomiSessionIdentity = {
   chainId?: number;
   /**
    * Connected SVM (Solana) wallet pubkey, base58. Independent of
-   * `address` — a Para-backed session can carry both an EVM and a
+   * `address` — one session can carry both an EVM and a
    * Solana wallet under one identity.
    */
   svmAddress?: string;
@@ -109,7 +109,7 @@ export type AomiSessionIdentity = {
   walletSource?: WalletSource;
   /** Stable subject inside the wallet provider, when exposed. */
   walletProviderSubject?: string;
-  /** Auth method used within the wallet platform (Para OAuth, etc). */
+  /** Auth method used within the wallet platform. */
   authMethod?: AomiLoginMethod;
   /** Verified auth value from the wallet platform, such as email or phone. */
   authValue?: string;
@@ -152,7 +152,7 @@ export type AomiWalletOptionKind =
 /**
  * One connectable wallet or sign-in surface the adapter can activate.
  * UIs render these as normal wallet rows while the adapter remains free
- * to route the click through Para, Privy, wagmi, wallet-adapter, etc.
+ * to route the click through Privy, wagmi, wallet-adapter, etc.
  */
 export type AomiWalletOption = {
   /** Warm a lazily installed provider on hover/focus. */
@@ -176,7 +176,7 @@ export type AomiAccountAction =
 
 /**
  * One wallet account known to the adapter, tagged by family. The registry
- * may hold several per family (e.g. MetaMask + Para-embedded EVM), but only
+ * may hold several per family (e.g. MetaMask + Privy-embedded EVM), but only
  * one per family is `active` (the live account reported to the backend).
  */
 export type AomiAccount = {
@@ -190,7 +190,7 @@ export type AomiAccount = {
   address: string;
   /** Short display label, e.g. formatted address. */
   label?: string;
-  /** Human wallet name, e.g. "MetaMask", "Phantom", "Para". */
+  /** Human wallet name, e.g. "MetaMask", "Phantom", "Privy". */
   walletName?: string;
   /** Provider that owns this account when it is an embedded/provider wallet. */
   provider?: SessionProvider | EmbeddedProvider;
@@ -203,7 +203,7 @@ export type AomiAccount = {
   /** True when this is the live account for its family. */
   active: boolean;
   /**
-   * True when this account exposes an in-app management surface (e.g. the Para
+   * True when this account exposes an in-app management surface (e.g. the Privy
    * account modal). UIs render a "manage" affordance for it; external wallets
    * managed only in their own extension (MetaMask, Phantom) leave it unset.
    * The handler is the adapter's `openAccountUI({ family })`.
@@ -214,13 +214,7 @@ export type AomiAccount = {
    * disconnect / select action from account state. */
   actions?: readonly AomiAccountAction[];
   linked?: boolean;
-  linkedVia?:
-    | "para"
-    | "privy"
-    | "challenge"
-    | "import"
-    | "observed"
-    | (string & {});
+  linkedVia?: "privy" | "challenge" | "import" | "observed" | (string & {});
   capability?: "read" | "write";
 };
 
@@ -335,7 +329,7 @@ export type AomiWalletKit = {
   /**
    * EVM wallet connectors the adapter can attach to. This keeps the picker
    * wallet-brand-first even when the actual connector plumbing comes from
-   * Para/Privy/wagmi.
+   * Privy/wagmi.
    */
   evmWallets?: readonly AomiWalletOption[];
   /**
@@ -361,7 +355,7 @@ export type AomiWalletKit = {
   /**
    * Disconnect from the wallet. By default disconnects everything;
    * pass `{ family }` to disconnect a specific family while leaving the
-   * other connected (e.g. drop just Solana while keeping the EVM Para
+   * other connected (e.g. drop just Solana while keeping the EVM Privy
    * session, or vice versa). `{ family: "all" }` clears both.
    *
    * Adapters that can't selectively disconnect should still implement

@@ -3025,7 +3025,7 @@ describe("message commits", () => {
   });
 
   it("signs with a wallet that has only signMessage and signTypedData", async () => {
-    // The CLI, headless, Privy and Para adapters: no prepared-message signer.
+    // The CLI, headless and Privy adapters: no prepared-message signer.
     const signMessage = vi.fn(async () => ({ signature: "0xsigned" }));
     const signTypedData = vi.fn(async () => "0xsigned");
     const switchChain = vi.fn(async () => undefined);
@@ -3320,7 +3320,7 @@ describe("Solana batches", () => {
   });
 });
 
-/** An embedded wallet (Para) whose provider sends cannot be made durable: it
+/** An embedded wallet whose provider sends cannot be made durable: it
  * exposes sign-only and broadcast, so Commit Service stores the signed bytes,
  * nonce pinned, before anything is broadcast. */
 describe("embedded wallets that sign before broadcast", () => {
@@ -3412,8 +3412,8 @@ describe("embedded wallets that sign before broadcast", () => {
     const signTransaction = vi
       .fn()
       .mockRejectedValueOnce(
-        Object.assign(new Error("Para signing did not finish in time"), {
-          name: "ParaSigningIncompleteError",
+        Object.assign(new Error("Signing did not finish in time"), {
+          name: "SigningIncompleteError",
         }),
       )
       .mockResolvedValueOnce("0xsigned");

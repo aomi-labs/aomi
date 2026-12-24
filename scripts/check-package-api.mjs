@@ -123,7 +123,6 @@ for (const directory of packages) {
       ".": 480 * 1024,
       "./frame": 440 * 1024,
       "./host-composition": 350 * 1024,
-      "./providers/para": 65 * 1024,
       "./providers/privy": 65 * 1024,
     };
     const importPath = (entry) =>
@@ -157,7 +156,7 @@ for (const directory of packages) {
       );
       if ([".", "./frame", "./host-composition"].includes(entry)) {
         assert.equal(
-          [...externals].some((name) => /^@(privy-io|getpara)\//.test(name)),
+          [...externals].some((name) => /^@privy-io\//.test(name)),
           false,
           `Default ${entry} statically imports an optional wallet SDK`,
         );

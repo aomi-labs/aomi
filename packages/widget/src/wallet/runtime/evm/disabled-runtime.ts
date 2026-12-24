@@ -10,7 +10,6 @@ const disabledExecutors: CommandExecutors = {
   wagmiReconnect: async () => undefined,
   wagmiConnect: async () => undefined,
   wagmiDisconnect: async () => undefined,
-  providerLogout: async () => undefined,
 };
 
 function rejectDisabledEvm(): never {

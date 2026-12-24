@@ -133,7 +133,10 @@ export function AgentWalletsSection({
     );
 
   const live = data.wallets.filter((wallet) => wallet.archived_at === null);
-  const archived = data.wallets.filter((wallet) => wallet.archived_at !== null);
+  // An archived wallet without a key can never be restored, so it is not shown.
+  const archived = data.wallets.filter(
+    (wallet) => wallet.archived_at !== null && wallet.addresses.length > 0,
+  );
   const shown = allOpen
     ? live
     : shownWallets(live, (wallet) =>

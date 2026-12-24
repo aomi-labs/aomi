@@ -2,7 +2,7 @@ import type { LinkedAuthAccount } from "@/wallet/account/types";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 
-type LoginProvider = "para" | "privy";
+type LoginProvider = "privy";
 
 export type LoginGroup = {
   key: string;
@@ -12,12 +12,11 @@ export type LoginGroup = {
 };
 
 export function loginProvider(value?: string): LoginProvider | undefined {
-  const provider = value?.toLowerCase();
-  return provider === "para" || provider === "privy" ? provider : undefined;
+  return value?.toLowerCase() === "privy" ? "privy" : undefined;
 }
 
 export const providerName = (provider: LoginProvider) =>
-  provider === "para" ? "Para" : "Privy";
+  ({ privy: "Privy" })[provider];
 
 export const familyTag = (family: WalletFamily) =>
   family === "evm" ? "EVM" : "SVM";
@@ -97,7 +96,7 @@ export function familySlots(rows: readonly WalletRow[]) {
 
 /**
  * Wallets (linked external addresses, then the one waiting to be verified), then one
- * group per Para or Privy login with its addresses. The account graph does
+ * group per Privy login with its addresses. The account graph does
  * not say which login owns an embedded address, so a provider's addresses
  * sit under its first login.
  */
@@ -156,7 +155,7 @@ export function addressSummary(rows: readonly WalletRow[]): string {
 export type WalletGroup = { title: string; rows: WalletRow[] };
 
 /**
- * Rows grouped by wallet, the way the account list groups them: a Para or
+ * Rows grouped by wallet, the way the account list groups them: a
  * Privy login's addresses together, an agent wallet's addresses (they share
  * its name) together, and a wallet app's addresses of one name together.
  * A wallet holds one address per family, so a second address of the same

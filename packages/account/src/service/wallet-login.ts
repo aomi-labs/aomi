@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { APIError } from "better-auth/api";
+import { IdentityConflictError } from "./identity-conflict";
 import { createLocalAccountIssuer } from "better-auth/db";
 import type { PoolClient } from "pg";
 import {
@@ -30,18 +32,23 @@ export async function resolveWalletLogin(input: {
       db,
     });
   };
-  const user =
+  const login =
     input.family === "evm"
-      ? await getOrCreateAomiUserForSiwe({
+      ? getOrCreateAomiUserForSiwe({
           address: input.address,
           chainId: Number(input.chainId),
           onResolved,
         })
-      : await getOrCreateAomiUserForSiws({
+      : getOrCreateAomiUserForSiws({
           address: input.address,
           chainId: String(input.chainId),
           onResolved,
         });
+  const user = await login.catch((error: unknown) => {
+    if (error instanceof IdentityConflictError)
+      throw new APIError("CONFLICT", { message: error.code });
+    throw error;
+  });
   return { userId: user.id, betterAuthUserId };
 }
 

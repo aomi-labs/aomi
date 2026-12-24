@@ -34,6 +34,8 @@ export type AuthRuntimeStatus = "booting" | "authenticated" | "unauthenticated";
 
 export type AuthRuntime = {
   provider: AuthProviderId;
+  /** Public tenant scope for session and link-intent isolation. */
+  instanceId?: string;
   status: AuthRuntimeStatus;
   subject?: string;
   primaryLabel?: string;

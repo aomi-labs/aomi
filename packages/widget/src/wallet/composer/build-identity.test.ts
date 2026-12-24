@@ -3,7 +3,7 @@ import { buildWalletKitIdentity } from "./build-identity";
 
 it("gives an agent Solana pick a network without a local Solana identity", () => {
   const params = {
-    auth: { status: "authenticated", provider: "para" },
+    auth: { status: "authenticated", provider: "privy" },
     svmWallet: { address: "AgentSolanaAddress", family: "svm", kind: "agent" },
     isBooting: false,
     isConnected: true,

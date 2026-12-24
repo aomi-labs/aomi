@@ -60,9 +60,7 @@ function connectedSigner(family: "evm" | "svm") {
 
 it.each([
   ["privy", "evm"],
-  ["para", "evm"],
   ["privy", "svm"],
-  ["para", "svm"],
 ] as const)(
   "waits for %s login readiness while preserving the connected %s signer",
   async (provider, family) => {
@@ -121,8 +119,8 @@ it("does not publish social login when the selected provider has no login callba
       <AomiWalletKitComposer
         {...props}
         auth={{
-          provider: "para",
-          sessionProvider: "para",
+          provider: "privy",
+          sessionProvider: "privy",
           status: "unauthenticated",
           canOpenModal: false,
           methods: [],
@@ -166,49 +164,47 @@ it("preserves a ready custom social login that does not use a modal", async () =
   expect(login).toHaveBeenCalledExactlyOnceWith("social-login:privy");
 });
 
-it.each(["privy", "para"] as const)(
-  "records account link intent when the sheet starts %s login",
-  async (provider) => {
-    const { props } = connectedSigner("evm");
-    const login = vi.fn();
-    const loginProvider = vi.fn();
-    let kit: AomiWalletKit | undefined;
-    render(
-      <WalletAuthPublisherContext.Provider
-        value={(next) => {
-          kit = next;
+it("records account link intent when the sheet starts Privy login", async () => {
+  const provider = "privy" as const;
+  const { props } = connectedSigner("evm");
+  const login = vi.fn();
+  const loginProvider = vi.fn();
+  let kit: AomiWalletKit | undefined;
+  render(
+    <WalletAuthPublisherContext.Provider
+      value={(next) => {
+        kit = next;
+      }}
+    >
+      <AomiWalletKitComposer
+        {...props}
+        account={{
+          status: "ready",
+          user: { id: "account-1" },
+          linkedAccounts: [],
+          wallets: [],
+          refresh: vi.fn(),
+          loginProvider,
+        }}
+        auth={{
+          provider,
+          sessionProvider: provider,
+          status: "unauthenticated",
+          canOpenModal: true,
+          methods: [],
+          login,
         }}
       >
-        <AomiWalletKitComposer
-          {...props}
-          account={{
-            status: "ready",
-            user: { id: "account-1" },
-            linkedAccounts: [],
-            wallets: [],
-            refresh: vi.fn(),
-            loginProvider,
-          }}
-          auth={{
-            provider,
-            sessionProvider: provider,
-            status: "unauthenticated",
-            canOpenModal: true,
-            methods: [],
-            login,
-          }}
-        >
-          connected chat
-        </AomiWalletKitComposer>
-      </WalletAuthPublisherContext.Provider>,
-    );
-    await kit!.connectSocial!(provider);
-    expect(loginProvider).toHaveBeenCalledExactlyOnceWith(
-      `social-login:${provider}`,
-    );
-    expect(login).not.toHaveBeenCalled();
-  },
-);
+        connected chat
+      </AomiWalletKitComposer>
+    </WalletAuthPublisherContext.Provider>,
+  );
+  await kit!.connectSocial!(provider);
+  expect(loginProvider).toHaveBeenCalledExactlyOnceWith(
+    `social-login:${provider}`,
+  );
+  expect(login).not.toHaveBeenCalled();
+});
 
 it("stops offering Verify for an address the user removed", async () => {
   const { props, address } = connectedSigner("evm");
@@ -285,8 +281,8 @@ it("picks an agent wallet with no connector, signs nothing locally and tells the
               family: "evm",
               address: agent,
               kind: "agent",
-              provider: "para",
-              linkedVia: "para",
+              provider: "privy",
+              linkedVia: "privy",
             },
           ],
           refresh: async () => undefined,
@@ -373,8 +369,8 @@ it("saves the app the active wallet signs with, once, and never for an agent wal
               family: "evm",
               address: agent,
               kind: "agent",
-              provider: "para",
-              linkedVia: "para",
+              provider: "privy",
+              linkedVia: "privy",
             },
           ],
           updateWallet,

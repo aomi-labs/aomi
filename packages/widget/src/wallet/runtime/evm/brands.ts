@@ -293,35 +293,6 @@ export function walletOptionIsDetected(option: AomiWalletOption): boolean {
   return option.status === "installed" || option.status === "qr";
 }
 
-const socialLoginLabels: Record<string, string> = {
-  APPLE: "Continue with Apple",
-  DISCORD: "Continue with Discord",
-  FACEBOOK: "Continue with Facebook",
-  FARCASTER: "Continue with Farcaster",
-  GITHUB: "Continue with GitHub",
-  GOOGLE: "Email or Google",
-  TELEGRAM: "Continue with Telegram",
-  X: "Continue with X",
-};
-
-const socialLoginDescriptions: Record<string, string> = {
-  GOOGLE: "Fast account sign-in",
-};
-
-export function toSocialLoginOption(method: string): AomiWalletOption {
-  const id = method.toLowerCase();
-  return {
-    id,
-    label: socialLoginLabels[method] ?? `Continue with ${method}`,
-    family: "multichain",
-    kind: "social",
-    status: "available",
-    ready: true,
-    description:
-      socialLoginDescriptions[method] ?? "Create or use an Aomi account",
-  };
-}
-
 /**
  * Identify which wallet brand actually answers behind an injected provider.
  *

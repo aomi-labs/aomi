@@ -49,43 +49,6 @@ import {
 import { waitForTransactionReceipt } from "wagmi/actions";
 import { walletDebug } from "@/wallet/wallet-debug";
 
-export type EvmWalletRuntimeProviderHooks = {
-  /**
-   * Provider-owned account/session logout. The registry command is still named
-   * `provider/logout` for compatibility, but the runtime only sees a generic
-   * callback here.
-   */
-  providerLogout?: () => Promise<void>;
-  /**
-   * Called before connecting a provider-owned embedded wallet option. Hosted
-   * providers use this to re-attach a session without making generic wagmi code
-   * know about a specific SDK.
-   */
-  onProviderReconnectRequested?: (store: WalletRegistryStore) => void;
-  /**
-   * Called when a requested EVM wallet option cannot be matched to a concrete
-   * wagmi connector. Hosted providers use this to open their auth modal.
-   */
-  onConnectFallback?: (store: WalletRegistryStore) => void;
-  /**
-   * Keep provider-owned connector rows out of normal external wallet lists.
-   */
-  isProviderInternalConnector?: (connector: Connector) => boolean;
-  /**
-   * Extra side effect after an EVM account disconnect plan runs. Hosted
-   * providers use this only for debug/analytics around detached embedded
-   * accounts.
-   */
-  onAccountDisconnectPlanned?: (
-    plan: ReturnType<typeof planEvmAccountDisconnect>,
-  ) => void;
-  signMessageForProviderAccount?: (args: {
-    connection: WalletRegistryState["connections"][number];
-    message: string;
-    chainId?: number;
-  }) => Promise<`0x${string}` | null | undefined>;
-};
-
 export type EvmWalletRuntime = Omit<WalletRuntime<"evm">, "selectAccount"> & {
   selectAccount: (
     accountId: string,
@@ -132,26 +95,6 @@ export type EvmWalletRuntime = Omit<WalletRuntime<"evm">, "selectAccount"> & {
   requestAccountSwitch?: (accountId: string) => Promise<void>;
 };
 
-async function findConnectorByProviderBrand(
-  connectors: readonly Connector[],
-  expectedKey: string,
-  excludeUid?: string,
-): Promise<Connector | undefined> {
-  for (const connector of connectors) {
-    if (connector.uid === excludeUid || !connector.getProvider) continue;
-    try {
-      const provider = await connector.getProvider();
-      const brand = detectEvmProviderBrand(provider);
-      if (brand && canonicalWalletKey(brand) === expectedKey) {
-        return connector;
-      }
-    } catch {
-      // Provider sniffing is best-effort; keep trying other connectors.
-    }
-  }
-  return undefined;
-}
-
 function findActiveEvmConnection(
   state: WalletRegistryState,
 ): WalletRegistryState["connections"][number] | undefined {
@@ -176,13 +119,11 @@ export function useEvmWalletRuntime({
   selectedEvmChainId,
   setSelectedEvmChainId,
   storageKey,
-  providerHooks = {},
 }: {
   configuredChains?: readonly Chain[];
   selectedEvmChainId?: number;
   setSelectedEvmChainId: (chainId: number | undefined) => void;
   storageKey: string;
-  providerHooks?: EvmWalletRuntimeProviderHooks;
 }): EvmWalletRuntime {
   const { data: walletClient } = useWalletClient();
   const { switchChainAsync, isPending } = useSwitchChain();
@@ -257,11 +198,9 @@ export function useEvmWalletRuntime({
         }
         await wagmiDisconnectAsync({ connector: target });
       },
-      providerLogout: providerHooks.providerLogout ?? (async () => undefined),
     }),
     [
       evmConnectors,
-      providerHooks.providerLogout,
       wagmiConfig.connectors,
       wagmiConnectAsync,
       wagmiDisconnectAsync,
@@ -342,20 +281,9 @@ export function useEvmWalletRuntime({
           .map((connector) =>
             toEvmWalletOption(connector, installedWalletFlags),
           )
-          .filter((option) => {
-            const connector = evmConnectors.find(
-              (candidate) => candidate.uid === option.id,
-            );
-            if (
-              connector &&
-              providerHooks.isProviderInternalConnector?.(connector)
-            ) {
-              return false;
-            }
-            return walletOptionIsDetected(option);
-          }),
+          .filter(walletOptionIsDetected),
       ),
-    [evmConnectors, installedWalletFlags, providerHooks],
+    [evmConnectors, installedWalletFlags],
   );
 
   const selectAccount = useCallback(
@@ -431,7 +359,6 @@ export function useEvmWalletRuntime({
   const signMessageForAccount = useCallback(
     async ({
       accountId,
-      chainId,
       message,
     }: {
       accountId: string;
@@ -448,20 +375,6 @@ export function useEvmWalletRuntime({
       const connector = wagmiConfig.connectors.find(
         (candidate) => candidate.uid === connection.uid,
       );
-      if (
-        !connector ||
-        providerHooks.isProviderInternalConnector?.(connector)
-      ) {
-        const providerSignature =
-          await providerHooks.signMessageForProviderAccount?.({
-            connection,
-            message,
-            chainId,
-          });
-        if (providerSignature) {
-          return providerSignature;
-        }
-      }
       if (!connector) {
         throw new Error("Wallet linking requires the target wallet connector");
       }
@@ -488,7 +401,6 @@ export function useEvmWalletRuntime({
     },
     [
       getWalletClientFor,
-      providerHooks,
       registryStore,
       selectAccount,
       signMessageAsync,
@@ -498,56 +410,19 @@ export function useEvmWalletRuntime({
 
   const connect = useCallback(
     async (id?: string) => {
-      if (!id) {
-        providerHooks.onConnectFallback?.(registryStore);
-        return;
-      }
-      const connectorOptions = evmConnectors.map((candidate) => ({
-        connector: candidate,
-        option: toEvmWalletOption(candidate, installedWalletFlags),
-      }));
-      const normalizedId = canonicalWalletKey(id);
-      let target =
-        connectorOptions.find(
-          ({ option, connector }) => option.id === id || connector.uid === id,
-        )?.connector ??
-        connectorOptions.find(({ connector }) => connector.id === id)
-          ?.connector ??
-        connectorOptions.find(({ option, connector }) => {
-          if (canonicalWalletKey(option.label) !== normalizedId) return false;
-          if (providerHooks.isProviderInternalConnector?.(connector)) {
-            return false;
-          }
-          return true;
-        })?.connector;
-      if (target?.getProvider) {
-        try {
-          const provider = await target.getProvider();
-          const actualKey = canonicalWalletKey(
-            detectEvmProviderBrand(provider) ?? "",
-          );
-          if (actualKey && actualKey !== normalizedId) {
-            const replacement = await findConnectorByProviderBrand(
-              connectorOptions.map(({ connector }) => connector),
-              normalizedId,
-              target.uid,
-            );
-            if (replacement) {
-              walletDebug("evm:connect-brand-mismatch", {
-                requested: id,
-                selected: target.id,
-                actual: actualKey,
-                replacement: replacement.id,
-              });
-              target = replacement;
-            }
-          }
-        } catch (error) {
-          walletDebug("evm:connect-brand-sniff-failed", {
-            requested: id,
-            connector: target.id,
-            error: error instanceof Error ? error.message : String(error),
-          });
+      if (!id) throw new Error("Choose an EVM wallet to connect.");
+      const target = evmConnectors.find((connector) => connector.uid === id);
+      if (target?.type === "injected") {
+        const requested = canonicalWalletKey(
+          toEvmWalletOption(target, installedWalletFlags).label,
+        );
+        const actual = detectEvmProviderBrand(await target.getProvider());
+        if (
+          actual &&
+          requested !== "injected" &&
+          canonicalWalletKey(actual) !== requested
+        ) {
+          throw new Error("The requested wallet connector changed.");
         }
       }
       if (target && wagmiConnectAsync) {
@@ -557,14 +432,13 @@ export function useEvmWalletRuntime({
           uid: target.uid,
           stableId: target.id,
         });
-        if (providerHooks.isProviderInternalConnector?.(target)) {
-          providerHooks.onProviderReconnectRequested?.(registryStore);
-        }
         const result = await wagmiConnectAsync({ connector: target });
-        const connectedAddress = (
+        const connected = (
           result as { accounts?: readonly string[] } | undefined
-        )?.accounts?.find((account) => account.startsWith("0x"));
-        if (connectedAddress) {
+        )?.accounts;
+        const connectedAddress =
+          connected?.length === 1 ? connected[0] : undefined;
+        if (connectedAddress?.startsWith("0x")) {
           registryStore.dispatch({
             type: "user/connect-succeeded",
             family: "evm",
@@ -576,16 +450,9 @@ export function useEvmWalletRuntime({
         }
         return;
       }
-      providerHooks.onProviderReconnectRequested?.(registryStore);
-      providerHooks.onConnectFallback?.(registryStore);
+      throw new Error("The requested EVM connector is unavailable.");
     },
-    [
-      evmConnectors,
-      installedWalletFlags,
-      providerHooks,
-      registryStore,
-      wagmiConnectAsync,
-    ],
+    [evmConnectors, installedWalletFlags, registryStore, wagmiConnectAsync],
   );
 
   const disconnectAccount = useCallback(
@@ -599,7 +466,6 @@ export function useEvmWalletRuntime({
         address: disconnectPlan.targetAddress,
         isProviderOwnedAccount: disconnectPlan.isProviderOwnedAccount,
         disconnecting: [...disconnectPlan.connectorIds],
-        othersRemain: disconnectPlan.otherConnectionsRemain,
         sameAddressRemains: disconnectPlan.sameAddressConnectionsRemain,
       });
       registryStore.dispatch({
@@ -607,13 +473,11 @@ export function useEvmWalletRuntime({
         address: disconnectPlan.targetAddress,
         uids: [...disconnectPlan.connectorIds],
         isProviderOwnedAccount: disconnectPlan.isProviderOwnedAccount,
-        othersRemain: disconnectPlan.otherConnectionsRemain,
         markDroppedAddress: disconnectPlan.shouldMarkDroppedAddress,
         now: Date.now(),
       });
-      providerHooks.onAccountDisconnectPlanned?.(disconnectPlan);
     },
-    [evmConnections, providerHooks, registryStore],
+    [evmConnections, registryStore],
   );
 
   const disconnect = useCallback(
@@ -656,10 +520,6 @@ export function useEvmWalletRuntime({
     [registryState, selectedEvmChainId],
   );
 
-  const activeConnectorIsProviderInternal = activeConnector
-    ? providerHooks.isProviderInternalConnector?.(activeConnector)
-    : false;
-
   return {
     registryStore,
     registryState,
@@ -693,7 +553,7 @@ export function useEvmWalletRuntime({
     ),
     options: evmWalletOptions,
     shouldUseExternalSigner: Boolean(
-      activeConnector && !activeConnectorIsProviderInternal,
+      activeConnector && activeEvmConnection?.kind !== "embedded-session",
     ),
     identity: selectRuntimeEvmIdentity,
     accounts: selectRuntimeAccounts,

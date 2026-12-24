@@ -15,10 +15,8 @@ import { ShellTransportProvider } from "@/account/transport";
 import type { WalletAccountMenuOptions } from "@/account/account-menu-types";
 export type { AomiWidgetFeatures } from "./widget-shell";
 export {
-  paraAuth,
   privyAuth,
   type AomiWidgetAuth,
-  type ParaAuthOptions,
   type PrivyAuthOptions,
 } from "./widget-auth";
 import { createWidgetX402Client } from "@/wallet/payment-client";

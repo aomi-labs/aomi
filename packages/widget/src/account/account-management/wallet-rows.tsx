@@ -241,7 +241,7 @@ export function AddressRow({
 }
 
 /**
- * A Para or Privy login. With several addresses it is a parent row that
+ * A Privy login. With several addresses it is a parent row that
  * expands to them (open while one is Active); with one, it is that address.
  */
 export function LoginRows({

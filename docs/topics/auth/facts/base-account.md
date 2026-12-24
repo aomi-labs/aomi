@@ -32,7 +32,7 @@ Configure Base Account through `AomiWalletKitProvider` with
 
 ## Operational Notes
 
-- Keep Base Account on the shared `AomiWalletKitProvider` path alongside Para, Privy, injected EVM wallets, and WalletConnect.
+- Keep Base Account on the shared `AomiWalletKitProvider` path alongside Privy, injected EVM wallets, and WalletConnect.
 - Base Account wallet connection can make `UserState.is_connected` true, but backend authentication still requires the BetterAuth session path described in [auth.md](auth.md).
 - Sponsorship URLs or paymaster credentials must stay in host/server configuration; do not expose secret paymaster material through user state.
 

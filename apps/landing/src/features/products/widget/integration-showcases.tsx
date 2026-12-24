@@ -136,7 +136,7 @@ const integrationPoints = [
   },
   {
     title: "Retain the existing wallet infrastructure",
-    body: "Browser wallets, embedded providers such as Para and Privy, Safe, or an institutional signer remain the authority. Aomi constructs and simulates the exact payload; the designated signer approves it. No private keys are held by Aomi.",
+    body: "Browser wallets, embedded providers such as Privy, Safe, or an institutional signer remain the authority. Aomi constructs and simulates the exact payload; the designated signer approves it. No private keys are held by Aomi.",
   },
 ] as const;
 
