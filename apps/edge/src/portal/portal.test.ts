@@ -2739,6 +2739,22 @@ describe("Build Create account transport", () => {
     expect(payload.resource).toBe(PORTAL + "/v1/agent");
   });
 
+  it.each(["steer", "interrupt", "actions/a1/result"])("checks the stored builder before %s", async (action) => {
+    const url = buildOrigin + "/v1/agent/chat/t1/" + action;
+    const request = () => new Request(url, {
+      method: "POST", headers: { origin: buildOrigin, authorization: "Bearer user" }, body: "{}",
+    });
+    const denied = await handleRequest(request(), buildEnv, async (req) =>
+      req.url === BACKEND + "/api/account/package-drafts?thread_id=t1"
+        ? new Response(null, {status: 404}) : world(req));
+    expect(denied.status).toBe(404);
+    expect(seen).toHaveLength(0);
+    expect((await handleRequest(request(), buildEnv, world)).status).toBe(200);
+    expect(seen.map((r) => r.url)).toEqual([
+      BACKEND + "/api/account/package-drafts?thread_id=t1", AGENT + "/v1/agent/chat/t1/" + action,
+    ]);
+  });
+
   it("uses account auth for session lookup while leaving other account/control-plane paths alone", async () => {
     expect((await call("/api/auth/get-session")).status).toBe(200);
     expect((await call("/api/auth/siwe/nonce", undefined, "POST")).status).toBe(200);

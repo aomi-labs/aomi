@@ -69,32 +69,39 @@ function CreateWorkspace() {
     if (!id) setHistory((previous) => saveHistory(owner, previous));
   }
   const query = useQueryClient();
-  const drafts = useQuery({
-    queryKey: [
-      "package-drafts",
-      account.githubLogin,
-      wallet.accountUser?.id,
-      all ? null : thread,
-    ],
-    enabled: (all || !!thread) && signedIn && confirmed,
+  const current = useQuery({
+    queryKey: ["package-drafts", account.githubLogin, owner, "thread", thread],
+    enabled: !!thread && signedIn && confirmed,
     retry: false,
-    queryFn: ({ signal }) =>
-      listDrafts(all ? undefined : thread, signal, owner),
+    queryFn: ({ signal }) => listDrafts(thread, signal, owner),
   });
+  const accountDrafts = useQuery({
+    queryKey: ["package-drafts", account.githubLogin, owner, null],
+    enabled: all && signedIn && confirmed,
+    retry: false,
+    queryFn: ({ signal }) => listDrafts(undefined, signal, owner),
+  });
+  const drafts = all ? accountDrafts : current;
   // A successful thread-scoped response proves the server bound this
   // conversation to the signed-in author and the private authoring domain.
   useEffect(() => {
-    if (confirmed && thread && !all && drafts.isSuccess && !drafts.isFetching) {
+    if (
+      signedIn &&
+      confirmed &&
+      thread &&
+      current.isSuccess &&
+      !current.isFetching
+    ) {
       setHistory((previous) =>
         saveHistory(owner, previous, thread, selection.title),
       );
     }
   }, [
     thread,
-    all,
+    signedIn,
     confirmed,
-    drafts.isSuccess,
-    drafts.isFetching,
+    current.isSuccess,
+    current.isFetching,
     owner,
     selection.title,
   ]);

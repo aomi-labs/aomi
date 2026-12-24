@@ -5,7 +5,15 @@ import type { ReactNode } from "react";
 import { CreateView, DraftReview } from "./create-view";
 vi.mock("./thread-observer", () => ({
   builder: { agent: "aomi/builder" },
-  CreateThreadObserver: () => null,
+  CreateThreadObserver: ({
+    onMaterialized,
+  }: {
+    onMaterialized: (id: string, title: string) => void;
+  }) => (
+    <button onClick={() => onMaterialized("remote-1", "New skill")}>
+      Materialize
+    </button>
+  ),
 }));
 const state = vi.hoisted(() => ({
   user: undefined as { id: string } | undefined,
@@ -69,6 +77,40 @@ it("allows a signed-in Aomi account to compose", () => {
   );
   expect(screen.getByRole("button", { name: "Send" })).not.toBeDisabled();
 });
+it("saves only a verified conversation while viewing all drafts", async () => {
+  state.user = { id: "history-author" };
+  const api = await import("./drafts");
+  let verify!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    verify = resolve;
+  });
+  const list = vi
+    .spyOn(api, "listDrafts")
+    .mockImplementation(async (thread) => {
+      if (thread) await pending;
+      return [];
+    });
+  const { readHistory } = await import("./thread-history");
+  show();
+  fireEvent.click(screen.getByText("Open private workspace"));
+  fireEvent.click(screen.getByText("All my drafts"));
+  fireEvent.click(screen.getByText("Materialize"));
+  await waitFor(() =>
+    expect(list).toHaveBeenCalledWith(
+      "remote-1",
+      expect.anything(),
+      "history-author",
+    ),
+  );
+  expect(readHistory("history-author").threads).toEqual([]);
+  verify();
+  await waitFor(() =>
+    expect(readHistory("history-author").active).toBe("remote-1"),
+  );
+  expect(screen.getByText("Current conversation")).toBeVisible();
+  list.mockRestore();
+});
+
 it("does not allow a guest to create packages", () => {
   state.user = { id: "guest-1" };
   state.guest = true;

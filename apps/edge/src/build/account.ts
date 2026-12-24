@@ -37,6 +37,21 @@ export async function buildAccountRequest(request: Request, ctx: BuildContext): 
     request = new Request(request, { body });
   }
   const account = portalContext(request, ctx.env, ctx.fetchImpl, undefined, false, ctx.now, "build")!;
+  // Follow-up operations identify a session without naming an agent. Verify
+  // the stored execution domain with the same account before forwarding.
+  const path = new URL(request.url).pathname;
+  const existing = /^\/v1\/agent\/(?:chat|sessions)\/([^/]+)/.exec(path);
+  if (existing && request.method !== "OPTIONS" && !["GET", "HEAD"].includes(request.method)) {
+    const url = new URL("/api/account/package-drafts", request.url);
+    try { url.searchParams.set("thread_id", decodeURIComponent(existing[1]!)); }
+    catch { throw new EdgeError(400, "invalid_session"); }
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    headers.delete("content-type");
+    const verified = await served([draftRead], new Request(url, { headers }), account);
+    if (!verified.ok) return verified;
+    await verified.body?.cancel();
+  }
   // Reuse account principal validation and backend assertions, including widget
   // origin binding. GitHub session cookies never identify an Aomi account.
   if (DELETE_DRAFT.test(new URL(request.url).pathname)) {
