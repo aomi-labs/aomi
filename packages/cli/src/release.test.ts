@@ -861,6 +861,47 @@ agents:
     ]);
   });
 
+  it.each([
+    ["network", "Could not reach the registry"],
+    ["missing", "No matching contract"],
+    ["refused", "Unsupported revision"],
+  ])(
+    "explains a %s registry failure and offers a local file",
+    async (failure, reason) => {
+      answers["POST /v1/run"] = () => {
+        if (failure === "network") throw new TypeError("fetch failed");
+        if (failure === "missing")
+          return Response.json({ value: { found: false }, builds: [] });
+        return Response.json(
+          { code: "invalid_request", reason: "Unsupported revision" },
+          { status: 400 },
+        );
+      };
+      const result = await cli(
+        "build",
+        "contracts",
+        "add",
+        "usdc",
+        "0xa0b8",
+        "--chain",
+        "ethereum",
+        "--root",
+        root,
+        "--package",
+        "price",
+      );
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(reason);
+      expect(result.stderr).toContain(
+        "--file abi.json --address ethereum=0xa0b8",
+      );
+      expect(result.stderr).not.toContain("operation status");
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.auth).toBeNull();
+      expect(existsSync(join(root, "lookup.json"))).toBe(false);
+    },
+  );
+
   it("contracts add looks an address up in Aomi's registry and hands the answer to aomi-build-core", async () => {
     mkdirSync(STATE, { recursive: true });
     writeFileSync(

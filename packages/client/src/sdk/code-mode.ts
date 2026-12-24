@@ -248,7 +248,13 @@ export class CodeMode {
   ) {
     return this.call(
       "evm_stage_tx",
-      { chain_id: chain, to, data, value, description },
+      {
+        chain_id: chain,
+        to,
+        data: { signature: "", args: [], raw: data },
+        value,
+        description,
+      },
       options,
     );
   }

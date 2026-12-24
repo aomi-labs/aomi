@@ -430,6 +430,7 @@ it("pins the package vocabulary's EVM words to their chain IDs", () => {
     optimism: 10,
     polygon: 137,
     base: 8453,
+    "base-sepolia": 84532,
     megaeth: 4326,
     robinhood: 4663,
     "robinhood-testnet": 46630,

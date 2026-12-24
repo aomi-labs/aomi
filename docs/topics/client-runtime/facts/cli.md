@@ -71,6 +71,8 @@ verification are independent.
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
 - Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
+  Failed registry reads suggest a local ABI or IDL with `--file` and `--address`.
+  New agents require sign-in and charge the person chatting. Doctor reports unfinished package and skill text as warnings.
 - Before a local package build, Build Core generates the descriptor and TypeScript bindings from contracts and token definitions declared in `aomi.yaml`, including on a fresh checkout.
 - PR CI and both native npm platform builds compile the same pinned public
   `aomi-labs/aomi-sdk` commit in `.github/actions/build-core/action.yml` with its tracked

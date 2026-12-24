@@ -4,7 +4,7 @@ The Aomi agent in your terminal. Install `@aomi-labs/cli` for the `aomi`
 command. It is a thin client of `new Aomi()` from `@aomi-labs/client`.
 
 ```sh
-npm install -g @aomi-labs/cli@2.0.1   # or @next; `latest` is still 0.2.0, without `aomi build`
+npm install -g @aomi-labs/cli
 aomi                                  # the chat screen
 aomi -p "swap 0.1 eth to usdc on base"  # ask once, print the answer
 aomi --help                           # every command
@@ -121,6 +121,10 @@ Build for local review and signing.
 `contracts add` (from Aomi's registry or `--file`), `tool add` and `gen` write
 the files. `aomi build manifest` lists package folders. Add `--json` for names, contract generation flags and agents. `doctor` runs publish's checks without building. Migrate a 1.x project with `aomi build migrate <dir> --out <new-dir>`. The `package-builder` skill in aomi-sdk walks a
 coding agent through the loop. Select a package by its manifest name with `--root <dir> --package <name>`. Without a name, `contracts add`, `tool add` and `gen` use the current package. `doctor` checks the project or the packages named by repeated `--package` flags.
+
+New agents use `audience: signed-in` and `model_cost: person`. Each person pays for their own model usage. To sponsor usage, configure a model key and set `model_cost: builder`. Existing manifests retain their settings.
+
+Replace the TODOs reported by `aomi build doctor` before publishing. Warnings leave the exit status at zero. For offline contract imports, supply an interface file and a named deployment, for example `--file weth.json --address base=0x4200000000000000000000000000000000000006`.
 
 `aomi build test` builds each Rust package, packs and checks it, then runs
 its `fixtures/*.json` cases on the component in the local sandbox. To run
