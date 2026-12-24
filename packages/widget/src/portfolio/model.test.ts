@@ -140,6 +140,17 @@ describe("positions", () => {
     ]);
   });
 
+  it("titles a share nothing names by its vault, never by an address", () => {
+    const row = byTitle("steakUSDC").position;
+    const unnamed = {
+      ...row,
+      legs: row.legs.map((leg) =>
+        leg.role === "held" ? { ...leg, symbol: null } : leg,
+      ),
+    } as typeof row;
+    expect(positionTitle(unnamed)).toBe("Morpho USDC vault");
+  });
+
   it("states debt, never a health number without debt", () => {
     const aave = {
       ...byTitle("Aave").position,
@@ -183,7 +194,7 @@ describe("positions", () => {
     ).toEqual(["Aave", "WETH / USDT #1419047"]);
   });
 
-  it("finds a vault by its full ID when the picker title is shortened", () => {
+  it("finds a vault by its full ID when its title does not hold it", () => {
     const vault = byTitle("steakUSDC");
     const position = {
       ...vault.position,
@@ -191,7 +202,7 @@ describe("positions", () => {
       id: "abcdefghijklmnop",
       legs: vault.position.legs.filter((leg) => leg.role !== "held"),
     };
-    expect(positionTitle(position)).toBe("abcdef…mnop");
+    expect(positionTitle(position)).toBe("Morpho USDC vault");
     expect(pickerPositions([{ ...vault, position }], position.id)).toHaveLength(
       1,
     );

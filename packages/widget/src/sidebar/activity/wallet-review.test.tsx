@@ -195,7 +195,7 @@ describe("WalletReview", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByTestId("asset-effect")[0]).toHaveTextContent("−100");
     expect(screen.getAllByTestId("asset-effect")[1]).toHaveTextContent(
-      "+100.000118",
+      "+100.0001",
     );
     expect(screen.getAllByTestId(testIds.txReview)).toHaveLength(1);
     fireEvent.click(
@@ -829,7 +829,7 @@ describe("WalletReview", () => {
     render(<ActivitySidebar />);
 
     expect(screen.getByLabelText("−0.1 aBasUSDC")).toBeInTheDocument();
-    expect(screen.getByLabelText("Estimated +0.1 USDC")).toBeInTheDocument();
+    expect(screen.getByLabelText("+0.1 USDC")).toBeInTheDocument();
     const effects = screen.getAllByTestId("asset-effect");
     expect(effects[0]).toHaveTextContent("Aave Base USDC");
     expect(effects[1]).toHaveTextContent("USD Coin");

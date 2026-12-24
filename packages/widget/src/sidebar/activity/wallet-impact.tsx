@@ -1,7 +1,6 @@
 "use client";
 import { cn } from "@/lib/cn";
-import { type ReactNode, useState } from "react";
-import { ReviewText } from "./review-text";
+import { createElement, type ReactNode, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
@@ -40,8 +39,9 @@ import {
   focusRing,
 } from "./presentation";
 import { normalizeSolanaCluster, shortAddress } from "@aomi-labs/client";
+import { getChainIcon } from "@/icons/chain-map";
 import { traceIcon } from "@/thread/trace-icons";
-import { addressKey, groupedExact } from "@aomi-labs/client/trace";
+import { addressKey, groupedExact, packageName } from "@aomi-labs/client/trace";
 
 // A stable page keeps the same entries when a label expands or the rail resizes.
 const PAGE_SIZE = 4;
@@ -190,10 +190,10 @@ export function ImpactPanel({
         (change) => change.direction === "out" && !change.debt,
       ) ? (
         <p
-          className="type-meta text-aomi-muted -mt-1 mb-2 wrap-anywhere"
+          className="type-meta text-aomi-muted -mt-1 mb-2 truncate"
           title={addressOf(recipient)}
         >
-          <ReviewText>{`To ${chipName(recipient)}`}</ReviewText>
+          {`To ${chipName(recipient)}`}
         </p>
       ) : null}
       <div
@@ -340,7 +340,6 @@ function AssetChange({
   const unscaled = decimals == null && /^\d+$/.test(change.amount);
   const amount = shownAssetAmount(change, decimals);
   const sign = incoming ? "+" : outgoing ? "−" : "";
-  const estimate = incoming && !change.debt;
   const amountLabel = change.uiMultiplier
     ? `${sign}${amount.shown} ${symbol}`
     : presentation.value;
@@ -351,11 +350,18 @@ function AssetChange({
     change.name.trim().toLocaleLowerCase() !== symbol.toLocaleLowerCase()
       ? change.name.trim()
       : undefined;
-  const context = [
-    change.debt ? presentation.verb : assetName,
-    showNetwork ? network : undefined,
-    recipient && `To ${chipName(recipient)}`,
-  ]
+  const underlying =
+    change.debt || recipient ? undefined : underlyingTicker(change);
+  const protocol = underlying && packageName(change.badge!.slice(8));
+  const place = recipient
+    ? `To ${chipName(recipient)}`
+    : change.debt
+      ? presentation.verb
+      : protocol
+        ? `${incoming ? "Supplied to" : "From"} ${protocol}`
+        : ((change.icon ? undefined : assetName) ??
+          (outgoing ? "From wallet" : incoming ? "To wallet" : undefined));
+  const context = [place, showNetwork ? network : undefined]
     .filter((value): value is string => Boolean(value))
     .join(" · ");
 
@@ -369,10 +375,15 @@ function AssetChange({
       <ChangeRow
         testId="asset-effect"
         mark={mark}
-        title={change.debt && assetName ? assetName : symbol}
-        line={context || presentation.verb}
+        title={change.debt && assetName ? assetName : (underlying ?? symbol)}
+        line={place ?? presentation.verb}
+        network={
+          showNetwork
+            ? { name: network, chain: caip2(change.cluster, chainId) }
+            : undefined
+        }
         lineTitle={
-          change.debt
+          change.debt || underlying
             ? `${symbol} · ${change.asset}`
             : recipient && addressOf(recipient)
         }
@@ -380,9 +391,7 @@ function AssetChange({
         valueLabel={
           unscaled
             ? `${change.amount} raw units; token decimals unavailable`
-            : estimate
-              ? `Estimated ${amountLabel}`
-              : amountLabel
+            : amountLabel
         }
       >
         {unscaled ? (
@@ -391,7 +400,6 @@ function AssetChange({
           </span>
         ) : (
           <span>
-            {estimate && "Est. "}
             <ExactAmount
               shown={`${sign}${amount.shown}`}
               exact={amount.raw && `${sign}${amount.raw}`}
@@ -414,20 +422,20 @@ function AssetChange({
           {presentation.verb}
           {context ? (
             <span className="ml-1 tracking-normal normal-case">
-              <ReviewText>{`· ${context}`}</ReviewText>
+              · {context}
             </span>
           ) : null}
         </p>
         <p
           className={cn(
-            "type-control font-medium wrap-anywhere tabular-nums",
+            "type-control truncate font-medium tabular-nums",
             TONE[tone],
           )}
         >
-          <ReviewText>{presentation.value}</ReviewText>
+          {presentation.value}
         </p>
         {presentation.detail ? (
-          <p className="type-meta text-aomi-muted wrap-anywhere">
+          <p className="type-meta text-aomi-muted truncate">
             {presentation.detail}
           </p>
         ) : null}
@@ -444,13 +452,35 @@ const TONE = {
   warning: "text-aomi-warning",
 } as const;
 
-/** A wallet change or permission. Keep the amount on the right, with
- * room for the asset, counterparty and exact value to wrap independently. */
+/** The ticker a package's receipt token stands for, as its own symbol spells
+ * it ("USDC" in Aave's "aArbUSDCn"): the token whose mark it carries, with
+ * the package's in the corner. The hover keeps the exact ticker. */
+function underlyingTicker({ symbol, icon, badge }: BalanceChange) {
+  if (!symbol || !icon?.startsWith("token:") || !badge?.startsWith("package:"))
+    return;
+  const id = icon.slice("token:".length);
+  const at = symbol.toLowerCase().indexOf(id.toLowerCase());
+  return at < 0 ? undefined : symbol.slice(at, at + id.length);
+}
+
+const UNKNOWN_NETWORK = "Network unknown";
+
+const caip2 = (cluster?: string | null, chainId?: number | null) =>
+  cluster
+    ? normalizeSolanaCluster(cluster)
+    : chainId
+      ? `eip155:${chainId}`
+      : undefined;
+
+/** A wallet change or permission: the asset over one muted line that ends in
+ * the network's logo, its value at the end. Long labels ellipsize; the hover
+ * has them in full. */
 function ChangeRow({
   testId,
   mark,
   title,
   line,
+  network,
   lineTitle,
   tone,
   valueLabel,
@@ -460,6 +490,7 @@ function ChangeRow({
   mark: ReactNode;
   title: string;
   line: string;
+  network?: { name?: string; chain?: string };
   lineTitle?: string;
   tone: keyof typeof TONE;
   valueLabel?: string;
@@ -469,14 +500,17 @@ function ChangeRow({
     <div data-testid={testId} className="flex min-w-0 items-center gap-3 py-3">
       {mark}
       <div className="min-w-0 flex-1">
-        <p className="type-control font-medium wrap-anywhere" title={title}>
-          <ReviewText>{title}</ReviewText>
+        <p className="type-control truncate font-medium" title={title}>
+          {title}
         </p>
         <p
-          className="type-meta text-aomi-muted mt-0.5 wrap-anywhere"
-          title={lineTitle}
+          className="type-meta text-aomi-muted mt-0.5 flex min-w-0 items-center"
+          title={lineTitle ?? line}
         >
-          <ReviewText>{line}</ReviewText>
+          <span className="truncate">{line}</span>
+          {network?.name ? (
+            <NetworkMark {...network} name={network.name} />
+          ) : null}
         </p>
       </div>
       <p
@@ -489,6 +523,33 @@ function ChangeRow({
         {children}
       </p>
     </div>
+  );
+}
+
+/** The network as its logo, named on hover and to assistive tech; one
+ * without a logo by its name. */
+function NetworkMark({ name, chain }: { name: string; chain?: string }) {
+  // Devnet shares Solana's logo, so only mainnet goes by it.
+  const logo =
+    chain &&
+    (chain.startsWith("eip155:")
+      ? getChainIcon(+chain.slice(7))
+      : chain === "solana:mainnet");
+  return (
+    <>
+      <span className="shrink-0 whitespace-pre"> · </span>
+      {logo ? (
+        <span title={name} className="flex shrink-0">
+          {createElement(traceIcon(`chain:${chain}`), {
+            "aria-hidden": true,
+            className: "size-3",
+          })}
+          <span className="sr-only">{name}</span>
+        </span>
+      ) : (
+        <span className="shrink-0">{name}</span>
+      )}
+    </>
   );
 }
 
@@ -574,8 +635,8 @@ function spenderName(details: Display["details"], approval: ApprovalChange) {
   return names.size === 1 ? [...names][0] : undefined;
 }
 
-/** A permission, as a Wallet changes row: the token, "Spending limit · to
- * <spender> · <network>", with a warning for broad authority. */
+/** A permission, as a Wallet changes row: the token, "<spender> can spend"
+ * and the network, with a warning for broad authority. */
 function ApprovalEffect({
   approval,
   request,
@@ -602,24 +663,25 @@ function ApprovalEffect({
     approval.standard === "spl_token"
       ? approval.cluster && approval.chainId == null
         ? solanaNetworkName(approval.cluster)
-        : "Network unknown"
+        : UNKNOWN_NETWORK
       : chainId && !approval.cluster
         ? (supportedChains?.find((chain) => chain.id === chainId)?.name ??
           `Chain ${chainId}`)
-        : "Network unknown";
+        : UNKNOWN_NETWORK;
   const { limit, revoked, warning } = approvalValue(approval);
   const nftCleared = revoked && approval.kind === "token";
-  const line = [
-    approvalScope(approval),
-    nftCleared
-      ? undefined
-      : approval.spender.trim()
-        ? `to ${spender ?? shortAddress(approval.spender, { head: 8, tail: 6 })}`
-        : "Unknown spender",
-    network,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const who = approval.spender.trim()
+    ? (spender ?? shortAddress(approval.spender))
+    : undefined;
+  const line =
+    approval.kind === "allowance" && who && !revoked
+      ? `${who} can spend`
+      : [
+          approvalScope(approval),
+          nftCleared ? undefined : who ? `to ${who}` : "Unknown spender",
+        ]
+          .filter(Boolean)
+          .join(" · ");
 
   return (
     <ChangeRow
@@ -637,6 +699,13 @@ function ApprovalEffect({
           : symbol
       }
       line={line}
+      network={{
+        name: network,
+        chain:
+          network === UNKNOWN_NETWORK
+            ? undefined
+            : caip2(approval.cluster, chainId),
+      }}
       lineTitle={nftCleared ? undefined : approval.spender}
       tone={warning ? "warning" : "neutral"}
     >
@@ -700,8 +769,8 @@ function messageAmount(
         ? "Unlimited"
         : prefix +
           groupedExact(formatAssetAmount(amount, known?.decimals))}{" "}
-      <span className="inline-block max-w-full align-bottom">
-        <ReviewText>{known?.symbol?.trim() || assetFallback(token)}</ReviewText>
+      <span className="inline-block max-w-full truncate align-bottom">
+        {known?.symbol?.trim() || assetFallback(token)}
       </span>
     </>
   );
@@ -828,19 +897,23 @@ function MessageEffect({
         <p
           className={cn(
             "type-control font-medium wrap-anywhere",
+            // The full message is below.
+            row.kind === "text" && "line-clamp-2",
             tone === "warning" ? "text-aomi-warning" : "text-aomi-fg",
           )}
           title={typeof title === "string" ? title : undefined}
         >
-          {row.kind === "text" ? <ReviewText>{row.text}</ReviewText> : title}
+          {title}
         </p>
         {detail ? (
-          <p className="type-meta text-aomi-muted wrap-anywhere" title={detail}>
-            {row.kind === "sign_in" ? (
-              <ReviewText>{detail}</ReviewText>
-            ) : (
-              detail
+          <p
+            className={cn(
+              "type-meta text-aomi-muted wrap-anywhere",
+              row.kind === "sign_in" && "line-clamp-2",
             )}
+            title={detail}
+          >
+            {detail}
           </p>
         ) : null}
       </div>

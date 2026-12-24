@@ -239,7 +239,7 @@ describe("message commit review", () => {
     },
   );
 
-  it("uses the same expandable text for a long decoded message", () => {
+  it("bounds a long decoded message above its full text", () => {
     const text = "Long message ".repeat(20).trim();
     show(review({ kind: "generic", rows: [{ kind: "text", text }] }));
     expect(screen.getByText(text)).toHaveClass("line-clamp-2", "wrap-anywhere");

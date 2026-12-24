@@ -37,7 +37,6 @@ import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
 import { faceOf, type ActivityTransaction } from "./model";
 import { focusRing, solanaNetworkName } from "./presentation";
-import { ReviewText } from "./review-text";
 
 /** Where a transaction stands, shared by its card, its History row and the
  * panel's To sign / History split. */
@@ -346,10 +345,10 @@ export function TransactionCard({
           </span>
           <span
             data-card-title
-            className="type-control min-w-0 flex-1 leading-4 font-medium wrap-anywhere"
+            className="type-control line-clamp-2 min-w-0 flex-1 leading-4 font-medium wrap-anywhere"
             title={label}
           >
-            <ReviewText>{title}</ReviewText>
+            {title}
           </span>
           {network && (
             <StatusPill className="max-w-[128px] shrink-0 font-normal">

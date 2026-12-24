@@ -582,6 +582,14 @@ describe("code tool calls", () => {
     expect(traceFromEvents([phase(1, false), discard])).toHaveLength(2);
   });
 
+  it("hides a script that called no tool, unless it staged or failed", () => {
+    const script = (value: object) =>
+      traceFromEvents([rejected("calc", value)]);
+    expect(script({ steps: [], staged_count: 0 })).toEqual([]);
+    expect(script({ steps: [], staged_count: 1 })).toHaveLength(1);
+    expect(script({ steps: [], error: { code: "timeout" } })).toHaveLength(1);
+  });
+
   it("ignores delayed parent progress after a finished calculation", () => {
     const late = {
       type: "tool_update",

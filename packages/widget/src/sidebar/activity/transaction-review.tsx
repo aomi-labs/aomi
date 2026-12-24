@@ -63,33 +63,17 @@ const splitSegment = cn(
 /** A label in its full form, or its short form when the card is narrow
  * (the review is the `review` container). One line either way. The
  * element that holds it carries the full form as its accessible name. */
-function Fit({
-  full,
-  short,
-  batch,
-}: {
-  full: string;
-  short?: string;
-  batch?: boolean;
-}) {
+function Fit({ full, short }: { full: string; short?: string }) {
   if (!short || short === full)
     return <span className="min-w-0 truncate">{full}</span>;
   return (
     <>
-      <span
-        className={cn(
-          "min-w-0 truncate",
-          batch ? "@max-[20rem]/review:hidden" : "@max-[17.5rem]/review:hidden",
-        )}
-      >
+      <span className="min-w-0 truncate @max-[17.5rem]/review:hidden">
         {full}
       </span>
       <span
         aria-hidden="true"
-        className={cn(
-          "hidden min-w-0 truncate",
-          batch ? "@max-[20rem]/review:inline" : "@max-[17.5rem]/review:inline",
-        )}
+        className="hidden min-w-0 truncate @max-[17.5rem]/review:inline"
       >
         {short}
       </span>
@@ -495,7 +479,7 @@ export function TransactionReview({
               {sending ? (
                 <Fit full={busyLabel} />
               ) : (
-                <Fit full={label[0]} short={label[1]} batch={count > 1} />
+                <Fit full={label[0]} short={label[1]} />
               )}
             </AomiButton>
           ))}

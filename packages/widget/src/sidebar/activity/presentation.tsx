@@ -350,23 +350,42 @@ export function reviewErrorTitle(error: unknown): string {
     : message;
 }
 
-/** Reviews keep every digit. A scaled-UI token also discloses the underlying
+/** An amount for a review row: every whole digit, then four decimals (below
+ * one, four significant digits). One that would read as zero stays exact. */
+function reviewAmount(exact: string): string {
+  const match = /^(\d+)\.(\d+)$/.exec(exact);
+  if (!match) return groupedExact(exact);
+  const [, whole, fraction] = match;
+  const zeros = /^0*$/.test(whole) ? /^0*/.exec(fraction)![0].length : 0;
+  const places = zeros + 4;
+  if (fraction.length <= places || zeros === fraction.length)
+    return groupedExact(exact);
+  const kept = BigInt(whole + fraction.slice(0, places));
+  const rounded = kept + BigInt(fraction[places]! >= "5" ? 1 : 0);
+  return groupedExact(formatAssetAmount(rounded.toString(), places));
+}
+
+/** The amount as a review row shows it (`reviewAmount`), with `raw` the exact
+ * one when that cut anything. A scaled-UI token also discloses the underlying
  * quantity. Multiply the two supplied decimals without a float round-trip. */
 export function shownAssetAmount(
   change: Pick<BalanceChange, "amount" | "uiMultiplier">,
   decimals?: number,
 ): { shown: string; raw?: string } {
   const amount = formatAssetAmount(change.amount, decimals);
+  const cut = (exact: string) => {
+    const shown = reviewAmount(exact);
+    return shown === groupedExact(exact) ? { shown } : { shown, raw: exact };
+  };
   const multiplier = change.uiMultiplier;
-  if (!multiplier || /^1(?:\.0+)?$/.test(multiplier))
-    return { shown: groupedExact(amount) };
+  if (!multiplier || /^1(?:\.0+)?$/.test(multiplier)) return cut(amount);
   if (!validQuantity(multiplier) || !/[1-9]/.test(multiplier))
     return { shown: `${groupedExact(amount)} unscaled` };
   const scale = (value: string) => value.split(".")[1]?.length ?? 0;
   const product =
     BigInt(amount.replace(".", "")) * BigInt(multiplier.replace(".", ""));
   return {
-    shown: groupedExact(
+    shown: reviewAmount(
       formatAssetAmount(product.toString(), scale(amount) + scale(multiplier)),
     ),
     raw: `${amount} raw × ${multiplier} display multiplier`,

@@ -74,10 +74,10 @@ describe("TransactionReview labels", () => {
     const send = screen.getByRole("button", { name: "Send 3 transactions" });
     expect(send).toBeEnabled();
     expect(within(send).getByText("Send 3")).toHaveClass(
-      "@max-[20rem]/review:inline",
+      "@max-[17.5rem]/review:inline",
     );
     expect(within(send).getByText("Send 3 transactions")).toHaveClass(
-      "@max-[20rem]/review:hidden",
+      "@max-[17.5rem]/review:hidden",
     );
     cleanup();
     show(message, { approving: true });
@@ -268,7 +268,7 @@ describe("TransactionReview labels stay on one line", () => {
     );
     const short = within(send).getByText("Send 3");
     expect(short).toHaveAttribute("aria-hidden", "true");
-    expect(short.className).toContain("@max-[20rem]/review:inline");
+    expect(short.className).toContain("@max-[17.5rem]/review:inline");
     // The meta line: the address short (6…4), then truncated.
     const signer = screen.getByLabelText(`Signing wallet ${SIGNER}`);
     expect(signer).toHaveTextContent("0x1111…1111");

@@ -93,6 +93,16 @@ export function isRejectedDraft(tool: string, value: unknown): boolean {
   );
 }
 
+/** The host's own word that a finished script called and staged nothing. */
+function ranNothing(value: unknown): boolean {
+  const result = parseRecord(value);
+  return (
+    Array.isArray(result?.steps) &&
+    result.steps.length === 0 &&
+    !result.staged_count
+  );
+}
+
 function codeVisibility(part: TraceToolPart, hasSteps: boolean) {
   const result = parseRecord(part.result);
   if (
@@ -187,6 +197,14 @@ export const buildTraceItems = <
           visibility === "normal" &&
           (!isFailedStep(part.display, part.result) ||
             steps.some((step) => isFailedStep(step.display, step.result)))
+        )
+          return;
+        // A script that called no tool only did its own arithmetic.
+        if (
+          !steps &&
+          visibility === "normal" &&
+          !isFailedStep(part.display, part.result) &&
+          ranNothing(part.result)
         )
           return;
       }
