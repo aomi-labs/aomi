@@ -25,6 +25,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "DELETE",
+    path: "/api/account/package-drafts/:id/at/:revision",
+    auth: ["account"],
+  },
+  {
+    method: "DELETE",
     path: "/api/account/packages/:package_id",
     auth: ["account"],
   },
@@ -136,6 +141,16 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/account/channels",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/package-drafts",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/api/account/package-drafts/:id/revisions/:revision/bundle",
     auth: ["account"],
   },
   {
