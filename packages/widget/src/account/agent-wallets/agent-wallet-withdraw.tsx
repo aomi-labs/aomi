@@ -33,11 +33,11 @@ import { useShellAomi } from "@/account/transport";
 import { BrandMark } from "@/account/account-management/controls";
 import {
   walletName,
-  plural,
   rowTitle,
 } from "@/account/account-management/wallet-model";
 import { FamilyLabel } from "./family-label";
 import { useRefreshWallets } from "./use-refresh-wallets";
+import { formatUsd, plural } from "@/lib/format";
 
 /** One asset line in step 2; `balance` is unknown for a token added by address. */
 type AssetPick = {
@@ -60,9 +60,6 @@ const ADDRESS: Record<WalletFamily, RegExp> = {
   evm: /^0x[0-9a-fA-F]{40}$/,
   svm: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/,
 };
-
-const usd = (value: string | null) =>
-  value === null ? undefined : `$${Number(value).toFixed(2)}`;
 
 /** Why a send did not go out, in words the owner can act on. */
 function withdrawError(cause: unknown): string {
@@ -243,7 +240,8 @@ function Networks({
             trailing={
               <>
                 <span className="type-meta text-aomi-muted tabular-nums">
-                  {usd(network.usd_total)}
+                  {network.usd_total !== null &&
+                    formatUsd(Number(network.usd_total))}
                 </span>
                 <CaretRightIcon className="text-aomi-muted size-4" />
               </>

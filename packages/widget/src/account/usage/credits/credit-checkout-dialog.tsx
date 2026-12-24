@@ -18,13 +18,7 @@ import {
   CreditCardIcon,
   LockIcon,
 } from "@/icons/ui-icons";
-import {
-  createPublicClient,
-  erc20Abi,
-  getAddress,
-  http,
-  type Address,
-} from "viem";
+import { createPublicClient, erc20Abi, http, type Address } from "viem";
 import { arbitrum, base, baseSepolia, mainnet, optimism } from "viem/chains";
 import { useShellTransport } from "@/account/transport";
 import type { AomiWalletKit } from "@/wallet/types";
@@ -54,7 +48,8 @@ import {
 } from "@/account/account-management/wallet-model";
 import { PendingMark } from "@/ui/aomi/status-pill";
 import { useAccountCredits } from "@/account/use-account-credits";
-import { billingFromPosition, formatDollars } from "./format";
+import { billingFromPosition } from "./format";
+import { formatAmount, formatUsd } from "@/lib/format";
 
 const CardForm = lazy(() => import("./card-form"));
 const chains = [mainnet, arbitrum, base, optimism, baseSepolia];
@@ -144,7 +139,7 @@ export function CreditCheckoutDialog({
   const balanceKey = (addr: string) => `${network}:${addr.toLowerCase()}`;
   const balance = address ? balances[balanceKey(address)] : undefined;
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
-  const usd = formatDollars(amount / 1_000_000);
+  const usd = formatUsd(amount / 1_000_000);
   const usdc = `${(amount / 1_000_000).toFixed(2)} USDC`;
 
   const accept = useCallback((next: AomiFundingResult) => {
@@ -423,7 +418,7 @@ export function CreditCheckoutDialog({
       <div className="flex flex-col items-center gap-3 py-2 text-center">
         <CheckCircleIcon className="text-aomi-success size-9" />
         <p className="type-title tabular-nums">
-          {formatDollars(fundingEvent.amount_microusd / 1_000_000)} added
+          {formatUsd(fundingEvent.amount_microusd / 1_000_000)} added
         </p>
         <AomiButton
           variant="primary"
@@ -510,11 +505,9 @@ export function CreditCheckoutDialog({
               Added balance after
             </span>
             <span className="type-meta tabular-nums">
-              <span className="text-aomi-muted">
-                {formatDollars(balanceUsd)} →
-              </span>{" "}
+              <span className="text-aomi-muted">{formatUsd(balanceUsd)} →</span>{" "}
               <span className="font-semibold">
-                {formatDollars(balanceUsd + amount / 1_000_000)}
+                {formatUsd(balanceUsd + amount / 1_000_000)}
               </span>
             </span>
           </div>
@@ -559,7 +552,7 @@ export function CreditCheckoutDialog({
               description={
                 option.environment === "test"
                   ? "Test cards · no real card charge · adds account credits"
-                  : `Processed by Stripe · ${formatDollars(option.min_microusd / 1_000_000)} minimum`
+                  : `Processed by Stripe · ${formatUsd(option.min_microusd / 1_000_000)} minimum`
               }
               disabled={amount < option.min_microusd}
               onClick={() => {
@@ -708,7 +701,7 @@ export function CreditCheckoutDialog({
                         {rowTitle(row).title}
                       </span>
                       <span className="type-address text-aomi-muted truncate">
-                        {shortAddress(checksum(row.address))}
+                        {shortAddress(row.address)}
                       </span>
                     </span>
                     <span
@@ -719,7 +712,9 @@ export function CreditCheckoutDialog({
                           : "text-aomi-fg",
                       )}
                     >
-                      {held === undefined ? "–" : `${formatUsdc(held)} USDC`}
+                      {held === undefined
+                        ? "–"
+                        : `${formatAmount(Number(held) / 1_000_000)} USDC`}
                     </span>
                     <span className="flex w-4 shrink-0 justify-end">
                       {pending ? (
@@ -745,8 +740,8 @@ export function CreditCheckoutDialog({
         </section>
         {connected && short && selected ? (
           <Notice>
-            This wallet has {formatUsdc(balance!)} USDC on {selected.name}. Pick
-            another wallet or add USDC to it.
+            This wallet has {formatAmount(Number(balance!) / 1_000_000)} USDC on{" "}
+            {selected.name}. Pick another wallet or add USDC to it.
           </Notice>
         ) : null}
         <AomiButton
@@ -846,16 +841,6 @@ function UsdcMark({ size = 32 }: { size?: number }) {
       />
     </svg>
   );
-}
-
-const formatUsdc = (value: bigint) => (Number(value) / 1_000_000).toFixed(2);
-
-function checksum(address: string): string {
-  try {
-    return getAddress(address);
-  } catch {
-    return address;
-  }
 }
 
 function ChainIcon({ network, size }: { network: string; size: number }) {

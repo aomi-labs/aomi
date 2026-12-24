@@ -15,7 +15,12 @@ import {
 import { ListPanel } from "@/components/control-plane/list-panel";
 
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import { Menu } from "@aomi-labs/widget/controls";
+import {
+  Menu,
+  formatDateTime,
+  plural,
+  shortDigest,
+} from "@aomi-labs/widget/controls";
 import {
   ErrorPanel,
   LoadingPanel,
@@ -38,7 +43,6 @@ import {
   ListHeader,
   Mono,
   Row,
-  plural,
   repoUrl,
 } from "./ui";
 
@@ -57,14 +61,6 @@ function sizeLabel(bytes: number): string {
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const uploaded = (value: string) =>
-  new Date(value).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
 /** The repo and commit a live release was published from, when it recorded them. */
 function SourceCell({ source }: { source: Source | null | undefined }) {
   if (!source?.source_repo) return null;
@@ -80,7 +76,7 @@ function SourceCell({ source }: { source: Source | null | undefined }) {
       <span className="truncate">{repo.slice(repo.indexOf("/") + 1)}</span>
       {source.commit ? (
         <span className="text-aomi-muted">
-          <Mono>{source.commit.slice(0, 7)}</Mono>
+          <Mono>{shortDigest(source.commit)}</Mono>
         </span>
       ) : null}
     </a>
@@ -296,7 +292,7 @@ export function ReleasesView() {
                     ) : null}
                     <Cell width={120}>
                       <span className="type-meta">
-                        {uploaded(release.created_at)}
+                        {formatDateTime(release.created_at)}
                       </span>
                     </Cell>
                     <Cell width={96}>

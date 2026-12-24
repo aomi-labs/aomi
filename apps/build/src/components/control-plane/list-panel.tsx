@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { SearchField, Segmented } from "@aomi-labs/widget/host-composition";
+import { plural } from "@aomi-labs/widget/controls";
 
 /** One choice of a list's filter; the first is usually "All". */
 export type ListFilter<T> = {
@@ -19,9 +20,6 @@ export const LIST_MAX_HEIGHT = "max-h-[min(27rem,60dvh)]";
 
 /** The scroll area of a page that is one long list (Logs, Transactions). */
 export const PAGE_LIST_MAX_HEIGHT = "max-h-[min(44rem,70dvh)]";
-
-/** `1 package`, `2 packages`. */
-const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** Up and Down move between a list's focusable rows (`data-list-row`). */
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
@@ -117,7 +115,7 @@ export function ListPanel<T>({
     filters.length > 1 &&
     counts.slice(1).some((n) => n > 0 && n < items.length);
   const showSearch = searchText !== undefined && items.length >= searchFrom;
-  const plural = `${noun}s`;
+  const nouns = `${noun}s`;
   const regionLabel = `${label} list`;
 
   useLayoutEffect(() => {
@@ -148,8 +146,8 @@ export function ListPanel<T>({
         <div className="flex flex-wrap items-center gap-2 p-2.5">
           <p role="status" className="sr-only">
             {shown.length === items.length
-              ? count(items.length, noun)
-              : `${shown.length} of ${count(items.length, noun)}`}
+              ? plural(items.length, noun)
+              : `${shown.length} of ${plural(items.length, noun)}`}
           </p>
           {showSearch ? (
             <div className="min-w-48 flex-1">
@@ -158,7 +156,7 @@ export function ListPanel<T>({
                 onQueryChange={setQuery}
                 searchRef={searchRef}
                 label={`Search ${label.toLowerCase()}`}
-                placeholder={`Search ${items.length} ${items.length === 1 ? noun : plural}`}
+                placeholder={`Search ${items.length} ${items.length === 1 ? noun : nouns}`}
                 shortcut={null}
                 clearOnEscape
               />
@@ -166,7 +164,7 @@ export function ListPanel<T>({
           ) : null}
           {showFilter ? (
             <Segmented
-              label={`Show ${plural}`}
+              label={`Show ${nouns}`}
               size="sm"
               value={filterValue}
               onChange={setFilterValue}
@@ -197,8 +195,8 @@ export function ListPanel<T>({
         {shown.length === 0 ? (
           <p className="type-meta text-aomi-muted px-2.5 py-6 text-center">
             {query.trim()
-              ? `No ${plural} match “${query.trim()}”`
-              : `No ${plural} here`}
+              ? `No ${nouns} match “${query.trim()}”`
+              : `No ${nouns} here`}
           </p>
         ) : (
           <ul

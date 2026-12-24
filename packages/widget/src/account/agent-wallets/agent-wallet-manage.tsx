@@ -34,7 +34,6 @@ import {
   AGENT_WALLET,
   familyTag,
 } from "@/account/account-management/wallet-model";
-import { usedLabel } from "@/account/connections/connections-settings";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { AgentWalletPolicySummary } from "@/account/policies/wallet-policy-summary";
 import { explorerUrl } from "@/thread/explorer-links";
@@ -42,6 +41,7 @@ import { AddressQr } from "./address-qr";
 import { FamilyLabel } from "./family-label";
 import { EVM_NETWORKS, familyName } from "./agent-wallet-model";
 import { useRenameWallet, type AgentWalletActions } from "./agent-wallet-row";
+import { ago } from "@/lib/format";
 
 /**
  * Account › agent wallet › Manage: its addresses behind one Receive row,
@@ -115,7 +115,7 @@ export function AgentWalletManage({
             ? "archived"
             : wallet.last_used_at === null
               ? "not used yet"
-              : usedLabel(wallet.last_used_at),
+              : `used ${ago(wallet.last_used_at)}`,
         ]
           .filter(Boolean)
           .join(" · ")}

@@ -9,6 +9,7 @@
 //   `MenuRow` is one row, for a panel that holds more than a list.
 // - Labels: `StatusPill` for states (tone from `statusTone`) and kinds,
 //   `Chip` for a picked value.
+// - Values: `format*`, `shortAddress`, `ago`, `plural`; no other formatter.
 // - Tables: `dataTable`. Empty lists and pages: `EmptyState`.
 export {
   Menu,
@@ -37,6 +38,7 @@ export {
 } from "./aomi/status-pill";
 export { EmptyState } from "./aomi/empty-state";
 export { dataTable } from "./aomi/data-table";
+export * from "@/lib/format";
 export {
   sidebarRowClass,
   sidebarNewClass,

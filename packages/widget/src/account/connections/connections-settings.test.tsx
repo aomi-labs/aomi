@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountOverviewFixture } from "@/test/account-overview-fixture";
 import { ConnectAppSheet } from "./connect-app-sheet";
-import { ConnectionsSettings, usedLabel } from "./connections-settings";
+import { ConnectionsSettings } from "./connections-settings";
 
 const NOW = Date.parse("2026-10-16T12:00:00Z");
 const connections = [
@@ -200,7 +200,7 @@ describe("Connections tab", () => {
     );
     // No Instant ask mode: no wallet count, just the last use.
     expect(rowOf("oauth:c1")).toHaveTextContent(
-      "ClaudeAI client · used yesterday",
+      "ClaudeAI client · used 1 day ago",
     );
     expect(rowOf("oauth:c1")).not.toHaveTextContent("wallet");
     expect(within(rowOf("oauth:c1")).queryByText("Instant")).toBeNull();
@@ -418,14 +418,5 @@ describe("Connections tab", () => {
       method: "DELETE",
       path: "/v1/account/connections/telegram",
     });
-  });
-});
-
-describe("usedLabel", () => {
-  it("reads like the list", () => {
-    const now = Date.parse("2026-10-16T12:00:00Z");
-    expect(usedLabel(now / 1000 - 20, now)).toBe("used just now");
-    expect(usedLabel(now / 1000 - 600, now)).toBe("used 10 min ago");
-    expect(usedLabel(now / 1000 - 3 * 86_400, now)).toBe("used Oct 13");
   });
 });

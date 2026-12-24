@@ -3,6 +3,7 @@ import {
   MenuRow,
   MenuRowBody,
   menuRowClass,
+  formatUsd,
 } from "@aomi-labs/widget/controls";
 import { usePublisher } from "@/features/packages/hooks";
 import { cn } from "@aomi-labs/widget";
@@ -527,10 +528,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
           >
             <p>
               Your builder balance is{" "}
-              {new Intl.NumberFormat("en-US", {
-                style: "currency",
-                currency: "USD",
-              }).format(-builderDebt / 1_000_000)}
+              {formatUsd(-builderDebt / 1_000_000)}
               . Deploys are blocked and your live agents can’t answer chats
               until you add credits.
             </p>

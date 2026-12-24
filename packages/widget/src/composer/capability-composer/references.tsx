@@ -13,12 +13,13 @@ import {
   walletTitle,
   packageName,
 } from "@aomi-labs/client/trace";
-import { formatAmount, positionTitle } from "@/portfolio/model";
+import { positionTitle } from "@/portfolio/model";
 import { LegMark } from "@/portfolio/parts";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";
 import { positionMark } from "./positions";
 import { registryTokenMark } from "./tokens";
+import { formatAmount } from "@/lib/format";
 
 const unique = <T,>(items: T[]) => (items.length === 1 ? items[0] : undefined);
 

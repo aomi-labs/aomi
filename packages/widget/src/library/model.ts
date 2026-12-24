@@ -412,12 +412,6 @@ export function walletLines(
   ];
 }
 
-/** `sha256:7c21…9a` → `7c21…9a`. */
-export function shortDigest(digest: string): string {
-  const hex = digest.slice(digest.indexOf(":") + 1);
-  return hex.length > 8 ? `${hex.slice(0, 4)}…${hex.slice(-2)}` : hex;
-}
-
 /** The HTTP status an account call failed with; 0 when there is none. */
 function statusOf(cause: unknown): number {
   return cause && typeof cause === "object" && "status" in cause

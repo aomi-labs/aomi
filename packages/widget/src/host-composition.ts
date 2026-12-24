@@ -135,7 +135,6 @@ export {
   Meter,
   OutcomeTable,
   StatementSection,
-  usd,
 } from "./account/usage/usage-shared";
 export {
   useAccountOverview,

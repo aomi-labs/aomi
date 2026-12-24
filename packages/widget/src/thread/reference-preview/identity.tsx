@@ -15,15 +15,11 @@ import {
   type TokenDeployment,
   addressKey,
 } from "@aomi-labs/client/trace";
-import {
-  formatAmount,
-  isAccountHolding,
-  tokenGroups,
-  walletTotals,
-} from "@/portfolio/model";
+import { isAccountHolding, tokenGroups, walletTotals } from "@/portfolio/model";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { PriceBlock } from "@/portfolio/token-sheet";
 import { Header, Network, Row, Rows, type Mark } from "./card";
+import { formatAmount } from "@/lib/format";
 
 export function PackageDetail({
   id,

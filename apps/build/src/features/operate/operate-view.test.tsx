@@ -11,7 +11,6 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { truncateAddress } from "./format";
 import { OperateView } from "./operate-view";
 
 const operateFetch = vi.fn();
@@ -63,17 +62,6 @@ function render(ui: ReactElement) {
   );
 }
 
-describe("truncateAddress", () => {
-  it("shortens long hex addresses and leaves short values alone", () => {
-    expect(truncateAddress("0x1234567890abcdef1234567890abcdef12345678")).toBe(
-      "0x1234…5678",
-    );
-    expect(truncateAddress("0xabc")).toBe("0xabc");
-    expect(truncateAddress("")).toBe("");
-    expect(truncateAddress(null)).toBe("");
-  });
-});
-
 describe("OperateView transactions", () => {
   beforeEach(() => {
     operateFetch.mockReset();
@@ -112,8 +100,8 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("From")).toBeInTheDocument();
     expect(screen.getByText("Value")).toBeInTheDocument();
     expect(screen.getByText("Description")).toBeInTheDocument();
-    expect(screen.getByText("0xaaaa…aaaa")).toBeInTheDocument();
-    expect(screen.getByText("0xbbbb…bbbb")).toBeInTheDocument();
+    expect(screen.getByText("0xaAaA…aaAa")).toBeInTheDocument();
+    expect(screen.getByText("0xbBbB…BBbB")).toBeInTheDocument();
     expect(screen.getByText("0xcccc…cccc")).toBeInTheDocument();
     expect(screen.getByText("1000000000000000000")).toBeInTheDocument();
     expect(screen.getByText("Swap USDC")).toBeInTheDocument();
@@ -204,7 +192,7 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("Chat errors")).toBeInTheDocument();
     expect(screen.getByText("2.5%")).toBeInTheDocument();
     expect(screen.getByText("Tool errors")).toBeInTheDocument();
-    expect(screen.getByText("12.0%")).toBeInTheDocument();
+    expect(screen.getByText("12%")).toBeInTheDocument();
     expect(screen.getByText("Tx failures")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Payment health" })).toBeInTheDocument();
     expect(screen.getByText("24h activity")).toBeInTheDocument();
@@ -216,7 +204,7 @@ describe("OperateView transactions", () => {
     );
     // Lifecycle footer.
     expect(
-      screen.getByText(/SDK 3\.0\.2 · cold start 1250 ms/),
+      screen.getByText(/SDK 3\.0\.2 · cold start 1.3s/),
     ).toBeInTheDocument();
   });
 
@@ -358,7 +346,7 @@ describe("OperateView transactions", () => {
       // Appears in both the tool filter and the record line.
       expect(screen.getAllByText("swap_quote").length).toBeGreaterThan(0);
     });
-    expect(screen.getByText("1840ms")).toBeInTheDocument();
+    expect(screen.getByText("1.8s")).toBeInTheDocument();
     expect(
       screen.getByText("Activated release r1dac12ad71"),
     ).toBeInTheDocument();
@@ -393,7 +381,7 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("User messages and intents are never shown.")).toBeInTheDocument();
   });
 
-  it("leaves out transaction columns that no row fills, and reads dates as en-GB", async () => {
+  it("leaves out transaction columns that no row fills, and reads dates by the shared rule", async () => {
     operateFetch.mockResolvedValue({
       projects: [],
       transactions: [
@@ -405,7 +393,7 @@ describe("OperateView transactions", () => {
     await screen.findByText("Confirmed");
     const headers = screen.getAllByRole("columnheader").map((th) => th.textContent);
     expect(headers).toEqual(["", "Time", "Agent", "Status", "Chain", "From", "Hash"]);
-    expect(screen.getByText(/14 Nov 2023, \d\d:\d\d:\d\d/)).toBeInTheDocument();
+    expect(screen.getByText(/Nov 14, 2023, \d/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Transactions list" }).className).toMatch(/overflow-y-auto/);
   });
 
@@ -552,7 +540,7 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("Priced calls")).toBeInTheDocument();
     expect(screen.getByText("get_idle_assets")).toBeInTheDocument();
     expect(
-      screen.getByText("100.00 credits", { selector: "span" }),
+      screen.getByText("100 credits", { selector: "span" }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/beneficiary_address/)).not.toBeInTheDocument();
     expect(screen.queryByText("banana_evm")).not.toBeInTheDocument();

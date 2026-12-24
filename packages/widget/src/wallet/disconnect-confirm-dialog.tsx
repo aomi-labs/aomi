@@ -1,7 +1,7 @@
 "use client";
 
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
-import { formatWalletAddress } from "./identity";
+import { shortAddress } from "@/lib/format";
 
 export function DisconnectConfirmDialog({
   open,
@@ -30,7 +30,7 @@ export function DisconnectConfirmDialog({
       description={
         signingOut
           ? "Ends your Aomi account session and disconnects wallets from this browser."
-          : `Stops using ${address ? formatWalletAddress(address) : "this wallet"} in Aomi. Your Aomi account stays signed in.`
+          : `Stops using ${address ? shortAddress(address) : "this wallet"} in Aomi. Your Aomi account stays signed in.`
       }
       confirmLabel={signingOut ? "Sign out" : "Disconnect"}
       busyLabel={signingOut ? "Signing out…" : "Disconnecting…"}

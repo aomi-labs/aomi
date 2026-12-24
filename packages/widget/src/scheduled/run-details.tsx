@@ -23,6 +23,7 @@ import { Disclosure, Facts } from "./dialog";
 import { inputLabel } from "./inputs";
 import { matchesWalletAddress, permissionLabel, sources } from "./model";
 import { amountUnit, deployment, RegistryAsset } from "./quantity";
+import { plural } from "@/lib/format";
 
 export function ReviewLoading() {
   return (
@@ -79,9 +80,9 @@ export function RunFields({
   function display(value: unknown, input?: WorkflowInput): ReactNode {
     if (value == null) return "–";
     if (typeof value === "boolean") return value ? "Yes" : "No";
-    if (Array.isArray(value))
-      return value.length + (value.length === 1 ? " item" : " items");
-    if (typeof value === "object") return Object.keys(value).length + " fields";
+    if (Array.isArray(value)) return plural(value.length, "item");
+    if (typeof value === "object")
+      return plural(Object.keys(value).length, "field");
     if (typeof value !== "string") return String(value);
     if (input?.type === "text" || input?.type === "choice") return value;
     if (input?.type === "split" && input.options?.length === 2)
@@ -197,14 +198,14 @@ export function RunDetails({
                 key={pin.chain_id}
                 label={tokenChainLabel("eip155:" + pin.chain_id)}
               >
-                Block {pin.block.toLocaleString()}
+                Block {pin.block.toLocaleString("en-US")}
               </Fact>
             ) : (
               <Fact
                 key={pin.cluster}
                 label={tokenChainLabel("solana:" + pin.cluster)}
               >
-                Slot {pin.slot.toLocaleString()}
+                Slot {pin.slot.toLocaleString("en-US")}
               </Fact>
             ),
           )}

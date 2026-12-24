@@ -8,16 +8,12 @@ import {
 } from "@testing-library/react";
 import type { PriceHistoryResponse } from "@aomi-labs/client";
 import { holdings as response } from "@/test/holdings";
-import {
-  formatPrice,
-  portfolioView,
-  positionGroups,
-  tokenGroups,
-} from "./model";
+import { portfolioView, positionGroups, tokenGroups } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
 import { CappedList } from "./capped-list";
 import { PositionTile, TokenTile } from "./parts";
 import { TokenSheet } from "./token-sheet";
+import { formatPrice } from "@/lib/format";
 
 // jsdom has no PointerEvent; a MouseEvent carries clientX and pointerType.
 if (typeof window.PointerEvent === "undefined")

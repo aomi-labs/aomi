@@ -1,16 +1,5 @@
 import type { CreditBalance } from "@aomi-labs/client";
-
-export function formatCredits(value: number): string {
-  return value.toLocaleString(undefined, { maximumFractionDigits: 4 });
-}
-
-/** Every billing surface shows dollars, to the cent. */
-export function formatDollars(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(value);
-}
+import { formatDate } from "@/lib/format";
 
 /** The account's money: the monthly allowance first, then added funds. */
 export type Billing = {
@@ -51,9 +40,7 @@ function nextMonthStart(period?: string): string {
     now.getUTCFullYear(),
     now.getUTCMonth() + 1,
   ];
-  return new Date(Date.UTC(year!, month!, 1)).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDate(
+    new Date(Date.UTC(year!, month!, 1)).toISOString().slice(0, 10),
+  );
 }

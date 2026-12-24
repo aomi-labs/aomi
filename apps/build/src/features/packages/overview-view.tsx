@@ -33,8 +33,13 @@ import {
   Mono,
   Row,
   VerifiedCheck,
-  plural,
 } from "./ui";
+import {
+  formatCount,
+  formatCredits,
+  formatDateTime,
+  plural,
+} from "@aomi-labs/widget/controls";
 
 const ROW_LINK =
   "after:absolute after:inset-0 after:content-[''] hover:underline";
@@ -137,13 +142,13 @@ export function OverviewView() {
         <Stat
           href="/operate/usage"
           label="Credits used"
-          value={credits?.toLocaleString("en-US") ?? "–"}
+          value={formatCredits(credits)}
           hint={credits == null ? missing : "Last 7 days"}
         />
         <Stat
           href="/operate/usage"
           label="Tool calls"
-          value={calls?.toLocaleString("en-US") ?? "–"}
+          value={formatCount(calls)}
           hint={calls == null ? missing : "Last 7 days"}
         />
       </section>
@@ -253,7 +258,7 @@ export function OverviewView() {
                       ...channelsOf(detail),
                       used === undefined
                         ? null
-                        : `${used} package${used === 1 ? "" : "s"}`,
+                        : plural(used, "package"),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -292,14 +297,7 @@ export function OverviewView() {
                     <IdentityMark id={entry.id} kind={entry.kind} size={24} />
                   }
                   title={`${entry.kind === "agent" ? entry.name : shortName(entry.id)} #${entry.release.number}`}
-                  description={new Date(
-                    entry.release.created_at,
-                  ).toLocaleString("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  description={formatDateTime(entry.release.created_at)}
                   trailing={
                     <StatusPill
                       tone={entry.live && entry.kind === "package" ? "success" : "neutral"}

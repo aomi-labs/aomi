@@ -7,7 +7,6 @@ import {
   matches,
   networkItems,
   packageAction,
-  shortDigest,
   tagItems,
   walletLines,
 } from "./model";
@@ -301,9 +300,5 @@ describe("library model", () => {
       rows.filter((row) => matches(row, { ...filter, chain })).length;
     expect(on("solana:mainnet")).toBe(3);
     expect(on("solana:devnet")).toBe(2);
-  });
-
-  it("shortens a release digest", () => {
-    expect(shortDigest("sha256:7c21deadbeef9a")).toBe("7c21…9a");
   });
 });

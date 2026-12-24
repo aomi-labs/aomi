@@ -24,12 +24,10 @@ import { Fact } from "@/ui/aomi/fact";
 import { DetailSheet, DetailBody } from "./detail-sheet";
 import { PerpOverview, PoolRange, Shares } from "./position-facts";
 import {
-  ago,
   detailAmount,
   healthTone,
   heldAs,
   legLabel,
-  shortKey,
   positionState,
   perpMarket,
   positionAmount,
@@ -52,6 +50,7 @@ import {
   PositionMarkIcon,
   toneText,
 } from "./parts";
+import { ago, formatPercent } from "@/lib/format";
 
 const GROUPS: { title: string; roles: string[]; icon: IconComponent }[] = [
   { title: "Supplied", roles: ["supplied", "collateral"], icon: TrayArrowDownIcon },
@@ -147,7 +146,7 @@ function Health({ health }: { health: PortfolioHealth }) {
         </>
       )}
       {ratio != null && (
-        <Fact label="Debt / supply">{(ratio * 100).toFixed(1)}%</Fact>
+        <Fact label="Debt / supply">{formatPercent(ratio)}</Fact>
       )}
     </div>
   );
@@ -469,7 +468,7 @@ function PositionBody({
           )}
           {position.id && (
             <Fact label="Position ID">
-              <span className="type-address">{shortKey(position.id)}</span>
+              <span className="type-address">{shortAddress(position.id)}</span>
               <CopyButton
                 value={position.id}
                 label="Copy position ID"

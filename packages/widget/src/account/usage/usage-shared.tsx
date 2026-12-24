@@ -1,6 +1,5 @@
 "use client";
 
-import { plural } from "@/account/account-management/wallet-model";
 import type { ReactNode } from "react";
 import type {
   AgentModelRow,
@@ -8,7 +7,6 @@ import type {
   AgentToolItem,
   AgentUsageEntry,
   MonthlyStatement,
-  UsagePeriod,
 } from "./types";
 import { ArrowSquareOutIcon, CircleNotchIcon } from "@/icons/ui-icons";
 import { SectionHeader } from "@/ui/aomi/section-header";
@@ -16,23 +14,13 @@ import { StatusPill } from "@/ui/aomi/status-pill";
 import { dataTable } from "@/ui/aomi/data-table";
 import { cn } from "@/lib/cn";
 import { shortAddress } from "@aomi-labs/client";
-
-/* ---------------------------------------------------------------------- */
-/* Formatting                                                              */
-/* ---------------------------------------------------------------------- */
-
-export function usd(n: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(n);
-}
-
-export function formatTokens(n: number): string {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
-  if (n >= 1e3) return `${Math.round(n / 1e3)}k`;
-  return String(n);
-}
+import {
+  formatCount,
+  formatCredits,
+  formatDate,
+  formatUsd,
+  plural,
+} from "@/lib/format";
 
 const MODEL_NAMES: Record<string, string> = {
   "claude-opus-4-8": "Opus 4.8",
@@ -42,49 +30,6 @@ const MODEL_NAMES: Record<string, string> = {
 
 export function modelName(id: string): string {
   return MODEL_NAMES[id] ?? id;
-}
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-function parseYMD(s: string): { y: number; m: number; d: number } {
-  const [y, m, d] = s.split("-").map(Number);
-  return { y, m, d };
-}
-
-export function formatShortDate(s: string): string {
-  const { m, d } = parseYMD(s);
-  return `${MONTHS[m - 1]} ${d}`;
-}
-
-export function formatPeriodRange(period: UsagePeriod): string {
-  const from = parseYMD(period.from);
-  const to = parseYMD(period.to);
-  const issued = parseYMD(period.issued);
-  const issuedStr = `${MONTHS[issued.m - 1]} ${issued.d}`;
-  const range =
-    from.y === to.y && from.m === to.m
-      ? `${MONTHS[from.m - 1]} ${from.d}–${to.d}, ${to.y}`
-      : `${MONTHS[from.m - 1]} ${from.d} – ${MONTHS[to.m - 1]} ${to.d}, ${to.y}`;
-  return `${range} · issued ${issuedStr}`;
-}
-
-/** "Jul 2026" — compact month-pill label. */
-export function monthShortLabel(period: UsagePeriod): string {
-  const { y, m } = parseYMD(period.from);
-  return `${MONTHS[m - 1]} ${y}`;
 }
 
 /** `byAgent[].agent` uses id-style keys for some agents ("default") and
@@ -169,12 +114,12 @@ export function MatrixTable({
                   value={row.outcomeUsd}
                   tooltip={
                     entry?.outcome
-                      ? `${txns} transaction${txns === 1 ? "" : "s"} · ${entry.outcome.items[0]?.bps ?? 0} bps`
+                      ? `${plural(txns, "transaction")} · ${entry.outcome.items[0]?.bps ?? 0} bps`
                       : undefined
                   }
                 />
                 <span className="type-meta text-right font-semibold tabular-nums">
-                  {usd(row.totalUsd)}
+                  {formatUsd(row.totalUsd)}
                 </span>
               </div>
             );
@@ -188,16 +133,16 @@ export function MatrixTable({
             >
               <span className="type-meta font-semibold">Total</span>
               <span className="type-meta text-right font-semibold tabular-nums">
-                {usd(month.columnTotals.modelUsd)}
+                {formatUsd(month.columnTotals.modelUsd)}
               </span>
               <span className="type-meta text-right font-semibold tabular-nums">
-                {usd(month.columnTotals.toolUsd)}
+                {formatUsd(month.columnTotals.toolUsd)}
               </span>
               <span className="type-meta text-right font-semibold tabular-nums">
-                {usd(month.columnTotals.outcomeUsd)}
+                {formatUsd(month.columnTotals.outcomeUsd)}
               </span>
               <span className="type-meta text-right font-semibold tabular-nums">
-                {usd(month.columnTotals.totalUsd)}
+                {formatUsd(month.columnTotals.totalUsd)}
               </span>
             </div>
           )}
@@ -222,7 +167,7 @@ function MatrixCell({
   return (
     <div className="group relative flex justify-end">
       <span className="type-meta flex items-center gap-1.5 text-right tabular-nums">
-        {usd(value)}
+        {formatUsd(value)}
         {chip && <StatusPill>{chip}</StatusPill>}
       </span>
       {tooltip && (
@@ -338,8 +283,8 @@ export function ModelRow({
       <div className={`grid ${MODEL_COLS} items-center gap-2 px-4 py-2.5`}>
         <span className="type-meta">{modelName(row.model)}</span>
         <span className="text-aomi-muted type-address">
-          in {formatTokens(row.inputTokens)} · out{" "}
-          {formatTokens(row.outputTokens)}
+          in {formatCount(row.inputTokens)} · out{" "}
+          {formatCount(row.outputTokens)}
         </span>
         <span className="text-aomi-muted type-meta text-right tabular-nums">
           {row.turns}
@@ -347,7 +292,7 @@ export function ModelRow({
         <span
           className={`type-meta text-right tabular-nums ${isByok ? "text-aomi-muted" : ""}`}
         >
-          {usd(row.baseUsd)}
+          {formatUsd(row.baseUsd)}
         </span>
         <span className="flex items-center justify-end gap-1.5">
           {isByok ? (
@@ -355,7 +300,7 @@ export function ModelRow({
           ) : (
             <>
               <span className="type-meta font-medium tabular-nums">
-                {usd(row.chargedUsd)}
+                {formatUsd(row.chargedUsd)}
               </span>
               {hasMarkup && (
                 <StatusPill tone="accent">{`+${agent.settings.managedMarkupPct}%`}</StatusPill>
@@ -385,9 +330,11 @@ export function ToolRow({ item }: { item: AgentToolItem }) {
         {item.calls} calls
       </span>
       <span className="text-aomi-muted type-meta text-right">
-        {item.unitCredits} cr
+        {formatCredits(item.unitCredits)} credits
       </span>
-      <span className="type-meta text-right tabular-nums">{usd(item.usd)}</span>
+      <span className="type-meta text-right tabular-nums">
+        {formatUsd(item.usd)}
+      </span>
     </div>
   );
 }
@@ -421,7 +368,7 @@ export function OutcomeTable({
             className={`grid ${OUTCOME_COLS} items-center gap-2 px-4 py-2.5`}
           >
             <span className="text-aomi-muted type-meta">
-              {formatShortDate(item.date)}
+              {formatDate(item.date)}
             </span>
             <span className="type-meta truncate">
               {agent.name} · {item.action}
@@ -435,7 +382,7 @@ export function OutcomeTable({
             <span className="type-meta text-right tabular-nums">
               {item.feeToken}
               <span className="text-aomi-muted type-label block">
-                {usd(item.usd)}
+                {formatUsd(item.usd)}
               </span>
             </span>
             <StatusPill className="justify-self-end">{item.chain}</StatusPill>
@@ -522,7 +469,7 @@ export function PeriodTotalHero({
         <span className="type-section-page">{periodLabel}</span>
       </div>
       <div className="shrink-0 text-right">
-        <span className="type-title tabular-nums">{usd(totalUsd)}</span>
+        <span className="type-title tabular-nums">{formatUsd(totalUsd)}</span>
         <span className="text-aomi-muted type-label mt-1 block">
           Total spend this period
         </span>
@@ -590,30 +537,28 @@ export function SpendBreakdownSection({ month }: { month: MonthlyStatement }) {
         }
         hint={
           summary.managedMarkupUsd > 0
-            ? `${SPEND_BREAKDOWN_HINT} Compute includes ${usd(summary.managedMarkupUsd)} managed markup on third-party agents.`
+            ? `${SPEND_BREAKDOWN_HINT} Compute includes ${formatUsd(summary.managedMarkupUsd)} managed markup on third-party agents.`
             : SPEND_BREAKDOWN_HINT
         }
       />
       <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
         <StatTile
           label="Models"
-          value={usd(summary.modelUsd)}
+          value={formatUsd(summary.modelUsd)}
           detail={plural(turns, "turn")}
         />
         <StatTile
           label="Tool calls"
-          value={hasToolData ? usd(summary.toolUsd) : usd(0)}
+          value={hasToolData ? formatUsd(summary.toolUsd) : formatUsd(0)}
           muted={!hasToolData}
           detail={hasToolData ? `${toolCalls} calls` : "No charges"}
         />
         <StatTile
           label="On-chain"
-          value={hasOutcomeData ? usd(summary.onchainUsd) : usd(0)}
+          value={hasOutcomeData ? formatUsd(summary.onchainUsd) : formatUsd(0)}
           muted={!hasOutcomeData}
           detail={
-            hasOutcomeData
-              ? `${txns} txn${txns === 1 ? "" : "s"}`
-              : "No charges"
+            hasOutcomeData ? `${plural(txns, "transaction")}` : "No charges"
           }
         />
       </div>
@@ -666,7 +611,7 @@ export function AllowanceSettlementSection({
             </span>
             <span className="text-aomi-muted type-meta tabular-nums">
               <span className="text-aomi-fg font-medium">
-                {usd(
+                {formatUsd(
                   Math.max(
                     0,
                     payment.allowanceCredits.included -
@@ -674,8 +619,8 @@ export function AllowanceSettlementSection({
                   ) / 100,
                 )}
               </span>{" "}
-              of {usd(payment.allowanceCredits.included / 100)} left ·{" "}
-              {usd(payment.allowanceCredits.used / 100)} used
+              of {formatUsd(payment.allowanceCredits.included / 100)} left ·{" "}
+              {formatUsd(payment.allowanceCredits.used / 100)} used
             </span>
           </div>
           <div className="flex flex-col gap-2.5 px-4 py-3.5">
@@ -683,10 +628,10 @@ export function AllowanceSettlementSection({
             <span className="text-aomi-muted type-meta leading-snug">
               Paid via {payment.settledVia}.{" "}
               {over
-                ? `${usd(payment.creditBankAppliedUsd)} applied from your added balance beyond your ${usd(
+                ? `${formatUsd(payment.creditBankAppliedUsd)} applied from your added balance beyond your ${formatUsd(
                     payment.allowanceAppliedUsd,
                   )} monthly allowance.`
-                : `Compute fully covered by your allowance (${usd(
+                : `Compute fully covered by your allowance (${formatUsd(
                     payment.allowanceAppliedUsd,
                   )} applied).`}
               {payment.onchainNote.trim() && (
@@ -702,7 +647,7 @@ export function AllowanceSettlementSection({
           onRetry={onRetryAllowance}
           summary={
             hasAllowance
-              ? `${usd(payment.allowanceCredits.used / 100)} / ${usd(payment.allowanceCredits.included / 100)} used`
+              ? `${formatUsd(payment.allowanceCredits.used / 100)} / ${formatUsd(payment.allowanceCredits.included / 100)} used`
               : undefined
           }
         />

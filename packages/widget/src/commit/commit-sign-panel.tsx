@@ -45,6 +45,7 @@ import {
 } from "@/sidebar/activity/presentation";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions } from "./commit-transactions";
+import { ago } from "@/lib/format";
 
 const CommitApprovePanel = lazy(() =>
   import("./approval").then((module) => ({
@@ -62,26 +63,6 @@ const ORIGIN_LABELS: Record<ThreadOrigin, string> = {
   telegram: "Telegram",
   cron: "Schedule",
 };
-
-/** `created_at` (unix seconds) relative to `now` (milliseconds). */
-export function commitRelativeTime(
-  createdAt: number | null | undefined,
-  now = Date.now(),
-): string | undefined {
-  if (typeof createdAt !== "number" || !Number.isFinite(createdAt))
-    return undefined;
-  const seconds = Math.round(createdAt - now / 1000);
-  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
-    ["day", 86_400],
-    ["hour", 3_600],
-    ["minute", 60],
-  ];
-  for (const [unit, size] of steps)
-    if (Math.abs(seconds) >= size)
-      return format.format(Math.round(seconds / size), unit);
-  return "just now";
-}
 
 /** The connection that asked, from the commit's `notify` (else `initiator`) key. */
 function sourceOf(
@@ -485,7 +466,7 @@ export function CommitSignPanel({
         title={message ? "Review signature" : "Review trade"}
         description={[
           `From ${from}`,
-          expiry ?? commitRelativeTime(view.created_at),
+          expiry ?? (view.created_at ? ago(view.created_at) : undefined),
         ]
           .filter(Boolean)
           .join(" · ")}

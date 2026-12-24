@@ -2,14 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { PortfolioResponse } from "@aomi-labs/client";
 import { holdings as response } from "@/test/holdings";
 import {
-  ago,
   chainValues,
   chainProgress,
   chainReading,
   addPosition,
   coverageSummary,
   coverageDetails,
-  formatAmount,
   FIRST_SHOWN,
   inventoryCounts,
   keepKnown,
@@ -33,6 +31,7 @@ import {
 } from "./model";
 import { formatUsd, walletOf, walletTitle } from "@aomi-labs/client/trace";
 import { FIXTURE_WALLETS, shiftTimes } from "@/test/portfolio";
+import { ago, formatAmount } from "@/lib/format";
 
 const all = { wallet: "all", chain: "all" };
 const view = portfolioView(response, FIXTURE_WALLETS, all);
@@ -709,7 +708,7 @@ describe("wallet names", () => {
       FIXTURE_WALLETS,
     );
     expect(watched.name).toBeUndefined();
-    expect(walletTitle(watched)).toBe("0xd6d4…a820");
+    expect(walletTitle(watched)).toBe("0xd6D4…a820");
   });
 });
 

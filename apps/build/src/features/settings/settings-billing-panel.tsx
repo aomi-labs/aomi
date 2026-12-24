@@ -10,12 +10,16 @@ import {
   type Address,
   type EIP1193Provider,
 } from "viem";
-import { aomiButton, EmptyState } from "@aomi-labs/widget/controls";
+import {
+  aomiButton,
+  EmptyState,
+  formatDate,
+  formatDateTime,
+  formatUsd,
+  plural,
+} from "@aomi-labs/widget/controls";
 
-const dollars = (value: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
-    value / 1_000_000,
-  );
+const dollars = (microusd: number) => formatUsd(microusd / 1_000_000);
 
 export function SettingsBillingPanel() {
   const credits = useMemo(
@@ -140,10 +144,10 @@ export function SettingsBillingPanel() {
               <span>
                 {entry.entry_kind.replaceAll("_", " ")}
                 <small className="text-aomi-muted block">
-                  {new Date(entry.created_at * 1000).toLocaleString()}
+                  {formatDateTime(entry.created_at)}
                 </small>
               </span>
-              <span>{dollars(entry.amount_microusd)}</span>
+              <span className="tabular-nums">{dollars(entry.amount_microusd)}</span>
             </li>
           ))}
         </ul>
@@ -156,7 +160,8 @@ export function SettingsBillingPanel() {
         </p>
         {statement?.range && (
           <p className="text-aomi-muted mt-2 type-meta">
-            {statement.range.fromDate} – {statement.range.toDate}
+            {formatDate(statement.range.fromDate)} –{" "}
+            {formatDate(statement.range.toDate)}
           </p>
         )}
         {statementError && (
@@ -176,10 +181,10 @@ export function SettingsBillingPanel() {
               <span>
                 {charge.item}
                 <small className="text-aomi-muted block">
-                  {charge.agent} · {charge.events} charges
+                  {charge.agent} · {plural(charge.events, "charge")}
                 </small>
               </span>
-              <span>{dollars(charge.amount * 1_000_000)}</span>
+              <span className="tabular-nums">{formatUsd(charge.amount)}</span>
             </li>
           ))}
         </ul>

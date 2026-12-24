@@ -16,13 +16,6 @@ import {
   githubAccountKey,
 } from "@/lib/query-keys";
 import { operateFetch, operatePaymentsFetch, type OperateKind } from "./client";
-import {
-  countLabel,
-  numberLabel,
-  percentLabel,
-  unitLabel,
-  usdLabel,
-} from "./format";
 import { TransactionRows } from "./tx-rows";
 import {
   EMPTY_LOGS_PAGE_FILTER,
@@ -37,6 +30,12 @@ import {
   Menu,
   StatusPill,
   type StatusTone,
+  formatAmount,
+  formatCount,
+  formatMs,
+  formatPercent,
+  formatUsd,
+  plural,
 } from "@aomi-labs/widget/controls";
 import { SectionHeader } from "@aomi-labs/widget/host-composition";
 
@@ -189,14 +188,14 @@ function TrendTile({
   series,
 }: {
   label: string;
-  count: unknown;
+  count: number | null | undefined;
   series?: number[] | null;
 }) {
   return (
     <div className="min-w-0">
       <div className="text-aomi-muted">{label}</div>
       <div className="text-aomi-fg type-section tabular-nums">
-        {countLabel(count)}
+        {formatCount(count)}
       </div>
       {series?.length ? <Sparkline points={series} /> : null}
     </div>
@@ -361,19 +360,19 @@ function Rows({
             <div>
               <div className="text-aomi-muted">Priced calls</div>
               <div className="text-aomi-fg type-section tabular-nums">
-                {countLabel(paymentSummary?.pricedCalls)}
+                {formatCount(paymentSummary?.pricedCalls)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Accrued</div>
               <div className="text-aomi-fg type-section tabular-nums">
-                {usdLabel(paymentSummary?.accruedUsd)}
+                {formatUsd(paymentSummary?.accruedUsd)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Settled</div>
               <div className="text-aomi-fg type-section tabular-nums">
-                {usdLabel(paymentSummary?.settledUsd)}
+                {formatUsd(paymentSummary?.settledUsd)}
               </div>
             </div>
             <div>
@@ -385,7 +384,7 @@ function Rows({
                     : "text-aomi-success"
                 }`}
               >
-                {usdLabel(paymentSummary?.outstandingUsd)}
+                {formatUsd(paymentSummary?.outstandingUsd)}
               </div>
             </div>
           </div>
@@ -411,10 +410,10 @@ function Rows({
             const lifecycle = [
               agent.sdkVersion ? `SDK ${agent.sdkVersion}` : null,
               Object.keys(agent.pricing?.config?.resources ?? {}).length
-                ? `${Object.keys(agent.pricing.config.resources).length} priced tool${Object.keys(agent.pricing.config.resources).length === 1 ? "" : "s"}`
+                ? plural(Object.keys(agent.pricing.config.resources).length, "priced tool")
                 : null,
               metrics.coldStartMs != null
-                ? `cold start ${unitLabel(metrics.coldStartMs, "ms", 0)}`
+                ? `cold start ${formatMs(metrics.coldStartMs)}`
                 : null,
             ].filter(Boolean);
             const detailHref = agentDetailHref(agent);
@@ -462,7 +461,7 @@ function Rows({
                     <div>
                       <div className="text-aomi-muted">Requests/min</div>
                       <div className="text-aomi-fg font-medium">
-                        {numberLabel(metrics.requestsPerMinute)}
+                        {metrics.requestsPerMinute == null ? "–" : formatAmount(metrics.requestsPerMinute)}
                       </div>
                     </div>
                   )}
@@ -471,7 +470,7 @@ function Rows({
                       {hasErrorSplit ? "Chat errors" : "Error rate"}
                     </div>
                     <div className="text-aomi-fg font-medium">
-                      {percentLabel(metrics.errorRate)}
+                      {formatPercent(metrics.errorRate)}
                     </div>
                   </div>
                   {hasErrorSplit ? (
@@ -479,13 +478,13 @@ function Rows({
                       <div>
                         <div className="text-aomi-muted">Tool errors</div>
                         <div className="text-aomi-fg font-medium">
-                          {percentLabel(metrics.toolErrorRate)}
+                          {formatPercent(metrics.toolErrorRate)}
                         </div>
                       </div>
                       <div>
                         <div className="text-aomi-muted">Tx failures</div>
                         <div className="text-aomi-fg font-medium">
-                          {percentLabel(metrics.txErrorRate)}
+                          {formatPercent(metrics.txErrorRate)}
                         </div>
                       </div>
                     </>
@@ -493,13 +492,13 @@ function Rows({
                   <div>
                     <div className="text-aomi-muted">P95 latency</div>
                     <div className="text-aomi-fg font-medium">
-                      {unitLabel(metrics.p95LatencyMs, "ms", 0)}
+                      {formatMs(metrics.p95LatencyMs)}
                     </div>
                   </div>
                   <div>
                     <div className="text-aomi-muted">Inflight</div>
                     <div className="text-aomi-fg font-medium">
-                      {numberLabel(metrics.inflightRequests, 0)}
+                      {formatCount(metrics.inflightRequests)}
                     </div>
                   </div>
                 </div>

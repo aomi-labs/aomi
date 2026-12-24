@@ -35,9 +35,10 @@ import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { CHILD_INDENT } from "@/account/account-management/wallet-rows";
 import { withAgent } from "@/account/account-management/labels";
-import { plural } from "@/account/account-management/wallet-model";
+
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
+import { ago, formatDate, plural } from "@/lib/format";
 
 // Opened from a row's menu, so it loads only then.
 const ConnectionManage = lazy(() =>
@@ -78,23 +79,6 @@ export const KIND_LABEL: Record<AomiConnectionKind, string> = {
   telegram: "Telegram",
 };
 
-/** `Oct 15`. */
-const shortDate = (at: number) =>
-  new Date(at * 1000).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-
-/** `used 2 h ago`, `used yesterday`, `used Oct 15`. */
-export function usedLabel(at: number, now = Date.now()): string {
-  const seconds = Math.max(0, now / 1000 - at);
-  if (seconds < 60) return "used just now";
-  if (seconds < 3_600) return `used ${Math.floor(seconds / 60)} min ago`;
-  if (seconds < 86_400) return `used ${Math.floor(seconds / 3_600)} h ago`;
-  if (seconds < 172_800) return "used yesterday";
-  return `used ${shortDate(at)}`;
-}
-
 const botMark = (
   <span
     aria-hidden
@@ -124,7 +108,8 @@ export function connectionTitle(row: AomiAccountConnection): string {
  * @handle instead.
  */
 function description(row: AomiAccountConnection): ReactNode {
-  const used = row.last_used_at === null ? null : usedLabel(row.last_used_at);
+  const used =
+    row.last_used_at === null ? null : `used ${ago(row.last_used_at)}`;
   if (row.kind === "portal")
     return [KIND_LABEL.portal, "all agent wallets"].join(" · ");
   const telegram = row.kind === "telegram";
@@ -164,7 +149,7 @@ function sheetDescription(row: AomiAccountConnection): string {
       : (row.detail ?? KIND_LABEL[row.kind]),
     row.connected_at === null
       ? null
-      : `connected ${shortDate(row.connected_at)}`,
+      : `connected ${formatDate(row.connected_at)}`,
   ]
     .filter(Boolean)
     .join(" · ");

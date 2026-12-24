@@ -90,8 +90,8 @@ export function packageChainLabel(chain: string): string {
 /** Network labels for token deployments and portfolio rows in chat. */
 export function tokenChainLabel(chain: string): string {
   if (chain.startsWith("solana:")) {
-    const cluster = chain.slice(7).replace(/^solana-/, "");
-    return cluster === "devnet" || cluster === "testnet"
+    const cluster = chain.replace(/^(?:solana[:-])+/, "");
+    return /^(?:devnet|testnet|localnet)$/.test(cluster)
       ? packageChainLabel("solana:" + cluster)
       : "Solana";
   }

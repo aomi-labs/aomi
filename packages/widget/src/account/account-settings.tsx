@@ -17,6 +17,7 @@ import {
 } from "@/wallet/account-presentation";
 import { useShellAomi } from "./transport";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import { plural } from "@/lib/format";
 
 /** Settings › Account is the canonical account, wallet, and signing surface. */
 export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
@@ -174,7 +175,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
                 const confirmed = await confirm({
                   title: `Remove ${name} from account?`,
                   description: group.rows.length
-                    ? `You can no longer sign in with ${name}, and its ${group.rows.length} ${group.rows.length === 1 ? "address is" : "addresses are"} removed too.`
+                    ? `You can no longer sign in with ${name}, and its ${plural(group.rows.length, "address is", "addresses are")} removed too.`
                     : `You can no longer sign in to this account with ${name}.`,
                   confirmLabel: "Remove",
                   tone: "danger",

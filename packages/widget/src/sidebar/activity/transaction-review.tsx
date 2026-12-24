@@ -528,7 +528,7 @@ function CallList({
           <li key={index} className="flex flex-col gap-0.5 py-2">
             <span className="truncate font-medium">{tx.label}</span>
             <span className="type-address text-aomi-muted flex justify-between gap-3">
-              <span title={tx.to}>{shortAddress(tx.to, { head: 6, tail: 4 })}</span>
+              <span title={tx.to}>{shortAddress(tx.to)}</span>
               <span title="Function selector">{tx.data.slice(0, 10)}</span>
             </span>
           </li>

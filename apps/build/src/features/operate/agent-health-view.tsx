@@ -15,6 +15,11 @@ import {
   StatusPill,
   statusTone,
   type StatusTone,
+  ago,
+  formatCount,
+  formatCredits,
+  formatDuration,
+  plural,
 } from "@aomi-labs/widget/controls";
 
 const WINDOW_SECONDS = {
@@ -24,12 +29,8 @@ const WINDOW_SECONDS = {
   "30d": 2592000,
 };
 
-function ago(seconds: number): string {
-  if (seconds === 0) return "Now";
-  if (seconds >= 86400) return `${Number((seconds / 86400).toFixed(1))}d ago`;
-  if (seconds >= 3600) return `${Number((seconds / 3600).toFixed(1))}h ago`;
-  return `${Math.round(seconds / 60)}m ago`;
-}
+/** A chart's time axis: how long before now. */
+const before = (seconds: number) => ago(-seconds, 0);
 
 function BarChart({
   series,
@@ -124,7 +125,7 @@ export function LatencyChart({
       className="relative"
       style={{ height }}
       role="img"
-      aria-label={`P95 turn latency: ${samples.length} sample${samples.length === 1 ? "" : "s"} in the selected ${window} window`}
+      aria-label={`P95 turn latency: ${plural(samples.length, "sample")} in the selected ${window} window`}
     >
       <svg
         viewBox={`0 0 100 ${height}`}
@@ -151,7 +152,7 @@ export function LatencyChart({
         const { x, y } = point(value, index);
         const secondsAgo =
           ((values.length - 1 - index) * WINDOW_SECONDS[window]) / 24;
-        const label = `${ago(secondsAgo)}: ${value.toFixed(1)} s`;
+        const label = `${before(secondsAgo)}: ${formatDuration(value)}`;
         return (
           <span
             key={index}
@@ -343,7 +344,7 @@ export function AgentHealthView({
                 ) : null}
                 <div className="bg-aomi-surface-2 min-w-28 rounded-control px-4 py-3 text-center">
                   <div className="type-title-page tabular-nums">
-                    {stage.value ?? "–"}
+                    {formatCount(stage.value)}
                   </div>
                   <div className="text-aomi-muted type-meta">{stage.label}</div>
                 </div>
@@ -398,7 +399,7 @@ export function AgentHealthView({
           />
           <div className="text-aomi-muted mt-1 flex justify-between type-label">
             {[1, 0.75, 0.5, 0.25, 0]
-              .map((fraction) => ago(seconds * fraction))
+              .map((fraction) => before(seconds * fraction))
               .map((label) => (
                 <span key={label}>{label}</span>
               ))}
@@ -410,18 +411,17 @@ export function AgentHealthView({
         >
           <LatencyChart values={detail.p95Hourly} window={window} />
           <div className="text-aomi-muted mt-1 flex justify-between type-label">
-            <span>{ago((seconds * 23) / 24)}</span>
+            <span>{before((seconds * 23) / 24)}</span>
             <span>
               peak{" "}
               {latencySamples.length
-                ? `${Math.max(...latencySamples).toFixed(1)} s`
+                ? formatDuration(Math.max(...latencySamples))
                 : "–"}
             </span>
             <span>Now</span>
           </div>
           <p className="text-aomi-muted mt-2 type-meta">
-            {latencySamples.length} sample
-            {latencySamples.length === 1 ? "" : "s"} · Gaps mean no
+            {plural(latencySamples.length, "sample")} · Gaps mean no
             measurements.
           </p>
         </Panel>
@@ -443,7 +443,7 @@ export function AgentHealthView({
             <span>{detail.creditsDaily.days[0] ?? "–"}</span>
             <span>
               {detail.creditsDaily.days.at(-1) ?? "–"} ·{" "}
-              {detail.creditsDaily.values.at(-1) ?? "–"}
+              {formatCredits(detail.creditsDaily.values.at(-1))}
             </span>
           </div>
         </Panel>
@@ -463,10 +463,10 @@ export function AgentHealthView({
             <thead className={dataTable.head}>
               <tr>
                 <th className={dataTable.th}>Tool</th>
-                <th className={dataTable.th}>Calls</th>
-                <th className={dataTable.th}>Errors</th>
-                <th className={dataTable.th}>Error rate</th>
-                <th className={dataTable.th}>P95</th>
+                <th className={`${dataTable.th} text-right`}>Calls</th>
+                <th className={`${dataTable.th} text-right`}>Errors</th>
+                <th className={`${dataTable.th} text-right`}>Error rate</th>
+                <th className={`${dataTable.th} text-right`}>P95</th>
                 <th className={dataTable.th}>Last error</th>
               </tr>
             </thead>
@@ -479,14 +479,14 @@ export function AgentHealthView({
                     className={dataTable.rowInteractive}
                   >
                     <td className={`${dataTable.td} type-address`}>{row.tool}</td>
-                    <td className={dataTable.td}>{row.calls ?? "–"}</td>
-                    <td className={dataTable.td}>{row.errors ?? "–"}</td>
+                    <td className={`${dataTable.td} text-right tabular-nums`}>{formatCount(row.calls)}</td>
+                    <td className={`${dataTable.td} text-right tabular-nums`}>{formatCount(row.errors)}</td>
                     <td
-                      className={`${dataTable.td} font-medium ${row.bad ? "text-aomi-danger" : ""}`}
+                      className={`${dataTable.td} text-right font-medium tabular-nums ${row.bad ? "text-aomi-danger" : ""}`}
                     >
                       {row.errorRate}
                     </td>
-                    <td className={dataTable.td}>{row.p95}</td>
+                    <td className={`${dataTable.td} text-right tabular-nums`}>{row.p95}</td>
                     <td className={`${dataTable.td} text-aomi-muted type-meta`}>{row.last}</td>
                   </tr>
                 ))
@@ -520,8 +520,8 @@ export function AgentHealthView({
                     <th className={dataTable.th}>Action</th>
                     <th className={dataTable.th}>Chain</th>
                     <th className={dataTable.th}>Status</th>
-                    <th className={dataTable.th}>Fee</th>
-                    <th className={dataTable.th}>Platform fee</th>
+                    <th className={`${dataTable.th} text-right`}>Fee</th>
+                    <th className={`${dataTable.th} text-right`}>Platform fee</th>
                   </tr>
                 </thead>
                 <tbody className={dataTable.body}>
@@ -543,10 +543,10 @@ export function AgentHealthView({
                           {tx.status}
                         </StatusPill>
                       </td>
-                      <td className={`${dataTable.td} type-address`}>
+                      <td className={`${dataTable.td} text-right tabular-nums`}>
                         {tx.txFee ?? "–"}
                       </td>
-                      <td className={`${dataTable.td} type-address`}>
+                      <td className={`${dataTable.td} text-right tabular-nums`}>
                         {tx.platformFee ?? "–"}
                       </td>
                     </tr>

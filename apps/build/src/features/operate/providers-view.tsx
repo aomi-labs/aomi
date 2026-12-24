@@ -1,4 +1,11 @@
-import { Check, fieldClass } from "@aomi-labs/widget/controls";
+import {
+  Check,
+  fieldClass,
+  formatCount,
+  formatDate,
+  formatUsd,
+  plural,
+} from "@aomi-labs/widget/controls";
 import { buildFetch } from "@/lib/session-expiry";
 // The global Providers page: builder-owned LLM model keys, provider-centric.
 // One flat card per provider (header + divide-y key rows). Each key row is an
@@ -91,25 +98,8 @@ export function keyDisplayName(key: ModelKey): string {
   return key.label?.trim() || `${key.keyPrefix}…`;
 }
 
-function formatTs(ts?: number | null): string {
-  if (!ts) return "–";
-  return new Date(ts * 1000).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatTokens(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${Math.round(count / 1_000)}K`;
-  return String(count);
-}
-
-const tokensCell = (count?: number) =>
-  count === undefined ? "–" : formatTokens(count);
 const costCell = (usd?: number) =>
-  usd === undefined ? "–" : `$${usd.toFixed(2)}`;
+  usd === undefined ? "–" : formatUsd(usd);
 
 function sumUsage(
   options: OperableAgent[],
@@ -135,7 +125,7 @@ const DANGER_BTN = aomiButton({ variant: "danger-fill" });
 function StatusBadge({ agentCount }: { agentCount: number }) {
   return agentCount > 0 ? (
     <StatusPill tone="neutral">
-      Assigned · {agentCount} agent{agentCount === 1 ? "" : "s"}
+      Assigned · {plural(agentCount, "agent")}
     </StatusPill>
   ) : (
     <StatusPill>Unassigned</StatusPill>
@@ -178,7 +168,7 @@ function FundingSummary({
               />
               <h3 className="type-meta font-medium">
                 {agentCount > 0
-                  ? `Assigned to ${agentCount} agent${agentCount === 1 ? "" : "s"}`
+                  ? `Assigned to ${plural(agentCount, "agent")}`
                   : "No visible agents assigned"}
               </h3>
             </div>
@@ -222,19 +212,19 @@ function FundingSummary({
       <dl className="border-aomi-border grid grid-cols-3 divide-x border-y">
         <div className="bg-aomi-raised px-3 py-2.5">
           <dt className="text-aomi-muted type-eyebrow">Assigned agents</dt>
-          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
+          <dd className="text-aomi-fg type-section mt-0.5 font-medium tabular-nums">
             {agentCount}
           </dd>
         </div>
         <div className="bg-aomi-raised px-3 py-2.5">
           <dt className="text-aomi-muted type-eyebrow">Tokens sponsored</dt>
-          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
-            {tokensCell(total.tokens)}
+          <dd className="text-aomi-fg type-section mt-0.5 font-medium tabular-nums">
+            {formatCount(total.tokens)}
           </dd>
         </div>
         <div className="bg-aomi-raised px-3 py-2.5">
           <dt className="text-aomi-muted type-eyebrow">Provider spend</dt>
-          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
+          <dd className="text-aomi-fg type-section mt-0.5 font-medium tabular-nums">
             {costCell(total.costUsd)}
           </dd>
         </div>
@@ -242,8 +232,8 @@ function FundingSummary({
 
       <div className="text-aomi-muted type-label flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
         <span className="font-mono">{keyRow.keyPrefix}…</span>
-        <span>Added {formatTs(keyRow.createdAt)}</span>
-        {rotated ? <span>Rotated {formatTs(keyRow.updatedAt)}</span> : null}
+        <span>Added {formatDate(keyRow.createdAt)}</span>
+        {rotated ? <span>Rotated {formatDate(keyRow.updatedAt)}</span> : null}
         <span className="ml-auto">Usage totals · all time</span>
       </div>
     </section>
@@ -316,15 +306,15 @@ function AgentsTable({
                 <td
                   className={cn(
                     dataTable.td,
-                    "text-aomi-muted type-address text-right whitespace-nowrap",
+                    "text-aomi-muted text-right tabular-nums whitespace-nowrap",
                   )}
                 >
-                  {tokensCell(keyRow.usage?.[option.id]?.tokens)}
+                  {formatCount(keyRow.usage?.[option.id]?.tokens)}
                 </td>
                 <td
                   className={cn(
                     dataTable.td,
-                    "text-aomi-muted type-address text-right whitespace-nowrap",
+                    "text-aomi-muted text-right tabular-nums whitespace-nowrap",
                   )}
                 >
                   {costCell(keyRow.usage?.[option.id]?.costUsd)}
@@ -343,15 +333,15 @@ function AgentsTable({
             <td
               className={cn(
                 dataTable.td,
-                "text-aomi-fg type-address text-right font-medium",
+                "text-aomi-fg text-right tabular-nums font-medium",
               )}
             >
-              {tokensCell(total.tokens)}
+              {formatCount(total.tokens)}
             </td>
             <td
               className={cn(
                 dataTable.td,
-                "text-aomi-fg type-address text-right font-medium",
+                "text-aomi-fg text-right tabular-nums font-medium",
               )}
             >
               {costCell(total.costUsd)}

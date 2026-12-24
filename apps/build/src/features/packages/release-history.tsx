@@ -8,13 +8,10 @@ import {
 import { useState } from "react";
 import { ListPanel } from "@/components/control-plane/list-panel";
 
-import {
-  digestLabel,
-  releaseLabel,
-  type ReleaseKind,
-} from "./client";
+import { releaseLabel, type ReleaseKind } from "./client";
 import { usePromote, useReleases } from "./hooks";
-import { Card, EmptyRow, Mono, MessageRow, formatTime } from "./ui";
+import { Card, EmptyRow, Mono, MessageRow } from "./ui";
+import { formatDateTime, shortDigest } from "@aomi-labs/widget/controls";
 
 /**
  * A package's releases or an agent's configs, newest first. Promote makes a
@@ -87,7 +84,7 @@ export function ReleaseHistory({
         searchText={(release) => [
           "size" in release ? packageVersion(release, release.number) : "",
           releaseLabel(release),
-          formatTime(release.created_at),
+          formatDateTime(release.created_at),
         ]}
         searchFrom={9}
         empty={
@@ -104,9 +101,9 @@ export function ReleaseHistory({
                   <span className="block">{buildDescription(release)}</span>
                 )}
                 {"size" in release && `Release #${release.number} · `}
-                <Mono>{digestLabel(release.digest)}</Mono>
+                <Mono>{shortDigest(release.digest)}</Mono>
                 {" · "}
-                {formatTime(release.created_at)}
+                {formatDateTime(release.created_at)}
               </>
             }
             trailing={

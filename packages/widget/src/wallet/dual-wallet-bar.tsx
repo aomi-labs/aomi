@@ -8,7 +8,6 @@ import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { CaretUpDownIcon, UserIcon } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { useAomiWalletKit } from "./context";
-import { formatWalletAddress } from "./identity";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { WalletIconSlot } from "./wallet-icon-slot";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
@@ -98,7 +97,6 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
           : null,
     )
     .filter((wallet): wallet is ConnectedWallet => wallet !== null);
-  const singleWallet = connectedWallets.length === 1;
   const primaryWallet = connectedWallets[0];
   const networkDetail = connectedWallets
     .map((wallet) => wallet.detail)
@@ -329,10 +327,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                   <span className="text-aomi-fg truncate type-meta font-medium leading-none">
                     {accountMenu?.primaryLine ??
                       (primaryWallet
-                        ? shortAddress(primaryWallet.address, {
-                            head: 12,
-                            tail: 8,
-                          })
+                        ? shortAddress(primaryWallet.address)
                         : "Account")}
                   </span>
                   {needsVerify ? (
@@ -379,21 +374,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                       {index > 0 ? (
                         <span className="text-aomi-muted-soft">{" / "}</span>
                       ) : null}
-                      {singleWallet ? (
-                        <>
-                          <span className="@[15rem]:hidden">
-                            {formatWalletAddress(wallet.address)}
-                          </span>
-                          <span className="@[15rem]:inline hidden">
-                            {shortAddress(wallet.address, {
-                              head: 12,
-                              tail: 8,
-                            })}
-                          </span>
-                        </>
-                      ) : (
-                        <span>{formatWalletAddress(wallet.address)}</span>
-                      )}
+                      <span>{shortAddress(wallet.address)}</span>
                     </Fragment>
                   ))}
                 </span>

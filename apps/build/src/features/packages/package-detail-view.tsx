@@ -1,5 +1,10 @@
 import { cn } from "@aomi-labs/widget";
-import { SectionTabs, fieldClass } from "@aomi-labs/widget/controls";
+import {
+  SectionTabs,
+  fieldClass,
+  formatDateTime,
+  shortDigest,
+} from "@aomi-labs/widget/controls";
 import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import {
@@ -39,7 +44,6 @@ import {
   Mono,
   Notice,
   Row,
-  formatTime,
   packageKind,
   repoUrl,
 } from "./ui";
@@ -153,7 +157,7 @@ function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
         <>
           {dot}
           <span className="text-aomi-muted">
-            commit <Mono>{live.commit.slice(0, 7)}</Mono>
+            commit <Mono>{shortDigest(live.commit)}</Mono>
           </span>
         </>
       ) : null}
@@ -163,7 +167,7 @@ function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
         <span className="text-aomi-fg">
           <Mono>{releaseLabel({ number: live.release, digest: live.digest })}</Mono>
         </span>{" "}
-        · Uploaded {formatTime(live.created_at)}
+        · Uploaded {formatDateTime(live.created_at)}
       </span>
       {live.source_repo ? (
         <a
@@ -378,7 +382,7 @@ export function PackageDetailView({ name }: { name: string }) {
                       </Mono>
                     </Field>
                     {live.engine && <Field label="Engine"><Mono>{live.engine}</Mono></Field>}
-                    <Field label="Uploaded">{formatTime(live.created_at)}</Field>
+                    <Field label="Uploaded">{formatDateTime(live.created_at)}</Field>
                     <Field label="Runs in">Sandbox</Field>
                   </Card>
                   <Notice>One file runs on every host. Built for the sandbox.</Notice>

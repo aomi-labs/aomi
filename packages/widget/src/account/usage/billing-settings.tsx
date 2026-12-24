@@ -1,6 +1,5 @@
 "use client";
 
-import { plural } from "@/account/account-management/wallet-model";
 import { Notice } from "@/ui/aomi/notice";
 import { useCallback, useState, type ReactNode } from "react";
 import Link from "@/ui/link";
@@ -31,16 +30,12 @@ import {
   SpendBreakdownSection,
   StatTile,
   USAGE_MATRIX_HINT,
-  usd,
 } from "./usage-shared";
 import type { MonthlyStatement } from "./types";
 import { CreditCheckoutDialog } from "./credits/credit-checkout-dialog";
 import { PaymentsTable } from "./credits/payments-table";
-import {
-  billingFromPosition,
-  formatDollars,
-  type Billing,
-} from "./credits/format";
+import { billingFromPosition, type Billing } from "./credits/format";
+import { formatUsd, plural } from "@/lib/format";
 
 const VIEWS = ["Overview", "Usage", "Payments"] as const;
 type View = (typeof VIEWS)[number];
@@ -156,9 +151,9 @@ function AllowanceCard({ billing, plan }: { billing: Billing; plan: string }) {
           <AllowanceRing left={billing.allowanceLeft} size={56} />
           <div className="flex min-w-0 flex-col gap-1">
             <span className="type-title tabular-nums">
-              {formatDollars(billing.allowanceLeftUsd)}{" "}
+              {formatUsd(billing.allowanceLeftUsd)}{" "}
               <span className="text-aomi-muted type-meta font-medium whitespace-nowrap">
-                of {formatDollars(billing.allowanceUsd)} left
+                of {formatUsd(billing.allowanceUsd)} left
               </span>
             </span>
             <span className="type-meta text-aomi-muted">
@@ -190,9 +185,7 @@ function BalanceCard({
     >
       <div className="flex items-end justify-between gap-3 pb-1">
         <div className="flex flex-col gap-1">
-          <span className="type-amount">
-            {formatDollars(billing.balanceUsd)}
-          </span>
+          <span className="type-amount">{formatUsd(billing.balanceUsd)}</span>
           <span className="type-meta text-aomi-muted">
             Used once your allowance runs out
           </span>
@@ -228,7 +221,7 @@ function MonthSoFar({
       <SectionHeader
         size="page"
         title={`${month.period.periodLabel.split(" ")[0]} so far`}
-        detail={`${usd(summary.totalUsd)} spent`}
+        detail={`${formatUsd(summary.totalUsd)} spent`}
         action={
           <AomiButton size="sm" onClick={onSeeUsage}>
             See usage
@@ -238,20 +231,20 @@ function MonthSoFar({
       <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
         <StatTile
           label="Models"
-          value={usd(summary.modelUsd)}
+          value={formatUsd(summary.modelUsd)}
           detail={plural(turns, "turn")}
         />
         <StatTile
           label="Tool calls"
-          value={usd(summary.toolUsd)}
+          value={formatUsd(summary.toolUsd)}
           muted={calls === 0}
           detail={calls ? `${calls} calls` : "No charges"}
         />
         <StatTile
           label="On-chain"
-          value={usd(summary.onchainUsd)}
+          value={formatUsd(summary.onchainUsd)}
           muted={txns === 0}
-          detail={txns ? `${txns} txn${txns === 1 ? "" : "s"}` : "No charges"}
+          detail={txns ? plural(txns, "transaction") : "No charges"}
         />
       </div>
     </section>

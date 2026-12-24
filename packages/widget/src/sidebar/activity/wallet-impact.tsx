@@ -44,6 +44,7 @@ import {
   groupedExact,
   shownAmount,
 } from "@aomi-labs/client/trace";
+import { formatDateTime, tokenChainLabel } from "@/lib/format";
 /** Rows a page: four, a swap's balance changes and its permission
  * together; fewer where the panel is short (`usePanelFit`). */
 export const ReviewPageSize = createContext(4);
@@ -207,7 +208,6 @@ export function ImpactPanel({
               key={`${entry.value.asset}-${entry.value.kind}-${entry.value.tokenId ?? "all"}-${index}`}
               approval={entry.value}
               request={request}
-              supportedChains={supportedChains}
               spender={spenderName(details, entry.value.spender)}
             />
           ) : (
@@ -285,7 +285,7 @@ function AssetChange({
         ? 9
         : 18
       : undefined);
-  const network = balanceChangeNetwork(change, request, supportedChains);
+  const network = balanceChangeNetwork(change, request);
   const presentation = assetChangePresentation(change, symbol, decimals);
   const unscaled = decimals == null && /^\d+$/.test(change.amount);
   const amount = shownAssetAmount(change, decimals);
@@ -525,27 +525,20 @@ function spenderName(
 function ApprovalEffect({
   approval,
   request,
-  supportedChains,
   spender,
 }: {
   approval: ApprovalChange;
   request: ActionRequest;
-  supportedChains?: readonly SupportedChain[];
   spender?: string;
 }) {
   const symbol =
     approval.symbol ?? approval.name ?? assetFallback(approval.asset);
   const network = approval.chainId
-    ? (supportedChains?.find((chain) => chain.id === approval.chainId)?.name ??
-      `Chain ${approval.chainId}`)
-    : balanceChangeNetwork(
-        { asset: approval.asset, amount: "0" },
-        request,
-        supportedChains,
-      );
+    ? tokenChainLabel(`eip155:${approval.chainId}`)
+    : balanceChangeNetwork({ asset: approval.asset, amount: "0" }, request);
   const line = [
     approvalScope(approval),
-    `to ${spender ?? shortAddress(approval.spender, { head: 8, tail: 6 })}`,
+    `to ${spender ?? shortAddress(approval.spender)}`,
     network,
   ]
     .filter(Boolean)
@@ -610,19 +603,10 @@ function messageAmount(
   return `${round === "exact" ? value : shownAmount(value, round)} ${known.symbol?.trim() || assetFallback(token)}`;
 }
 
-const untilFormat = new Intl.DateTimeFormat("en", {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
 /** Permit2's "never" (2^48 - 1) is past what a JS date can hold. */
 function until(seconds: number): string {
-  const at = new Date(seconds * 1000);
-  return Number.isNaN(at.getTime())
-    ? "no expiry"
-    : `until ${untilFormat.format(at)}`;
+  const at = formatDateTime(seconds);
+  return at === "–" ? "no expiry" : `until ${at}`;
 }
 
 /** One row of what a message signature allows, in the trade rows' layout. */
@@ -690,7 +674,7 @@ function MessageEffect({
             ? cap("up")
             : `Unlimited ${tokenOf(tokens, row.token)?.symbol?.trim() || assetFallback(row.token)}`,
           // A symbol is whatever the token contract says; the address isn't.
-          `${shortAddress(row.spender, { head: 8, tail: 6 })} may spend token ${shortAddress(row.token)}${
+          `${shortAddress(row.spender)} may spend token ${shortAddress(row.token)}${
             row.expires_at ? ` · ${until(row.expires_at)}` : ""
           }`,
           cap ? "accent" : "warning",

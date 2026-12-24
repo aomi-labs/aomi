@@ -119,6 +119,7 @@ import { parseToolResultRecord } from "./tool-result";
 import { conversationPages } from "./conversation-pages";
 import { move, useIsomorphicLayoutEffect } from "./trace-motion";
 import { questionReceipt } from "@aomi-labs/client/viem";
+import { formatTime } from "@/lib/format";
 
 export const Thread: FC = () => {
   const onboarding = useOnboarding();
@@ -1414,10 +1415,7 @@ const MessageTime: FC = () => {
       className="type-meta tabular-nums"
       suppressHydrationWarning
     >
-      {new Date(at).toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit",
-      })}
+      {formatTime(new Date(at).toISOString())}
     </time>
   );
 };

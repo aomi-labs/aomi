@@ -18,13 +18,12 @@ import {
   Menu,
   StatusPill,
   statusTone,
+  formatCredits,
+  formatDateTime,
+  plural,
+  shortAddress,
 } from "@aomi-labs/widget/controls";
-import {
-  chainLabel,
-  secondsLabel,
-  truncateAddress,
-  valueLabel,
-} from "./format";
+import { chainLabel, valueLabel } from "./format";
 
 type TxRow = Record<string, any>;
 
@@ -110,7 +109,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
           <Field label={svm ? "Slot" : "Block"}>
             <Mono>{tx.block ?? tx.slot}</Mono>
             <span className="text-aomi-muted ml-2 type-meta">
-              {secondsLabel(tx.createdAt)}
+              {formatDateTime(tx.createdAt)}
             </span>
           </Field>
         ) : null}
@@ -215,8 +214,8 @@ function TxDetail({ tx }: { tx: TxRow }) {
                   </span>
                 </Field>
                 <Field label="Credits cleared">
-                  <span className="type-address">
-                    {Number(tx.payment?.credits ?? 0).toFixed(2)}
+                  <span className="tabular-nums">
+                    {formatCredits(tx.payment?.credits ?? 0)}
                   </span>
                 </Field>
               </>
@@ -298,7 +297,7 @@ export function TransactionRows({
           </button>
         ) : null}
         <span className="text-aomi-muted ml-auto type-meta">
-          {visible.length} records
+          {plural(visible.length, "record")}
         </span>
       </div>
       <div
@@ -319,7 +318,7 @@ export function TransactionRows({
               <th className={`${dataTable.th} w-28`}>Chain</th>
               <th className={`${dataTable.th} w-28`}>From</th>
               {show.to ? <th className={`${dataTable.th} w-28`}>To</th> : null}
-              {show.value ? <th className={`${dataTable.th} w-24`}>Value</th> : null}
+              {show.value ? <th className={`${dataTable.th} w-24 text-right`}>Value</th> : null}
               {show.description ? <th className={dataTable.th}>Description</th> : null}
               <th className={`${dataTable.th} w-28`}>Hash</th>
             </tr>
@@ -341,7 +340,7 @@ export function TransactionRows({
                       )}
                     </td>
                     <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap`}>
-                      {secondsLabel(tx.createdAt)}
+                      {formatDateTime(tx.createdAt)}
                     </td>
                     <td className={`${dataTable.td} min-w-0`}>
                       <div className="flex min-w-0 items-center gap-2">
@@ -368,18 +367,18 @@ export function TransactionRows({
                       className={`${dataTable.td} max-w-36 truncate type-address`}
                       title={String(tx.fromAddress ?? "")}
                     >
-                      {truncateAddress(tx.fromAddress)}
+                      {shortAddress(tx.fromAddress ?? "")}
                     </td>
                     {show.to ? (
                       <td
                         className={`${dataTable.td} max-w-36 truncate type-address`}
                         title={String(tx.toAddress ?? "")}
                       >
-                        {truncateAddress(tx.toAddress)}
+                        {shortAddress(tx.toAddress ?? "")}
                       </td>
                     ) : null}
                     {show.value ? (
-                      <td className={`${dataTable.td} whitespace-nowrap type-address`}>
+                      <td className={`${dataTable.td} text-right whitespace-nowrap tabular-nums`}>
                         {valueLabel(tx.value)}
                       </td>
                     ) : null}
@@ -395,7 +394,7 @@ export function TransactionRows({
                       className={`${dataTable.td} max-w-36 truncate type-address`}
                       title={String(tx.txHash ?? "")}
                     >
-                      {tx.txHash ? truncateAddress(tx.txHash) : "–"}
+                      {tx.txHash ? shortAddress(tx.txHash) : "–"}
                     </td>
                   </tr>
                   {open ? (

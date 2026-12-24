@@ -14,6 +14,7 @@ import type { AomiFundingResult } from "@aomi-labs/client";
 import { aomiButton } from "@/ui/aomi/button";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { cn } from "@/lib/cn";
+import { formatUsd } from "@/lib/format";
 
 export default function CardForm(props: {
   publicKey: string;
@@ -195,7 +196,7 @@ function Form({
         >
           {busy
             ? "Confirming payment…"
-            : `Pay $${(amount / 1_000_000).toFixed(2)}`}
+            : `Pay ${formatUsd(amount / 1_000_000)}`}
         </button>
       </div>
     </div>

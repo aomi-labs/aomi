@@ -41,8 +41,8 @@ import {
   Mono,
   Row,
   packageKind,
-  plural,
 } from "./ui";
+import { plural } from "@aomi-labs/widget/controls";
 
 const AGENT_STATUS: Record<
   Publisher["agents"][number]["status"],

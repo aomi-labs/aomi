@@ -14,6 +14,7 @@ import {
   InfoIcon,
   SealCheckIcon,
 } from "@aomi-labs/widget/icons";
+import { shortDigest } from "@aomi-labs/widget/controls";
 
 /**
  * A fixed-width trailing cell, so the cells of one list line up as columns.
@@ -279,7 +280,7 @@ export function SourceStrip({
         <>
           at{" "}
           <span className="text-aomi-fg">
-            <Mono>{commit.slice(0, 7)}</Mono>
+            <Mono>{shortDigest(commit)}</Mono>
           </span>
         </>
       ) : null}
@@ -328,21 +329,3 @@ export function Notice({ children }: { children: ReactNode }) {
 /** Display the release as a text-only or Rust package. */
 export const packageKind = (tools: number) =>
   tools === 0 ? "Text-only" : "Rust";
-
-/** `1 tool`, `2 tools`. */
-export const plural = (count: number, noun: string) =>
-  `${count} ${noun}${count === 1 ? "" : "s"}`;
-
-export function formatTime(value: string | number): string {
-  const date =
-    typeof value === "number" ? new Date(value * 1000) : new Date(value);
-  return Number.isNaN(date.getTime())
-    ? String(value)
-    : date.toLocaleString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-}

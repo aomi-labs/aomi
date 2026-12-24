@@ -1,19 +1,12 @@
 "use client";
 
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatCount } from "@/lib/format";
 import { useMemo, useState } from "react";
 import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
 import { Segmented } from "@/ui/aomi/segmented";
 
-import {
-  DAY,
-  axisDate,
-  formatCount,
-  formatValue,
-  niceTicks,
-  pointDate,
-} from "./format";
+import { DAY, axisDate, formatValue, niceTicks, pointDate } from "./format";
 import type {
   Candle,
   CandleChart,

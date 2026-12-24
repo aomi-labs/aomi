@@ -26,7 +26,7 @@ import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { SheetFootnote, WaitingButton } from "@/wallet/picker/sheet-parts";
 import { TelegramMark } from "@/wallet/wallet-brands";
-import { plural } from "@/account/account-management/wallet-model";
+import { plural } from "@/lib/format";
 
 export type TelegramLinkPanelProps = {
   /** A portal-session client; the link routes refuse every other credential. */

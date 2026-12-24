@@ -3,7 +3,8 @@ import { resolveAgentIdentity } from "@aomi-labs/client";
 import { PauseIcon, SquaresFourIcon } from "@/icons/ui-icons";
 import type { WalletFamily } from "@/wallet/types";
 import { getAgentIcon } from "@/icons/agent-map";
-import { familyList, plural } from "./wallet-model";
+import { familyList } from "./wallet-model";
+import { plural } from "@/lib/format";
 
 /**
  * The labels every wallet and connection row shares (Settings, sheets and

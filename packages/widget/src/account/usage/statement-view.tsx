@@ -18,7 +18,6 @@ import {
   SpendBreakdownSection,
   StatementSection,
   USAGE_MATRIX_HINT,
-  usd,
 } from "./usage-shared";
 import { shortAddress } from "@aomi-labs/client";
 import { Menu } from "@/ui/aomi/menu";
@@ -26,6 +25,7 @@ import { Segmented } from "@/ui/aomi/segmented";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { dataTable } from "@/ui/aomi/data-table";
+import { formatUsd } from "@/lib/format";
 
 type View = "byAgent" | "itemized";
 type Subject = "all" | "model" | "tool" | "onchain";
@@ -239,7 +239,7 @@ function StatementPeriodHero({
       </div>
       <div className="shrink-0 text-right">
         <span className="type-title-page font-mono tabular-nums">
-          {usd(totalUsd)}
+          {formatUsd(totalUsd)}
         </span>
         <span className="text-aomi-muted type-label mt-1 block">
           Total spend
@@ -330,7 +330,7 @@ function ItemizedContent({
         <StatementSection
           title="Compute · off-chain"
           subtitle="AI models + agent tool calls, in credits"
-          total={usd(sectionATotal)}
+          total={formatUsd(sectionATotal)}
         >
           {showModels && (
             <div
@@ -360,7 +360,7 @@ function ItemizedContent({
         <StatementSection
           title="On-chain fees"
           subtitle="paid in the flowed token, on your own transactions"
-          total={usd(sectionBTotal)}
+          total={formatUsd(sectionBTotal)}
         >
           <OutcomeTable pairs={outcomePairs} />
         </StatementSection>
@@ -373,7 +373,7 @@ function ItemizedContent({
           {filtersActive ? "Filtered total" : `Total · ${period.periodLabel}`}
         </span>
         <span className="type-section font-mono tabular-nums">
-          {usd(
+          {formatUsd(
             filtersActive ? sectionATotal + sectionBTotal : summary.totalUsd,
           )}
         </span>
@@ -385,7 +385,9 @@ function ItemizedContent({
           <div className="type-meta flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span>Aomi · model compute on managed/builtin</span>
-              <span className="font-mono tabular-nums">{usd(aomiTotal)}</span>
+              <span className="font-mono tabular-nums">
+                {formatUsd(aomiTotal)}
+              </span>
             </div>
             <div className="flex flex-col gap-1">
               <span>The agents · tool + outcome fees</span>
@@ -397,7 +399,7 @@ function ItemizedContent({
                   >
                     <span>{a.name}</span>
                     <span className="text-aomi-fg font-mono tabular-nums">
-                      {usd(a.amount)}
+                      {formatUsd(a.amount)}
                     </span>
                   </div>
                 ))}

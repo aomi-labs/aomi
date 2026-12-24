@@ -1,6 +1,6 @@
 "use client";
 
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatAmount, formatSmallUsd } from "@/lib/format";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -39,7 +39,6 @@ import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
-  formatAmount,
   kindLabel,
   activeLeg,
   legLabel,
@@ -477,11 +476,7 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
           >
             <Icon aria-hidden className="text-aomi-muted size-3.5 shrink-0" />
             <span className="text-aomi-fg col-span-2 row-start-1 tabular-nums">
-              {usd === null
-                ? "Not priced"
-                : usd > 0 && usd < 0.01
-                  ? "<$0.01"
-                  : formatUsd(usd)}
+              {usd === null ? "Not priced" : formatSmallUsd(usd)}
             </span>
             <span className="text-aomi-muted">{role}</span>
           </span>

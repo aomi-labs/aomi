@@ -77,7 +77,7 @@ describe("message commit review", () => {
     const [row] = rows();
     expect(row).toHaveTextContent("≤ 500 USDC");
     expect(row).toHaveTextContent(
-      /0x3fC91A…2b7FAD may spend token 0x8335…2913 · until /,
+      /0x3fC9…7FAD may spend token 0x8335…2913 · until /,
     );
     expect(screen.getByText("Check passed")).toBeInTheDocument();
     expect(screen.queryByText("Signing request")).not.toBeInTheDocument();
@@ -153,7 +153,7 @@ describe("message commit review", () => {
     expect(sell).toHaveTextContent("You sell");
     expect(sell).toHaveTextContent("−1 USDC");
     expect(receive).toHaveTextContent("You receive at least");
-    expect(receive).toHaveTextContent("+250000000000000 0x420000…000006");
+    expect(receive).toHaveTextContent("+250000000000000 0x4200…0006");
   });
 
   it("rounds a cap up and a minimum receive down, exact on tap", () => {

@@ -8,7 +8,7 @@ import { activityItems } from "@/thread/trace-display";
 import { Fold, Grow, StepWindow } from "@/thread/trace-motion";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { activityRows, RowView } from "@/thread/trace-burst";
-import { formatDuration } from "@/thread/working-trace";
+import { formatDuration, plural } from "@/lib/format";
 import { foldRow } from "./dialog";
 
 type Step = WorkflowRun["steps"][number];
@@ -100,7 +100,7 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
         {!!steps.length && (
           <>
             <span className="text-aomi-muted ml-auto font-normal">
-              {steps.length} {steps.length === 1 ? "step" : "steps"}
+              {plural(steps.length, "step")}
             </span>
             <CaretDownIcon
               size={14}

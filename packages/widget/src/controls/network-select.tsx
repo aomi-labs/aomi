@@ -20,6 +20,7 @@ import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { useAomiWalletKit } from "@/wallet/context";
 import { evmNetworkDescription } from "./network-metadata";
+import { plural } from "@/lib/format";
 
 export type NetworkSelectProps = {
   className?: string;
@@ -216,8 +217,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         </ul>
         {testnetCount > 0 && mainnets.length > 0 && (
           <p className="border-aomi-border-soft text-aomi-muted type-label border-t px-4 py-2">
-            Plus {testnetCount} {testnetCount === 1 ? "testnet" : "testnets"}{" "}
-            for trying things out.
+            Plus {plural(testnetCount, "testnet")} for trying things out.
           </p>
         )}
       </PopoverContent>

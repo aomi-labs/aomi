@@ -29,9 +29,8 @@ import {
   Mono,
   Notice,
   SourceStrip,
-  formatTime,
-  plural,
 } from "./ui";
+import { formatDateTime, plural } from "@aomi-labs/widget/controls";
 
 type Config = NonNullable<Agent["live"]>["manifest"];
 
@@ -288,7 +287,7 @@ export function AgentDetailView({ name }: { name: string }) {
                 )}
                 {plural(data.channels.length, "channel")} · release{" "}
                 <Mono>{releaseLabel(live)}</Mono> selected · recorded{" "}
-                {formatTime(live.created_at)}
+                {formatDateTime(live.created_at)}
               </p>
               <SourceStrip repo={live.source_repo} commit={live.commit} />
             </>

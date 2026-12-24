@@ -597,7 +597,7 @@ describe("Composer questions", () => {
       expect(submit).toBeDisabled();
     }
     type("0.000001");
-    await waitFor(() => expect(screen.getByText("<$0.01")).toBeVisible());
+    await waitFor(() => expect(screen.getByText("<$0.0001")).toBeVisible());
     type("0.0000001");
     expect(input).toHaveAccessibleDescription("Up to 6 decimals");
     expect(submit).toBeDisabled();

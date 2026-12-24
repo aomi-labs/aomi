@@ -6,17 +6,11 @@ import type {
 import { formatUsd } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
 import { ArrowRightIcon } from "@/icons/ui-icons";
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatPercent, formatPrice } from "@/lib/format";
 import { LegMark } from "./parts";
 import { Distribution } from "./holdings";
 import { Fact } from "@/ui/aomi/fact";
-import {
-  detailAmount,
-  formatPrice,
-  legSymbol,
-  type perpMarket,
-  rangeState,
-} from "./model";
+import { detailAmount, legSymbol, type perpMarket, rangeState } from "./model";
 
 /** One underlying per share can be quoted only for a single-asset vault. */
 export function Shares({ legs }: { legs: PortfolioLeg[] }) {
@@ -107,7 +101,7 @@ export function PerpOverview({
               <span className="text-aomi-fg font-medium">
                 {move === 0
                   ? "At mark"
-                  : `${Math.abs(move).toFixed(2)}% ${move < 0 ? "below" : "above"} mark`}
+                  : `${formatPercent(Math.abs(move) / 100)} ${move < 0 ? "below" : "above"} mark`}
               </span>
             </div>
             <div aria-hidden className="mt-4">

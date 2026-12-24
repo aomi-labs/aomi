@@ -41,16 +41,9 @@ import {
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
+import { formatDuration, plural } from "@/lib/format";
 
 /** Interstitial prose and tool progress share one chronological trace. */
-
-export const formatDuration = (seconds: number): string => {
-  const totalSeconds = Math.max(1, Math.round(seconds));
-  if (totalSeconds < 60) return `${totalSeconds}s`;
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${m}m ${s}s`;
-};
 
 export { activeWorkDurationMs };
 /** One rendered row of the trace, over this transcript's parts and runs. */
@@ -300,7 +293,9 @@ export const WorkingTrace: FC<{
   const completedSeconds =
     persistedActiveMs === null ? elapsed : persistedActiveMs / 1_000;
   const duration =
-    completedSeconds != null ? formatDuration(completedSeconds) : undefined;
+    completedSeconds != null
+      ? formatDuration(Math.max(1, Math.round(completedSeconds)))
+      : undefined;
   const doneLabel =
     outcome === "failed"
       ? "Failed"
@@ -427,7 +422,7 @@ export const WorkingTrace: FC<{
                 data-flip="steps"
                 className="text-aomi-muted type-meta type-figure"
               >
-                {stepCount} {stepCount === 1 ? "step" : "steps"}
+                {plural(stepCount, "step")}
               </span>
             )}
             {foldable && !sending && (

@@ -37,7 +37,11 @@ describe("transaction network chip", () => {
     [{ cluster: "solana:devnet" }, "Solana Devnet", SolanaIcon],
     [{ cluster: "solana:testnet" }, "Solana Testnet", SolanaIcon],
     [{ cluster: undefined }, "Solana", SolanaIcon],
-    [{ cluster: "localnet", stage: "committed" }, "localnet", SolanaIcon],
+    [
+      { cluster: "localnet", stage: "committed" },
+      "Solana Localnet",
+      SolanaIcon,
+    ],
     [{ family: "evm", chainId: 8453 }, "Base", BaseIcon],
   ])("shows the network for %j as %s", (overrides, label, Icon) => {
     renderTransaction(overrides);

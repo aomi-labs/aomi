@@ -1047,7 +1047,7 @@ describe("packages modal", () => {
     expect(panel.getByText("api.jup.ag")).toBeTruthy();
     expect(panel.getByText("The publisher provides the secret.")).toBeTruthy();
     expect(panel.getByText(/Release 4/)).toHaveTextContent(
-      "Release 4 · 7c21…9a",
+      "Release 4 · 7c21dea",
     );
     // Tools read by plain name; each opens to its one-sentence summary.
     expect(panel.getByRole("button", { name: "Quote" })).toBeTruthy();

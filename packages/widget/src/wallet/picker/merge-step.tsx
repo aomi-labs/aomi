@@ -2,23 +2,13 @@
 
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
-import { formatCredits } from "@/account/usage/credits/format";
+
 import { shortAddress } from "@aomi-labs/client";
 import type { SheetState } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
 import { Notice } from "@/ui/aomi/notice";
 import { BrandMark, FootnoteLink, SheetFootnote } from "./sheet-parts";
-
-function creditsText(value: string): string {
-  const credits = Number(value);
-  return Number.isFinite(credits) ? formatCredits(credits) : value;
-}
-
-function createdOn(value: string): string | undefined {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return undefined;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
+import { formatCredits, formatDate } from "@/lib/format";
 
 /**
  * The address the user just signed for already signs in to another account.
@@ -32,11 +22,11 @@ export function MergeStep({
   flow: SheetFlow;
 }) {
   const { other } = sheet.offer;
-  const created = createdOn(other.created_at);
+  const created = other.created_at && formatDate(other.created_at);
   const stats = [
     { value: other.chats, label: other.chats === 1 ? "chat" : "chats" },
     { value: other.wallets, label: other.wallets === 1 ? "wallet" : "wallets" },
-    { value: creditsText(other.credits), label: "credits" },
+    { value: formatCredits(Number(other.credits)), label: "credits" },
   ];
   return (
     <>

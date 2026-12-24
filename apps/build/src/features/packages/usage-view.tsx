@@ -31,6 +31,14 @@ import {
   NameChip,
   Row,
 } from "./ui";
+import {
+  formatCount,
+  formatCredits,
+  formatDate,
+  formatMs,
+  formatUsd,
+  plural,
+} from "@aomi-labs/widget/controls";
 
 const PERIODS = ["7 days", "30 days", "This month"] as const;
 type Period = (typeof PERIODS)[number];
@@ -78,11 +86,11 @@ export function useUsage(from: string) {
 export function callsLabel(calls: Package["calls"] | undefined, today = new Date()) {
   if (calls === undefined) return { count: "–", note: null };
   if (!calls?.coverage_from) return { count: "Unavailable", note: null };
-  const errors = calls.errors ? ` · ${calls.errors.toLocaleString("en-US")} errors` : "";
+  const errors = calls.errors ? ` · ${plural(calls.errors, "error")}` : "";
   const start = new Date(today.getTime() - (calls.days - 1) * 86_400_000).toISOString().slice(0, 10);
   return {
-    count: `${calls.calls.toLocaleString("en-US")}${errors}`,
-    note: calls.coverage_from > start ? `Since ${calls.coverage_from}` : null,
+    count: `${formatCount(calls.calls)}${errors}`,
+    note: calls.coverage_from > start ? `Since ${formatDate(calls.coverage_from)}` : null,
   };
 }
 
@@ -100,17 +108,12 @@ function CallCells({ detail }: { detail: Package | undefined }) {
       </Cell>
       <Cell width={130}>
         <span className="type-meta">
-          {p95 == null ? "–" : `${Math.round(p95).toLocaleString("en-US")} ms`}
+          {formatMs(p95)}
         </span>
       </Cell>
     </>
   );
 }
-
-const usd = (micro: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
-    micro / 1_000_000,
-  );
 
 /** Model cost per agent and where each package is used; the builder's credit balance. */
 export function UsageView() {
@@ -200,7 +203,7 @@ export function UsageView() {
                 <Cell width={120}>
                   <span className="type-meta">
                     {usage.data
-                      ? `${creditsOf([agent.display_name, shortName(agent.id), agent.id]).toLocaleString("en-US")} credits`
+                      ? `${formatCredits(creditsOf([agent.display_name, shortName(agent.id), agent.id]))} credits`
                       : "–"}
                   </span>
                 </Cell>
@@ -289,7 +292,7 @@ export function UsageView() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div className="flex flex-col gap-0.5">
             <span className="type-title-page tabular-nums">
-              {credits.data ? usd(credits.data.balance_microusd) : "–"}
+              {credits.data ? formatUsd(credits.data.balance_microusd / 1_000_000) : "–"}
             </span>
             <span className="type-meta text-aomi-muted">
               {credits.error

@@ -17,6 +17,7 @@ import { useTraceAttribution } from "./trace-attribution";
 import { showToolStep, type StepView } from "@aomi-labs/client/trace";
 import { activityItems, stepView } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
+import { plural } from "@/lib/format";
 
 /**
  * A delegated child agent, as one row of the working trace.
@@ -428,7 +429,7 @@ function agentHeader(
         icon: "glyph:receipt",
         of: "transactions",
         n: stagedCount,
-        label: `${stagedCount} transaction${stagedCount === 1 ? "" : "s"}`,
+        label: plural(stagedCount, "transaction"),
       },
     ];
   }

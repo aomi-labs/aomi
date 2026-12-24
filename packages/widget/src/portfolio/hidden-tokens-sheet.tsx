@@ -17,7 +17,6 @@ import { CopyButton } from "@/account/account-management/controls";
 import { CappedList } from "./capped-list";
 import {
   deploymentKey,
-  formatAmount,
   positionTitle,
   positionValue,
   type PositionRow,
@@ -35,6 +34,7 @@ import {
 } from "./parts";
 
 import type { PortfolioContextValue } from "./portfolio-context";
+import { formatAmount, formatCount, formatSmallUsd } from "@/lib/format";
 
 export type HiddenTab = "unverified" | "spam" | "dust" | "hidden";
 
@@ -78,18 +78,12 @@ const TABS: { value: HiddenTab; label: string; noun: string; why: string }[] = [
  * every row. */
 const STEP = 60;
 
-const count = (n: number) => n.toLocaleString("en-US");
-
 /** A hidden balance's amount: unknown without decimals, never a guess. */
 function hiddenAmount(amount: number | null): string {
   if (amount === null) return "Amount unknown";
   if (amount > 0 && amount < 1e-8) return "<0.00000001";
   return formatAmount(amount);
 }
-
-/** A dust value to four places: "$0.0064". */
-const dustUsd = (usd: number) =>
-  usd >= 0.0001 ? `$${usd.toFixed(4).replace(/0+$/, "")}` : "<$0.0001";
 
 /** Search on the server before taking a page. An aborted search cannot append to its successor. */
 function useInventory(
@@ -364,7 +358,7 @@ export function HiddenTokensSheet({
         row={group.rows[0]!}
         title={group.symbol}
         value={<span className="type-meta">{hiddenAmount(group.amount)}</span>}
-        amount={dustUsd(group.usd ?? 0)}
+        amount={formatSmallUsd(group.usd ?? 0)}
       />
     )),
     ...dustPositions.map((row) => (
@@ -389,7 +383,7 @@ export function HiddenTokensSheet({
           </MetaLine>
         </div>
         <span className="text-aomi-muted type-meta shrink-0 tabular-nums">
-          {dustUsd(positionValue(row.position))}
+          {formatSmallUsd(positionValue(row.position))}
         </span>
       </div>
     )),
@@ -405,7 +399,7 @@ export function HiddenTokensSheet({
         title="Hidden tokens"
         description={
           <span className="tabular-nums">
-            {count(
+            {formatCount(
               counts.unverified + counts.spam + counts.dust + counts.hidden,
             )}{" "}
             not listed on the page
@@ -435,7 +429,7 @@ export function HiddenTokensSheet({
               <span className="flex min-w-0 flex-col items-center gap-0.5">
                 {label}
                 <span className="font-normal tabular-nums opacity-70">
-                  {count(counts[value])}
+                  {formatCount(counts[value])}
                 </span>
               </span>
             ),
@@ -479,7 +473,7 @@ export function HiddenTokensSheet({
         ) : null}
         {q && !remote?.loading && !remote?.error ? (
           <p className="type-label text-aomi-muted -mt-2 font-normal tabular-nums">
-            {count(listed)} of {count(counts[tab])} match
+            {formatCount(listed)} of {formatCount(counts[tab])} match
           </p>
         ) : null}
         {listed > 0 ? (

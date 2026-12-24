@@ -3,7 +3,7 @@ import { fieldClass } from "@/ui/aomi/form-field";
 import { tokenChainLabel } from "@aomi-labs/client";
 import { formatUnits, parseUnits } from "viem";
 import { traceIcon } from "@/thread/trace-icons";
-import { formatUsd, groupedExact, shownAmount } from "@aomi-labs/client/trace";
+import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";
@@ -15,6 +15,7 @@ import {
   type Answer,
   type Field,
 } from "@aomi-labs/client/viem";
+import { formatWorth } from "@/lib/format";
 
 type Props = {
   choices: ReturnType<typeof useChoices>;
@@ -269,7 +270,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
             </span>
           ) : usd != null && Number.isFinite(usd) && usd > 0 ? (
             <span className="type-body text-aomi-muted max-w-full truncate tabular-nums">
-              {usd < 0.01 ? "<$0.01" : "≈ " + formatUsd(usd)}
+              {formatWorth(usd)}
             </span>
           ) : null}
         </div>

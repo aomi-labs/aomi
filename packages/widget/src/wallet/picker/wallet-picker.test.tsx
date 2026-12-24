@@ -371,7 +371,7 @@ describe("wallet sheet", () => {
             error: "account_merge_available",
             ticket: "t1",
             other: {
-              name: "0xdA65…3CF0",
+              name: "0xDA65…3CF0",
               created_at: "2026-09-12T00:00:00Z",
               chats: 12,
               wallets: 2,
@@ -582,7 +582,7 @@ describe("wallet app switching accounts", () => {
     );
     expect(await screen.findByText("New address in Rabby")).toBeInTheDocument();
     expect(
-      screen.getByText(/Until you verify, Aomi keeps using 0xda65…3cf0/),
+      screen.getByText(/Until you verify, Aomi keeps using 0xDA65…3CF0/),
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Verify and add to account" }),

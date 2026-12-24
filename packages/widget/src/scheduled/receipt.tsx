@@ -23,6 +23,7 @@ import { Mark } from "./mark";
 import { RunTrace } from "./run-trace";
 import { useRun } from "./use-run";
 import { When } from "./when";
+import { plural } from "@/lib/format";
 
 const RunReview = lazy(() =>
   import("./run-review").then((m) => ({ default: m.RunReview })),
@@ -65,7 +66,7 @@ export function ReviewCaption({ run }: { run: WorkflowRun }) {
   if (!count) return null;
   return (
     <span className="tabular-nums">
-      {count} {count === 1 ? "transaction" : "transactions"}
+      {plural(count, "transaction")}
       {expiry && " · " + expiry}
     </span>
   );

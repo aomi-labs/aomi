@@ -1,5 +1,5 @@
 import { cn } from "@aomi-labs/widget";
-import { fieldClass } from "@aomi-labs/widget/controls";
+import { fieldClass, formatDateTime } from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
@@ -23,7 +23,6 @@ import {
   MessageRow,
   Mono,
   Row,
-  formatTime,
 } from "@/features/packages/ui";
 
 const codesKey = (name: string) => ["build", "codes", name] as const;
@@ -117,7 +116,7 @@ function Code({
         hint={
           <>
             <Mono>#{code.id}</Mono> · for {code.agent ?? "anyone who adds it"} ·
-            created {formatTime(code.created_at)}
+            created {formatDateTime(code.created_at)}
           </>
         }
       >
@@ -161,7 +160,7 @@ function Code({
               </>
             )
           }
-          hint={`Added ${formatTime(grant.created_at)}`}
+          hint={`Added ${formatDateTime(grant.created_at)}`}
         >
           <Cell width={96} end>
             <button

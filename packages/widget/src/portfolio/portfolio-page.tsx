@@ -56,7 +56,6 @@ import {
 } from "./holdings-filter";
 import { usePortfolio } from "./portfolio-context";
 import {
-  ago,
   chainProgress,
   chainValues,
   coverageSummary,
@@ -65,7 +64,6 @@ import {
   hasHoldings,
   kindLabel,
   inventoryCounts,
-  formatAmount,
   perpMarket,
   portfolioView,
   positionState,
@@ -112,6 +110,7 @@ import {
 import { HiddenTokensSheet, type HiddenTab } from "./hidden-tokens-sheet";
 import { MarketSheet } from "./position-sheet";
 import { TokenSheet } from "./token-sheet";
+import { ago, formatAmount, formatCount } from "@/lib/format";
 
 type Layout = "cards" | "ledger";
 type Section = "All" | "Tokens" | "Positions";
@@ -792,7 +791,7 @@ function BalanceDetails({
                 const row = {
                   label: title,
                   leading: <Icon aria-hidden />,
-                  trailing: count.toLocaleString("en-US"),
+                  trailing: formatCount(count),
                 };
                 return (
                   <li key={title}>
@@ -844,8 +843,7 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
   const checks =
     !refreshFailed && checking > 0 ? (
       <div data-testid="portfolio-checking" className="mt-1 tabular-nums">
-        Checking {checking.toLocaleString("en-US")} more{" "}
-        {checking === 1 ? "token" : "tokens"}…
+        Checking {plural(checking, "more token")}…
       </div>
     ) : null;
   const times = [

@@ -17,7 +17,7 @@ import {
 } from "@aomi-labs/client";
 import { reviewState, RunReview } from "@/scheduled/run-review";
 import { confirmedEffects } from "@/scheduled/settlement";
-import { CommitSignPanel, commitRelativeTime } from "./commit-sign-panel";
+import { CommitSignPanel } from "./commit-sign-panel";
 
 const signer = "0x1111111111111111111111111111111111111111";
 const ref = "cmt_panel";
@@ -256,7 +256,7 @@ describe("CommitSignPanel", () => {
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
-    expect(screen.getByText("From CLI · 5 minutes ago")).toBeTruthy();
+    expect(screen.getByText("From CLI · 5 min ago")).toBeTruthy();
     expect(screen.getByRole("region", { name: "Wallet impact" })).toBeTruthy();
     expect(screen.queryByText(/Approve/)).toBeNull();
 
@@ -880,15 +880,5 @@ describe("CommitSignPanel · approvals", () => {
     expect(
       screen.queryByRole("button", { name: "Approve transaction" }),
     ).toBeNull();
-  });
-});
-
-describe("commitRelativeTime", () => {
-  it("reads unix seconds", () => {
-    const now = Date.parse("2026-10-15T12:00:00Z");
-    expect(commitRelativeTime(now / 1000 - 7200, now)).toBe("2 hours ago");
-    expect(commitRelativeTime(now / 1000 - 30, now)).toBe("just now");
-    expect(commitRelativeTime(now / 1000 - 86_400, now)).toBe("yesterday");
-    expect(commitRelativeTime(undefined, now)).toBeUndefined();
   });
 });

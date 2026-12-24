@@ -29,9 +29,9 @@ import {
   needsConnect,
   packageAction,
   personSlots,
-  shortDigest,
   walletLines,
 } from "./model";
+import { shortDigest } from "@/lib/format";
 
 function Section({
   title,

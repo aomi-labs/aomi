@@ -1304,9 +1304,9 @@ describe("Settings › Policies", () => {
         // No decimals: the chain's number is shown as it is.
         has(
           unknown,
-          "Removed · 0xabcd…1234 on Zzzapp",
-          "· 5000000 0xabcd…1234 left",
-          /Connect 0xAbCd…Ef12 to sign\./,
+          "Removed · 0xABcD…1234 on Zzzapp",
+          "· 5000000 0xABcD…1234 left",
+          /Connect 0xABCD…eF12 to sign\./,
         );
         expect(
           within(unknown!).getByRole("button", { name: "Sign to take off" }),
@@ -1442,7 +1442,7 @@ describe("Settings › Policies", () => {
           rules = toSend();
           await renderPolicies();
           const [row] = removedRows();
-          has(row, SENT_NOTE, /Connect 0xAbCd…Ef12 to send\./);
+          has(row, SENT_NOTE, /Connect 0xABCD…eF12 to send\./);
           expect(
             within(row!).getByRole("button", { name: "Send revocation" }),
           ).toBeDisabled();
@@ -1733,7 +1733,7 @@ describe("Settings › Policies", () => {
       await renderPolicies();
       has(
         await changeCard(),
-        "Only Ledger (0xAbCd…Ef12) can approve this. Aomi can't.",
+        "Only Ledger (0xABCD…eF12) can approve this. Aomi can't.",
       );
       noButton("Approve");
       onPost(() => Response.json((rules = body({ admin: rules.admin }))));
@@ -1768,7 +1768,7 @@ describe("Settings › Policies", () => {
       kit.identity.address = "0x9999000000000000000000000000000000001111";
       rules = adminChange("m", { admin: { kind: "aomi_managed" } });
       await renderPolicies();
-      await see("Connect 0xAbCd…Ef12 to sign. 0x9999…1111 is connected now.");
+      await see("Connect 0xABCD…eF12 to sign. 0x9999…1111 is connected now.");
       expect(button("Sign in wallet")).toBeDisabled();
       expect(kit.signMessage).not.toHaveBeenCalled();
     });
@@ -1890,7 +1890,7 @@ describe("Settings › Policies › vault", () => {
     expect(
       within(row).getByRole("button", { name: "Withdraw" }),
     ).toBeDisabled();
-    has(row, "Connect 0xabcd…ef12 to sign.");
+    has(row, "Connect 0xABCD…eF12 to sign.");
     expect(kit.signTypedData).not.toHaveBeenCalled();
   });
 });

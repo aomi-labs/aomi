@@ -303,7 +303,7 @@ it("tells the builder an agent carried over from an earlier deployment needs a r
   // The release history: number as the title, digest and date under it.
   const releases = await screen.findByRole("list", { name: "Releases" });
   expect(within(releases).getByText("Release #3")).toBeInTheDocument();
-  expect(within(releases).getByText("37be02")).toBeInTheDocument();
+  expect(within(releases).getByText("37be02d")).toBeInTheDocument();
 });
 
 it("shows a migrated agent config, which has no digest, as #1", async () => {
@@ -330,7 +330,7 @@ it("shows a migrated agent config, which has no digest, as #1", async () => {
   fireEvent.change(screen.getByRole("textbox", { name: "Search by name, version, number or digest" }), {
     target: { value: "37be" },
   });
-  expect(screen.getByText("release #3 · 37be02")).toBeInTheDocument();
+  expect(screen.getByText("release #3 · 37be02d")).toBeInTheDocument();
   expect(screen.queryByText("release #1")).not.toBeInTheDocument();
 });
 
@@ -533,7 +533,7 @@ it("draws the package's icon as the Library does and checks an SVG before it is 
 it("shows a package's call counts, unavailable before counting started", () => {
   const today = new Date("2026-12-01T12:00:00Z");
   const calls = packageFixture.calls!;
-  expect(callsLabel(calls, today)).toEqual({ count: "42 · 2 errors", note: "Since 2026-11-23" });
+  expect(callsLabel(calls, today)).toEqual({ count: "42 · 2 errors", note: "Since Nov 23" });
   expect(callsLabel({ ...calls, coverage_from: "2026-10-01" }, today).note).toBeNull();
   expect(callsLabel({ ...calls, coverage_from: null }, today).count).toBe("Unavailable");
   expect(callsLabel(null, today).count).toBe("Unavailable");

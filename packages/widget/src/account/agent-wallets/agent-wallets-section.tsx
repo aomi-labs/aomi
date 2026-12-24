@@ -12,7 +12,7 @@ import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { Divider } from "@/account/account-management/controls";
-import { plural } from "@/account/account-management/wallet-model";
+
 import { AgentWalletRow, type AgentWalletActions } from "./agent-wallet-row";
 import {
   SHOWN_AGENT_WALLETS,
@@ -21,6 +21,7 @@ import {
   walletRows,
 } from "./agent-wallet-model";
 import { useRefreshWallets } from "./use-refresh-wallets";
+import { plural } from "@/lib/format";
 
 // Opened on demand, so they (and the QR encoder) load only then.
 const AgentWalletManage = lazy(() =>

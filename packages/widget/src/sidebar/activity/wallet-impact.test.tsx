@@ -115,7 +115,7 @@ describe("sidebar wallet disclosures", () => {
       const value = `${sign}0.5 dBasGHO`;
       expect(rowText(row)).toEqual([
         "Aave Base GHO debt",
-        `${verb} · Chain 8453`,
+        `${verb} · Base`,
         value,
       ]);
       expect(screen.getByLabelText(value)).toHaveClass("text-aomi-fg");
@@ -189,7 +189,7 @@ describe("sidebar wallet disclosures", () => {
     // A cap rounds up and keeps its precision's zeros.
     expect(rowText(screen.getByTestId("approval-effect"))).toEqual([
       "USDT",
-      "Spending limit · to LI.FI Diamond · Chain 8453",
+      "Spending limit · to LI.FI Diamond · Base",
       "54.80",
     ]);
   });
@@ -240,7 +240,7 @@ describe("sidebar wallet disclosures", () => {
     ]);
     expect(rowText(permission)).toEqual([
       "USDC",
-      "Spending limit · to 0x222222…222222 · Chain 8453",
+      "Spending limit · to 0x2222…2222 · Base",
       "Unlimited",
     ]);
     // One anatomy: the same element and classes, line by line; the limit in
@@ -290,7 +290,7 @@ describe("sidebar wallet disclosures", () => {
       ],
     );
     const meta = screen.getByText(/To 0xF977…aceC/);
-    expect(meta).toHaveTextContent(/^Chain 8453 · To 0xF977…aceC$/);
+    expect(meta).toHaveTextContent(/^Base · To 0xF977…aceC$/);
     expect(meta).toHaveAttribute("title", payee);
     expect(meta).toHaveClass("truncate");
   });
@@ -302,14 +302,14 @@ describe("sidebar wallet disclosures", () => {
       amount: "42",
       decimals: 0,
       symbol: "TEST",
-      expected: ["TEST", "Spending limit · to 0x222222…222222 · Chain 1", "42"],
+      expected: ["TEST", "Spending limit · to 0x2222…2222 · Ethereum", "42"],
     },
     {
       kind: "token",
       standard: "erc721",
       tokenId: "7",
       symbol: "NFT",
-      expected: ["NFT #7", "One NFT · to 0x222222…222222 · Chain 1", "Allowed"],
+      expected: ["NFT #7", "One NFT · to 0x2222…2222 · Ethereum", "Allowed"],
     },
   ] as const)(
     "preserves $kind permissions beside unrelated balance changes",
@@ -712,7 +712,7 @@ describe("Solana review detail", () => {
         ],
       },
     });
-    expect(screen.getByText("EPjF…Dt1v")).toBeTruthy();
+    expect(screen.getByText("EPjFWd…Dt1v")).toBeTruthy();
   });
 
   it("shows a scaled-UI token as the wallet does, with what moved underneath", () => {

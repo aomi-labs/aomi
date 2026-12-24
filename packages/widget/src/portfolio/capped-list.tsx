@@ -10,6 +10,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { focusRing } from "@/sidebar/activity/presentation";
+import { formatCount } from "@/lib/format";
 
 /** How much of the first hidden row shows under a capped list. */
 const PEEK = 28;
@@ -131,8 +132,8 @@ export function CappedList({
       >
         <span aria-hidden="true">⋯</span>
         {more
-          ? `+${more.toLocaleString("en-US")} more ${noun}`
-          : `All ${count.toLocaleString("en-US")} shown · back to top`}
+          ? `+${formatCount(more)} more ${noun}`
+          : `All ${formatCount(count)} shown · back to top`}
       </button>
     </div>
   );

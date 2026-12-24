@@ -256,7 +256,7 @@ describe("liveAgentDetailView", () => {
       sub: "Active turns now",
     });
     expect(kpis.find((kpi) => kpi.label === "Chat errors")).toMatchObject({
-      value: "0.0%",
+      value: "0%",
       sub: "24h",
     });
     expect(kpis.find((kpi) => kpi.label === "P95 latency")?.sub).toBe("24h");

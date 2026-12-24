@@ -17,7 +17,7 @@ import {
   ListChecksIcon,
   SignatureIcon,
 } from "@/icons/ui-icons";
-import { getChainInfo } from "@aomi-labs/react";
+
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { StatusPill } from "@/ui/aomi/status-pill";
@@ -33,7 +33,8 @@ import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
 import { faceOf, type ActivityTransaction } from "./model";
-import { focusRing, solanaNetworkName } from "./presentation";
+import { focusRing } from "./presentation";
+import { tokenChainLabel } from "@/lib/format";
 
 /** Where a transaction stands, shared by its card, its History row and the
  * panel's To sign / History split. */
@@ -252,9 +253,9 @@ export function TransactionCard({
   // Shown only when known: an EVM signature that names no chain has none.
   const network =
     tx.family === "svm"
-      ? solanaNetworkName(tx.cluster)
+      ? tokenChainLabel(`solana:${tx.cluster ?? "mainnet"}`)
       : tx.chainId
-        ? (getChainInfo(tx.chainId)?.name ?? `Chain ${tx.chainId}`)
+        ? tokenChainLabel(`eip155:${tx.chainId}`)
         : undefined;
   const { step, signed, rejected, failed, terminal } = transactionProgress(tx);
   // An unfinished commit or pending action stays live across turns; staged
@@ -439,9 +440,9 @@ export function HistoryRow({
         : undefined;
   const network =
     tx.family === "svm"
-      ? solanaNetworkName(tx.cluster)
+      ? tokenChainLabel(`solana:${tx.cluster ?? "mainnet"}`)
       : tx.chainId
-        ? (getChainInfo(tx.chainId)?.name ?? `Chain ${tx.chainId}`)
+        ? tokenChainLabel(`eip155:${tx.chainId}`)
         : undefined;
   const { signed, rejected, failed } = transactionProgress(tx);
   const confirmed = tx.commit?.state === "confirmed";

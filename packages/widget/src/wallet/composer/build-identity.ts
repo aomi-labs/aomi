@@ -5,12 +5,12 @@ import {
   AOMI_SESSION_BOOTING_IDENTITY,
   AOMI_SESSION_DISCONNECTED_IDENTITY,
   formatAuthMethod,
-  formatWalletAddress,
   formatWalletProvider,
 } from "@/wallet/identity";
 import type { AomiSessionIdentity, WalletSource } from "@/wallet/types";
 import type { AuthRuntime, SvmWalletRuntime } from "./types";
 import type { WalletRow } from "./wallet-state";
+import { shortAddress } from "@/lib/format";
 
 export function buildWalletKitIdentity({
   auth,
@@ -89,7 +89,7 @@ export function buildWalletKitIdentity({
       walletProviderSubject: auth.subject,
       authMethod: auth.authMethod ?? "wagmi",
       authValue: auth.authValue,
-      primaryLabel: formatWalletAddress(address) ?? "Connected wallet",
+      primaryLabel: shortAddress(address),
       secondaryLabel:
         evmWallet?.walletName ??
         (evmWallet?.kind === "agent" ? "Agent wallet" : undefined) ??
@@ -111,8 +111,7 @@ export function buildWalletKitIdentity({
       walletProviderSubject: auth.subject,
       authMethod: auth.authMethod,
       authValue: auth.authValue,
-      primaryLabel:
-        formatWalletAddress(svmAddress) ?? "Connected Solana wallet",
+      primaryLabel: shortAddress(svmAddress),
       secondaryLabel: "Solana",
     };
   }

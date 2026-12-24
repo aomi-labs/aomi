@@ -18,7 +18,6 @@ import {
   positionGroups,
   deploymentKey,
   legSymbol,
-  shortKey,
   type ChainValue,
   type PortfolioView,
 } from "./model";
@@ -28,6 +27,7 @@ import {
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
 import { chainMark, PositionMarkIcon, TokenMark } from "./parts";
+import { shortAddress } from "@/lib/format";
 
 export const allHoldings = {
   token: "all",
@@ -86,7 +86,7 @@ export function holdingOptions(
             <TokenMark icon={leg.icon} symbol={leg.symbol} className="size-4" />
           ),
           detail: leg.symbol
-            ? tokenChainLabel(p.chain) + " · " + shortKey(leg.asset)
+            ? tokenChainLabel(p.chain) + " · " + shortAddress(leg.asset)
             : tokenChainLabel(p.chain),
         });
     }

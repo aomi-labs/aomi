@@ -1,6 +1,7 @@
 import type { LinkedAuthAccount } from "@/wallet/account/types";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import { plural } from "@/lib/format";
 
 type LoginProvider = "privy";
 
@@ -55,10 +56,6 @@ export const rowEmail = (row: WalletRow) =>
   row.kind !== "agent" && loginProvider(row.provider)
     ? row.loginEmail
     : undefined;
-
-/** `1 wallet`, `2 wallets`; `words` when the plural is not just an s. */
-export const plural = (count: number, word: string, words = `${word}s`) =>
-  `${count} ${count === 1 ? word : words}`;
 
 /** `EVM/SVM`, `EVM` or `SVM`: the families a set of addresses covers. */
 export const familyList = (families: readonly WalletFamily[]) =>

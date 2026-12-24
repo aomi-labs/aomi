@@ -1,6 +1,5 @@
 "use client";
 
-import { plural } from "@/account/account-management/wallet-model";
 import { useEffect, useState, type ReactNode } from "react";
 import { getChainInfo } from "@aomi-labs/react";
 import type { CreditBalance } from "@aomi-labs/client";
@@ -15,7 +14,7 @@ import { getChainIcon } from "@/icons/chain-map";
 import { useUsageStatement } from "./usage/use-usage-statement";
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
 import { CreditCheckoutDialog } from "./usage/credits/credit-checkout-dialog";
-import { billingFromPosition, formatDollars } from "./usage/credits/format";
+import { billingFromPosition } from "./usage/credits/format";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { walletConnectionSummary } from "@/wallet/account-presentation";
 import {
@@ -30,6 +29,7 @@ import { setDetailLevel, useDetailLevel } from "@/ui/aomi/detail-level";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { Divider } from "@/ui/aomi/list-group";
+import { formatDate, formatUsd, plural } from "@/lib/format";
 
 /**
  * Settings › General — design-sync summary card (plan, allowance, identity)
@@ -107,7 +107,11 @@ export function GeneralSettings({
             accountId={adapter.accountUser?.id}
             walletDesc={linkedWalletStatus}
             tier={account?.user.tier}
-            memberSince={formatMemberSince(account?.user.created_at)}
+            memberSince={
+              account?.user.created_at
+                ? formatDate(account.user.created_at)
+                : undefined
+            }
             credits={credits}
             onManageAccount={onManageAccount}
             onViewBilling={onViewBilling}
@@ -248,9 +252,9 @@ function AccountSummaryCard({
                 value={
                   billing.allowanceUsd > 0 ? (
                     <>
-                      {formatDollars(billing.allowanceLeftUsd)}{" "}
+                      {formatUsd(billing.allowanceLeftUsd)}{" "}
                       <span className="text-aomi-muted type-meta font-normal">
-                        of {formatDollars(billing.allowanceUsd)}
+                        of {formatUsd(billing.allowanceUsd)}
                       </span>
                     </>
                   ) : (
@@ -267,7 +271,7 @@ function AccountSummaryCard({
             <div className="border-b px-4 py-3">
               <Stat
                 label="Added balance"
-                value={formatDollars(billing.balanceUsd)}
+                value={formatUsd(billing.balanceUsd)}
                 detail="Never expires"
               />
             </div>
@@ -278,7 +282,7 @@ function AccountSummaryCard({
                     ? `Spent in ${month.period.periodLabel.split(" ")[0]}`
                     : "Spent this month"
                 }
-                value={month ? formatDollars(month.summary.totalUsd) : "–"}
+                value={month ? formatUsd(month.summary.totalUsd) : "–"}
                 detail={
                   month
                     ? `${plural(turns, "turn")} · ${plural(calls, "tool call")}`
@@ -335,13 +339,4 @@ function Stat({
       <span className="type-meta text-aomi-muted truncate">{detail}</span>
     </div>
   );
-}
-
-function formatMemberSince(createdAt?: number): string | undefined {
-  if (!createdAt) return undefined;
-  return new Date(createdAt * 1000).toLocaleDateString("en-US", {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }

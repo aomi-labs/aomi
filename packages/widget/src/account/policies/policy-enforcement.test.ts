@@ -186,7 +186,7 @@ describe("a step the connected wallet cannot take is disabled, with the reason",
         identity: { address: "0x1111000000000000000000000000000000002222" },
         signTypedData: sign,
       },
-      "Only the wallet that set this policy can change it on chain. Connect 0xAbCd…Ef12 to sign.",
+      "Only the wallet that set this policy can change it on chain. Connect 0xABCD…eF12 to sign.",
     ],
     [
       "no wallet, no owner yet",

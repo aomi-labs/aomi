@@ -162,7 +162,7 @@ describe("position sheet", () => {
     expect(sheet.queryByText("$102.00")).toBeNull();
     expect(sheet.queryByText("By chain")).toBeNull();
     expect(sheet.queryByRole("button", { name: "Margin" })).toBeNull();
-    expect(sheet.getByText("15.69% above mark")).toBeVisible();
+    expect(sheet.getByText("15.7% above mark")).toBeVisible();
     expect(sheet.getByText("(−10.00%)")).toBeVisible();
     expect(sheet.getByText("-$2.00")).toBeVisible();
     expect(sheet.getByText("$59.00")).toBeVisible();

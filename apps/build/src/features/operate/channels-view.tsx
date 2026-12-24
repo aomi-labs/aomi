@@ -1,4 +1,4 @@
-import { Check, fieldClass } from "@aomi-labs/widget/controls";
+import { Check, fieldClass, plural } from "@aomi-labs/widget/controls";
 import type {
   Channel,
   ChannelAgent,
@@ -695,7 +695,7 @@ function ChannelCard({
                           : webhook.reasserted
                             ? "Webhook was not pointed at Aomi; re-pointed now"
                             : `Webhook is not pointed at Aomi and could not be re-pointed: ${webhook.warning ?? "unknown error"}`}
-                        {` · ${webhook.pendingUpdateCount} pending update${webhook.pendingUpdateCount === 1 ? "" : "s"}`}
+                        {` · ${plural(webhook.pendingUpdateCount, "pending update")}`}
                         {webhook.lastErrorMessage
                           ? ` · last Telegram error: ${webhook.lastErrorMessage}`
                           : ""}

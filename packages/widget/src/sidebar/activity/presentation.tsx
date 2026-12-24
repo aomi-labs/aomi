@@ -1,13 +1,9 @@
 import type { FC, SVGProps } from "react";
 import type { ActionRequest, CommitView } from "@aomi-labs/client";
-import {
-  AomiApiError,
-  isAomiError,
-  normalizeSolanaCluster,
-  shortAddress,
-} from "@aomi-labs/client";
-import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
+import { AomiApiError, isAomiError, shortAddress } from "@aomi-labs/client";
+
 import { shownAmount } from "@aomi-labs/client/trace";
+import { tokenChainLabel } from "@/lib/format";
 
 /** What the panel and the sign page say once a transaction is out, until
  * Commit Service confirms it. */
@@ -67,7 +63,7 @@ export function simulationCostSummary(
     return `~${formatFeeSummary(simulation.fees)} fee`;
   }
   if (simulation.gas?.units) {
-    return `Estimated gas · ${formatInteger(simulation.gas.units)} units`;
+    return `Estimated gas · ${Number(simulation.gas.units).toLocaleString("en-US")} units`;
   }
   return simulation.status === "failed"
     ? "No gas will be spent"
@@ -103,7 +99,7 @@ export function assetChangePresentation(
           ? "New to your wallet"
           : "Removed from circulation"
         : change.counterparty
-          ? `${incoming ? "From" : "To"} ${shortAddress(change.counterparty, { head: 8, tail: 6 })}`
+          ? `${incoming ? "From" : "To"} ${shortAddress(change.counterparty)}`
           : "ERC-721",
     };
   }
@@ -127,7 +123,7 @@ export function assetChangePresentation(
           ? "New to your wallet"
           : "Removed from circulation"
         : change.counterparty
-          ? `${incoming ? "From" : "To"} ${shortAddress(change.counterparty, { head: 8, tail: 6 })}`
+          ? `${incoming ? "From" : "To"} ${shortAddress(change.counterparty)}`
           : "ERC-1155",
     };
   }
@@ -183,27 +179,13 @@ export function isZeroAddress(value: string | null | undefined): boolean {
   return Boolean(value && /^0x0{40}$/i.test(value));
 }
 
-/** A Solana cluster's display name ("Solana", "Solana Devnet"), from any of
- * its spellings (`mainnet-beta`, `solana:mainnet`); a custom one as given. */
-export function solanaNetworkName(cluster: string | undefined): string {
-  const normalized = normalizeSolanaCluster(cluster);
-  return normalized
-    ? getDefaultSvmNetworkLabel(normalized)
-    : (cluster ?? "Solana");
-}
-
 export function balanceChangeNetwork(
   change: BalanceChange,
   request: ActionRequest,
-  supportedChains?: readonly SupportedChain[],
 ): string | undefined {
-  if (change.cluster) return solanaNetworkName(change.cluster);
+  if (change.cluster) return tokenChainLabel(`solana:${change.cluster}`);
   const chainId = change.chainId ?? firstEvmChainId(request);
-  if (!chainId) return undefined;
-  return (
-    supportedChains?.find((chain) => chain.id === chainId)?.name ??
-    `Chain ${chainId}`
-  );
+  return chainId ? tokenChainLabel(`eip155:${chainId}`) : undefined;
 }
 
 export function visibleSimulationWarnings(
@@ -339,20 +321,12 @@ export function formatAssetAmount(amount: string, decimals?: number): string {
   }
 }
 
-export function formatInteger(value: string): string {
-  try {
-    return new Intl.NumberFormat("en-US").format(BigInt(value));
-  } catch {
-    return value;
-  }
-}
-
 export function assetFallback(asset: string): string {
   if (!asset || asset === "native") return "Asset";
-  if (asset.startsWith("0x")) return shortAddress(asset, { head: 8, tail: 6 });
+  if (asset.startsWith("0x")) return shortAddress(asset);
   // A Solana mint: base58, 32–44 characters.
   return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(asset)
-    ? shortAddress(asset, { head: 4, tail: 4 })
+    ? shortAddress(asset)
     : asset;
 }
 

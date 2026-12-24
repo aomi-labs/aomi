@@ -1,5 +1,5 @@
 import { cn } from "@aomi-labs/widget";
-import { fieldClass } from "@aomi-labs/widget/controls";
+import { fieldClass, formatDateTime } from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +24,6 @@ import {
   Mono,
   NameChip,
   Row,
-  formatTime,
 } from "@/features/packages/ui";
 
 /** What a new builder key may do: publish and promote packages and agents, set package secrets. */
@@ -175,8 +174,8 @@ export function KeysView() {
                 <>
                   <Mono>{key.prefix}…</Mono> ·{" "}
                   {key.lastUsedAt
-                    ? `last used ${formatTime(key.lastUsedAt)}`
-                    : `created ${formatTime(key.createdAt)}`}
+                    ? `last used ${formatDateTime(key.lastUsedAt)}`
+                    : `created ${formatDateTime(key.createdAt)}`}
                 </>
               }
             >

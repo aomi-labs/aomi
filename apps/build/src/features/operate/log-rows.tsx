@@ -15,14 +15,15 @@ import {
   NavigationTab,
   Menu,
   StatusPill,
+  formatCredits,
+  formatDate,
+  formatMs,
+  formatUsd,
+  plural,
+  shortAddress,
 } from "@aomi-labs/widget/controls";
-import {
-  clockLabel,
-  creditsToUsd,
-  dayLabel,
-  truncateAddress,
-  usdLabel,
-} from "./format";
+import { creditsToUsd } from "@aomi-labs/internal/operate-format";
+import { clockLabel } from "./format";
 
 type LogRow = Record<string, any>;
 
@@ -108,7 +109,7 @@ function ExpandedDetail({ row }: { row: LogRow }) {
         </pre>
       </div>
       <div className="text-aomi-muted type-meta lg:col-span-2">
-        {row.retries ? `${row.retries} retries · ` : ""}
+        {row.retries ? `${plural(row.retries, "retry", "retries")} · ` : ""}
         {row.threadId ? `${row.threadId} · ` : ""}
         {row.agent}
       </div>
@@ -137,8 +138,8 @@ function PaymentDetail({
         <div className="text-aomi-muted type-eyebrow">
           Amount
         </div>
-        <div className="mt-1 font-mono">
-          {credits.toFixed(2)} credits · {usdLabel(creditsToUsd(credits))}
+        <div className="mt-1 tabular-nums">
+          {formatCredits(credits)} credits · {formatUsd(creditsToUsd(credits))}
         </div>
       </div>
       <div>
@@ -146,7 +147,7 @@ function PaymentDetail({
           Beneficiary
         </div>
         <div className="mt-1 font-mono" title={String(details.recipient ?? "")}>
-          {truncateAddress(details.recipient) || "–"}
+          {shortAddress(details.recipient ?? "") || "–"}
         </div>
       </div>
       <div>
@@ -157,7 +158,7 @@ function PaymentDetail({
           className="mt-1 font-mono"
           title={String(details.receipt_id ?? "")}
         >
-          {truncateAddress(details.receipt_id) ||
+          {shortAddress(details.receipt_id ?? "") ||
             (settled ? "–" : "awaiting recipient-bucket settlement")}
         </div>
       </div>
@@ -175,8 +176,8 @@ function PaymentDetail({
                 <span className="truncate font-mono">
                   {item.tool ?? "Priced tool"}
                 </span>
-                <span className="text-aomi-muted shrink-0 font-mono">
-                  {Number(item.credits ?? 0).toFixed(2)} credits
+                <span className="text-aomi-muted shrink-0 tabular-nums">
+                  {formatCredits(Number(item.credits ?? 0))} credits
                 </span>
               </div>
             ))}
@@ -297,8 +298,8 @@ export function LogRows({
         {visible.map((row, position) => {
           const rowId = `${row.eventType ?? "invocation"}-${row.id}`;
           const prev = position > 0 ? visible[position - 1] : null;
-          const day = dayLabel(row.occurredAt);
-          const showDay = !prev || dayLabel(prev.occurredAt) !== day;
+          const day = formatDate(row.occurredAt);
+          const showDay = !prev || formatDate(prev.occurredAt) !== day;
           const payment = paymentSource(row);
           const expandable = isInvocation(row) || payment != null;
           const open = openId === rowId;
@@ -306,7 +307,7 @@ export function LogRows({
           const keyLabel = modelKeyLabel(row);
           return (
             <div key={rowId}>
-              {showDay && day ? (
+              {showDay ? (
                 <div className={`${dataTable.group} border-aomi-border sticky top-0 z-10 border-b`}>
                   {day}
                 </div>
@@ -333,7 +334,7 @@ export function LogRows({
                         : row.eventType}
                 </span>
                 <span className="text-aomi-muted hidden text-right sm:block">
-                  {row.durationMs != null ? `${row.durationMs}ms` : ""}
+                  {row.durationMs != null ? formatMs(row.durationMs) : ""}
                 </span>
                 <span
                   className={`flex min-w-0 items-center gap-2 ${
