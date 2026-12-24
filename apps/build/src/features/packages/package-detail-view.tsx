@@ -14,7 +14,7 @@ import {
   ArrowSquareOutIcon,
   GithubLogoIcon,
   MagicWandIcon,
-  RocketIcon,
+  TagIcon,
 } from "@aomi-labs/widget/icons";
 import { useState } from "react";
 
@@ -303,7 +303,7 @@ export function PackageDetailView({ name }: { name: string }) {
   return (
     <div className={pageFrame}>
       <PageHeader
-        leading={<PackageTile iconUrl={data.package.icon_url} size="detail" />}
+        leading={<PackageTile id={data.package.id} iconUrl={data.package.icon_url} size="detail" />}
         title={shortName(data.package.id)}
         badges={
           <>
@@ -333,7 +333,7 @@ export function PackageDetailView({ name }: { name: string }) {
             className={aomiButton({ variant: "primary" })}
             onClick={() => setTab("Releases")}
           >
-            <RocketIcon />
+            <TagIcon />
             Releases
           </button>
         }
@@ -390,7 +390,7 @@ export function PackageDetailView({ name }: { name: string }) {
                   <Notice>One file runs on every host. Built for the sandbox.</Notice>
                 </>
               ) : null}
-              <IconCard iconUrl={data.package.icon_url} />
+              <IconCard id={data.package.id} iconUrl={data.package.icon_url} />
               <section className="flex flex-col gap-2">
                 <SectionHeader as="h2" size="page" title="Access" />
                 <div className="border-aomi-border bg-aomi-raised rounded-card type-meta flex flex-col items-start gap-2 border px-3.5 py-3">

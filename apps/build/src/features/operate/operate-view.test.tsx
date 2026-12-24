@@ -478,7 +478,7 @@ describe("OperateView transactions", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveClass(
       "w-full",
-      "min-w-[960px]",
+      "min-w-[1180px]",
       "table-fixed",
     );
     fireEvent.click(screen.getByText("Partner settlement via Coinbase"));

@@ -264,7 +264,7 @@ export function AgentDetailView({ name }: { name: string }) {
   return (
     <div className={pageFrame}>
       <PageHeader
-        leading={<AgentMark size={48} />}
+        leading={<AgentMark id={data.agent.id} size={48} />}
         title={data.agent.display_name}
         badges={
           <>
