@@ -547,7 +547,7 @@ function RuleRow({
         </span>
       </td>
       <td className={cellClass}>
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
           <span className={chipClass}>
             {rule.token ? (
               <RuleTokenMark rule={rule} catalog={catalog} />
