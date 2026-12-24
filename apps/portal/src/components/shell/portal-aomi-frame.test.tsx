@@ -377,7 +377,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     window.dispatchEvent(new Event("focus"));
     window.dispatchEvent(new Event("online"));
     expect(refreshAccount.mock.calls).toEqual([
-      [{ background: false }],
+      [{ background: true }],
       [{ background: true }],
       [{ background: true }],
     ]);

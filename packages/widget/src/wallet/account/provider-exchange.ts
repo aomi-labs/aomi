@@ -49,6 +49,12 @@ const signedInAs = (
   auth: Pick<AuthRuntime, "provider" | "instanceId" | "subject">,
 ) => JSON.stringify([auth.provider, auth.instanceId, auth.subject]);
 
+const attemptFor = (
+  account: AomiBackendAccountResponse | null,
+  auth: AuthRuntime,
+) =>
+  `${account?.user && !account.guest ? "link" : "session"}:${account?.user?.id ?? "new"}:${signedInAs(auth)}`;
+
 /**
  * Turn a host sign-in (Privy) into an Aomi account session: link the
  * provider to the current account after an explicit login, or create one.
@@ -124,7 +130,8 @@ export function useProviderCredentialExchange(input: {
       const resumeSession =
         !intent &&
         current.auth.status === "authenticated" &&
-        signedOutSubject.current === signedInAs(current.auth);
+        (signedOutSubject.current === signedInAs(current.auth) ||
+          failed.current?.attempt === attemptFor(target, current.auth));
       signedOutSubject.current = null;
       setPendingLink(intent);
       exchanged.current = null;
@@ -194,7 +201,7 @@ export function useProviderCredentialExchange(input: {
       // One attempt per login, not per token: Privy hands over an access
       // token and then an identity token for the same login, and a second
       // exchange would mint a second merge offer for the same account.
-      const attempt = `${hasAccount ? "link" : "session"}:${account?.user?.id ?? "new"}:${signedInAs(auth)}`;
+      const attempt = attemptFor(account, auth);
 
       if (
         inFlight.current === attempt ||

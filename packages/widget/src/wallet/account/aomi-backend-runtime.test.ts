@@ -1829,12 +1829,51 @@ describe("Portal cookie transitions", () => {
     await act(() => result.current.refresh());
     expect(result.current.user).toBeUndefined();
     expect(api.exchangeProviderCredential).not.toHaveBeenCalled();
+    const restored = {
+      ...user("old"),
+      linkedAccounts: [{ provider: "privy", subject: "p" }],
+    };
+    api.exchangeProviderCredential
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ status: "linked", account: restored });
     await act(() => result.current.loginProvider!("social-login:privy"));
+    await waitFor(() => expect(result.current.error).toContain("Try again"));
+    api.getAccount.mockResolvedValue(restored);
+    await act(() => result.current.loginProvider!("social-login:privy"));
+    await waitFor(() => expect(result.current.user?.id).toBe("old"));
     expect(auth.login).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(api.exchangeProviderCredential).toHaveBeenCalledOnce(),
-    );
+    expect(api.exchangeProviderCredential).toHaveBeenCalledTimes(2);
   });
+  it.each([0, 408, 429, 503])(
+    "keeps the confirmed guest on transient tab reconciliation failure (%i)",
+    async (status) => {
+      const api = mockState.accountClient!;
+      api.getAccount
+        .mockResolvedValueOnce({
+          guest: true,
+          user: null,
+          session: {
+            carrier: "better_auth",
+            betterAuthUserId: "g",
+            accountId: "a",
+          },
+          linkedAccounts: [],
+          wallets: [],
+        })
+        .mockRejectedValueOnce(
+          status
+            ? new AccountGraphApiError(status, {}, "retry")
+            : new TypeError("offline"),
+        );
+      const { result } = mount();
+      await waitFor(() => expect(result.current.guestUserId).toBe("g"));
+      await act(() => result.current.refresh({ background: true }));
+      expect(result.current.status).toBe("ready");
+      expect(result.current.guestUserId).toBe("g");
+      await act(() => result.current.refresh({ background: true }));
+      expect(result.current.guestUserId).toBeUndefined();
+    },
+  );
   it("keeps the confirmed owner through offline focus and reconciles on reconnect", async () => {
     const api = mockState.accountClient!;
     api.getAccount

@@ -192,7 +192,10 @@ export function useAomiBackendAccountRuntime(input: {
         // Focus may precede network recovery. Keep a confirmed cookie owner
         // until the next online/focus read, unless the server rejected auth.
         const transient =
-          !(error instanceof AccountGraphApiError) || error.status >= 500;
+          !(error instanceof AccountGraphApiError) ||
+          error.status === 408 ||
+          error.status === 429 ||
+          error.status >= 500;
         setStatus((current) =>
           background && transient && current === "ready" ? current : "error",
         );

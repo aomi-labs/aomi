@@ -143,17 +143,17 @@ function entryFor(
 function usePortalSession(identity: Identity) {
   const { refreshAccount } = useAomiWalletKit();
   const refresh = useEffectEvent(
-    (background: boolean) => void refreshAccount?.({ background }),
+    () => void refreshAccount?.({ background: true }),
   );
   const channel = useRef<BroadcastChannel | null>(null);
   useEffect(() => {
-    const sync = () => refresh(true);
+    const sync = () => refresh();
     const bus =
       typeof BroadcastChannel === "function"
         ? new BroadcastChannel("aomi:portal-session")
         : null;
     channel.current = bus;
-    if (bus) bus.onmessage = () => refresh(false);
+    if (bus) bus.onmessage = sync;
     window.addEventListener("online", sync);
     window.addEventListener("focus", sync);
     window.addEventListener("pageshow", sync);
