@@ -1,14 +1,18 @@
 // @vitest-environment node
 
-import { describe, expect, it } from "vitest";
-import type {
-  WidgetAuthStore,
-  WidgetAuthTicket,
-} from "./store";
+import { describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ identity: vi.fn() }));
+vi.mock("../db/queries", () => ({
+  findAomiUserById: async () => ({ id: "user-1" }),
+  findAuthIdentityById: mocks.identity,
+}));
+import type { WidgetAuthStore, WidgetAuthTicket } from "./store";
 import {
   issueWidgetSession,
   resolveWidgetSession,
   revokeWidgetSession,
+  validateWidgetSessionBinding,
 } from "./session";
 import { observedWidgetOrigin } from "./origin";
 
@@ -42,7 +46,7 @@ describe("widget sessions", () => {
     const session = await issueWidgetSession({
       userId: "user-1",
       origin: "https://consumer.example",
-      authMethod: "privy",
+      authMethod: "siwe",
       now,
       ttlSeconds: 60,
       store,
@@ -64,7 +68,7 @@ describe("widget sessions", () => {
         store,
         isUserActive: async () => true,
       }),
-    ).resolves.toMatchObject({ userId: "user-1", authMethod: "privy" });
+    ).resolves.toMatchObject({ userId: "user-1", authMethod: "siwe" });
 
     const wrongOrigin = new Request(request, {
       headers: {
@@ -106,6 +110,77 @@ describe("widget sessions", () => {
     ).resolves.toBe(true);
     expect(tickets.size).toBe(0);
   });
+
+  it("checks the live identity and application on reads and OAuth handoffs", async () => {
+    vi.stubEnv("PRIVY_APP_ID", "enabled-app");
+    const { store, tickets } = memoryStore();
+    const origin = "https://consumer.example";
+    const login = {
+      userId: "user-1",
+      authMethod: "privy",
+      providerIdentityId: "23",
+      origin,
+      store,
+    };
+    const session = await issueWidgetSession(login);
+    const request = new Request("https://portal.example", {
+      headers: { Authorization: `Bearer ${session.token}`, Origin: origin },
+    });
+    const check = () =>
+      Promise.all([
+        resolveWidgetSession({ request, store }),
+        validateWidgetSessionBinding({
+          ...login,
+          identifier: [...tickets.keys()][0]!,
+        }),
+      ]);
+    const identity = {
+      userId: login.userId,
+      provider: login.authMethod,
+      issuerEnvironment: "privy:prod",
+      tenantId: "enabled-app",
+      revokedAt: null,
+    };
+    mocks.identity.mockResolvedValue(identity);
+    expect(await check()).toMatchObject([{ userId: "user-1" }, true]);
+    for (const invalid of [
+      null,
+      { ...identity, userId: "user-2" },
+      { ...identity, tenantId: "other-app" },
+      { ...identity, issuerEnvironment: "other" },
+      { ...identity, revokedAt: new Date() },
+    ]) {
+      mocks.identity.mockResolvedValue(invalid);
+      expect(await check()).toEqual([null, false]);
+    }
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["retired", "23"],
+    ["retired", undefined],
+    ["privy", undefined],
+  ])(
+    "refuses unavailable or unbound %s sessions (%s)",
+    async (authMethod, providerIdentityId) => {
+      const { store } = memoryStore();
+      const origin = "https://consumer.example";
+      const session = await issueWidgetSession({
+        userId: "user-1",
+        authMethod: authMethod!,
+        providerIdentityId,
+        origin,
+        store,
+      });
+      const request = new Request("https://portal.example", {
+        headers: { Authorization: `Bearer ${session.token}`, Origin: origin },
+      });
+      await expect(
+        resolveWidgetSession({ request, store }),
+      ).resolves.toBeNull();
+      await expect(revokeWidgetSession({ request, store })).resolves.toBe(true);
+    },
+  );
 
   it("requires explicit secure origins, with localhost HTTP in every environment", () => {
     expect(

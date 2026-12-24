@@ -151,6 +151,7 @@ export type AomiAccountResponse =
 export type AccountCredentialProvider = string;
 
 export type AomiAccountCredential = {
+  expectedSubject?: string;
   provider: string;
   tokenKind?: string;
   providerToken: string;

@@ -1,3 +1,4 @@
+import { IdentityConflictError } from "./identity-conflict";
 import type { AttestedProviderWallets } from "./account-service";
 import type { PoolClient } from "pg";
 import { normalizeWalletAddress } from "./wallet-normalization";
@@ -33,21 +34,7 @@ export type ResolveIdentityInput = {
   ) => Promise<void>;
 };
 
-export class IdentityConflictError extends Error {
-  readonly code = "identity_conflict";
-
-  constructor(
-    readonly owners: readonly string[],
-    readonly signalType: SignalRef["type"] = "identity",
-    /** A credential an owner other than the caller holds, for a merge offer. */
-    readonly signal?: SignalRef,
-    /** The account that holds `signal`. */
-    readonly signalOwner?: string,
-  ) {
-    super("identity_conflict");
-    this.name = "IdentityConflictError";
-  }
-}
+export { IdentityConflictError };
 
 export type IdentityResolutionResult = {
   user: DbAomiUser;
@@ -154,15 +141,16 @@ async function resolveLocked(
     // Wallets found through the email-derived session are conflict signals
     // too. Only the provider’s own attestation proves this login owns one.
     if (
-      input.nativeWalletLookup &&
       signal.type === "wallet" &&
-      input.identity.walletAttestations.some(
-        (wallet) =>
-          wallet.family === signal.family &&
-          wallet.chainScope === signal.chainScope &&
-          normalizeWalletAddress(wallet.family, wallet.address) ===
-            signal.normalizedAddress,
-      )
+      (input.identity.provider === "better_auth" ||
+        input.identity.walletAttestations.some(
+          (wallet) =>
+            wallet.provider === input.identity.provider &&
+            wallet.family === signal.family &&
+            wallet.chainScope === signal.chainScope &&
+            normalizeWalletAddress(wallet.family, wallet.address) ===
+              signal.normalizedAddress,
+        ))
     )
       provedOwner = true;
     if (owners.size > 0 && !owners.has(owner)) conflictType = signal.type;
@@ -175,8 +163,9 @@ async function resolveLocked(
 
   // Check under the same locks as creation. An email and the Better Auth
   // record found by that email are a collision check, never independent proof.
+  if (!provedOwner && owners.size)
+    throw new IdentityConflictError([...owners], "email");
   if (input.nativeWalletLookup && !provedOwner) {
-    if (owners.size) throw new IdentityConflictError([...owners], "email");
     // A verified Privy social login can create an account without claiming
     // any wallet. Missing or partial wallet evidence never proves ownership.
     const { provider, email, metadata, walletAttestations } = input.identity;

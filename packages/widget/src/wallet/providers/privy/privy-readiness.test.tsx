@@ -20,6 +20,7 @@ const fixture = vi.hoisted(() => ({
   dropped: [] as string[],
   smart: false,
   userEoa: true,
+  subject: "privy-user",
   svmSigning: true,
   svmWallets: null as unknown[] | null,
   svmSignHook: null as
@@ -27,6 +28,8 @@ const fixture = vi.hoisted(() => ({
     | null,
   embeddedSvm: [] as Array<{ signTransaction?: unknown }>,
   identityToken: "signed-identity-token" as string | null,
+  logout: vi.fn(),
+  smartChain: 1,
   accessToken: vi.fn(async () => "signed-access-token"),
   smartSign: vi.fn().mockResolvedValue("0xsmart-signature"),
   smartSend: vi.fn().mockResolvedValue("0xsmart-tx"),
@@ -57,38 +60,60 @@ vi.mock("@/wallet/providers/sources/embedded-session-source", () => ({
   useEmbeddedSessionSource: (...args: unknown[]) =>
     fixture.embeddedSource(...args),
 }));
-vi.mock("./privy-auth", () => ({
-  useSafePrivy: () => ({
-    ready: fixture.ready,
-    authenticated: fixture.authenticated,
-    user: { id: "privy-user" },
-    getAccessToken: fixture.accessToken,
-  }),
-  useSafePrivyIdentityToken: () => fixture.identityToken,
-  useSafePrivyModalOpen: () => false,
-  useSafeWallets: () => ({ wallets: [], ready: fixture.hydrated }),
-  useSafeSmartWallets: () => ({
-    client: fixture.smart
-      ? {
+vi.mock("./privy-sdk", () => ({
+  privySdk: () => ({
+    auth: {
+      usePrivy: () => ({
+        ready: fixture.ready,
+        authenticated: fixture.authenticated,
+        user: {
+          id: fixture.subject,
+          smartWallet: fixture.smart ? { address: SMART } : undefined,
+        },
+        logout: fixture.logout,
+        getAccessToken: fixture.accessToken,
+      }),
+      useIdentityToken: () => ({ identityToken: fixture.identityToken }),
+      useModalStatus: () => ({ isOpen: false }),
+      useWallets: () => ({ wallets: [], ready: fixture.hydrated }),
+      useSignTransaction: () => ({ signTransaction: vi.fn() }),
+    },
+    smartWallets: {
+      useSmartWallets: () => ({
+        client: fixture.smart
+          ? {
+              account: { address: SMART },
+              signTypedData: fixture.smartSign,
+              sendTransaction: fixture.smartSend,
+            }
+          : undefined,
+        getClientForChain: async () => ({
+          chain: { id: fixture.smartChain },
           account: { address: SMART },
-          signTypedData: fixture.smartSign,
           sendTransaction: fixture.smartSend,
-        }
-      : undefined,
-    getClientForChain: async () => undefined,
+        }),
+      }),
+    },
+    solana: {
+      useSolanaWallets: () => ({
+        ready: true,
+        wallets: fixture.svmWallets ?? [
+          {
+            address: "SolanaWallet",
+            linked: true,
+            walletClientType: "privy",
+            signMessage: fixture.svmSigning ? vi.fn() : undefined,
+            signTransaction: fixture.svmSigning ? vi.fn() : undefined,
+          },
+        ],
+      }),
+      useSignTransaction: () =>
+        fixture.svmSignHook?.() ??
+        (fixture.svmSigning ? { signTransaction: vi.fn() } : null),
+    },
   }),
-  useSafeSvmWallets: () => ({
-    ready: true,
-    wallets: fixture.svmWallets ?? [
-      {
-        address: "SolanaWallet",
-        signMessage: fixture.svmSigning ? vi.fn() : undefined,
-        signTransaction: fixture.svmSigning ? vi.fn() : undefined,
-      },
-    ],
-  }),
-  useSafeSignTransaction: () => ({ signTransaction: vi.fn() }),
-  useSafeSvmSignTransaction: () => fixture.svmSignHook?.() ?? null,
+}));
+vi.mock("./privy-auth", () => ({
   pickPrivyEmbeddedEvmWallet: () =>
     fixture.hydrated
       ? {
@@ -143,6 +168,7 @@ beforeEach(() => {
     dropped: [],
     smart: false,
     userEoa: true,
+    subject: "privy-user",
     svmSigning: true,
     svmWallets: null,
     svmSignHook: null,
@@ -154,6 +180,8 @@ beforeEach(() => {
   fixture.embeddedSource.mockClear();
   fixture.providerRequest.mockClear();
   fixture.accessToken.mockClear();
+  fixture.logout.mockClear();
+  fixture.smartChain = 1;
 });
 afterEach(() => {
   cleanup();
@@ -255,7 +283,12 @@ describe("Privy signer readiness", () => {
   it("keeps the Solana wallet stable while Privy's sign hook churns", () => {
     // Privy's Solana useSignTransaction returns a new object every render.
     fixture.svmWallets = [
-      { address: "SolanaWallet", signTransaction: vi.fn() },
+      {
+        address: "SolanaWallet",
+        linked: true,
+        walletClientType: "privy",
+        signTransaction: vi.fn(),
+      },
     ];
     fixture.svmSignHook = () => ({ signTransaction: vi.fn() });
     const view = render(
@@ -276,7 +309,77 @@ describe("Privy signer readiness", () => {
     fixture.svmSigning = false;
     expect(mount().canSignFor?.("svm", "SolanaWallet")).toBe(false);
   });
-  it("reports only the actual smart fallback address", () => {
+  it("does not substitute a different Solana wallet when the selected address disappears", () => {
+    const host = () => (
+      <AomiPrivyAdapterProvider supportedChains={[]}>
+        wallets
+      </AomiPrivyAdapterProvider>
+    );
+    const view = render(host());
+    expect(fixture.props!.execution.canSignFor?.("svm", "SolanaWallet")).toBe(
+      true,
+    );
+    fixture.svmWallets = [
+      {
+        address: "OtherWallet",
+        linked: true,
+        walletClientType: "privy",
+        signMessage: vi.fn(),
+      },
+    ];
+    view.rerender(host());
+    expect(fixture.props!.execution.canSignFor?.("svm", "OtherWallet")).toBe(
+      false,
+    );
+  });
+
+  it("retires login, credentials and signer readiness with the old subject", async () => {
+    const host = () => (
+      <AomiPrivyAdapterProvider supportedChains={[]}>
+        wallets
+      </AomiPrivyAdapterProvider>
+    );
+    const view = render(host());
+    const previous = fixture.props!;
+    fixture.subject = "another-user";
+    view.rerender(host());
+    expect(previous.execution.canSignFor?.("evm", EOA)).toBe(false);
+    await expect(previous.auth.getCredential?.()).resolves.toBeNull();
+    await expect(
+      previous.execution.evm.signTypedData!({ signer: EOA }),
+    ).rejects.toThrow("Provider signer changed");
+    expect(fixture.providerRequest).not.toHaveBeenCalled();
+    await previous.auth.logout?.();
+    expect(fixture.logout).not.toHaveBeenCalled();
+    await fixture.props!.auth.logout?.();
+    expect(fixture.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an external signer independent from provider detach", () => {
+    fixture.external = true;
+    fixture.detached = true;
+    const execution = mount();
+    expect(execution.canSignFor?.("evm", EOA)).toBe(false);
+    expect(execution.canSignFor?.("evm", EXTERNAL)).toBe(true);
+  });
+
+  it("does not use a smart client from a different chain", async () => {
+    fixture.smart = true;
+    fixture.userEoa = false;
+    fixture.smartChain = 8453;
+    const execution = mount();
+    await expect(
+      execution.evm.sendTransaction!({
+        to: EOA,
+        value: "0",
+        data: "0x",
+        chainId: 1,
+      }),
+    ).rejects.toThrow("account or chain changed");
+    expect(fixture.smartSend).not.toHaveBeenCalled();
+  });
+
+  it("reports the smart account address when no embedded EOA exists", () => {
     fixture.hydrated = false;
     fixture.smart = true;
     fixture.userEoa = false;
@@ -352,7 +455,7 @@ describe("Privy signer readiness", () => {
     const auth = fixture.props!.auth;
     expect(execution.evm.sendTransaction).toBeTypeOf("function");
     expect(execution.evm.signTypedData).toBeTypeOf("function");
-    cleanup();
+    // The composer consumes a live SDK session. Unmounting it retires the signer.
     const { AomiWalletKitComposer } = await vi.importActual<
       typeof import("@/wallet/composer/aomi-wallet-kit-composer")
     >("@/wallet/composer/aomi-wallet-kit-composer");

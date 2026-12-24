@@ -9,6 +9,7 @@ import { useWidgetStorage } from "@/lib/widget-storage";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -35,15 +36,9 @@ import {
   pickPrivyEmbeddedEvmWallet,
   pickPrivyEmbeddedEvmUserWallet,
   privyLoginMethodsToOptions,
-  useSafePrivy,
-  useSafePrivyIdentityToken,
-  useSafePrivyModalOpen,
-  useSafeSignTransaction,
-  useSafeSvmSignTransaction,
-  useSafeSmartWallets,
-  useSafeSvmWallets,
-  useSafeWallets,
+  type PrivyAccessTokenHook,
 } from "./privy-auth";
+import { privySdk } from "./privy-sdk";
 import type { PrivyClientConfig } from "@privy-io/react-auth";
 import { buildPrivySvmWalletState } from "./privy-svm";
 import { sendPrivySmartWalletTransaction } from "./privy-execution";
@@ -55,7 +50,22 @@ import {
 } from "./privy-embedded-execution";
 import { useEmbeddedSessionSource } from "@/wallet/providers/sources/embedded-session-source";
 
+// A retained callback must lose authority on detach, a wallet change or logout.
+function useSignerGuard(address: string | undefined) {
+  const selection = useMemo(() => ({ active: Boolean(address) }), [address]);
+  useLayoutEffect(() => {
+    selection.active = Boolean(address);
+    return () => {
+      selection.active = false;
+    };
+  }, [address, selection]);
+  return useCallback(() => {
+    if (!selection.active) throw new Error("Provider signer changed");
+  }, [selection]);
+}
+
 export type AomiPrivyAdapterProviderProps = {
+  appId?: string;
   children: ReactNode;
   supportedChains: readonly Chain[];
   loginMethods?: PrivyClientConfig["loginMethods"];
@@ -65,7 +75,22 @@ export type AomiPrivyAdapterProviderProps = {
   externalSvmWallet?: SafeSvmWalletState;
 };
 
-export function AomiPrivyAdapterProvider({
+export function AomiPrivyAdapterProvider(props: AomiPrivyAdapterProviderProps) {
+  const privy = privySdk().auth.usePrivy();
+  // One registry per application and subject.
+  // Never reuse a previous user's selection, disconnects, or pending updates.
+  const scope = JSON.stringify([
+    "privy",
+    props.appId,
+    privy.authenticated ? privy.user?.id : null,
+  ]);
+  return <PrivySession key={scope} {...props} scope={scope} privy={privy} />;
+}
+
+function PrivySession({
+  scope,
+  appId,
+  privy,
   children,
   supportedChains,
   loginMethods,
@@ -73,22 +98,33 @@ export function AomiPrivyAdapterProvider({
   account,
   preferDirectSend = true,
   externalSvmWallet,
-}: AomiPrivyAdapterProviderProps) {
+}: AomiPrivyAdapterProviderProps & {
+  scope: string;
+  privy: PrivyAccessTokenHook;
+}) {
   const storage = useWidgetStorage();
-  const privy = useSafePrivy();
-  const identityToken = useSafePrivyIdentityToken();
-  const privyModalOpen = useSafePrivyModalOpen();
+  const live = useRef(true);
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const sdk = privySdk();
+  const { identityToken } = sdk.auth.useIdentityToken();
+  const { isOpen: privyModalOpen } = sdk.auth.useModalStatus();
   const { client: smartWalletClient, getClientForChain } =
-    useSafeSmartWallets();
+    sdk.smartWallets.useSmartWallets();
   const { wallets: solanaWallets, ready: solanaWalletsReady } =
-    useSafeSvmWallets();
+    sdk.solana.useSolanaWallets();
   const { wallets: connectedWallets, ready: connectedWalletsReady } =
-    useSafeWallets();
-  const { signTransaction: signPrivyTransaction } = useSafeSignTransaction();
-  const svmSigner = useSafeSvmSignTransaction();
+    sdk.auth.useWallets();
+  const { signTransaction: signPrivyTransaction } =
+    sdk.auth.useSignTransaction();
+  const svmSigner = sdk.solana.useSignTransaction();
   const contextSvmWallet = useSafeSvmWallet();
   const [activeSolanaAddress, setActiveSolanaAddress] = useState<
-    string | undefined
+    string | null | undefined
   >();
   const {
     selectedEvmChainId,
@@ -101,8 +137,7 @@ export function AomiPrivyAdapterProvider({
     configuredChains: supportedChains,
     selectedEvmChainId,
     setSelectedEvmChainId,
-    storageKey: storage.key("walletRegistry"),
-    providerHooks: { providerLogout: privy.logout },
+    storageKey: storage.withPrincipal(scope).key("providerWalletRegistry"),
   });
   const startPrivyAuthFlow = useCallback(
     (reason: string) => {
@@ -114,26 +149,47 @@ export function AomiPrivyAdapterProvider({
     },
     [evmRuntime.registryStore],
   );
-  const smartAddress = smartWalletClient?.account?.address as Hex | undefined;
-  // Embedded EVM EOA from Privy's connected-wallet snapshot or user record.
-  // Surfaced as a synthetic EVM connection so it appears in "Connected now"
-  // with write capability. Falls back to
-  // the smart wallet address when one is active so account-abstracted
-  // execution stays the primary surface when present.
-  const embeddedEvmWallet = pickPrivyEmbeddedEvmWallet(connectedWallets);
+  const smartAddress =
+    smartWalletClient?.account?.address?.toLowerCase() ===
+    privy.user?.smartWallet?.address?.toLowerCase()
+      ? (smartWalletClient?.account?.address as Hex | undefined)
+      : undefined;
+  const authenticated =
+    privy.ready && privy.authenticated && Boolean(privy.user?.id);
   const embeddedEvmUserWallet = pickPrivyEmbeddedEvmUserWallet(privy.user);
-  const embeddedEvmAddress = (embeddedEvmWallet?.address ??
-    embeddedEvmUserWallet?.address) as Hex | undefined;
-  // Backend-owned AA treats Privy's embedded EOA as the owner and provisions
-  // its executor server-side. Never replace the owner identity with Privy's
-  // client-managed smart account when both are present.
+  const embeddedEvmWallet =
+    authenticated && embeddedEvmUserWallet && connectedWalletsReady
+      ? pickPrivyEmbeddedEvmWallet(
+          connectedWallets,
+          embeddedEvmUserWallet.address,
+        )
+      : undefined;
+  // Never swap the expected EOA for a smart account while it hydrates.
+  const embeddedEvmAddress = embeddedEvmUserWallet?.address as Hex | undefined;
   const sessionEvmAddress = embeddedEvmAddress ?? smartAddress ?? null;
-  const sessionReady =
-    privy.authenticated &&
-    Boolean(embeddedEvmWallet || embeddedEvmUserWallet || smartAddress);
+  const sessionReady = authenticated && Boolean(sessionEvmAddress);
+  const linkedSolanaWallets = useMemo(
+    () =>
+      solanaWallets.filter(
+        (wallet) =>
+          wallet.linked &&
+          !wallet.imported &&
+          (wallet.walletClientType === "privy" ||
+            wallet.walletClientType === "privy-v2"),
+      ),
+    [solanaWallets],
+  );
+  const selectedSolanaAddress =
+    activeSolanaAddress === undefined && linkedSolanaWallets.length === 1
+      ? linkedSolanaWallets[0]?.address
+      : activeSolanaAddress;
   const activeSolanaWallet =
-    solanaWallets.find((wallet) => wallet.address === activeSolanaAddress) ??
-    solanaWallets[0];
+    authenticated && solanaWalletsReady
+      ? linkedSolanaWallets.find(
+          (wallet) => wallet.address === selectedSolanaAddress,
+        )
+      : undefined;
+  const requireSolanaSigner = useSignerGuard(activeSolanaWallet?.address);
   const solanaRpcUrl = selectedSolanaNetwork?.rpcHttpUrl;
   // Privy's hook returns a new object every render; reading it through a ref
   // keeps the wallet (and every commit check built on it) stable.
@@ -147,6 +203,7 @@ export function AomiPrivyAdapterProvider({
             const signer = svmSignerRef.current;
             if (!signer) throw new Error("Privy Solana signing is unavailable");
             const { Connection } = await import("@solana/web3.js");
+            requireSolanaSigner();
             return signer.signTransaction({
               transaction: transaction as never,
               connection: new Connection(solanaRpcUrl, "confirmed"),
@@ -154,17 +211,25 @@ export function AomiPrivyAdapterProvider({
             });
           }
         : undefined,
-    [hasSvmSigner, solanaRpcUrl],
+    [hasSvmSigner, requireSolanaSigner, solanaRpcUrl],
   );
   const privySvmWallet = useMemo(
     () =>
       buildPrivySvmWalletState({
         wallet: activeSolanaWallet,
-        wallets: solanaWallets,
+        wallets: authenticated && solanaWalletsReady ? linkedSolanaWallets : [],
+        requireSigner: requireSolanaSigner,
         setActiveAddress: setActiveSolanaAddress,
         signWithPrivy,
       }),
-    [activeSolanaWallet, signWithPrivy, solanaWallets],
+    [
+      activeSolanaWallet,
+      authenticated,
+      signWithPrivy,
+      linkedSolanaWallets,
+      requireSolanaSigner,
+      solanaWalletsReady,
+    ],
   );
   const svmWallet = useMergedSvmWallet(
     externalSvmWallet ?? contextSvmWallet,
@@ -172,21 +237,18 @@ export function AomiPrivyAdapterProvider({
   );
 
   useEffect(() => {
-    if (
-      activeSolanaAddress &&
-      solanaWallets.some((wallet) => wallet.address === activeSolanaAddress)
-    ) {
-      return;
+    // Pin the sole initial wallet. If it disappears we must await a new choice.
+    if (activeSolanaAddress === undefined && activeSolanaWallet) {
+      setActiveSolanaAddress(activeSolanaWallet.address);
     }
-    setActiveSolanaAddress(solanaWallets[0]?.address);
-  }, [activeSolanaAddress, solanaWallets]);
+  }, [activeSolanaAddress, activeSolanaWallet]);
 
   useEmbeddedSessionSource(evmRuntime.registryStore, {
     up: sessionReady,
     providerId: "privy",
     uid: "privy-smart-session",
     stableId: "privy",
-    walletName: "Privy Smart Wallet",
+    walletName: embeddedEvmAddress ? "Privy Wallet" : "Privy Smart Wallet",
     embeddedEvmAddress: sessionEvmAddress,
     chainId: selectedEvmChainId,
   });
@@ -196,6 +258,7 @@ export function AomiPrivyAdapterProvider({
   const authRuntime = useMemo<AuthRuntime>(
     () => ({
       provider: "privy",
+      instanceId: appId,
       sessionProvider: "privy",
       embeddedProvider: "privy",
       providerLabel: "Privy",
@@ -215,6 +278,7 @@ export function AomiPrivyAdapterProvider({
       // Privy ignores login() until it is ready; the caller gets an error instead.
       login: privy.ready
         ? async (reason = "provider-auth-modal") => {
+            if (!live.current) throw new Error("Provider session changed");
             evmRuntime.registryStore.dispatch({
               type: "user/provider-reconnect-requested",
               now: Date.now(),
@@ -223,10 +287,13 @@ export function AomiPrivyAdapterProvider({
             await privy.login();
           }
         : undefined,
-      logout: privy.logout,
+      logout: async () => {
+        if (live.current) await privy.logout();
+      },
       getCredential:
         identityToken || privy.getAccessToken
           ? async (): Promise<AomiAccountCredential | null> => {
+              if (!live.current || !authenticated) return null;
               const signedIdentityToken = identityToken?.trim();
               if (signedIdentityToken) {
                 return {
@@ -236,7 +303,7 @@ export function AomiPrivyAdapterProvider({
                 };
               }
               const accessToken = (await privy.getAccessToken?.())?.trim();
-              return accessToken
+              return live.current && accessToken
                 ? {
                     provider: "privy",
                     tokenKind: "access_token",
@@ -247,6 +314,8 @@ export function AomiPrivyAdapterProvider({
           : undefined,
     }),
     [
+      appId,
+      authenticated,
       authMethod,
       identityToken,
       loginMethods,
@@ -294,21 +363,35 @@ export function AomiPrivyAdapterProvider({
   // the signer when there is no embedded EOA to be the identity, so a swap
   // priced for the EOA can never be sent from the smart account.
   const externalSignerActive = evmRuntime.shouldUseExternalSigner;
+  const { providerSessionDetached, droppedAddresses } =
+    evmRuntime.registryState.intents;
+  const sessionSignerActive =
+    authenticated &&
+    !externalSignerActive &&
+    !providerSessionDetached &&
+    sessionEvmAddress &&
+    !droppedAddresses.includes(sessionEvmAddress.toLowerCase());
   const embeddedSigner = useMemo<{
     wallet: PrivyEmbeddedEvmWallet;
     owner: Hex;
   } | null>(
     () =>
-      !externalSignerActive && embeddedEvmWallet && embeddedEvmAddress
+      sessionSignerActive && embeddedEvmWallet && embeddedEvmAddress
         ? { wallet: embeddedEvmWallet, owner: embeddedEvmAddress }
         : null,
-    [embeddedEvmAddress, embeddedEvmWallet, externalSignerActive],
+    [embeddedEvmAddress, embeddedEvmWallet, sessionSignerActive],
   );
   const smartWalletSigner =
-    !externalSignerActive && !embeddedSigner && smartWalletClient
+    sessionSignerActive &&
+    !embeddedEvmAddress &&
+    smartWalletClient &&
+    execution?.aa !== "off"
       ? smartWalletClient
       : null;
 
+  const requireEvmSigner = useSignerGuard(
+    embeddedSigner?.owner ?? smartWalletSigner?.account?.address,
+  );
   const svmRuntime = useSvmWalletRuntime({
     preferDirectSend,
     registryStore: evmRuntime.registryStore,
@@ -324,7 +407,7 @@ export function AomiPrivyAdapterProvider({
         privy.ready &&
         (family === "evm" ? connectedWalletsReady : solanaWalletsReady),
       canSelectFor: (family, address) => {
-        if (family !== "evm" || !privy.ready || !privy.authenticated) {
+        if (!live.current || family !== "evm" || !authenticated) {
           return false;
         }
         const target = address.toLowerCase();
@@ -338,7 +421,7 @@ export function AomiPrivyAdapterProvider({
         );
       },
       canSignFor: (family, address) => {
-        if (!privy.ready || !privy.authenticated) return false;
+        if (!live.current) return false;
         if (family === "svm") {
           return Boolean(
             svmWallet.connected &&
@@ -349,8 +432,8 @@ export function AomiPrivyAdapterProvider({
         }
         const target = address.toLowerCase();
         if (
-          evmRuntime.registryState.intents.providerSessionDetached ||
-          evmRuntime.registryState.intents.droppedAddresses.includes(target)
+          (!externalSignerActive && providerSessionDetached) ||
+          droppedAddresses.includes(target)
         ) {
           return false;
         }
@@ -373,15 +456,18 @@ export function AomiPrivyAdapterProvider({
         // The embedded EOA has no wagmi connector, so the shared sign-only
         // path finds no wallet client for it and rejects the commit.
         signEvmTransaction: embeddedSigner
-          ? async (payload) =>
-              signPrivyEmbeddedTransaction({
+          ? async (payload) => {
+              requireEvmSigner();
+              return signPrivyEmbeddedTransaction({
                 walletAddress: embeddedSigner.owner,
                 signTransaction: signPrivyTransaction,
                 payload,
-              })
+              });
+            }
           : undefined,
         signMessage: embeddedSigner
           ? async (payload: WalletEip712Payload) => {
+              requireEvmSigner();
               const owner = payload.signer ?? embeddedSigner.owner;
               if (owner.toLowerCase() !== embeddedSigner.owner.toLowerCase()) {
                 throw new Error(
@@ -393,6 +479,7 @@ export function AomiPrivyAdapterProvider({
               }
               const provider =
                 await embeddedSigner.wallet.getEthereumProvider();
+              requireEvmSigner();
               const signature = await provider.request({
                 method: "personal_sign",
                 params: [payload.non_typed_data, owner],
@@ -412,7 +499,7 @@ export function AomiPrivyAdapterProvider({
             ? async (payload) =>
                 sendPrivySmartWalletTransaction({
                   payload,
-                  smartWalletClient: smartWalletSigner,
+                  requireSigner: requireEvmSigner,
                   getClientForChain,
                   wagmiChainId: evmRuntime.activeEvmConnection?.chainId,
                   smartAddress,
@@ -435,6 +522,7 @@ export function AomiPrivyAdapterProvider({
                 }
                 return sendPrivyEmbeddedTransaction({
                   wallet: embeddedSigner.wallet,
+                  requireSigner: requireEvmSigner,
                   owner: embeddedSigner.owner,
                   chainId: args.chainId,
                   to: args.to,
@@ -442,8 +530,10 @@ export function AomiPrivyAdapterProvider({
                   data: args.data,
                 });
               },
-              switchChainAsync: async ({ chainId }: { chainId: number }) =>
-                switchPrivyEmbeddedChain(embeddedSigner.wallet, chainId),
+              switchChainAsync: async ({ chainId }: { chainId: number }) => {
+                requireEvmSigner();
+                return switchPrivyEmbeddedChain(embeddedSigner.wallet, chainId);
+              },
               // No EIP-5792 on the embedded EOA, so batches go out as
               // sequential sends rather than a `sendCalls` the wallet would
               // reject.
@@ -453,6 +543,7 @@ export function AomiPrivyAdapterProvider({
           : {}),
         signTypedData: embeddedSigner
           ? async (payload: WalletEip712Payload) => {
+              requireEvmSigner();
               const owner = payload.signer ?? embeddedSigner.owner;
               if (owner.toLowerCase() !== embeddedSigner.owner.toLowerCase()) {
                 throw new Error(
@@ -463,6 +554,7 @@ export function AomiPrivyAdapterProvider({
               if (!args) throw new Error("Missing typed_data payload");
               const provider =
                 await embeddedSigner.wallet.getEthereumProvider();
+              requireEvmSigner();
               const signature = await provider.request({
                 method: "eth_signTypedData_v4",
                 // uint256 fields arrive as bigints; JSON carries them as decimal strings.
@@ -480,6 +572,15 @@ export function AomiPrivyAdapterProvider({
             }
           : smartWalletSigner
             ? async (payload: WalletEip712Payload) => {
+                requireEvmSigner();
+                if (
+                  payload.signer &&
+                  payload.signer.toLowerCase() !== smartAddress?.toLowerCase()
+                ) {
+                  throw new Error(
+                    "The active Privy smart account is not the requested signer",
+                  );
+                }
                 const args = toViemSignTypedDataArgs(payload);
                 if (!args) throw new Error("Missing typed_data payload");
                 const signature = await smartWalletSigner.signTypedData(
@@ -491,6 +592,7 @@ export function AomiPrivyAdapterProvider({
       }),
     }),
     [
+      authenticated,
       embeddedSigner,
       embeddedEvmWallet,
       evmRuntime,
@@ -501,6 +603,7 @@ export function AomiPrivyAdapterProvider({
       privy.authenticated,
       privy.ready,
       signPrivyTransaction,
+      requireEvmSigner,
       smartAddress,
       smartWalletSigner,
       solanaWalletsReady,

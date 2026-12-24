@@ -98,7 +98,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
               ),
             ).toString("base64");
       },
-      async signIn() {
+      async verifyLogin() {
         const nonceResponse = await request(
           `${family === "evm" ? "siwe" : "siws"}/nonce`,
           family === "evm" ? {} : { walletAddress: address, chainId },
@@ -133,14 +133,14 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
                   svm.secretKey,
                 ),
               ).toString("base64");
-        const response = await request(
-          `${family === "evm" ? "siwe" : "siws"}/verify`,
-          {
-            message,
-            signature,
-            ...(family === "svm" ? { walletAddress: address, chainId } : {}),
-          },
-        );
+        return request(`${family === "evm" ? "siwe" : "siws"}/verify`, {
+          message,
+          signature,
+          ...(family === "svm" ? { walletAddress: address, chainId } : {}),
+        });
+      },
+      async signIn() {
+        const response = await this.verifyLogin();
         expect(response.status).toBe(200);
         const result = await response.json();
         const user = await service.getOrCreateAomiUserForBetterAuthSession({
@@ -229,16 +229,16 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
     );
     const agentId = String(agentKey.rows[0].id);
     const created = await pool.query(
-      `insert into agent_wallets (user_id, name, subject, created_at, updated_at)
-       values ($1, 'Trading', $2, $3, $3)
+      `insert into agent_wallets (user_id, name, subject, provider, provider_instance, created_at, updated_at)
+       values ($1, 'Trading', $2, 'privy', 'fixture-app', $3, $3)
        returning id`,
       [owner.userId, subject, now],
     );
     const agentWalletId = created.rows[0].id;
     await pool.query(
       `insert into agent_wallet_keys
-         (agent_wallet_id, chain_type, user_id, public_key_id, created_at, updated_at)
-       values ($1, 'evm', $2, $3, $4, $4)`,
+         (agent_wallet_id, chain_type, user_id, public_key_id, resource_id, created_at, updated_at)
+       values ($1, 'evm', $2, $3, 'fixture-id', $4, $4)`,
       [agentWalletId, owner.userId, agentId, now],
     );
 
@@ -265,21 +265,33 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       await service.unlinkWallet({ userId: owner.userId, walletId: agentId }),
     ).toBe("agent_wallet");
 
-    // Nor does a Privy login wallet linked without its subject attach to it.
+    const identityId = String(identity.rows[0].id);
+    await expect(
+      service.unlinkAuthIdentity({ userId: owner.userId, identityId }),
+    ).resolves.toBe("not_found");
+    await expect(
+      service.renameAuthIdentity({
+        userId: owner.userId,
+        identityId,
+        displayLabel: "Login",
+      }),
+    ).resolves.toBe("not_found");
+    await expect(
+      service.getOrCreateAomiUserForSiwe({ address: agentAddress, chainId: 1 }),
+    ).rejects.toMatchObject({ code: "identity_conflict", owners: [] });
+
+    // An embedded link must supply the verified, scoped login subject.
     const { upsertWallet } = await import("./queries");
-    const embedded = await upsertWallet({
-      userId: owner.userId,
-      family: "evm",
-      address: privateKeyToAccount(generatePrivateKey()).address,
-      kind: "embedded",
-      provider: "privy",
-      linkedVia: "privy",
-    });
-    const linked = await pool.query(
-      `select auth_provider_id from public_keys where id = $1`,
-      [embedded.id],
-    );
-    expect(linked.rows[0].auth_provider_id).toBeNull();
+    await expect(
+      upsertWallet({
+        userId: owner.userId,
+        family: "evm",
+        address: privateKeyToAccount(generatePrivateKey()).address,
+        kind: "embedded",
+        provider: "privy",
+        linkedVia: "privy",
+      }),
+    ).rejects.toThrow("wallet_identity_subject_required");
 
     const principal = {
       kind: "widget",
@@ -421,20 +433,47 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
         )
       ).rows[0].id;
     // The cutover archived the wallet and set its key row's public_key_id to NULL.
+    const retired = wallet("evm");
+    const retiredIdentity = await provider("retired", "agent");
     const key = await pool.query(
       `insert into public_keys
          (chain_type, address, user_id, auth_provider_id, provider_managed,
           signing_mode, created_at, updated_at)
        values ('evm', $1, $2, $3, true, 'server_auto', 1, 1) returning id`,
-      [
-        privateKeyToAccount(generatePrivateKey()).address.toLowerCase(),
-        owner.userId,
-        await provider("para", "agent"),
-      ],
+      [retired.address.toLowerCase(), owner.userId, retiredIdentity],
     );
     const keyId = String(key.rows[0].id);
-    // A Para login that can no longer sign in is not a second factor.
-    await provider("para", "para");
+    // A retired integration does not count towards the last-factor check.
+    const oldLogin = await provider("retired", "retired");
+    const wrongApp = await provider("privy", "privy");
+    const wrongTenant = await provider("telegram", "telegram");
+    await pool.query(
+      "update auth_providers set verified_at = 1 where id in ($1, $2, $3)",
+      [oldLogin, wrongApp, wrongTenant],
+    );
+    await expect(retired.verifyLogin()).resolves.toMatchObject({ status: 409 });
+    await expect(
+      service.upsertVerifiedWallet({
+        userId: owner.userId,
+        family: "evm",
+        address: retired.address,
+        kind: "external",
+        linkedVia: "siwe",
+      }),
+    ).rejects.toMatchObject({ code: "identity_conflict", owners: [] });
+    await expect(
+      service.renameWallet({
+        userId: owner.userId,
+        walletId: keyId,
+        label: "recovered",
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      service.unlinkAuthIdentity({
+        userId: owner.userId,
+        identityId: retiredIdentity,
+      }),
+    ).resolves.toBe("not_found");
 
     const { wallets } = await service.getAccountResponseForBetterAuthSession({
       betterAuthUserId: owner.betterAuthUserId,
@@ -452,6 +491,41 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       [owner.userId],
     );
     expect(kept.rows).toEqual([{ id: keyId }]);
+    await expect(retired.verifyLogin()).resolves.toMatchObject({ status: 409 });
+  });
+
+  it("reconciles embedded wallets only within the exact verified login", async () => {
+    const owner = await wallet("evm").signIn();
+    const sync = (tenantId: string, subject: string, id: number) =>
+      service.syncProviderWallets({
+        userId: owner.userId,
+        provider: "privy",
+        issuerEnvironment: "privy:prod",
+        tenantId,
+        subject,
+        attested: [
+          {
+            family: "evm",
+            provider: "privy",
+            providerWalletId: String(id),
+            address: "0x" + String(id).repeat(40),
+            chainScope: null,
+          },
+        ],
+      });
+    await sync("a", "first", 1);
+    await sync("b", "first", 2);
+    await sync("a", "second", 3);
+    await sync("a", "first", 4);
+    const account = await service.getAccountResponseForBetterAuthSession({
+      betterAuthUserId: owner.betterAuthUserId,
+    });
+    expect(
+      account.wallets
+        .filter((entry) => entry.kind === "embedded")
+        .map((entry) => entry.address)
+        .sort(),
+    ).toEqual([2, 3, 4].map((id) => "0x" + String(id).repeat(40)));
   });
 
   for (const family of ["evm", "svm"] as const) {
@@ -555,7 +629,7 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       await link(b.userId, w);
       expect((await w.signIn()).userId).toBe(b.userId);
     });
-    it(`${family}: wallet sign-in preserves managed provider ownership and capabilities`, async () => {
+    it(`${family}: user-controlled embedded sign-in preserves the provider, managed keys fail closed`, async () => {
       const w = wallet(family);
       const a = await w.signIn();
       const key = await pool.query(
@@ -567,10 +641,17 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
         [key.rows[0].auth_provider_id],
       );
       await pool.query(
-        `update public_keys set provider_managed = true, signing_mode = 'autonomous', authorization_version = 7 where id = $1`,
+        `update public_keys set signing_mode = 'autonomous', authorization_version = 7 where id = $1`,
         [key.rows[0].id],
       );
       expect((await w.signIn()).userId).toBe(a.userId);
+      await pool.query(
+        "update public_keys set provider_managed = true where id = $1",
+        [key.rows[0].id],
+      );
+      const refused = await w.verifyLogin();
+      expect(refused.status).toBe(409);
+      expect(refused.headers.has("set-cookie")).toBe(false);
       const after = await pool.query(
         `select auth_provider_id, provider_managed, signing_mode, authorization_version from public_keys where id = $1`,
         [key.rows[0].id],

@@ -34,6 +34,7 @@ export type SafeSvmWalletState = {
   providerId?: string;
   transport?: "extension" | "embedded" | "mwa";
   wallets: Array<{
+    embedded?: boolean;
     adapter: {
       name: string;
       readyState: SvmWalletReadyState;
@@ -194,21 +195,19 @@ export function useMergedSvmWallet(
   external: SafeSvmWalletState,
   embedded: SafeSvmWalletState,
 ): SafeSvmWalletState {
-  const preferredSource = hasSelectedSvmWallet(external)
+  // Keep the hydrated source pinned if the SDK later drops its wallet.
+  // A newly available signer from the other source needs an explicit choice.
+  const [selectedSource, setSelectedSource] = useState<SvmWalletSource>();
+  const initialSource = hasSelectedSvmWallet(external)
     ? "external"
     : hasSelectedSvmWallet(embedded)
       ? "embedded"
-      : "external";
-  const [selectedSource, setSelectedSource] =
-    useState<SvmWalletSource>(preferredSource);
-  const sourceSelectedByUser = useRef(false);
-
+      : undefined;
   useEffect(() => {
-    if (sourceSelectedByUser.current) return;
-    setSelectedSource(preferredSource);
-  }, [preferredSource]);
-
-  const active = selectedSource === "external" ? external : embedded;
+    if (!selectedSource && initialSource) setSelectedSource(initialSource);
+  }, [initialSource, selectedSource]);
+  const active =
+    (selectedSource ?? initialSource) === "embedded" ? embedded : external;
   const externalNames = useMemo(
     () => new Set(external.wallets.map((entry) => entry.adapter.name)),
     [external.wallets],
@@ -217,26 +216,28 @@ export function useMergedSvmWallet(
     () => new Set(embedded.wallets.map((entry) => entry.adapter.name)),
     [embedded.wallets],
   );
-  const wallets = useMemo(() => {
-    const seen = new Set<string>();
-    return [...external.wallets, ...embedded.wallets].filter((entry) => {
-      const name = String(entry.adapter.name);
-      if (seen.has(name)) return false;
-      seen.add(name);
-      return true;
-    });
-  }, [embedded.wallets, external.wallets]);
+  const wallets = useMemo(
+    () => [
+      ...external.wallets.filter(
+        (entry) => !embeddedNames.has(entry.adapter.name),
+      ),
+      ...embedded.wallets
+        .filter((entry) => !externalNames.has(entry.adapter.name))
+        .map((entry) => ({ ...entry, embedded: true })),
+    ],
+    [embedded.wallets, embeddedNames, external.wallets, externalNames],
+  );
   const select = useCallback(
     (walletName: SvmWalletName) => {
       const name = String(walletName);
+      if (externalNames.has(name) === embeddedNames.has(name))
+        throw new Error("Choose an available Solana wallet.");
       if (externalNames.has(name)) {
-        sourceSelectedByUser.current = true;
         setSelectedSource("external");
         external.select?.(walletName);
         return;
       }
       if (embeddedNames.has(name)) {
-        sourceSelectedByUser.current = true;
         setSelectedSource("embedded");
         embedded.select?.(walletName);
       }
@@ -266,68 +267,6 @@ export function detectSvmTransport(
     return "mwa";
   }
   return "extension";
-}
-
-function isUsableWalletReadyState(readyState: SvmWalletReadyState): boolean {
-  return readyState === "Installed" || readyState === "Loadable";
-}
-
-function walletPriority(name: string): number {
-  const normalized = name.toLowerCase();
-  if (normalized.includes("phantom")) return 0;
-  if (normalized.includes("solflare")) return 1;
-  if (normalized.includes("backpack")) return 2;
-  if (normalized.includes("glow")) return 3;
-  return 10;
-}
-
-function pickPreferredSvmWallet(wallet: SafeSvmWalletState) {
-  return [...wallet.wallets]
-    .filter((candidate) => isUsableWalletReadyState(candidate.readyState))
-    .sort((left, right) => {
-      const installedDelta =
-        Number(left.readyState === "Installed") -
-        Number(right.readyState === "Installed");
-      if (installedDelta !== 0) {
-        return -installedDelta;
-      }
-      return (
-        walletPriority(left.adapter.name) - walletPriority(right.adapter.name)
-      );
-    })[0];
-}
-
-export type SvmConnectAttempt =
-  | { status: "connected" }
-  | { status: "unavailable" }
-  | {
-      status: "selecting";
-      walletName: string;
-    };
-
-export async function connectPreferredSvmWallet(
-  wallet: SafeSvmWalletState,
-): Promise<SvmConnectAttempt> {
-  if (wallet.publicKey || wallet.connected) {
-    return { status: "connected" };
-  }
-
-  if (!wallet.select || !wallet.connect) {
-    return { status: "unavailable" };
-  }
-
-  if (wallet.walletName) {
-    await wallet.connect();
-    return { status: "connected" };
-  }
-
-  const selectedWallet = pickPreferredSvmWallet(wallet);
-  if (!selectedWallet) {
-    return { status: "unavailable" };
-  }
-
-  wallet.select(selectedWallet.adapter.name as SvmWalletName);
-  return { status: "selecting", walletName: selectedWallet.adapter.name };
 }
 
 export async function executeSvmWalletConnect({
@@ -381,8 +320,10 @@ function buildSvmWalletDescriptors(
   wallet: SafeSvmWalletState,
 ): SvmWalletDescriptor[] {
   return wallet.wallets
-    .filter((entry) =>
-      SVM_WALLET_ALLOWLIST.has(canonicalWalletKey(entry.adapter.name)),
+    .filter(
+      (entry) =>
+        entry.embedded ||
+        SVM_WALLET_ALLOWLIST.has(canonicalWalletKey(entry.adapter.name)),
     )
     .map((entry) => ({
       name: entry.adapter.name,
@@ -482,9 +423,13 @@ export function useSvmWalletRuntime({
       ) {
         return;
       }
-      const walletName =
-        optionId ?? pickPreferredSvmWallet(wallet)?.adapter.name;
-      if (!walletName) return;
+      const walletName = optionId ?? wallet.walletName;
+      if (
+        !walletName ||
+        !wallet.wallets.some((entry) => entry.adapter.name === walletName)
+      ) {
+        throw new Error("Choose an available Solana wallet.");
+      }
       registryStore.dispatch({
         type: "svm/connect-requested",
         walletName,

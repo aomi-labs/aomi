@@ -162,10 +162,10 @@ describe.skipIf(!enabled)("account connections", () => {
     );
     await pool.query(
       `insert into agent_wallets
-         (id, user_id, name, subject, archived_at, created_by_agent_id, created_at, updated_at)
-       values ($1, 'owner', 'Trading', 'p-trading', null, null, 1, 1),
-              ($2, 'owner', 'Hoodit', 'p-hoodit', null, 86, 2, 2),
-              ($3, 'owner', 'Old', 'p-old', 5, null, 3, 3)`,
+         (id, user_id, name, subject, provider, provider_instance, archived_at, created_by_agent_id, created_at, updated_at)
+       values ($1, 'owner', 'Trading', 'p-trading', 'privy', 'fixture-app', null, null, 1, 1),
+              ($2, 'owner', 'Hoodit', 'p-hoodit', 'privy', 'fixture-app', null, 86, 2, 2),
+              ($3, 'owner', 'Old', 'p-old', null, null, 5, null, 3, 3)`,
       [TRADING, HOODIT, OLD],
     );
     await pool.query(
@@ -452,6 +452,17 @@ describe.skipIf(!enabled)("account connections", () => {
        values ('owner', 'email', 'aomi', 'global', 'o@example.test', 'email',
                'o@example.test', '{}', 1, 1)`,
     );
+    expect(
+      await connections.unlinkTelegramConnection({ userId: "owner" }),
+    ).toBe("last_factor");
+    await upsertWallet({
+      userId: "owner",
+      family: "evm",
+      address: "0x2222222222222222222222222222222222222222",
+      kind: "external",
+      linkedVia: "siwe",
+      db: pool,
+    });
     expect(
       await connections.unlinkTelegramConnection({ userId: "owner" }),
     ).toBe("revoked");

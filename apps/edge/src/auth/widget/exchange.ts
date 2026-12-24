@@ -34,5 +34,14 @@ export async function verifyWidgetProviderCredential(body: unknown): Promise<{
     providerToken: credential.data.provider_token,
     keyId: credential.data.key_id,
   });
+  if (
+    identity.provider !== descriptor.id ||
+    (wire.data.expected_subject !== undefined &&
+      wire.data.expected_subject !== identity.subject) ||
+    (wire.data.instance_id !== undefined &&
+      wire.data.instance_id !== identity.tenantId) ||
+    !descriptor.acceptsIdentity(identity)
+  )
+    throw new WidgetAuthError("invalid_provider_credential", 401);
   return { descriptor, identity };
 }

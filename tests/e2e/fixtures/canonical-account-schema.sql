@@ -20,7 +20,7 @@
 --     GET /v1/account/connections reads
 --   20261026060000_account_link.sql (account_link_codes only: the
 --     connections route reads linked_from/linked_at from it)
---   20261223120000_privy_agent_wallets.sql (agent_wallets.para_subject is
+--   20261224180000_privy_agent_wallets.sql (agent_wallets.para_subject is
 --     renamed to subject; its data changes do not apply to an empty schema)
 -- Keep this provenance list and the post-migration assertions in
 -- migrate-browser-contract-db.ts aligned when the backend graph changes.
@@ -111,12 +111,18 @@ create table if not exists agent_wallets (
   -- What the wallet's keys are provisioned under, and their
   -- auth_providers.subject.
   subject text not null unique,
+  provider text,
+  provider_instance text,
   paused boolean not null default false,
   archived_at bigint,
   created_by_agent_id bigint references agents(id),
   last_used_at bigint,
   created_at bigint not null,
   updated_at bigint not null,
+  constraint agent_wallets_custodian check (
+    (archived_at is not null and provider is null and provider_instance is null) or
+    (provider is not null and btrim(provider) <> '' and
+     provider_instance is not null and btrim(provider_instance) <> '')),
   constraint agent_wallets_id_user_key unique (id, user_id)
 );
 create index if not exists agent_wallets_user on agent_wallets (user_id);
@@ -128,6 +134,8 @@ create table if not exists agent_wallet_keys (
   chain_type text not null check (chain_type in ('evm', 'svm')),
   user_id text not null references users(id),
   public_key_id bigint unique,
+  resource_id text,
+  constraint agent_wallet_keys_resource check (public_key_id is null or (resource_id is not null and btrim(resource_id) <> '')),
   created_at bigint not null,
   updated_at bigint not null,
   primary key (agent_wallet_id, chain_type)

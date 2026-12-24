@@ -71,10 +71,10 @@ tab-local, expiring signed request. Privy validates its own OAuth state and the
 Portal checks the resulting cookie against the exchanged account and subject
 before continuing. Cancelling the attempt aborts outstanding exchange requests.
 
-For native provider sign-in, a shared email or an email-derived Better Auth
-record alone cannot recover an account. A verified subject or attested wallet
-can recover its owner. Missing REST configuration and a failed lookup have
-distinct errors. Neither proves a new subject has no existing wallets. Privy wallet pages
+For native and widget provider sign-in, a shared email or an email-derived
+Better Auth record alone cannot recover an account. Recovery requires the
+verified subject in its issuer and tenant or a wallet attested by that provider.
+Native sign-in distinguishes missing REST configuration from a failed lookup. Neither proves a new subject has no existing wallets. Privy wallet pages
 share one five-second deadline. A verified Privy identity token listing only
 Google or email logins can create a wallet-free account if all recovery
 signals are unclaimed. Other unknown
@@ -104,12 +104,15 @@ service mesh through the Aomi EdDSA signer, never through `/api/auth/token`.
 
 Privy verification lives under
 `packages/account/src/providers/`. Provider tokens are verified server-side
-before account sign-in or linking, and provider-attested wallets are synced
-only when the corresponding REST credentials are configured.
+before account sign-in or linking. Reconciliation of embedded wallets is
+scoped to one provider, issuer, tenant and subject. A provider widget session
+requires a live identity for its original account in the configured login app
+on every use, including OAuth handoff.
 
-Privy is the only provider. Stored `para` identities stay in `auth_providers`
-as history. They sign nobody in and are not counted as a login factor.
-Addresses they linked are ordinary external wallets.
+Privy is the only embedded login provider. Disabled identities and their
+wallets stay out of the account UI and login-factor counts. Managed keys,
+including those detached from a wallet, remain reserved. They cannot sign a
+user in, create a new account, be linked or identify a merge candidate.
 
 ### Archived agent wallets without a key
 

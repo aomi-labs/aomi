@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWidgetStorage } from "@/lib/widget-storage";
 import type { AuthRuntime } from "../composer/types";
 import { AccountGraphApiError, type AomiAccount } from "@aomi-labs/client";
 import {
@@ -12,25 +13,29 @@ import {
 
 const FAILED_EXCHANGE_RETRY_MS = 30_000;
 const LINK_INTENT_MS = 5 * 60_000;
-const LINK_INTENT_KEY = "aomi:provider-link-intent";
 
-type LinkIntent = { accountId: string; provider: string; expiresAt: number };
+type LinkIntent = {
+  accountId: string;
+  provider: string;
+  instanceId?: string;
+  expiresAt: number;
+};
 
 // Session storage keeps the intent across a login that leaves the page
 // (an OAuth redirect) and returns.
-function readLinkIntent(): LinkIntent | null {
+function readLinkIntent(key: string): LinkIntent | null {
   try {
-    const raw = sessionStorage.getItem(LINK_INTENT_KEY);
+    const raw = sessionStorage.getItem(key);
     return raw ? (JSON.parse(raw) as LinkIntent) : null;
   } catch {
     return null;
   }
 }
 
-function writeLinkIntent(intent: LinkIntent | null) {
+function writeLinkIntent(key: string, intent: LinkIntent | null) {
   try {
-    if (intent) sessionStorage.setItem(LINK_INTENT_KEY, JSON.stringify(intent));
-    else sessionStorage.removeItem(LINK_INTENT_KEY);
+    if (intent) sessionStorage.setItem(key, JSON.stringify(intent));
+    else sessionStorage.removeItem(key);
   } catch {
     // Storage can be unavailable; the click still works within this page.
   }
@@ -38,8 +43,9 @@ function writeLinkIntent(intent: LinkIntent | null) {
 
 const credentialKey = (credential: unknown) =>
   (JSON.stringify(credential) ?? "").slice(0, 96);
-const signedInAs = (auth: Pick<AuthRuntime, "provider" | "subject">) =>
-  `${auth.provider}:${auth.subject ?? "unknown"}`;
+const signedInAs = (
+  auth: Pick<AuthRuntime, "provider" | "instanceId" | "subject">,
+) => JSON.stringify([auth.provider, auth.instanceId, auth.subject]);
 
 /**
  * Turn a host sign-in (Privy) into an Aomi account session: link the
@@ -69,12 +75,19 @@ export function useProviderCredentialExchange(input: {
     at: number;
     staleTokenTail?: string;
   } | null>(null);
+  const linkKey = useWidgetStorage()
+    .withPrincipal(JSON.stringify([auth.provider, auth.instanceId]))
+    .key("providerLinkIntent");
   const pendingLink = useRef<LinkIntent | null | undefined>(undefined);
-  if (pendingLink.current === undefined) pendingLink.current = readLinkIntent();
-  const setPendingLink = useCallback((intent: LinkIntent | null) => {
-    pendingLink.current = intent;
-    writeLinkIntent(intent);
-  }, []);
+  if (pendingLink.current === undefined)
+    pendingLink.current = readLinkIntent(linkKey);
+  const setPendingLink = useCallback(
+    (intent: LinkIntent | null) => {
+      pendingLink.current = intent;
+      writeLinkIntent(linkKey, intent);
+    },
+    [linkKey],
+  );
   const latest = useRef(input);
   latest.current = input;
 
@@ -100,6 +113,7 @@ export function useProviderCredentialExchange(input: {
           ? {
               accountId: target.user.id,
               provider: current.auth.provider,
+              instanceId: current.auth.instanceId,
               expiresAt: Date.now() + LINK_INTENT_MS,
             }
           : null;
@@ -137,11 +151,12 @@ export function useProviderCredentialExchange(input: {
     if (!enabled || status !== "ready" || auth.status !== "authenticated")
       return;
     if (!auth.getCredential || sessionBusy) return;
-    if (auth.provider === "privy" && !auth.subject) return;
+    if (!auth.subject) return;
     let cancelled = false;
     void (async () => {
       const credential = await auth.getCredential?.().catch(() => null);
-      if (!credential || cancelled) return;
+      if (!credential || credential.provider !== auth.provider || cancelled)
+        return;
       const key = credentialKey(credential);
       if (
         !account?.user &&
@@ -169,6 +184,7 @@ export function useProviderCredentialExchange(input: {
         intent &&
         intent.accountId === account?.user?.id &&
         intent.provider === auth.provider &&
+        intent.instanceId === auth.instanceId &&
         intent.expiresAt > Date.now(),
       );
       if (!explicitLink) setPendingLink(null);
@@ -207,9 +223,7 @@ export function useProviderCredentialExchange(input: {
         setError(undefined);
         setConflict(undefined);
         const result = await accountClient.exchangeProviderCredential(
-          !hasAccount && auth.provider === "privy"
-            ? { ...credential, expectedSubject: auth.subject }
-            : credential,
+          { ...credential, expectedSubject: auth.subject },
           { newSession: !hasAccount },
         );
         if (!current()) return;
@@ -219,7 +233,7 @@ export function useProviderCredentialExchange(input: {
         if (!current()) return;
         if (
           verified.guest ||
-          (auth.provider === "privy" && !linked(verified)) ||
+          !linked(verified) ||
           verified.user?.id !== result.account.user.id ||
           (hasAccount && verified.user.id !== account?.user?.id)
         )

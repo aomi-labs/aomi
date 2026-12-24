@@ -91,8 +91,7 @@ export function useAomiBackendAccountRuntime(input: {
     Boolean(input.widgetAuth) &&
     !widgetCredentialsReady({
       widgetAuth: input.widgetAuth as WidgetAuthConfig,
-      authStatus: input.auth.status,
-      hasAuthCredential: Boolean(input.auth.getCredential),
+      auth: input.auth,
       evm: input.evm,
       svm: input.svm,
     });
@@ -110,6 +109,7 @@ export function useAomiBackendAccountRuntime(input: {
     input.widgetAuth?.mode === "provider" ? input.widgetAuth.environment : "",
     input.auth.status,
     input.auth.provider,
+    input.auth.instanceId,
     input.auth.subject ?? "",
     input.evm.activeEvmConnection?.address ?? "",
     input.evm.activeEvmConnection?.chainId ?? "",

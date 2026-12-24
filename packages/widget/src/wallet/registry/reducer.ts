@@ -619,6 +619,8 @@ export function reduce(
       };
 
     case "svm/changed": {
+      if (event.publicKey && state.intents.explicitFamilyDisconnect.svm)
+        return state;
       const uid = event.uid ?? event.walletName ?? event.publicKey;
       const stableId = event.stableId ?? uid;
       const connections = state.connections.filter(
@@ -678,6 +680,10 @@ export function reduce(
         intents: {
           ...state.intents,
           pendingSvmWallet: event.walletName,
+          explicitFamilyDisconnect: {
+            ...state.intents.explicitFamilyDisconnect,
+            svm: false,
+          },
         },
       };
 
@@ -759,6 +765,10 @@ export function reduce(
           intents: {
             ...state.intents,
             providerSessionDetached: false,
+            explicitFamilyDisconnect: {
+              ...state.intents.explicitFamilyDisconnect,
+              evm: false,
+            },
             preferEmbeddedOnConnect: true,
           },
         }),
@@ -779,17 +789,20 @@ export function reduce(
         intents: {
           ...state.intents,
           droppedAddresses:
-            (event.markDroppedAddress ?? true)
+            !event.isProviderOwnedAccount && (event.markDroppedAddress ?? true)
               ? addDroppedAddress(state.intents.droppedAddresses, event.address)
               : [...state.intents.droppedAddresses],
           providerSessionDetached:
-            event.isProviderOwnedAccount && event.othersRemain
-              ? true
-              : state.intents.providerSessionDetached,
+            event.isProviderOwnedAccount ||
+            state.intents.providerSessionDetached,
         },
       });
       next = withEmbeddedSessionConnection(next);
       next = withResolvedActive(next, ["evm"]);
+      // An explicit detach must not revive the embedded identity during grace.
+      if (event.isProviderOwnedAccount && !next.activeByFamily.evm) {
+        return { ...next, evmGrace: { last: null, disconnectedAt: null } };
+      }
       return withEvmGrace(state, next, event.now);
     }
 
@@ -830,6 +843,9 @@ export function reduce(
         intents: {
           ...state.intents,
           explicitFamilyDisconnect,
+          pendingSvmWallet: disconnectsSvm
+            ? null
+            : state.intents.pendingSvmWallet,
           providerSessionDetached: disconnectsEvm
             ? true
             : state.intents.providerSessionDetached,

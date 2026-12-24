@@ -383,6 +383,28 @@ describe("WalletRegistry reducer", () => {
     expect(state.activeByFamily.evm).toBeUndefined();
   });
 
+  it("keeps an embedded account detached through late snapshots without dropping its address", () => {
+    let state = reduce(boot(), embeddedSession("0xAAA", 1));
+    state = reduce(state, { type: "wagmi/settled", now: 2 });
+    state = reduce(state, {
+      type: "user/disconnect-account",
+      uids: ["privy-session"],
+      address: "0xaaa",
+      isProviderOwnedAccount: true,
+      now: 3,
+    });
+    state = reduce(state, embeddedSession("0xAAA", 4));
+    expect(state.activeByFamily.evm).toBeUndefined();
+    expect(state.evmGrace.last).toBeNull();
+    expect(state.connections).toEqual([]);
+    expect(state.intents.droppedAddresses).toEqual([]);
+    state = reduce(state, {
+      type: "user/provider-reconnect-requested",
+      now: 5,
+    });
+    expect(state.activeByFamily.evm?.address).toBe("0xaaa");
+  });
+
   it("stamps EVM grace once when the active connection vanishes and clears when it returns", () => {
     let state = boot();
     state = reduce(state, {
@@ -421,14 +443,13 @@ describe("WalletRegistry reducer", () => {
       address: "0xBBB",
       uids: ["mm-1"],
       isProviderOwnedAccount: false,
-      othersRemain: false,
       now: 10,
     });
     state = {
       ...state,
       intents: {
         ...state.intents,
-        droppedAddresses: [...state.intents.droppedAddresses, "0xpara"],
+        droppedAddresses: [...state.intents.droppedAddresses, "0xdead"],
       },
     };
 
@@ -440,7 +461,7 @@ describe("WalletRegistry reducer", () => {
       stableId: "metaMaskSDK",
       now: 20,
     });
-    expect(state.intents.droppedAddresses).toEqual(["0xpara"]);
+    expect(state.intents.droppedAddresses).toEqual(["0xdead"]);
   });
 
   it("clears local Privy detach only for an explicit Privy reconnect request", () => {
@@ -450,7 +471,7 @@ describe("WalletRegistry reducer", () => {
       intents: {
         ...state.intents,
         providerSessionDetached: true,
-        droppedAddresses: ["0xpara"],
+        droppedAddresses: ["0xdead"],
       },
     };
 
@@ -460,7 +481,7 @@ describe("WalletRegistry reducer", () => {
     });
 
     expect(state.intents.providerSessionDetached).toBe(false);
-    expect(state.intents.droppedAddresses).toEqual(["0xpara"]);
+    expect(state.intents.droppedAddresses).toEqual(["0xdead"]);
   });
 
   it("does not mark a dropped address when a same-address wallet remains", () => {
@@ -470,7 +491,6 @@ describe("WalletRegistry reducer", () => {
       address: "0xAAA",
       uids: ["privy-1"],
       isProviderOwnedAccount: true,
-      othersRemain: true,
       markDroppedAddress: false,
       now: 10,
     });
@@ -492,7 +512,6 @@ describe("WalletRegistry reducer", () => {
       address: "0xBBB",
       uids: ["mm-1"],
       isProviderOwnedAccount: false,
-      othersRemain: false,
       now: 30,
     });
 
@@ -516,6 +535,31 @@ describe("WalletRegistry reducer", () => {
 
     expect(state.evmGrace.last).toBeNull();
     expect(selectEvmIdentity(state, 31, 8453).address).toBeUndefined();
+  });
+
+  it("ignores a late Solana snapshot after detach until a new connection request", () => {
+    const snapshot = {
+      type: "svm/changed",
+      publicKey: "sol",
+      walletName: "Solana",
+      now: 1,
+    } as const;
+    let state = reduce(boot(), snapshot);
+    state = reduce(state, {
+      type: "user/disconnect-family",
+      family: "svm",
+      now: 2,
+    });
+    state = reduce(state, { ...snapshot, now: 3 });
+    expect(state.activeByFamily.svm).toBeUndefined();
+    expect(state.connections.some((row) => row.family === "svm")).toBe(false);
+    state = reduce(state, {
+      type: "svm/connect-requested",
+      walletName: "Solana",
+      now: 4,
+    });
+    state = reduce(state, { ...snapshot, now: 5 });
+    expect(state.activeByFamily.svm?.address).toBe("sol");
   });
 
   it("tracks and clears a pending SVM connect request", () => {

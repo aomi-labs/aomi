@@ -15,6 +15,15 @@ const staging = {
 };
 
 describe("edge deploy script", () => {
+  it("tags a released Worker with the exact source revision", () => {
+    const sha = "ab".repeat(20);
+    const args = deployArgs({ ...staging, EDGE_SOURCE_SHA: sha });
+    expect(args.slice(args.indexOf("--tag"), args.indexOf("--tag") + 2)).toEqual(["--tag", sha]);
+    expect(deployArgs(staging)).not.toContain("--tag");
+    for (const invalid of ["", "main", sha.toUpperCase(), sha.slice(1)])
+      expect(() => deployArgs({ ...staging, EDGE_SOURCE_SHA: invalid })).toThrow(/EDGE_SOURCE_SHA/);
+  });
+
   it("binds AI for HTTP Portal hosts without binding a Pages service", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const bound = deployConfig(source, "", "", "", "", "", "portal.example");

@@ -104,6 +104,40 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(result.current.user).toBeUndefined();
   });
 
+  it.each([
+    { provider: "other", instanceId: "app", subject: "subject" },
+    { provider: "privy", instanceId: "app", subject: undefined },
+    { provider: "privy", instanceId: undefined, subject: "subject" },
+  ])(
+    "rejects an incomplete or mismatched login $provider / $instanceId / $subject",
+    async ({ provider, instanceId, subject }) => {
+      const getCredential = vi.fn();
+      const { result } = renderHook(() =>
+        useAomiBackendAccountRuntime({
+          enabled: true,
+          baseUrl: "http://localhost:3002",
+          widgetAuth: {
+            mode: "provider",
+            provider: "privy",
+            environment: "BETA",
+          },
+          auth: {
+            status: "authenticated",
+            provider,
+            instanceId,
+            subject,
+            getCredential,
+          } as never,
+          evm: { accounts: () => [] } as never,
+        }),
+      );
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      expect(mockState.accountClient?.getAccount).not.toHaveBeenCalled();
+      expect(getCredential).not.toHaveBeenCalled();
+      expect(result.current.getAccountBearer).toBeUndefined();
+    },
+  );
+
   it("keeps a wallet-mode widget idle (no error) until a wallet connects", async () => {
     const { result } = renderHook(() =>
       useAomiBackendAccountRuntime({
@@ -175,6 +209,8 @@ describe("useAomiBackendAccountRuntime", () => {
           auth: {
             status: "authenticated",
             provider: "privy",
+            instanceId: "app-a",
+            subject: "privy-user",
             getCredential: vi.fn().mockResolvedValue(null),
           } as never,
           evm: {
@@ -333,6 +369,7 @@ describe("useAomiBackendAccountRuntime", () => {
           auth: {
             status: "authenticated",
             provider: "privy",
+            instanceId: "app-a",
             subject,
             getCredential,
           } as never,
@@ -387,6 +424,7 @@ describe("useAomiBackendAccountRuntime", () => {
         auth: {
           status: "authenticated",
           provider: "privy",
+          instanceId: "app-a",
           subject: "privy-user",
           getCredential,
           logout,
@@ -684,7 +722,10 @@ describe("useAomiBackendAccountRuntime", () => {
         await waitFor(() =>
           expect(
             mockState.accountClient?.exchangeProviderCredential,
-          ).toHaveBeenCalledWith(credential, { newSession: false }),
+          ).toHaveBeenCalledWith(
+            { ...credential, expectedSubject: "provider-subject" },
+            { newSession: false },
+          ),
         );
         await waitFor(() =>
           expect(result.current.linkedAccounts).toEqual(
@@ -828,7 +869,10 @@ describe("useAomiBackendAccountRuntime", () => {
     await waitFor(() =>
       expect(
         mockState.accountClient?.exchangeProviderCredential,
-      ).toHaveBeenCalledWith(credential, { newSession: false }),
+      ).toHaveBeenCalledWith(
+        { ...credential, expectedSubject: "new-subject" },
+        { newSession: false },
+      ),
     );
     expect(result.current.user?.id).toBe("current-account");
     expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();

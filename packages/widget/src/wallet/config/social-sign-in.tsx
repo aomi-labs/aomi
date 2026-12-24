@@ -4,11 +4,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import type { ProvidersConfig } from "./types";
 import type { WalletAuthStore } from "@/wallet/providers/auth-store";
 import { getWalletProvider } from "@/wallet/providers/provider-registry";
 import { WalletSignInOptionsContext } from "@/wallet/picker/wallet-picker-context";
@@ -20,7 +22,12 @@ import type { AomiWalletKit } from "@/wallet/types";
 // How long a click waits for a provider SDK that is still starting.
 const LOGIN_OPEN_TIMEOUT_MS = 15_000;
 
-type WaitingLogin = { provider: string; timer: number };
+type WaitingLogin = {
+  provider: string;
+  timer: number;
+  scope: string;
+  instance?: string;
+};
 
 /** The active provider's runtime can open its login now. */
 function canOpenLogin(kit: AomiWalletKit, provider: string): boolean {
@@ -39,7 +46,12 @@ function canOpenLogin(kit: AomiWalletKit, provider: string): boolean {
  * new session: inside the click when that runtime is up, otherwise once it
  * is. A provider that cannot start reports an error inside the widget.
  */
-export function useSocialSignIn(store: WalletAuthStore, active?: string) {
+export function useSocialSignIn(
+  store: WalletAuthStore,
+  active: string | undefined,
+  scope: string,
+  providers?: ProvidersConfig,
+) {
   const [warmProviders, setWarmProviders] = useState<readonly string[]>([]);
   const [attempt, setAttempt] = useState(0);
   const [waitingVersion, setWaitingVersion] = useState(0);
@@ -47,6 +59,27 @@ export function useSocialSignIn(store: WalletAuthStore, active?: string) {
   const shellFailures = useRef(new Map<string, string>());
   const activeRef = useRef(active);
   activeRef.current = active;
+
+  // A click can wait for an SDK to mount, but only in the same agent and app.
+  useLayoutEffect(() => {
+    const pending = waiting.current;
+    if (
+      pending &&
+      (pending.scope !== scope ||
+        pending.instance !==
+          getWalletProvider(pending.provider)?.instanceId?.(providers))
+    ) {
+      window.clearTimeout(pending.timer);
+      waiting.current = null;
+    }
+  }, [scope, providers]);
+  useLayoutEffect(
+    () => () => {
+      if (waiting.current) window.clearTimeout(waiting.current.timer);
+      waiting.current = null;
+    },
+    [],
+  );
 
   const warm = useCallback((provider: string) => {
     if (!getWalletProvider(provider)) return;
@@ -145,10 +178,15 @@ export function useSocialSignIn(store: WalletAuthStore, active?: string) {
           ),
         LOGIN_OPEN_TIMEOUT_MS,
       );
-      waiting.current = { provider, timer };
+      waiting.current = {
+        provider,
+        timer,
+        scope,
+        instance: getWalletProvider(provider)?.instanceId?.(providers),
+      };
       setWaitingVersion((value) => value + 1);
     },
-    [fail, open, store, warm],
+    [fail, open, store, warm, scope, providers],
   );
 
   return {

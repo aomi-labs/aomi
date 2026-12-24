@@ -31,6 +31,18 @@ describe("WalletRegistry persistence", () => {
     expect(loadPersisted(KEY)).toEqual(toPersisted(state));
   });
 
+  it("isolates provider state by app and subject without migrating global addresses", () => {
+    localStorage.setItem(LEGACY_ACTIVE_EVM_ADDRESS_KEY, "0xABC");
+    const app = "aomi:v2:origin:agent:first:providerWalletRegistry";
+    const other = "aomi:v2:origin:agent:other:providerWalletRegistry";
+    expect(loadPersisted(app)).toBeNull();
+    const state = createInitialState();
+    state.intents.providerSessionDetached = true;
+    savePersisted(state, app);
+    expect(loadPersisted(app)?.providerSessionDetached).toBe(true);
+    expect(loadPersisted(other)).toBeNull();
+  });
+
   it("migrates legacy keys without deleting them by default", () => {
     localStorage.setItem(LEGACY_ACTIVE_EVM_ADDRESS_KEY, "0xABC");
 

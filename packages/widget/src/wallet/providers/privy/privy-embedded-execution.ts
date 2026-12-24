@@ -62,6 +62,7 @@ export async function switchPrivyEmbeddedChain(
  * connected, threw, and was rejected before any Privy prompt could appear.
  */
 export async function sendPrivyEmbeddedTransaction({
+  requireSigner,
   wallet,
   owner,
   chainId,
@@ -69,6 +70,7 @@ export async function sendPrivyEmbeddedTransaction({
   value,
   data,
 }: {
+  requireSigner: () => void;
   wallet: PrivyEmbeddedEvmWallet;
   owner: string;
   chainId: number;
@@ -79,8 +81,10 @@ export async function sendPrivyEmbeddedTransaction({
   if (owner.toLowerCase() !== wallet.address.toLowerCase()) {
     throw new Error("The active Privy EOA is not the requested sender");
   }
+  requireSigner();
   await switchPrivyEmbeddedChain(wallet, chainId);
   const provider = await wallet.getEthereumProvider();
+  requireSigner();
   const hash = await provider.request({
     method: "eth_sendTransaction",
     params: [

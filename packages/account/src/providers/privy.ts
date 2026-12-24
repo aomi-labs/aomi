@@ -28,6 +28,9 @@ const PRIVY_USER_BY_CUSTOM_AUTH_URL =
 
 export const privyWidgetDescriptor: WidgetProviderDescriptor = {
   id: "privy",
+  acceptsIdentity: ({ issuerEnvironment, tenantId }) =>
+    issuerEnvironment === "privy:prod" &&
+    tenantId === readAccountAuthEnv().privyAppId,
   credentialSchema: z.object({
     provider: z.literal("privy"),
     environment: z.string().trim().min(1),

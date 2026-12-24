@@ -152,36 +152,27 @@ function SigningProviders({
         backendUrl:
           typeof window === "undefined" ? "/" : window.location.origin,
         agentScope: agent,
+        principal: privyAppId,
       }),
     [agent],
   );
-  const [privySelected, setPrivySelected] = useState(false);
-  const [providerRestored, setProviderRestored] = useState(false);
+  const [selection, setSelection] = useState<{
+    agent: string;
+    provider: keyof typeof PROVIDERS | null;
+  }>();
+  const providerRestored = selection?.agent === agent;
+  const restorePreference = !onBack;
   useEffect(() => {
-    if (onBack) {
-      setProviderRestored(true);
-      return;
-    }
-    try {
-      const provider = preferenceStorage.migrate(
-        "walletProvider",
-        "aomi:wallet-provider",
-      );
-      if (provider === "privy" && privyAppId) setPrivySelected(true);
-    } catch {
-      // Storage can be disabled; provider selection still works for this visit.
-    } finally {
-      setProviderRestored(true);
-    }
-  }, [preferenceStorage, onBack]);
+    const saved = restorePreference && preferenceStorage.get("walletProvider");
+    setSelection({
+      agent,
+      provider: saved === "privy" && privyAppId ? saved : null,
+    });
+  }, [agent, preferenceStorage, restorePreference]);
   const choosePrivy = useCallback(async () => {
-    try {
-      preferenceStorage.set("walletProvider", "privy");
-    } catch {
-      // Remembering a UI preference is optional, never an authentication grant.
-    }
-    setPrivySelected(true);
-  }, [preferenceStorage]);
+    preferenceStorage.set("walletProvider", "privy");
+    setSelection({ agent, provider: "privy" });
+  }, [agent, preferenceStorage]);
   const [browserAuthOrigin, setBrowserAuthOrigin] =
     useState<BrowserAuthOrigin | null>(() => getBrowserAuthOrigin());
   useEffect(() => {
@@ -245,7 +236,8 @@ function SigningProviders({
       <AomiWalletKitProvider
         fullTestnet={fullTestnet}
         initializing={!providerRestored}
-        auth={privySelected && PRIVY_AUTH}
+        agent={agent}
+        auth={providerRestored && selection.provider === "privy" && PRIVY_AUTH}
         account={account}
         providers={PROVIDERS}
         wallets={wallets}

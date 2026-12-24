@@ -28,7 +28,7 @@ describe("planEvmAccountDisconnect", () => {
       target: {
         id: "privy",
         address: "0xAAA",
-        manageable: true,
+        walletKind: "embedded",
         connectorIds: ["privy", "mm"],
       },
       connections,
@@ -36,26 +36,24 @@ describe("planEvmAccountDisconnect", () => {
 
     expect([...plan.connectorIds]).toEqual(["privy"]);
     expect(plan.isProviderOwnedAccount).toBe(true);
-    expect(plan.otherConnectionsRemain).toBe(true);
     expect(plan.sameAddressConnectionsRemain).toBe(true);
     expect(plan.shouldMarkDroppedAddress).toBe(false);
   });
 
-  it("marks the provider address dropped when no same-address connector remains", () => {
+  it("keeps provider detach out of the dropped external address list", () => {
     const plan = planEvmAccountDisconnect({
       target: {
         id: "privy",
         address: "0xAAA",
-        manageable: true,
+        walletKind: "embedded",
         connectorIds: ["privy"],
       },
       connections: [connections[0], connections[2]],
     });
 
     expect([...plan.connectorIds]).toEqual(["privy"]);
-    expect(plan.otherConnectionsRemain).toBe(true);
     expect(plan.sameAddressConnectionsRemain).toBe(false);
-    expect(plan.shouldMarkDroppedAddress).toBe(true);
+    expect(plan.shouldMarkDroppedAddress).toBe(false);
   });
 
   it("keeps existing grouped-address behavior for external wallet rows", () => {

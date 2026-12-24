@@ -256,7 +256,7 @@ describe("WalletRegistry policy", () => {
     });
   });
 
-  it("emits disconnect commands and logs the embedded provider out for all-family disconnect", () => {
+  it("leaves provider logout to the selected auth runtime on all-family disconnect", () => {
     const current = state({
       embeddedSession: {
         up: true,
@@ -291,7 +291,6 @@ describe("WalletRegistry policy", () => {
       { kind: "wagmi/disconnect", uid: "privy-1" },
       { kind: "wagmi/disconnect", uid: "mm-1" },
       { kind: "svm/disconnect" },
-      { kind: "provider/logout" },
     ]);
   });
 

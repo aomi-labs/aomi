@@ -339,8 +339,8 @@ describe.skipIf(!enabled)("merge_accounts", () => {
     const wallet = async (user: string, createdAt: number) => {
       const created = await db.query(
         `insert into agent_wallets
-           (user_id, name, subject, created_by_agent_id, created_at, updated_at)
-         values ($1, 'Hoodit', $2, $3, $4, $4)
+           (user_id, name, subject, provider, provider_instance, created_by_agent_id, created_at, updated_at)
+         values ($1, 'Hoodit', $2, 'privy', 'fixture-app', $3, $4, $4)
          returning id`,
         [user, `p-${user}`, agentId, createdAt],
       );
@@ -353,8 +353,8 @@ describe.skipIf(!enabled)("merge_accounts", () => {
       );
       await db.query(
         `insert into agent_wallet_keys
-           (agent_wallet_id, chain_type, user_id, public_key_id, created_at, updated_at)
-         values ($1, 'evm', $2, $3, 1, 1)`,
+           (agent_wallet_id, chain_type, user_id, public_key_id, resource_id, created_at, updated_at)
+         values ($1, 'evm', $2, $3, 'fixture-' || $2, 1, 1)`,
         [id, user, key.rows[0].id],
       );
       return id;

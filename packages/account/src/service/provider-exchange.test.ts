@@ -265,6 +265,22 @@ describe("provider sign-in and linking", () => {
     expect(serviceMocks.syncProviderWallets).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects a switched provider subject before linking a signed-in account", async () => {
+    await expect(
+      exchangeProviderForExistingSession({
+        betterAuthUserId: "ba-user-1",
+        currentUserId: "user-a",
+        credential: {
+          provider: "privy",
+          providerToken: "token",
+          expectedSubject: "another",
+        },
+      }),
+    ).resolves.toMatchObject({ status: "conflict", signalType: "identity" });
+    expect(serviceMocks.linkProviderIdentity).not.toHaveBeenCalled();
+    expect(serviceMocks.syncProviderWallets).not.toHaveBeenCalled();
+  });
+
   it("uses the signed-in canonical owner instead of resolving or creating another account", async () => {
     await expect(
       exchangeProviderForExistingSession({

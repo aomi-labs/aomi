@@ -56,7 +56,6 @@ export type EmbeddedSessionState = {
 export type AuthFlowSuppressionReason =
   | "provider-social-login"
   | "provider-auth-modal"
-  | "provider-evm-connect-fallback"
   | "provider-account-modal"
   | (string & {});
 
@@ -142,7 +141,6 @@ export type RegistryEvent =
       address: string;
       uids: string[];
       isProviderOwnedAccount: boolean;
-      othersRemain: boolean;
       markDroppedAddress?: boolean;
       now: number;
     }
@@ -158,7 +156,6 @@ export type RegistryCommand =
   | { kind: "wagmi/disconnect"; uid: string }
   | { kind: "svm/connect"; walletName: string }
   | { kind: "svm/disconnect" }
-  | { kind: "provider/logout" }
   | { kind: "persist" }
   | { kind: "debug"; event: string; data?: Record<string, unknown> };
 

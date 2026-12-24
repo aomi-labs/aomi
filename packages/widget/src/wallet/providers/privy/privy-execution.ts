@@ -6,26 +6,35 @@ import type { AomiTxResult } from "@/wallet/types";
 import type { SmartWalletsHook } from "./privy-auth";
 
 export async function sendPrivySmartWalletTransaction({
+  requireSigner,
   payload,
-  smartWalletClient,
   getClientForChain,
   wagmiChainId,
   smartAddress,
 }: {
+  requireSigner: () => void;
   payload: WalletTxPayload;
-  smartWalletClient: NonNullable<SmartWalletsHook["client"]>;
   getClientForChain: SmartWalletsHook["getClientForChain"];
   wagmiChainId?: number;
   smartAddress?: Hex;
 }): Promise<AomiTxResult> {
-  const targetChainId = payload.chainId ?? wagmiChainId ?? 1;
+  const targetChainId = payload.chainId ?? wagmiChainId;
+  if (!targetChainId || !smartAddress)
+    throw new Error("Missing Privy smart account or chain");
   const callList = toAAWalletCalls(payload, targetChainId);
   if (callList.length === 0) {
     throw new Error("pending_transaction_missing_call_data");
   }
 
-  const client =
-    (await getClientForChain({ id: targetChainId })) ?? smartWalletClient;
+  requireSigner();
+  const client = await getClientForChain({ id: targetChainId });
+  if (
+    client?.account?.address?.toLowerCase() !== smartAddress.toLowerCase() ||
+    client.chain?.id !== targetChainId
+  ) {
+    throw new Error("Privy smart account or chain changed");
+  }
+  requireSigner();
   const isBatch = callList.length > 1;
   const txHash = isBatch
     ? await (

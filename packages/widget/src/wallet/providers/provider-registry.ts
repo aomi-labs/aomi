@@ -11,6 +11,7 @@ import type {
 } from "@/wallet/config/types";
 import type { SvmNetworkOption } from "@/wallet/types";
 import type { Chain } from "viem";
+import { privyConfig } from "./privy/privy-config";
 import { loadPrivyAdapter } from "./sdk-loaders";
 import type { SafeSvmWalletState } from "@/wallet/runtime/svm/wallet-runtime";
 
@@ -24,7 +25,8 @@ import type { SafeSvmWalletState } from "@/wallet/runtime/svm/wallet-runtime";
  */
 export type WalletProviderAdapter = {
   id: string;
-  authMode?: "additive" | "full";
+  /** Stable public tenant identifier. A change discards the old SDK and its runtime. */
+  instanceId?: (providers?: ProvidersConfig) => string | undefined;
   /** Loads the SDK-backed adapter; absent once the adapter itself is registered. */
   load?: () => Promise<WalletProviderAdapter>;
   /** Mounts the provider SDK. It stays mounted once loaded and reports a startup failure. */
@@ -78,10 +80,7 @@ function loadOnce(
 // Privy loads on demand when `auth` selects it; its eager entry point replaces
 // this with an adapter that needs no load.
 const registry = new Map<string, WalletProviderAdapter>([
-  [
-    "privy",
-    { id: "privy", authMode: "additive", load: loadOnce(loadPrivyAdapter) },
-  ],
+  ["privy", { ...privyConfig, load: loadOnce(loadPrivyAdapter) }],
 ]);
 
 export function registerWalletProvider(adapter: WalletProviderAdapter): void {
@@ -94,18 +93,13 @@ export function getWalletProvider(
   return registry.get(id);
 }
 
-/**
- * Run each registered adapter's sugar detector in registration order; the first
- * match wins, so the router names no provider.
- */
+/** A shorthand can only be interpreted by the explicitly selected adapter. */
 export function detectProviderSugar(
   input: AomiWalletKitProviderInput,
 ): AomiWalletKitProviderProps | null {
-  for (const adapter of registry.values()) {
-    const normalized = adapter.detectSugar?.(input);
-    if (normalized) return normalized;
-  }
-  return null;
+  return input.auth
+    ? (getWalletProvider(input.auth.provider)?.detectSugar?.(input) ?? null)
+    : null;
 }
 
 /** Hover or focus can warm a provider SDK without changing account state. */

@@ -3074,6 +3074,7 @@ export function createPaymentClient(wallet: Wallets & {
 export function createProviderCredentialAdapter(input: {
     provider: string;
     environment: string;
+    instanceId: string;
     getCredential(): Promise<ProviderCredential | null>;
     getSubject(): string | null;
     signOut?: () => Promise<void>;

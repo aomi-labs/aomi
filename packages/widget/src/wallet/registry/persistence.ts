@@ -101,6 +101,8 @@ export function loadPersisted(
 ): PersistedRegistryV1 | null {
   try {
     let raw = readStorage(storageKey);
+    // A provider session must never inherit anonymous or global disconnects.
+    if (!raw && storageKey.endsWith(":providerWalletRegistry")) return null;
     if (!raw && storageKey.startsWith("aomi:v2:")) {
       raw = readStorage(REGISTRY_STORAGE_KEY);
       if (raw) {

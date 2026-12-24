@@ -87,6 +87,14 @@ async function main() {
           .join(",")}`,
       );
     }
+    const bindings = await pool.query(
+      `select 1 from information_schema.columns
+        where table_schema = 'public' and (
+          (table_name = 'agent_wallets' and column_name in ('subject', 'provider', 'provider_instance'))
+          or (table_name = 'agent_wallet_keys' and column_name = 'resource_id'))`,
+    );
+    if (bindings.rowCount !== 4)
+      throw new Error("Browser contract agent wallet bindings incomplete");
     console.log("Browser contract account and Better Auth schemas ready");
   } finally {
     await pool.end();

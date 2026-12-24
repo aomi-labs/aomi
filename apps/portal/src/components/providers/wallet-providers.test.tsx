@@ -119,6 +119,7 @@ describe("WalletProviders Privy configuration", () => {
     createScopedStorage({
       backendUrl: window.location.origin,
       agentScope: "portal",
+      principal: "privy-app",
     }).remove("walletProvider");
     vi.unstubAllEnvs();
     vi.resetModules();
@@ -185,7 +186,11 @@ describe("WalletProviders Privy configuration", () => {
 
   it("keeps children mounted while the remembered provider is restored", async () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
-    window.localStorage.setItem("aomi:wallet-provider", "privy");
+    createScopedStorage({
+      backendUrl: window.location.origin,
+      agentScope: "portal",
+      principal: "privy-app",
+    }).set("walletProvider", "privy");
     const { WalletProviders } = await import("./wallet-providers");
     render(
       <WalletProviders>
@@ -212,6 +217,7 @@ describe("WalletProviders Privy configuration", () => {
       createScopedStorage({
         backendUrl: window.location.origin,
         agentScope: "portal",
+        principal: "privy-app",
       }).get("walletProvider"),
     ).toBe("privy");
     expect(window.localStorage.getItem("aomi:wallet-provider")).toBeNull();
@@ -222,6 +228,20 @@ describe("WalletProviders Privy configuration", () => {
       expect(walletKit.auth).toMatchObject({ provider: "privy" }),
     );
     expect(walletKit.providerMounts).toBe(1);
+  });
+
+  it("restores only the current agent's choice when changing agents", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
+    const { WalletProviders } = await import("./wallet-providers");
+    const view = render(<WalletProviders>chat</WalletProviders>);
+    fireEvent.click(screen.getByRole("button", { name: "privy" }));
+    await waitFor(() => expect(walletKit.auth).toEqual({ provider: "privy" }));
+    navigation.search = "agent=other";
+    view.rerender(<WalletProviders>chat</WalletProviders>);
+    expect(walletKit.auth).toBe(false);
+    navigation.search = "";
+    view.rerender(<WalletProviders>chat</WalletProviders>);
+    expect(walletKit.auth).toEqual({ provider: "privy" });
   });
 
   it("keeps Privy idle until selected and leaves its login methods under SDK authority", async () => {
@@ -240,9 +260,26 @@ describe("WalletProviders Privy configuration", () => {
     expect(view.getAllByTestId("wallet-provider-root")).toHaveLength(1);
   });
 
+  it("ignores a previous app's provider preference", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "different-app");
+    createScopedStorage({
+      backendUrl: window.location.origin,
+      agentScope: "portal",
+      principal: "privy-app",
+    }).set("walletProvider", "privy");
+    const { WalletProviders } = await import("./wallet-providers");
+    render(<WalletProviders>chat</WalletProviders>);
+    await screen.findByRole("button", { name: "privy" });
+    expect(walletKit.auth).toBe(false);
+  });
+
   it("ignores a remembered provider that no longer exists", async () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
-    window.localStorage.setItem("aomi:wallet-provider", "para");
+    createScopedStorage({
+      backendUrl: window.location.origin,
+      agentScope: "portal",
+      principal: "privy-app",
+    }).set("walletProvider", "retired");
     const { WalletProviders } = await import("./wallet-providers");
     render(<WalletProviders>chat</WalletProviders>);
     await screen.findByRole("button", { name: "privy" });

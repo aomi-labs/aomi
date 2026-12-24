@@ -229,6 +229,12 @@ export async function exchangeProviderForExistingSession(input: {
   credential: AomiAccountCredential;
 }): Promise<ProviderExchangeResult> {
   const verified = await verifyProviderCredential(input.credential);
+  if (
+    input.credential.expectedSubject !== undefined &&
+    input.credential.expectedSubject !== verified.token.subject
+  ) {
+    return conflict("identity");
+  }
   const betterAuthOwner = await findSignalOwner({
     type: "identity",
     provider: "better_auth",

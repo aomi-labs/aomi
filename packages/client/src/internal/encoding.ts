@@ -25,22 +25,3 @@ export function decodeBase64Url(value: string): string {
   }
   throw new Error("No base64 decoder is available");
 }
-
-/**
- * Extract the `sub` claim from an unverified JWT, or null when the token has
- * no payload segment / no usable subject. Used only as a cache-partition hint;
- * the server remains the authority that verifies the token.
- */
-export function decodeJwtSubject(token: string): string | null {
-  const payload = token.split(".")[1];
-  if (!payload) return null;
-  try {
-    const subject = (JSON.parse(decodeBase64Url(payload)) as { sub?: unknown })
-      .sub;
-    return typeof subject === "string" && subject.trim()
-      ? subject.trim()
-      : null;
-  } catch {
-    return null;
-  }
-}

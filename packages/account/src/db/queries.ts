@@ -17,6 +17,8 @@ import {
   type WalletFamily,
   type WalletKind,
 } from "../types";
+import { getWidgetProvider } from "../providers";
+import { IdentityConflictError } from "../service/identity-conflict";
 import { normalizeWalletAddress } from "../service/wallet-normalization";
 
 type Db = Pool | PoolClient;
@@ -184,24 +186,41 @@ export async function logAccountEvent(_input?: {
   // There is no canonical account-events table in the backend graph yet.
 }
 
+// Stored identities outlive the integrations that issued them. Only current
+// human credentials participate in account reads and login-factor decisions.
+const WALLET_PROVIDERS = "'siwe', 'siws', 'privy'";
+const HUMAN_IDENTITY = `method <> 'agent' and provider in (${WALLET_PROVIDERS}, 'telegram', 'email', 'betterauth', 'better_auth')`;
+
+// Losing an agent_wallet_keys attachment must never turn a managed address
+// into an unclaimed login. Recheck under the row lock at every mutation.
+const PERSONAL_KEY = `not pk.provider_managed
+  and not exists (select 1 from agent_wallet_keys awk where awk.public_key_id = pk.id)
+  and not exists (select 1 from auth_providers ap where ap.id = pk.auth_provider_id
+    and (ap.method = 'agent' or ap.provider not in (${WALLET_PROVIDERS})))`;
+
 export async function findSignalOwner(
   signal: SignalRef,
   db: Db = getPool(),
 ): Promise<AomiUserId | null> {
   if (signal.type === "wallet") {
     const result = await db.query(
-      `select pk.user_id
+      `select pk.user_id, (
+                ${PERSONAL_KEY} and coalesce(u.status, 'active') = 'active'
+              ) as personal
          from public_keys pk
          join users u on u.id = pk.user_id
         where pk.chain_type = $1
           and pk.address = $2
-          and coalesce(u.status, 'active') = 'active'
         limit 1`,
       [
         canonicalChainType(signal.family),
         canonicalAddress(signal.family, signal.normalizedAddress),
       ],
     );
+    // A reserved key has no merge candidate. Returning null would let
+    // callers sign up or rebind the address as a new browser credential.
+    if (result.rows[0] && !result.rows[0].personal)
+      throw new IdentityConflictError([], "wallet");
     return (result.rows[0]?.user_id as string | undefined) ?? null;
   }
   if (signal.type === "identity") {
@@ -213,6 +232,7 @@ export async function findSignalOwner(
           and ap.issuer_environment = $2
           and ap.tenant_id = $3
           and ap.subject = $4
+          and ap.method <> 'agent'
           and coalesce(u.status, 'active') = 'active'
         limit 1`,
       [
@@ -242,18 +262,42 @@ export async function countLoginFactors(
   userId: AomiUserId,
   db: Db = getPool(),
 ): Promise<number> {
-  const result = await db.query(
-    `select count(*)::int as count
-       from auth_providers
-      where user_id = $1
-        -- Para sign-in is gone, so a stored Para identity opens nothing.
-        and provider not in ('betterauth', 'better_auth', 'wallet', 'para')
-        -- The identity behind a provider-managed agent key signs; nobody
-        -- logs in with it.
-        and method <> 'agent'`,
+  // An email is contact evidence. A login needs an active app identity,
+  // a Telegram binding or a personal key matching the browser credential.
+  const result = await db.query<{
+    provider: string;
+    issuer_environment: string;
+    tenant_id: string;
+  }>(
+    `select provider, issuer_environment, tenant_id from auth_providers
+      where user_id = $1 and method <> 'agent' and subject is not null
+        and (provider = 'telegram' or (verified_at is not null and
+          (provider = 'privy' or exists (
+            select 1 from public_keys pk where pk.user_id = auth_providers.user_id
+              and ((provider = 'siwe' and pk.chain_type = 'evm' and subject = 'eip155:*:' || pk.address)
+                or (provider = 'siws' and pk.chain_type = 'svm' and subject = 'solana:*:' || pk.address))
+              and ${PERSONAL_KEY}
+          ))))`,
     [userId],
   );
-  return Number(result.rows[0]?.count ?? 0);
+  return result.rows.filter((row) => {
+    const {
+      provider,
+      issuer_environment: issuerEnvironment,
+      tenant_id: tenantId,
+    } = row;
+    if (provider === "telegram" || provider === "siwe" || provider === "siws") {
+      const expected = IDENTITY_SCOPES[provider];
+      return (
+        expected.issuerEnvironment === issuerEnvironment &&
+        expected.tenantId === tenantId
+      );
+    }
+    return getWidgetProvider(provider)?.acceptsIdentity({
+      issuerEnvironment,
+      tenantId,
+    });
+  }).length;
 }
 
 export async function upsertAuthIdentity(input: {
@@ -291,7 +335,7 @@ export async function upsertAuthIdentity(input: {
        is_primary = auth_providers.is_primary or excluded.is_primary,
        provider_metadata = auth_providers.provider_metadata || excluded.provider_metadata,
        updated_at = excluded.updated_at
-     where auth_providers.user_id = excluded.user_id
+     where auth_providers.user_id = excluded.user_id and auth_providers.method <> 'agent'
      returning *`,
     [
       input.userId,
@@ -341,7 +385,10 @@ export async function revokeAuthIdentity(input: {
     `select id from auth_providers
       where user_id = $1 and provider = $2
         and issuer_environment = $3 and tenant_id = $4 and subject = $5
-      limit 1`,
+        and ${HUMAN_IDENTITY}
+        and not exists (select 1 from public_keys pk
+          where pk.auth_provider_id = auth_providers.id and not (${PERSONAL_KEY}))
+      for update`,
     [
       input.userId,
       canonicalProvider(input.provider),
@@ -351,22 +398,14 @@ export async function revokeAuthIdentity(input: {
     ],
   );
   const identityId = identity.rows[0]?.id;
-  if (identityId != null) {
-    await db.query(`delete from public_keys where auth_provider_id = $1`, [
-      Number(identityId),
-    ]);
-  }
+  if (identityId == null) return false;
+  await db.query(
+    `delete from public_keys pk where pk.auth_provider_id = $1 and ${PERSONAL_KEY}`,
+    [identityId],
+  );
   const result = await db.query(
-    `delete from auth_providers
-      where user_id = $1 and provider = $2
-        and issuer_environment = $3 and tenant_id = $4 and subject = $5`,
-    [
-      input.userId,
-      canonicalProvider(input.provider),
-      input.issuerEnvironment,
-      input.tenantId,
-      input.subject,
-    ],
+    `delete from auth_providers where id = $1 and user_id = $2 and ${HUMAN_IDENTITY}`,
+    [identityId, input.userId],
   );
   return (result.rowCount ?? 0) > 0;
 }
@@ -421,7 +460,7 @@ export async function upsertWallet(input: {
   };
 
   const result = await db.query(
-    `insert into public_keys
+    `insert into public_keys as pk
        (chain_type, address, user_id, auth_provider_id, is_primary,
         authorization_metadata, created_at, updated_at)
      values ($1, $2, $3, $4, $5, $6::jsonb, $7, $7)
@@ -432,14 +471,17 @@ export async function upsertWallet(input: {
        is_primary = excluded.is_primary,
        -- A name the user already gave this address wins over one sent at link time.
        authorization_metadata =
-         public_keys.authorization_metadata ||
+         pk.authorization_metadata ||
          case
-           when coalesce(public_keys.authorization_metadata->>'display_label', '') = ''
+           when coalesce(pk.authorization_metadata->>'display_label', '') = ''
              then $6::jsonb
            else $6::jsonb - 'display_label'
          end,
        updated_at = excluded.updated_at
-     where public_keys.user_id = excluded.user_id
+     where pk.user_id = excluded.user_id and ${PERSONAL_KEY}
+       and (pk.auth_provider_id is null or pk.auth_provider_id = excluded.auth_provider_id
+         or exists (select 1 from auth_providers ap
+           where ap.id = pk.auth_provider_id and ap.provider in ('siwe', 'siws')))
      returning *`,
     [
       chainType,
@@ -482,7 +524,7 @@ export async function listIdentitiesForUser(
   const result = await db.query(
     // Agent wallets' identities are internal to signing, never logins.
     `select * from auth_providers
-      where user_id = $1 and method <> 'agent'
+      where user_id = $1 and ${HUMAN_IDENTITY}
       order by is_primary desc, created_at asc`,
     [userId],
   );
@@ -492,6 +534,10 @@ export async function listIdentitiesForUser(
 export async function listWalletsForUser(
   userId: AomiUserId,
   db: Db = getPool(),
+  identity?: Pick<
+    DbAomiAuthIdentity,
+    "provider" | "issuerEnvironment" | "tenantId" | "subject"
+  >,
 ): Promise<DbAomiWallet[]> {
   const result = await db.query(
     `select pk.*,
@@ -504,9 +550,19 @@ export async function listWalletsForUser(
        ${AGENT_WALLET_JOIN}
       -- Archived agent wallets are hidden from every wallet list.
       where pk.user_id = $1 and aw.archived_at is null
-        and not ${DETACHED_AGENT_KEY}
-      order by pk.is_primary desc, pk.created_at asc`,
-    [userId],
+        and ${VISIBLE_KEY}
+        ${identity ? "and (ap.provider, ap.issuer_environment, ap.tenant_id, ap.subject) = ($2, $3, $4, $5)" : ""}
+      order by pk.is_primary desc, pk.created_at asc
+      ${identity ? "for update of pk" : ""}`,
+    identity
+      ? [
+          userId,
+          identity.provider,
+          identity.issuerEnvironment,
+          identity.tenantId,
+          identity.subject,
+        ]
+      : [userId],
   );
   return result.rows.map((row) =>
     mapWallet(row, (row.wallet_provider as string | undefined) ?? null),
@@ -556,7 +612,7 @@ export async function findAuthIdentityById(
   db: Db = getPool(),
 ): Promise<DbAomiAuthIdentity | null> {
   const result = await db.query(
-    `select * from auth_providers where id = $1 limit 1`,
+    `select * from auth_providers where id = $1 and ${HUMAN_IDENTITY} limit 1`,
     [Number(identityId)],
   );
   return result.rows[0] ? mapIdentity(result.rows[0]) : null;
@@ -573,7 +629,7 @@ export async function updateAuthIdentityLabel(input: {
     `update auth_providers
         set provider_metadata = provider_metadata || $3::jsonb,
             updated_at = $4
-      where id = $1 and user_id = $2
+      where id = $1 and user_id = $2 and ${HUMAN_IDENTITY}
       returning *`,
     [
       Number(input.identityId),
@@ -609,13 +665,19 @@ async function mergeWalletMetadata(
   patch: Record<string, unknown>,
 ): Promise<DbAomiWallet | null> {
   const db = input.db ?? getPool();
-  await db.query(
-    `update public_keys
+  const result = await db.query(
+    `update public_keys pk
         set authorization_metadata = authorization_metadata || $3::jsonb,
             updated_at = $4
-      where id = $1 and user_id = $2`,
+      where pk.id = $1 and pk.user_id = $2 and ((${PERSONAL_KEY}) or (
+        $3::jsonb ? 'display_label' and exists (
+          select 1 from agent_wallet_keys awk
+          join agent_wallets aw on aw.id = awk.agent_wallet_id
+          where awk.public_key_id = pk.id and aw.archived_at is null
+        )))`,
     [Number(input.walletId), input.userId, JSON.stringify(patch), nowSeconds()],
   );
+  if (!result.rowCount) return null;
   const wallet = await findWalletById(input.walletId, db);
   if (!wallet || wallet.userId !== input.userId) return null;
   return wallet;
@@ -628,7 +690,7 @@ export async function revokeWallet(input: {
 }): Promise<boolean> {
   const db = input.db ?? getPool();
   const result = await db.query(
-    `delete from public_keys where id = $1 and user_id = $2`,
+    `delete from public_keys pk where id = $1 and user_id = $2 and ${PERSONAL_KEY}`,
     [Number(input.walletId), input.userId],
   );
   return (result.rowCount ?? 0) > 0;
@@ -691,14 +753,8 @@ export async function revokeAllAuthIdentitiesForUser(input: {
   // Agent wallet keys (and the identities they sign through) stay with the
   // deactivated account: they may hold funds and are never removed.
   await db.query(
-    `delete from public_keys
-      where auth_provider_id in (
-        select id from auth_providers where user_id = $1 and method <> 'agent'
-      )
-        and not exists (
-          select 1 from agent_wallet_keys awk
-           where awk.public_key_id = public_keys.id
-        )`,
+    `delete from public_keys pk
+      where pk.user_id = $1 and pk.auth_provider_id is not null and ${PERSONAL_KEY}`,
     [input.userId],
   );
   const result = await db.query(
@@ -719,16 +775,7 @@ export async function revokeAllWalletsForUser(input: {
 }): Promise<number> {
   const db = input.db ?? getPool();
   const result = await db.query(
-    `delete from public_keys
-      where user_id = $1
-        and not exists (
-          select 1 from agent_wallet_keys awk
-           where awk.public_key_id = public_keys.id
-        )
-        and not exists (
-          select 1 from auth_providers ap
-           where ap.id = public_keys.auth_provider_id and ap.method = 'agent'
-        )`,
+    `delete from public_keys pk where pk.user_id = $1 and ${PERSONAL_KEY}`,
     [input.userId],
   );
   return result.rowCount ?? 0;
@@ -747,7 +794,7 @@ export async function findWalletById(
        from public_keys pk
        left join auth_providers ap on ap.id = pk.auth_provider_id
        ${AGENT_WALLET_JOIN}
-      where pk.id = $1 and not ${DETACHED_AGENT_KEY}
+      where pk.id = $1 and ${VISIBLE_KEY}
       limit 1`,
     [Number(walletId)],
   );
@@ -779,7 +826,7 @@ export async function buildAccountResponse(input: {
     listIdentitiesForUser(input.user.id, input.db),
     listWalletsForUser(input.user.id, input.db),
   ]);
-  // A verified email is a separate login identity in the account graph. Older
+  // A verified email is a separate contact identity in the account graph. Older
   // profiles may have no primary_email even though that identity is linked.
   // Expose it on reads without changing the user's chosen display name.
   const verifiedEmail = identities
@@ -1371,19 +1418,7 @@ async function resolveWalletAuthProvider(
     });
     return { id: Number(identity.id), provider };
   }
-  const result = await db.query(
-    // An agent wallet's identity can share a login's provider name.
-    `select id, provider from auth_providers
-      where user_id = $1 and provider = $2 and method <> 'agent'
-      order by is_primary desc, created_at desc
-      limit 1`,
-    [input.userId, provider],
-  );
-  if (!result.rows[0]) return null;
-  return {
-    id: Number(result.rows[0].id),
-    provider: String(result.rows[0].provider),
-  };
+  throw new Error("wallet_identity_subject_required");
 }
 
 function mapUser(row: Row): DbAomiUser {
@@ -1422,17 +1457,16 @@ function mapIdentity(row: Row): DbAomiAuthIdentity {
 
 /**
  * An `agent_wallet_keys` row makes a key an agent wallet, named after its
- * agent wallet. Provider-managed keys without one keep their provider mapping.
+ * agent wallet. Unavailable and detached keys stay out of the account UI.
  */
 const AGENT_WALLET_JOIN = `left join agent_wallet_keys awk on awk.public_key_id = pk.id
        left join agent_wallets aw on aw.id = awk.agent_wallet_id`;
 
-/** An agent key whose wallet let go of it: it signs nothing and is listed nowhere. */
-const DETACHED_AGENT_KEY = `(aw.id is null and coalesce(ap.method, '') = 'agent')`;
+const VISIBLE_KEY = `(aw.id is not null or
+  (not pk.provider_managed and coalesce(ap.method, '') <> 'agent'
+    and (pk.auth_provider_id is null or ap.provider in (${WALLET_PROVIDERS}))))`;
 
-function mapWallet(row: Row, owner: string | null): DbAomiWallet {
-  // Para holds no login or signer any more: its addresses are plain ones.
-  const provider = owner === "para" ? null : owner;
+function mapWallet(row: Row, provider: string | null): DbAomiWallet {
   const family = walletFamily(String(row.chain_type));
   const address = String(row.address);
   const walletMetadata = asRecord(row.authorization_metadata);

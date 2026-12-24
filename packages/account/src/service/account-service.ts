@@ -122,7 +122,7 @@ export async function getOrCreateAomiUserForBetterAuthSession(input: {
     ],
     displayName: input.name ?? input.email,
     avatarUrl: input.avatarUrl,
-    // Persist the verified-email login factor in the same advisory-locked
+    // Persist the verified email contact in the same advisory-locked
     // transaction that creates/attaches the user. If that email already belongs
     // to another canonical user the upsert throws
     // `identity_already_linked_to_another_account`; because that is a
@@ -628,28 +628,15 @@ export async function linkProviderIdentity(input: {
     : identityResolution;
 }
 
-/** Sync embedded wallets a provider attests for the user into canonical
- *  `public_keys` rows. Server-side attestation replaces a SIWE/SIWS
- *  signature for custodied embedded wallets (and is the only SVM ownership
- *  proof available today).
- *
- *  On success: upserts every attested wallet as `kind='embedded'`,
- *  `linked_via=provider`, and soft-revokes any previously-linked embedded
- *  wallet from the same provider that the provider no longer attests
- *  (reconciliation). Only touches `kind='embedded'` rows for this provider —
- *  SIWE external wallets and the other provider's embedded wallets are
- *  never touched.
- *
- *  On fetch failure: logs and returns without revoking anything, so a
- *  transient provider API outage can't wipe a user's wallet graph. */
+/** Reconcile only the embedded wallets of this exact verified identity.
+ * A partial token attestation can add a wallet but cannot revoke missing ones. */
 export async function syncProviderWallets(input: {
   userId: AomiUserId;
   provider: AttestedWalletProvider;
   issuerEnvironment: string;
   tenantId: string;
-  subject?: string | null;
+  subject: string;
   attested: AttestedWallet[];
-  /** Partial token claims can add verified wallets, never remove missing rows. */
   reconcile?: boolean;
   db?: import("pg").Pool | import("pg").PoolClient;
 }): Promise<SignalResolution> {
@@ -657,17 +644,13 @@ export async function syncProviderWallets(input: {
     return withTransaction(async (db) => {
       await lockSignalRefs(
         [
-          ...(input.subject
-            ? [
-                {
-                  type: "identity" as const,
-                  provider: input.provider,
-                  issuerEnvironment: input.issuerEnvironment,
-                  tenantId: input.tenantId,
-                  subject: input.subject,
-                },
-              ]
-            : []),
+          {
+            type: "identity",
+            provider: input.provider,
+            issuerEnvironment: input.issuerEnvironment,
+            tenantId: input.tenantId,
+            subject: input.subject,
+          },
           ...input.attested.map((wallet) => ({
             type: "wallet" as const,
             family: wallet.family,
@@ -761,9 +744,7 @@ export async function syncProviderWallets(input: {
   if (input.reconcile === false)
     return input.attested.length ? { status: "linked" } : { status: "noop" };
 
-  // 2. Reconcile: soft-revoke embedded wallets from this provider that the
-  //    provider no longer attests.
-  const existing = await listWalletsForUser(input.userId, input.db);
+  const existing = await listWalletsForUser(input.userId, input.db, input);
   for (const wallet of existing) {
     if (wallet.kind !== "embedded") continue;
     if (wallet.provider !== input.provider) continue;

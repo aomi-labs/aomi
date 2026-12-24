@@ -2,7 +2,6 @@ import { getAddress } from "viem";
 import { buildSiweMessage } from "./siwe";
 import type { GetAccountBearer } from "./types";
 import { joinUrl } from "./internal/url";
-import { decodeJwtSubject } from "./internal/encoding";
 import { buildSiwsMessage } from "./siws";
 import type { SvmCluster } from "./wallet-utils";
 
@@ -58,64 +57,53 @@ export type ProviderCredential = {
 export function createProviderCredentialAdapter(input: {
   provider: string;
   environment: string;
+  instanceId: string;
   getCredential(): Promise<ProviderCredential | null>;
   getSubject(): string | null;
   signOut?: () => Promise<void>;
 }): AccountAuthAdapter {
-  let inferredFingerprint: string | null = null;
-  let stagedCredential: ProviderCredential | null = null;
-
   return {
-    getFingerprint: async () => {
+    getFingerprint: () => {
       const subject = input.getSubject();
-      if (subject) return `${input.provider}:${subject}`;
-      if (inferredFingerprint) return inferredFingerprint;
-
-      // Some provider SDKs expose an authenticated session before their
-      // account hook exposes the stable subject. Stage one credential and use
-      // its unverified JWT `sub` only as an in-memory cache partition key. The
-      // Portal remains the authority and verifies the credential before it
-      // issues any widget session.
-      const credential = await input.getCredential();
-      if (!credential || credential.provider !== input.provider) return null;
-      stagedCredential = credential;
-      const tokenSubject = decodeJwtSubject(credential.providerToken);
-      // Tradeoff: when the provider token carries no `sub`, this falls back to a
-      // subject-less, provider-wide partition key. On a shared browser where the
-      // SDK session silently expires (no explicit signOut to bump the provider
-      // generation), the next user under the same provider can momentarily reuse
-      // the previous user's cached widget session until the fingerprint resolves
-      // to a real subject or the token exchange re-runs. This is an in-memory
-      // cache-partition hint only — the Portal still verifies every credential
-      // server-side before issuing a widget session, so it cannot escalate
-      // privileges; it can only briefly mis-partition the local cache.
-      inferredFingerprint = tokenSubject
-        ? `${input.provider}:${tokenSubject}`
-        : `${input.provider}:authenticated-session`;
-      return inferredFingerprint;
+      if (!input.instanceId?.trim() || !subject?.trim()) return null;
+      return JSON.stringify([
+        input.provider,
+        input.environment,
+        input.instanceId,
+        subject,
+      ]);
     },
     exchange: async ({ baseUrl, fetch: fetchImpl }) => {
-      const credential = stagedCredential ?? (await input.getCredential());
-      stagedCredential = null;
-      if (!credential || credential.provider !== input.provider) {
+      const subject = input.getSubject();
+      if (!input.instanceId?.trim() || !subject?.trim())
+        throw new Error("Widget auth identity is unavailable");
+      const credential = await input.getCredential();
+      if (
+        !credential ||
+        credential.provider !== input.provider ||
+        subject !== input.getSubject()
+      ) {
         throw new Error("Widget provider credential is unavailable");
       }
-      return exchangeJson(
+      const session = await exchangeJson(
         fetchImpl,
         joinUrl(baseUrl, "/api/auth/widget/exchange"),
         {
           provider: input.provider,
           environment: input.environment,
           provider_token: credential.providerToken,
+          expected_subject: subject,
+          instance_id: input.instanceId,
           key_id: credential.keyId,
         },
       );
+      if (subject !== input.getSubject()) {
+        await revokeWidgetSession(fetchImpl, baseUrl, session);
+        throw new Error("Widget session exchange was superseded");
+      }
+      return session;
     },
-    signOut: async () => {
-      inferredFingerprint = null;
-      stagedCredential = null;
-      await input.signOut?.();
-    },
+    signOut: input.signOut,
   };
 }
 
@@ -176,7 +164,9 @@ export function createSiweAccountAuthAdapter(input: {
     buildMessage: ({ signer, challenge }) => {
       // Keep the SIWE challenge constraint previously enforced by viem.
       if (!/^[a-zA-Z0-9]{8,}$/.test(challenge.nonce))
-        throw new AccountChallengeBindingError("challenge has an invalid SIWE nonce");
+        throw new AccountChallengeBindingError(
+          "challenge has an invalid SIWE nonce",
+        );
       return buildSiweMessage({
         address: signer.address,
         chainId: signer.chainId,
@@ -185,7 +175,6 @@ export function createSiweAccountAuthAdapter(input: {
         nonce: challenge.nonce,
         issuedAt: new Date(challenge.issuedAt),
         expirationTime: new Date(challenge.expirationTime),
-
       });
     },
   });
@@ -211,6 +200,18 @@ export function createSiwsAccountAuthAdapter(input: {
         issuedAt: new Date(challenge.issuedAt),
       }),
   });
+}
+
+async function revokeWidgetSession(
+  fetchImpl: typeof fetch,
+  baseUrl: string,
+  session: AccountAuthSession,
+) {
+  await fetchImpl(joinUrl(baseUrl, "/api/auth/widget/session"), {
+    method: "DELETE",
+    credentials: "omit",
+    headers: { Authorization: `Bearer ${session.accessToken}` },
+  }).catch(() => undefined);
 }
 
 export function createAccountSessionProvider(input: {
@@ -260,13 +261,8 @@ export function createAccountSessionProvider(input: {
     for (const listener of listeners) listener();
   };
 
-  const revokeSession = async (session: AccountAuthSession): Promise<void> => {
-    await fetchImpl(joinUrl(input.baseUrl, "/api/auth/widget/session"), {
-      method: "DELETE",
-      credentials: "omit",
-      headers: { Authorization: `Bearer ${session.accessToken}` },
-    }).catch(() => undefined);
-  };
+  const revokeSession = (session: AccountAuthSession) =>
+    revokeWidgetSession(fetchImpl, input.baseUrl, session);
 
   const clearStoredSession = () => {
     try {
