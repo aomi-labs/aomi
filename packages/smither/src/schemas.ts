@@ -19,6 +19,8 @@ export const smitherSchemas = {
   }),
   codegen: z.object({
     ok: z.boolean(),
+    /** `skipped`: no spec was found, so the curate agent writes the package. */
+    outcome: z.enum(["generated", "reused", "skipped"]),
     log: z.string(),
   }),
   curation: z.object({

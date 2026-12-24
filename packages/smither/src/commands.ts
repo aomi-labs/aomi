@@ -74,6 +74,14 @@ export async function validatePackage(
   runner: CommandRunner = defaultRunner,
 ) {
   const dir = path.resolve(root, "packages", name);
+  // Without the folder to run in, build-core could not start or say why.
+  if (!existsSync(dir)) {
+    return {
+      exitCode: 1,
+      stdout: "",
+      stderr: `No package was written to ${dir}`,
+    };
+  }
   const manifest = path.join(dir, "Cargo.toml");
   const args = [dir];
   if (existsSync(manifest)) {
