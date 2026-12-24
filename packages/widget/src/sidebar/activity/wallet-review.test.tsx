@@ -15,6 +15,7 @@ import {
   type CommitView,
   type Event,
   type GroupPlan,
+  type CommitRecoveryStore,
 } from "@aomi-labs/client";
 import { ApprovalAuthorityContext } from "@/commit/approval-authority";
 import { action, runtime, simulation } from "./test-fixtures";
@@ -450,7 +451,10 @@ describe("WalletReview", () => {
     mismatchController.close();
   });
 
-  it("checks an uncertain wallet attempt without requesting another send", async () => {
+  it.each([
+    ["rejects a request whose wallet prompt lost its answer", undefined],
+    ["only hides a request whose batch the wallet accepted", "0xbatch"],
+  ])("%s, without another send", async (_name, callsId) => {
     const commit = {
       version: 2,
       commit_id: "uncertain-commit",
@@ -493,12 +497,23 @@ describe("WalletReview", () => {
       },
       action: null,
     } satisfies CommitView;
-    const request = vi.fn(async () => commit);
+    const request = vi.fn(async (method: string) =>
+      method === "POST" ? { ...commit, version: 3, state: "rejected" } : commit,
+    );
+    const recovery: CommitRecoveryStore = {
+      load: () => ({
+        clientRequestId: "request-1",
+        attemptId: "attempt-1",
+        callsId,
+      }),
+      save: vi.fn(),
+      remove: vi.fn(),
+    };
     const walletSend = vi.fn();
     const controller = new CommitController(
       { request } as never,
       commit.thread_id,
-      { walletSend, walletSendPreflight: vi.fn() },
+      { walletSend, walletSendPreflight: vi.fn(), recovery },
     );
     controller.ingest(commit);
     controller.ingestReview(commit.commit_id, commit.review.request);
@@ -520,6 +535,20 @@ describe("WalletReview", () => {
     );
     expect(execute).not.toHaveBeenCalled();
     expect(walletSend).not.toHaveBeenCalled();
+    if (!callsId) {
+      const rejectButton = screen.getByRole("button", { name: "Reject" });
+      await waitFor(() => expect(rejectButton).toBeEnabled());
+      fireEvent.click(rejectButton);
+      await waitFor(() =>
+        expect(request).toHaveBeenCalledWith(
+          "POST",
+          expect.stringContaining("/wallet-attempts/attempt-1/report"),
+          expect.objectContaining({ body: { kind: "rejected" } }),
+        ),
+      );
+      controller.close();
+      return;
+    }
     const dismiss = screen.getByRole("button", { name: "Dismiss" });
     await waitFor(() => expect(dismiss).toBeEnabled());
     fireEvent.click(dismiss);

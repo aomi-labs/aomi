@@ -127,6 +127,23 @@ function coverageLimit({
   );
 }
 
+/** The wallet was asked and its answer never came back (the page reloaded,
+ * say): no hash and no accepted batch, so the owner may still reject it. */
+export function isWalletAttemptUnanswered(
+  view: CommitView,
+  recovery?: CommitRecoveryRecord,
+): boolean {
+  const attempt = view.wallet_attempt;
+  return Boolean(
+    view.state === "needs_signature" &&
+    attempt?.state === "awaiting_wallet" &&
+    !attempt.transaction_id &&
+    !recovery?.callsId &&
+    !recovery?.transactionId &&
+    !recovery?.transactionIds?.length,
+  );
+}
+
 /** One semantic projection for transcript, review, and activity surfaces.
  * `awaiting_wallet` in a durable record means the attempt exists; after a
  * reload it does not prove that a provider prompt is still open. */

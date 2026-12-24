@@ -658,6 +658,7 @@ export function RuleChangeCard(input: {
     client: RulesClient;
     onDecided: (rules: AomiWalletRules, outcome: "approved" | "declined") => void;
     onStale: () => void;
+    inChat?: boolean;
     className?: string;
 }): JSX.Element;
 

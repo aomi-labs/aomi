@@ -15,6 +15,7 @@ import {
   isAomiError,
   isMessageCommit,
   isTerminalCommit,
+  isWalletAttemptUnanswered,
   projectCommitLifecycle,
   type AomiAccountConnection,
   type CommitHandle,
@@ -298,7 +299,10 @@ export function CommitSignPanel({
             )
           }
           approveDisabled={(!canSign && !checking) || syncing}
-          rejectDisabled={syncing || checking}
+          rejectDisabled={
+            syncing ||
+            (checking && !isWalletAttemptUnanswered(view, leg.recoveryRecord))
+          }
           pendingLabel={checking ? "Checking…" : undefined}
           approveLabel={
             checking

@@ -2537,7 +2537,6 @@ export class CommitController {
     // (undocumented)
     refresh(id: string, signal?: AbortSignal): Promise<CommitView>;
     refView(id: string): Promise<CommitRefView>;
-    // (undocumented)
     reject(id: string): Promise<CommitView>;
     // (undocumented)
     review: (id: string) => CommitReview | undefined;
@@ -3102,6 +3101,9 @@ export function isTestnetChain(chain: {
 
 // @public (undocumented)
 export function isUnboundWalletError(error: unknown): boolean;
+
+// @public
+export function isWalletAttemptUnanswered(view: CommitView, recovery?: CommitRecoveryRecord): boolean;
 
 // @public (undocumented)
 export type LinkBot = {

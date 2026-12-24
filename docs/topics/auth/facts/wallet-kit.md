@@ -149,8 +149,11 @@ Once the wallet accepts a batch, the browser saves its calls ID with the
 attempt. Check status can recover receipt hashes for verification by Commit
 Service without opening another send. If the wallet returns no outcome and
 the model turn has ended, the composer accepts a new message while Aomi
-waits for the receipt. Dismiss hides an unresolved review in
-the sidebar while the controller keeps polling. It cannot cancel a wallet send.
+waits for the receipt. A reload while the wallet prompt is open loses its
+answer: the review then offers Check status and Reject, and Reject closes the
+request on its wallet attempt. Once the wallet accepted a batch or returned a
+hash, Dismiss replaces Reject. It hides the review in the sidebar while the
+controller keeps polling. Neither can cancel a wallet send.
 
 - UI prompts only for Manual. Auto never returns a caller-signature prompt.
 - CLI selects EVM with `--public-key` and SVM with `--solana-public-key`.

@@ -12,7 +12,11 @@ import {
   actionRequestSchema,
   agentSchemas,
 } from "./generated/agent-v1/schemas";
-import { isMessageReview, reviewEligibility } from "./commit-lifecycle";
+import {
+  isMessageReview,
+  isWalletAttemptUnanswered,
+  reviewEligibility,
+} from "./commit-lifecycle";
 import {
   BATCH_REFUSALS,
   callsAccepted,
@@ -1063,8 +1067,18 @@ export class CommitController {
     this.attempts.set(id, { promise: attempt, kind, review });
     return attempt;
   }
+  /** A request whose wallet prompt lost its answer closes on the attempt;
+   * Commit Service refuses a plain rejection once a wallet was asked. */
   async reject(id: string): Promise<CommitView> {
-    return this.manual(id, { kind: "rejected" });
+    const view = this.views.get(id);
+    return view?.wallet_attempt &&
+      isWalletAttemptUnanswered(view, this.recoveryRecord(id))
+      ? this.reportWalletOutcome(
+          id,
+          view.wallet_attempt.attempt_id,
+          walletRejection(),
+        )
+      : this.manual(id, { kind: "rejected" });
   }
   /** The commit on the thread-less ref route, with its `sign_url` and
    * whether this session may approve it (`can_approve`). Not cached. */
