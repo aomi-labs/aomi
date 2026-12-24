@@ -64,6 +64,25 @@ async function at(page: Page, index: number, total = index + 1) {
   await hold(page);
 }
 
+// Only request the bare browser fixture. The agent fixture seeds a guest cookie.
+test("a first visit without a session opens guided home", async ({ page }) => {
+  expect(
+    await (await page.request.get("/api/auth/get-session")).json(),
+  ).toBeNull();
+  await page.addInitScript(() =>
+    localStorage.setItem("aomi-cookie-consent", "declined"),
+  );
+  await page.route("**/api/onboarding*", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await page.goto("/");
+  await at(page, 0);
+  await expect(button(page, "Sign in")).toBeVisible();
+  await button(page, "New chat").click();
+  await expect(page).toHaveURL(/\/\?onboarding=0$/);
+  await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
+});
+
 test("refreshing ideas keeps the same guest, selecting one and following up advance once", async ({
   widget,
   agent,

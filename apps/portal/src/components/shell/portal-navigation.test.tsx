@@ -235,3 +235,15 @@ it.each([true, false])(
     }
   },
 );
+
+it("retries guest adoption after the authenticated list recovers", async () => {
+  adopting = true;
+  runtime.failed = true;
+  save("guest");
+  await start("/chat/guest?onboarding=1");
+  expect(runtime.select).not.toHaveBeenCalled();
+  expect(runtime.notify).not.toHaveBeenCalled();
+  runtime.failed = false;
+  await view.rerender();
+  expect(runtime.select).toHaveBeenCalledWith("guest");
+});

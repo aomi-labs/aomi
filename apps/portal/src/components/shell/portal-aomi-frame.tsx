@@ -142,21 +142,25 @@ function entryFor(
 // Tabs exchange invalidations only. Each reads its own same-origin session.
 function usePortalSession(identity: Identity) {
   const { refreshAccount } = useAomiWalletKit();
-  const refresh = useEffectEvent(() => void refreshAccount?.());
+  const refresh = useEffectEvent(
+    (background: boolean) => void refreshAccount?.({ background }),
+  );
   const channel = useRef<BroadcastChannel | null>(null);
   useEffect(() => {
-    const sync = () => refresh();
+    const sync = () => refresh(true);
     const bus =
       typeof BroadcastChannel === "function"
         ? new BroadcastChannel("aomi:portal-session")
         : null;
     channel.current = bus;
-    if (bus) bus.onmessage = sync;
+    if (bus) bus.onmessage = () => refresh(false);
+    window.addEventListener("online", sync);
     window.addEventListener("focus", sync);
     window.addEventListener("pageshow", sync);
     return () => {
       bus?.close();
       channel.current = null;
+      window.removeEventListener("online", sync);
       window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);
     };
@@ -252,11 +256,12 @@ export function PortalAomiFrame() {
         ? { kind: "resolving" }
         : (account ?? { kind: "visitor" });
   usePortalSession(identity);
-  const entry = entryFor(page, requestedAgent, params.get("onboarding"));
+  const flag = params.get("onboarding");
+  const entry = entryFor(page, requestedAgent, flag);
   const eligible = identity.kind === "visitor" || identity.kind === "guest";
   const guided =
     (entry === "home" || entry === "guided-thread") &&
-    (eligible || identity.kind === "resolving");
+    (eligible || (flag === "1" && identity.kind === "resolving"));
   const onboarding = usePortalOnboarding(
     guided && eligible,
     identity.kind === "user",

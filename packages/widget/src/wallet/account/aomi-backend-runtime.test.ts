@@ -1809,33 +1809,45 @@ describe("Portal cookie transitions", () => {
       linkedAccounts: [{ provider: "privy", subject: "p" }],
     });
     let token = "first";
-    const { result, rerender } = renderHook(() =>
+    const auth = {
+      status: "authenticated",
+      subject: "p",
+      provider: "privy",
+      login: vi.fn(),
+      getCredential: async () => ({ provider: "privy", providerToken: token }),
+    };
+    const { result } = renderHook(() =>
       useAomiBackendAccountRuntime({
         enabled: true,
         evm: { accounts: () => [] } as never,
-        auth: {
-          status: "authenticated",
-          subject: "p",
-          provider: "privy",
-          login: vi.fn(),
-          getCredential: async () => ({
-            provider: "privy",
-            providerToken: token,
-          }),
-        } as never,
+        auth: auth as never,
       }),
     );
     await waitFor(() => expect(result.current.user?.id).toBe("old"));
     await act(() => result.current.refresh());
     token = "rotated";
-    await act(async () => rerender());
+    await act(() => result.current.refresh());
     expect(result.current.user).toBeUndefined();
     expect(api.exchangeProviderCredential).not.toHaveBeenCalled();
     await act(() => result.current.loginProvider!("social-login:privy"));
-    rerender();
+    expect(auth.login).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(api.exchangeProviderCredential).toHaveBeenCalledOnce(),
     );
+  });
+  it("keeps the confirmed owner through offline focus and reconciles on reconnect", async () => {
+    const api = mockState.accountClient!;
+    api.getAccount
+      .mockResolvedValueOnce(user("a"))
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(user("b"));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.user?.id).toBe("a"));
+    await act(() => result.current.refresh({ background: true }));
+    expect(result.current.status).toBe("ready");
+    expect(result.current.user?.id).toBe("a");
+    await act(() => result.current.refresh({ background: true }));
+    expect(result.current.user?.id).toBe("b");
   });
   it("reconciles with the cookie and reports a failed logout", async () => {
     const api = mockState.accountClient!;

@@ -70,6 +70,7 @@ export function useProviderCredentialExchange(input: {
   const [conflict, setConflict] = useState<AccountConflict>();
   const signedOutSubject = useRef<string | null>(null);
   const previousUser = useRef(false);
+  const [resume, setResume] = useState(0);
   const inFlight = useRef<string | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
   const exchanged = useRef<string | null>(null);
@@ -120,10 +121,20 @@ export function useProviderCredentialExchange(input: {
               expiresAt: Date.now() + LINK_INTENT_MS,
             }
           : null;
+      const resumeSession =
+        !intent &&
+        current.auth.status === "authenticated" &&
+        signedOutSubject.current === signedInAs(current.auth);
       signedOutSubject.current = null;
       setPendingLink(intent);
       exchanged.current = null;
       failed.current = null;
+      // Privy is already signed in after another tab dropped only the cookie.
+      // Its login modal is a no-op, so explicitly resume the exchange.
+      if (resumeSession) {
+        setResume((value) => value + 1);
+        return;
+      }
       try {
         if (step === undefined) await current.auth.login(reason);
         else await current.auth.login(reason, step);
@@ -145,7 +156,7 @@ export function useProviderCredentialExchange(input: {
 
   useEffect(() => {
     if (auth.status === "authenticated") return;
-    signedOutSubject.current = null;
+    if (auth.status === "unauthenticated") signedOutSubject.current = null;
     reset();
   }, [auth.status, auth.subject, reset]);
 
@@ -334,6 +345,7 @@ export function useProviderCredentialExchange(input: {
     auth,
     enabled,
     sessionBusy,
+    resume,
     reset,
     status,
   ]);

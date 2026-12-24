@@ -638,9 +638,17 @@ describe("account changes without remounting the shell", () => {
       expect(mounts).toHaveBeenCalledOnce();
       expect(store.get(previousThread)).toBeUndefined();
       await act(async () => {
-        acknowledge(reply(previousThread, "old anonymous reply"));
+        acknowledge(
+          confirmed
+            ? reply(previousThread, "old anonymous reply")
+            : Response.json(
+                { code: "guest_allowance_exhausted" },
+                { status: 402 },
+              ),
+        );
         await pending;
       });
+      expect(runtime.notifications).toHaveLength(0);
       expect(
         runtime.events.some(
           (event) =>

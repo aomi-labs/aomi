@@ -239,7 +239,7 @@ function PagedTranscript({
   onboarding: Onboarding;
 }) {
   const { onAdvance } = onboarding;
-  const { navigate } = useFrameNavigation();
+  const { navigate: goToPage } = useFrameNavigation();
   const spine = useOnboardingSpine();
   const runtime = useOptionalAomiRuntime();
   const messages = useThread((state) => state.messages);
@@ -372,7 +372,7 @@ function PagedTranscript({
         <AomiButton
           variant="ghost"
           data-testid={testIds.newChat}
-          onClick={() => navigate({ name: "chat" })}
+          onClick={() => goToPage({ name: "chat" })}
         >
           New chat
         </AomiButton>

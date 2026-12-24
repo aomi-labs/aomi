@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Aomi,
+  AccountGraphApiError,
   withBrowserSessionTransition,
   type GetAccountBearer,
 } from "@aomi-labs/client";
@@ -131,7 +132,7 @@ export function useAomiBackendAccountRuntime(input: {
     setStatus("ready");
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (background = false) => {
     if (!input.enabled) return;
     // Widget mode cannot mint a WST before it has a usable credential source
     // (provider: host login; wallet: a connected external signer). Treat that
@@ -188,7 +189,13 @@ export function useAomiBackendAccountRuntime(input: {
           setStatus("ready");
           return;
         }
-        setStatus("error");
+        // Focus may precede network recovery. Keep a confirmed cookie owner
+        // until the next online/focus read, unless the server rejected auth.
+        const transient =
+          !(error instanceof AccountGraphApiError) || error.status >= 500;
+        setStatus((current) =>
+          background && transient && current === "ready" ? current : "error",
+        );
         setErrorVersion((version) => version + 1);
       } finally {
         if (refreshInFlight.current === entry) {
@@ -202,10 +209,13 @@ export function useAomiBackendAccountRuntime(input: {
   }, [accountClient, input.enabled, refreshContextKey, widgetSignedOut]);
 
   // An explicit cookie change (including another tab) needs a post-change read.
-  const refreshSession = useCallback(() => {
-    if (!input.widgetAuth) refreshInFlight.current = null;
-    return refresh();
-  }, [input.widgetAuth, refresh]);
+  const refreshSession = useCallback(
+    (options?: { background?: boolean }) => {
+      if (!input.widgetAuth) refreshInFlight.current = null;
+      return refresh(!input.widgetAuth && options?.background);
+    },
+    [input.widgetAuth, refresh],
+  );
 
   useEffect(() => {
     void refresh();

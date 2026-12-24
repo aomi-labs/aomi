@@ -216,11 +216,7 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
     // Mirrors the widget: a user, a confirmed guest, nobody, or not known yet.
     useRuntimeAccount: () => {
       const wallet = walletKitState.current;
-      if (
-        wallet.isReady === false ||
-        wallet.accountStatus === "loading" ||
-        wallet.accountStatus === "error"
-      )
+      if (wallet.isReady === false || wallet.accountStatus === "loading")
         return undefined;
       if (wallet.accountUser)
         return { kind: "user", id: wallet.accountUser.id };
@@ -379,11 +375,15 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(postMessage.mock.calls).toEqual([["refresh"]]);
     receive();
     window.dispatchEvent(new Event("focus"));
-    expect(refreshAccount).toHaveBeenCalledTimes(2);
+    window.dispatchEvent(new Event("online"));
+    expect(refreshAccount.mock.calls).toEqual([
+      [{ background: false }],
+      [{ background: true }],
+      [{ background: true }],
+    ]);
   });
 
   it("shows Settings from the scoped snapshot while pending and hides it on sign-out", async () => {
-    window.history.replaceState({}, "", "/?onboarding=0");
     snapshotState.current = { accountId: "acct-a" };
     const view = await show();
     expect(screen.getByRole("button", { name: "Open settings" })).toBeVisible();
@@ -453,7 +453,6 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("blocks native form submission until the composer has hydrated", async () => {
-    window.history.replaceState({}, "", "/?onboarding=0");
     const { router } = await show();
     const html = renderToString(<RouterProvider router={router as never} />);
     const server = new DOMParser().parseFromString(html, "text/html");
@@ -466,7 +465,7 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("keeps the same frame and Send available through initial account restoration", async () => {
-    window.history.replaceState({}, "", "/?onboarding=0");
+    snapshotState.current = { accountId: "acct-a" };
     const view = await show();
 
     const initialInstance = screen.getByTestId("aomi-frame").dataset.instance;
@@ -560,6 +559,7 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("keeps regular chat controls out of the guided startup until a user is known", async () => {
+    window.history.replaceState({}, "", "/?onboarding=1");
     walletKitState.current = { accountStatus: "loading" };
     const view = await show();
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
@@ -587,7 +587,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     const frame = screen.getByTestId("aomi-frame");
     expect(screen.getByTestId("composer")).toHaveAttribute(
       "data-send-disabled",
-      "true",
+      "false",
     );
     expect(screen.getByTestId("portal-shell")).toHaveAttribute(
       "aria-busy",
