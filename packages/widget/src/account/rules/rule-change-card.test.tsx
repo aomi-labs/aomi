@@ -3,14 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RuleChangePanel } from "./rule-change-card";
 
 const kit = vi.hoisted(() => ({
-  identity: {
-    address: undefined as string | undefined,
-    svmAddress: undefined as string | undefined,
-    svmCluster: "solana:mainnet",
-  },
-  wallets: [] as { family: string; address: string; label: string }[],
-  signMessage: vi.fn(async () => ({ signature: "0xsigned" })),
-  signSolanaMessage: vi.fn(async () => ({ signature: "c2lnbmVk" })),
   signOutAccount: vi.fn(async () => undefined),
   disconnect: vi.fn(async () => undefined),
 }));
@@ -38,11 +30,9 @@ const change = (extra: object = {}) => ({
       after: uniswap("400"),
     },
   ],
-  state: "awaiting_admin",
+  state: "awaiting_owner",
   proposed_by: "portal",
   expires_at: Math.floor(Date.now() / 1000) + 23 * 3600 + 600,
-  signer: null,
-  sign_message: null,
   ...extra,
 });
 const rules = {
@@ -50,8 +40,6 @@ const rules = {
   wallet_name: WALLET.name,
   revision: 4,
   rules: [],
-  admin: { kind: "aomi_managed" },
-  admin_wallets: [],
   stopped_until: null,
   pending: null,
   ask_mode: "ask_aomi",

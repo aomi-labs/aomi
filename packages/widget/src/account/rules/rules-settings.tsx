@@ -15,7 +15,6 @@ import {
   ruleUse,
   shortAddress,
   type AomiRule,
-  type AomiRuleAdmin,
   type AomiRuleCatalog,
   type AomiRuleHistoryLine,
   type AomiRulePlace,
@@ -26,7 +25,6 @@ import { useDisplayQuery } from "@aomi-labs/react";
 import { agentWalletsQuery, ruleCatalogQuery } from "@/account/account-queries";
 import { ActionsMenu, BrandMark } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
-import { useRefreshWallets } from "@/account/agent-wallets/use-refresh-wallets";
 import type { RuleFocus } from "@/account/settings-events";
 import { useShellAomi } from "@/account/transport";
 import { useNetworkOptions } from "@/controls/network-options";
@@ -37,14 +35,10 @@ import {
   PlusIcon,
   SquaresFourIcon,
   TrashIcon,
-  UserCircleIcon,
-  WalletIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { dataTable } from "@/ui/aomi/data-table";
-import { DetailRow } from "@/ui/aomi/detail-row";
-import { listGroupClass } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { Menu } from "@/ui/aomi/menu";
 import { SearchField } from "@/ui/aomi/search-field";
@@ -128,7 +122,6 @@ export function RulesSettings({
 }) {
   const aomi = useShellAomi();
   const kit = useAomiWalletKit();
-  const refreshWallets = useRefreshWallets();
   const agents = useDisplayQuery(agentWalletsQuery(aomi));
   const wallets = useMemo(
     () =>
@@ -231,9 +224,7 @@ export function RulesSettings({
       const { status, rules: saved } = await step();
       // The owner asked for it here, so saving it is approving it.
       const pending = status === "waiting" ? saved.pending : null;
-      held.set(pending ? await approveOwnChange(aomi, pending, kit) : saved);
-      // An approved change can turn a connection Instant.
-      if (pending) void refreshWallets();
+      held.set(pending ? await approveOwnChange(aomi, pending) : saved);
       setForm(null);
       if (status !== "unchanged") setNotice("Saved");
     } catch (caught) {
@@ -269,11 +260,6 @@ export function RulesSettings({
     void run(
       () => aomi.account.rules.remove(wallet.id, id),
       "Couldn’t delete that rule. Try again.",
-    );
-  const setAdmin = (admin: AomiRuleAdmin) =>
-    void run(
-      () => aomi.account.rules.revise(wallet.id, () => ({ admin })),
-      "Couldn’t change that. Try again.",
     );
 
   const counts = Object.fromEntries(
@@ -445,10 +431,6 @@ export function RulesSettings({
           </table>
         </div>
       )}
-
-      {rules ? (
-        <AdminControl rules={rules} busy={saving} onChange={setAdmin} />
-      ) : null}
 
       {form ? (
         <RuleForm
@@ -631,65 +613,6 @@ function RuleHistory({ lines }: { lines: AomiRuleHistoryLine[] | null }) {
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-const adminKey = (admin: AomiRuleAdmin) =>
-  admin.kind === "wallet" ? `${admin.family}:${admin.address}` : "aomi";
-
-/**
- * Who approves a change that gives the agent more: you on Aomi, or one linked
- * wallet's signature. Nothing to choose without a linked wallet.
- */
-function AdminControl({
-  rules,
-  busy,
-  onChange,
-}: {
-  rules: AomiWalletRules;
-  busy: boolean;
-  onChange: (admin: AomiRuleAdmin) => void;
-}) {
-  const options: AomiRuleAdmin[] = [
-    { kind: "aomi_managed" },
-    ...rules.admin_wallets,
-  ];
-  if (!options.some((one) => adminKey(one) === adminKey(rules.admin)))
-    options.push(rules.admin);
-  if (options.length < 2) return null;
-  return (
-    <div className={listGroupClass}>
-      <DetailRow
-        label="Who can loosen rules"
-        hint="Stricter rules never need approval."
-      >
-        <Menu
-          label="Who can loosen rules"
-          align="end"
-          value={adminKey(rules.admin)}
-          disabled={busy}
-          options={options.map((admin) =>
-            admin.kind === "wallet"
-              ? {
-                  id: adminKey(admin),
-                  label: shortAddress(admin.address),
-                  detail: "This wallet must sign",
-                  leading: <WalletIcon className="size-4" />,
-                }
-              : {
-                  id: adminKey(admin),
-                  label: "You",
-                  detail: "Signed in to Aomi",
-                  leading: <UserCircleIcon className="size-4" />,
-                },
-          )}
-          onChange={(id) => {
-            const admin = options.find((one) => adminKey(one) === id);
-            if (admin && id !== adminKey(rules.admin)) onChange(admin);
-          }}
-        />
-      </DetailRow>
     </div>
   );
 }

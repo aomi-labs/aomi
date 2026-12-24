@@ -363,7 +363,7 @@
       "cap": false,
       "price": "free",
       "summary": "Tighten a wallet, or ask to loosen it",
-      "description": "Ask for an agent wallet's rules to change. A rule says you may spend, take out, borrow or send up to an amount of a token, somewhere, without asking. `set` adds rules, and `remove` drops them by the id aomi_wallet gives; every other rule stays. A transaction has to fit every rule that covers it, and one no rule covers waits for the owner. A change that only takes power away is live at once: status `applied`. Any change that gives the wallet more power, or names a different admin, only waits: status `waiting`, with change_id and approve_url. Give the human approve_url; they approve or decline it in Aomi, and nothing changes until they do. You cannot approve a change, and no tool here can. A change that waits replaces one an agent filed earlier that is still waiting, never one the owner filed, and a client may file three of them per wallet per hour. A change that is applied ends whatever change was waiting on the wallet, the owner's own included, since that one was asked against the old rules.",
+      "description": "Ask for an agent wallet's rules to change. A rule says you may spend, take out, borrow or send up to an amount of a token, somewhere, without asking. `set` adds rules, and `remove` drops them by the id aomi_wallet gives; every other rule stays. A transaction has to fit every rule that covers it, and one no rule covers waits for the owner. A change that only takes power away is live at once: status `applied`. Any change that gives the wallet more power only waits: status `waiting`, with change_id and approve_url. Give the human approve_url; they approve or decline it in Aomi, and nothing changes until they do. You cannot approve a change, and no tool here can. A change that waits replaces one an agent filed earlier that is still waiting, never one the owner filed, and a client may file three of them per wallet per hour. A change that is applied ends whatever change was waiting on the wallet, the owner's own included, since that one was asked against the old rules.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -457,24 +457,6 @@
               "type": "string"
             },
             "description": "The ids of rules to remove, from aomi_wallet."
-          },
-          "admin": {
-            "type": "object",
-            "description": "Who may loosen the rules from now on: {\"kind\":\"aomi_managed\"} (the owner approves in Aomi) or one entry of `admin_wallets` from aomi_wallet (only that wallet's signature loosens anything). Always waits for the owner.",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": ["aomi_managed", "wallet"]
-              },
-              "family": {
-                "type": "string",
-                "enum": ["evm", "svm"]
-              },
-              "address": {
-                "type": "string"
-              }
-            },
-            "required": ["kind"]
           },
           "instant_here": {
             "type": "boolean",

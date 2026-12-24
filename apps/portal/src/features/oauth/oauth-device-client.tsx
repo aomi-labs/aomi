@@ -31,7 +31,7 @@ type Step =
   | ({ step: "confirm" } & DeviceRequest)
   | ({ step: "unsaved"; note?: string } & DeviceRequest)
   | { step: "enter" }
-  | { step: "connected"; name?: string; note?: string }
+  | { step: "connected"; name?: string }
   | { step: "denied" }
   | { step: "failed" };
 
@@ -154,7 +154,7 @@ export function DeviceSheet() {
       : { saved: true };
     setState(
       saved
-        ? { step: "connected", name: request.name, note }
+        ? { step: "connected", name: request.name }
         : { ...request, step: "unsaved", note },
     );
     setPending(false);
@@ -327,7 +327,6 @@ export function DeviceSheet() {
       {state.step === "connected" ? (
         <div className={cn(sheetBody, "items-center")}>
           <CheckCircleIcon className="text-aomi-success size-12" />
-          {state.note ? <Notice>{state.note}</Notice> : null}
         </div>
       ) : null}
     </AomiSheet>

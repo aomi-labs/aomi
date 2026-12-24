@@ -1945,18 +1945,15 @@ describe("aomi rules", () => {
   const WALLET = "6f1c2b8e-0000-4000-8000-000000000001";
   const CHANGE = "9a000000-0000-4000-8000-000000000009";
   const ID = "spend:app:uniswap:usdc";
-  const ADMIN = { kind: "wallet", family: "evm", address: "0xAdmin" };
   const UNTIL = Date.UTC(2099, 11, 11, 23, 59, 59) / 1000;
   const change = {
     id: CHANGE,
     agent_wallet_id: WALLET,
     wallet_name: "Trading wallet",
     lines: [{ text: "Uniswap · a day: 200 → 400 USDC", loosens: true }],
-    state: "awaiting_admin",
+    state: "awaiting_owner",
     proposed_by: "cli",
     expires_at: Math.floor(Date.now() / 1000) + 23 * 3600 + 600,
-    signer: null,
-    sign_message: null,
   };
   const uniswap = {
     id: ID,
@@ -1981,8 +1978,6 @@ describe("aomi rules", () => {
         held: "8",
       },
     ],
-    admin: { kind: "aomi_managed" },
-    admin_wallets: [ADMIN],
     stopped_until: null,
     pending: null as object | null,
     ask_mode: "ask_aomi",
@@ -2030,13 +2025,12 @@ describe("aomi rules", () => {
     for (const key of Object.values(paths)) delete routes[key];
   });
 
-  it("lists who approves, each rule with what it used, and a waiting change", async () => {
+  it("lists each rule with what it used, and a waiting change", async () => {
     routes[paths.rules] = waiting;
     const { code, stdout } = await rules();
     expect(code).toBe(0);
     expect(stdout.split("\n")).toEqual([
       `Trading wallet  ${WALLET}`,
-      "  Changes that give the agent more: you approve on Aomi",
       `  ${"ID".padEnd(ID.length)}  RULE                                   USED                 UNTIL`,
       `  ${ID}  Spend up to 200 USDC a day on Uniswap  120 / 200 (+8 held)  2099-12-11 UTC`,
       `  Pending ${CHANGE} · 23 h left`,
@@ -2108,23 +2102,6 @@ describe("aomi rules", () => {
     ).toEqual([{ set: [raised] }, { remove: [ID] }]);
   });
 
-  it("leaves a change an admin wallet must sign waiting, with its page", async () => {
-    routes[paths.write] = {
-      status: "waiting",
-      rules: { ...body, admin: ADMIN, pending: { ...change, signer: ADMIN } },
-    };
-    const { code, stdout } = await rules(
-      "add",
-      JSON.stringify(raised),
-      "--yes",
-    );
-    expect(code).toBe(3);
-    expect(requests.some((r) => r.key === paths.approve)).toBe(false);
-    expect(stdout).toContain(
-      `Sign at ${BASE}/rules/${CHANGE}   0xAdmin must sign`,
-    );
-  });
-
   it("removes a rule by id, and refuses one the wallet doesn't hold", async () => {
     routes[paths.write] = { status: "applied", rules: { ...body, rules: [] } };
     expect((await rules("remove", ID)).code).toBe(0);
@@ -2163,16 +2140,6 @@ describe("aomi rules", () => {
     expect(stdout).toContain("Approved\nTrading wallet");
     const sent = requests.find((r) => r.key === paths.approve);
     expect(sent).toMatchObject({ auth: "Bearer session-token", body: "{}" });
-  });
-
-  it("prints the page to sign on when an admin wallet must sign", async () => {
-    routes[paths.change] = { ...change, signer: ADMIN, sign_message: "x" };
-    const { code, stdout } = await rules("approve", CHANGE);
-    expect(code).toBe(3);
-    expect(stdout).toContain(
-      `Needs the signature of 0xAdmin. Sign at ${BASE}/rules/${CHANGE}`,
-    );
-    expect(requests.some((r) => r.key === paths.approve)).toBe(false);
   });
 
   it("declines a change, and refuses one that is no longer waiting", async () => {

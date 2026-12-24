@@ -73,17 +73,8 @@ export type AomiRuleView = {
   held: string;
 };
 
-/** Who may loosen a wallet's rules: the owner on Aomi, or only a wallet's signature. */
-export type AomiRuleAdmin = { kind: "aomi_managed" } | AomiRuleAdminWallet;
-
-export type AomiRuleAdminWallet = {
-  kind: "wallet";
-  family: AomiWalletFamily;
-  address: string;
-};
-
 const CHANGE_STATES = [
-  "awaiting_admin",
+  "awaiting_owner",
   "applied",
   "declined",
   "expired",
@@ -100,7 +91,7 @@ export type AomiRuleChangeLine = {
   after: AomiRule | null;
 };
 
-/** A filed rule change, waiting for the admin or already decided. */
+/** A filed rule change, waiting for the owner or already decided. */
 export type AomiRuleChange = {
   id: string;
   agent_wallet_id: string;
@@ -111,10 +102,6 @@ export type AomiRuleChange = {
   proposed_by: string;
   /** Unix seconds. */
   expires_at: number;
-  /** Set when only this wallet's signature approves the change. */
-  signer: AomiRuleAdminWallet | null;
-  /** The exact UTF-8 text `signer` signs. */
-  sign_message: string | null;
 };
 
 export type AomiWalletRules = {
@@ -123,9 +110,6 @@ export type AomiWalletRules = {
   /** 0 for a wallet whose rules never changed. */
   revision: number;
   rules: AomiRuleView[];
-  admin: AomiRuleAdmin;
-  /** The account's own wallets that may become the admin. */
-  admin_wallets: AomiRuleAdminWallet[];
   /** Unix seconds while the agent stopped the wallet. */
   stopped_until: number | null;
   pending: AomiRuleChange | null;
@@ -138,15 +122,12 @@ export type AomiRulesChangeRequest = {
   /** The `revision` read; a moved one fails with `rules_changed`. */
   revision?: number;
   rules?: AomiRule[];
-  admin?: AomiRuleAdmin;
-  /** Connection keys to make Instant on this wallet. */
-  instant?: string[];
 };
 
 /** Rules an app asks for: ones to add or put in place, ids to remove. */
 export type AomiRulesProposal = { set?: AomiRule[]; remove?: string[] };
 
-/** `waiting`: the change is in `rules.pending` until the admin approves. */
+/** `waiting`: the change is in `rules.pending` until the owner approves. */
 export type AomiRulesChangeResult = {
   status: "applied" | "waiting" | "unchanged";
   rules: AomiWalletRules;
@@ -205,10 +186,7 @@ export const RULE_ERROR_CODES = {
   /** The rules moved since they were read: read again and retry. */
   changed: "rules_changed",
   changePending: "rules_change_pending",
-  /** The admin is a wallet: only its signature approves. */
-  signatureRequired: "rules_signature_required",
-  signatureInvalid: "rules_signature_invalid",
-  /** A portal approval without a wallet signature needs a recent sign-in. */
+  /** Approving needs a recent sign-in. */
   loginStale: "login_stale",
 } as const;
 
@@ -304,23 +282,7 @@ export function ruleUse(view: Pick<AomiRuleView, "rule" | "used">) {
   return Math.min(Number(view.used) / limit, 1);
 }
 
-const { invalid, family, list, text } = responseReader("rules");
-
-function parseAdminWallet(value: unknown): AomiRuleAdminWallet {
-  const record = asRecord(value);
-  return {
-    kind: "wallet",
-    family: family(record?.family),
-    address: text(record?.address, "admin.address"),
-  };
-}
-
-function parseAdmin(value: unknown): AomiRuleAdmin {
-  const kind = asRecord(value)?.kind;
-  if (kind === "aomi_managed") return { kind };
-  if (kind === "wallet") return parseAdminWallet(value);
-  throw invalid(`unsupported admin: ${String(kind)}`);
-}
+const { invalid, list, text } = responseReader("rules");
 
 function seconds(value: unknown, field: string): number {
   if (typeof value !== "number") throw invalid(`${field} must be a number`);
@@ -356,9 +318,6 @@ export function parseRuleChange(value: unknown): AomiRuleChange {
     proposed_by:
       typeof record.proposed_by === "string" ? record.proposed_by : "",
     expires_at: seconds(record.expires_at, "change.expires_at"),
-    signer: asRecord(record.signer) ? parseAdminWallet(record.signer) : null,
-    sign_message:
-      typeof record.sign_message === "string" ? record.sign_message : null,
   };
 }
 
@@ -379,10 +338,6 @@ export function parseWalletRules(value: unknown): AomiWalletRules {
         held: text(view?.held, "rule.held"),
       };
     }),
-    admin: parseAdmin(record.admin),
-    admin_wallets: list(record.admin_wallets, "admin_wallets").map(
-      parseAdminWallet,
-    ),
     stopped_until: numberOrNull(record.stopped_until),
     pending: asRecord(record.pending) ? parseRuleChange(record.pending) : null,
     ask_mode: askModeOf(record.ask_mode),
@@ -432,7 +387,7 @@ export function parseRuleCatalog(value: unknown): AomiRuleCatalog {
 export class AccountRulesTransport {
   constructor(private readonly requestResponse: RequestResponse) {}
 
-  /** The wallet's rules, its admin and any waiting change. */
+  /** The wallet's rules and any waiting change. */
   async get(
     agentWalletId: string,
     options: { signal?: AbortSignal } = {},
@@ -443,9 +398,8 @@ export class AccountRulesTransport {
   }
 
   /**
-   * Change the rules, the admin or which connections are Instant. A change
-   * that only takes power away answers `applied`; any other answers
-   * `waiting`, with the change in `rules.pending`.
+   * Change the rules. A change that only takes power away answers `applied`;
+   * any other answers `waiting`, with the change in `rules.pending`.
    */
   async change(
     agentWalletId: string,
@@ -552,18 +506,12 @@ export class AccountRulesTransport {
   }
 
   /**
-   * Approve a waiting change. When it names a `signer`, pass that wallet's
-   * signature over `sign_message`. Without one, a portal session must have
-   * signed in within the last 10 minutes (403 `login_stale`).
+   * Approve a waiting change. The session must have signed in within the last
+   * 10 minutes (403 `login_stale`).
    */
-  async approveChange(
-    changeId: string,
-    options: { signature?: string } = {},
-  ): Promise<AomiWalletRules> {
+  async approveChange(changeId: string): Promise<AomiWalletRules> {
     return parseWalletRules(
-      await this.request("POST", rulePaths.approve(changeId), {
-        body: options.signature ? { signature: options.signature } : {},
-      }),
+      await this.request("POST", rulePaths.approve(changeId), { body: {} }),
     );
   }
 

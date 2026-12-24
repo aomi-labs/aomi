@@ -877,7 +877,7 @@ describe("CommitSignPanel · approvals", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
     const approve = await screen.findByRole("button", {
-      name: "Approve transaction",
+      name: "Send transaction",
     });
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
     fireEvent.click(approve);
@@ -924,7 +924,7 @@ describe("CommitSignPanel · approvals", () => {
     const { handle } = await open(parked(), refusal);
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Approve transaction" }),
+      await screen.findByRole("button", { name: "Send transaction" }),
     );
     expect(await screen.findByText(message)).toBeTruthy();
   });
@@ -938,34 +938,184 @@ describe("CommitSignPanel · approvals", () => {
     expect(
       await screen.findByText(/^From @HooditBot · expires in/),
     ).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Approve transaction" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Send transaction" }));
     expect(
       await screen.findByText("This wallet is paused. Nothing was signed."),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
   });
 
-  it("shows the rule that refused an approval, with no Approve left", async () => {
-    const message =
-      "Over limit: 170 of 200 USDC on Base used today, and this spends 50.";
-    const { handle } = await open(parked(), {
-      code: "commit_rule_over_cap",
-      status: 403,
+  it("shows a request over a rule with Approve once, and raises the rule before approving", async () => {
+    const rule = {
+      id: "spend:app:uniswap:usdc",
+      action: "spend",
+      token: "eip155:8453/erc20:0xusdc",
+      limit: { amount: "200", per: "day" },
+      place: { kind: "app", id: "uniswap" },
+      since: 1_760_000_000,
+      symbol: "USDC",
+    };
+    const raised = { ...rule, limit: { amount: "270", per: "day" } };
+    const rules = {
       agent_wallet_id: "g-1",
       wallet_name: "Trading",
-      rule: { message, cap: "200000000", used: "170000000" },
-    });
+      revision: 3,
+      rules: [{ rule, label: "Uniswap", sentence: "", used: "120", held: "0" }],
+      stopped_until: null,
+      pending: null,
+      ask_mode: "ask_aomi",
+    };
+    const saved: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith("/agent-wallets"))
+          return Response.json({
+            pause_all: false,
+            wallets: [
+              {
+                id: "g-1",
+                name: "Trading",
+                addresses: [{ family: "evm", address: signer, wallet_id: "w" }],
+                connections: [],
+              },
+            ],
+          });
+        if (path.endsWith("/g-1/rules")) {
+          if (init?.method !== "POST") return Response.json(rules);
+          saved.push(JSON.parse(String(init.body)));
+          return Response.json({ status: "applied", rules });
+        }
+        return Response.json({ connections: [] });
+      }),
+    );
+    const { handle, writes } = await open(
+      parked({
+        rules: {
+          asks: [
+            {
+              reason: "over_rule",
+              title: "Above your rule · 70 USDC over",
+              detail: "120 used today · 80 USDC fits now",
+              allow: raised,
+            },
+          ],
+          limits: [
+            {
+              rule: rule.id,
+              label: "Uniswap · 200 USDC a day",
+              symbol: "USDC",
+              limit: "200",
+              used: "120",
+              adds: "150",
+            },
+          ],
+        },
+      } as Partial<CommitRefView>),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    // Over a rule: the check line says so, and its limit shows unasked.
+    expect(
+      await screen.findByRole("button", {
+        name: "Above your rule · 70 USDC over",
+        expanded: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Rules" })).toHaveTextContent(
+      "Uniswap · 200 USDC a day270 / 200120 USDC used today80 USDC fits now",
+    );
+    expect(screen.getByRole("button", { name: "Approve once" })).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Raise to 270 USDC a day" }),
+    );
+    // The whole list goes back with the raised rule in place of the old one.
+    await waitFor(() =>
+      expect(saved).toEqual([{ rules: [raised], revision: 3 }]),
+    );
+    await waitFor(() =>
+      expect(writes.map((write) => write.path)).toEqual([
+        expect.stringContaining("/approve"),
+      ]),
+    );
+  });
+
+  it("offers to sign in again when the login is too old to save a rule", async () => {
+    const pending = {
+      id: "change-1",
+      agent_wallet_id: "g-1",
+      wallet_name: "Trading",
+      lines: [{ text: "Send USDC to 0xb0b", loosens: true }],
+      state: "awaiting_owner",
+      proposed_by: "portal",
+      expires_at: 4_000_000_000,
+    };
+    const rule = {
+      id: "send:address:0xb0b:usdc",
+      action: "send",
+      token: "usdc",
+      place: { kind: "address", address: "0xb0b" },
+      since: 1_760_000_000,
+      symbol: "USDC",
+    };
+    const rules = {
+      agent_wallet_id: "g-1",
+      wallet_name: "Trading",
+      revision: 0,
+      rules: [],
+      stopped_until: null,
+      pending,
+      ask_mode: "ask_client",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith("/agent-wallets"))
+          return Response.json({
+            pause_all: false,
+            wallets: [
+              {
+                id: "g-1",
+                name: "Trading",
+                addresses: [{ family: "evm", address: signer, wallet_id: "w" }],
+                connections: [],
+              },
+            ],
+          });
+        if (path.endsWith("/g-1/rules"))
+          return Response.json(
+            init?.method === "POST" ? { status: "waiting", rules } : rules,
+          );
+        if (path.endsWith("/rule-changes/change-1/approve"))
+          return Response.json({ error: "login_stale" }, { status: 403 });
+        return Response.json({ connections: [] });
+      }),
+    );
+    const { handle, writes } = await open(
+      parked({
+        rules: {
+          asks: [
+            {
+              reason: "new_address",
+              title: "New address",
+              detail: "No rule names this address.",
+              allow: rule,
+            },
+          ],
+          limits: [],
+        },
+      } as Partial<CommitRefView>),
+    );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Approve transaction" }),
+      await screen.findByRole("button", { name: "Allow this address" }),
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(
-      screen.queryByRole("button", { name: "Approve transaction" }),
-    ).toBeNull();
-    expect(screen.getByRole("button", { name: "Reject request" })).toBeTruthy();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Saving a rule needs a recent sign-in. Sign in again",
+    );
+    expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
+    expect(writes).toEqual([]);
   });
 
   it("asks a session that cannot approve to sign in on Aomi", async () => {
@@ -973,7 +1123,7 @@ describe("CommitSignPanel · approvals", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     expect(await screen.findByText("Sign in on Aomi to approve.")).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: "Approve transaction" }),
+      screen.queryByRole("button", { name: "Send transaction" }),
     ).toBeNull();
   });
 });

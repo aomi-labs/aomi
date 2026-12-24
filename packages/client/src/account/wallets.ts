@@ -133,7 +133,7 @@ export class AccountWalletsTransport {
    * Create an agent wallet with both families unless `families` narrows it.
    * The portal session or an OAuth client with `aomi:act`; every connection,
    * the one that made it included, starts in its default ask mode on it.
-   * With `askMode: "instant"`, show the admin the returned approvalPath.
+   * With `askMode: "instant"`, show the owner the returned approvalPath.
    * Keep `id` to recover the wallet if the separate proposal fails.
    */
   async createAgentWallet({
@@ -149,7 +149,7 @@ export class AccountWalletsTransport {
     return { ...wallet, approvalPath: await this.requestInstant(wallet.id) };
   }
 
-  /** Propose Instant for this OAuth connection and return the portal path for admin consent. */
+  /** Propose Instant for this OAuth connection and return the portal path where the owner approves. */
   async requestInstant(walletId: string): Promise<string> {
     const path = `${agentWalletPaths.wallet(walletId)}/rules/propose`;
     const proposal = asRecord(

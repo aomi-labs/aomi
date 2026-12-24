@@ -106,13 +106,11 @@ export function useApprovalStep() {
 
 /**
  * The first ask's `allow`, saved for the agent wallet that signs `commit`:
- * the rule goes in by its id, approved here (signed in the admin wallet when
- * one must sign), then `approve` runs. A rule that can't be saved says why and
- * leaves the card open.
+ * the rule goes in by its id, approved here, then `approve` runs. A rule that
+ * can't be saved says why and leaves the card open.
  */
 function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   const aomi = useShellAomi();
-  const kit = useAomiWalletKit();
   const agents = useDisplayQuery(agentWalletsQuery(aomi));
   const allow = commit.rules?.asks[0]?.allow;
   // A commit names its signer, not its agent wallet.
@@ -125,7 +123,7 @@ function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
     try {
       const { status, rules } = await aomi.account.rules.save(wallet.id, allow);
       if (status === "waiting" && rules.pending)
-        await approveOwnChange(aomi, rules.pending, kit);
+        await approveOwnChange(aomi, rules.pending);
     } catch (caught) {
       if (rulesErrorCode(caught) === "login_stale") throw caught;
       throw new Error(

@@ -2114,14 +2114,6 @@ describe("portal surface: wallet rules", () => {
     expect(seen).toHaveLength(1);
   });
 
-  it("forwards the approval body and its signature unchanged", async () => {
-    expect(
-      (await approve({ cookie: "session=user" }, { signature: "0xsigned" }))
-        .status,
-    ).toBe(200);
-    expect(seen[0].body).toBe(JSON.stringify({ signature: "0xsigned" }));
-  });
-
   it("asks an old portal sign-in to sign in again before a click approves", async () => {
     account.sessionAgeMs = 10 * 60_000 + 1_000;
     const stale = await approve({ cookie: "session=user" }, {});
@@ -2132,11 +2124,6 @@ describe("portal surface: wallet rules", () => {
     // No creation time on the session row reads as stale, never as fresh.
     account.sessionAgeMs = null;
     expect((await approve({ cookie: "session=user" }, {})).status).toBe(403);
-    // An empty signature is no signature.
-    account.sessionAgeMs = 60 * 60_000;
-    expect(
-      (await approve({ cookie: "session=user" }, { signature: "" })).status,
-    ).toBe(403);
     expect(seen).toHaveLength(0);
   });
 
@@ -2162,24 +2149,11 @@ describe("portal surface: wallet rules", () => {
     expect(seen).toHaveLength(1);
   });
 
-  it("exempts a wallet signature from the recent sign-in", async () => {
+  it("declines and files a change at any age of sign-in", async () => {
     account.sessionAgeMs = 24 * 60 * 60_000;
-    expect(
-      (await approve({ cookie: "session=user" }, { signature: "0xsigned" }))
-        .status,
-    ).toBe(200);
-    expect(
-      (
-        await approve(
-          { authorization: "Bearer user" },
-          { signature: "0xsigned" },
-        )
-      ).status,
-    ).toBe(200);
-    // Declining and filing a change take power away or wait for the admin: any age.
     expect((await call("portal user", "POST", "/v1/account/rule-changes/ch-1/decline")).status).toBe(200);
     expect((await call("portal user", "POST", "/v1/account/agent-wallets/g-1/rules")).status).toBe(200);
-    expect(seen).toHaveLength(4);
+    expect(seen).toHaveLength(2);
   });
 
   it.each([

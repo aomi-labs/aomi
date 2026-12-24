@@ -143,14 +143,7 @@ export function changeRows(
   for (const { text, loosens, before, after } of lines) {
     const rule = after ?? before;
     if (!rule) {
-      const [title = text, ...rest] = text.split(": ");
-      rows.set(text, {
-        rule: null,
-        title,
-        line: rest.join(": "),
-        value: "",
-        loosens,
-      });
+      rows.set(text, { rule: null, title: text, line: "", value: "", loosens });
       continue;
     }
     const key = rule.id ?? text;
@@ -198,8 +191,7 @@ export function changeTitle(
   const rows = changeRows(change, catalog);
   const [row] = rows;
   if (rows.length !== 1 || !row) return `${rows.length} rule changes`;
-  if (!row.rule)
-    return row.line ? `Change ${row.title.toLowerCase()}` : row.title;
+  if (!row.rule) return row.title;
   const { before, after } = change.lines[0]!;
   const place = placeLabel(row.rule.place, catalog).replace(/^Any/, "any");
   if (!after) return `Remove ${place} rule`;

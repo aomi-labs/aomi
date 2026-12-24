@@ -105,15 +105,6 @@ function mayApprove(principal: Exclude<Principal, { kind: "none" }>): boolean {
   return principal.kind !== "widget" && !principal.guest;
 }
 
-/** Whether a JSON body carries a wallet `signature`; the forwarded request keeps its body. */
-async function carriesSignature(request: Request): Promise<boolean> {
-  const body = (await request
-    .clone()
-    .json()
-    .catch(() => null)) as { signature?: unknown } | null;
-  return typeof body?.signature === "string" && body.signature.length > 0;
-}
-
 /** A sign-in within `FRESH_LOGIN_SECONDS`; one with no readable creation time is stale. */
 function signedInRecently(
   principal: Extract<Principal, { kind: "cookie" | "session_bearer" }>,
@@ -336,12 +327,11 @@ async function serve(
       { code: "commit_approval_forbidden", status: 403 },
       { status: 403 },
     );
-  // Approving with a click is only as strong as the login: an old session signs in again. A session sent as a
+  // An approval is only as strong as the login: an old session signs in again. A session sent as a
   // bearer is the cookie's own token, so it gets no exemption.
   if (
     row.freshLogin &&
     (principal.kind === "cookie" || principal.kind === "session_bearer") &&
-    !(await carriesSignature(request)) &&
     !signedInRecently(principal, ctx.now())
   )
     return Response.json({ error: "login_stale" }, { status: 403 });

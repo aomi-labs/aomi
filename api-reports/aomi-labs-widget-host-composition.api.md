@@ -398,7 +398,6 @@ export type ConsentWalletsProps = {
 export type ConsentWalletsState = {
     ready: boolean;
     update: AomiConnectionWalletsUpdate | null;
-    instant?: string[];
 };
 
 // @public

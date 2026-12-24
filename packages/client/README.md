@@ -376,12 +376,12 @@ const wallet = await aomi.account.wallets.createAgentWallet({
 });
 if (wallet.approvalPath) {
   const review = new URL(wallet.approvalPath, "https://aomi.chat");
-  // Show review.href to the wallet admin for approval.
+  // Show review.href to the wallet's owner for approval.
 }
 ```
 
 The OAuth connection needs `aomi:act`. Only that connection can gain Instant
-on this wallet, and only after the admin approves. Wallet rules still apply.
+on this wallet, and only after the owner approves. Wallet rules still apply.
 Creation and the proposal are separate requests. If the proposal fails after
 creation, the wallet still exists. Use
 `await aomi.account.wallets.requestInstant(storedWalletId)` to get a new

@@ -46,8 +46,6 @@ describe("shared account transport", () => {
             wallet_name: "Trading",
             revision: 2,
             rules: [],
-            admin: { kind: "aomi_managed" },
-            admin_wallets: [],
             stopped_until: null,
             pending: null,
             ask_mode: "ask_aomi",
@@ -61,12 +59,12 @@ describe("shared account transport", () => {
       .mockResolvedValueOnce("aomi_wst_new");
     const { rules } = createShellTransport("https://portal.example", bearer)
       .aomi.account;
-    await rules.change("w", { revision: 1, instant: ["oauth:c1"] });
+    await rules.change("w", { revision: 1, rules: [] });
     expect(bearer.mock.calls).toEqual([
       [{ forceRefresh: false }],
       [{ forceRefresh: true }],
     ]);
-    const body = JSON.stringify({ revision: 1, instant: ["oauth:c1"] });
+    const body = JSON.stringify({ revision: 1, rules: [] });
     expect(fetcher.mock.calls[0][1].body).toBe(body);
     expect(fetcher.mock.calls[1][1].body).toBe(body);
   });

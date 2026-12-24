@@ -4,7 +4,6 @@ import {
   tokenChainLabel,
   type Aomi,
   type AomiRule,
-  type AomiRuleAdmin,
   type AomiRuleChange,
   type AomiRulesChangeResult,
   type AomiRulesProposal,
@@ -39,17 +38,9 @@ const changeLines = (change: AomiRuleChange) =>
 const day = (seconds: number) =>
   `${new Date(seconds * 1000).toISOString().slice(0, 10)} UTC`;
 
-const adminOf = (admin: AomiRuleAdmin) =>
-  admin.kind === "wallet"
-    ? `${admin.address} (${admin.family}) approves by signing`
-    : "you approve on Aomi";
-
-/** One wallet: who approves, its rules with what they used, any waiting change. */
+/** One wallet: its rules with what they used, any waiting change. */
 export function rulesLines(rules: AomiWalletRules): string[] {
-  const lines = [
-    `${rules.wallet_name}  ${rules.agent_wallet_id}`,
-    `  Changes that give the agent more: ${adminOf(rules.admin)}`,
-  ];
+  const lines = [`${rules.wallet_name}  ${rules.agent_wallet_id}`];
   if (!rules.rules.length) lines.push("  No rules: every request asks you");
   else
     lines.push(
@@ -129,7 +120,7 @@ export async function history(flags: Flags): Promise<void> {
   ]).forEach((row) => out(row));
 }
 
-/** The change, when it still waits for the admin and is `--wallet`'s. */
+/** The change, when it still waits for the owner and is `--wallet`'s. */
 async function open(
   aomi: Aomi,
   id: string,
@@ -146,7 +137,7 @@ async function open(
       throw new CliError(`No rule change ${id} on this account`);
     throw error;
   }
-  if (change.state !== "awaiting_admin")
+  if (change.state !== "awaiting_owner")
     throw new CliError(
       `This change isn't waiting for approval (${change.state})`,
     );
@@ -178,24 +169,11 @@ function refusal(error: unknown, url: string): never {
   throw error;
 }
 
-/** The page where an admin wallet signs; exit 3, nothing was approved. */
-function needsSignature(flags: Flags, change: AomiRuleChange): void {
-  const url = changeUrl(flags, change.id);
-  if (flags.json) json({ ...change, url });
-  else {
-    changeLines(change).forEach((line) => out(line));
-    out(`Needs the signature of ${change.signer!.address}. Sign at ${url}`);
-  }
-  process.exitCode = 3;
-}
-
 const decide =
   (verb: "approve" | "decline", done: string) =>
   async (flags: Flags, id: string): Promise<void> => {
     const aomi = await connect(flags);
-    const change = await open(aomi, id, flags);
-    if (verb === "approve" && change.signer)
-      return needsSignature(flags, change);
+    await open(aomi, id, flags);
     try {
       const rules = await aomi.account.rules[`${verb}Change`](id);
       if (flags.json) return json(rules);
@@ -206,7 +184,7 @@ const decide =
     }
   };
 
-/** `aomi rules approve <id>`: a change that needs a wallet's signature prints its page. */
+/** `aomi rules approve <id>`: the change applies. */
 export const approve = decide("approve", "Approved");
 
 /** `aomi rules decline <id>`: the rules stay as they are. */
@@ -215,8 +193,7 @@ export const decline = decide("decline", "Declined");
 /**
  * Writes, or asks for `proposal` where this sign-in may not write, and says
  * how it landed: applied, unchanged, or waiting for approval. With `--yes` a
- * change you approve on Aomi is approved here too; one an admin wallet must
- * sign prints its page. Waiting exits 3.
+ * waiting change is approved here too. Waiting exits 3.
  */
 async function report(
   flags: WriteFlags,
@@ -235,7 +212,7 @@ async function report(
     .catch((error: unknown) => refusal(error, baseUrlOf(flags)));
   let { status, rules } = result;
   const filed = status === "waiting" ? rules.pending : null;
-  if (filed && !filed.signer && flags.yes)
+  if (filed && flags.yes)
     try {
       rules = await aomi.account.rules.approveChange(filed.id);
       status = "applied";
@@ -255,11 +232,9 @@ async function report(
     if (status === "waiting" && filed) {
       changeLines(filed).forEach((line) => out(`  ${line}`));
       out(
-        filed.signer
-          ? `Sign at ${changeUrl(flags, filed.id)}   ${filed.signer.address} must sign`
-          : asked
-            ? `Approve at ${changeUrl(flags, filed.id)}`
-            : `aomi rules approve ${filed.id}`,
+        asked
+          ? `Approve at ${changeUrl(flags, filed.id)}`
+          : `aomi rules approve ${filed.id}`,
       );
     }
   }

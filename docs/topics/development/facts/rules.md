@@ -44,20 +44,19 @@ proposes a change with `POST …/rules/propose`.
 ## Rule changes
 
 A write that only takes power away applies at once. One that gives the agent
-more is filed as a **rule change** and waits for the admin: the owner on Aomi,
-or, when the admin is a wallet, only that wallet's signature over the change's
-`sign_message`. A click approval needs a portal sign-in from the last ten
-minutes. Each line of a change carries its `text`, whether it `loosens`, and the
-rule `before` and `after` it. The change card has one row per rule with the
+more is filed as a **rule change** and waits for the owner, signed in on Aomi or
+in their own Telegram chat. A web approval needs a portal sign-in from the last
+ten minutes. Each line of a change carries its `text`, whether it `loosens`, and
+the rule `before` and `after` it. The change card has one row per rule with the
 value before → after (amber when it gives more), and Decline and Approve rule
-change (or Sign in wallet). It appears on `/rules/:id` and,
-when the agent filed the change, in the chat's To sign group. Only there is it
-laid out like a transaction to sign: with its steps (Proposed, Approve, Active),
-the wallet, and the exact lines behind "Rule checked".
+change. It appears on `/rules/:id` and, when the agent filed the change, in the
+chat's To sign group. Only there is it laid out like a transaction to sign: with
+its steps (Proposed, Approve, Active), the wallet, and the exact lines behind
+"Rule checked".
 
 Settings › Rules has no approval step: a change the owner makes there is
-approved by saving it. When the sign-in is too old or the admin wallet did not
-sign, the change is dropped and the form says why.
+approved by saving it. When the sign-in is too old, the change is dropped and
+the form says why.
 
 ## Settings › Rules
 
@@ -67,8 +66,7 @@ No limit and History, a search and an app filter. A row shows the app's logo,
 the rule, its limit, chains and what it used, with any held part, and edits or
 deletes it. New rule offers Take out and
 Borrow only at an app whose catalog `actions` include them; Take out also
-offers the wallet's Portfolio positions. The admin is one quiet control above
-the list.
+offers the wallet's Portfolio positions.
 
 ## To sign
 
@@ -79,7 +77,7 @@ as `label  used+adds / limit` over a bar of used, added and over. The buttons
 are Reject / Send transaction, or Reject / Approve once with an ask: approving once lets this
 commit through and changes no rule. An ask's `allow` becomes a button ("Raise
 to 270 USDC a day", "Allow this address") that saves the rule, approves the
-resulting change (signing it when an admin wallet must), then approves the
+resulting change, then approves the
 commit. A rule that can't be saved leaves nothing waiting; the card says why and
 stays open. An MCP or OAuth session that approves a commit that asks gets 403
 `commit_approval_forbidden`. A simulation's `positions` appear under "What
@@ -164,5 +162,5 @@ The session shares concurrent GETs per commit. Failed background reads retry aft
 An OAuth client with `aomi:act` can pass `askMode: "instant"` to
 `createAgentWallet`. The SDK creates the wallet, then calls `requestInstant`
 to propose Instant for the calling connection. The app presents the returned
-`/rules/:changeId` path to the wallet admin. The proposal grants no signing
+`/rules/:changeId` path to the wallet's owner. The proposal grants no signing
 authority until approved.

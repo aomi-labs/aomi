@@ -84,7 +84,7 @@ describe("a rule change", () => {
     ["Lower Aave limit", [line({ before: raised, after: DAILY })]],
     ["Add Aave rule", [line({ after: DAILY })]],
     ["Remove any app rule", [line({ before: DEFAULT })]],
-    ["Change admin", [line({ text: "Admin: Aomi-managed → wallet 0x1…2" })]],
+    ["Instant for Claude", [line({ text: "Instant for Claude" })]],
     [
       "2 rule changes",
       [line({ after: DAILY }), line({ text: "Instant for Claude" })],

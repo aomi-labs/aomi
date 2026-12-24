@@ -428,8 +428,7 @@ export const PORTAL_SESSION = "portal_session";
 export const OWNER_SESSION = "owner_session";
 
 /**
- * How recent a portal sign-in must be to approve a policy change with a click.
- * A wallet signature in the body proves the admin instead.
+ * How recent a portal sign-in must be to approve a rule change.
  */
 export const FRESH_LOGIN_SECONDS = 10 * 60;
 
@@ -456,8 +455,7 @@ export type Route = {
   approve?: true;
   /**
    * The session, cookie or bearer, must have signed in within
-   * `FRESH_LOGIN_SECONDS`, unless the body carries a wallet `signature`;
-   * else 403 `login_stale`.
+   * `FRESH_LOGIN_SECONDS`; else 403 `login_stale`.
    */
   freshLogin?: true;
   /** backend: a /v1 name for a backend /api route, `[the /v1 prefix, the backend's]`. */

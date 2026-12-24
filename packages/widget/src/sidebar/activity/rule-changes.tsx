@@ -26,7 +26,7 @@ export function useRuleChanges(ids: readonly string[]) {
         setChanges(
           read.filter(
             (change): change is AomiRuleChange =>
-              change?.state === "awaiting_admin",
+              change?.state === "awaiting_owner",
           ),
         );
     });

@@ -77,7 +77,7 @@ describe("aomi.account", () => {
     );
   });
 
-  it("requests Instant only for the creating connection and returns the admin review path", async () => {
+  it("requests Instant only for the creating connection and returns the owner's review path", async () => {
     const { aomi, calls } = backend({
       "POST /v1/account/agent-wallets": () =>
         Response.json({ id: "aw_1", name: "Trading" }),
@@ -370,8 +370,6 @@ describe("aomi.account", () => {
           held: "0",
         },
       ],
-      admin: { kind: "aomi_managed" },
-      admin_wallets: [],
       stopped_until: null,
       pending: null,
       ask_mode: "ask_aomi",

@@ -8,11 +8,9 @@ import {
   SlidersHorizontalIcon,
 } from "@/icons/ui-icons";
 import {
-  shortAddress,
   type AccountTransport,
   type AomiRuleCatalog,
   type AomiRuleChange,
-  type AomiRuleAdminWallet,
   type AomiWalletRules,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
@@ -29,126 +27,27 @@ import { Notice } from "@/ui/aomi/notice";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import { useAomiWalletKit } from "@/wallet/context";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
-import { utf8ToBase64 } from "@/wallet/account/encoding";
-import type { AomiWalletKit } from "@/wallet/types";
 import { ChainStack, RuleTokenMark } from "./rule-marks";
 import { changeRows, changeTitle, type ChangeRowView } from "./rules-model";
-import {
-  RuleChangeError,
-  rulesErrorCode,
-  rulesFailure,
-  sameWallet,
-  timeUntil,
-} from "./rules-format";
+import { rulesErrorCode, rulesFailure, timeUntil } from "./rules-format";
 
 /** The client a rule change is read and decided with. */
 export type RulesClient = { account: Pick<AccountTransport, "rules"> };
 
-const familyName = (family: AomiRuleAdminWallet["family"]) =>
-  family === "evm" ? "EVM" : "Solana";
-
-/** The address connected here for a wallet family, if any. */
-export const connectedAddress = (
-  kit: Pick<AomiWalletKit, "identity">,
-  family: AomiRuleAdminWallet["family"],
-) => (family === "evm" ? kit.identity.address : kit.identity.svmAddress);
-
-/** The signer's name among the account's wallets, else its short address. */
-export function walletName(
-  wallet: AomiRuleAdminWallet,
-  kit: Pick<AomiWalletKit, "wallets">,
-): string {
-  const row = kit.wallets.find((entry) =>
-    sameWallet(wallet, entry.family, entry.address),
-  );
-  const short = shortAddress(wallet.address);
-  return row?.label && row.label !== short ? `${row.label} (${short})` : short;
-}
-
-/**
- * The wallet of the signer's family connected here: null when it is the
- * signer, else what to tell the user.
- */
-function signerProblem(
-  signer: AomiRuleAdminWallet,
-  kit: AomiWalletKit,
-): string | null {
-  const connected = connectedAddress(kit, signer.family);
-  const sign =
-    signer.family === "evm" ? kit.signMessage : kit.signSolanaMessage;
-  const wanted = walletName(signer, kit);
-  if (!connected)
-    return `Connect ${wanted} to sign. No ${familyName(signer.family)} wallet is connected.`;
-  if (!sameWallet(signer, signer.family, connected))
-    return `Connect ${wanted} to sign. ${shortAddress(connected)} is connected now.`;
-  return sign ? null : `${wanted} can't sign messages here.`;
-}
-
-/** Ask the connected wallet of the signer's family to sign the exact text. */
-async function signChange(
-  signer: AomiRuleAdminWallet,
-  message: string,
-  kit: AomiWalletKit,
-): Promise<string> {
-  if (signer.family === "evm") {
-    if (!kit.signMessage) throw new Error("No EVM signer");
-    return (await kit.signMessage({ non_typed_data: message })).signature;
-  }
-  if (!kit.signSolanaMessage) throw new Error("No Solana signer");
-  const signed = await kit.signSolanaMessage({
-    signer: signer.address,
-    message: utf8ToBase64(message),
-    cluster: kit.identity.svmCluster,
-    description: "Approve a rule change for your agent wallet.",
-  });
-  return signed.signature;
-}
-
-/**
- * Approve a waiting change: with the admin wallet's signature over its exact
- * text when a wallet is the admin, else as the signed-in owner.
- */
-async function approveRuleChange(
-  client: RulesClient,
-  change: AomiRuleChange,
-  kit: AomiWalletKit,
-): Promise<AomiWalletRules> {
-  const signer = change.signer;
-  if (!signer) return client.account.rules.approveChange(change.id);
-  const problem = signerProblem(signer, kit);
-  if (problem) throw new RuleChangeError(problem);
-  if (!change.sign_message) throw new Error("No message to sign");
-  const signature = await signChange(signer, change.sign_message, kit).catch(
-    () => {
-      throw new RuleChangeError("Nothing was signed. Try again.");
-    },
-  );
-  return client.account.rules
-    .approveChange(change.id, { signature })
-    .catch((caught: unknown) => {
-      if (rulesErrorCode(caught)) throw caught;
-      throw new RuleChangeError(
-        "Your wallet signed, but the change couldn’t be sent. Check the rules before trying again.",
-      );
-    });
-}
-
 /** Approve a change the owner just made; one that can't be is not left waiting. */
 export const approveOwnChange = (
-  client: RulesClient,
-  change: AomiRuleChange,
-  kit: AomiWalletKit,
+  { account: { rules } }: RulesClient,
+  { id }: AomiRuleChange,
 ) =>
-  approveRuleChange(client, change, kit).catch(async (caught: unknown) => {
-    await client.account.rules.declineChange(change.id).catch(() => undefined);
+  rules.approveChange(id).catch(async (caught: unknown) => {
+    await rules.declineChange(id).catch(() => undefined);
     throw caught;
   });
 
 /**
- * One waiting rule change: each rule before and after, Decline, and Approve
- * or, when a wallet is the admin, Sign in wallet. In chat it is laid out like
- * a transaction to sign, with its steps, the wallet and the exact lines;
- * `/rules/:id` shows the change alone.
+ * One waiting rule change: each rule before and after, Decline and Approve.
+ * In chat it is laid out like a transaction to sign, with its steps, the
+ * wallet and the exact lines; `/rules/:id` shows the change alone.
  */
 export function RuleChangeCard({
   change,
@@ -200,8 +99,6 @@ export function RuleChangeCard({
   }, [expiresAt]);
 
   const left = timeUntil(change.expires_at);
-  const signer = change.signer;
-  const problem = signer ? signerProblem(signer, kit) : null;
 
   const run = async (
     step: "approve" | "decline",
@@ -224,8 +121,6 @@ export function RuleChangeCard({
     }
   };
 
-  const approve = () =>
-    run("approve", () => approveRuleChange(client, change, kit));
   const stale = rulesErrorCode(failure) === "login_stale";
   const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
   const [open, setOpen] = useState(false);
@@ -233,11 +128,8 @@ export function RuleChangeCard({
   const rows = changeRows(change, catalog);
   const title = changeTitle(change, catalog);
   const chains = [...new Set(rows.flatMap((row) => row.rule?.chains ?? []))];
-  const label: [string, string] = signer
-    ? busy === "approve"
-      ? ["Waiting for wallet…", "Waiting…"]
-      : ["Sign in wallet", "Sign"]
-    : busy === "approve"
+  const label: [string, string] =
+    busy === "approve"
       ? ["Approving…", "Approving…"]
       : ["Approve rule change", "Approve"];
   const heading = (
@@ -332,12 +224,6 @@ export function RuleChangeCard({
           </ul>
         </div>
       ) : null}
-      {signer ? (
-        <p className="type-meta text-aomi-muted">
-          {problem ??
-            `Only ${walletName(signer, kit)} can approve this. Aomi can't.`}
-        </p>
-      ) : null}
       {failure && !stale ? (
         <Notice>{rulesFailure(failure, "Couldn’t do that. Try again.")}</Notice>
       ) : null}
@@ -386,8 +272,12 @@ export function RuleChangeCard({
           className="min-w-0"
           aria-label={label[0]}
           title={label[0]}
-          disabled={busy !== null || Boolean(problem) || !left}
-          onClick={() => void approve()}
+          disabled={busy !== null || !left}
+          onClick={() =>
+            void run("approve", () =>
+              client.account.rules.approveChange(change.id),
+            )
+          }
         >
           <Fit full={label[0]} short={label[1]} />
         </AomiButton>
@@ -453,7 +343,7 @@ function DecidedRows({
 }
 
 const DECIDED: Record<
-  Exclude<AomiRuleChange["state"], "awaiting_admin">,
+  Exclude<AomiRuleChange["state"], "awaiting_owner">,
   { title: string; detail: string }
 > = {
   applied: { title: "Approved", detail: "The new rules are in force." },
@@ -546,7 +436,7 @@ export function RuleChangePanel({
         Try again
       </AomiButton>
     );
-  } else if (state.change.state === "awaiting_admin") {
+  } else if (state.change.state === "awaiting_owner") {
     const { change } = state;
     header = {
       title: "Review rule change",

@@ -497,8 +497,6 @@ export type {
   AomiPositionChange,
   AomiRule,
   AomiRuleAction,
-  AomiRuleAdmin,
-  AomiRuleAdminWallet,
   AomiRuleAsk,
   AomiRuleCatalog,
   AomiRuleCatalogApp,

@@ -314,9 +314,7 @@ export type AccountNonce = {
 // @public
 export class AccountRulesTransport {
     constructor(requestResponse: RequestResponse$2);
-    approveChange(changeId: string, options?: {
-        signature?: string;
-    }): Promise<AomiWalletRules>;
+    approveChange(changeId: string): Promise<AomiWalletRules>;
     catalog(options?: {
         signal?: AbortSignal;
     }): Promise<AomiRuleCatalog>;
@@ -1774,18 +1772,6 @@ export type AomiRule = {
 export type AomiRuleAction = (typeof RULE_ACTIONS)[number];
 
 // @public
-export type AomiRuleAdmin = {
-    kind: "aomi_managed";
-} | AomiRuleAdminWallet;
-
-// @public (undocumented)
-export type AomiRuleAdminWallet = {
-    kind: "wallet";
-    family: AomiWalletFamily;
-    address: string;
-};
-
-// @public
 export type AomiRuleAsk = AomiCommitRules["asks"][number];
 
 // @public
@@ -1820,8 +1806,6 @@ export type AomiRuleChange = {
     state: (typeof CHANGE_STATES)[number];
     proposed_by: string;
     expires_at: number;
-    signer: AomiRuleAdminWallet | null;
-    sign_message: string | null;
 };
 
 // @public
@@ -1873,8 +1857,6 @@ export type AomiRulePlace = {
 export type AomiRulesChangeRequest = {
     revision?: number;
     rules?: AomiRule[];
-    admin?: AomiRuleAdmin;
-    instant?: string[];
 };
 
 // @public
@@ -1984,8 +1966,6 @@ export type AomiWalletRules = {
     wallet_name: string;
     revision: number;
     rules: AomiRuleView[];
-    admin: AomiRuleAdmin;
-    admin_wallets: AomiRuleAdminWallet[];
     stopped_until: number | null;
     pending: AomiRuleChange | null;
     ask_mode: AomiAskMode;
@@ -3951,8 +3931,6 @@ export const RULE_ERROR_CODES: {
     readonly changeNotOpen: "rules_change_not_open";
     readonly changed: "rules_changed";
     readonly changePending: "rules_change_pending";
-    readonly signatureRequired: "rules_signature_required";
-    readonly signatureInvalid: "rules_signature_invalid";
     readonly loginStale: "login_stale";
 };
 
