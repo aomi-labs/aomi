@@ -161,7 +161,7 @@ it("names the actual Manager publisher and publishes there instead of the draft 
 it("shows an actionable publisher failure", () => {
   state.publisherError = true;
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Retry publisher" }));
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(state.refetchPublisher).toHaveBeenCalled();
   state.publisherError = false;
 });
