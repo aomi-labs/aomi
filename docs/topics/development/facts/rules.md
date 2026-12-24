@@ -50,14 +50,14 @@ or, when the admin is a wallet, only that wallet's signature over the change's
 minutes. Each line of a change carries its `text`, whether it `loosens`, and the
 rule `before` and `after` it. The change card has one row per rule with the
 value before → after (amber when it gives more), and Decline and Approve rule
-change (or Sign in wallet). It appears in Settings › Rules, on `/rules/:id` and,
+change (or Sign in wallet). It appears on `/rules/:id` and,
 when the agent filed the change, in the chat's To sign group. Only there is it
 laid out like a transaction to sign: with its steps (Proposed, Approve, Active),
 the wallet, and the exact lines behind "Rule checked".
 
-A change the owner makes in Settings › Rules is approved by saving it. It stays
-waiting there only when the sign-in is too old or the admin wallet did not
-sign.
+Settings › Rules has no approval step: a change the owner makes there is
+approved by saving it. When the sign-in is too old or the admin wallet did not
+sign, the change is dropped and the form says why.
 
 ## Settings › Rules
 
@@ -80,7 +80,7 @@ are Reject / Send transaction, or Reject / Approve once with an ask: approving o
 commit through and changes no rule. An ask's `allow` becomes a button ("Raise
 to 270 USDC a day", "Allow this address") that saves the rule, approves the
 resulting change (signing it when an admin wallet must), then approves the
-commit. If the rule saves but its change is not approved, the card says so and
+commit. A rule that can't be saved leaves nothing waiting; the card says why and
 stays open. An MCP or OAuth session that approves a commit that asks gets 403
 `commit_approval_forbidden`. A simulation's `positions` appear under "What
 changes", and the balance rows of a position's own tokens are hidden.

@@ -56,8 +56,12 @@ const FAILURES: Record<string, string> = {
   guest_account: "Sign in on Aomi to change rules.",
 };
 
+/** A failure with its own words for the owner. */
+export class RuleChangeError extends Error {}
+
 /** What a refused rules request means for the person on the page. */
 export function rulesFailure(error: unknown, fallback: string): string {
+  if (error instanceof RuleChangeError) return error.message;
   const code = rulesErrorCode(error);
   return (code && FAILURES[code]) ?? fallback;
 }

@@ -11,39 +11,34 @@ import {
 } from "@/account/settings-events";
 import { useShellAomi } from "@/account/transport";
 import { ArrowRightIcon } from "@/icons/ui-icons";
-import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { tabRules } from "./rules-model";
 
 /**
  * An agent wallet's Manage sheet: connection and rule counts linking to
- * their Settings tabs, and any rule change waiting for approval.
+ * their Settings tabs.
  */
 export function WalletRulesSummary({
   wallet,
-  filed,
   onClose,
 }: {
   wallet: { id: string };
-  /** Rules another control just changed (an ask mode made Instant). */
-  filed?: AomiWalletRules | null;
   onClose: () => void;
 }) {
   const aomi = useShellAomi();
   const goTo = useContext(SettingsNavContext);
   const connections = useDisplayQuery(connectionsQuery(aomi));
-  const [read, setRead] = useState<AomiWalletRules | null>(null);
+  const [rules, setRules] = useState<AomiWalletRules | null>(null);
   useEffect(() => {
     let live = true;
     aomi.account.rules.get(wallet.id).then(
-      (next) => live && setRead(next),
+      (next) => live && setRules(next),
       () => undefined,
     );
     return () => {
       live = false;
     };
   }, [aomi, wallet.id]);
-  const rules = filed ?? read;
   const open = (tab: SettingsTab) => {
     onClose();
     if (goTo) goTo(tab);
@@ -77,20 +72,6 @@ export function WalletRulesSummary({
   );
   return (
     <section aria-label="Connections and rules" className="flex flex-col gap-2">
-      {rules?.pending ? (
-        <div
-          role="status"
-          data-pending-change={rules.pending.id}
-          className="rounded-card border-aomi-border bg-aomi-raised flex flex-wrap items-center justify-between gap-2 border p-3"
-        >
-          <p className="type-control min-w-0 flex-1">
-            A rule change is waiting for approval.
-          </p>
-          <AomiButton variant="primary" size="sm" onClick={() => open("rules")}>
-            Review in Rules
-          </AomiButton>
-        </div>
-      ) : null}
       <ListGroup>
         {row(
           "Connections",

@@ -17,7 +17,7 @@ import {
   type CommitView,
 } from "@aomi-labs/client";
 import { agentWalletsQuery } from "@/account/account-queries";
-import { approveRuleChange } from "@/account/rules/rule-change-card";
+import { approveOwnChange } from "@/account/rules/rule-change-card";
 import { rulesErrorCode, rulesFailure } from "@/account/rules/rules-format";
 import { useShellAomi } from "@/account/transport";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
@@ -107,9 +107,9 @@ export function useApprovalStep() {
 
 /**
  * The first ask's `allow`, saved for the agent wallet that signs `commit`:
- * the rule goes in by its id, a change that waits for the owner is approved
- * here (signed in the admin wallet when one must sign), then `approve` runs.
- * A rule left waiting says so and leaves the card open.
+ * the rule goes in by its id, approved here (signed in the admin wallet when
+ * one must sign), then `approve` runs. A rule that can't be saved says why and
+ * leaves the card open.
  */
 function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   const aomi = useShellAomi();
@@ -123,22 +123,16 @@ function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   );
   if (!allow || !wallet) return undefined;
   return async () => {
-    const saved = await aomi.account.rules
-      .save(wallet.id, allow)
-      .catch((caught: unknown) => {
-        throw new Error(
-          rulesFailure(caught, "Couldn't save the rule. Try again."),
-        );
-      });
-    if (saved.status === "waiting" && saved.rules.pending)
-      try {
-        await approveRuleChange(aomi, saved.rules.pending, kit);
-      } catch (caught) {
-        if (rulesErrorCode(caught) === "login_stale") throw caught;
-        throw new Error(
-          `The rule still needs your approval. ${rulesFailure(caught, "Approve it in Settings › Rules.")}`,
-        );
-      }
+    try {
+      const { status, rules } = await aomi.account.rules.save(wallet.id, allow);
+      if (status === "waiting" && rules.pending)
+        await approveOwnChange(aomi, rules.pending, kit);
+    } catch (caught) {
+      if (rulesErrorCode(caught) === "login_stale") throw caught;
+      throw new Error(
+        rulesFailure(caught, "Couldn't save the rule. Try again."),
+      );
+    }
     await approve();
   };
 }

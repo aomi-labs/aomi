@@ -44,15 +44,15 @@ import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { dataTable } from "@/ui/aomi/data-table";
 import { EntityOptions } from "@/ui/aomi/entity-picker";
-import { listGroupClass } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { PillDropdown } from "@/ui/aomi/pill-dropdown";
 import { SearchField } from "@/ui/aomi/search-field";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { StatusPill } from "@/ui/aomi/status-pill";
+import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { useAomiWalletKit } from "@/wallet/context";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
-import { approveRuleChange, RuleChangeCard } from "./rule-change-card";
+import { approveOwnChange } from "./rule-change-card";
 import { RuleForm } from "./rule-form";
 import { ChainStack, PlaceMark, RuleChains, RuleTokenMark } from "./rule-marks";
 import {
@@ -69,7 +69,7 @@ import {
   type RuleTab,
   tokenLabel,
 } from "./rules-model";
-import { rulesFailure } from "./rules-format";
+import { rulesErrorCode, rulesFailure } from "./rules-format";
 
 type Aomi = ReturnType<typeof useShellAomi>;
 
@@ -115,7 +115,7 @@ const isDefault = (rule: AomiRule) =>
 /**
  * Settings › Rules: what each agent wallet's agent may do without asking.
  * Tabs filter the list; History is what the rules counted. A change
- * made here is approved by saving it; one the agent asked for waits here.
+ * made here is approved by saving it.
  */
 export function RulesSettings({
   active = true,
@@ -151,13 +151,8 @@ export function RulesSettings({
   const [positions, setPositions] = useState<RulePosition[]>([]);
   const [form, setForm] = useState<RuleDraft | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  /** The change saved here that could not be approved, and why. */
-  const [unapproved, setUnapproved] = useState<{
-    id: string;
-    cause: unknown;
-  } | null>(null);
 
   // Another tab, the agent or a wallet's sheet may have changed them meanwhile.
   const { reload } = held;
@@ -232,25 +227,34 @@ export function RulesSettings({
     setSaving(true);
     setError(null);
     setNotice(null);
-    setUnapproved(null);
     try {
       const { status, rules: saved } = await step();
-      held.set(saved);
+      // The owner asked for it here, so saving it is approving it.
+      const pending = status === "waiting" ? saved.pending : null;
+      held.set(pending ? await approveOwnChange(aomi, pending, kit) : saved);
+      // An approved change can turn a connection Instant.
+      if (pending) void refreshWallets();
       setForm(null);
-      // The owner asked for it here, so saving it is approving it. A sign-in
-      // that is too old, or a wallet that did not sign, leaves it waiting.
-      if (status === "waiting" && saved.pending)
-        try {
-          held.set(await approveRuleChange(aomi, saved.pending, kit));
-          // An approved change can turn a connection Instant.
-          void refreshWallets();
-        } catch (cause) {
-          setUnapproved({ id: saved.pending.id, cause });
-          return;
-        }
       if (status !== "unchanged") setNotice("Saved");
     } catch (caught) {
-      setError(rulesFailure(caught, fallback));
+      setError(
+        rulesErrorCode(caught) === "login_stale" ? (
+          <>
+            Your sign-in is too old for this.{" "}
+            <button
+              type="button"
+              className="text-aomi-fg font-medium underline underline-offset-2"
+              onClick={() =>
+                void signOutAndDisconnect(kit).catch(() => undefined)
+              }
+            >
+              Sign in again
+            </button>
+          </>
+        ) : (
+          rulesFailure(caught, fallback)
+        ),
+      );
       held.reload();
     } finally {
       setSaving(false);
@@ -374,26 +378,6 @@ export function RulesSettings({
         <p role="alert" className="type-meta text-aomi-danger">
           {error}
         </p>
-      ) : null}
-
-      {/* The agent's own request, or a change made here that is not approved. */}
-      {rules?.pending && !saving ? (
-        <RuleChangeCard
-          key={rules.pending.id}
-          change={rules.pending}
-          client={aomi}
-          onDecided={(next, outcome) => {
-            held.set(next);
-            setNotice(outcome === "approved" ? "Approved" : "Declined");
-            // An approved change can turn a connection Instant.
-            void refreshWallets();
-          }}
-          onStale={held.reload}
-          failure={
-            unapproved?.id === rules.pending.id ? unapproved.cause : undefined
-          }
-          className={cn(listGroupClass, "p-3.5")}
-        />
       ) : null}
 
       <div className="border-aomi-border flex items-center justify-between gap-1 border-b">

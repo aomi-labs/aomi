@@ -14,11 +14,7 @@ import {
   QrCodeIcon,
   ShieldCheckIcon,
 } from "@/icons/ui-icons";
-import {
-  shortAddress,
-  type AomiAgentWallet,
-  type AomiWalletRules,
-} from "@aomi-labs/client";
+import { shortAddress, type AomiAgentWallet } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { aomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -48,8 +44,7 @@ import { useRenameWallet, type AgentWalletActions } from "./agent-wallet-row";
  * every connection with its ask mode on it, how many connections and rules it
  * has with the way to the tabs that manage them, then Send, Rename and Pause
  * as rows, and Archive alone at the bottom.
- * Changes save at once; an ask mode that needs the admin wallet's signature is
- * filed as a rule change, reviewed in Settings › Rules.
+ * Changes save at once.
  */
 export function AgentWalletManage({
   wallet,
@@ -73,8 +68,6 @@ export function AgentWalletManage({
 }) {
   const { renameWallet, dialog: renameDialog } = useRenameWallet(onRename);
   const [receive, setReceive] = useState<WalletFamily | null>(null);
-  // An ask mode made Instant on a wallet-admin wallet files a rule change instead.
-  const [filed, setFiled] = useState<AomiWalletRules | null>(null);
   const archived = wallet.archived_at !== null;
   const paused = wallet.paused || pausedAll;
   const { addresses } = wallet;
@@ -177,7 +170,6 @@ export function AgentWalletManage({
           brand="Aomi"
           disabled={paused}
           onClose={archived ? onClose : undefined}
-          onRulesFiled={setFiled}
         />
         {paused ? (
           <p className="type-meta text-aomi-muted -mt-2 flex items-start gap-1.5">
@@ -187,7 +179,7 @@ export function AgentWalletManage({
         ) : null}
 
         {archived ? null : (
-          <WalletRulesSummary wallet={wallet} filed={filed} onClose={onClose} />
+          <WalletRulesSummary wallet={wallet} onClose={onClose} />
         )}
 
         <ListGroup>

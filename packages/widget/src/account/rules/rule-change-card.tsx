@@ -37,6 +37,7 @@ import type { AomiWalletKit } from "@/wallet/types";
 import { ChainStack, RuleTokenMark } from "./rule-marks";
 import { changeRows, changeTitle, type ChangeRowView } from "./rules-model";
 import {
+  RuleChangeError,
   rulesErrorCode,
   rulesFailure,
   sameWallet,
@@ -106,20 +107,19 @@ async function signChange(
   return signed.signature;
 }
 
-/** A failure with its own words for the owner. */
-class RuleChangeError extends Error {}
-
 /**
  * Approve a waiting change: with the admin wallet's signature over its exact
  * text when a wallet is the admin, else as the signed-in owner.
  */
-export async function approveRuleChange(
+async function approveRuleChange(
   client: RulesClient,
   change: AomiRuleChange,
   kit: AomiWalletKit,
 ): Promise<AomiWalletRules> {
   const signer = change.signer;
   if (!signer) return client.account.rules.approveChange(change.id);
+  const problem = signerProblem(signer, kit);
+  if (problem) throw new RuleChangeError(problem);
   if (!change.sign_message) throw new Error("No message to sign");
   const signature = await signChange(signer, change.sign_message, kit).catch(
     () => {
@@ -136,11 +136,22 @@ export async function approveRuleChange(
     });
 }
 
+/** Approve a change the owner just made; one that can't be is not left waiting. */
+export const approveOwnChange = (
+  client: RulesClient,
+  change: AomiRuleChange,
+  kit: AomiWalletKit,
+) =>
+  approveRuleChange(client, change, kit).catch(async (caught: unknown) => {
+    await client.account.rules.declineChange(change.id).catch(() => undefined);
+    throw caught;
+  });
+
 /**
  * One waiting rule change: each rule before and after, Decline, and Approve
  * or, when a wallet is the admin, Sign in wallet. In chat it is laid out like
  * a transaction to sign, with its steps, the wallet and the exact lines;
- * Settings › Rules and `/rules/:id` show the change alone.
+ * `/rules/:id` shows the change alone.
  */
 export function RuleChangeCard({
   change,
@@ -148,7 +159,6 @@ export function RuleChangeCard({
   onDecided,
   onStale,
   inChat = false,
-  failure: failedBefore,
   className,
 }: {
   change: AomiRuleChange;
@@ -158,13 +168,11 @@ export function RuleChangeCard({
   /** The change is no longer open, or the rules moved: read them again. */
   onStale: () => void;
   inChat?: boolean;
-  /** Why approving it already failed, when the page tried first. */
-  failure?: unknown;
   className?: string;
 }) {
   const kit = useAomiWalletKit();
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
-  const [failure, setFailure] = useState<unknown>(failedBefore ?? null);
+  const [failure, setFailure] = useState<unknown>(null);
   const [, tick] = useState(0);
   const mounted = useRef(true);
   useEffect(() => {
@@ -335,9 +343,7 @@ export function RuleChangeCard({
       ) : null}
       {failure && !stale ? (
         <SheetAlert>
-          {failure instanceof RuleChangeError
-            ? failure.message
-            : rulesFailure(failure, "Couldn’t do that. Try again.")}
+          {rulesFailure(failure, "Couldn’t do that. Try again.")}
         </SheetAlert>
       ) : null}
       {stale ? (

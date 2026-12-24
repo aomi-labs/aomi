@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   tokenChainLabel,
   type AomiRule,
@@ -84,7 +84,7 @@ export function RuleForm({
   /** The wallet's own positions, offered for Take out. */
   positions: readonly RulePosition[];
   saving: boolean;
-  error: string | null;
+  error: ReactNode;
   onSave: (rule: AomiRule) => void;
 }) {
   const [draft, setDraft] = useState(initial);

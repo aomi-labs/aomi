@@ -508,14 +508,14 @@ describe("Instant on a wallet whose admin is a wallet", () => {
     fireEvent.click(await allowButton());
     expect(
       await screen.findByText(
-        'Instant on "MetaMask" needs its admin wallet to sign, so it asks for now. Approve it in Settings → Rules.',
+        'Instant on "MetaMask" needs its admin wallet to sign, so it asks for now. Turn it on in Settings → Connections.',
       ),
     ).toBeInTheDocument();
     expect(writes).toEqual([
       { agent: "aomi/world", wallets: [{ id: "g-mm", ask_mode: "instant" }] },
       { agent: "aomi/world", wallets: [{ id: "g-mm", ask_mode: "ask_aomi" }] },
     ]);
-    expect(filed).toEqual([{ instant: ["oauth:codex-mcp"] }]);
+    expect(filed).toEqual([]);
     expect(assign).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Return to Codex" }));
     expect(assign).toHaveBeenCalledWith("https://codex.test");

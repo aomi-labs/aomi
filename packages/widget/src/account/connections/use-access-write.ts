@@ -7,10 +7,12 @@ import {
   type AomiAccountConnection,
   type AomiConnectionWalletsUpdate,
   type AomiAskMode,
-  type AomiWalletRules,
 } from "@aomi-labs/client";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { useShellAomi } from "@/account/transport";
+import { approveOwnChange } from "@/account/rules/rule-change-card";
+import { rulesFailure } from "@/account/rules/rules-format";
+import { useAomiWalletKit } from "@/wallet/context";
 import { useRefreshWallets } from "@/account/agent-wallets/use-refresh-wallets";
 
 /**
@@ -19,13 +21,11 @@ import { useRefreshWallets } from "@/account/agent-wallets/use-refresh-wallets";
  * moves at once and the server catches up behind it. Render `dialog`.
  *
  * Instant on a wallet whose rules admin is a wallet is refused with 403
- * `rules_signature_required`: the change is filed as a rule change instead,
- * and `onRulesFiled` gets the rules it now waits in.
+ * `rules_signature_required`: that wallet then signs it here.
  */
-export function useAccessWrite(
-  onRulesFiled?: (rules: AomiWalletRules) => void,
-) {
+export function useAccessWrite() {
   const aomi = useShellAomi();
+  const kit = useAomiWalletKit();
   const refresh = useRefreshWallets();
   const { confirm, dialog } = useConfirmDialog();
   const [saving, setSaving] = useState<
@@ -70,16 +70,14 @@ export function useAccessWrite(
       )
         return setError("Couldn’t save that. Try again.");
       try {
-        const filed = await aomi.account.rules.change(wallet.id, {
+        const { status, rules } = await aomi.account.rules.change(wallet.id, {
           instant: [key],
         });
-        if (onRulesFiled) onRulesFiled(filed.rules);
-        else
-          setError(
-            `Instant on "${wallet.name}" needs its admin wallet to sign. Open Rules in Settings to approve it.`,
-          );
-      } catch {
-        setError("Couldn’t save that. Try again.");
+        if (status === "waiting" && rules.pending)
+          await approveOwnChange(aomi, rules.pending, kit);
+        await refresh();
+      } catch (refused) {
+        setError(rulesFailure(refused, "Couldn’t save that. Try again."));
       }
     } finally {
       setSaving(({ [key]: _, ...rest }) => rest);

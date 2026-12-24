@@ -45,7 +45,7 @@ export function useRuleChanges(ids: readonly string[]) {
   };
 }
 
-/** One waiting rule change in the To sign group: the same card as Settings › Rules. */
+/** One waiting rule change in the To sign group. */
 export function WaitingRuleChange({
   change,
   onDecided,

@@ -547,7 +547,7 @@ describe("Agent wallets band", () => {
     }
   });
 
-  it("files Instant as a rule change when the wallet's admin must sign it, and says where to review it", async () => {
+  it("asks for the admin wallet's signature on Instant, and drops the change without it", async () => {
     const pending = {
       id: "ch-9",
       agent_wallet_id: "g-trading",
@@ -574,16 +574,11 @@ describe("Agent wallets band", () => {
         );
       return undefined;
     };
-    const opened: string[] = [];
-    const listen = (event: Event) =>
-      opened.push((event as CustomEvent<string>).detail);
-    window.addEventListener("aomi:open-settings", listen);
     await renderSection();
     const sheet = await manage("Trading");
     await within(sheet).findByRole("region", {
       name: "Connections and rules",
     });
-    expect(sheet).not.toHaveTextContent("A rule change is waiting");
     fireEvent.click(
       within(sheet).getByRole("combobox", { name: "Trading: Ask on Aomi" }),
     );
@@ -591,10 +586,11 @@ describe("Agent wallets band", () => {
     await act(async () =>
       fireEvent.click(await screen.findByRole("button", { name: "Turn on" })),
     );
-    // The change is decided in Settings › Rules; the sheet says so.
-    const notice = await within(sheet).findByRole("status");
-    expect(notice).toHaveTextContent("A rule change is waiting for approval.");
-    expect(writes().slice(-2)).toEqual([
+    // No wallet is connected here, so nothing signs and nothing stays waiting.
+    expect(
+      await screen.findByText(/^Connect .* to sign\. No EVM wallet/),
+    ).toBeInTheDocument();
+    expect(writes().slice(-3)).toEqual([
       {
         method: "PUT",
         path: "/v1/account/connections/oauth%3Ac1/wallets",
@@ -605,13 +601,10 @@ describe("Agent wallets band", () => {
         path: "/v1/account/agent-wallets/g-trading/rules",
         body: { instant: ["oauth:c1"] },
       },
+      expect.objectContaining({
+        path: "/v1/account/rule-changes/ch-9/decline",
+      }),
     ]);
-    expect(screen.queryByText("Couldn’t save that. Try again.")).toBeNull();
-    fireEvent.click(
-      within(notice).getByRole("button", { name: "Review in Rules" }),
-    );
-    expect(opened).toEqual(["rules"]);
-    window.removeEventListener("aomi:open-settings", listen);
   });
 
   it("manages a wallet: who can use it, actions, and Receive with QR, the address and its networks", async () => {

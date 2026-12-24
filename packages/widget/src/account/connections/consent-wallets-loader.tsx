@@ -40,8 +40,8 @@ export function ConsentWallets(props: ConsentWalletsProps) {
  * result: the refusal's code, or the Instant left for an admin wallet to sign.
  *
  * Instant on a wallet whose admin is a wallet is refused with 403
- * `rules_signature_required`, for the whole write. As in Settings, those
- * wallets are then written on Ask and their Instant filed as a rule change.
+ * `rules_signature_required`, for the whole write. Those wallets are then
+ * written on Ask; their owner turns Instant on in Settings › Connections.
  */
 export function useConsentAskModes(client: { account: AccountTransport }) {
   const state = useRef<ConsentWalletsState>({ ready: false, update: null });
@@ -96,20 +96,12 @@ export function useConsentAskModes(client: { account: AccountTransport }) {
       const again = await write(held.map(({ id }) => id));
       if (signal?.aborted) return { saved: false };
       if (again) return { saved: false, note: again };
-      const filed = await Promise.all(
-        held.map(({ id }) =>
-          walletRules.change(id, { instant: [key] }, { signal }),
-        ),
-      ).then(
-        () => true,
-        () => false,
-      );
       const names = held
         .map(({ id, rules }) => `"${rules?.wallet_name ?? id}"`)
         .join(", ");
       return {
         saved: true,
-        note: `Instant on ${names} needs its admin wallet to sign, so it asks for now. ${filed ? "Approve it in Settings → Rules." : "Turn it on in Settings → Connections."}`,
+        note: `Instant on ${names} needs its admin wallet to sign, so it asks for now. Turn it on in Settings → Connections.`,
       };
     },
     [client],
