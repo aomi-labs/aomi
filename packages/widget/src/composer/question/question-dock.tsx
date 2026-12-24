@@ -9,7 +9,6 @@ import { formatUnits, parseUnits } from "viem";
 import { shownAmount } from "@aomi-labs/client/trace";
 import {
   WalletIcon,
-  ArrowRightIcon,
   CaretDownIcon,
   CaretLeftIcon,
 } from "@/icons/ui-icons";
@@ -188,7 +187,7 @@ function Question({
         exit={{ height: 0, opacity: 0, y: 6 }}
         transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="border-aomi-border bg-aomi-bg border-b px-4 py-3">
+        <div className="border-aomi-border bg-aomi-bg border-b px-5 pb-5 pt-[22px]">
           <div className="flex items-center gap-2">
             {step > 0 && !collapsed && (
               <AomiButton
@@ -240,13 +239,14 @@ function Question({
               collapsed ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
             )}
           >
-            {/* The padding keeps focus rings inside the clipped edges. */}
-            <div ref={body} className="-m-1 overflow-hidden p-1">
+            {/* Rows reach past the text on both sides, so their words share the
+                title's left edge. The room also keeps focus rings unclipped. */}
+            <div ref={body} className="-mx-3.5 -my-1 overflow-hidden py-1">
               {scope && (
                 <div
                   className={cn(
-                    "type-meta text-aomi-muted mt-1 flex items-center gap-1",
-                    step > 0 && "pl-9",
+                    "type-meta text-aomi-muted mt-1 flex items-center gap-1 px-3.5",
+                    step > 0 && "pl-12.5",
                   )}
                 >
                   <ScopeIcon className="size-3.5" />
@@ -266,15 +266,15 @@ function Question({
                 }}
                 style={{ maxHeight: "min(34dvh, 214px)" }}
                 className={cn(
-                  "-mx-1 min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain px-1 pb-1 [scrollbar-width:none]",
-                  field.description && !scope ? "mt-0.5" : "mt-3",
+                  "min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain pb-1 [scrollbar-width:none]",
+                  field.description && !scope ? "mt-1" : "mt-3.5",
                 )}
               >
-                <div>
+                <div className="px-3.5">
                   {field.description && (
                     <p
                       className={cn(
-                        "type-meta text-aomi-muted mb-2",
+                        "type-meta text-aomi-muted mb-3",
                         // Under the title, which the back button moves over.
                         step > 0 && "pl-9",
                       )}
@@ -292,11 +292,11 @@ function Question({
                 </div>
               </m.fieldset>
               {error && (
-                <p role="alert" className="type-meta text-aomi-danger mt-2">
+                <p role="alert" className="type-meta text-aomi-danger mt-2 px-3.5">
                   {error}
                 </p>
               )}
-              <div className="mt-3 flex items-center gap-1">
+              <div className="mt-4 flex items-center gap-1 px-3.5">
                 <span className="type-meta text-aomi-muted mr-auto min-w-0 [overflow-wrap:anywhere]">
                   {reply?.value.trim() && current === undefined ? (
                     "Message only"
@@ -318,6 +318,7 @@ function Question({
                 </span>
                 <AomiButton
                   variant="ghost"
+                  size="sm"
                   disabled={busy}
                   onClick={() => void send(true)}
                 >
@@ -325,11 +326,11 @@ function Question({
                 </AomiButton>
                 <AomiButton
                   variant="primary"
+                  size="sm"
                   disabled={busy || invalid}
                   onClick={() => void send(false)}
                 >
                   {busy ? "Sending…" : last ? "Continue" : "Next"}
-                  <ArrowRightIcon />
                 </AomiButton>
               </div>
             </div>

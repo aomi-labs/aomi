@@ -222,11 +222,11 @@ it("lists every agent package as a Library row in one scroll area, always-on fir
   expect(screen.queryByText("Unrelated")).not.toBeInTheDocument();
 });
 
-it("draws the package glyph for a package with no logo and keeps an unknown package's id", async () => {
+it("draws the mark of its id for a package with no logo and keeps an unknown package's id", async () => {
   await renderAgentWithPackages();
   expect(within(packageRows()[4]).getByText("Alpha Tools")).toBeInTheDocument();
   const alpha = packageRows()[4];
-  expect(alpha.querySelector("svg[aria-hidden=true]")).toBeInTheDocument();
+  expect(alpha.querySelector("[data-identity=package] svg")).toBeInTheDocument();
   expect(alpha.querySelector("[data-package-icon]")).toBeNull();
   expect(within(packageRows()[2]).getByText("zeta")).toBeInTheDocument();
   expect(within(packageRows()[2]).getByText("aomi/zeta")).toBeInTheDocument();

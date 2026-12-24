@@ -214,7 +214,7 @@ export function Trend({
         </span>
       </div>
       <div className="flex items-baseline justify-between gap-3">
-        <b className="type-title-page font-semibold">
+        <b className="type-title-page tabular-nums">
           {formatValue(point.c, metric)}
         </b>
         <span className="text-aomi-muted type-meta text-right">

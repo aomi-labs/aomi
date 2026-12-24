@@ -328,7 +328,7 @@ export function Chip({
 }) {
   return (
     <Tag
-      className={accent ? "bg-aomi-accent-tint text-aomi-accent" : undefined}
+      className={accent ? "text-aomi-fg" : undefined}
     >
       {children}
     </Tag>
@@ -455,7 +455,7 @@ export function OutcomeTable({
               </span>
             </span>
             <Tag className="justify-self-end">{item.chain}</Tag>
-            <span className="text-aomi-accent flex items-center justify-end gap-1 type-address">
+            <span className="text-aomi-fg flex items-center justify-end gap-1 type-address">
               {shortAddress(item.tx)}
               <ArrowSquareOutIcon size={11} />
             </span>

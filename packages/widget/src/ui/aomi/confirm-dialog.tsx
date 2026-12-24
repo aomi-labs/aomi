@@ -133,6 +133,9 @@ export function DialogFrame({
 }) {
   const widgetContainer = useWidgetOverlay();
   const card = useContext(SheetCardContext);
+  // Opened from state, not a Radix trigger, so the opener is remembered here
+  // and gets focus back on close.
+  const opener = useRef<Element | null>(null);
   return (
     <Dialog.Root
       open={open}
@@ -152,7 +155,19 @@ export function DialogFrame({
           role={role}
           // Radix wires aria-describedby to Description; opt out without one.
           {...(description ? {} : { "aria-describedby": undefined })}
-          onOpenAutoFocus={onOpenAutoFocus}
+          onOpenAutoFocus={(event) => {
+            opener.current = document.activeElement;
+            onOpenAutoFocus?.(event);
+          }}
+          onCloseAutoFocus={(event) => {
+            if (
+              !(opener.current instanceof HTMLElement) ||
+              !opener.current.isConnected
+            )
+              return;
+            event.preventDefault();
+            opener.current.focus({ preventScroll: true });
+          }}
           className={cn(
             "border-aomi-border bg-aomi-raised text-aomi-fg z-modal overflow-y-auto p-5 focus:outline-none",
             card

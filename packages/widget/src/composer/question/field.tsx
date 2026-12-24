@@ -83,7 +83,7 @@ function Slider({
         className="bg-aomi-surface-2 relative h-1.5 w-full rounded-full peer-focus-visible:[&>b]:outline-2 peer-focus-visible:[&>b]:outline-offset-2"
       >
         <span
-          className="bg-aomi-accent absolute inset-y-0 rounded-full"
+          className="bg-aomi-accent-strong absolute inset-y-0 rounded-full"
           style={{ width: progress + "%" }}
         />
         {(
@@ -342,7 +342,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
     <div
       className={cn(
         "grid grid-cols-1 gap-0.5",
-        grid && "gap-2 @min-[22rem]:grid-cols-2",
+        grid ? "gap-2 @min-[22rem]:grid-cols-2" : "-mx-2.5",
       )}
     >
       {choices.map(

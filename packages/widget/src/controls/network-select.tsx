@@ -13,7 +13,7 @@ import {
   type SVGProps,
 } from "react";
 import type { Chain } from "viem";
-import { CaretDownIcon, SparkleIcon } from "@/icons/ui-icons";
+import { CaretDownIcon, GlobeIcon } from "@/icons/ui-icons";
 import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { getChainIcon } from "@/icons/chain-map";
@@ -190,7 +190,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
       >
         <div className="px-4 pb-3 pt-4">
           <p className="text-aomi-fg flex items-center gap-1.5 type-meta font-medium">
-            <SparkleIcon className="text-aomi-fg size-3.5" />
+            <GlobeIcon className="text-aomi-fg size-3.5" />
             Every network, no switching
           </p>
           <p className="text-aomi-muted mt-1 type-label">

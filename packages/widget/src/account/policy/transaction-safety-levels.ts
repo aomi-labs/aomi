@@ -1,4 +1,4 @@
-import { ShieldCheckIcon, ShieldIcon, ShieldSlashIcon } from "@/icons/ui-icons";
+import { VeilBalanced, VeilOpen, VeilStrict } from "@/ui/aomi/motif";
 import type { ComponentType } from "react";
 import {
   TRANSACTION_SAFETY_NAMES,
@@ -20,14 +20,14 @@ const LEVELS: Record<TransactionSafetyMode, TransactionSafetyLevel> = {
   strict: {
     id: "strict",
     ...TRANSACTION_SAFETY_NAMES.strict,
-    Icon: ShieldIcon,
+    Icon: VeilStrict,
     canBeDefault: true,
     danger: false,
   },
   balanced: {
     id: "balanced",
     ...TRANSACTION_SAFETY_NAMES.balanced,
-    Icon: ShieldCheckIcon,
+    Icon: VeilBalanced,
     canBeDefault: true,
     danger: false,
   },
@@ -36,7 +36,7 @@ const LEVELS: Record<TransactionSafetyMode, TransactionSafetyLevel> = {
     ...TRANSACTION_SAFETY_NAMES.yolo,
     // Not the lightning of the Instant ask mode: Yolo turns guards off, it does
     // not skip approval.
-    Icon: ShieldSlashIcon,
+    Icon: VeilOpen,
     canBeDefault: false,
     danger: true,
   },

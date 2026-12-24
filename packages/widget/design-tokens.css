@@ -1,4 +1,11 @@
-/* Aomi palette and scales, shared by Chat (Portal) and Build.
+/* PROPOSED: Design Atlas v2 values for Aomi's palette and scales.
+
+   A drop-in for `packages/widget/design-tokens.css` in aomi-labs/aomi at
+   b18a7dfb: every name is unchanged, only values move. The
+   chart names are new; the chart component already looks for the six numbered ones. Not merged anywhere.
+   Checked by `node scripts/contrast.mjs`.
+
+   Shared by Chat (Portal) and Build.
 
    The only file with colour, radius, shadow, layer and motion literals.
    `src/themes/default.css` maps the semantic `aomi-*` roles onto these names;
@@ -12,46 +19,57 @@
 
 :root,
 .light {
-  /* Neutrals, pure grey with no blue tint: g0 recessed, g1 every fill,
-     g1-soft hover, g2 hover and structure, line hairline, g3 muted text,
-     g4 the near-black primary fill. */
-  --aomi-paper: #ffffff; /* page */
+  /* Neutrals, near-white paper with a trace of warmth and cosmic black ink: g0 recessed, g1 every fill,
+     g1-soft hover, g2 the hover on a fill, line hairline and pressed, g3 muted
+     text, g4 the primary fill (warm charcoal in light, pearl in dark). */
+  --aomi-paper: #fdfcfa; /* page */
   --aomi-panel: #ffffff; /* menus, modals, panels */
-  --aomi-ink: #191919; /* body text */
-  --aomi-g0: #fafafa;
-  --aomi-g1: #f3f3f3;
-  --aomi-g1-soft: #f7f7f7; /* the light hover on rows and icon buttons */
-  --aomi-g2: #e5e5e5;
-  --aomi-line: #e5e5e5;
-  --aomi-g3: #666666;
-  --aomi-g4: #191919;
-  --aomi-g4-hover: #333333;
-  /* The selected segment on its g1 track: white in light; in dark one clear
+  --aomi-ink: #1c171d; /* body text */
+  --aomi-g0: #faf8f6;
+  --aomi-g1: #f3f1ed;
+  --aomi-g1-soft: #f6f4f1; /* the light hover on rows and icon buttons */
+  --aomi-g2: #eeebe6;
+  --aomi-line: #e2ded8;
+  --aomi-g3: #5e5557;
+  --aomi-g4: #38333a;
+  --aomi-g4-hover: #4a444c;
+  /* The selected segment on its g1 track: panel in light; in dark one clear
      step above the g2 hover, so selected never looks like hovered. */
   --aomi-segment-fill: #ffffff;
-  /* The tooltip fill: a dark grey under white ink in light; in dark one step
-     above the g2 structure grey, so it lifts off panels without glaring. */
+  /* The tooltip fill: production's own grey under white ink; in dark one step
+     above the g2 structure tone, so it lifts off panels without glaring. */
   --aomi-tip: #333333;
   --aomi-white: #ffffff;
   --aomi-black: #000000;
 
-  /* Blues: b2 selection, b3 bands, sky for progress, strong blue
-     for links, verification, selected text and keyboard focus. */
-  --aomi-b2: #e5edf4;
-  --aomi-b3: #56759f;
-  --aomi-brand-blue: #416cac;
-  --aomi-sky: #5288c2;
-  --aomi-sky-strong: #416cac;
+  /* b2 is the chosen fill: neutral, one step past g1, so "you are here" never
+     needs a color. Blues: b3 bands, sky for charts and progress, strong blue
+     for keyboard focus only. */
+  --aomi-b2: #edeae5;
+  --aomi-b3: #416ca3;
+  --aomi-brand-blue: #233d69;
+  --aomi-sky: #416ca3;
+  --aomi-sky-strong: #233d69;
 
-  /* Status. r1/r2/r3 are the quiet destructive action: fill, hover, ink. */
-  --aomi-success: #1f8558;
-  --aomi-warning: #d9982b;
-  --aomi-danger: #d2495b;
-  --aomi-danger-strong: #b8394a;
-  --aomi-r1: #fae5e7;
-  --aomi-r2: #f5d6da;
-  --aomi-r3: #b8394a;
-  --aomi-pink: #df5d90; /* decorative only */
+  /* Parts of a whole, in the order a chart uses them. */
+  --aomi-chart-1: #416ca3;
+  --aomi-chart-2: #5a80b0;
+  --aomi-chart-3: #7292bb;
+  --aomi-chart-4: #88a3c6;
+  --aomi-chart-5: #9cb3d0;
+  --aomi-chart-6: #adc0d7;
+  --aomi-chart-quiet: #97afcd; /* every bar but the leading one */
+
+  /* Status. Removing is solid danger-strong; r3 is its ink when it has to be
+     text (beside a primary button). r1/r2 stay for hosts that use them. */
+  --aomi-success: #1c6a49;
+  --aomi-warning: #b9770e; /* a mark; text uses the warning ink */
+  --aomi-danger: #a63244;
+  --aomi-danger-strong: #942a3c;
+  --aomi-r1: #f9e3de;
+  --aomi-r2: #f3d3cc;
+  --aomi-r3: #942a3c;
+  --aomi-pink: #e6b7ae; /* decorative only */
 
   /* Corners, "softer": check 4, chip 8, control 10, card 16, shell 24, pill. */
   --aomi-radius-check: 4px; /* checkboxes: chip would be near round at 16 px */
@@ -64,9 +82,9 @@
   --aomi-radius-pill: 9999px;
 
   /* Elevation: lift (resting controls), popover (menus), modal (sheets). */
-  --aomi-shadow-lift: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.04);
-  --aomi-shadow-popover: 0 4px 14px rgb(0 0 0 / 0.08);
-  --aomi-shadow-modal: 0 24px 70px rgb(0 0 0 / 0.08);
+  --aomi-shadow-lift: 0 1px 3px rgb(28 23 29 / 0.04);
+  --aomi-shadow-popover: 0 4px 14px rgb(28 23 29 / 0.07);
+  --aomi-shadow-modal: 0 8px 28px rgb(28 23 29 / 0.08);
 
   /* Layers, one scale: windows (Settings, Library, full pages), then dialogs
      and sheets opened over them, then menus and tooltips, then toasts.
@@ -78,7 +96,7 @@
   --aomi-z-popover: 90;
   --aomi-z-toast: 100;
   /* The dim (and slight blur) behind every modal, sheet and drawer. */
-  --aomi-backdrop: rgb(0 0 0 / 0.3);
+  --aomi-backdrop: rgb(28 23 29 / 0.36);
   --aomi-backdrop-blur: 3px;
 
   /* Focus: one ring. */
@@ -139,34 +157,48 @@
 }
 
 .dark {
-  --aomi-paper: #1c1c1c;
-  --aomi-panel: #1c1c1c;
-  --aomi-ink: #ececec;
-  --aomi-g0: #202020;
-  --aomi-g1: #2a2a2a;
-  --aomi-g1-soft: #242424;
-  --aomi-g2: #353535;
-  --aomi-line: #353535;
-  --aomi-g3: #a3a3a3;
-  --aomi-g4: #ececec;
-  --aomi-g4-hover: #d4d4d4;
-  --aomi-segment-fill: #404040;
-  --aomi-tip: #454545;
+  /* Warm near-black, no purple or blue in it: each gray leans a hair toward
+     yellow. Blue is for
+     charts, progress and the focus ring, the light theme's hue made lighter. */
+  --aomi-paper: #141413;
+  --aomi-panel: #1a1918;
+  --aomi-ink: #faf9f6;
+  --aomi-g0: #171716;
+  --aomi-g1: #232321;
+  --aomi-g1-soft: #262624;
+  --aomi-g2: #2b2b28;
+  --aomi-line: #31312e;
+  --aomi-g3: #a9a79e;
+  --aomi-g4: #eceae4;
+  --aomi-g4-hover: #faf9f6;
+  --aomi-segment-fill: #3b3b37;
+  --aomi-tip: #3a3a3a;
 
-  --aomi-b2: #28354a;
-  --aomi-sky: #7facd6;
-  --aomi-sky-strong: #92b8ec;
+  --aomi-b2: #2e2e2b;
+  --aomi-sky: #6f9bd6;
+  --aomi-sky-strong: #9dbce8;
+  /* Wide steps, so neighbors in a share chart are easy to tell apart. */
+  --aomi-chart-1: #6f9bd6;
+  --aomi-chart-2: #4a73ad;
+  --aomi-chart-3: #a9c4ea;
+  --aomi-chart-4: #365a8f;
+  --aomi-chart-5: #8bb0e0;
+  --aomi-chart-6: #5b87c4;
+  --aomi-chart-quiet: #3c6098;
 
-  --aomi-success: #35b37b;
-  --aomi-danger: #e2687a;
-  --aomi-danger-strong: #c34255;
-  --aomi-r1: #49262c;
-  --aomi-r2: #5a2f36;
-  --aomi-r3: #ffb2bc;
-  --aomi-pink: #e77ba6;
+  --aomi-success: #8ecb9f;
+  --aomi-danger: #f7919b;
+  --aomi-danger-strong: #9f3a42;
+  --aomi-r1: #45252e;
+  --aomi-r2: #56303a;
+  --aomi-r3: #ffb7bd;
+  --aomi-pink: #ebc0af;
 
   /* Dark grounds swallow a soft shadow; deeper black keeps the lift. */
-  --aomi-shadow-popover: 0 4px 14px rgb(0 0 0 / 0.18);
-  --aomi-shadow-modal: 0 24px 64px rgb(0 0 0 / 0.55);
-  --aomi-backdrop: rgb(0 0 0 / 0.55);
+  --aomi-shadow-popover: 0 6px 20px rgb(0 0 0 / 0.32);
+  --aomi-shadow-modal: 0 24px 64px rgb(0 0 0 / 0.5);
+  --aomi-backdrop: rgb(8 8 7 / 0.62);
+  --aomi-b3: #506f99;
+  --aomi-brand-blue: #416ca3;
+  --aomi-warning: #efbd77;
 }

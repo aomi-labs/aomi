@@ -74,7 +74,7 @@ export function CreditNotice({
       {active && !paid && (
         <button
           type="button"
-          className="text-aomi-accent font-medium hover:underline"
+          className="text-aomi-fg font-medium underline underline-offset-2"
           onClick={() => setCheckoutOpen(true)}
         >
           Add funds

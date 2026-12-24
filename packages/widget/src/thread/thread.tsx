@@ -937,7 +937,11 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
             <ComposerInput
               reply={reply}
               placeholder={reply?.placeholder ?? placeholder}
-              className="aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 outline-none"
+              className={cn(
+                "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent pb-2 pt-1.5 outline-none",
+                // On the question's left edge while it answers one.
+                reply ? "px-5" : "px-4",
+              )}
             />
             <ComposerAction answering={reply && Boolean(reply.value.trim())} />
             <ComposerSafetyStatus />
@@ -1115,12 +1119,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
               variant="default"
               size="icon"
               data-testid={testIds.stop}
-              className={cn(
-                "aui-composer-cancel mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5",
-                answering
-                  ? "bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-hover"
-                  : "bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover)",
-              )}
+              className="aui-composer-cancel bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
               aria-label={
                 aomiRuntime?.isStopping
                   ? "Stopping generation"

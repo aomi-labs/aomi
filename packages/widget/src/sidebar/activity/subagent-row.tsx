@@ -5,7 +5,7 @@ import { useState } from "react";
 import {
   CircleNotchIcon,
   FlowArrowIcon,
-  RobotIcon,
+  PlanetIcon,
   WarningCircleIcon,
 } from "@/icons/ui-icons";
 import { type TaskRunState } from "@aomi-labs/react";
@@ -23,7 +23,7 @@ export function SubagentRow({ agent }: { agent: TaskRunState }) {
       : agent.message;
   const hasMessage = Boolean(message?.trim());
   const workflow = agent.toolName === "run_workflow";
-  const Icon = workflow ? FlowArrowIcon : RobotIcon;
+  const Icon = workflow ? FlowArrowIcon : PlanetIcon;
   const label =
     agent.label || (workflow ? "Run workflow" : agent.agent || "Subagent");
   const status =

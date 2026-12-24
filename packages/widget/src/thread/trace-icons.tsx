@@ -28,7 +28,7 @@ import {
   ProhibitIcon,
   PuzzlePieceIcon,
   ReceiptIcon,
-  RobotIcon,
+  PlanetIcon,
   ScissorsIcon,
   ShieldCheckIcon,
   ShieldIcon,
@@ -58,7 +58,7 @@ export type TraceIconComponent = FC<SVGProps<SVGSVGElement>>;
 /** The host's glyph names, plus the trace's own context steps. */
 const GLYPHS: Record<string, TraceIconComponent> = {
   address: FileMagnifyingGlassIcon,
-  agent: RobotIcon,
+  agent: PlanetIcon,
   approve: KeyIcon,
   archive: ArchiveIcon,
   "arrow-down-left": ArrowDownLeftIcon,
@@ -154,12 +154,12 @@ const tokenIcon = (id: string, { badge, symbol }: TokenMark) =>
     };
   });
 
-/** A package's mark from the icon route, else the package glyph. */
+/** A package's mark from the icon route, else the one drawn from its id. */
 const packageIcon = (id: string) =>
   cached(`package:${id}`, () => {
     const url = markUrl(`package:${id}`);
     return function TracePackage({ className }) {
-      return <PackageMark iconUrl={url} className={className} />;
+      return <PackageMark id={id} iconUrl={url} className={className} />;
     };
   });
 

@@ -271,7 +271,7 @@ function NodeBox({
         <span
           title={stop.amount}
           aria-label={stop.amount}
-          className="type-title group-data-[vertical]/flow:type-section-page whitespace-nowrap font-medium tabular-nums"
+          className="type-section-page type-figure whitespace-nowrap font-medium"
         >
           {grouped(stop.amount)}
         </span>
