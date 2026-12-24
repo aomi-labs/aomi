@@ -20,10 +20,6 @@ import {
 
 import { UrlLink as Link } from "@/components/url-link";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { useChannelUsernames } from "@/features/operate/channel-names";
@@ -34,16 +30,20 @@ import { agentPackageIds, agentsUsingPackage, shortName, type Agent, type AgentN
 import { useAgents, usePackageCatalog, usePackages, usePublisher } from "./hooks";
 import {
   AgentMark,
-  NameChip,
   Card,
   Cell,
-  EmptyRow,
   ListHeader,
   Mono,
   Row,
   packageKind,
 } from "./ui";
-import { plural } from "@aomi-labs/widget/controls";
+import {
+  plural,
+  EmptyState,
+  Notice,
+  Chip,
+  LoadingPane,
+} from "@aomi-labs/widget/controls";
 
 const AGENT_STATUS: Record<
   Publisher["agents"][number]["status"],
@@ -163,7 +163,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             label="Agents"
             header={<ListHeader title="Agent" columns={AGENT_COLUMNS} chevron />}
             searchText={({ agent }) => [agent.id, agent.display_name]}
-            empty={<EmptyRow>No agents yet</EmptyRow>}
+            empty={<EmptyState compact title="No agents yet" />}
             renderItem={({ agent, detail }) => {
               const config = detail?.live?.manifest;
               const status = agentStatus(agent);
@@ -254,7 +254,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             agent.display_name,
           ]}
           searchFrom={9}
-          empty={<EmptyRow>No channels yet</EmptyRow>}
+          empty={<EmptyState compact title="No channels yet" />}
           renderItem={({ channel, agent }) => {
             const username = usernames.get(channel.external_bot_id);
             return (
@@ -304,9 +304,9 @@ function AgentList({ publisher }: { publisher: Publisher }) {
 /** An agent's name in a chip, after its 16px mark. */
 function AgentChip({ agent }: { agent: AgentName }) {
   return (
-    <NameChip leading={<AgentMark id={agent.id} size={16} />}>
-      {agent.display_name}
-    </NameChip>
+    <Chip round icon={<AgentMark id={agent.id} size={16} />}>
+      <span className="truncate">{agent.display_name}</span>
+    </Chip>
   );
 }
 
@@ -451,9 +451,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
             },
           ]}
           empty={
-            <EmptyRow description="Packages you list appear in the Library in Aomi Chat once they are live.">
-              No packages yet
-            </EmptyRow>
+            <EmptyState compact title="No packages yet" description="Packages you list appear in the Library in Aomi Chat once they are live." />
           }
           renderItem={(item) => (
             <OwnedPackageRow item={item} usedBy={usedBy(item.pkg.id)} />
@@ -516,10 +514,15 @@ function PackageList({ publisher }: { publisher: Publisher }) {
 
 /** One of the publisher's two lists: its agents, or its packages. */
 export function InventoryView({ only }: { only: "agents" | "packages" }) {
-  const { data, error, isPending } = usePublisher();
+  const { data, error, isPending, refetch } = usePublisher();
   if (isPending)
-    return <LoadingPanel label="Loading your agents and packages…" />;
-  if (error) return <ErrorPanel message={error.message} />;
+    return <LoadingPane label="Loading your agents and packages" className="h-full" />;
+  if (error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void refetch()}>{error.message}</Notice>
+      </div>
+    );
   return (
     <div className={pageFrame}>
       <PageHeader

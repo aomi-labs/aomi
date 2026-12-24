@@ -1,5 +1,10 @@
 import { cn } from "@aomi-labs/widget";
-import { Check, fieldClass, fieldLabel } from "@aomi-labs/widget/controls";
+import {
+  Check,
+  fieldClass,
+  fieldLabel,
+  Notice,
+} from "@aomi-labs/widget/controls";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
@@ -335,9 +340,7 @@ Include a Rust tool and test fixture</Check>
         </div>
       )}
       {error && (
-        <pre role="alert" className="type-control break-all whitespace-pre-wrap">
-          {error}
-        </pre>
+        <Notice className="whitespace-pre-wrap">{error}</Notice>
       )}
       {published ? (
         <div role="status" className="space-y-2">

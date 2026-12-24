@@ -10,7 +10,8 @@ import { UrlLink as Link } from "@/components/url-link";
 
 import { Chains } from "./chains";
 import { shortName, type Publisher } from "./client";
-import { Card, EmptyRow, Mono } from "./ui";
+import { Card, Mono } from "./ui";
+import { EmptyState } from "@aomi-labs/widget/controls";
 
 export type AgentPackageRow = PackageSummaryRow & {
   chains: string[];
@@ -163,7 +164,7 @@ export function AgentPackages({
           { value: "required", label: "Always on", match: (row) => row.required },
           { value: "optional", label: "Optional", match: (row) => !row.required },
         ]}
-        empty={<EmptyRow>No packages: Aomi&apos;s own tools only</EmptyRow>}
+        empty={<EmptyState compact title="No packages: Aomi’s own tools only" />}
       />
     </Card>
   );

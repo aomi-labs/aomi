@@ -6,6 +6,8 @@ import {
   formatUsd,
   plural,
   AomiButton,
+  Notice,
+  LoadingPane,
 } from "@aomi-labs/widget/controls";
 import { buildFetch } from "@/lib/session-expiry";
 // The global Providers page: builder-owned LLM model keys, provider-centric.
@@ -26,7 +28,6 @@ import { ListGroup, SectionHeader } from "@aomi-labs/widget/host-composition";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
-import { LoadingPanel } from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
@@ -1029,7 +1030,7 @@ export function ProvidersView() {
   if (account.loading) {
     return (
       <div className={pageFrame}>
-        <LoadingPanel label="Checking GitHub session..." />
+        <LoadingPane label="Checking GitHub session" className="h-full" />
       </div>
     );
   }
@@ -1053,19 +1054,13 @@ export function ProvidersView() {
       />
 
       {formError ? (
-        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card type-meta border px-3 py-2">
-          {formError}
-        </div>
+        <Notice>{formError}</Notice>
       ) : null}
 
       {loading ? (
-        <div className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-card type-meta border px-4 py-10 text-center">
-          Loading
-        </div>
+        <LoadingPane label="Loading keys" />
       ) : error ? (
-        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card type-meta border px-4 py-3">
-          {error}
-        </div>
+        <Notice onRetry={() => void reload()}>{error}</Notice>
       ) : (
         PROVIDERS.map((provider) => (
           <ProviderSection

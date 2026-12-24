@@ -13,15 +13,13 @@ import { GitHubSignInPanel } from "@/components/control-plane/sign-in-screen";
 import { launch } from "@/lib/launch-client";
 import { useGitHubAppInstallations } from "./use-github-app";
 import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
-import {
   aomiButton,
   EmptyState,
   StatusPill,
   type StatusTone,
   AomiButton,
+  Notice,
+  LoadingPane,
 } from "@aomi-labs/widget/controls";
 
 const button = aomiButton({ size: "sm" });
@@ -143,10 +141,10 @@ export function SettingsGitHubAppPanel() {
       </div>
 
       {state.status === "loading" && (
-        <LoadingPanel label="Checking GitHub repository access…" />
+        <LoadingPane label="Checking GitHub repository access" className="h-full" />
       )}
       {state.status === "signed_out" && <GitHubSignInPanel />}
-      {state.status === "error" && <ErrorPanel message={state.error} />}
+      {state.status === "error" && <Notice onRetry={refetch}>{state.error}</Notice>}
       {state.status === "ready" && state.report.repositories.length === 0 && (
         <div className="border-aomi-border bg-aomi-raised rounded-card border">
           <EmptyState
@@ -176,9 +174,7 @@ export function SettingsGitHubAppPanel() {
         </div>
       )}
       {actionError && (
-        <p role="alert" className="text-aomi-danger type-row font-normal">
-          {actionError}
-        </p>
+        <Notice>{actionError}</Notice>
       )}
     </section>
   );

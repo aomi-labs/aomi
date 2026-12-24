@@ -3,6 +3,8 @@ import {
   fieldClass,
   plural,
   AomiButton,
+  Notice,
+  LoadingPane,
 } from "@aomi-labs/widget/controls";
 import type {
   Channel,
@@ -20,9 +22,6 @@ import { ChatCircleIcon, PlusIcon, TrashIcon } from "@aomi-labs/widget/icons";
 import { useCallback, useId, useMemo, useState } from "react";
 import type React from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
-import {
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
@@ -1033,7 +1032,7 @@ export function ChannelsView() {
   );
 
   if (account.loading) {
-    return <LoadingPanel label="Checking GitHub session..." />;
+    return <LoadingPane label="Checking GitHub session" className="h-full" />;
   }
 
   return (
@@ -1047,9 +1046,7 @@ export function ChannelsView() {
       <TelegramHowItWorks />
 
       {removeError ? (
-        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card border px-3 py-2 type-row font-normal">
-          {removeError}
-        </div>
+        <Notice>{removeError}</Notice>
       ) : null}
 
       {adding ? (
@@ -1061,13 +1058,11 @@ export function ChannelsView() {
       ) : null}
 
       {loading ? (
-        <div className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-card border px-4 py-14 text-center type-row font-normal">
-          Loading channels...
-        </div>
+        <LoadingPane label="Loading channels" />
       ) : queryError ? (
-        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card border px-4 py-3 type-row font-normal">
+        <Notice onRetry={() => void channelsQuery.refetch()}>
           {queryError}
-        </div>
+        </Notice>
       ) : (
         <section className="flex flex-col gap-2">
           <SectionHeader
@@ -1099,9 +1094,7 @@ export function ChannelsView() {
               searchFrom={9}
               empty={
                 adding ? (
-                  <div className="type-control text-aomi-muted px-4 py-3">
-                    No bots yet
-                  </div>
+                  <EmptyState compact title="No bots yet" />
                 ) : (
                   <EmptyState
                     icon={<ChatCircleIcon />}

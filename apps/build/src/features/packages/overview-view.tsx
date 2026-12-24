@@ -14,30 +14,21 @@ import {
 import { UrlLink as Link } from "@/components/url-link";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 
 import { agentPackageIds, shortName, type Agent, type Package } from "./client";
 import { useAgents, useAllReleases, usePackages, usePublisher } from "./hooks";
 import { agentStatus, channelLabel, packageStatus } from "./inventory-view";
 import { fromDate, toolCalls, useUsage } from "./usage-view";
-import {
-  AgentMark,
-  Card,
-  Cell,
-  EmptyRow,
-  MessageRow,
-  Mono,
-  Row,
-  VerifiedCheck,
-} from "./ui";
+import { AgentMark, Card, Cell, Mono, Row, VerifiedCheck } from "./ui";
 import {
   formatCount,
   formatCredits,
   formatDateTime,
   plural,
+  EmptyState,
+  Notice,
+  LoadingPane,
+  SkeletonRow,
 } from "@aomi-labs/widget/controls";
 
 const ROW_LINK =
@@ -89,13 +80,18 @@ function channelsOf(agent: Agent | undefined) {
 
 /** Build's home: counts, the package and agent lists and the newest releases. */
 export function OverviewView() {
-  const { data, error, isPending } = usePublisher();
+  const { data, error, isPending, refetch } = usePublisher();
   const packages = usePackages(data?.packages.map((pkg) => pkg.id) ?? []);
   const agents = useAgents(data?.agents.map((agent) => agent.id) ?? []);
   const releases = useAllReleases(data);
   const usage = useUsage(fromDate("7 days"));
-  if (isPending) return <LoadingPanel label="Loading your overview…" />;
-  if (error) return <ErrorPanel message={error.message} />;
+  if (isPending) return <LoadingPane label="Loading your overview" className="h-full" />;
+  if (error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void refetch()}>{error.message}</Notice>
+      </div>
+    );
 
   const live = data.packages.filter(
     (pkg) => packageStatus(pkg).tone === "success",
@@ -177,7 +173,7 @@ export function OverviewView() {
               noun="package"
               label="Your packages"
               searchText={({ pkg }) => [pkg.id, pkg.display_name]}
-              empty={<EmptyRow>No packages yet</EmptyRow>}
+              empty={<EmptyState compact title="No packages yet" />}
               renderItem={({ pkg, detail }) => {
                 const status = packageStatus(pkg);
                 return (
@@ -236,7 +232,7 @@ export function OverviewView() {
               noun="agent"
               label="Your agents"
               searchText={({ agent }) => [agent.id, agent.display_name]}
-              empty={<EmptyRow>No agents yet</EmptyRow>}
+              empty={<EmptyState compact title="No agents yet" />}
               renderItem={({ agent, detail }) => {
                 const status = agentStatus(agent);
                 const used = detail?.live
@@ -284,9 +280,9 @@ export function OverviewView() {
           <Card title="Recent releases" action={<ViewAll href="/releases" />}>
             {releases.entries.length === 0 ? (
               releases.pending ? (
-                <MessageRow>Loading…</MessageRow>
+                <SkeletonRow />
               ) : (
-                <EmptyRow>No releases yet</EmptyRow>
+                <EmptyState compact title="No releases yet" />
               )
             ) : (
               releases.entries.slice(0, 4).map((entry) => (

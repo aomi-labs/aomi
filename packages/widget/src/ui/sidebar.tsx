@@ -15,7 +15,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "./sheet";
-import { Skeleton } from "./skeleton";
 import {
   Tooltip,
   TooltipContent,

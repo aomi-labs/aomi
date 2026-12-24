@@ -60,7 +60,6 @@ import {
   type GitHubAccountState,
 } from "@/components/control-plane/github-session-context";
 import { SignInScreen } from "@/components/control-plane/sign-in-screen";
-import { ToastProvider } from "@/components/control-plane/toast";
 import { launch, signOutGitHub } from "@/lib/launch-client";
 
 type NavItem = {
@@ -378,9 +377,7 @@ const TOP_BUTTON =
 export function ControlPlaneShell({ children }: { children: React.ReactNode }) {
   return (
     <GitHubSessionProvider>
-      <ToastProvider>
-        <ControlPlaneShellContent>{children}</ControlPlaneShellContent>
-      </ToastProvider>
+      <ControlPlaneShellContent>{children}</ControlPlaneShellContent>
     </GitHubSessionProvider>
   );
 }

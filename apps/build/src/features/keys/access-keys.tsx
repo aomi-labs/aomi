@@ -5,6 +5,8 @@ import {
   AomiButton,
   CopyButton,
   plural,
+  EmptyState,
+  Notice,
 } from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
 import { ListPanel } from "@/components/control-plane/list-panel";
@@ -21,15 +23,7 @@ import {
   type ActivationCode,
 } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
-import {
-  Card,
-  Cell,
-  EmptyRow,
-  HeaderNote,
-  MessageRow,
-  Mono,
-  Row,
-} from "@/features/packages/ui";
+import { Card, Cell, HeaderNote, Mono, Row } from "@/features/packages/ui";
 
 const codesKey = (name: string) => ["build", "codes", name] as const;
 
@@ -224,9 +218,7 @@ export function AccessKeys() {
       }
     >
       {packages.length === 0 ? (
-        <EmptyRow description="Every package you publish is listed in the Library, so none needs a code. A package that is not listed is private: codes open it.">
-          No private packages
-        </EmptyRow>
+        <EmptyState compact title="No private packages" description="Every package you publish is listed in the Library, so none needs a code. A package that is not listed is private: codes open it." />
       ) : (
         <>
           <ListPanel
@@ -255,11 +247,7 @@ export function AccessKeys() {
             )}
           />
           {error ? (
-            <MessageRow>
-              <span role="alert" className="text-aomi-danger">
-                {error.message}
-              </span>
-            </MessageRow>
+            <Notice className="m-3">{error.message}</Notice>
           ) : null}
           <NewCode packages={packages} />
         </>

@@ -24,6 +24,8 @@ import {
   type AomiPage,
   type SettingsTab,
   type WalletAccountMenuOptions,
+  Notice,
+  AomiButton,
 } from "@aomi-labs/widget/host-composition";
 import { identifyAccount } from "@aomi-labs/app-kit/analytics";
 import { useAomiRuntime } from "@aomi-labs/react";
@@ -352,19 +354,23 @@ export function PortalAomiFrame() {
       className="bg-background relative h-full w-full overflow-hidden"
     >
       {handoffMismatch && (
-        <div
-          role="alert"
-          className="bg-background border-border z-toast rounded-card shadow-popover absolute inset-x-4 top-4 border p-4"
-        >
-          Your Aomi account changed while opening this page. Return to the
-          Fuzzer and choose an account again before adding credits.
-          <button
-            type="button"
-            className="ml-3 underline"
-            onClick={() => setHandoffMismatch(false)}
+        <div className="bg-aomi-raised z-toast rounded-control shadow-popover absolute inset-x-4 top-4">
+          <Notice
+            tone="warning"
+            action={
+              <AomiButton
+                variant="ghost"
+                size="sm"
+                className="-my-1.5 -mr-1.5 text-current"
+                onClick={() => setHandoffMismatch(false)}
+              >
+                Dismiss
+              </AomiButton>
+            }
           >
-            Dismiss
-          </button>
+            Your Aomi account changed while opening this page. Return to the
+            Fuzzer and choose an account again before adding credits.
+          </Notice>
         </div>
       )}
       <div data-testid="portal-frame-content" className="h-full w-full">

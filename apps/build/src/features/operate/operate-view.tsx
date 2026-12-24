@@ -9,7 +9,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ControlPlaneLink } from "@/components/control-plane/control-plane-link";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
-import { LoadingPanel } from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
@@ -36,6 +35,9 @@ import {
   formatPercent,
   formatUsd,
   plural,
+  Notice,
+  LoadingPane,
+  AomiButton,
 } from "@aomi-labs/widget/controls";
 import { SectionHeader } from "@aomi-labs/widget/host-composition";
 import { ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
@@ -326,28 +328,9 @@ function Rows({
       </div>
 
       {payment?.loading ? (
-        <div className="border-aomi-border bg-aomi-raised rounded-card border px-4 py-3">
-          <div className="text-aomi-fg type-row font-normal">
-            Payment health
-          </div>
-          <div className="text-aomi-muted type-meta mt-2">
-            Loading payment health…
-          </div>
-        </div>
+        <LoadingPane label="Loading payment health" />
       ) : payment?.error ? (
-        <div className="bg-aomi-danger-tint rounded-card px-4 py-3">
-          <div className="text-aomi-fg type-row font-normal">
-            Payment health
-          </div>
-          <div className="text-aomi-danger type-meta mt-1">{payment.error}</div>
-          <button
-            type="button"
-            onClick={payment.retry}
-            className={aomiButton({ size: "sm", className: "mt-2" })}
-          >
-            Retry
-          </button>
-        </div>
+        <Notice onRetry={payment.retry}>Payment health: {payment.error}</Notice>
       ) : payments?.available ||
         (Array.isArray(payments?.resources) && payments.resources.length) ? (
         <section className="flex flex-col gap-2">
@@ -606,7 +589,6 @@ export function OperateView({ kind }: { kind: ViewKind }) {
         ? dataQuery.error.message
         : String(dataQuery.error)
       : null;
-  const error = paginationError ?? queryError;
   const payment: PaymentState | null =
     kind === "observability"
       ? {
@@ -653,7 +635,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
   if (account.loading) {
     return (
       <div className={pageFrame}>
-        <LoadingPanel label="Checking GitHub session..." />
+        <LoadingPane label="Checking GitHub session" className="h-full" />
       </div>
     );
   }
@@ -736,25 +718,19 @@ export function OperateView({ kind }: { kind: ViewKind }) {
           ) : null
         }
       />
-      {loading ? (
-        <LoadingPanel label="Loading" />
-      ) : error ? (
-        <div className="bg-aomi-danger-tint text-aomi-danger rounded-card type-row px-4 py-3 font-normal">
-          {error}
-        </div>
-      ) : payload ? (
+      {loading ? <LoadingPane label="Loading" /> : null}
+      {queryError ? (
+        <Notice onRetry={() => void dataQuery.refetch()}>{queryError}</Notice>
+      ) : null}
+      {payload ? (
         <>
           <Rows kind={kind} payload={payload} view={view} payment={payment} />
+          {paginationError ? <Notice>{paginationError}</Notice> : null}
           {nextCursor ? (
             <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={loadMore}
-                disabled={loadingMore}
-                className={aomiButton()}
-              >
-                {loadingMore ? "Loading" : kind === "logs" ? "Load older records" : "Load more"}
-              </button>
+              <AomiButton onClick={loadMore} busy={loadingMore}>
+                {kind === "logs" ? "Load older records" : "Load more"}
+              </AomiButton>
             </div>
           ) : null}
         </>

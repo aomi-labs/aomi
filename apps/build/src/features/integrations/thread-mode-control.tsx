@@ -4,8 +4,7 @@
 // features/operate because channels-view already imports from
 // features/integrations — the other direction would be a cycle.
 
-import { Segmented } from "@aomi-labs/widget/controls";
-import { HelpBadge } from "@/components/help-badge";
+import { Segmented, HelpHint } from "@aomi-labs/widget/controls";
 
 const MODES = [
   { value: "single", label: "Single thread" },
@@ -49,10 +48,13 @@ export function ThreadModeControl({
   return (
     <div className="flex items-center gap-2">
       <ThreadModeToggle value={value} onChange={onChange} disabled={disabled} />
-      <HelpBadge label="About thread mode">
-        {tooltip ??
-          "Single thread gives each person one default conversation. Choose Multiple threads for separate conversations. In either mode, /new starts a fresh conversation."}
-      </HelpBadge>
+      <HelpHint
+        label="thread mode"
+        text={
+          tooltip ??
+          "Single thread gives each person one default conversation. Choose Multiple threads for separate conversations. In either mode, /new starts a fresh conversation."
+        }
+      />
     </div>
   );
 }

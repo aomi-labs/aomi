@@ -6,11 +6,14 @@ import { ListPanel } from "@/components/control-plane/list-panel";
 
 import { releaseLabel, type ReleaseKind } from "./client";
 import { usePromote, useReleases } from "./hooks";
-import { Card, EmptyRow, Mono, MessageRow } from "./ui";
+import { Card, Mono } from "./ui";
 import {
   formatDateTime,
   shortDigest,
   AomiButton,
+  EmptyState,
+  Notice,
+  SkeletonRow,
 } from "@aomi-labs/widget/controls";
 
 /**
@@ -25,7 +28,7 @@ export function ReleaseHistory({
   kind: ReleaseKind;
   name: string;
 }) {
-  const { data, error, isPending } = useReleases(kind, name);
+  const { data, error, isPending, refetch } = useReleases(kind, name);
   const promote = usePromote(kind, name);
   const [refusal, setRefusal] = useState<string | null>(null);
   const title = "Releases";
@@ -33,17 +36,15 @@ export function ReleaseHistory({
   if (isPending)
     return (
       <Card title={title}>
-        <MessageRow>Loading…</MessageRow>
+        <SkeletonRow />
       </Card>
     );
   if (error)
     return (
       <Card title={title}>
-        <MessageRow>
-          <span role="alert" className="text-aomi-danger">
-            {error.message}
-          </span>
-        </MessageRow>
+        <Notice className="m-3" onRetry={() => void refetch()}>
+          {error.message}
+        </Notice>
       </Card>
     );
 
@@ -88,9 +89,7 @@ export function ReleaseHistory({
         ]}
         searchFrom={9}
         empty={
-          <EmptyRow description={<code className="break-all">{publishCommand(kind, name)}</code>}>
-            Nothing published yet
-          </EmptyRow>
+          <EmptyState compact title="Nothing published yet" description={<code className="break-all">{publishCommand(kind, name)}</code>} />
         }
         renderItem={(release) => (
           <ListRow

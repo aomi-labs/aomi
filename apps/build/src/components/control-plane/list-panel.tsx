@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { SearchField, Segmented } from "@aomi-labs/widget/host-composition";
-import { plural } from "@aomi-labs/widget/controls";
+import { plural, EmptyState } from "@aomi-labs/widget/controls";
 
 /** One choice of a list's filter; the first is usually "All". */
 export type ListFilter<T> = {
@@ -193,11 +193,14 @@ export function ListPanel<T>({
         className={`focus-visible:ring-aomi-ring ${height === "page" ? PAGE_LIST_MAX_HEIGHT : LIST_MAX_HEIGHT} overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset ${layout === "rows" ? "p-1.5" : ""}`}
       >
         {shown.length === 0 ? (
-          <p className="type-meta text-aomi-muted px-2.5 py-6 text-center">
-            {query.trim()
-              ? `No ${nouns} match “${query.trim()}”`
-              : `No ${nouns} here`}
-          </p>
+          <EmptyState
+            compact
+            title={
+              query.trim()
+                ? `No ${nouns} match “${query.trim()}”`
+                : `No ${nouns} here`
+            }
+          />
         ) : (
           <ul
             aria-label={label}

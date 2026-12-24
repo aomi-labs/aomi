@@ -33,7 +33,7 @@ import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
-import { LoadingLine } from "@/ui/aomi/loading-pane";
+import { LoadingLine, SkeletonRow } from "@/ui/aomi/loading-pane";
 import { ListGroup } from "@/ui/aomi/list-group";
 import {
   Menu,
@@ -101,7 +101,6 @@ import {
   PositionTile,
   PortfolioSummary,
   ShowMoreButton,
-  SkeletonRow,
   TokenMark,
   TokenTile,
   toneText,

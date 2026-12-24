@@ -38,7 +38,7 @@ import { LazyMotion, MotionConfig, domMax } from "motion/react";
 import * as m from "motion/react-m";
 
 import { AomiButton } from "@/ui/aomi/button";
-import { Skeleton } from "@/ui/skeleton";
+import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { MarkdownText } from "./markdown-text";
 import { ToolFallback } from "./tool-fallback";
 import { ReplySendBlocked } from "./reply-prompts";
@@ -1447,7 +1447,7 @@ const UserMessage: FC = () => {
             className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]"
           >
             {isEmpty ? (
-              <Skeleton className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
+              <LoadingLine className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
             ) : (
               <MessagePrimitive.Parts
                 components={{ Text: CapabilityMessageText }}

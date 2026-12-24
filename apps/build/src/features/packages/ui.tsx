@@ -4,14 +4,12 @@ import {
   dataTable,
   DetailRow,
   detailValueClass,
-  EmptyState,
   IdentityMark,
   ListGroup,
   SectionHeader,
 } from "@aomi-labs/widget/host-composition";
 import {
   GithubLogoIcon,
-  InfoIcon,
   SealCheckIcon,
   ArrowSquareOutIcon,
 } from "@aomi-labs/widget/icons";
@@ -171,29 +169,6 @@ export function ListHeader({
   );
 }
 
-/** A name in a borderless pill (an agent, a channel, a place a package is
- * used), the same shape as the package chips. States use `StatusPill`, plain
- * labels `Tag`. */
-export function NameChip({
-  leading,
-  children,
-}: {
-  leading?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className={cn(
-        "bg-aomi-surface-2 text-aomi-fg inline-flex h-6 max-w-full items-center gap-1.5 rounded-full pr-2 type-label",
-        leading ? "pl-1" : "pl-2",
-      )}
-    >
-      {leading}
-      <span className="truncate">{children}</span>
-    </span>
-  );
-}
-
 /** The verified check after a package's name. */
 export function VerifiedCheck() {
   return (
@@ -202,24 +177,6 @@ export function VerifiedCheck() {
       aria-label="Verified"
       className="text-aomi-accent-strong ml-1 inline size-3.5 shrink-0 align-[-2px]"
     />
-  );
-}
-
-/** The one row of an empty list: the shared empty state, compact. */
-export function EmptyRow({
-  children,
-  description,
-}: {
-  children: ReactNode;
-  description?: ReactNode;
-}) {
-  return <EmptyState compact title={children} description={description} />;
-}
-
-/** A one-line status inside a list (loading, or an error). */
-export function MessageRow({ children }: { children: ReactNode }) {
-  return (
-    <div className="type-control text-aomi-muted px-3.5 py-3">{children}</div>
   );
 }
 
@@ -311,19 +268,6 @@ export function Columns({ main, side }: { main: ReactNode; side: ReactNode }) {
         {main}
       </div>
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-5">{side}</div>
-    </div>
-  );
-}
-
-/** The kit's info strip. */
-export function Notice({ children }: { children: ReactNode }) {
-  return (
-    <div
-      role="status"
-      className="bg-aomi-surface-2 text-aomi-fg rounded-control flex items-center gap-2.5 px-3 py-2.5 type-meta"
-    >
-      <InfoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
-      <div className="min-w-0">{children}</div>
     </div>
   );
 }

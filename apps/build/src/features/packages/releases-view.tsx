@@ -22,11 +22,11 @@ import {
   plural,
   shortDigest,
   AomiButton,
+  EmptyState,
+  Notice,
+  LoadingPane,
+  SkeletonRow,
 } from "@aomi-labs/widget/controls";
-import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 
 import { releaseLabel, shortName, type Source } from "./client";
 import {
@@ -37,16 +37,7 @@ import {
   usePublisher,
   type ReleaseEntry,
 } from "./hooks";
-import {
-  AgentMark,
-  Cell,
-  EmptyRow,
-  MessageRow,
-  ListHeader,
-  Mono,
-  Row,
-  repoUrl,
-} from "./ui";
+import { AgentMark, Cell, ListHeader, Mono, Row, repoUrl } from "./ui";
 
 const VERSION_COLUMN = { label: "Version", width: 96 };
 const SOURCE_COLUMN = { label: "Source", width: 220 };
@@ -125,8 +116,13 @@ export function ReleasesView() {
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
-  if (publisher.isPending) return <LoadingPanel label="Loading releases…" />;
-  if (publisher.error) return <ErrorPanel message={publisher.error.message} />;
+  if (publisher.isPending) return <LoadingPane label="Loading releases" className="h-full" />;
+  if (publisher.error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void publisher.refetch()}>{publisher.error.message}</Notice>
+      </div>
+    );
 
   // Only the live release or config records where it came from.
   const liveSource = (entry: ReleaseEntry): Source | null | undefined =>
@@ -219,11 +215,9 @@ export function ReleasesView() {
       <section className="flex flex-col gap-2">
         <ListGroup>
           {releases.error ? (
-            <MessageRow>
-              <span role="alert" className="text-aomi-danger">
-                {releases.error.message}
-              </span>
-            </MessageRow>
+            <Notice className="m-3" onRetry={() => void releases.refetch()}>
+              {releases.error.message}
+            </Notice>
           ) : (
             <ListPanel
               items={shown}
@@ -240,13 +234,11 @@ export function ReleasesView() {
               }
               empty={
                 releases.pending ? (
-                  <MessageRow>Loading…</MessageRow>
+                  <SkeletonRow />
                 ) : (
-                  <EmptyRow>
-                    {releases.entries.length
+                  <EmptyState compact title={releases.entries.length
                       ? "No releases match"
-                      : "Nothing published yet"}
-                  </EmptyRow>
+                      : "Nothing published yet"} />
                 )
               }
               renderItem={(entry) => {
@@ -324,9 +316,7 @@ export function ReleasesView() {
           )}
         </ListGroup>
         {refusal ? (
-          <p role="alert" className="type-meta text-aomi-danger px-0.5">
-            {refusal}
-          </p>
+          <Notice>{refusal}</Notice>
         ) : null}
       </section>
     </div>

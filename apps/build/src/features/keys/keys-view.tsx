@@ -4,6 +4,10 @@ import {
   formatDateTime,
   AomiButton,
   CopyButton,
+  EmptyState,
+  Notice,
+  Chip,
+  LoadingPane,
 } from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
@@ -12,24 +16,12 @@ import { useState } from "react";
 
 
 import { UrlLink as Link } from "@/components/url-link";
-import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 import { createKey, fetchKeys, revokeKey } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
 import { AccessKeys } from "@/features/keys/access-keys";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import {
-  Card,
-  Cell,
-  EmptyRow,
-  ListHeader,
-  Mono,
-  NameChip,
-  Row,
-} from "@/features/packages/ui";
+import { Card, Cell, ListHeader, Mono, Row } from "@/features/packages/ui";
 
 /** What a new builder key may do: publish and promote packages and agents, set package secrets. */
 const CAPABILITIES = [
@@ -124,7 +116,7 @@ function NewKey() {
 
 export function KeysView() {
   const queries = useQueryClient();
-  const { data, error, isPending } = useQuery({
+  const { data, error, isPending, refetch } = useQuery({
     queryKey: KEYS,
     queryFn: fetchKeys,
   });
@@ -132,8 +124,13 @@ export function KeysView() {
     mutationFn: revokeKey,
     onSuccess: () => queries.invalidateQueries({ queryKey: KEYS }),
   });
-  if (isPending) return <LoadingPanel label="Loading keys…" />;
-  if (error) return <ErrorPanel message={error.message} />;
+  if (isPending) return <LoadingPane label="Loading keys" className="h-full" />;
+  if (error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void refetch()}>{error.message}</Notice>
+      </div>
+    );
   return (
     <div className={pageFrame}>
       <PageHeader
@@ -173,7 +170,7 @@ export function KeysView() {
           }
           searchText={(key) => [key.label, key.prefix, ...key.capabilities]}
           searchFrom={9}
-          empty={<EmptyRow>No builder keys yet</EmptyRow>}
+          empty={<EmptyState compact title="No builder keys yet" />}
           renderItem={(key) => (
             <Row
               label={key.label ?? "Unnamed key"}
@@ -189,11 +186,11 @@ export function KeysView() {
               <Cell width={300}>
                 <span className="flex flex-wrap gap-1">
                   {key.capabilities.map((capability) => (
-                    <NameChip key={capability}>
+                    <Chip round key={capability}>
                       {capability === "publisher:observe" && key.publisher
                         ? `${capability} · ${key.publisher}`
                         : capability}
-                    </NameChip>
+                    </Chip>
                   ))}
                 </span>
               </Cell>

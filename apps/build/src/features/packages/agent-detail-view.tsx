@@ -8,10 +8,6 @@ import {
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { useChannelUsernames } from "@/features/operate/channel-names";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 
 import { AgentPackages, agentPackageRows } from "./agent-packages";
 import { Chains } from "./chains";
@@ -24,13 +20,17 @@ import {
   Card,
   Columns,
   DETAIL_INSET,
-  EmptyRow,
   Field,
   Mono,
-  Notice,
   SourceStrip,
 } from "./ui";
-import { formatDateTime, plural } from "@aomi-labs/widget/controls";
+import {
+  formatDateTime,
+  plural,
+  EmptyState,
+  LoadingPane,
+  Notice,
+} from "@aomi-labs/widget/controls";
 
 type Config = NonNullable<Agent["live"]>["manifest"];
 
@@ -45,7 +45,7 @@ function StatusNotice({ agent, name, missing, dependencyNote }: { agent: Agent; 
   const { status } = agent.agent;
   if (status === "needs_rebuild")
     return (
-      <Notice>
+      <Notice tone="neutral">
         Needs a rebuild: this agent was carried over from an earlier deployment
         and cannot answer yet. Check package releases first. Promote existing uploads or publish missing packages from their repositories.
         {dependencyNote && <p role="status">{dependencyNote}</p>}
@@ -59,19 +59,19 @@ function StatusNotice({ agent, name, missing, dependencyNote }: { agent: Agent; 
     );
   if (status === "retired")
     return (
-      <Notice>
+      <Notice tone="neutral">
         Retired: this agent no longer answers. Its history is kept.
       </Notice>
     );
   if (status === "inactive")
     return (
-      <Notice>
+      <Notice tone="neutral">
         Inactive: no one can chat with this agent until it is turned on.
       </Notice>
     );
   if (!agent.live)
     return (
-      <Notice>
+      <Notice tone="neutral">
         Check Releases for an existing configuration to promote. If none exists, publish with{" "}
         <code className="font-mono break-all">{publishCommand("agent", name)}</code>,
         then promote it below.
@@ -85,7 +85,7 @@ function BaseNotice({ agent, name }: { agent: Agent; name: string }) {
   const { base } = agent;
   if (!base || base.live === null || base.live === base.pinned) return null;
   return (
-    <Notice>
+    <Notice tone="neutral">
       Built on <Mono>{base.agent}</Mono> release {base.pinned}; release{" "}
       {base.live} is live now. Republish to take its packages:{" "}
       <code className="font-mono break-all">
@@ -216,7 +216,7 @@ function AgentChannels({ channels }: { channels: Agent["channels"] }) {
           CHANNEL_KIND[channel.kind] ?? channel.kind,
         ]}
         searchFrom={9}
-        empty={<EmptyRow>No channels yet</EmptyRow>}
+        empty={<EmptyState compact title="No channels yet" />}
         renderItem={(channel) => {
           const username = usernames.get(channel.external_bot_id);
           return (
@@ -251,11 +251,16 @@ function AgentChannels({ channels }: { channels: Agent["channels"] }) {
 }
 
 export function AgentDetailView({ name }: { name: string }) {
-  const { data, error, isPending } = useAgent(name);
+  const { data, error, isPending, refetch } = useAgent(name);
   const publisher = usePublisher();
   const catalog = usePackageCatalog();
-  if (isPending) return <LoadingPanel label="Loading agent…" />;
-  if (error) return <ErrorPanel message={error.message} />;
+  if (isPending) return <LoadingPane label="Loading agent" className="h-full" />;
+  if (error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void refetch()}>{error.message}</Notice>
+      </div>
+    );
   const status = agentStatus(data.agent);
   const { live } = data;
   const manifest = live?.manifest;

@@ -3,6 +3,8 @@ import {
   Check,
   fieldClass,
   CopyButton,
+  Notice,
+  LoadingPane,
 } from "@aomi-labs/widget/controls";
 import { BrowserBuild } from "./browser-build";
 import { useState } from "react";
@@ -238,17 +240,11 @@ export function NewView() {
           </div>
         ))
       ) : mode === "New with CLI" || mode === modes[0] ? null : publisher.isPending ? (
-        <p role="status">Loading publisher…</p>
+        <LoadingPane label="Loading publisher" />
       ) : (
-        <p role="alert">
-          Publisher unavailable.{" "}
-          <button
-            className="underline"
-            onClick={() => void publisher.refetch()}
-          >
-            Retry
-          </button>
-        </p>
+        <Notice onRetry={() => void publisher.refetch()}>
+          Publisher unavailable.
+        </Notice>
       )}
       {mode === "New with CLI" && (
         <>

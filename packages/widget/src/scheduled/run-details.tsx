@@ -16,7 +16,7 @@ import {
 } from "@/account/account-management/wallet-model";
 import { tokenMark } from "@/composer/capability-composer/tokens";
 import { Fact } from "@/ui/aomi/fact";
-import { Skeleton } from "@/ui/skeleton";
+import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { useAomiWalletKit } from "@/wallet/context";
 import type { ChosenToken } from "./assets";
 import { Disclosure, Facts } from "./dialog";
@@ -31,13 +31,13 @@ export function ReviewLoading() {
       <span className="sr-only">Loading wallet review</span>
       {[0, 1, 2].map((row) => (
         <div key={row} className="flex items-center justify-between">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-5 w-32" />
+          <LoadingLine className="h-4 w-20" />
+          <LoadingLine className="h-5 w-32" />
         </div>
       ))}
       <div className="grid grid-cols-[1fr_1.7fr] gap-2">
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
+        <LoadingLine className="h-10 w-full" />
+        <LoadingLine className="h-10 w-full" />
       </div>
     </div>
   );

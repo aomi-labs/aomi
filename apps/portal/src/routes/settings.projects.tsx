@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { AomiButton, fieldClass } from "@aomi-labs/widget/host-composition";
+import {
+  AomiButton,
+  fieldClass,
+  Notice,
+} from "@aomi-labs/widget/host-composition";
 
 export const Route = createFileRoute("/settings/projects")({
   component: Projects,
@@ -80,11 +84,7 @@ function Projects() {
         Retrieval spends your credits up to each project’s daily limit. Limits
         reset at midnight UTC. Keys cannot sign transactions.
       </p>
-      {error && (
-        <p role="alert" className="text-destructive mt-4">
-          {error}
-        </p>
-      )}
+      {error && <Notice className="mt-4">{error}</Notice>}
       {secret && (
         <section className="rounded-card mt-6 border p-4">
           <h2 className="font-semibold">Save this key now</h2>

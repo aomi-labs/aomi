@@ -4,13 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import { ThreadModeControl } from "./thread-mode-control";
 
 describe("ThreadModeControl", () => {
-  it("uses the shared Help badge for its explanation", () => {
+  it("explains the modes behind the shared (?)", () => {
     const onChange = vi.fn();
     render(<ThreadModeControl value="single" onChange={onChange} />);
 
-    const help = screen.getByRole("button", { name: "About thread mode" });
-    expect(help).toHaveTextContent("?");
-    expect(help).toHaveClass("h-[18px]", "w-[18px]", "type-label");
+    fireEvent.click(screen.getByRole("button", { name: "About thread mode" }));
     expect(screen.getByRole("tooltip")).toHaveTextContent(
       "In either mode, /new starts a fresh conversation.",
     );

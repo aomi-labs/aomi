@@ -35,7 +35,6 @@ import {
 import { traceIcon } from "@/thread/trace-icons";
 import { BrandMark } from "@/account/account-management/controls";
 import { aomiButton } from "@/ui/aomi/button";
-import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
@@ -768,24 +767,4 @@ export function tokenAmount(token: PortfolioToken): string {
   const symbol = token.symbol ? ` ${token.symbol}` : "";
   if (token.amount !== null) return `${formatAmount(token.amount)}${symbol}`;
   return "Amount unknown";
-}
-
-/** A skeleton row while a chain is read. */
-export function SkeletonRow() {
-  return (
-    <div
-      aria-hidden
-      className="flex items-center gap-3 [padding:var(--aomi-row-padding)]"
-    >
-      <span className="bg-aomi-surface-2 size-7 shrink-0 animate-pulse rounded-full" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <LoadingLine className="w-40" />
-        <LoadingLine className="w-24" />
-      </span>
-      <span className="flex flex-col items-end gap-1.5">
-        <LoadingLine className="w-16" />
-        <LoadingLine className="w-10" />
-      </span>
-    </div>
-  );
 }

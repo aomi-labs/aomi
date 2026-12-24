@@ -17,6 +17,7 @@ import {
   formatDateTime,
   formatUsd,
   plural,
+  Notice,
 } from "@aomi-labs/widget/controls";
 
 const dollars = (microusd: number) => formatUsd(microusd / 1_000_000);
@@ -106,10 +107,10 @@ export function SettingsBillingPanel() {
           {position ? dollars(position.balance_microusd) : "–"}
         </div>
         {position && position.debt_microusd > 0 && (
-          <p role="alert" className="mb-4 text-aomi-danger">
+          <Notice className="mb-4">
             Pay {dollars(position.debt_microusd)} to restore new deployments and
             paid executions. Retry blocked work after funding.
-          </p>
+          </Notice>
         )}
         <button
           className={aomiButton({ variant: "primary" })}
@@ -122,9 +123,9 @@ export function SettingsBillingPanel() {
         </p>
       </div>
       {error && (
-        <p role="alert" className="text-aomi-danger">
+        <Notice onRetry={() => void refresh().catch((e: Error) => setError(e.message))}>
           {error}
-        </p>
+        </Notice>
       )}
       <div className="border-aomi-border bg-aomi-raised rounded-card border p-4">
         <h3 className="type-section">Credit ledger</h3>
@@ -165,9 +166,7 @@ export function SettingsBillingPanel() {
           </p>
         )}
         {statementError && (
-          <p role="alert" className="mt-3 type-row font-normal text-aomi-danger">
-            {statementError}
-          </p>
+          <Notice className="mt-3">{statementError}</Notice>
         )}
         {!statementError && !statement?.charges.length && (
           <EmptyState compact title="No charges for this period" />

@@ -12,25 +12,12 @@ import {
 import { UrlLink as Link } from "@/components/url-link";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 import { operateFetch } from "@/features/operate/client";
 
 import { agentsUsingPackage, shortName, type Package } from "./client";
 import { useAgents, usePackages, usePublisher } from "./hooks";
 import { channelLabel } from "./inventory-view";
-import {
-  AgentMark,
-  Card,
-  Cell,
-  EmptyRow,
-  HeaderNote,
-  ListHeader,
-  NameChip,
-  Row,
-} from "./ui";
+import { AgentMark, Card, Cell, HeaderNote, ListHeader, Row } from "./ui";
 import {
   formatCount,
   formatCredits,
@@ -38,6 +25,10 @@ import {
   formatMs,
   formatUsd,
   plural,
+  EmptyState,
+  Notice,
+  Chip,
+  LoadingPane,
 } from "@aomi-labs/widget/controls";
 
 const PERIODS = ["7 days", "30 days", "This month"] as const;
@@ -127,8 +118,13 @@ export function UsageView() {
     queryFn: () => new Aomi({ baseUrl: "", guest: false }).builder.credits.get(),
     retry: false,
   });
-  if (publisher.isPending) return <LoadingPanel label="Loading usage…" />;
-  if (publisher.error) return <ErrorPanel message={publisher.error.message} />;
+  if (publisher.isPending) return <LoadingPane label="Loading usage" className="h-full" />;
+  if (publisher.error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void publisher.refetch()}>{publisher.error.message}</Notice>
+      </div>
+    );
 
   const creditsOf = (names: string[]) =>
     (usage.data?.daily ?? [])
@@ -183,7 +179,7 @@ export function UsageView() {
           }
           searchText={({ agent }) => [agent.id, agent.display_name]}
           searchFrom={9}
-          empty={<EmptyRow>No agents yet</EmptyRow>}
+          empty={<EmptyState compact title="No agents yet" />}
           renderItem={({ agent, detail }) => {
             const config = detail?.live?.manifest;
             return (
@@ -191,9 +187,9 @@ export function UsageView() {
                 <Cell width={240}>
                   <span className="flex flex-wrap gap-1">
                     {(detail?.channels ?? []).map((channel) => (
-                      <NameChip key={channel.id}>
+                      <Chip round key={channel.id}>
                         {channelLabel(channel.kind)}
-                      </NameChip>
+                      </Chip>
                     ))}
                     {detail && detail.channels.length === 0 ? (
                       <span className="type-meta text-aomi-muted">No channels</span>
@@ -247,7 +243,7 @@ export function UsageView() {
           }
           searchText={({ pkg }) => [pkg.id, pkg.display_name, ...usedIn(pkg.id).map((agent) => agent.display_name)]}
           searchFrom={9}
-          empty={<EmptyRow>No packages yet</EmptyRow>}
+          empty={<EmptyState compact title="No packages yet" />}
           renderItem={({ pkg, detail }) => (
             <Row
               leading={<PackageTile id={pkg.id} iconUrl={pkg.icon_url} />}
@@ -263,15 +259,15 @@ export function UsageView() {
               <Cell width={240}>
                 <span className="flex flex-wrap gap-1">
                   {usedIn(pkg.id).map((agent) => (
-                    <NameChip key={agent.id} leading={<AgentMark id={agent.id} size={16} />}>
-                      {agent.display_name}
-                    </NameChip>
+                    <Chip round key={agent.id} icon={<AgentMark id={agent.id} size={16} />}>
+                      <span className="truncate">{agent.display_name}</span>
+                    </Chip>
                   ))}
                   {pkg.listed && pkg.live_release != null ? (
-                    <NameChip>Aomi Chat</NameChip>
+                    <Chip round>Aomi Chat</Chip>
                   ) : null}
                   {detail?.calls?.where.some((place) => place.kind === "others") ? (
-                    <NameChip>Other agents</NameChip>
+                    <Chip round>Other agents</Chip>
                   ) : null}
                   {pkg.live_release == null ? (
                     <span className="type-meta text-aomi-muted">Not live</span>

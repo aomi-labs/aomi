@@ -598,7 +598,7 @@ it("explains unavailable package content before promotion", async () => {
   expect(await screen.findByText(/Listing enabled/)).toBeInTheDocument();
   for (const tab of ["Skills", "Tools", "Guards"]) {
     fireEvent.click(screen.getByText(tab));
-    expect(screen.getByText(`Promote a release to inspect its ${tab.toLowerCase()}.`)).toBeInTheDocument();
+    expect(screen.getByText(`Promote a release to inspect its ${tab.toLowerCase()}`)).toBeInTheDocument();
   }
   fireEvent.click(screen.getByText("View releases"));
   expect(await screen.findByRole("list", {name: "Releases"})).toBeInTheDocument();

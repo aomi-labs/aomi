@@ -5,6 +5,9 @@ import {
   formatDateTime,
   shortDigest,
   AomiButton,
+  EmptyState,
+  LoadingPane,
+  Notice,
 } from "@aomi-labs/widget/controls";
 import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
@@ -26,10 +29,6 @@ import { useState } from "react";
 
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 
-import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 
 import { releaseLabel, shortName, type Package } from "./client";
 import { Chains } from "./chains";
@@ -40,10 +39,8 @@ import {
   Card,
   Cell,
   Columns,
-  EmptyRow,
   Field,
   Mono,
-  Notice,
   Row,
   packageKind,
   repoUrl,
@@ -194,7 +191,7 @@ function SkillsCard({ live }: { live: NonNullable<Package["live"]> }) {
       origin="repo"
       footer="Opening any skill loads this package's tools. A skill does not list tools of its own."
     >
-      {live.skills.length === 0 ? <EmptyRow>No skills</EmptyRow> : null}
+      {live.skills.length === 0 ? <EmptyState compact title="No skills" /> : null}
       {live.skills.map((skill) => (
         <Row
           key={skill.id}
@@ -215,7 +212,7 @@ function ToolsCard({ live }: { live: NonNullable<Package["live"]> }) {
   return (
     <Card title="Tools" count={live.tools.length} origin="repo">
       {live.tools.length === 0 ? (
-        <EmptyRow>No tools</EmptyRow>
+        <EmptyState compact title="No tools" />
       ) : (
         <div className="type-eyebrow text-aomi-muted bg-aomi-surface flex gap-3 px-4 py-2.5">
           <span className="flex-1">Tool</span>
@@ -262,7 +259,7 @@ function GuardsCards({ live }: { live: NonNullable<Package["live"]> }) {
         footer="The package's code can call only these hosts. Anything else is blocked."
       >
         {live.envelope.hosts.length === 0 ? (
-          <EmptyRow>No hosts</EmptyRow>
+          <EmptyState compact title="No hosts" />
         ) : (
           live.envelope.hosts.map((host) => (
             <Row key={host} label={<Mono>{host}</Mono>} />
@@ -282,7 +279,7 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
       footer="The repo lists which secrets the package needs. Values are typed here and never shown again."
     >
       {data.slots.length === 0 ? (
-        <EmptyRow>{data.live ? "No secrets declared" : "Promote a release to inspect its secret requirements."}</EmptyRow>
+        <EmptyState compact title={data.live ? "No secrets declared" : "Promote a release to inspect its secret requirements."} />
       ) : (
         data.slots.map((slot) => (
           <SecretRow key={slot.name} name={name} slot={slot} />
@@ -293,12 +290,17 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
 }
 
 export function PackageDetailView({ name }: { name: string }) {
-  const { data, error, isPending } = usePackage(name);
+  const { data, error, isPending, refetch } = usePackage(name);
   const catalog = usePackageCatalog();
   const listing = useListing(name);
   const [tab, setTab] = useState<Tab>("Overview");
-  if (isPending) return <LoadingPanel label="Loading package…" />;
-  if (error) return <ErrorPanel message={error.message} />;
+  if (isPending) return <LoadingPane label="Loading package" className="h-full" />;
+  if (error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void refetch()}>{error.message}</Notice>
+      </div>
+    );
   const { live } = data;
   const chains = live?.chains ?? catalog.data?.get(data.package.id)?.chains;
   const publisher = data.package.id.slice(0, data.package.id.indexOf("/"));
@@ -346,7 +348,7 @@ export function PackageDetailView({ name }: { name: string }) {
       {live ? (
         <ReleaseStrip live={live} />
       ) : (
-        <Notice>
+        <Notice tone="neutral">
           No release is live. Check Releases for an upload to promote. If none is available, run{" "}
           <code className="font-mono break-all">{publishCommand("package", name)}</code> and
           promote it under Releases.
@@ -387,7 +389,7 @@ export function PackageDetailView({ name }: { name: string }) {
                     <Field label="Uploaded">{formatDateTime(live.created_at)}</Field>
                     <Field label="Runs in">Sandbox</Field>
                   </Card>
-                  <Notice>One file runs on every host. Built for the sandbox.</Notice>
+                  <Notice tone="neutral">One file runs on every host. Built for the sandbox.</Notice>
                 </>
               ) : null}
               <IconCard id={data.package.id} iconUrl={data.package.icon_url} />
@@ -414,7 +416,7 @@ export function PackageDetailView({ name }: { name: string }) {
                   >
                     {data.package.listed ? "Unlist" : "List publicly"}
                   </button>
-                  {listing.error && <p role="alert">{listing.error.message}</p>}
+                  {listing.error && <Notice>{listing.error.message}</Notice>}
                   {data.package.active ? null : (
                     <StatusPill tone="warning">Off</StatusPill>
                   )}
@@ -426,8 +428,15 @@ export function PackageDetailView({ name }: { name: string }) {
       ) : null}
       {!live && (tab === "Skills" || tab === "Tools" || tab === "Guards") && (
         <Card title={tab} origin="repo">
-          <EmptyRow>Promote a release to inspect its {tab.toLowerCase()}.</EmptyRow>
-          <button className={aomiButton({size: "sm"})} onClick={() => setTab("Releases")}>View releases</button>
+          <EmptyState
+            compact
+            title={`Promote a release to inspect its ${tab.toLowerCase()}`}
+            action={
+              <AomiButton size="sm" onClick={() => setTab("Releases")}>
+                View releases
+              </AomiButton>
+            }
+          />
         </Card>
       )}
       {tab === "Skills" && live ? <SkillsCard live={live} /> : null}

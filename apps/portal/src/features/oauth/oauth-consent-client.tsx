@@ -26,6 +26,7 @@ import {
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { useOAuthClient } from "./oauth-client-name";
 import { createPortalAomi } from "@/lib/portal-client";
+import { SkeletonRow } from "@aomi-labs/widget/controls";
 
 export function oauthConsentRedirect(body: unknown): string | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
@@ -122,7 +123,7 @@ function WalletApprovals({
   name: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { data, isError } = useDisplayQuery({
+  const { data, isError, refetch } = useDisplayQuery({
     resource: "account-wallets",
     parameters: ["agent"],
     enabled: open,
@@ -143,9 +144,11 @@ function WalletApprovals({
         Privy manages the keys for Aomi agent wallets.
       </p>
       {isError ? (
-        <p role="alert">Couldn’t load approvals. Reopen to retry.</p>
+        <Notice onRetry={() => void refetch()} className="mb-3">
+          Couldn’t load approvals.
+        </Notice>
       ) : !wallets ? (
-        <p>Loading approvals…</p>
+        <SkeletonRow className="px-0" />
       ) : !wallets.length ? (
         <p>No active agent wallets.</p>
       ) : (

@@ -27,6 +27,8 @@ export { SectionTabs } from "./aomi/section-tabs";
 export { Check } from "./aomi/check";
 export { fieldClass, fieldLabel, FormField } from "./aomi/form-field";
 export { SearchField } from "./aomi/search-field";
+export { HelpHint } from "./aomi/section-header";
+export { LoadingPane, SkeletonRow } from "./aomi/loading-pane";
 export { Notice } from "./aomi/notice";
 export { Segmented, type SegmentedOption } from "./aomi/segmented";
 export { aomiButton, AomiButton } from "./aomi/button";

@@ -147,7 +147,12 @@ vi.mock("@/lib/portal-client-options", () => ({
 
 vi.mock("@aomi-labs/widget/host-composition", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
+  const { AomiButton, Notice } = await vi.importActual<
+    typeof import("@aomi-labs/widget/controls")
+  >("@aomi-labs/widget/controls");
   return {
+    AomiButton,
+    Notice,
     DEFAULT_SIDEBAR_PRODUCTS: [],
     useAomiWalletKit: () => walletKitState.current,
     getBackendUrl: () => backendUrlState.current,
