@@ -203,7 +203,8 @@ function PortalFrameContents({
   const { refreshAccount } = useAomiWalletKit();
   const ran = useRef(false);
   useEffect(() => {
-    if (signedOut && ran.current && !isRunning) void refreshAccount?.();
+    if (signedOut && ran.current && !isRunning)
+      void refreshAccount?.({ background: true });
     ran.current = isRunning;
   }, [signedOut, isRunning, refreshAccount]);
 

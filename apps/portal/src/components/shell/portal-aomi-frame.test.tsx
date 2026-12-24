@@ -302,7 +302,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(refreshAccount).not.toHaveBeenCalled();
     runtimeState.current.isRunning = false;
     await view.rerender();
-    expect(refreshAccount).toHaveBeenCalledOnce();
+    expect(refreshAccount.mock.calls).toEqual([[{ background: true }]]);
   });
 
   it("starts guided on anonymous home, keeps that intent on save and leaves it for New chat", async () => {
