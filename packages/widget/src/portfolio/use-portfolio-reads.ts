@@ -16,14 +16,11 @@ import type {
   PortfolioTokenChoice,
 } from "@aomi-labs/client";
 import { addressKey } from "@aomi-labs/client/trace";
-import { hasHoldings, keepKnown } from "./model";
+import { FRESH_ENOUGH_MS, hasHoldings, keepKnown } from "./model";
 import { apiLoader } from "./source";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */
 const REFRESH_EVERY_MS = 30_000;
-
-/** A stored answer this young is shown without starting a fresh read. */
-const FRESH_ENOUGH_MS = 60_000;
 
 /** While a fresh read lands in stages, what is stored is re-read this often. */
 export const STAGE_POLL_MS = 1_500;

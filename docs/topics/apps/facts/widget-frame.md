@@ -190,7 +190,14 @@ React chat widget and for first-party host composition.
   equity and excludes the individual legs from net worth. Net
   P&L is equity less posted collateral, with the percentage relative to
   collateral. Liquidation distance is measured from the mark price.
-  The underlying token symbol remains in Details.
+  The underlying token symbol remains in Details alongside the read source,
+  block and chain coverage when available.
+- What if estimates a single perpetual trade’s linear P&L change from its
+  signed underlying quantity times the change in mark price. Quantity already
+  reflects leverage. The slider changes no holdings, equity or drafts. It
+  excludes fees, funding and liquidation. Estimates require a priced position,
+  full chain coverage, no reported reader failure, a valid quantity and mark,
+  and a position update within the portfolio’s one-minute freshness window.
 - All, Tokens and Positions filter both layouts. Filter holdings combines
   token, protocol, wallet and chain choices. Wallet and chain mirror the header.
   Token and protocol narrow the lists and their subtotals. Matching positions
