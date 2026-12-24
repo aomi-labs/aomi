@@ -16,11 +16,8 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { Segmented } from "@/ui/aomi/segmented";
 import { type Ask, workflowError } from "./ask";
-import {
-  type ChosenToken,
-  useWorkflowNetworks,
-  validDeployment,
-} from "./assets";
+import { useNetworkOptions } from "@/controls/network-options";
+import { type ChosenToken, validDeployment } from "./assets";
 import {
   ConditionProgram,
   Dialog,
@@ -70,7 +67,7 @@ export function Launch({
   done: (id: string) => void;
 }) {
   const { account } = useAomiRuntime();
-  const networks = useWorkflowNetworks();
+  const networks = useNetworkOptions();
   const [purpose, setPurpose] = useState<"report" | "transaction">(
     workflow.intent ?? (previousRun ? "transaction" : "report"),
   );

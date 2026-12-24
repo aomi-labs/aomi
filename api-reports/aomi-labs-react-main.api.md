@@ -210,7 +210,7 @@ export type DisplayQuery<T> = {
 };
 
 // @public (undocumented)
-export type DisplayResource = "models" | "agent-catalog" | "packages" | "authorized-models" | "authorized-agents" | "scheduled" | "threads" | "profile" | "credits" | "credit-ledger" | "account-packages" | "usage" | "account-wallets" | "connections";
+export type DisplayResource = "models" | "agent-catalog" | "packages" | "authorized-models" | "authorized-agents" | "scheduled" | "threads" | "profile" | "credits" | "credit-ledger" | "account-packages" | "usage" | "account-wallets" | "connections" | "rule-catalog";
 
 export { EMPTY_TASK_RUNS }
 

@@ -21,7 +21,8 @@ export type EntityOption = {
 type ListProps = {
   label: string;
   options: readonly EntityOption[];
-  value: string;
+  /** A list picks several: each choice toggles, and the menu stays open. */
+  value: string | readonly string[];
   onChange: (id: string) => void;
   /** Passing a query handler delegates matching to the catalog (e.g. token search). */
   onQuery?: (query: string) => void;
@@ -38,6 +39,8 @@ export function EntityOptions({
 }: ListProps) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string>();
+  const chosen = (id: string) =>
+    typeof value === "string" ? value === id : value.includes(id);
   const q = query.trim().toLowerCase();
   const matches =
     onQuery || !q
@@ -58,7 +61,7 @@ export function EntityOptions({
             type="button"
             data-choice=""
             aria-expanded={branch ? open : undefined}
-            aria-pressed={branch ? undefined : value === o.id}
+            aria-pressed={branch ? undefined : chosen(o.id)}
             title={o.keywords}
             className="aomi-menu-row type-meta text-aomi-fg aria-expanded:bg-aomi-surface-2 flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left"
             onClick={() =>
@@ -84,7 +87,7 @@ export function EntityOptions({
                 size={13}
                 className={cn("shrink-0", open && "rotate-180")}
               />
-            ) : value === o.id ? (
+            ) : chosen(o.id) ? (
               <CheckIcon size={14} className="shrink-0" />
             ) : null}
           </button>
@@ -151,6 +154,8 @@ export function EntityPicker({
   icon,
   selected,
   disabled,
+  align = "start",
+  className,
   onOpenChange,
   ...list
 }: ListProps & {
@@ -159,6 +164,8 @@ export function EntityPicker({
   icon: ReactNode;
   selected?: ReactNode;
   disabled?: boolean;
+  align?: "start" | "end";
+  className?: string;
   onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -176,6 +183,7 @@ export function EntityPicker({
         className={cn(
           fieldClass,
           "hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover flex items-center gap-2 text-left disabled:opacity-60",
+          className,
         )}
       >
         {selected ??
@@ -198,15 +206,15 @@ export function EntityPicker({
         <CaretDownIcon className="text-aomi-muted ml-auto shrink-0" size={14} />
       </PopoverTrigger>
       <PopoverContent
-        align="start"
+        align={align}
         collisionPadding={8}
-        className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[var(--radix-popover-content-available-width)] flex-col overflow-hidden p-0"
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-[max(var(--radix-popover-trigger-width),15rem)] max-w-[var(--radix-popover-content-available-width)] flex-col overflow-hidden p-0"
       >
         <EntityOptions
           {...list}
           onChange={(id) => {
             list.onChange(id);
-            toggle(false);
+            if (typeof list.value === "string") toggle(false);
           }}
         />
       </PopoverContent>

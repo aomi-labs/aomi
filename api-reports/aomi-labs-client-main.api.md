@@ -1816,15 +1816,20 @@ export type AomiRuleChange = {
     id: string;
     agent_wallet_id: string;
     wallet_name: string;
-    lines: {
-        text: string;
-        loosens: boolean;
-    }[];
+    lines: AomiRuleChangeLine[];
     state: (typeof CHANGE_STATES)[number];
     proposed_by: string;
     expires_at: number;
     signer: AomiRuleAdminWallet | null;
     sign_message: string | null;
+};
+
+// @public
+export type AomiRuleChangeLine = {
+    text: string;
+    loosens: boolean;
+    before: AomiRule | null;
+    after: AomiRule | null;
 };
 
 // @public

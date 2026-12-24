@@ -503,6 +503,7 @@ export type {
   AomiRuleCatalog,
   AomiRuleCatalogApp,
   AomiRuleCatalogToken,
+  AomiRuleChangeLine,
   AomiRuleChange,
   AomiRuleHistoryLine,
   AomiRuleLimitUse,

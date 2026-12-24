@@ -3,6 +3,7 @@ import type {
   AomiAccountConnections,
   AomiAccountWallet,
   AomiAgentWallets,
+  AomiRuleCatalog,
   AccountTransport,
 } from "@aomi-labs/client";
 
@@ -33,4 +34,12 @@ export const connectionsQuery = (aomi: {
 }): DisplayQuery<AomiAccountConnections> => ({
   resource: "connections",
   fetcher: (signal) => aomi.account.connections.list({ signal }),
+});
+
+/** The apps and tokens a wallet rule can name. */
+export const ruleCatalogQuery = (aomi: {
+  account: Pick<AccountTransport, "rules">;
+}): DisplayQuery<AomiRuleCatalog> => ({
+  resource: "rule-catalog",
+  fetcher: (signal) => aomi.account.rules.catalog({ signal }),
 });

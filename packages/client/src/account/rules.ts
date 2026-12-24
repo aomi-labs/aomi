@@ -90,13 +90,22 @@ const CHANGE_STATES = [
   "superseded",
 ] as const;
 
+/** One line of what a change does. `loosens` marks one that gives the agent more. */
+export type AomiRuleChangeLine = {
+  text: string;
+  loosens: boolean;
+  /** The rule as it is; null for a line that adds one, or is not about a rule. */
+  before: AomiRule | null;
+  /** The rule as it would be; null for a line that removes one. */
+  after: AomiRule | null;
+};
+
 /** A filed rule change, waiting for the admin or already decided. */
 export type AomiRuleChange = {
   id: string;
   agent_wallet_id: string;
   wallet_name: string;
-  /** `loosens` marks a line that gives the agent more. */
-  lines: { text: string; loosens: boolean }[];
+  lines: AomiRuleChangeLine[];
   state: (typeof CHANGE_STATES)[number];
   /** `agent:<connection key>` when the agent filed it, else `portal` or `cli`. */
   proposed_by: string;
@@ -318,6 +327,12 @@ function seconds(value: unknown, field: string): number {
   return value;
 }
 
+function parseRule(value: unknown): AomiRule {
+  const rule = asRecord(value);
+  if (!rule || !asRecord(rule.place)) throw invalid("rule must have a place");
+  return rule as AomiRule;
+}
+
 export function parseRuleChange(value: unknown): AomiRuleChange {
   const record = asRecord(value);
   if (!record) throw invalid("change must be an object");
@@ -333,6 +348,8 @@ export function parseRuleChange(value: unknown): AomiRuleChange {
       return {
         text: text(line?.text, "line.text"),
         loosens: line?.loosens === true,
+        before: line?.before ? parseRule(line.before) : null,
+        after: line?.after ? parseRule(line.after) : null,
       };
     }),
     state,
@@ -354,11 +371,8 @@ export function parseWalletRules(value: unknown): AomiWalletRules {
     revision: seconds(record.revision, "revision"),
     rules: list(record.rules, "rules").map((entry) => {
       const view = asRecord(entry);
-      const rule = asRecord(view?.rule);
-      if (!rule || !asRecord(rule.place))
-        throw invalid("rule must have a place");
       return {
-        rule: rule as AomiRule,
+        rule: parseRule(view?.rule),
         label: text(view?.label, "rule.label"),
         sentence: text(view?.sentence, "rule.sentence"),
         used: text(view?.used, "rule.used"),

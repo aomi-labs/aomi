@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import {
-  normalizeSolanaCluster,
   parseAomiReference,
   shortAddress,
   tokenChainLabel,
 } from "@aomi-labs/client";
-import { useChatNetworks } from "@/composer/capability-composer/catalog";
+import type { useNetworkOptions } from "@/controls/network-options";
 import { MarkStack } from "@/icons/mark-stack";
 import { EntityPicker, type EntityOption } from "@/ui/aomi/entity-picker";
 import {
@@ -15,38 +14,9 @@ import {
   tokenMark,
   useTokenSearch,
 } from "@/composer/capability-composer/tokens";
-import { SolanaIcon } from "@/icons/chain-icons";
-import { getChainIcon } from "@/icons/chain-map";
-import { CoinIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
+import { CoinIcon } from "@/icons/ui-icons";
 
-// The chat composer's networks. Persist canonical ids, never display names.
-export function useWorkflowNetworks() {
-  const { evm, solana } = useChatNetworks();
-  return [
-    ...evm.map((chain) => {
-      const Icon = getChainIcon(chain.id) ?? GlobeHemisphereWestIcon;
-      return {
-        id: "eip155:" + chain.id,
-        label: chain.name,
-        leading: <Icon className="size-4" />,
-      };
-    }),
-    ...solana.flatMap((network) => {
-      const id = normalizeSolanaCluster(network.cluster);
-      return id
-        ? [
-            {
-              id,
-              label: network.label,
-              leading: <SolanaIcon className="size-4" />,
-            },
-          ]
-        : [];
-    }),
-  ];
-}
-
-type Networks = ReturnType<typeof useWorkflowNetworks>;
+type Networks = ReturnType<typeof useNetworkOptions>;
 
 export function validDeployment(
   value: string,

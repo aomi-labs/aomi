@@ -1,20 +1,33 @@
-"use client";
-
 import { cn } from "@/lib/cn";
-import {
-  allowLabel,
-  type AomiCommitRules,
-  type AomiRuleLimitUse,
+import type {
+  AomiCommitRules,
+  AomiRuleLimitUse,
+  AomiRulePer,
 } from "@aomi-labs/client";
 import { ShieldCheckIcon, ShieldWarningIcon } from "@/icons/ui-icons";
+import type { CheckPart } from "./check-line";
 
-/** `used + adds` against `limit`, 0 and up (over 1 is over the limit). */
-function share(line: AomiRuleLimitUse) {
-  const limit = Number(line.limit);
-  return limit ? (Number(line.used) + Number(line.adds)) / limit : 0;
+/** How the wallet's rules judged the request: `Checks passed · Within rules`,
+ * or what they ask first (`Above your rule · 70 USDC over`). */
+export function rulesParts({ asks: [ask] }: AomiCommitRules): CheckPart[] {
+  if (!ask)
+    return [
+      {
+        label: "Checks passed",
+        short: "Passed",
+        tone: "success",
+        Icon: ShieldCheckIcon,
+      },
+      { label: "Within rules" },
+    ];
+  const [title = ask.title, ...rest] = ask.title.split(" · ");
+  return [
+    { label: title, tone: "warning", Icon: ShieldWarningIcon },
+    ...rest.map((label) => ({ label })),
+  ];
 }
 
-/** Adds two decimal strings without float noise for the usual token decimals. */
+/** Adds decimal strings without float noise for the usual token decimals. */
 function sum(a: string, b: string) {
   const places = Math.max(
     a.split(".")[1]?.length ?? 0,
@@ -24,80 +37,95 @@ function sum(a: string, b: string) {
   return places ? total.replace(/\.?0+$/, "") : total;
 }
 
-/**
- * How the wallet's rules judged the request: "Checks passed · Within rules",
- * or the first ask's title and detail, then one line per limit it counts
- * against with what it would use. An ask's `allow` becomes the button that
- * saves the rule it names.
- */
-export function RulesCheck({
-  rules,
-  onAllow,
-  allowing = false,
-}: {
-  rules: AomiCommitRules;
-  /** Saves the ask's `allow`, then approves; absent where nobody may change rules. */
-  onAllow?: (index: number) => void;
-  allowing?: boolean;
-}) {
-  const ask = rules.asks[0];
-  const Icon = ask ? ShieldWarningIcon : ShieldCheckIcon;
-  const allow =
-    ask && onAllow ? allowLabel(ask, rules.limits[0]?.symbol) : null;
+/** Why the rules ask, and each limit the request counts against. */
+export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
+  const [first, ...others] = rules.asks;
+  // The bar below already says how far over a limit the request is.
+  const why =
+    first?.reason === "over_rule" && rules.limits.length ? null : first;
   return (
-    <section aria-label="Rules" data-rules-asks={rules.asks.length}>
-      <p
-        className={cn(
-          "type-meta flex items-center gap-1.5 font-medium",
-          ask ? "text-aomi-warning" : "text-aomi-muted",
-        )}
-      >
-        <Icon className="size-3.5 shrink-0" />
-        {ask ? ask.title : "Checks passed · Within rules"}
-      </p>
-      {ask?.detail ? (
-        <p className="type-meta text-aomi-muted mt-0.5">{ask.detail}</p>
-      ) : null}
-      {rules.limits.length ? (
-        <ul className="mt-2 flex flex-col gap-1.5">
-          {rules.limits.map((line) => {
-            const use = share(line);
-            return (
-              <li key={line.rule} className="type-meta flex flex-col gap-1">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate">{line.label}</span>
-                  <span className="text-aomi-muted shrink-0 tabular-nums">
-                    {sum(line.used, line.adds)} / {line.limit}
-                  </span>
-                </span>
-                <span className="bg-aomi-surface-2 h-1 overflow-hidden rounded-full">
-                  <span
-                    className={cn(
-                      "block h-full",
-                      use > 1
-                        ? "bg-aomi-danger"
-                        : use >= 0.8
-                          ? "bg-aomi-warning"
-                          : "bg-aomi-accent-strong",
-                    )}
-                    style={{ width: `${Math.min(use, 1) * 100}%` }}
-                  />
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      {allow ? (
-        <button
-          type="button"
-          disabled={allowing}
-          onClick={() => onAllow!(0)}
-          className="type-meta text-aomi-fg mt-2 font-medium underline-offset-2 hover:underline disabled:opacity-50"
-        >
-          {allowing ? "Saving…" : allow}
-        </button>
-      ) : null}
+    <section
+      aria-label="Rules"
+      data-rules-asks={rules.asks.length}
+      className="flex flex-col gap-1.5"
+    >
+      {why?.detail ? <p>{why.detail}</p> : null}
+      {others.map((ask) => (
+        <p key={ask.title + ask.detail}>
+          <span className="text-aomi-warning">{ask.title}</span>
+          {ask.detail ? ` · ${ask.detail}` : null}
+        </p>
+      ))}
+      {rules.limits.map((line) => (
+        <LimitBar
+          key={line.rule}
+          line={line}
+          per={
+            rules.asks.find(({ allow }) => allow?.id === line.rule)?.allow
+              ?.limit?.per
+          }
+        />
+      ))}
     </section>
+  );
+}
+
+/** One limit: what it used, what this request adds, and what is left or over. */
+function LimitBar({
+  line,
+  per,
+}: {
+  line: AomiRuleLimitUse;
+  per?: AomiRulePer;
+}) {
+  const since = per === "day" ? " today" : per === "week" ? " this week" : "";
+  const [limit, used, adds] = [line.limit, line.used, line.adds].map(Number);
+  const after = used! + adds!;
+  const over = Math.max(0, after - limit!);
+  const parts = [
+    { size: Math.min(used!, limit!), className: "bg-aomi-accent" },
+    {
+      size: Math.max(0, Math.min(after, limit!) - used!),
+      className: "bg-aomi-accent opacity-50",
+    },
+    over
+      ? { size: over, className: "bg-aomi-warning" }
+      : { size: limit! - after, className: "bg-aomi-border" },
+  ];
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="flex items-center justify-between gap-3">
+        <span className="min-w-0 truncate" title={line.label}>
+          {line.label}
+        </span>
+        <span
+          className={cn("shrink-0 tabular-nums", over && "text-aomi-warning")}
+        >
+          {sum(line.used, line.adds)} / {line.limit}
+        </span>
+      </p>
+      <div aria-hidden="true" className="flex gap-[3px]">
+        {parts.map(({ size, className }, index) =>
+          size > 0 ? (
+            <span
+              key={index}
+              className={cn("h-2 min-w-1 rounded-full", className)}
+              style={{ flex: `${size} 1 0%` }}
+            />
+          ) : null,
+        )}
+      </div>
+      {over ? (
+        <p className="flex justify-between gap-3 tabular-nums">
+          <span>
+            {line.used} {line.symbol} used{since}
+          </span>
+          <span>
+            {sum(line.limit, `-${line.used}`).replace(/^-.*/, "0")}{" "}
+            {line.symbol} fits now
+          </span>
+        </p>
+      ) : null}
+    </div>
   );
 }

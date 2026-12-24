@@ -45,12 +45,11 @@ export function accountChangeNotices(commit: CommitView): string[] {
   ];
 }
 
-export function approveLabel(commit: CommitView): string {
+/** The approve button's words where they are not the plain `Send transaction`. */
+export function approveLabel(commit: CommitView): string | undefined {
   // Over a rule: approving lets this one through and changes no rule.
   if (commit.rules?.asks.length) return "Approve once";
-  if (isMessageCommit(commit)) return "Approve message";
-  const legs = commit.batch?.ordered_commit_ids.length ?? 1;
-  return legs > 1 ? `Approve ${legs} transactions` : "Approve transaction";
+  return isMessageCommit(commit) ? "Approve message" : undefined;
 }
 
 /** Why an approval was refused, in the words of what fixes it. */

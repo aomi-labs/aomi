@@ -27,6 +27,8 @@ import { BooksIcon } from '@phosphor-icons/react/dist/icons/Books';
 import { BoxArrowUpIcon } from '@phosphor-icons/react/dist/icons/BoxArrowUp';
 import { BracketsCurlyIcon } from '@phosphor-icons/react/dist/icons/BracketsCurly';
 import { CalendarBlankIcon } from '@phosphor-icons/react/dist/icons/CalendarBlank';
+import { CalendarDotIcon } from '@phosphor-icons/react/dist/icons/CalendarDot';
+import { CalendarDotsIcon } from '@phosphor-icons/react/dist/icons/CalendarDots';
 import { CardholderIcon } from '@phosphor-icons/react/dist/icons/Cardholder';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/icons/CaretDown';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/icons/CaretLeft';
@@ -204,6 +206,10 @@ export { BoxArrowUpIcon }
 export { BracketsCurlyIcon }
 
 export { CalendarBlankIcon }
+
+export { CalendarDotIcon }
+
+export { CalendarDotsIcon }
 
 export { CardholderIcon }
 

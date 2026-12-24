@@ -782,7 +782,7 @@ describe("CommitSignPanel · approvals", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
     const approve = await screen.findByRole("button", {
-      name: "Approve transaction",
+      name: "Send transaction",
     });
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
     fireEvent.click(approve);
@@ -829,7 +829,7 @@ describe("CommitSignPanel · approvals", () => {
     const { handle } = await open(parked(), refusal);
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Approve transaction" }),
+      await screen.findByRole("button", { name: "Send transaction" }),
     );
     expect(await screen.findByText(message)).toBeTruthy();
   });
@@ -843,9 +843,7 @@ describe("CommitSignPanel · approvals", () => {
     expect(
       await screen.findByText(/^From @HooditBot · expires in/),
     ).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Approve transaction" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Send transaction" }));
     expect(
       await screen.findByText("This wallet is paused. Nothing was signed."),
     ).toBeTruthy();
@@ -924,9 +922,16 @@ describe("CommitSignPanel · approvals", () => {
       } as Partial<CommitRefView>),
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-    const card = await screen.findByRole("region", { name: "Rules" });
-    expect(card).toHaveTextContent("Above your rule · 70 USDC over");
-    expect(card).toHaveTextContent("Uniswap · 200 USDC a day270 / 200");
+    // Over a rule: the check line says so, and its limit shows unasked.
+    expect(
+      await screen.findByRole("button", {
+        name: "Above your rule · 70 USDC over",
+        expanded: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Rules" })).toHaveTextContent(
+      "Uniswap · 200 USDC a day270 / 200120 USDC used today80 USDC fits now",
+    );
     expect(screen.getByRole("button", { name: "Approve once" })).toBeTruthy();
     fireEvent.click(
       await screen.findByRole("button", { name: "Raise to 270 USDC a day" }),
@@ -1029,7 +1034,7 @@ describe("CommitSignPanel · approvals", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     expect(await screen.findByText("Sign in on Aomi to approve.")).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: "Approve transaction" }),
+      screen.queryByRole("button", { name: "Send transaction" }),
     ).toBeNull();
   });
 });

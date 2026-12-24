@@ -289,13 +289,14 @@ function ActivitySidebarContent() {
   const history = transactions.filter((tx) => !toSign.includes(tx));
   const fit = usePanelFit(railRef, showRail && !sheet, toSign.length);
   const hasToSign = Boolean(toSign.length || waiting || queue.length);
-  const transactionTitle = signing
-    ? "To sign"
-    : waiting
-      ? "Needs review"
-      : toSign.some((tx) => tx.commit || tx.action)
-        ? "In progress"
-        : "Prepared";
+  const transactionTitle =
+    signing || ruleChanges.changes.length
+      ? "To sign"
+      : waiting
+        ? "Needs review"
+        : toSign.some((tx) => tx.commit || tx.action)
+          ? "In progress"
+          : "Prepared";
   // A new wallet request reopens a folded To sign.
   const [signOpen, setSignOpen] = useState(true);
   useEffect(() => {
@@ -327,6 +328,14 @@ function ActivitySidebarContent() {
           <ScheduledApproval refs={scheduled} />
         </Suspense>
       ) : null}
+      {ruleChanges.changes.map((change) => (
+        <WaitingRuleChange
+          key={change.id}
+          change={change}
+          onDecided={ruleChanges.drop}
+          onStale={ruleChanges.reload}
+        />
+      ))}
     </>
   );
   const failedHistory = history.filter((tx) => {
@@ -346,24 +355,10 @@ function ActivitySidebarContent() {
       )}
       <RunGroup title="Workflows" runs={activity.workflows} />
       <RunGroup title="Subagents" runs={activity.agents} />
-      {ruleChanges.changes.length > 0 && (
-        <Group title="Review rule change" count={ruleChanges.changes.length}>
-          <div className="flex flex-col gap-3">
-            {ruleChanges.changes.map((change) => (
-              <WaitingRuleChange
-                key={change.id}
-                change={change}
-                onDecided={ruleChanges.drop}
-                onStale={ruleChanges.reload}
-              />
-            ))}
-          </div>
-        </Group>
-      )}
       <SectionPresence show={hasToSign} id="to-sign">
         <Group
           title={transactionTitle}
-          count={toSign.length || undefined}
+          count={toSign.length + ruleChanges.changes.length || undefined}
           open={signOpen}
           onOpenChange={setSignOpen}
           summary={
@@ -450,7 +445,7 @@ function ActivitySidebarContent() {
               onClose={() => setPanelOpen(false)}
             >
               {signing ? (
-                <div className="pb-4 pt-1">{transactionContent}</div>
+                <div className="pt-1 pb-4">{transactionContent}</div>
               ) : (
                 <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
                   {groups}
@@ -494,12 +489,12 @@ function ActivitySidebarContent() {
               }
             }}
             className={cn(
-              "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-y-auto overflow-x-hidden",
+              "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-x-hidden overflow-y-auto",
               // z-30: local stacking, the compact panel above the thread.
-              compact ? "absolute right-0 top-0 z-30" : "relative top-0 block",
+              compact ? "absolute top-0 right-0 z-30" : "relative top-0 block",
             )}
           >
-            <div className="w-[352px] max-w-[100cqw] py-4 pl-3 pr-6">
+            <div className="w-[352px] max-w-[100cqw] py-4 pr-6 pl-3">
               <div className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-shell divide-y border px-4">
                 <ReviewPageSize.Provider value={fit.changes}>
                   {groups}
@@ -580,7 +575,7 @@ function ActivitySheet({
         >
           <div
             onPointerDown={(event) => dragControls.start(event)}
-            className="shrink-0 cursor-grab touch-none px-4 pb-2 pt-2 active:cursor-grabbing"
+            className="shrink-0 cursor-grab touch-none px-4 pt-2 pb-2 active:cursor-grabbing"
           >
             <div
               aria-hidden="true"

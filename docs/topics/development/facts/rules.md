@@ -47,26 +47,36 @@ A write that only takes power away applies at once. One that gives the agent
 more is filed as a **rule change** and waits for the admin: the owner on Aomi,
 or, when the admin is a wallet, only that wallet's signature over the change's
 `sign_message`. A click approval needs a portal sign-in from the last ten
-minutes. The change card shows each line, marks the ones that give more, and
-offers Decline and Approve (or Sign in wallet). It appears in Settings › Rules,
-in the chat's activity panel when the agent filed it, and on `/rules/:id`.
+minutes. Each line of a change carries its `text`, whether it `loosens`, and the
+rule `before` and `after` it. The change card has one row per rule with the
+value before → after (amber when it gives more), and Decline and Approve rule
+change (or Sign in wallet). It appears in Settings › Rules, on `/rules/:id` and,
+when the agent filed the change, in the chat's To sign group. Only there is it
+laid out like a transaction to sign: with its steps (Proposed, Approve, Active),
+the wallet, and the exact lines behind "Rule checked".
+
+A change the owner makes in Settings › Rules is approved by saving it. It stays
+waiting there only when the sign-in is too old or the admin wallet did not
+sign.
 
 ## Settings › Rules
 
 Settings › Rules (`settings=rules`, with `wallet=<id>` to pick the wallet)
 lists one wallet's rules with tabs Active, Near limit (80% or more used),
-No limit and History. A row shows the rule, its limit, chains and what it used,
-with any held part, and edits or deletes it. New rule offers Take out and
+No limit and History, a search and an app filter. A row shows the app's logo,
+the rule, its limit, chains and what it used, with any held part, and edits or
+deletes it. New rule offers Take out and
 Borrow only at an app whose catalog `actions` include them; Take out also
 offers the wallet's Portfolio positions. The admin is one quiet control above
 the list.
 
 ## To sign
 
-A parked commit carries `rules: {asks, limits}`. With no asks the card says
-"Checks passed · Within rules" and one line per limit it counts against,
-`label  used+adds / limit`. With asks it shows the first ask's title and
-detail, an over-limit bar, and Reject / Approve once: approving once lets this
+A parked commit carries `rules: {asks, limits}`. The card's check line says
+"Checks passed · Within rules", or the first ask's title in amber. It opens on
+its own when there is an ask or a limit, and shows each limit it counts against
+as `label  used+adds / limit` over a bar of used, added and over. The buttons
+are Reject / Send transaction, or Reject / Approve once with an ask: approving once lets this
 commit through and changes no rule. An ask's `allow` becomes a button ("Raise
 to 270 USDC a day", "Allow this address") that saves the rule, approves the
 resulting change (signing it when an admin wallet must), then approves the

@@ -1,15 +1,27 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpIcon, MinusIcon } from "@/icons/ui-icons";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  KeyIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+} from "@/icons/ui-icons";
 import {
   shortAddress,
   type AccountTransport,
+  type AomiRuleCatalog,
   type AomiRuleChange,
   type AomiRuleAdminWallet,
   type AomiWalletRules,
 } from "@aomi-labs/client";
+import { useDisplayQuery } from "@aomi-labs/react";
+import { BrandMark } from "@/account/account-management/controls";
+import { AGENT_WALLET } from "@/account/account-management/wallet-model";
+import { ruleCatalogQuery } from "@/account/account-queries";
+import { CheckLine, Fit } from "@/sidebar/activity/check-line";
+import { PhaseBar } from "@/sidebar/activity/phase-bar";
+import { ChangeRow } from "@/sidebar/activity/wallet-impact";
 import { AomiButton } from "@/ui/aomi/button";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { listGroupClass } from "@/ui/aomi/list-group";
@@ -22,6 +34,8 @@ import { useAomiWalletKit } from "@/wallet/context";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { utf8ToBase64 } from "@/wallet/account/encoding";
 import type { AomiWalletKit } from "@/wallet/types";
+import { ChainStack, RuleTokenMark } from "./rule-marks";
+import { changeRows, changeTitle, type ChangeRowView } from "./rules-model";
 import {
   rulesErrorCode,
   rulesFailure,
@@ -92,6 +106,9 @@ async function signChange(
   return signed.signature;
 }
 
+/** A failure with its own words for the owner. */
+class RuleChangeError extends Error {}
+
 /**
  * Approve a waiting change: with the admin wallet's signature over its exact
  * text when a wallet is the admin, else as the signed-in owner.
@@ -100,27 +117,38 @@ export async function approveRuleChange(
   client: RulesClient,
   change: AomiRuleChange,
   kit: AomiWalletKit,
-  onSigned?: () => void,
 ): Promise<AomiWalletRules> {
   const signer = change.signer;
   if (!signer) return client.account.rules.approveChange(change.id);
   if (!change.sign_message) throw new Error("No message to sign");
-  const signature = await signChange(signer, change.sign_message, kit);
-  onSigned?.();
-  return client.account.rules.approveChange(change.id, { signature });
+  const signature = await signChange(signer, change.sign_message, kit).catch(
+    () => {
+      throw new RuleChangeError("Nothing was signed. Try again.");
+    },
+  );
+  return client.account.rules
+    .approveChange(change.id, { signature })
+    .catch((caught: unknown) => {
+      if (rulesErrorCode(caught)) throw caught;
+      throw new RuleChangeError(
+        "Your wallet signed, but the change couldn’t be sent. Check the rules before trying again.",
+      );
+    });
 }
 
 /**
- * One waiting rule change: its lines (a line that gives the agent more is
- * marked), when it expires, Decline, and Approve or, when a wallet is the
- * admin, Sign in wallet. Used in Settings › Rules, To sign and `/rules/:id`.
+ * One waiting rule change: each rule before and after, Decline, and Approve
+ * or, when a wallet is the admin, Sign in wallet. In chat it is laid out like
+ * a transaction to sign, with its steps, the wallet and the exact lines;
+ * Settings › Rules and `/rules/:id` show the change alone.
  */
 export function RuleChangeCard({
   change,
   client,
   onDecided,
   onStale,
-  onLater,
+  inChat = false,
+  failure: failedBefore,
   className,
 }: {
   change: AomiRuleChange;
@@ -129,19 +157,16 @@ export function RuleChangeCard({
   onDecided: (rules: AomiWalletRules, outcome: "approved" | "declined") => void;
   /** The change is no longer open, or the rules moved: read them again. */
   onStale: () => void;
-  /** Close the card and leave the change waiting. */
-  onLater?: () => void;
+  inChat?: boolean;
+  /** Why approving it already failed, when the page tried first. */
+  failure?: unknown;
   className?: string;
 }) {
   const kit = useAomiWalletKit();
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [stale, setStale] = useState(false);
+  const [failure, setFailure] = useState<unknown>(failedBefore ?? null);
   const [, tick] = useState(0);
   const mounted = useRef(true);
-  // The wallet signed in this attempt; a failure after that is not "nothing
-  // was signed".
-  const signed = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -179,63 +204,142 @@ export function RuleChangeCard({
   ) => {
     if (busy) return;
     setBusy(step);
-    setError(null);
-    setStale(false);
-    signed.current = false;
+    setFailure(null);
     try {
       const rules = await send();
       onDecided(rules, step === "approve" ? "approved" : "declined");
     } catch (caught) {
       if (!mounted.current) return;
+      setFailure(caught);
       const code = rulesErrorCode(caught);
-      if (code === "login_stale") setStale(true);
-      else if (code === "rules_change_not_open" || code === "rules_changed") {
-        setError(rulesFailure(caught, ""));
+      if (code === "rules_change_not_open" || code === "rules_changed")
         onStale();
-      } else if (code)
-        setError(rulesFailure(caught, "Couldn’t do that. Try again."));
-      else if (signed.current)
-        setError(
-          "Your wallet signed, but the change couldn’t be sent. Check the rules before trying again.",
-        );
-      // A wallet prompt the user closed is not a failure of the change.
-      else if (step === "approve" && signer)
-        setError("Nothing was signed. Try again.");
-      else setError("Couldn’t do that. Try again.");
     } finally {
       if (mounted.current) setBusy(null);
     }
   };
 
   const approve = () =>
-    run("approve", () =>
-      approveRuleChange(client, change, kit, () => {
-        signed.current = true;
-      }),
-    );
+    run("approve", () => approveRuleChange(client, change, kit));
+  const stale = rulesErrorCode(failure) === "login_stale";
+  const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
+  const [open, setOpen] = useState(false);
+  const linesId = useId();
+  const rows = changeRows(change, catalog);
+  const title = changeTitle(change, catalog);
+  const chains = [...new Set(rows.flatMap((row) => row.rule?.chains ?? []))];
+  const label: [string, string] = signer
+    ? busy === "approve"
+      ? ["Waiting for wallet…", "Waiting…"]
+      : ["Sign in wallet", "Sign"]
+    : busy === "approve"
+      ? ["Approving…", "Approving…"]
+      : ["Approve rule change", "Approve"];
+  const heading = (
+    <h4
+      className="type-control min-w-0 flex-1 truncate font-medium"
+      title={title}
+    >
+      {title}
+    </h4>
+  );
+  const expiry = (
+    <span className="type-meta text-aomi-muted shrink-0">
+      {left ? `expires in ${left}` : "expired"}
+    </span>
+  );
 
   return (
     <section
       aria-label={`Rule change for ${change.wallet_name}`}
       data-rule-change={change.id}
-      className={cn(listGroupClass, "flex flex-col gap-3 p-3.5", className)}
+      className={cn("@container/review flex min-w-0 flex-col gap-3", className)}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h4 className="type-row min-w-0 truncate">
-          Rule change · {change.wallet_name}
-        </h4>
-        <span className="type-meta text-aomi-muted shrink-0">
-          {left ? `expires in ${left}` : "expired"}
-        </span>
-      </div>
-      <ChangeLines change={change} />
+      {inChat ? (
+        <div className="bg-aomi-well rounded-control p-3">
+          <div className="flex min-h-5 items-center gap-2">
+            <SlidersHorizontalIcon
+              aria-hidden
+              className="text-aomi-muted size-4 shrink-0"
+            />
+            {heading}
+            {chains.length ? <ChainStack chains={chains} /> : null}
+          </div>
+          <PhaseBar
+            label="Proposed, awaiting approval"
+            phases={[
+              { name: "Proposed", state: "done" },
+              { name: "Approve", state: "active" },
+              { name: "Active", state: "next" },
+            ]}
+          />
+        </div>
+      ) : (
+        <div className="flex items-baseline gap-3">
+          {heading}
+          {expiry}
+        </div>
+      )}
+      {inChat ? (
+        <p className="type-meta text-aomi-muted -mb-2 px-1 font-medium">
+          Rule changes
+        </p>
+      ) : null}
+      <ChangeRows rows={rows} catalog={catalog} />
+      {inChat ? (
+        <div className="type-meta flex min-w-0 flex-col gap-2">
+          <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+            <BrandMark brand={AGENT_WALLET} size={14} box={14} />
+            <span
+              className="text-aomi-fg min-w-0 flex-1 truncate font-medium"
+              title={change.wallet_name}
+            >
+              {change.wallet_name}
+            </span>
+            {expiry}
+          </p>
+          <CheckLine
+            parts={[
+              {
+                label: "Rule checked",
+                short: "Checked",
+                tone: "success",
+                Icon: ShieldCheckIcon,
+              },
+              change.lines.some((line) => line.loosens)
+                ? { label: "Gives the agent more", short: "More access" }
+                : { label: "Gives the agent no more", short: "No more access" },
+            ]}
+            open={open}
+            onToggle={() => setOpen(!open)}
+            controls={linesId}
+          />
+          <ul
+            id={linesId}
+            hidden={!open}
+            className="text-aomi-muted flex flex-col gap-1 pl-5"
+          >
+            {change.lines.map((line, index) => (
+              <li key={index} className="break-words">
+                {line.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {signer ? (
         <p className="type-meta text-aomi-muted">
           {problem ??
             `Only ${walletName(signer, kit)} can approve this. Aomi can't.`}
         </p>
       ) : null}
-      {error ? <SheetAlert>{error}</SheetAlert> : null}
+      {failure && !stale ? (
+        <SheetAlert>
+          {failure instanceof RuleChangeError
+            ? failure.message
+            : rulesFailure(failure, "Couldn’t do that. Try again.")}
+        </SheetAlert>
+      ) : null}
       {stale ? (
         <div
           role="alert"
@@ -253,20 +357,15 @@ export function RuleChangeCard({
           </AomiButton>
         </div>
       ) : null}
-      <div className="flex items-center gap-2">
-        {onLater ? (
-          <AomiButton
-            variant="secondary"
-            size="sm"
-            disabled={busy !== null}
-            onClick={onLater}
-          >
-            Later
-          </AomiButton>
-        ) : null}
-        <span className="flex-1" />
+      <footer
+        className={cn(
+          "grid grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] gap-2",
+          !inChat && "@md/review:ml-auto @md/review:w-80",
+        )}
+      >
         <AomiButton
-          size="sm"
+          variant="danger"
+          className="rounded-control h-10 min-w-0"
           disabled={busy !== null || !left}
           onClick={() =>
             void run("decline", () =>
@@ -274,54 +373,78 @@ export function RuleChangeCard({
             )
           }
         >
-          {busy === "decline" ? "Declining…" : "Decline"}
+          <span className="truncate">
+            {busy === "decline" ? "Declining…" : "Decline"}
+          </span>
         </AomiButton>
         <AomiButton
           variant="primary"
-          size="sm"
+          className="rounded-control h-10 min-w-0"
+          aria-label={label[0]}
+          title={label[0]}
           disabled={busy !== null || Boolean(problem) || !left}
           onClick={() => void approve()}
         >
-          {signer
-            ? busy === "approve"
-              ? "Waiting for wallet…"
-              : "Sign in wallet"
-            : busy === "approve"
-              ? "Approving…"
-              : "Approve"}
+          <Fit full={label[0]} short={label[1]} />
         </AomiButton>
-      </div>
+      </footer>
     </section>
   );
 }
 
-/** A change's lines; one that loosens gets a red up arrow. */
-function ChangeLines({ change }: { change: AomiRuleChange }) {
+/** Each rule a change touches, before → after; amber where it gives the agent
+ * more. */
+function ChangeRows({
+  rows,
+  catalog,
+}: {
+  rows: readonly ChangeRowView[];
+  catalog: AomiRuleCatalog | null;
+}) {
   return (
-    <ul className="type-control flex flex-col gap-1.5">
-      {change.lines.map((line, index) => (
-        <li
+    <section aria-label="Rule changes" className="flex min-w-0 flex-col px-1">
+      {rows.map(({ rule, title, line, value, loosens }, index) => (
+        <ChangeRow
           key={index}
-          data-loosens={line.loosens || undefined}
-          className="flex items-start gap-2"
+          testId="rule-change-row"
+          mark={
+            <span className="text-aomi-fg flex size-8 shrink-0 items-center justify-center">
+              {rule ? (
+                <RuleTokenMark
+                  rule={rule}
+                  catalog={catalog}
+                  className="size-6"
+                />
+              ) : (
+                <KeyIcon aria-hidden className="text-aomi-muted size-5" />
+              )}
+            </span>
+          }
+          title={title}
+          line={line}
+          lineTitle={line}
+          tone={loosens ? "warning" : "neutral"}
         >
-          {line.loosens ? (
-            <ArrowUpIcon
-              aria-label="Gives the agent more"
-              className="text-aomi-danger mt-0.5 size-4 shrink-0"
-            />
-          ) : (
-            <MinusIcon
-              aria-hidden
-              className="text-aomi-muted mt-0.5 size-4 shrink-0"
-            />
-          )}
-          <span className={line.loosens ? "text-aomi-danger" : undefined}>
-            {line.text}
-          </span>
-        </li>
+          {value}
+        </ChangeRow>
       ))}
-    </ul>
+    </section>
+  );
+}
+
+/** What a decided change did, under how it ended. */
+function DecidedRows({
+  change,
+  client,
+}: {
+  change: AomiRuleChange;
+  client: RulesClient;
+}) {
+  const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
+  return (
+    <div className={cn(listGroupClass, "w-full p-3.5 pb-1")}>
+      <ChangeRows rows={changeRows(change, catalog)} catalog={catalog} />
+    </div>
   );
 }
 
@@ -430,7 +553,7 @@ export function RuleChangePanel({
       <RuleChangeCard
         change={change}
         client={client}
-        className="w-full"
+        className={cn(listGroupClass, "w-full p-3.5")}
         onDecided={(_, outcome) =>
           // A decision that lands after the page moved to another change is
           // that other change's, not this one's.
@@ -455,11 +578,7 @@ export function RuleChangePanel({
       title: decided.title,
       description: `${state.change.wallet_name}. ${decided.detail}`,
     };
-    body = (
-      <div className={cn(listGroupClass, "w-full p-3.5")}>
-        <ChangeLines change={state.change} />
-      </div>
-    );
+    body = <DecidedRows change={state.change} client={client} />;
   }
 
   return (

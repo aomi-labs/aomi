@@ -6,6 +6,7 @@ import {
   type AomiRule,
   type AomiRuleAction,
   type AomiRuleCatalog,
+  type AomiRuleChange,
   type AomiRulePer,
   type AomiRulePlace,
   type AomiRuleView,
@@ -21,7 +22,7 @@ export const RULE_TABS = [
 export type RuleTab = (typeof RULE_TABS)[number];
 
 /** A limit at least this used is near it. */
-const NEAR = 0.8;
+export const NEAR = 0.8;
 
 const ended = (view: AomiRuleView, now: number) =>
   view.rule.until !== undefined && view.rule.until <= now;
@@ -97,6 +98,116 @@ export function actionsAt(
     "spend",
     ...actions.filter((one) => one !== "spend"),
   ];
+}
+
+/** What a rule's token is called: `USDC`, `0x1f98…4201`, `Any token`. */
+export const tokenLabel = ({
+  token,
+  symbol,
+}: Pick<AomiRule, "token" | "symbol">) =>
+  symbol ??
+  (token ? shortAddress(token.slice(token.indexOf("/") + 1)) : "Any token");
+
+/** One rule a change touches, or one wallet setting (`rule: null`). */
+export type ChangeRowView = {
+  rule: AomiRule | null;
+  title: string;
+  line: string;
+  value: string;
+  loosens: boolean;
+};
+
+const ACTION_NOUNS: Partial<Record<AomiRuleAction, string>> = {
+  take_out: "taking out",
+  borrow: "borrowing",
+};
+
+const chainsLabel = (chains: readonly string[] = []) =>
+  chains.length > 1
+    ? `${chains.length} chains`
+    : chains[0]
+      ? tokenChainLabel(chains[0])
+      : "all chains";
+
+const endDate = (until?: number) =>
+  until
+    ? `ends ${new Date(until * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
+    : "no end date";
+
+/** A change's lines as rows, one per rule: a rule can have several lines. */
+export function changeRows(
+  { lines }: Pick<AomiRuleChange, "lines">,
+  catalog: AomiRuleCatalog | null,
+): ChangeRowView[] {
+  const rows = new Map<string, ChangeRowView>();
+  for (const { text, loosens, before, after } of lines) {
+    const rule = after ?? before;
+    if (!rule) {
+      const [title = text, ...rest] = text.split(": ");
+      rows.set(text, {
+        rule: null,
+        title,
+        line: rest.join(": "),
+        value: "",
+        loosens,
+      });
+      continue;
+    }
+    const key = rule.id ?? text;
+    const held = rows.get(key);
+    if (held) {
+      held.loosens ||= loosens;
+      continue;
+    }
+    const raised = before?.limit?.amount !== after?.limit?.amount;
+    rows.set(key, {
+      rule,
+      title: tokenLabel(rule),
+      line: [
+        placeLabel(rule.place, catalog),
+        rule.action && ACTION_NOUNS[rule.action],
+        rule.limit ? perWords(rule.limit.per) : "no limit",
+        chainsLabel(rule.chains),
+        // Beside a new amount, the new end date still has to show.
+        before && after && raised && before.until !== after.until
+          ? endDate(after.until)
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      value: !after
+        ? "Removed"
+        : !before
+          ? `New${after.limit ? ` · ${after.limit.amount}` : ""}`
+          : raised
+            ? `${before.limit?.amount} → ${after.limit?.amount}`
+            : before.until !== after.until
+              ? endDate(after.until)
+              : "Renamed",
+      loosens,
+    });
+  }
+  return [...rows.values()];
+}
+
+/** A change in a few words: `Raise Uniswap limit`, `3 rule changes`. */
+export function changeTitle(
+  change: Pick<AomiRuleChange, "lines">,
+  catalog: AomiRuleCatalog | null,
+): string {
+  const rows = changeRows(change, catalog);
+  const [row] = rows;
+  if (rows.length !== 1 || !row) return `${rows.length} rule changes`;
+  if (!row.rule)
+    return row.line ? `Change ${row.title.toLowerCase()}` : row.title;
+  const { before, after } = change.lines[0]!;
+  const place = placeLabel(row.rule.place, catalog).replace(/^Any/, "any");
+  if (!after) return `Remove ${place} rule`;
+  if (!before) return `Add ${place} rule`;
+  const [from, to] = [before, after].map((rule) => Number(rule.limit?.amount));
+  return from === to
+    ? `Change ${place} rule`
+    : `${to! > from! ? "Raise" : "Lower"} ${place} limit`;
 }
 
 /** A rule as its form holds it; `per: null` is no limit. */

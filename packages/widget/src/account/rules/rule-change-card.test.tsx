@@ -17,11 +17,27 @@ const kit = vi.hoisted(() => ({
 vi.mock("@/wallet/context", () => ({ useAomiWalletKit: () => kit }));
 
 const WALLET = { id: "g-trading", name: "Trading wallet" };
+const uniswap = (amount: string) => ({
+  id: "r-1",
+  action: "spend",
+  token: "usdc",
+  symbol: "USDC",
+  limit: { amount, per: "day" },
+  place: { kind: "app", id: "uniswap" },
+  chains: ["eip155:8453"],
+});
 const change = (extra: object = {}) => ({
   id: "ch-1",
   agent_wallet_id: WALLET.id,
   wallet_name: WALLET.name,
-  lines: [{ text: "USDC on Base: 200 → 400", loosens: true }],
+  lines: [
+    {
+      text: "Uniswap: 200 → 400 USDC a day",
+      loosens: true,
+      before: uniswap("200"),
+      after: uniswap("400"),
+    },
+  ],
   state: "awaiting_admin",
   proposed_by: "portal",
   expires_at: Math.floor(Date.now() / 1000) + 23 * 3600 + 600,
@@ -77,15 +93,23 @@ describe("RuleChangePanel", () => {
     const card = await screen.findByRole("region", {
       name: "Rule change for Trading wallet",
     });
-    expect(card).toHaveTextContent("Rule change · Trading wallet");
+    expect(
+      within(card).getByRole("heading", { name: "Raise Uniswap limit" }),
+    ).toBeTruthy();
+    expect(within(card).getByTestId("rule-change-row")).toHaveTextContent(
+      "USDCUniswap · a day · Base200 → 400",
+    );
     expect(screen.getByText("Review rule change")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Later" })).toBeNull();
+    // The steps are for the chat's To sign group only.
+    expect(screen.queryByText("Proposed")).toBeNull();
     respond = (method) =>
       method === "POST" ? Response.json(rules) : undefined;
-    fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Approve rule change" }),
+    );
     expect(await screen.findByText("Approved")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    expect(screen.getByText("USDC on Base: 200 → 400")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+    expect(screen.getByText("200 → 400")).toBeTruthy();
   });
 
   it.each([
@@ -97,7 +121,7 @@ describe("RuleChangePanel", () => {
     held = change({ state });
     await show();
     expect(await screen.findByText(title)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
   });
 

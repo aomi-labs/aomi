@@ -45,7 +45,7 @@ export function useRuleChanges(ids: readonly string[]) {
   };
 }
 
-/** One waiting rule change as the right panel shows it: the same card as Settings › Rules. */
+/** One waiting rule change in the To sign group: the same card as Settings › Rules. */
 export function WaitingRuleChange({
   change,
   onDecided,
@@ -60,7 +60,8 @@ export function WaitingRuleChange({
     <RuleChangeCard
       change={change}
       client={aomi}
-      className="w-full"
+      inChat
+      className="mt-3 first:mt-0"
       onDecided={() => onDecided(change.id)}
       onStale={onStale}
     />

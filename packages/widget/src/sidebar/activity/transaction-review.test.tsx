@@ -344,11 +344,11 @@ describe("TransactionReview signing wallet", () => {
     expect(screen.getByText("Rabby")).toHaveClass("truncate");
   });
 
-  it("an agent wallet signs as Aomi, with the Aomi mark", () => {
+  it("an agent wallet signs under its own name, with the Aomi mark", () => {
     walletRows.current = [row({ kind: "agent", label: "Trading bot" })];
     show(priced);
     expect(mark()).toHaveAttribute("data-wallet-brand", "agent");
-    expect(line()).toHaveTextContent("Aomi0x1111…1111");
+    expect(line()).toHaveTextContent("Trading bot0x1111…1111");
   });
 
   it("an unknown wallet keeps the generic glyph and no name", () => {

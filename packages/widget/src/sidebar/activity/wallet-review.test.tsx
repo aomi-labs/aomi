@@ -523,9 +523,15 @@ describe("WalletReview", () => {
     const dismiss = screen.getByRole("button", { name: "Dismiss" });
     await waitFor(() => expect(dismiss).toBeEnabled());
     fireEvent.click(dismiss);
-    await waitFor(() => expect(screen.queryByTestId(testIds.txReview)).toBeNull());
-    fireEvent.click(screen.getByRole("button", {name: "Show unresolved wallet requests"}));
-    expect(await screen.findByRole("button", {name: "Check status"})).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.queryByTestId(testIds.txReview)).toBeNull(),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show unresolved wallet requests" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Check status" }),
+    ).toBeEnabled();
     expect(reject).not.toHaveBeenCalled();
     controller.close();
   });
@@ -1679,7 +1685,7 @@ describe("approvals (agent wallet commits parked for the user)", () => {
   it("approves a whole parked batch with one call, never through the wallet", async () => {
     render(<WalletReview />);
     const button = await screen.findByRole("button", {
-      name: "Approve 2 transactions",
+      name: "Send 2 transactions",
     });
     expect(screen.queryByText(/Submit/)).toBeNull();
     expect(screen.queryByText(/Your wallet asks for/)).toBeNull();
@@ -1693,11 +1699,15 @@ describe("approvals (agent wallet commits parked for the user)", () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it("labels a single parked commit Approve transaction and rejects it", async () => {
+  it("labels a single parked commit Send transaction and rejects it", async () => {
     runtime.commits = [parked(0, 1)];
+    runtime.commitController!.review = () => ({
+      ...request,
+      transactions: request.transactions.slice(0, 1),
+    });
     render(<WalletReview />);
     expect(
-      await screen.findByRole("button", { name: "Approve transaction" }),
+      await screen.findByRole("button", { name: "Send transaction" }),
     ).toBeEnabled();
     const rejectButton = screen.getByRole("button", { name: "Reject" });
     expect(rejectButton).toBeEnabled();
@@ -1725,7 +1735,7 @@ describe("approvals (agent wallet commits parked for the user)", () => {
     render(<WalletReview />);
     await act(async () =>
       fireEvent.click(
-        await screen.findByRole("button", { name: "Approve 2 transactions" }),
+        await screen.findByRole("button", { name: "Send 2 transactions" }),
       ),
     );
     expect(

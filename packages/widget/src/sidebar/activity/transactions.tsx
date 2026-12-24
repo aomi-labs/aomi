@@ -33,6 +33,7 @@ import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
 import { faceOf, type ActivityTransaction } from "./model";
+import { PhaseBar, type Phase } from "./phase-bar";
 import { focusRing, solanaNetworkName } from "./presentation";
 
 /** Where a transaction stands, shared by its card, its History row and the
@@ -273,8 +274,28 @@ export function TransactionCard({
     "Commit",
     "Signed",
   ]
-    .map((name, index) => ({ name, index }))
-    .filter(({ index }) => tx.kind !== "signature" || index !== 1);
+    .map((name, index): Phase => {
+      const done = index <= step || (index === 3 && signed);
+      return {
+        name,
+        title:
+          index !== 3
+            ? name
+            : rejected
+              ? "Signing rejected"
+              : signed
+                ? "Signed"
+                : "Not yet signed",
+        state:
+          animating && index === animatedStep
+            ? "active"
+            : done
+              ? "done"
+              : "next",
+        failed: (index === 1 && failed) || (index === 3 && rejected),
+      };
+    })
+    .filter((_, index) => tx.kind !== "signature" || index !== 1);
   return (
     <m.div
       layout="position"
@@ -325,69 +346,10 @@ export function TransactionCard({
             </StatusPill>
           )}
         </div>
-        <div
-          className={cn(
-            "mt-2.5 grid gap-1.5",
-            phases.length === 3 ? "grid-cols-3" : "grid-cols-4",
-          )}
-          aria-label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}`}
-        >
-          {phases.map(({ name, index }) => (
-            <div
-              key={name}
-              title={
-                index === 3
-                  ? rejected
-                    ? "Signing rejected"
-                    : signed
-                      ? "Signed"
-                      : "Not yet signed"
-                  : name
-              }
-            >
-              <div
-                data-active-phase={
-                  (animating && index === animatedStep) || undefined
-                }
-                style={
-                  animating && index === animatedStep
-                    ? {
-                        backgroundImage:
-                          "linear-gradient(90deg, var(--aomi-accent-subtle), var(--aomi-accent), var(--aomi-accent-subtle))",
-                        backgroundSize: "200% 100%",
-                      }
-                    : undefined
-                }
-                // A CSS loop, not a motion one: it starts the moment the row
-                // mounts, even inside a presence that skips first-render
-                // animations (that froze a freshly staged row).
-                className={cn(
-                  animating &&
-                    index === animatedStep &&
-                    "animate-phase-sweep motion-reduce:animate-none",
-                  "h-[3px] rounded-full transition-colors motion-reduce:transition-none",
-                  (index === 1 && failed) || (index === 3 && rejected)
-                    ? "bg-aomi-danger"
-                    : index <= step || (index === 3 && signed)
-                      ? "bg-aomi-accent"
-                      : "bg-aomi-border",
-                )}
-              />
-              <span
-                className={cn(
-                  "type-label mt-1.5 block truncate leading-3 transition-colors",
-                  animating && index === animatedStep
-                    ? "text-aomi-fg font-medium"
-                    : index <= step || (index === 3 && signed)
-                      ? "text-aomi-muted"
-                      : "text-aomi-muted-soft",
-                )}
-              >
-                {name}
-              </span>
-            </div>
-          ))}
-        </div>
+        <PhaseBar
+          label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}`}
+          phases={phases}
+        />
       </div>
     </m.div>
   );
@@ -455,7 +417,7 @@ export function HistoryRow({
       {status.word}
       {href ? (
         <ArrowUpRightIcon
-          className="size-3 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px motion-reduce:transition-none"
+          className="size-3 transition-transform group-hover/row:translate-x-px group-hover/row:-translate-y-px motion-reduce:transition-none"
           aria-hidden="true"
         />
       ) : null}
@@ -547,7 +509,7 @@ export function HistoryRow({
       <div
         role="status"
         className={cn(
-          "type-meta wrap-anywhere pb-1 pl-6",
+          "type-meta pb-1 pl-6 wrap-anywhere",
           check?.state === "failed" ? "text-aomi-danger" : "text-aomi-muted",
         )}
       >

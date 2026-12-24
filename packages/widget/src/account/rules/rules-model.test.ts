@@ -2,6 +2,8 @@ import type { AomiRule, AomiRuleView } from "@aomi-labs/client";
 import { describe, expect, it } from "vitest";
 import {
   actionsAt,
+  changeRows,
+  changeTitle,
   draftOf,
   draftRule,
   draftSentence,
@@ -53,6 +55,42 @@ describe("a rule's form", () => {
     expect(draftSentence(draftOf(DAILY), null)).toBe(
       "Take out up to 500 USDC a day from Aave on Base, back to this wallet. Resets at 00:00 UTC.",
     );
+  });
+});
+
+describe("a rule change", () => {
+  const raised: AomiRule = { ...DAILY, limit: { amount: "800", per: "day" } };
+  const line = (extra: object) => ({
+    text: "",
+    loosens: true,
+    before: null,
+    after: null,
+    ...extra,
+  });
+
+  it("shows a rule once, with everything that changes on it", () => {
+    const lines = [
+      line({ before: DAILY, after: { ...raised, until: 1_800_000_000 } }),
+      line({ before: DAILY, after: { ...raised, until: 1_800_000_000 } }),
+    ];
+    const [row, ...others] = changeRows({ lines }, null);
+    expect(others).toEqual([]);
+    expect(row).toMatchObject({ value: "500 → 800", loosens: true });
+    expect(row!.line).toMatch(/^Aave · taking out · a day · Base · ends /);
+  });
+
+  it.each([
+    ["Raise Aave limit", [line({ before: DAILY, after: raised })]],
+    ["Lower Aave limit", [line({ before: raised, after: DAILY })]],
+    ["Add Aave rule", [line({ after: DAILY })]],
+    ["Remove any app rule", [line({ before: DEFAULT })]],
+    ["Change admin", [line({ text: "Admin: Aomi-managed → wallet 0x1…2" })]],
+    [
+      "2 rule changes",
+      [line({ after: DAILY }), line({ text: "Instant for Claude" })],
+    ],
+  ])("is called %s", (title, lines) => {
+    expect(changeTitle({ lines }, null)).toBe(title);
   });
 });
 

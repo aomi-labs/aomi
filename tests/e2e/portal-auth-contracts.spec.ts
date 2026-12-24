@@ -495,7 +495,7 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
     request.getByRole("button", { name: /Connect wallet|Switch to/ }),
   ).toHaveCount(0);
   await request
-    .getByRole("button", { name: "Approve transaction", exact: true })
+    .getByRole("button", { name: "Send transaction", exact: true })
     .click();
   // Approve spins in place while Aomi signs; there is no "Signing…" screen.
   await expect(request.getByRole("button", { name: /Sending…/ })).toBeVisible({

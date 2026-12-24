@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   tokenChainLabel,
   perWords,
@@ -10,28 +17,49 @@ import {
   type AomiRuleAdmin,
   type AomiRuleCatalog,
   type AomiRuleHistoryLine,
+  type AomiRulePlace,
   type AomiRuleView,
   type AomiWalletRules,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
-import { agentWalletsQuery } from "@/account/account-queries";
+import { agentWalletsQuery, ruleCatalogQuery } from "@/account/account-queries";
+import { ActionsMenu, BrandMark } from "@/account/account-management/controls";
+import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { useRefreshWallets } from "@/account/agent-wallets/use-refresh-wallets";
 import type { RuleFocus } from "@/account/settings-events";
 import { useShellAomi } from "@/account/transport";
-import { DotsThreeIcon, HandIcon, PlusIcon } from "@/icons/ui-icons";
+import { useNetworkOptions } from "@/controls/network-options";
+import {
+  GlobeIcon,
+  HandIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+  SquaresFourIcon,
+  TrashIcon,
+  type IconComponent,
+} from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { dataTable } from "@/ui/aomi/data-table";
+import { EntityOptions } from "@/ui/aomi/entity-picker";
+import { listGroupClass } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { SearchField } from "@/ui/aomi/search-field";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
-import { Tag } from "@/ui/aomi/status-pill";
-import { RuleChangeCard } from "./rule-change-card";
+import { StatusPill } from "@/ui/aomi/status-pill";
+import { useAomiWalletKit } from "@/wallet/context";
+import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
+import { approveRuleChange, RuleChangeCard } from "./rule-change-card";
 import { RuleForm } from "./rule-form";
+import { ChainStack, PlaceMark, RuleChains, RuleTokenMark } from "./rule-marks";
 import {
   actionWords,
   draftOf,
   emptyDraft,
+  NEAR,
   placeLabel,
   RULE_TABS,
   tabRules,
@@ -39,6 +67,7 @@ import {
   type RuleDraft,
   type RulePosition,
   type RuleTab,
+  tokenLabel,
 } from "./rules-model";
 import { rulesFailure } from "./rules-format";
 
@@ -70,24 +99,23 @@ function useWalletRules(aomi: Aomi, id: string | undefined) {
   };
 }
 
-/** What a rule allows, as the Limit column's chips. */
-function limitChips(view: AomiRuleView): string[] {
-  const { rule } = view;
-  const token = rule.symbol ?? (rule.token ? shortAddress(rule.token) : null);
-  if (!rule.limit) return [token ?? "Any token", "No limit"];
-  return [
-    `${rule.limit.amount} ${token ?? ""}`.trim(),
-    perWords(rule.limit.per),
-  ];
-}
+const cellClass = cn(dataTable.td, "h-[42px] py-2!");
+
+/** The app a place is in, if it is in one. */
+const appOf = (place: AomiRulePlace) =>
+  place.kind === "app"
+    ? place.id
+    : place.kind === "position"
+      ? place.app
+      : undefined;
 
 const isDefault = (rule: AomiRule) =>
   rule.place.kind === "any_app" && !rule.action && !rule.token && !rule.limit;
 
 /**
  * Settings › Rules: what each agent wallet's agent may do without asking.
- * Tabs filter the list; History is what the rules counted. A change that
- * only takes power away applies at once, any other waits for approval.
+ * Tabs filter the list; History is what the rules counted. A change
+ * made here is approved by saving it; one the agent asked for waits here.
  */
 export function RulesSettings({
   active = true,
@@ -99,6 +127,7 @@ export function RulesSettings({
   focus?: RuleFocus;
 }) {
   const aomi = useShellAomi();
+  const kit = useAomiWalletKit();
   const refreshWallets = useRefreshWallets();
   const agents = useDisplayQuery(agentWalletsQuery(aomi));
   const wallets = useMemo(
@@ -112,26 +141,23 @@ export function RulesSettings({
   const wallet =
     wallets.find((one) => one.id === picked) ?? wallets[0] ?? undefined;
   const held = useWalletRules(aomi, wallet?.id);
-  const [catalog, setCatalog] = useState<AomiRuleCatalog | null>(null);
+  const catalog = useDisplayQuery(ruleCatalogQuery(aomi)).data ?? null;
+  const networks = useNetworkOptions();
   const [tab, setTab] = useState<RuleTab>("Active");
   const [chain, setChain] = useState("");
+  const [query, setQuery] = useState("");
+  const [app, setApp] = useState("");
   const [history, setHistory] = useState<AomiRuleHistoryLine[] | null>(null);
   const [positions, setPositions] = useState<RulePosition[]>([]);
   const [form, setForm] = useState<RuleDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    aomi.account.rules.catalog().then(
-      (next) => live && setCatalog(next),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [aomi]);
+  /** The change saved here that could not be approved, and why. */
+  const [unapproved, setUnapproved] = useState<{
+    id: string;
+    cause: unknown;
+  } | null>(null);
 
   // Another tab, the agent or a wallet's sheet may have changed them meanwhile.
   const { reload } = held;
@@ -185,7 +211,20 @@ export function RulesSettings({
     );
 
   const rules = held.rules;
-  const views = rules?.rules ?? [];
+  const apps = new Map(
+    (rules?.rules ?? []).flatMap(({ rule: { place } }) => {
+      const id = appOf(place);
+      return id ? [[id, placeLabel({ kind: "app", id }, catalog)]] : [];
+    }),
+  );
+  const wanted = query.trim().toLowerCase();
+  const views = (rules?.rules ?? []).filter(
+    ({ rule, label }) =>
+      (!apps.has(app) || appOf(rule.place) === app) &&
+      `${label} ${placeLabel(rule.place, catalog)}`
+        .toLowerCase()
+        .includes(wanted),
+  );
   const run = async (
     step: () => Promise<{ status: string; rules: AomiWalletRules }>,
     fallback: string,
@@ -193,17 +232,23 @@ export function RulesSettings({
     setSaving(true);
     setError(null);
     setNotice(null);
+    setUnapproved(null);
     try {
-      const result = await step();
-      held.set(result.rules);
+      const { status, rules: saved } = await step();
+      held.set(saved);
       setForm(null);
-      setNotice(
-        result.status === "applied"
-          ? "Saved"
-          : result.status === "waiting"
-            ? "Waiting for approval"
-            : null,
-      );
+      // The owner asked for it here, so saving it is approving it. A sign-in
+      // that is too old, or a wallet that did not sign, leaves it waiting.
+      if (status === "waiting" && saved.pending)
+        try {
+          held.set(await approveRuleChange(aomi, saved.pending, kit));
+          // An approved change can turn a connection Instant.
+          void refreshWallets();
+        } catch (cause) {
+          setUnapproved({ id: saved.pending.id, cause });
+          return;
+        }
+      if (status !== "unchanged") setNotice("Saved");
     } catch (caught) {
       setError(rulesFailure(caught, fallback));
       held.reload();
@@ -227,7 +272,6 @@ export function RulesSettings({
       "Couldn’t change that. Try again.",
     );
 
-  const chains = [...new Set(views.flatMap((view) => view.rule.chains ?? []))];
   const counts = Object.fromEntries(
     RULE_TABS.filter((one) => one !== "History").map((one) => [
       one,
@@ -242,7 +286,17 @@ export function RulesSettings({
         <PillDropdown
           label="Wallet"
           value={wallet.id}
-          options={wallets.map((one) => ({ id: one.id, label: one.name }))}
+          trigger={
+            <>
+              <WalletMark />
+              <span className="min-w-0 truncate">{wallet.name}</span>
+            </>
+          }
+          options={wallets.map((one) => ({
+            id: one.id,
+            label: one.name,
+            leading: <WalletMark />,
+          }))}
           onChange={(id) => {
             setPicked(id);
             setNotice(null);
@@ -252,9 +306,24 @@ export function RulesSettings({
         <PillDropdown
           label="Chains"
           value={chain}
+          searchLabel="chains"
+          trigger={
+            chain ? (
+              <RuleChains chains={[chain]} />
+            ) : (
+              <>
+                <ChainStack chains={networks.map(({ id }) => id)} />
+                <span className="truncate max-sm:sr-only">All chains</span>
+              </>
+            )
+          }
           options={[
-            { id: "", label: "All chains" },
-            ...chains.map((id) => ({ id, label: tokenChainLabel(id) })),
+            {
+              id: "",
+              label: "All chains",
+              leading: <GlobeIcon className="size-4" />,
+            },
+            ...networks,
           ]}
           onChange={setChain}
         />
@@ -264,9 +333,26 @@ export function RulesSettings({
             {notice}
           </span>
         ) : null}
+        <ListTool
+          label="Search rules"
+          Icon={MagnifyingGlassIcon}
+          active={Boolean(wanted)}
+        >
+          {() => (
+            <SearchField
+              compact
+              label="Search rules"
+              placeholder="Search rules"
+              query={query}
+              onQueryChange={setQuery}
+              shortcut={null}
+              clearOnEscape
+            />
+          )}
+        </ListTool>
         <AomiButton
           variant="primary"
-          size="sm"
+          aria-label="Add rule"
           disabled={!rules}
           onClick={() => {
             setError(null);
@@ -274,7 +360,7 @@ export function RulesSettings({
           }}
         >
           <PlusIcon />
-          Add rule
+          <span className="max-sm:hidden">Add rule</span>
         </AomiButton>
       </div>
 
@@ -290,7 +376,8 @@ export function RulesSettings({
         </p>
       ) : null}
 
-      {rules?.pending ? (
+      {/* The agent's own request, or a change made here that is not approved. */}
+      {rules?.pending && !saving ? (
         <RuleChangeCard
           key={rules.pending.id}
           change={rules.pending}
@@ -302,10 +389,14 @@ export function RulesSettings({
             void refreshWallets();
           }}
           onStale={held.reload}
+          failure={
+            unapproved?.id === rules.pending.id ? unapproved.cause : undefined
+          }
+          className={cn(listGroupClass, "p-3.5")}
         />
       ) : null}
 
-      <div className="border-aomi-border border-b">
+      <div className="border-aomi-border flex items-center justify-between gap-1 border-b">
         <SectionTabs
           label="Rules"
           items={RULE_TABS}
@@ -313,6 +404,34 @@ export function RulesSettings({
           onChange={setTab}
           counts={counts}
         />
+        <ListTool
+          label="Filter by app"
+          Icon={SlidersHorizontalIcon}
+          active={apps.has(app)}
+        >
+          {(close) => (
+            <EntityOptions
+              label="apps"
+              value={apps.has(app) ? app : ""}
+              options={[
+                {
+                  id: "",
+                  label: "All rules",
+                  leading: <SquaresFourIcon className="size-4" />,
+                },
+                ...[...apps].map(([id, label]) => ({
+                  id,
+                  label,
+                  leading: <PlaceMark place={{ kind: "app", id }} />,
+                })),
+              ]}
+              onChange={(id) => {
+                setApp(id);
+                close();
+              }}
+            />
+          )}
+        </ListTool>
       </div>
 
       {!rules ? (
@@ -337,11 +456,13 @@ export function RulesSettings({
           <table className={dataTable.table}>
             <thead className={dataTable.head}>
               <tr>
-                <th className={dataTable.th}>Rule</th>
-                <th className={dataTable.th}>Limit</th>
+                <th className={cn(dataTable.th, "w-[27%] md:w-[25%]")}>Rule</th>
+                <th className={cn(dataTable.th, "w-[34%] md:w-[37%]")}>
+                  Limit
+                </th>
                 <th className={cn(dataTable.th, "max-md:hidden")}>Chains</th>
-                <th className={dataTable.th}>Used</th>
-                <th className={dataTable.th}>
+                <th className={cn(dataTable.th, "max-md:hidden")}>Used</th>
+                <th className={cn(dataTable.th, "w-14")}>
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -382,8 +503,7 @@ export function RulesSettings({
       {form ? (
         <RuleForm
           key={form.id ?? "new"}
-          open
-          onOpenChange={(open) => !open && setForm(null)}
+          onClose={() => setForm(null)}
           walletName={wallet.name}
           initial={form}
           catalog={catalog}
@@ -396,6 +516,9 @@ export function RulesSettings({
     </div>
   );
 }
+
+const chipClass =
+  "bg-aomi-surface-2 rounded-chip type-control inline-flex h-6 items-center gap-1.5 px-2 font-medium whitespace-nowrap";
 
 function RuleRow({
   view,
@@ -411,7 +534,7 @@ function RuleRow({
   onDelete: () => void;
 }) {
   const { rule } = view;
-  const use = ruleUse(view);
+  const name = rule.name ?? placeLabel(rule.place, catalog);
   // A limit is on spending unless it says otherwise; without one it can be on
   // everything, so Spend is named too.
   const sub =
@@ -420,84 +543,127 @@ function RuleRow({
       : rule.action && !(rule.action === "spend" && rule.limit)
         ? actionWords(rule.action)
         : null;
+  const usage = <RuleUsage view={view} />;
   return (
-    <tr className={dataTable.row} data-rule={rule.id} title={view.sentence}>
-      <td className={dataTable.td}>
+    <tr
+      className={cn(dataTable.row, "type-control")}
+      data-rule={rule.id}
+      title={view.sentence}
+    >
+      <td className={cellClass}>
         <span className="flex items-center gap-2">
+          <PlaceMark place={rule.place} className="size-5" />
           <span className="flex min-w-0 flex-col">
-            <span className="type-control truncate">
-              {rule.name ?? placeLabel(rule.place, catalog)}
-            </span>
+            <span className="truncate font-medium">{name}</span>
             {sub ? (
               <span className="type-meta text-aomi-muted truncate">{sub}</span>
             ) : null}
           </span>
-          {isDefault(rule) ? <Tag>Default</Tag> : null}
+          {isDefault(rule) ? <StatusPill>Default</StatusPill> : null}
         </span>
       </td>
-      <td className={dataTable.td}>
-        <span className="flex flex-wrap gap-1.5">
-          {limitChips(view).map((chip) => (
-            <span
-              key={chip}
-              className="bg-aomi-surface-2 rounded-chip type-meta px-2 py-0.5 whitespace-nowrap"
-            >
-              {chip}
-            </span>
-          ))}
-        </span>
-      </td>
-      <td className={cn(dataTable.td, "text-aomi-muted max-md:hidden")}>
-        {rule.chains?.length
-          ? rule.chains.map(tokenChainLabel).join(", ")
-          : "All chains"}
-      </td>
-      <td className={cn(dataTable.td, "tabular-nums")}>
-        {use === null ? (
-          "–"
-        ) : (
-          <span className="flex items-center gap-2">
-            <span className="bg-aomi-surface-2 h-1 w-12 overflow-hidden rounded-full">
-              <span
-                className={cn(
-                  "block h-full",
-                  use >= 0.8 ? "bg-aomi-warning" : "bg-aomi-accent-strong",
-                )}
-                style={{ width: `${Math.round(use * 100)}%` }}
-              />
-            </span>
-            <span className="flex flex-col">
-              <span>
-                {view.used}
-                <span className="text-aomi-muted"> / {rule.limit!.amount}</span>
-              </span>
-              {Number(view.held) > 0 ? (
-                <span className="text-aomi-muted">+{view.held} held</span>
-              ) : null}
-            </span>
+      <td className={cellClass}>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className={chipClass}>
+            {rule.token ? (
+              <RuleTokenMark rule={rule} catalog={catalog} />
+            ) : null}
+            {rule.limit ? `${rule.limit.amount} ` : null}
+            {tokenLabel(rule)}
           </span>
+          <span className={chipClass}>
+            {rule.limit ? perWords(rule.limit.per) : "No limit"}
+          </span>
+        </span>
+        {ruleUse(view) === null ? null : (
+          <span className="mt-1.5 block md:hidden">{usage}</span>
         )}
       </td>
-      <td className={cn(dataTable.td, "w-0")}>
-        <PillDropdown
-          label={`Change ${rule.name ?? placeLabel(rule.place, catalog)}`}
-          align="end"
-          value=""
-          trigger={<DotsThreeIcon className="size-4" />}
-          options={[
-            { id: "edit", label: "Edit" },
-            { id: "delete", label: "Delete" },
+      <td className={cn(cellClass, "text-aomi-muted max-md:hidden")}>
+        <RuleChains chains={rule.chains} />
+      </td>
+      <td className={cn(cellClass, "max-md:hidden")}>{usage}</td>
+      <td className={cn(cellClass, "text-right")}>
+        <ActionsMenu
+          label={`Actions for ${name}`}
+          disabled={busy}
+          items={[
+            { label: "Edit", icon: PencilSimpleIcon, onSelect: onEdit },
+            {
+              label: "Delete",
+              icon: TrashIcon,
+              danger: true,
+              onSelect: onDelete,
+            },
           ]}
-          onChange={(id) => {
-            if (busy) return;
-            if (id === "edit") onEdit();
-            else onDelete();
-          }}
         />
       </td>
     </tr>
   );
 }
+
+/** A limit's bar with `120 / 200`, and what is held but not final. */
+function RuleUsage({ view }: { view: AomiRuleView }) {
+  const use = ruleUse(view);
+  if (use === null) return <span className="text-aomi-muted">–</span>;
+  return (
+    <span className="flex items-center gap-2.5 tabular-nums">
+      <span className="bg-aomi-border flex h-[3px] w-12 shrink-0 rounded-full">
+        <span
+          className={cn(
+            "rounded-full",
+            use >= NEAR ? "bg-aomi-warning" : "bg-aomi-accent",
+          )}
+          style={{ width: `${Math.round(use * 100)}%` }}
+        />
+      </span>
+      <span className="flex flex-col whitespace-nowrap">
+        <span>
+          {view.used}
+          <span className="text-aomi-muted"> / {view.rule.limit!.amount}</span>
+        </span>
+        {Number(view.held) > 0 ? (
+          <span className="type-meta text-aomi-muted">+{view.held} held</span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+/** An icon beside the list that opens a small panel to narrow it. */
+function ListTool({
+  label,
+  Icon,
+  active,
+  children,
+}: {
+  label: string;
+  Icon: IconComponent;
+  /** It is narrowing the list now. */
+  active: boolean;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        aria-label={label}
+        title={label}
+        className={cn(
+          "aomi-icon-trigger size-8 shrink-0",
+          active ? "text-aomi-accent-strong" : "text-aomi-muted",
+        )}
+      >
+        <Icon className="size-[18px]" />
+      </PopoverTrigger>
+      <PopoverContent align="end" aria-label={label} className="w-64 p-0">
+        {children(() => setOpen(false))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const WalletMark = () => <BrandMark brand={AGENT_WALLET} size={16} box={16} />;
 
 const when = new Intl.DateTimeFormat("en", {
   month: "short",
@@ -538,7 +704,9 @@ function RuleHistory({ lines }: { lines: AomiRuleHistoryLine[] | null }) {
               </td>
               <td className={cn(dataTable.td, "tabular-nums")}>
                 {actionWords(line.action)} {line.amount} {line.symbol}
-                {line.held ? <Tag className="ml-2">Held</Tag> : null}
+                {line.held ? (
+                  <StatusPill className="ml-2">Held</StatusPill>
+                ) : null}
               </td>
               <td className={dataTable.td}>
                 {line.place || "–"}

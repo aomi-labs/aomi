@@ -433,12 +433,13 @@ const TONE = {
   in: "text-aomi-success",
   out: "text-aomi-danger",
   neutral: "text-aomi-fg",
+  warning: "text-aomi-warning-ink",
 } as const;
 
 /** One Wallet changes row: the asset's mark, its title over one muted line
  * (both ellipsize, never wrap), and its value at the end in `tone`'s colour.
- * Balance changes and permissions share it. */
-function ChangeRow({
+ * Balance changes, permissions and rule changes share it. */
+export function ChangeRow({
   testId,
   mark,
   title,

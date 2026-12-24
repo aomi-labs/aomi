@@ -16,13 +16,13 @@ import type {
   MessageReview,
 } from "@aomi-labs/client";
 import {
+  allowLabel,
   isMessageReview,
   reviewEligibility,
   shortAddress,
 } from "@aomi-labs/client";
 import {
   ArrowSquareOutIcon,
-  CaretDownIcon,
   GasPumpIcon,
   ShieldCheckIcon,
   ShieldIcon,
@@ -41,7 +41,8 @@ import {
   walletName,
 } from "@/account/account-management/wallet-model";
 import { ImpactPanel } from "./wallet-impact";
-import { RulesCheck } from "./rules-check";
+import { CheckLine, Fit, type CheckPart } from "./check-line";
+import { RulesDetail, rulesParts } from "./rules-check";
 import {
   type SupportedChain,
   visibleSimulationWarnings,
@@ -61,27 +62,6 @@ const splitSegment = cn(
   focusRing,
   "type-control h-10 rounded-none px-3 @max-[17.5rem]/review:px-2.5",
 );
-
-/** A label in its full form, or its short form when the card is narrow
- * (the review is the `review` container). One line either way. The
- * element that holds it carries the full form as its accessible name. */
-function Fit({ full, short }: { full: string; short?: string }) {
-  if (!short || short === full)
-    return <span className="min-w-0 truncate">{full}</span>;
-  return (
-    <>
-      <span className="min-w-0 truncate @max-[17.5rem]/review:hidden">
-        {full}
-      </span>
-      <span
-        aria-hidden="true"
-        className="hidden min-w-0 truncate @max-[17.5rem]/review:inline"
-      >
-        {short}
-      </span>
-    </>
-  );
-}
 
 /** The signer isn't the active wallet: the primary action gets it ready first. */
 export type ConnectAction = {
@@ -237,6 +217,9 @@ export function TransactionReview({
   const label: [string, string] =
     approveLabel || !progress ? action : [`Send ${progress}`, progress];
   const busy = approving || submitting;
+  // What the rules ask first, and the button that saves the rule allowing it.
+  const ask = rules?.asks[0];
+  const allow = ask && onAllow && allowLabel(ask, rules.limits[0]?.symbol);
   const sending = busy && !rejecting;
   const busyLabel = pendingLabel ?? (signs ? "Signing…" : "Sending…");
   const split = Boolean(onApproveAll && batchProgress && !busy);
@@ -283,9 +266,6 @@ export function TransactionReview({
           showNetwork
           failed={simulationFailed ?? false}
         />
-        {rules ? (
-          <RulesCheck rules={rules} onAllow={onAllow} allowing={allowing} />
-        ) : null}
         {request.type === "sign" ? (
           <SigningRequestMetadata request={request} />
         ) : null}
@@ -325,6 +305,7 @@ export function TransactionReview({
               ? formatFeeSummary(simulation.fees, true)
               : undefined
           }
+          rules={simulationFailed ? undefined : rules}
         />
       </div>
       {/* The exact signed payload, always: rows summarize it, they never
@@ -473,7 +454,7 @@ export function TransactionReview({
               aria-label={sending ? busyLabel : label[0]}
               title={sending ? busyLabel : label[0]}
             >
-              <WalletIcon />
+              {ask ? null : <WalletIcon />}
               {sending ? (
                 <Fit full={busyLabel} />
               ) : (
@@ -482,6 +463,19 @@ export function TransactionReview({
             </AomiButton>
           ))}
       </footer>
+      {allow && !failed ? (
+        <button
+          type="button"
+          disabled={allowing}
+          onClick={onAllow}
+          className={cn(
+            focusRing,
+            "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mx-auto mt-2 block px-2 py-1 transition-colors disabled:opacity-50 motion-reduce:transition-none",
+          )}
+        >
+          {allowing ? "Saving…" : allow}
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -555,13 +549,20 @@ function useAddressFit(
   return forms[Math.min(step, forms.length - 1)]!;
 }
 
-/** The signing wallet: its app's mark and name (`Rabby`; `Aomi` for an agent
- * wallet), then its address. */
-function Signer({ address, brand }: { address: string; brand?: string }) {
+/** The signing wallet: its app's mark and name (`Rabby`; an agent wallet's own
+ * name), then its address. */
+function Signer({
+  address,
+  brand,
+  label,
+}: {
+  address: string;
+  brand?: string;
+  label?: string;
+}) {
   const box = useRef<HTMLSpanElement>(null);
   const name = useRef<HTMLSpanElement>(null);
   const shown = useRef<HTMLSpanElement>(null);
-  const label = brand === AGENT_WALLET ? "Aomi" : brand;
   const forms = addressForms(address);
   const form = useAddressFit(box, label ? name : shown, forms);
   return (
@@ -590,12 +591,54 @@ function Signer({ address, brand }: { address: string; brand?: string }) {
   );
 }
 
+const checkParts = (
+  check: "passed" | "unavailable" | "check" | undefined,
+): CheckPart[] =>
+  !check
+    ? []
+    : check === "unavailable"
+      ? [
+          {
+            label: "Simulation unavailable",
+            short: "Unavailable",
+            Icon: ShieldIcon,
+          },
+        ]
+      : [
+          {
+            label: check === "check" ? "Check passed" : "Simulation passed",
+            short: "Passed",
+            tone: "success",
+            Icon: ShieldCheckIcon,
+          },
+        ];
+
+/** `alone`: no check beside it, so a limited guard carries the shield. */
+const guardParts = (
+  guard: "full" | "limited" | "none" | undefined,
+  alone: boolean,
+): CheckPart[] =>
+  guard === "limited"
+    ? [
+        {
+          label: "Limited coverage",
+          short: "Limited",
+          tone: "warning",
+          Icon: alone ? ShieldWarningIcon : undefined,
+        },
+      ]
+    : guard === "full"
+      ? [{ label: "Full coverage", short: "Full", tone: "success" }]
+      : guard === "none"
+        ? [{ label: "No guard coverage", short: "No guard" }]
+        : [];
+
 /**
  * The facts under the balance changes, in two lines. Line 1: the signing
- * wallet and the network fee. Line 2: the checks (simulation,
- * and the guard's coverage beside it so a pass is never the only check
- * shown); a click opens the guard's reasons and the gas, with the simulated
- * fee in full.
+ * wallet and the network fee. Line 2: how an agent wallet's rules judged the
+ * request, else the simulation with the guard's coverage beside it, so a pass
+ * is never the only check shown. A click opens the gas, with the simulated
+ * fee in full, and what the rules count or the guard's reasons.
  */
 function ReviewFacts({
   signers,
@@ -607,6 +650,7 @@ function ReviewFacts({
   networkFeeUsd,
   gas,
   fee,
+  rules,
 }: {
   signers: string[];
   /** The person's wallets as the trace names them ("Rabby"). */
@@ -623,33 +667,28 @@ function ReviewFacts({
   gas: string;
   /** The simulated fee exactly; `gas` rounds it. */
   fee?: string;
+  rules?: AomiCommitRules;
 }) {
-  const [open, setOpen] = useState(false);
-  const reasons = coverage?.split(" · ").filter(Boolean) ?? [];
+  // What a rule asks about, and what it counts, is there to read at once.
+  const [toggled, setToggled] = useState<boolean>();
+  const open = toggled ?? Boolean(rules?.asks.length || rules?.limits.length);
+  // The rules judged the whole request, the guards' findings included.
+  const reasons = rules ? [] : (coverage?.split(" · ").filter(Boolean) ?? []);
   const shownGuard = coverage ? "limited" : guard;
   const detailsId = useId();
-  // [full, short] per part of the checks line; the short form is for a
-  // narrow card, the full one is the button's name and tooltip.
-  const checkLabel: [string, string] | undefined = check
-    ? check === "check"
-      ? ["Check passed", "Passed"]
-      : check === "passed"
-        ? ["Simulation passed", "Passed"]
-        : ["Simulation unavailable", "Unavailable"]
-    : undefined;
-  const guardLabel: [string, string] | undefined =
-    shownGuard === "limited"
-      ? ["Limited coverage", "Limited"]
-      : shownGuard === "full"
-        ? ["Full coverage", "Full"]
-        : shownGuard === "none"
-          ? ["No guard coverage", "No guard"]
-          : undefined;
-  const checksName =
-    [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
+  const parts = rules
+    ? [
+        ...(check === "unavailable" ? checkParts(check) : []),
+        ...rulesParts(rules),
+      ]
+    : [...checkParts(check), ...guardParts(shownGuard, !check)];
   const rows = useAomiWalletKit().wallets;
   const one = signers.length === 1 ? signers[0]! : undefined;
   const brand = one ? signerBrand(one, rows, wallets) : undefined;
+  const label =
+    one && brand === AGENT_WALLET
+      ? rows.find((row) => sameAccount(row.address, one))?.label || "Aomi"
+      : brand;
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
       {signers.length > 0 || networkFee ? (
@@ -658,7 +697,7 @@ function ReviewFacts({
         // drops characters first, then the name ellipsizes.
         <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
           {one ? (
-            <Signer address={one} brand={brand} />
+            <Signer address={one} brand={brand} label={label} />
           ) : signers.length ? (
             <>
               <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
@@ -683,66 +722,12 @@ function ReviewFacts({
           ) : null}
         </p>
       ) : null}
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={detailsId}
-        aria-label={checksName}
-        title={checksName}
-        onClick={() => setOpen(!open)}
-        className={cn(
-          focusRing,
-          "rounded-control group/facts -mx-1 flex w-fit max-w-[calc(100%_+_0.5rem)] min-w-0 items-center gap-1.5 px-1 text-left whitespace-nowrap",
-        )}
-      >
-        {checkLabel ? (
-          <span
-            className={cn(
-              "inline-flex min-w-0 items-center gap-1.5",
-              check === "unavailable" ? "text-aomi-muted" : "text-aomi-success",
-            )}
-          >
-            {check === "unavailable" ? (
-              <ShieldIcon className="size-3.5 shrink-0" />
-            ) : (
-              <ShieldCheckIcon className="size-3.5 shrink-0" />
-            )}
-            <Fit full={checkLabel[0]} short={checkLabel[1]} />
-          </span>
-        ) : null}
-        {checkLabel && guardLabel ? (
-          <span className="text-aomi-muted shrink-0" aria-hidden="true">
-            ·
-          </span>
-        ) : null}
-        {guardLabel ? (
-          <span
-            className={cn(
-              "inline-flex min-w-0 items-center gap-1.5",
-              shownGuard === "limited"
-                ? "text-aomi-warning"
-                : shownGuard === "full"
-                  ? "text-aomi-success"
-                  : "text-aomi-muted",
-            )}
-          >
-            {shownGuard === "limited" && !check ? (
-              <ShieldWarningIcon className="size-3.5 shrink-0" />
-            ) : null}
-            <Fit full={guardLabel[0]} short={guardLabel[1]} />
-          </span>
-        ) : null}
-        {!checkLabel && !guardLabel ? (
-          <span className="text-aomi-muted">Details</span>
-        ) : null}
-        <CaretDownIcon
-          aria-hidden="true"
-          className={cn(
-            "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
-        />
-      </button>
+      <CheckLine
+        parts={parts}
+        open={open}
+        onToggle={() => setToggled(!open)}
+        controls={detailsId}
+      />
       <div
         id={detailsId}
         hidden={!open}
@@ -774,6 +759,7 @@ function ReviewFacts({
           {gas}
           {fee ? <span className="tabular-nums">· simulated {fee}</span> : null}
         </p>
+        {rules ? <RulesDetail rules={rules} /> : null}
       </div>
     </div>
   );
