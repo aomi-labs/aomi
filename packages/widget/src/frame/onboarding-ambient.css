@@ -1,0 +1,229 @@
+.aomi-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--aomi-muted);
+  background: var(--aomi-g0);
+}
+
+.aomi-horizon > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+
+.aomi-horizon {
+  position: absolute;
+  inset: -5% -14%;
+  color: var(--aomi-accent-strong);
+  mask-image: radial-gradient(ellipse, transparent 26%, black 70%);
+  transition: transform 1.6s ease;
+}
+
+.aomi-orbits {
+  background: repeating-radial-gradient(
+    circle at 23% 65%,
+    transparent 0 64px,
+    currentColor 65px,
+    transparent 66px 88px
+  );
+}
+
+.aomi-wash {
+  background:
+    radial-gradient(ellipse at 12% 25%, var(--aomi-accent), transparent 45%),
+    radial-gradient(ellipse at 88% 74%, var(--aomi-pink), transparent 43%);
+}
+
+.aui-chat-column:has(figure[data-reply-chart]:not([data-reply-chart="pie"]))
+  .aomi-curves,
+.aui-chat-column:has(.aui-reply-flow) .aomi-links {
+  opacity: 0.22;
+}
+
+.aui-chat-column:has(figure[data-reply-chart="pie"]) .aomi-orbits {
+  opacity: 0.13;
+}
+
+/* Volume: the cover is loud, the first narrowing keeps the world, then it
+   falls away. A chart on the page brings the curves back. Slower than the
+   foreground on purpose. */
+.aomi-dots {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+      circle,
+      var(--aomi-muted) 1.2px,
+      transparent 1.4px
+    )
+    0 0 / 28px 28px;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.aomi-ambient[data-volume="loud"] .aomi-dots {
+  opacity: 0.28;
+}
+.aomi-ambient[data-volume="mid"] .aomi-dots {
+  opacity: 0.16;
+}
+.aomi-ambient[data-volume="quiet"] .aomi-dots {
+  opacity: 0.05;
+}
+.aomi-ambient[data-volume="loud"] .aomi-curves {
+  opacity: 0.32;
+}
+.aomi-ambient[data-volume="mid"] .aomi-curves {
+  opacity: 0.2;
+}
+
+/* The conversation's own picture: its asset, the visitor's figure, then the
+   full chart under the plan. */
+.aomi-scene-word {
+  position: absolute;
+  top: 9%;
+  right: 3%;
+  font: 700 clamp(4rem, 9vw, 8.5rem) / 1
+    var(--font-geist-sans, system-ui, sans-serif);
+  letter-spacing: -0.03em;
+  color: var(--aomi-accent-strong);
+  opacity: 0.07;
+}
+.aomi-scene-chart {
+  position: absolute;
+  inset: 52% 0 0;
+  color: var(--aomi-accent-strong);
+  opacity: 0.4;
+  transition: opacity 1.2s ease;
+  /* Loud beside the reading column, faint behind it. */
+  mask-image: linear-gradient(
+    to right,
+    black calc(50% - 26rem),
+    color-mix(in srgb, black 15%, transparent) calc(50% - 21rem)
+      calc(50% + 21rem),
+    black calc(50% + 26rem)
+  );
+}
+.aomi-ambient[data-plan] .aomi-scene-chart {
+  opacity: 1;
+}
+.aomi-ambient[data-plan] .aomi-curves {
+  opacity: 0;
+}
+.aomi-scene-chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.aomi-scene-fill {
+  fill: currentColor;
+  opacity: 0.09;
+}
+.aomi-scene-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.aomi-scene-level {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1.5px dashed currentColor;
+}
+.aomi-scene-level > span,
+.aomi-scene-end {
+  position: absolute;
+  font: 500 0.75rem/1rem var(--font-geist-mono, ui-monospace, monospace);
+  white-space: nowrap;
+}
+.aomi-scene-level > span {
+  left: 1.5rem;
+  bottom: 0.375rem;
+}
+/* A growing balance starts on its own line, so the label goes under it. */
+.aomi-scene-level[data-below] > span {
+  bottom: auto;
+  top: 0.375rem;
+}
+.aomi-scene-end {
+  transform: translate(-50%, calc(-100% - 0.625rem));
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--aomi-fg);
+  color: var(--aomi-bg);
+}
+/* The ending or price the visitor does not want is quieter, not hidden. */
+.aomi-scene-line[data-quiet] {
+  stroke-dasharray: 6 6;
+  opacity: 0.6;
+}
+.aomi-scene-end[data-quiet] {
+  background: var(--aomi-bg);
+  color: var(--aomi-fg);
+  box-shadow: inset 0 0 0 1px var(--aomi-border);
+}
+.aomi-scene-level[data-risk] {
+  color: var(--aomi-danger);
+}
+.aomi-scene-stop {
+  position: absolute;
+  top: 70%;
+  transform: translateX(-50%);
+  padding-top: 0.875rem;
+  font: 500 0.75rem/1rem var(--font-geist-mono, ui-monospace, monospace);
+  white-space: nowrap;
+}
+.aomi-scene-stop::before {
+  content: "";
+  position: absolute;
+  top: -0.3125rem;
+  left: calc(50% - 0.3125rem);
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* On a phone the text covers the whole width, so the picture stays behind it. */
+@media (max-width: 40rem) {
+  .aomi-scene-chart {
+    mask-image: none;
+  }
+  .aomi-ambient[data-plan] .aomi-scene-chart {
+    opacity: 0.22;
+  }
+  .aomi-scene-level > span,
+  .aomi-scene-stop,
+  .aomi-scene-end {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aomi-scene-fill,
+  .aomi-scene-end,
+  .aomi-scene-level {
+    animation: aomi-scene-in 1.2s ease backwards;
+  }
+  .aomi-scene-fill,
+  .aomi-scene-end {
+    animation-delay: 0.7s;
+  }
+}
+@keyframes aomi-scene-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aomi-horizon,
+  .aomi-horizon > *,
+  .aomi-scene-chart {
+    transition: none;
+  }
+}

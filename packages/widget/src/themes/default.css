@@ -2,6 +2,7 @@
 @import "../../design-tokens.css";
 @import "@assistant-ui/react-markdown/styles/dot.css";
 @import "../frame/onboarding.css";
+@import "../frame/onboarding-ambient.css";
 
 /* Internal Tailwind source. Consumers import the compiled, scoped
    @aomi-labs/widget/styles.css entry. */

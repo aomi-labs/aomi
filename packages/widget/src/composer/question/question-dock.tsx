@@ -240,9 +240,15 @@ function Question({
               collapsed ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
             )}
           >
-            <div ref={body} className="overflow-hidden">
+            {/* The padding keeps focus rings inside the clipped edges. */}
+            <div ref={body} className="-m-1 overflow-hidden p-1">
               {scope && (
-                <div className="type-meta text-aomi-muted mt-1 flex items-center gap-1">
+                <div
+                  className={cn(
+                    "type-meta text-aomi-muted mt-1 flex items-center gap-1",
+                    step > 0 && "pl-9",
+                  )}
+                >
                   <ScopeIcon className="size-3.5" />
                   <span className="truncate">{scope.wallet}</span>
                 </div>
@@ -260,13 +266,19 @@ function Question({
                 }}
                 style={{ maxHeight: "min(34dvh, 214px)" }}
                 className={cn(
-                  "min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain [scrollbar-width:none]",
+                  "-mx-1 min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain px-1 pb-1 [scrollbar-width:none]",
                   field.description && !scope ? "mt-0.5" : "mt-3",
                 )}
               >
                 <div>
                   {field.description && (
-                    <p className="type-meta text-aomi-muted mb-2">
+                    <p
+                      className={cn(
+                        "type-meta text-aomi-muted mb-2",
+                        // Under the title, which the back button moves over.
+                        step > 0 && "pl-9",
+                      )}
+                    >
                       {field.description}
                     </p>
                   )}

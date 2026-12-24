@@ -20,6 +20,7 @@ const skip = new Set([
   "imageReference",
   "definition",
 ]);
+const visuals = ["chart", "mermaid", "plan"];
 const literal = (value: string): Node => ({ type: "text", value });
 
 /** Parse only text leaves and completed, bounded fences. No raw HTML pass,
@@ -43,14 +44,14 @@ export function remarkReply({ running = false } = {}) {
         if (!start) return [node];
         const closed = end?.startsWith(start);
         const lang = node.lang ?? "";
-        if (lang !== "chart" && lang !== "mermaid") {
+        if (!visuals.includes(lang)) {
           // A stream can split the language name itself.
           if (
             running &&
             !closed &&
             !body &&
             !node.meta &&
-            ["chart", "mermaid"].some((name) => name.startsWith(lang))
+            visuals.some((name) => name.startsWith(lang))
           )
             return [];
           return [node];
@@ -105,21 +106,39 @@ export function remarkReply({ running = false } = {}) {
       return parts;
     }
     const last = tree.children?.at(-1);
+    // The offer may name the action, {{offer_sign_in:Lend my $372}}, and share
+    // its paragraph with the prompt lines above it.
+    const closing =
+      last?.type === "paragraph" && last.position
+        ? source.slice(last.position.start.offset, last.position.end.offset)
+        : "";
     const offer =
-      last?.type === "paragraph" &&
-      last.position &&
-      source
-        .slice(last.position.start.offset, last.position.end.offset)
-        .trim() === "{{offer_sign_in}}";
-    if (offer) tree.children!.pop();
+      /^(?:\{\{prompt:[^{}]*\}\}\s*\n\s*)*\{\{offer_sign_in(?::([^{}|<>\n]{1,40}))?\}\}$/.exec(
+        closing.trim(),
+      );
+    if (offer) {
+      const end = last!.position!.start.offset! + closing.lastIndexOf("{{");
+      if (closing.trim().startsWith("{{offer_sign_in")) tree.children!.pop();
+      else last!.position!.end.offset = end;
+    }
     const prompts = takeReplyPrompts(tree, source);
+    const plan = tree.children?.findLast(
+      (node) => node.type === "code" && node.lang === "plan",
+    )?.value;
     visit(tree);
     if (offer && !running)
       tree.children!.push({
         type: "offerSignIn",
-        data: { hName: "div", hProperties: { "data-offer-sign-in": "yes" } },
+        data: {
+          hName: "div",
+          hProperties: {
+            "data-offer-sign-in": offer[1]?.trim() ?? "",
+            "data-offer-others": prompts.slice(0, 2).join("\n"),
+            "data-offer-plan": plan ?? "",
+          },
+        },
       });
-    if (prompts.length && !running)
+    else if (prompts.length && !running)
       tree.children?.push({
         type: "replyPrompts",
         data: {

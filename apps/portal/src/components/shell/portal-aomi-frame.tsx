@@ -197,9 +197,9 @@ export function PortalAomiFrame() {
     clearThreadUrl: false,
   }));
   const requestedAgent = useRequestedAgentConfig();
-  const guided = Boolean(requestedAgent.guided);
+  const guided = Boolean(requestedAgent.guided) && account?.kind !== "user";
   const onboarding = usePortalOnboarding(
-    guided && account !== undefined && account?.kind !== "user",
+    guided && account !== undefined,
     account?.kind === "user",
   );
   const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
@@ -384,7 +384,7 @@ export function PortalAomiFrame() {
           accountSessionAvailable={Boolean(account)}
           // ChatUrl restores a saved chat from the URL. `/` opens New chat.
           persistThread={false}
-          showSidebar
+          showSidebar={!guided}
           walletPosition="footer"
           walletFamilies={["evm", "solana"]}
           walletConnectLabel="Sign in"
@@ -401,12 +401,14 @@ export function PortalAomiFrame() {
             openSettings={openSettings}
             onWalletAccountMenuChange={setWalletAccountMenu}
           />
-          <AomiFrame.Header>
-            <PortalHeaderControls
-              onOpenSettings={() => openSettings("general")}
-              onOpenPackages={() => setSearch({ library: "open" })}
-            />
-          </AomiFrame.Header>
+          {!guided && (
+            <AomiFrame.Header>
+              <PortalHeaderControls
+                onOpenSettings={() => openSettings("general")}
+                onOpenPackages={() => setSearch({ library: "open" })}
+              />
+            </AomiFrame.Header>
+          )}
           <PortalComposer
             lockedAgent={lockedAgent}
             agentTag={agentTag}

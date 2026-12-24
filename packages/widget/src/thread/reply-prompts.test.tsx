@@ -156,3 +156,26 @@ it("limits a reply to three distinct follow-ups", async () => {
   expect(screen.getByText("Three")).toBeVisible();
   expect(screen.queryByText("Four")).toBeNull();
 });
+
+it("keeps a guest's plan and its action after sign-in", async () => {
+  render(
+    <Fixture
+      source={[
+        "Aave pays the most.",
+        "~~~plan\nYou put in | $372 | USDC on Base\nAave APY now | 4.2% | variable\n~~~",
+        "{{prompt:What can go wrong?}}\n{{offer_sign_in:Lend my $372}}",
+      ].join("\n\n")}
+    />,
+  );
+  expect(await screen.findByText("4.2%")).toBeVisible();
+  expect(screen.getByText("What can go wrong?")).toBeVisible();
+  expect(screen.queryByText(/\{\{/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Lend my $372" }));
+  await waitFor(() =>
+    expect(onNew).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: [{ type: "text", text: "Lend my $372" }],
+      }),
+    ),
+  );
+});

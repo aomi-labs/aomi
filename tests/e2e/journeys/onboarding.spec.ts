@@ -83,6 +83,12 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
   await expect(button(page, suggestions[0]!.label)).toContainText(
     "ETH −3.21% · 24h",
   );
+  await expect(
+    page
+      .locator(".aui-chat-column header")
+      .getByRole("button", { name: "Sign in" }),
+  ).toBeVisible();
+  await expect(page.locator(".aomi-tape")).toHaveCount(0);
   const initial = await visible();
   await button(page, "New ideas").click();
   await expect.poll(visible).not.toEqual(initial);
@@ -96,6 +102,10 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
     "Here is an example.\n\n{{prompt:Compare options}}",
   );
   await button(page, label).click();
+  await at(page, 1);
+  await page.locator("body").press("ArrowLeft");
+  await at(page, 0, 2);
+  await page.locator("body").press("ArrowRight");
   await at(page, 1);
   await button(page, "Compare options").click();
   await expect(
@@ -133,6 +143,7 @@ Example prices.`,
   const slider = widget.replies.getByRole("slider");
   await expect(slider).toBeVisible();
   await hold(page);
+  await expect(page.locator(".aomi-curves")).toHaveCSS("opacity", "0.22");
   await slider.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", /2,810/);
   await at(page, 1);
@@ -152,6 +163,7 @@ Example allocation.`,
     .filter({ hasText: "USDC" });
   await expect(slice).toContainText("25%");
   await hold(page);
+  await expect(page.locator(".aomi-orbits")).toHaveCSS("opacity", "0.13");
   await widget.activate(slice);
   await expect(slice).toHaveAttribute("data-active", "true");
   await at(page, 2);
@@ -175,6 +187,7 @@ Illustrative swap only.`,
     widget.replies.getByLabel("Illustrative flow").locator("[data-flow-node]"),
   ).toHaveCount(2);
   await at(page, 3);
+  await expect(page.locator(".aomi-links")).toHaveCSS("opacity", "0.22");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -284,12 +297,17 @@ test("guests can go past five turns, revisit history and restore the active thre
     await widget.sendAndSettle(prompt);
     await at(page, i + 1);
   }
-  await button(page, "Previous page").click();
+  // Earlier exchanges stay above the newest one, and the keys step through them.
+  await expect(
+    widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
+  ).toBeAttached();
+  await widget.input.blur();
+  await page.locator("body").press("ArrowLeft");
   await at(page, 5, 7);
   await expect(
     widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
   ).toBeInViewport();
-  await button(page, "Next page").click();
+  await page.locator("body").press("ArrowRight");
   await at(page, 6);
   await page.reload();
   await widget.ready();
@@ -313,7 +331,7 @@ test("guests can close sign-in, decline and keep exploring", async ({
   await widget.submit("Connect my wallet");
   await at(page, 1);
   await widget.replies
-    .getByRole("button", { name: "Sign in", exact: true })
+    .getByRole("button", { name: "Sign in to continue", exact: true })
     .click();
   const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
   await expect(picker).toBeVisible();
@@ -346,7 +364,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await widget.submit("Connect my wallet");
   await at(page, 1);
   await widget.replies
-    .getByRole("button", { name: "Sign in", exact: true })
+    .getByRole("button", { name: "Sign in to continue", exact: true })
     .click();
   const verify = page.waitForResponse(
     (r) =>

@@ -142,8 +142,11 @@ function QuantityField({ field, draft, change, choices }: Props) {
                 {i ? 100 - percent : percent}%
               </div>
               {shares && (
-                <div className="type-meta text-aomi-muted break-all">
-                  {shares[i]} {symbol}
+                <div
+                  className="type-meta text-aomi-muted break-all"
+                  title={shares[i] + " " + symbol}
+                >
+                  {shownAmount(shares[i])} {symbol}
                 </div>
               )}
             </div>
@@ -155,11 +158,14 @@ function QuantityField({ field, draft, change, choices }: Props) {
           stops={quarters}
           change={change}
         />
-        <div className="flex justify-between">
+        {/* Inset like the slider, so each choice sits under its dot. */}
+        <div className="relative mx-2 h-7">
           {quarters.map((n) => (
             <AomiButton
               key={n}
               size="sm"
+              className="absolute -translate-x-1/2"
+              style={{ left: n + "%" }}
               variant={draft === n ? "secondary" : "ghost"}
               onClick={() => change(n)}
             >
@@ -455,7 +461,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
   );
 }
 
-function Suggestions({ choices, draft, change }: Props) {
+function Suggestions({ choices, change }: Props) {
   return (
     <div className="flex flex-wrap gap-1">
       {choices.map(({ id, label, Icon }) => (
@@ -463,7 +469,7 @@ function Suggestions({ choices, draft, change }: Props) {
           key={id}
           size="sm"
           className="h-auto py-1 whitespace-normal"
-          onClick={() => change([draft, label].filter(Boolean).join(" "))}
+          onClick={() => change(label)}
         >
           {Icon && <Icon className="size-4 shrink-0" />}
           {label}
@@ -503,7 +509,17 @@ export function QuestionField(props: Props) {
               max={field.max}
               step="any"
               value={text ? Number(text) : field.min}
-              change={(n) => change(String(n))}
+              change={(n) => {
+                // Three digits of the range, without the slider's float digits.
+                const places = Math.max(
+                  0,
+                  3 - Math.ceil(Math.log10(field.max! - field.min!)),
+                );
+                const nearest = Number(n.toFixed(places));
+                change(
+                  String(Math.min(field.max!, Math.max(field.min!, nearest))),
+                );
+              }}
             />
           )}
         </>
