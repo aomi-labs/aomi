@@ -21,6 +21,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/account/account-management/controls";
 import { Fact } from "@/ui/aomi/fact";
 import { DetailSheet, DetailBody } from "./detail-sheet";
+import { PerpScenario } from "./perp-scenario";
 import { PerpOverview, PoolRange, Shares } from "./position-facts";
 import {
   ago,
@@ -29,6 +30,7 @@ import {
   heldAs,
   legLabel,
   shortKey,
+  positionSource,
   positionState,
   perpMarket,
   positionAmount,
@@ -329,7 +331,7 @@ function PositionBody({
   const { kind, health, range, perp } = position;
   const market = perpMarket(position);
   const [tab, setTab] = useState<
-    "Holdings" | "Health" | "Range" | "Overview" | "Details"
+    "Holdings" | "Health" | "Range" | "Overview" | "What if" | "Details"
   >(range && kind === "concentrated" ? "Range" : "Holdings");
   const facts =
     kind === "lending" &&
@@ -341,7 +343,7 @@ function PositionBody({
         : null;
   const overview = perp && market;
   const active =
-    tab === "Details" || tab === facts
+    tab === "Details" || tab === facts || (tab === "What if" && kind === "perp")
       ? tab
       : overview
         ? "Overview"
@@ -418,8 +420,8 @@ function PositionBody({
         <SectionTabs
           label="Position"
           items={
-            overview
-              ? ["Overview", "Details"]
+            kind === "perp"
+              ? [overview ? "Overview" : "Holdings", "What if", "Details"]
               : facts
                 ? ["Holdings", facts, "Details"]
                 : ["Holdings", "Details"]
@@ -451,6 +453,7 @@ function PositionBody({
       {active === "Overview" && overview && (
         <PerpOverview quote={perp} market={market} />
       )}
+      {active === "What if" && <PerpScenario row={row} />}
       {active === "Details" && (
         <div className="divide-aomi-border-soft divide-y pt-1">
           <WalletFact holder={row} onBack={onBack} />
@@ -487,10 +490,18 @@ function PositionBody({
             />
           </Fact>
           <Fact label="Source">
-            {position.source === "api" ? "Protocol API" : "Read on chain"}
+            {positionSource(position.source)}
             {position.basis === "market" ? " · market prices" : ""}
           </Fact>
-          <Fact label="Updated">{ago(position.updated_at)}</Fact>
+          {position.block != null && (
+            <Fact label="Block">{position.block}</Fact>
+          )}
+          {row.chainRead && (
+            <Fact label="Chain coverage">{row.chainRead.coverage}</Fact>
+          )}
+          <Fact label="Updated">
+            {position.updated_at > 0 ? ago(position.updated_at) : "Unknown"}
+          </Fact>
           {quote != null && <Fact label="Oldest quote">{ago(quote)}</Fact>}
         </div>
       )}
