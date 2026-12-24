@@ -49,7 +49,8 @@ export {
   type SheetPurpose,
 } from "./wallet/picker/wallet-picker-context";
 export { WalletPicker } from "./wallet/picker/wallet-picker";
-export { LoadingPane } from "./ui/aomi/loading-pane";
+export { useConfirmDialog } from "./ui/aomi/confirm-dialog";
+export { LoadingPane, SkeletonRow } from "./ui/aomi/loading-pane";
 export { AomiButton, aomiButton } from "./ui/aomi/button";
 export { ListGroup, ListRow } from "./ui/aomi/list-group";
 export { DetailRow, detailValueClass } from "./ui/aomi/detail-row";

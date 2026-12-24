@@ -4,8 +4,8 @@ import {
   AomiButton,
   fieldClass,
   Notice,
+  useConfirmDialog,
 } from "@aomi-labs/widget/host-composition";
-import { useConfirmDialog } from "@aomi-labs/widget/controls";
 
 export const Route = createFileRoute("/settings/projects")({
   component: Projects,

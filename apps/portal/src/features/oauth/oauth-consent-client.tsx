@@ -16,17 +16,18 @@ import {
   Notice,
   SheetFootnote,
   SheetHeader,
+  SkeletonRow,
   SheetFooter,
   sheetBody,
   signOutAndDisconnect,
   accountDisplayName,
   useAomiWalletKit,
+  useConfirmDialog,
   useConsentAskModes,
 } from "@aomi-labs/widget/host-composition";
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { useOAuthClient } from "./oauth-client-name";
 import { createPortalAomi } from "@/lib/portal-client";
-import { SkeletonRow, useConfirmDialog } from "@aomi-labs/widget/controls";
 
 export function oauthConsentRedirect(body: unknown): string | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
