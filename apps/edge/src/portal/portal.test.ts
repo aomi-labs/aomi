@@ -2685,9 +2685,9 @@ describe("server project keys",()=>{
 describe("Build Create account transport", () => {
   const buildOrigin = "https://build.example";
   const buildEnv = { ...env, BUILD_HOSTS: "build.example", BUILD_UPSTREAM_ORIGIN: UPSTREAM, BETTER_AUTH_URL: PORTAL + "/api/auth" };
-  const call = (path: string, token?: string, method = "GET", origin = buildOrigin) => handleRequest(new Request(buildOrigin + path, {
+  const call = (path: string, token?: string, method = "GET", origin = buildOrigin, body = "{}") => handleRequest(new Request(buildOrigin + path, {
     method, headers: { origin, ...(token ? { authorization: "Bearer " + token } : {}) },
-    ...(method === "POST" ? { body: "{}" } : {}),
+    ...(method === "POST" ? { body } : {}),
   }), buildEnv, world);
 
   it("forwards draft reads as the Aomi account and strips browser credentials", async () => {
@@ -2728,7 +2728,11 @@ describe("Build Create account transport", () => {
   });
 
   it("serves chat through the existing agent transport with canonical OAuth resources", async () => {
-    expect((await call("/v1/agent/chat", "user", "POST")).status).toBe(200);
+    const post = (agent?: string) => call("/v1/agent/chat", "user", "POST", buildOrigin, JSON.stringify({agent, message:"Create"}));
+    expect((await post()).status).toBe(403);
+    expect((await post("aomi/main")).status).toBe(403);
+    expect(seen).toHaveLength(0);
+    expect((await post("aomi/builder")).status).toBe(200);
     expect(seen[0].url).toBe(AGENT + "/v1/agent/chat");
     const { payload } = await jwtVerify(seen[0].headers.authorization.slice(7), edgePublicKey, { audience: "aomi-api-server" });
     expect(payload.sub).toBe("acct-user");

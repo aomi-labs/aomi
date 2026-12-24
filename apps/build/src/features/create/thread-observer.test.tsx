@@ -11,10 +11,10 @@ import {
   type AomiRuntimeApi,
 } from "@aomi-labs/react";
 import { expect, it, vi } from "vitest";
-import { CreateThreadObserver } from "./thread-observer";
+import { builder, CreateThreadObserver } from "./thread-observer";
 import { readHistory, saveHistory } from "./thread-history";
 
-it("persists the unchanged first-send UUID and begins polling its drafts with the real runtime", async () => {
+it("persists the unchanged first-send UUID and refreshes its drafts with the real runtime", async () => {
   localStorage.clear();
   let runtime!: AomiRuntimeApi;
   const listDrafts = vi.fn(async (_id: string) => []);
@@ -56,12 +56,12 @@ it("persists the unchanged first-send UUID and begins polling its drafts with th
       queryKey: ["drafts", history.active],
       enabled: !!history.active,
       queryFn: () => listDrafts(history.active!),
-      refetchInterval: 50,
     });
     return (
       <AomiRuntimeProvider
         backendUrl="https://backend.example"
         clientOptions={{ fetch: transport, guest: false }}
+        agentTarget={builder}
         persistThread={false}
         displayPersistence="none"
         threadId={history.active}
@@ -87,6 +87,13 @@ it("persists the unchanged first-send UUID and begins polling its drafts with th
   await waitFor(() => expect(readHistory("alice").active).toBe(first));
   expect(runtime.currentThreadId).toBe(first);
   await waitFor(() => expect(listDrafts).toHaveBeenCalledWith(first));
-  await waitFor(() => expect(listDrafts.mock.calls.length).toBeGreaterThan(1));
+  const post = transport.mock.calls.find(
+    ([url, init]) =>
+      String(url).endsWith("/v1/agent/chat") && init?.method === "POST",
+  );
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+    agent: "aomi/builder",
+    sessionId: first,
+  });
   expect(readHistory("alice").titles?.[first]).toBeTruthy();
 });

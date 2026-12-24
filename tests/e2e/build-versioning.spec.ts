@@ -142,7 +142,8 @@ test("recovers a checked draft without local history and remembers publication b
       deleted = true;
       return route.fulfill({ json: { deleted } });
     }
-    expect(url.searchParams.has("thread_id")).toBe(false);
+    if (url.searchParams.has("thread_id"))
+      expect(url.searchParams.get("thread_id")).toBe("original");
     return route.fulfill({ json: { drafts: deleted ? [] : [draft] } });
   });
   await page.route(
@@ -183,3 +184,80 @@ test("recovers a checked draft without local history and remembers publication b
   await expect(page.getByText(/Published release #7/)).toHaveCount(0);
   expect(deleted).toBe(true);
 });
+
+for (const accepted of [true, false]) {
+  test(`first Create send targets the builder and ${accepted ? "keeps the verified thread" : "rejects an unverified thread"}`, async ({
+    page,
+  }) => {
+    let session: string | undefined;
+    let verified: string | null = null;
+    await page.route("**/v1/account", (route) =>
+      route.fulfill({
+        json: {
+          user: { id: "author" },
+          wallets: [],
+          linkedAccounts: [],
+          guest: false,
+        },
+      }),
+    );
+    await page.route("**/v1/agent/sessions**", (route) =>
+      route.fulfill({ json: { sessions: [] } }),
+    );
+    await page.route("**/v1/agent/chat", (route) => {
+      const body = route.request().postDataJSON();
+      expect(body).toMatchObject({
+        agent: "aomi/builder",
+        message: "Make a calculator",
+      });
+      session = body.sessionId;
+      return route.fulfill({
+        json: {
+          session_id: session,
+          cursor: "1",
+          has_more: false,
+          started_turn_id: "first",
+          events: [
+            {
+              type: "turn_state_changed",
+              state: "complete",
+              event_id: "done",
+              sequence: 1,
+              turn_id: "first",
+              occurred_at: 1,
+            },
+          ],
+        },
+      });
+    });
+    await page.route(/\/api\/account\/package-drafts/, (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      expect(params.get("account")).toBe("author");
+      verified = params.get("thread_id");
+      return route.fulfill(
+        accepted
+          ? { json: { drafts: [] } }
+          : { status: 404, json: { error: "draft_not_found" } },
+      );
+    });
+    await page.goto("/create");
+    await page.getByRole("button", { name: "Open private workspace" }).click();
+    const input = page
+      .locator("textarea:visible, [contenteditable=true]:visible")
+      .first();
+    await input.fill("Make a calculator");
+    await input.press("Enter");
+    await expect.poll(() => session).toBeTruthy();
+    await expect.poll(() => verified).toBe(session);
+    if (accepted) {
+      await expect(
+        page.getByRole("combobox", { name: "Saved conversations" }),
+      ).toHaveValue(session!);
+    } else {
+      await expect(page.getByText(/Could not load drafts/)).toBeVisible();
+      await expect(
+        page.getByRole("combobox", { name: "Saved conversations" }),
+      ).toHaveValue("");
+    }
+  });
+}

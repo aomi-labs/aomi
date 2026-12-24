@@ -3,7 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { CreateView, DraftReview } from "./create-view";
-vi.mock("./thread-observer", () => ({ CreateThreadObserver: () => null }));
+vi.mock("./thread-observer", () => ({
+  builder: { agent: "aomi/builder" },
+  CreateThreadObserver: () => null,
+}));
 const state = vi.hoisted(() => ({
   user: undefined as { id: string } | undefined,
   guest: false,
@@ -75,12 +78,23 @@ it("does not allow a guest to create packages", () => {
 
 it("names the actual Manager publisher and publishes there instead of the draft placeholder", async () => {
   const { publishBundle } = await import("@/features/packages/client");
-  vi.mocked(publishBundle).mockResolvedValue({ release: { number: 7 } });
+  vi.mocked(publishBundle).mockResolvedValue({
+    release: { number: 7, digest: "sha256:checked" },
+  });
   vi.spyOn(await import("./drafts"), "checkedBundle").mockResolvedValue(
     new Blob(["checked"]),
   );
+  vi.spyOn(await import("./drafts"), "listDrafts").mockResolvedValue([
+    {
+      id: "draft-1",
+      revision: 2,
+      draft: { name: "lookup" },
+      check_result: { status: "passed", digest: "sha256:checked" },
+    },
+  ]);
   render(
     <DraftReview
+      owner="author"
       publisher="alice"
       draft={{
         id: "draft-1",
@@ -112,6 +126,7 @@ it("shows an actionable publisher failure", () => {
 it("labels an unchecked revision accurately and prevents publication", () => {
   render(
     <DraftReview
+      owner="author"
       publisher="alice"
       draft={{
         id: "unchecked",
@@ -126,4 +141,64 @@ it("labels an unchecked revision accurately and prevents publication", () => {
   expect(
     screen.getByRole("button", { name: "Publish alice/lookup revision 1" }),
   ).toBeDisabled();
+});
+
+it("does not submit a revision superseded while downloading its bundle", async () => {
+  const api = await import("./drafts");
+  const { publishBundle } = await import("@/features/packages/client");
+  vi.mocked(publishBundle).mockClear();
+  vi.spyOn(api, "checkedBundle").mockResolvedValue(new Blob(["checked"]));
+  const draft = {
+    id: "d",
+    thread_id: "t",
+    revision: 2,
+    draft: { name: "lookup" },
+    check_result: { status: "passed" as const, digest: "sha256:checked" },
+  };
+  vi.spyOn(api, "listDrafts").mockResolvedValue([{ ...draft, revision: 3 }]);
+  render(
+    <DraftReview
+      owner="account-1"
+      publisher="alice"
+      draft={draft}
+      onPublished={() => {}}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Publish alice/lookup revision 2" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("Draft changed");
+  expect(publishBundle).not.toHaveBeenCalled();
+});
+
+it("cancels a pending publish when the reviewing account leaves", async () => {
+  const api = await import("./drafts");
+  const { publishBundle } = await import("@/features/packages/client");
+  vi.mocked(publishBundle).mockClear();
+  let finish!: (blob: Blob) => void;
+  const download = new Promise<Blob>((resolve) => {
+    finish = resolve;
+  });
+  vi.spyOn(api, "checkedBundle").mockReturnValue(download);
+  const draft = {
+    id: "d",
+    revision: 2,
+    draft: { name: "lookup" },
+    check_result: { status: "passed" as const, digest: "sha256:checked" },
+  };
+  const view = render(
+    <DraftReview
+      owner="author"
+      publisher="alice"
+      draft={draft}
+      onPublished={() => {}}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Publish alice/lookup revision 2" }),
+  );
+  view.unmount();
+  finish(new Blob(["checked"]));
+  await download;
+  expect(publishBundle).not.toHaveBeenCalled();
 });

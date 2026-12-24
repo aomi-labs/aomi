@@ -2,6 +2,7 @@ import { EdgeError } from "../kernel/errors";
 import type { Route } from "@aomi-labs/account/policy";
 import { portalContext } from "../portal/context";
 import { handlePortalRequest, served } from "../portal/routes";
+import { bounded } from "./bounded";
 import type { BuildContext } from "./context";
 
 const DRAFT = /^\/api\/account\/package-drafts(?:\/[^/]+(?:\/revisions\/[1-9]\d*\/bundle)?)?$/;
@@ -26,6 +27,15 @@ export async function buildAccountRequest(request: Request, ctx: BuildContext): 
     return new Response(null, { status: 405, headers: { allow: "GET" } });
   const origin = request.headers.get("origin");
   if (origin && origin !== ctx.buildOrigin) throw new EdgeError(403, "origin_not_allowed");
+  if (new URL(request.url).pathname === "/v1/agent/chat" && request.method === "POST") {
+    const body = await bounded(request, 1024 * 1024);
+    let input;
+    try { input = JSON.parse(await body.text()); } catch { throw new EdgeError(400, "invalid_chat"); }
+    // Build can start and continue only its own target. The backend checks the
+    // stored agent, authenticated account and turn grant independently.
+    if (input?.agent !== "aomi/builder") throw new EdgeError(403, "wrong_agent");
+    request = new Request(request, { body });
+  }
   const account = portalContext(request, ctx.env, ctx.fetchImpl, undefined, false, ctx.now, "build")!;
   // Reuse account principal validation and backend assertions, including widget
   // origin binding. GitHub session cookies never identify an Aomi account.

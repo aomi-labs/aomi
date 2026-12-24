@@ -1,6 +1,6 @@
 // Run only in a fresh, offline sandbox with no account or provider credentials.
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -60,10 +60,9 @@ export async function compile(request: Request) {
     );
     job.child.stdin!.end(JSON.stringify(draft));
     const { digest, tests } = JSON.parse((await job).stdout);
-    const bytes = await readFile(file);
-    if (bytes.length > 10 * 1024 * 1024)
+    if ((await stat(file)).size > 10 * 1024 * 1024)
       return bad("The bundle exceeds the release size limit.");
-    return new Response(bytes, {
+    return new Response(await readFile(file), {
       headers: {
         "content-type": "application/x-tar",
         "x-aomi-tests": String(tests.passed),

@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useAomiRuntime } from "@aomi-labs/react";
 
-/** The first send materializes the initial UUID without changing its selection. */
+export const builder = { agent: "aomi/builder" } as const;
+
+// The first send can materialize the initial UUID without changing selection.
+// Refresh after server acknowledgement and on completion, never from an optimistic message.
 export function CreateThreadObserver({
   onMaterialized,
 }: {
@@ -9,16 +12,14 @@ export function CreateThreadObserver({
 }) {
   const runtime = useAomiRuntime();
   const id = runtime.currentThreadId;
-  const metadata = runtime.getThreadMetadata(id);
-  const title = metadata?.title;
-  const materialized = Boolean(title) && metadata?.pending === false;
-  const hasMessages = runtime.getMessages(id).length > 0;
+  const title = runtime.getThreadMetadata(id)?.title;
+  const ready = runtime.isRemoteThread?.(id) && !runtime.isSubmitting;
   const callback = useRef(onMaterialized);
   useEffect(() => {
     callback.current = onMaterialized;
   }, [onMaterialized]);
   useEffect(() => {
-    if (hasMessages || materialized) callback.current(id, title || undefined);
-  }, [id, title, hasMessages, materialized]);
+    if (ready) callback.current(id, title || undefined);
+  }, [id, title, ready, runtime.isRunning]);
   return null;
 }

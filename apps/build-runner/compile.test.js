@@ -63,3 +63,23 @@ test("failed orphan cleanup never starts another compiler and remains recoverabl
   run.containerFetch = async () => new Response("recovered");
   assert.equal(await (await run.fetch(request())).text(), "recovered");
 });
+
+test("chunked compiler output is bounded and the container destroyed on overflow", async () => {
+  const run = new BuildRun();
+  run.ctx = { storage: { get: async () => false, put: async () => {}, delete: async () => {} } };
+  run.startAndWaitForPorts = async () => {};
+  let stopped = 0;
+  run.destroy = async () => { stopped++; };
+  for (const [status, limit] of [[200, 10 * 1024 * 1024], [422, 8192]]) {
+    run.containerFetch = async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(limit));
+        controller.enqueue(new Uint8Array(1));
+        controller.close();
+      },
+    }), { status });
+    await assert.rejects(run.fetch(request()), /size limit/);
+    assert.equal(run.compileActive, false);
+  }
+  assert.equal(stopped, 2);
+});

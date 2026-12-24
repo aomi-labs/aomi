@@ -9,7 +9,7 @@ export { ContainerProxy } from "@cloudflare/containers";
 const MAX_ARTIFACT_BYTES = 2_000_000;
 
 // R2 requires a known length. Buffer at most the runner's small crate archive.
-async function readArtifact(body) {
+async function readArtifact(body, limit = MAX_ARTIFACT_BYTES) {
   const reader = body.getReader();
   const chunks = [];
   let size = 0;
@@ -18,7 +18,7 @@ async function readArtifact(body) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_ARTIFACT_BYTES) {
+      if (size > limit) {
         await reader.cancel();
         throw new Error("Build artifact exceeds the size limit");
       }
@@ -81,7 +81,9 @@ export class BuildRun extends Container {
           method: "POST", headers: { authorization: "Bearer " + capability }, body: request.body,
           signal: AbortSignal.timeout(120000),
         });
-        return new Response(await response.arrayBuffer(), {status: response.status, headers: response.headers});
+        const limit = response.ok ? 10 * 1024 * 1024 : 8192;
+        const bytes = response.body ? await readArtifact(response.body, limit) : null;
+        return new Response(bytes, {status: response.status, headers: response.headers});
       } finally {
         try {
           await this.destroy();

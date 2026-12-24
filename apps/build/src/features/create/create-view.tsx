@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import {
@@ -11,7 +11,7 @@ import { useGitHubSession } from "@/components/control-plane/github-session-cont
 import { fetchReleases, publishBundle } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
 import { readHistory, saveHistory } from "./thread-history";
-import { CreateThreadObserver } from "./thread-observer";
+import { builder, CreateThreadObserver } from "./thread-observer";
 import {
   deleteDraft,
   listDrafts,
@@ -23,7 +23,7 @@ export function CreateView() {
   return (
     <AomiWalletKitProvider
       preset="wallets-only"
-      agent="aomi/builder"
+      agent={builder.agent}
       account={{
         mode: "aomi-backend",
         baseUrl: "/",
@@ -60,11 +60,13 @@ function CreateWorkspace() {
     readHistory(wallet.accountUser?.id),
   );
   const [frameEpoch, setFrameEpoch] = useState(0);
-  const thread = history.active;
+  const [selection, select] = useState<{ id?: string; title?: string }>({
+    id: history.active,
+  });
+  const thread = selection.id;
   function selectThread(id?: string, title?: string) {
-    setHistory((previous) =>
-      saveHistory(wallet.accountUser?.id, previous, id, title),
-    );
+    select({ id, title });
+    if (!id) setHistory((previous) => saveHistory(owner, previous));
   }
   const query = useQueryClient();
   const drafts = useQuery({
@@ -72,13 +74,30 @@ function CreateWorkspace() {
       "package-drafts",
       account.githubLogin,
       wallet.accountUser?.id,
-      all ? "all" : thread,
+      all ? null : thread,
     ],
     enabled: (all || !!thread) && signedIn && confirmed,
-    refetchInterval: all ? false : 3000,
+    retry: false,
     queryFn: ({ signal }) =>
       listDrafts(all ? undefined : thread, signal, owner),
   });
+  // A successful thread-scoped response proves the server bound this
+  // conversation to the signed-in author and the private authoring domain.
+  useEffect(() => {
+    if (confirmed && thread && !all && drafts.isSuccess && !drafts.isFetching) {
+      setHistory((previous) =>
+        saveHistory(owner, previous, thread, selection.title),
+      );
+    }
+  }, [
+    thread,
+    all,
+    confirmed,
+    drafts.isSuccess,
+    drafts.isFetching,
+    owner,
+    selection.title,
+  ]);
   if (signedIn && !confirmed)
     return (
       <section className="space-y-4">
@@ -167,7 +186,8 @@ function CreateWorkspace() {
         <AomiFrame.Root
           key={`${wallet.accountUser?.id ?? "signed-out"}:${frameEpoch}`}
           backendUrl="/"
-          agent="aomi/builder"
+          agent={builder.agent}
+          agentTarget={builder}
           accountSessionAvailable={signedIn}
           persistThread={false}
           threadId={thread}
@@ -176,7 +196,12 @@ function CreateWorkspace() {
           height="65vh"
           walletPosition={null}
         >
-          <CreateThreadObserver onMaterialized={selectThread} />
+          <CreateThreadObserver
+            onMaterialized={(id, title) => {
+              selectThread(id, title);
+              void query.invalidateQueries({ queryKey: ["package-drafts"] });
+            }}
+          />
           <AomiFrame.Composer sendDisabled={!signedIn} />
         </AomiFrame.Root>
       </section>
@@ -273,7 +298,7 @@ export function DraftReview({
   onResume,
   published,
 }: {
-  owner?: string;
+  owner: string;
   onDeleted?: () => void;
   onResume?: () => void;
   published?: number;
@@ -285,6 +310,11 @@ export function DraftReview({
   const [error, setError] = useState("");
   const [submitted, setRelease] = useState<number>();
   const release = published ?? submitted;
+  const pending = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => pending.current?.abort(),
+    [owner, publisher, draft.id, draft.revision, draft.check_result?.digest],
+  );
   async function remove() {
     if (
       !owner ||
@@ -307,20 +337,41 @@ export function DraftReview({
   const unchecked =
     !draft.check_result || draft.check_result.status === "unchecked";
   async function publish() {
-    if (!publisher || busy || release !== undefined) return;
+    if (!publisher || busy || pending.current || release !== undefined) return;
+    const attempt = new AbortController();
+    pending.current = attempt;
     setBusy(true);
     setError("");
     try {
       const bundle = await checkedBundle(draft, owner);
+      attempt.signal.throwIfAborted();
+      const current = await listDrafts(draft.thread_id, attempt.signal, owner);
+      if (
+        !current.some(
+          (d) =>
+            d.id === draft.id &&
+            d.revision === draft.revision &&
+            d.check_result?.status === "passed" &&
+            d.check_result.digest === draft.check_result?.digest,
+        )
+      ) {
+        throw Error(
+          "Draft changed. Review the latest revision before publishing.",
+        );
+      }
+      attempt.signal.throwIfAborted();
       const result = await publishBundle(
         `${publisher}/${draft.draft.name}`,
         bundle,
       );
+      if (result.release.digest !== draft.check_result?.digest)
+        throw Error("Release digest does not match the reviewed revision.");
       setRelease(result.release.number);
       onPublished();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Publish failed.");
     } finally {
+      pending.current = null;
       setBusy(false);
     }
   }
