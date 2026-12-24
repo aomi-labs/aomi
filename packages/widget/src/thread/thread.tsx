@@ -29,6 +29,7 @@ import {
   ComposerPrimitive,
   ErrorPrimitive,
   MessagePrimitive,
+  ThreadListPrimitive,
   ThreadPrimitive,
 } from "@assistant-ui/react";
 
@@ -111,6 +112,7 @@ import { testIds } from "@/test-ids";
 import { useChatScroll } from "./use-chat-scroll";
 import { AomiLogo } from "@/ui/aomi-logo";
 import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
+import { useFrameNavigation } from "@/frame/navigation";
 import { OnboardingAmbient } from "@/frame/onboarding-ambient";
 import { sceneOf } from "@/frame/onboarding-scene";
 import { useOnboarding, type Onboarding } from "@/frame/onboarding";
@@ -238,6 +240,7 @@ function PagedTranscript({
   onboarding: Onboarding;
 }) {
   const { onAdvance } = onboarding;
+  const { navigate: goToPage } = useFrameNavigation();
   const spine = useOnboardingSpine();
   const runtime = useOptionalAomiRuntime();
   const messages = useThread((state) => state.messages);
@@ -367,6 +370,15 @@ function PagedTranscript({
       <OnboardingAmbient index={index} scene={scene} />
       <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
         <AomiLogo className="type-title md:type-title-page" />
+        <ThreadListPrimitive.New asChild>
+          <AomiButton
+            variant="ghost"
+            data-testid={testIds.newChat}
+            onClick={() => goToPage({ name: "chat" })}
+          >
+            New chat
+          </AomiButton>
+        </ThreadListPrimitive.New>
         <AomiButton
           variant="ghost"
           className="bg-aomi-bg border-aomi-border col-start-3 h-10 justify-self-end px-4"

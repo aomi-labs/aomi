@@ -76,7 +76,7 @@ export type AccountRuntime = {
   user?: AomiUserRef;
   linkedAccounts: LinkedAuthAccount[];
   wallets: AccountWallet[];
-  refresh: () => Promise<void>;
+  refresh: (options?: { background?: boolean }) => Promise<void>;
   loginProvider?: (reason: string, step?: string) => Promise<void>;
   signOut?: () => Promise<void>;
   deleteAccount?: () => Promise<void>;

@@ -82,17 +82,17 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <>
+    <div className="flex h-dvh flex-col">
       <ProductAnalytics />
       <WalletProviders>
         <SettingsInitializer>
-          <div className="portal-viewport relative h-dvh w-full overflow-hidden">
+          <div className="portal-viewport relative min-h-0 w-full flex-1 overflow-hidden">
             <Outlet />
           </div>
         </SettingsInitializer>
       </WalletProviders>
       <CookieConsent />
-    </>
+    </div>
   );
 }
 

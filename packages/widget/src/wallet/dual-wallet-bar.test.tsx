@@ -546,10 +546,11 @@ describe("DualWalletBar account menu", () => {
   });
 
   it("still disconnects the wallet when account sign-out fails", async () => {
+    adapterState.current.accountUser = { id: "owner" };
     adapterState.current.signOutAccount.mockRejectedValueOnce(
       new Error("sign-out failed"),
     );
-    render(
+    const view = render(
       <DualWalletBar
         families={["evm"]}
         accountMenu={{ enabled: true, secondaryLine: "420 credits left" }}
@@ -566,8 +567,17 @@ describe("DualWalletBar account menu", () => {
         family: "all",
       }),
     );
-    // Errors from the session being ended are dropped, not shown.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Sign-out failed",
+    );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    for (const id of ["another", "owner"]) {
+      adapterState.current.accountUser = { id };
+      view.rerender(
+        <DualWalletBar families={["evm"]} accountMenu={{ enabled: true }} />,
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
   });
 });
 

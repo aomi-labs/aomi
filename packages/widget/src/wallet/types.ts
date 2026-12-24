@@ -279,7 +279,7 @@ export type AomiWalletKit = {
   /** Canonical account-aware wallet state. Transport-only accounts stay above. */
   wallets: readonly WalletRow[];
   accountStatus?: AccountRuntimeStatus;
-  refreshAccount?: () => Promise<void>;
+  refreshAccount?: (options?: { background?: boolean }) => Promise<void>;
   accountError?: string;
   accountConflict?: AccountConflict;
   /** The current Portal session is temporary and must not own linked wallets. */

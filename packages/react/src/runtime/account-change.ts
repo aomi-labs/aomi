@@ -30,12 +30,12 @@ export function accountChange(
     previous.account?.kind === "user" ? previous.account.id : null;
   const nextUser = next.account?.kind === "user" ? next.account.id : null;
   if (previousUser) return previousUser === nextUser ? "keep" : "start-over";
-  if (!nextUser) return "keep";
-  // A guest whose cookie became this user keeps its running turn, unless the
-  // backend sees a different person or the requests are now signed elsewhere.
-  const guestBecameSomeoneElse =
-    previous.account?.kind === "guest" && previous.account.id !== nextUser;
-  return guestBecameSomeoneElse || previous.authSource !== next.authSource
+  // Cookie guest ids and canonical user ids are different namespaces.
+  if (previous.account?.kind === "guest") {
+    if (nextUser) return "sign-in";
+    if (previous.account.id !== next.account?.id) return "start-over";
+  }
+  return nextUser && previous.authSource !== next.authSource
     ? "sign-in"
     : "keep";
 }

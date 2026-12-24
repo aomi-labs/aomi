@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useLayoutEffect, useReducer, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
@@ -17,6 +17,7 @@ const runtime = vi.hoisted(() => ({
   chats: new Map<string, unknown>(),
   loading: false,
   failed: false,
+  retry: vi.fn(),
   notify: undefined as unknown as ReturnType<typeof vi.fn>,
   select: undefined as unknown as ReturnType<typeof vi.fn>,
   create: undefined as unknown as ReturnType<typeof vi.fn>,
@@ -31,12 +32,14 @@ vi.mock("@aomi-labs/react", () => ({
     threadListLoading: false,
     threadListRevalidating: runtime.loading,
     threadListError: runtime.failed,
+    refreshAccountData: runtime.retry,
     showNotification: runtime.notify,
     events: [],
     isRemoteThread: (id: string) => runtime.saved.has(id),
   }),
 }));
 
+let adopting = false;
 let ready = true;
 let changed = () => {};
 let go: ReturnType<typeof useGoToPage>;
@@ -53,7 +56,13 @@ function Frame() {
     <>
       <output>{JSON.stringify(page)}</output>
       <p>{runtime.current}</p>
-      <ChatUrl page={page} ready={ready} opened={opened} onOpened={onOpened} />
+      <ChatUrl
+        adopting={adopting}
+        page={page}
+        ready={ready}
+        opened={opened}
+        onOpened={onOpened}
+      />
     </>
   );
 }
@@ -73,6 +82,7 @@ const url = () => window.location.pathname + window.location.search;
 const back = () => act(async () => window.history.back());
 
 beforeEach(() => {
+  adopting = false;
   ready = true;
   runtime.current = "new";
   runtime.loading = false;
@@ -207,4 +217,38 @@ it("drops an archived open chat from the URL", async () => {
   await view.rerender();
   await waitFor(() => expect(url()).toBe("/"));
   expect(runtime.notify).not.toHaveBeenCalled();
+});
+
+it.each([true, false])(
+  "adopts only after authenticated list confirmation (owned=%s)",
+  async (owned) => {
+    adopting = true;
+    runtime.loading = true;
+    save("guest");
+    await start("/chat/guest?onboarding=1");
+    expect(runtime.select).not.toHaveBeenCalled();
+    if (!owned) runtime.saved.clear();
+    runtime.loading = false;
+    await view.rerender();
+    if (owned) expect(runtime.select).toHaveBeenCalledWith("guest");
+    else {
+      expect(runtime.select).not.toHaveBeenCalled();
+      expect(runtime.notify).toHaveBeenCalledOnce();
+    }
+  },
+);
+
+it("retries guest adoption after the authenticated list recovers", async () => {
+  adopting = true;
+  runtime.failed = true;
+  save("guest");
+  await start("/chat/guest?onboarding=1");
+  expect(runtime.select).not.toHaveBeenCalled();
+  expect(runtime.notify).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(runtime.retry).toHaveBeenCalledOnce();
+  expect(runtime.select).not.toHaveBeenCalled();
+  runtime.failed = false;
+  await view.rerender();
+  expect(runtime.select).toHaveBeenCalledWith("guest");
 });

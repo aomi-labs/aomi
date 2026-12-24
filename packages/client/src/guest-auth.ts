@@ -81,10 +81,18 @@ export function createGuestSessionProvider(input: {
   let pending: Promise<string | null> | null = null;
   // A failed attempt stays the answer for a moment, so typing in the composer
   // while the session check fails does not send a request per keystroke.
-  const acquire = (request: () => Promise<string | null>) => {
+  const acquire = (
+    request: (identify: (id: string | null) => void) => Promise<string | null>,
+  ) => {
     if (pending) return pending;
-    const attempt = request().then((next) => {
-      credential = next;
+    let owner = identity;
+    const attempt = request((id) => {
+      owner = id;
+    }).then((next) => {
+      if (pending === attempt) {
+        credential = next;
+        identity = owner;
+      }
       return next;
     });
     pending = attempt;
@@ -104,10 +112,8 @@ export function createGuestSessionProvider(input: {
     if (runtime === "same-origin-browser" && !options?.forceRefresh) {
       return null;
     }
-    return acquire(() =>
-      signInAnonymous(fetchImpl, input.baseUrl, runtime, (next) => {
-        identity = next;
-      }),
+    return acquire((identify) =>
+      signInAnonymous(fetchImpl, input.baseUrl, runtime, identify),
     );
   };
   return Object.assign(provider, {
@@ -121,7 +127,7 @@ export function createGuestSessionProvider(input: {
         await provider();
         return;
       }
-      await acquire(() =>
+      await acquire((identify) =>
         withBrowserSessionTransition(async () => {
           if (input.getCookieSessionAvailable?.()) return null;
           const response = await fetchImpl(
@@ -148,27 +154,27 @@ export function createGuestSessionProvider(input: {
             )
               throw new Error("Aomi session check returned an invalid session");
             const user = session.user;
-            identity =
+            identify(
               user &&
-              typeof user === "object" &&
-              "isAnonymous" in user &&
-              user.isAnonymous === true
+                typeof user === "object" &&
+                "isAnonymous" in user &&
+                user.isAnonymous === true
                 ? stringProperty(user, "id")
-                : null;
+                : null,
+            );
             return null;
           }
           return requestAnonymousSession(
             fetchImpl,
             input.baseUrl,
             runtime,
-            (next) => {
-              identity = next;
-            },
+            identify,
           );
         }),
       );
     },
     clear() {
+      pending = null;
       credential = undefined;
       identity = null;
     },

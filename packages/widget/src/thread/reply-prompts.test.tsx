@@ -16,7 +16,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 
+vi.mock("@/frame/runtime-account", () => ({
+  useRuntimeAccount: () => state.account,
+}));
 const state = vi.hoisted(() => ({
+  account: { kind: "user", id: "u" },
   pendingActions: [] as unknown[],
   sendDisabled: false,
 }));
@@ -84,6 +88,7 @@ function Fixture({
 afterEach(() => {
   cleanup();
   onNew.mockClear();
+  state.account = { kind: "user", id: "u" };
   state.pendingActions = [];
   state.sendDisabled = false;
 });
@@ -178,4 +183,37 @@ it("keeps a guest's plan and its action after sign-in", async () => {
       }),
     ),
   );
+});
+
+it("shows the full message of an invitation alternative before sending", async () => {
+  render(
+    <Fixture
+      source={
+        "{{prompt:Details|Explain the estimates}}\n{{offer_sign_in:Review plan}}"
+      }
+    />,
+  );
+  const button = await screen.findByRole("button", {
+    name: /Details Explain the estimates/,
+  });
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(onNew).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: [{ type: "text", text: "Explain the estimates" }],
+      }),
+    ),
+  );
+});
+it("never treats an unflagged guest as signed in", async () => {
+  state.account = { kind: "guest", id: "g" };
+  render(<Fixture source={"Done.\n\n{{offer_sign_in:Review plan}}"} />);
+  await screen.findByText("Done.");
+  expect(screen.queryByRole("button", { name: "Review plan" })).toBeNull();
+});
+
+it("rejects a hidden direction change in a named sign-in action", async () => {
+  render(<Fixture source={"Done.\n\n{{offer_sign_in:Review\u202eplan}}"} />);
+  await screen.findByText("Done.");
+  expect(screen.queryByRole("button", { name: /Review/ })).toBeNull();
 });

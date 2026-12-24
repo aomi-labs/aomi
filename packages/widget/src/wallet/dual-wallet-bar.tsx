@@ -63,6 +63,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
   const [sessionAction, setSessionAction] = useState<
     "signout" | "disconnect" | null
   >(null);
+  const [failedSignOut, setFailedSignOut] = useState<string>();
   const [sessionActionBusy, setSessionActionBusy] = useState(false);
 
   const connected = Boolean(identity.address || identity.svmAddress);
@@ -105,6 +106,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     .filter(Boolean)
     .join(" · ");
   const accountId = adapter.accountUser?.id;
+  if (failedSignOut && failedSignOut !== accountId) setFailedSignOut(undefined);
   const cachedStatus = snapshot?.accountId === accountId ? snapshot : null;
   const creditsLine = accountMenu?.secondaryLine ?? cachedStatus?.creditsLine;
   const planLabel = accountMenu?.planLabel ?? cachedStatus?.planLabel;
@@ -218,7 +220,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
   const handleSessionActionConfirm = async () => {
     if (!sessionAction) return;
     if (sessionAction === "signout") {
-      // Close first; errors from the session being ended are not shown.
+      setFailedSignOut(undefined);
       setSessionAction(null);
       try {
         if (accountMenu?.onSignOut) {
@@ -231,7 +233,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
           await signOutAndDisconnect(adapter);
         }
       } catch {
-        // The old session is gone either way.
+        setFailedSignOut(accountId);
       }
       return;
     }
@@ -455,6 +457,9 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
         ) : null}
       </div>
 
+      {accountId && failedSignOut === accountId && (
+        <p role="alert">Sign-out failed. Try again.</p>
+      )}
       <DisconnectConfirmDialog
         open={sessionAction !== null}
         mode={sessionAction ?? "signout"}
