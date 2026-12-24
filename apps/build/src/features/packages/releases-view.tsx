@@ -260,9 +260,9 @@ export function ReleasesView() {
                   <Row
                     leading={
                       entry.kind === "agent" ? (
-                        <AgentMark />
+                        <AgentMark id={entry.id} />
                       ) : (
-                        <PackageTile iconUrl={iconUrl(entry.id)} />
+                        <PackageTile id={entry.id} iconUrl={iconUrl(entry.id)} />
                       )
                     }
                     label={
@@ -280,8 +280,8 @@ export function ReleasesView() {
                     }
                     hint={
                       "size" in release ? (
-                        <span className="block whitespace-normal">
-                          {buildDescription(release)} · {plural(release.tools.length, "tool")} · {sizeLabel(release.size)}
+                        <span className="block truncate">
+                          {plural(release.tools.length, "tool")} · {sizeLabel(release.size)} · {buildDescription(release)}
                         </span>
                       ) : release.digest ? "Agent configuration" : "Migrated configuration"
                     }

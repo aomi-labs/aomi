@@ -5,13 +5,13 @@ import {
   DetailRow,
   detailValueClass,
   EmptyState,
+  IdentityMark,
   ListGroup,
   SectionHeader,
 } from "@aomi-labs/widget/host-composition";
 import {
   GithubLogoIcon,
   InfoIcon,
-  RobotIcon,
   SealCheckIcon,
 } from "@aomi-labs/widget/icons";
 
@@ -249,21 +249,9 @@ export function Field({
   );
 }
 
-/** An agent's mark: the accent-subtle circle with the bot glyph (32, 48 or 16). */
-export function AgentMark({ size = 32 }: { size?: 16 | 32 | 48 }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "bg-aomi-accent-subtle text-aomi-accent-strong flex shrink-0 items-center justify-center rounded-full",
-        size === 48 ? "size-12" : size === 32 ? "size-8" : "size-4",
-      )}
-    >
-      <RobotIcon
-        className={size === 48 ? "size-6" : size === 32 ? "size-4" : "size-2.5"}
-      />
-    </span>
-  );
+/** An agent's mark: the round lace drawn from its id, so each agent has its own. */
+export function AgentMark({ id, size = 32 }: { id: string; size?: 16 | 32 | 48 }) {
+  return <IdentityMark id={id} kind="agent" size={size} />;
 }
 
 /** The repository URL a `source_repo` names (`owner/repo` or a full URL). */
