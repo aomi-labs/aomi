@@ -1,4 +1,9 @@
-import { Check, fieldClass, plural } from "@aomi-labs/widget/controls";
+import {
+  Check,
+  fieldClass,
+  plural,
+  AomiButton,
+} from "@aomi-labs/widget/controls";
 import type {
   Channel,
   ChannelAgent,
@@ -542,9 +547,10 @@ function ChannelCard({
               disabled={saving}
             >
               <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  disabled={saving || revealing}
+                <AomiButton
+                  size="sm"
+                  busy={revealing}
+                  disabled={saving}
                   onClick={() => {
                     setRevealing(true);
                     setError(null);
@@ -569,10 +575,9 @@ function ChannelCard({
                       })
                       .finally(() => setRevealing(false));
                   }}
-                  className={aomiButton({ size: "sm" })}
                 >
-                  {revealing ? "Revealing..." : "Reveal command secret"}
-                </button>
+                  Reveal command secret
+                </AomiButton>
                 {secret ? (
                   <input
                     type="text"
@@ -611,8 +616,9 @@ function ChannelCard({
               >
                 Cancel
               </button>
-              <button
-                type="button"
+              <AomiButton
+                variant="primary"
+                busy={saving}
                 disabled={!canSave}
                 onClick={() => {
                   setSaving(true);
@@ -632,10 +638,9 @@ function ChannelCard({
                     })
                     .finally(() => setSaving(false));
                 }}
-                className={aomiButton({ variant: "primary" })}
               >
-                {saving ? "Saving..." : "Save"}
-              </button>
+                Save
+              </AomiButton>
             </div>
           </div>
         </div>
@@ -714,9 +719,10 @@ function ChannelCard({
                 )
               }
             >
-              <button
-                type="button"
-                disabled={checking || removing}
+              <AomiButton
+                size="sm"
+                busy={checking}
+                disabled={removing}
                 onClick={() => {
                   setChecking(true);
                   setCheckError(null);
@@ -742,10 +748,9 @@ function ChannelCard({
                     })
                     .finally(() => setChecking(false));
                 }}
-                className={aomiButton({ size: "sm" })}
               >
-                {checking ? "Checking..." : "Check webhook"}
-              </button>
+                Check webhook
+              </AomiButton>
             </DetailRow>
           ) : null}
         </div>
@@ -852,8 +857,9 @@ function AddChannelCard({
           >
             Cancel
           </button>
-          <button
-            type="button"
+          <AomiButton
+            variant="primary"
+            busy={busy}
             disabled={!canRegister}
             onClick={() => {
               if (agentId === null) return;
@@ -876,10 +882,9 @@ function AddChannelCard({
                 })
                 .finally(() => setBusy(false));
             }}
-            className={aomiButton({ variant: "primary" })}
           >
-            {busy ? "Registering..." : "Register channel"}
-          </button>
+            Register channel
+          </AomiButton>
         </div>
       </div>
     </div>

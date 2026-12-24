@@ -1375,7 +1375,7 @@ const AssistantActionBar: FC = () => {
       autohideFloat="single-branch"
       className="aui-assistant-action-bar-root animate-in fade-in text-aomi-muted data-floating:rounded-control data-floating:bg-aomi-raised duration-slow -ml-1 flex items-center gap-3.5 pt-0.5 data-floating:absolute data-floating:border data-floating:p-1 motion-reduce:animate-none"
     >
-      <ActionBarPrimitive.Copy asChild>
+      <ActionBarPrimitive.Copy asChild copiedDuration={1500}>
         <AomiButton
           variant="ghost"
           size="icon"

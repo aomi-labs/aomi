@@ -4,6 +4,7 @@ import {
   fieldClass,
   formatDateTime,
   shortDigest,
+  AomiButton,
 } from "@aomi-labs/widget/controls";
 import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
@@ -111,13 +112,14 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />
-          <button
+          <AomiButton
             type="submit"
-            className={aomiButton({ size: "lg" })}
-            disabled={secret.isPending || !value.trim()}
+            size="lg"
+            busy={secret.isPending}
+            disabled={!value.trim()}
           >
             Save
-          </button>
+          </AomiButton>
           <button
             type="button"
             className={aomiButton({ size: "lg" })}

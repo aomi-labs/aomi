@@ -9,7 +9,6 @@ import {
   ArrowSquareOutIcon,
   CaretDownIcon,
   CaretRightIcon,
-  CopyIcon,
   XIcon,
 } from "@aomi-labs/widget/icons";
 import {
@@ -22,6 +21,7 @@ import {
   formatDateTime,
   plural,
   shortAddress,
+  CopyButton,
 } from "@aomi-labs/widget/controls";
 import { chainLabel, valueLabel } from "./format";
 
@@ -44,22 +44,6 @@ function Field({
 
 function Mono({ children }: { children: React.ReactNode }) {
   return <span className="break-all type-address">{children}</span>;
-}
-
-function CopyBtn({ value }: { value: string }) {
-  return (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        void navigator.clipboard?.writeText(value);
-      }}
-      className="text-aomi-muted hover:text-aomi-fg ml-1.5 inline-flex align-middle"
-      aria-label="Copy"
-    >
-      <CopyIcon className="size-3" />
-    </button>
-  );
 }
 
 function statusDetail(tx: TxRow): string {
@@ -89,7 +73,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
           {tx.txHash ? (
             <>
               <Mono>{tx.txHash}</Mono>
-              <CopyBtn value={String(tx.txHash)} />
+              <CopyButton value={String(tx.txHash)} label="Copy transaction hash" />
             </>
           ) : (
             <span className="text-aomi-muted type-row font-normal">
@@ -117,7 +101,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
           {tx.fromAddress ? (
             <>
               <Mono>{tx.fromAddress}</Mono>
-              <CopyBtn value={String(tx.fromAddress)} />
+              <CopyButton value={String(tx.fromAddress)} label="Copy sender" />
             </>
           ) : (
             <span className="text-aomi-muted type-meta">not recorded</span>
@@ -128,7 +112,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
         </Field>
         <Field label={svm ? "Program" : "Interacted with (To)"}>
           <Mono>{tx.toAddress}</Mono>
-          <CopyBtn value={String(tx.toAddress ?? "")} />
+          <CopyButton value={String(tx.toAddress ?? "")} label="Copy recipient" />
           {tx.toLabel ? (
             <span className="text-aomi-muted ml-2 type-meta">({tx.toLabel})</span>
           ) : null}

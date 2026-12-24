@@ -22,7 +22,6 @@ import {
   ShieldWarningIcon,
   SlidersHorizontalIcon,
   InfoIcon,
-  CircleNotchIcon,
   ListBulletsIcon,
   SquaresFourIcon,
   StackIcon,
@@ -32,7 +31,7 @@ import {
 } from "@/icons/ui-icons";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
-import { aomiButton, AomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { ListGroup } from "@/ui/aomi/list-group";
@@ -617,10 +616,11 @@ function PageHeader({
           ) : (
             <LoadingLine className="my-1.5 h-8 w-40" />
           )}
-          <button
-            type="button"
+          <AomiButton
+            variant="ghost"
+            size="icon-sm"
             aria-label="Refresh portfolio"
-            aria-busy={busy}
+            busy={busy}
             title={
               busy
                 ? "Refreshing balances"
@@ -630,17 +630,10 @@ function PageHeader({
             }
             disabled={!portfolio.canRefresh}
             onClick={() => portfolio.refresh()}
-            className={cn(
-              aomiButton({ variant: "ghost", size: "icon-sm" }),
-              "text-aomi-muted size-7 shrink-0 disabled:opacity-100",
-            )}
+            className="text-aomi-muted disabled:opacity-100"
           >
-            {busy ? (
-              <CircleNotchIcon className="size-4 animate-spin motion-reduce:animate-none" />
-            ) : (
-              <ArrowClockwiseIcon className="size-4" />
-            )}
-          </button>
+            <ArrowClockwiseIcon className="size-4" />
+          </AomiButton>
         </div>
         {view && <PortfolioSummary totals={view.breakdown} />}
         {view && view.unpricedDebt > 0 ? (

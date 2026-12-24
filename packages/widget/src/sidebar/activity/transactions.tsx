@@ -12,12 +12,11 @@ import {
 } from "react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
-  ArrowUpRightIcon,
+  ArrowSquareOutIcon,
   CircleIcon,
   ListChecksIcon,
   SignatureIcon,
 } from "@/icons/ui-icons";
-
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { StatusPill } from "@/ui/aomi/status-pill";
@@ -483,7 +482,7 @@ export function HistoryRow({
     >
       {status.word}
       {href ? (
-        <ArrowUpRightIcon
+        <ArrowSquareOutIcon
           className="size-3 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px motion-reduce:transition-none"
           aria-hidden="true"
         />
@@ -588,7 +587,7 @@ export function HistoryRow({
             className={cn(focusRing, "hover:text-aomi-fg")}
           >
             {delivery}{" "}
-            <ArrowUpRightIcon className="inline size-3" aria-hidden="true" />
+            <ArrowSquareOutIcon className="inline size-3" aria-hidden="true" />
           </a>
         ) : (
           delivery

@@ -1,17 +1,17 @@
 import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
-import {
-  aomiButton,
-  ListRow,
-  StatusPill,
-} from "@aomi-labs/widget/host-composition";
+import { ListRow, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useState } from "react";
 import { ListPanel } from "@/components/control-plane/list-panel";
 
 import { releaseLabel, type ReleaseKind } from "./client";
 import { usePromote, useReleases } from "./hooks";
 import { Card, EmptyRow, Mono, MessageRow } from "./ui";
-import { formatDateTime, shortDigest } from "@aomi-labs/widget/controls";
+import {
+  formatDateTime,
+  shortDigest,
+  AomiButton,
+} from "@aomi-labs/widget/controls";
 
 /**
  * A package's releases or an agent's configs, newest first. Promote makes a
@@ -112,16 +112,16 @@ export function ReleaseHistory({
                   {kind === "agent" ? "Selected" : "Live"}
                 </StatusPill>
               ) : (
-                <button
-                  type="button"
-                  className={aomiButton({ size: "sm" })}
+                <AomiButton
+                  size="sm"
+                  busy={promote.isPending && promote.variables?.number === release.number}
                   disabled={promote.isPending}
                   onClick={() => run(release.number)}
                 >
                   {data.live != null && release.number < data.live
                     ? "Roll back"
                     : "Promote"}
-                </button>
+                </AomiButton>
               )
             }
           />

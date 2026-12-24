@@ -1,8 +1,9 @@
 import { releaseState, buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import { useState } from "react";
 import {
-  ArrowsClockwiseIcon,
+  ArrowClockwiseIcon,
   GithubLogoIcon,
+  ArrowSquareOutIcon,
 } from "@aomi-labs/widget/icons";
 import {
   aomiButton,
@@ -20,6 +21,7 @@ import {
   formatDateTime,
   plural,
   shortDigest,
+  AomiButton,
 } from "@aomi-labs/widget/controls";
 import {
   ErrorPanel,
@@ -79,6 +81,7 @@ function SourceCell({ source }: { source: Source | null | undefined }) {
           <Mono>{shortDigest(source.commit)}</Mono>
         </span>
       ) : null}
+      <ArrowSquareOutIcon className="text-aomi-muted size-3 shrink-0" aria-hidden />
     </a>
   );
 }
@@ -95,10 +98,9 @@ function PromoteButton({
   const older =
     entry.liveNumber != null && entry.release.number < entry.liveNumber;
   return (
-    <button
-      type="button"
-      className={aomiButton({ size: "sm" })}
-      disabled={promote.isPending}
+    <AomiButton
+      size="sm"
+      busy={promote.isPending}
       onClick={() =>
         promote.mutate(
           { number: entry.release.number, expectedLive: entry.liveNumber },
@@ -109,7 +111,7 @@ function PromoteButton({
       }
     >
       {older ? "Roll back" : "Promote"}
-    </button>
+    </AomiButton>
   );
 }
 
@@ -168,7 +170,7 @@ export function ReleasesView() {
             className={aomiButton()}
             onClick={() => void releases.refetch()}
           >
-            <ArrowsClockwiseIcon />
+            <ArrowClockwiseIcon />
             Refresh
           </button>
         }

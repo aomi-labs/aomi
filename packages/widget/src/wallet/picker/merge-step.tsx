@@ -2,7 +2,6 @@
 
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
-
 import { shortAddress } from "@aomi-labs/client";
 import type { SheetState } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
@@ -75,10 +74,10 @@ export function MergeStep({
           variant="primary"
           size="lg"
           className="w-full"
-          disabled={flow.busy}
+          busy={flow.busy}
           onClick={() => void flow.merge()}
         >
-          {flow.busy ? "Merging…" : "Merge into this account"}
+          Merge into this account
         </AomiButton>
         {flow.switchInstead ? (
           <SheetFootnote>

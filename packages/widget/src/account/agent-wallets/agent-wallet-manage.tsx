@@ -14,6 +14,7 @@ import {
   PencilSimpleIcon,
   QrCodeIcon,
   ShieldCheckIcon,
+  ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
 import {
   shortAddress,
@@ -29,7 +30,7 @@ import { Chip, StatusPill } from "@/ui/aomi/status-pill";
 import { Switch } from "@/ui/aomi/switch";
 import { ActionRow } from "@/ui/aomi/action-row";
 import type { WalletFamily } from "@/wallet/types";
-import { BrandMark, CopyButton } from "@/account/account-management/controls";
+import { BrandMark } from "@/account/account-management/controls";
 import {
   AGENT_WALLET,
   familyTag,
@@ -42,6 +43,7 @@ import { FamilyLabel } from "./family-label";
 import { EVM_NETWORKS, familyName } from "./agent-wallet-model";
 import { useRenameWallet, type AgentWalletActions } from "./agent-wallet-row";
 import { ago } from "@/lib/format";
+import { CopyButton } from "@/ui/aomi/copy-button";
 
 /**
  * Account › agent wallet › Manage: its addresses behind one Receive row,
@@ -330,7 +332,7 @@ export function ReceiveStep({
                           size: "icon-sm",
                         })}
                       >
-                        <ArrowUpRightIcon size={14} />
+                        <ArrowSquareOutIcon size={14} />
                       </a>
                     ) : null}
                   </>

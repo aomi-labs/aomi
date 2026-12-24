@@ -6,7 +6,7 @@ import {
   EyeIcon,
   EyeSlashIcon,
   PlusIcon,
-  ShieldIcon,
+  KeyIcon,
   XIcon,
 } from "@/icons/ui-icons";
 import { useControl } from "@aomi-labs/react";
@@ -97,9 +97,7 @@ export const SecretInput: FC<SecretInputProps> = ({
         aria-label={hasSecrets ? "Secrets configured" : "Add secrets"}
         onClick={() => setOpen(true)}
       >
-        <ShieldIcon
-          className={cn("size-4", hasSecrets && "text-aomi-success")}
-        />
+        <KeyIcon className={cn("size-4", hasSecrets && "text-aomi-success")} />
       </AomiButton>
       <DialogFrame
         role="dialog"
@@ -117,7 +115,8 @@ export const SecretInput: FC<SecretInputProps> = ({
             <AomiButton
               variant="primary"
               onClick={() => void handleSave()}
-              disabled={validEntries.length === 0 || saving}
+              busy={saving}
+              disabled={validEntries.length === 0}
             >
               Save
             </AomiButton>

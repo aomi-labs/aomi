@@ -13,7 +13,6 @@ import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
 import { SearchField } from "@/library/navigation";
-import { CopyButton } from "@/account/account-management/controls";
 import { CappedList } from "./capped-list";
 import {
   deploymentKey,
@@ -35,6 +34,7 @@ import {
 
 import type { PortfolioContextValue } from "./portfolio-context";
 import { formatAmount, formatCount, formatSmallUsd } from "@/lib/format";
+import { CopyButton } from "@/ui/aomi/copy-button";
 
 export type HiddenTab = "unverified" | "spam" | "dust" | "hidden";
 

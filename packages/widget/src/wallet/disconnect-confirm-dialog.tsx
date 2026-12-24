@@ -33,7 +33,6 @@ export function DisconnectConfirmDialog({
           : `Stops using ${address ? shortAddress(address) : "this wallet"} in Aomi. Your Aomi account stays signed in.`
       }
       confirmLabel={signingOut ? "Sign out" : "Disconnect"}
-      busyLabel={signingOut ? "Signing out…" : "Disconnecting…"}
     />
   );
 }

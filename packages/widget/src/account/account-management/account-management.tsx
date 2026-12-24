@@ -11,7 +11,7 @@ import {
   TrashIcon,
 } from "@/icons/ui-icons";
 import { AccountAvatar } from "../account-avatar";
-import { aomiButton } from "@/ui/aomi/button";
+import { aomiButton, AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { ListGroup, ListRow, listGroupClass } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
@@ -19,13 +19,7 @@ import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import { accountDisplayName } from "@/wallet/account-presentation";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 
-import {
-  ActionsMenu,
-  Divider,
-  TextButton,
-  copyText,
-  type MenuItem,
-} from "./controls";
+import { ActionsMenu, Divider, copyText, type MenuItem } from "./controls";
 import { SignsWithStrip } from "./signs-with";
 import {
   AddressRow,
@@ -215,7 +209,11 @@ export function AccountManagement({
                 }
                 title="Sign out"
                 description="End this account session on this device"
-                trailing={<TextButton onClick={onSignOut}>Sign out</TextButton>}
+                trailing={
+                  <AomiButton size="sm" onClick={onSignOut}>
+                    Sign out
+                  </AomiButton>
+                }
               />
             ) : null}
             {onDeleteAccount ? (
@@ -228,13 +226,14 @@ export function AccountManagement({
                 title="Delete account"
                 description="Permanently remove the account and free linked access"
                 trailing={
-                  <TextButton
-                    danger
+                  <AomiButton
+                    variant="danger"
+                    size="sm"
                     busy={pending === "account:delete"}
                     onClick={() => void onDeleteAccount()}
                   >
                     Delete
-                  </TextButton>
+                  </AomiButton>
                 }
               />
             ) : null}

@@ -10,7 +10,7 @@ import type {
 import { packageName } from "@aomi-labs/client/trace";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import {
-  ArrowUpRightIcon,
+  CaretRightIcon,
   ChatCircleIcon,
   PauseIcon,
   PlayIcon,
@@ -144,7 +144,7 @@ export function ScheduleDetail({
     preparing && (
       <AomiButton
         variant="primary"
-        disabled={busy}
+        busy={busy}
         onClick={() =>
           void act(async () => {
             await account.prepareWorkflowRun(preparing.thread_id);
@@ -152,7 +152,7 @@ export function ScheduleDetail({
           })
         }
       >
-        {busy ? "Starting…" : "Prepare"}
+        Prepare
       </AomiButton>
     )
   );
@@ -260,7 +260,7 @@ export function ScheduleDetail({
                 onClick={() => open("saved", workflow.id)}
               >
                 {workflow.name}{" "}
-                <ArrowUpRightIcon size={14} className="inline align-[-0.1em]" />
+                <CaretRightIcon size={14} className="inline align-[-0.1em]" />
               </button>
             ) : (
               task.intent

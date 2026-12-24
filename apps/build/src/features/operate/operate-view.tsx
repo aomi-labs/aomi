@@ -38,6 +38,7 @@ import {
   plural,
 } from "@aomi-labs/widget/controls";
 import { SectionHeader } from "@aomi-labs/widget/host-composition";
+import { ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
 
 // OperateView renders every operate surface except Channels, which has its own
 // dedicated ChannelsView (register form + table) instead of the generic
@@ -317,6 +318,7 @@ function Rows({
                 className={aomiButton({ size: "sm" })}
               >
                 {link.label || "Open dashboard"}
+                <ArrowSquareOutIcon />
               </a>
             ))}
           </div>

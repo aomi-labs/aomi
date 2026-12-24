@@ -12,6 +12,7 @@ import {
   GasPumpIcon,
   PlusIcon,
   ShieldCheckIcon,
+  ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
 import {
   shortAddress,
@@ -657,7 +658,8 @@ function Sent({
             >
               {transfers.length > 1
                 ? `View transfer ${index + 1} on explorer`
-                : "View on explorer"}
+                : "View on explorer"}{" "}
+              <ArrowSquareOutIcon aria-hidden className="inline size-3" />
             </a>
           ) : null,
         )}

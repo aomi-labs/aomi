@@ -35,7 +35,6 @@ import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { CHILD_INDENT } from "@/account/account-management/wallet-rows";
 import { withAgent } from "@/account/account-management/labels";
-
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
 import { ago, formatDate, plural } from "@/lib/format";

@@ -1,5 +1,4 @@
 import { AomiButton } from "@aomi-labs/widget/host-composition";
-import { CircleNotchIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -224,13 +223,11 @@ export function OAuthBootstrapClient() {
               variant="primary"
               size="lg"
               className="mt-6 w-full"
-              disabled={pending || !preview}
+              busy={pending}
+              disabled={!preview}
               onClick={() => void confirm("widget")}
               type="button"
             >
-              {pending ? (
-                <CircleNotchIcon className="h-4 w-4 animate-spin" />
-              ) : null}
               {preview
                 ? `Use ${preview.widget.name} on Aomi`
                 : "Checking accounts…"}

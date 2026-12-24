@@ -15,6 +15,7 @@ import {
   PaperPlaneTiltIcon,
   PlusIcon,
   TerminalIcon,
+  ArrowSquareOutIcon,
 } from "@aomi-labs/widget/icons";
 
 import { UrlLink as Link } from "@/components/url-link";
@@ -224,7 +225,8 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             rel="noreferrer"
             className="text-aomi-fg font-medium hover:underline"
           >
-            How agents are configured
+            How agents are configured{" "}
+            <ArrowSquareOutIcon className="inline size-3" aria-hidden />
           </a>
         </p>
       </section>

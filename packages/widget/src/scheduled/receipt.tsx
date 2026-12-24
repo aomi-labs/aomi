@@ -281,12 +281,8 @@ export function Receipt({
                 {run.source === "schedule" ? "Run manually" : "Run again"}
               </AomiButton>
             ) : run.status === "review" ? (
-              <AomiButton
-                variant="primary"
-                disabled={opening}
-                onClick={prepare}
-              >
-                {opening ? "Starting…" : "Prepare transactions"}
+              <AomiButton variant="primary" busy={opening} onClick={prepare}>
+                Prepare transactions
               </AomiButton>
             ) : null}
           </>

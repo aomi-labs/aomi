@@ -22,7 +22,6 @@ import { Fact } from "@/ui/aomi/fact";
 import { BackToHoldings, DetailSheet, DetailBody } from "./detail-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
-import { CopyButton } from "@/account/account-management/controls";
 import {
   deploymentKey,
   isAccountHolding,
@@ -33,6 +32,7 @@ import {
 } from "./model";
 import { formatUsd, plural } from "@aomi-labs/client/trace";
 import { ChainLabel, groupAmount, TokenMark, toneText } from "./parts";
+import { CopyButton } from "@/ui/aomi/copy-button";
 
 const SPANS: { value: PriceHistorySpan; label: string; words: string }[] = [
   { value: "7d", label: "7d", words: "7 days" },

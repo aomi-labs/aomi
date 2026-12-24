@@ -393,7 +393,8 @@ export function TransactionReview({
                   rel="noreferrer"
                   className={statusActionClass}
                 >
-                  {statusAction.label}
+                  {statusAction.label}{" "}
+                  <ArrowSquareOutIcon aria-hidden className="inline size-3" />
                 </a>
               ) : (
                 <button

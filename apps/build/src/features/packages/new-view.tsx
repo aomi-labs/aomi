@@ -1,9 +1,18 @@
-import { SectionTabs, Check, fieldClass } from "@aomi-labs/widget/controls";
+import {
+  SectionTabs,
+  Check,
+  fieldClass,
+  CopyButton,
+} from "@aomi-labs/widget/controls";
 import { BrowserBuild } from "./browser-build";
 import { useState } from "react";
 import { cn } from "@aomi-labs/widget";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
-import { ArrowUpRightIcon, GithubLogoIcon, PenNibIcon } from "@aomi-labs/widget/icons";
+import {
+  ArrowSquareOutIcon,
+  GithubLogoIcon,
+  PenNibIcon,
+} from "@aomi-labs/widget/icons";
 import { UrlLink as Link } from "@/components/url-link";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import { usePublisher } from "./hooks";
@@ -26,29 +35,12 @@ const modes = ["Start from example", "Package", "Agent", "New with CLI"] as cons
 const example = "https://github.com/aomi-labs/example";
 
 function Command({ value }: { value: string }) {
-  const [message, setMessage] = useState("");
   return (
-    <div className="bg-aomi-surface-2 rounded-control flex flex-wrap items-center gap-3 p-3">
-      <pre className="w-full min-w-0 type-control break-all whitespace-pre-wrap sm:w-auto sm:flex-1">
+    <div className="bg-aomi-surface-2 rounded-control flex items-center gap-3 p-3">
+      <pre className="type-control min-w-0 flex-1 break-all whitespace-pre-wrap">
         <code>{value}</code>
       </pre>
-      <button
-        aria-label={`Copy ${value}`}
-        className={aomiButton({ size: "sm" })}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setMessage("Copied");
-          } catch {
-            setMessage("Select the command to copy manually");
-          }
-        }}
-      >
-        Copy
-      </button>
-      <span role="status" className="type-meta basis-full empty:hidden">
-        {message}
-      </span>
+      <CopyButton value={value} label={`Copy ${value}`} />
     </div>
   );
 }
@@ -136,6 +128,7 @@ export function NewView() {
               >
                 <GithubLogoIcon />
                 Fork on GitHub
+                <ArrowSquareOutIcon />
               </a>
               <a
                 className={aomiButton()}
@@ -144,7 +137,7 @@ export function NewView() {
                 rel="noreferrer"
               >
                 View source
-                <ArrowUpRightIcon />
+                <ArrowSquareOutIcon />
               </a>
             </div>
           </section>

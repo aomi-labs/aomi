@@ -19,7 +19,6 @@ import {
 } from "@/icons/ui-icons";
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
-import { CopyButton } from "@/account/account-management/controls";
 import { Fact } from "@/ui/aomi/fact";
 import { DetailSheet, DetailBody } from "./detail-sheet";
 import { PerpOverview, PoolRange, Shares } from "./position-facts";
@@ -51,6 +50,7 @@ import {
   toneText,
 } from "./parts";
 import { ago, formatPercent } from "@/lib/format";
+import { CopyButton } from "@/ui/aomi/copy-button";
 
 const GROUPS: { title: string; roles: string[]; icon: IconComponent }[] = [
   { title: "Supplied", roles: ["supplied", "collateral"], icon: TrayArrowDownIcon },

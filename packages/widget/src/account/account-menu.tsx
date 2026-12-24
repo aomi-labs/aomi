@@ -13,6 +13,7 @@ import {
   SignOutIcon,
   SunIcon,
   UserCircleIcon,
+  ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
@@ -222,7 +223,11 @@ export function AccountMenu({
           className={menuRowClass}
           onClick={onClose}
         >
-          <MenuRowBody label="Docs" leading={<BookOpenIcon />} />
+          <MenuRowBody
+            label="Docs"
+            leading={<BookOpenIcon />}
+            trailing={<ArrowSquareOutIcon />}
+          />
         </a>
         <MenuDivider />
         <MenuRow

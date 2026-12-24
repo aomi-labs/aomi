@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { CircleNotchIcon } from "@/icons/ui-icons";
 import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
@@ -57,13 +58,19 @@ export const aomiButton = cva(
 );
 
 export type AomiButtonProps = ComponentProps<"button"> &
-  VariantProps<typeof aomiButton>;
+  VariantProps<typeof aomiButton> & {
+    /** Work it started is running: disabled, with a spinner before the label. */
+    busy?: boolean;
+  };
 
 export function AomiButton({
   variant,
   size,
   className,
   type = "button",
+  busy = false,
+  disabled,
+  children,
   ...props
 }: AomiButtonProps) {
   return (
@@ -71,7 +78,23 @@ export function AomiButton({
       type={type}
       data-variant={variant ?? "secondary"}
       className={cn(aomiButton({ variant, size }), className)}
+      disabled={busy || disabled}
+      aria-busy={busy || undefined}
       {...props}
-    />
+    >
+      {busy ? (
+        // The width stays: the spinner takes the icon's place, or reaches into
+        // the side padding when there is none.
+        <span className="inline-flex items-center gap-1 not-has-[>svg+svg]:-mx-[9px] has-[>svg+svg]:gap-1.5 [&>svg+svg]:hidden">
+          <CircleNotchIcon
+            aria-hidden
+            className="animate-spin motion-reduce:animate-none"
+          />
+          {children}
+        </span>
+      ) : (
+        children
+      )}
+    </button>
   );
 }

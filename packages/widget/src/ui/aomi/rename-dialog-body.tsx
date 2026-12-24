@@ -4,7 +4,6 @@ import { fieldClass, fieldLabel } from "./form-field";
 import { cn } from "@/lib/cn";
 import { Notice } from "@/ui/aomi/notice";
 import { useState } from "react";
-import { CircleNotchIcon } from "@/icons/ui-icons";
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { AomiButton } from "./button";
@@ -64,10 +63,10 @@ export function RenameDialogBody({
           </Dialog.Close>
           <AomiButton
             variant="primary"
+            busy={busy}
             disabled={!canSave}
             onClick={() => void save()}
           >
-            {busy ? <CircleNotchIcon className="animate-spin" /> : null}
             Save
           </AomiButton>
         </>

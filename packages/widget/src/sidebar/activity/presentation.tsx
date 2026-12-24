@@ -1,7 +1,6 @@
 import type { FC, SVGProps } from "react";
 import type { ActionRequest, CommitView } from "@aomi-labs/client";
 import { AomiApiError, isAomiError, shortAddress } from "@aomi-labs/client";
-
 import { shownAmount } from "@aomi-labs/client/trace";
 import { tokenChainLabel } from "@/lib/format";
 

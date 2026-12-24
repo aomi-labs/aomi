@@ -260,19 +260,15 @@ export function Launch({
     : scheduled
       ? "New schedule"
       : workflow.name;
-  const primary = busy
-    ? scheduled
-      ? "Saving…"
-      : "Starting…"
-    : review
-      ? automatic
-        ? "Enable and save"
-        : "Save schedule"
-      : scheduled
-        ? "Review"
-        : transactions
-          ? "Prepare transactions"
-          : "Run report";
+  const primary = review
+    ? automatic
+      ? "Enable and save"
+      : "Save schedule"
+    : scheduled
+      ? "Review"
+      : transactions
+        ? "Prepare transactions"
+        : "Run report";
   const resetPermission = () => setAutomatic(false);
   return (
     <Dialog
@@ -307,7 +303,7 @@ export function Launch({
           )}
           <AomiButton
             variant="primary"
-            disabled={busy}
+            busy={busy}
             onClick={review ? () => void submit(review) : () => prepare()}
           >
             {primary}

@@ -1,14 +1,11 @@
 import { cn } from "@/lib/cn";
 import {
-  CheckIcon,
-  CircleNotchIcon,
-  CopyIcon,
   DotsThreeIcon,
   type IconComponent,
   WalletIcon,
 } from "@/icons/ui-icons";
-import { useEffect, useState, type ReactNode } from "react";
-import { aomiButton } from "@/ui/aomi/button";
+import { type ReactNode } from "react";
+import { AomiButton } from "@/ui/aomi/button";
 import { Menu } from "@/ui/aomi/menu";
 import { WalletMark, resolveWalletBrandKey } from "@/wallet/wallet-brands";
 import { AomiMark } from "@/ui/aomi-mark";
@@ -70,71 +67,8 @@ export function BrandMark({
   );
 }
 
-export function CopyButton({
-  value,
-  label,
-  className,
-}: {
-  value: string;
-  label: string;
-  className?: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-  return (
-    <button
-      type="button"
-      aria-label={copied ? "Copied" : label}
-      title={value}
-      className={cn(
-        aomiButton({ variant: "ghost", size: "icon-sm" }),
-        className,
-      )}
-      onClick={(event) => {
-        event.stopPropagation();
-        void copyText(value).then(() => setCopied(true));
-      }}
-    >
-      {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-    </button>
-  );
-}
-
 export const copyText = (value: string) =>
   navigator.clipboard.writeText(value).catch(() => undefined);
-
-export function TextButton({
-  children,
-  danger = false,
-  busy = false,
-  disabled = false,
-  onClick,
-}: {
-  children: ReactNode;
-  danger?: boolean;
-  busy?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={busy || disabled}
-      onClick={onClick}
-      className={aomiButton({
-        variant: danger ? "danger" : "secondary",
-        size: "sm",
-      })}
-    >
-      {busy ? <CircleNotchIcon className="animate-spin" /> : null}
-      {children}
-    </button>
-  );
-}
 
 export type MenuItem = {
   label: string;
@@ -178,18 +112,15 @@ export function ActionsMenu({
         options(items.filter((item) => item.danger)),
       ]}
     >
-      <button
-        type="button"
+      <AomiButton
+        variant="ghost"
+        size="icon-sm"
         aria-label={label}
+        busy={busy}
         onClick={(event) => event.stopPropagation()}
-        className={aomiButton({ variant: "ghost", size: "icon-sm" })}
       >
-        {busy ? (
-          <CircleNotchIcon className="animate-spin" />
-        ) : (
-          <DotsThreeIcon className="size-4" />
-        )}
-      </button>
+        <DotsThreeIcon className="size-4" />
+      </AomiButton>
     </Menu>
   );
 }

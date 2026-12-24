@@ -36,6 +36,7 @@ export {
   statusTone,
   type StatusTone,
 } from "./aomi/status-pill";
+export { CopyButton } from "./aomi/copy-button";
 export { EmptyState } from "./aomi/empty-state";
 export { dataTable } from "./aomi/data-table";
 export * from "@/lib/format";

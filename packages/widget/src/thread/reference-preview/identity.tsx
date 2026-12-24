@@ -20,6 +20,7 @@ import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { PriceBlock } from "@/portfolio/token-sheet";
 import { Header, Network, Row, Rows, type Mark } from "./card";
 import { formatAmount } from "@/lib/format";
+import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 
 export function PackageDetail({
   id,
@@ -139,7 +140,8 @@ export function TokenDetail({
                 href={href}
                 title={address}
               >
-                {shortAddress(address)} ↗
+                {shortAddress(address)}{" "}
+                <ArrowSquareOutIcon aria-hidden className="inline size-3" />
               </a>
             ) : (
               shortAddress(address)
@@ -196,7 +198,8 @@ export function NetworkDetail({
               target="_blank"
               rel="noopener noreferrer"
             >
-              {new URL(explorer).hostname} ↗
+              {new URL(explorer).hostname}{" "}
+              <ArrowSquareOutIcon aria-hidden className="inline size-3" />
             </a>
           </Row>
         )}

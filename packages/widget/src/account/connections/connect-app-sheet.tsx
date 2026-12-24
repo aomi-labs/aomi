@@ -14,8 +14,8 @@ import {
   FootnoteLink,
   SheetFootnote,
 } from "@/wallet/picker/sheet-parts";
-import { CopyButton } from "@/account/account-management/controls";
 import { ConnectionMark } from "./connection-mark";
+import { CopyButton } from "@/ui/aomi/copy-button";
 
 type Agent = {
   name: string;

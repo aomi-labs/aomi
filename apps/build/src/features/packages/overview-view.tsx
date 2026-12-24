@@ -1,6 +1,5 @@
 import { releaseState } from "@aomi-labs/internal/release-format";
 import {
-  ArrowUpRightIcon,
   CaretRightIcon,
   PlusIcon,
 } from "@aomi-labs/widget/icons";
@@ -72,7 +71,7 @@ const ViewAll = ({ href }: { href: string }) => (
     href={href}
     className="type-meta text-aomi-accent-strong inline-flex items-center gap-1 hover:underline"
   >
-    View all <ArrowUpRightIcon className="size-3.5" aria-hidden />
+    View all <CaretRightIcon className="size-3.5" aria-hidden />
   </Link>
 );
 

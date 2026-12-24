@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CircleNotchIcon } from "@/icons/ui-icons";
 import { isUnboundWalletError } from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
 import { AomiButton } from "@/ui/aomi/button";
@@ -57,7 +56,8 @@ export function SvmWalletBindingGate() {
       <div className="mt-3 flex gap-2">
         <AomiButton
           variant="primary"
-          disabled={!canBind || binding}
+          busy={binding}
+          disabled={!canBind}
           onClick={() => {
             void bind().then((bound) => {
               if (!bound) return;
@@ -68,7 +68,6 @@ export function SvmWalletBindingGate() {
             });
           }}
         >
-          {binding ? <CircleNotchIcon className="animate-spin" /> : null}
           Bind wallet and retry
         </AomiButton>
         <AomiButton onClick={() => setVisible(false)}>Not now</AomiButton>

@@ -167,10 +167,11 @@ export function Write({
           <AomiButton onClick={back}>Cancel</AomiButton>
           <AomiButton
             variant="primary"
-            disabled={!name.trim() || !body.trim() || busy}
+            busy={busy}
+            disabled={!name.trim() || !body.trim()}
             onClick={save}
           >
-            {busy ? "Saving…" : "Save"}
+            Save
           </AomiButton>
         </>
       }

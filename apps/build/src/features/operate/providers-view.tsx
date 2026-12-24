@@ -5,6 +5,7 @@ import {
   formatDate,
   formatUsd,
   plural,
+  AomiButton,
 } from "@aomi-labs/widget/controls";
 import { buildFetch } from "@/lib/session-expiry";
 // The global Providers page: builder-owned LLM model keys, provider-centric.
@@ -116,7 +117,6 @@ function sumUsage(
   return total;
 }
 
-const COMMIT_BTN = aomiButton({ variant: "primary" });
 const REPAIR_BTN = aomiButton({ size: "sm" });
 const OUTLINE_BTN = aomiButton({ size: "sm" });
 const GHOST_BTN = aomiButton({ variant: "ghost" });
@@ -663,19 +663,19 @@ Remove assignment to unavailable agent #{id}
                   placeholder="Paste the new key — assignments are kept"
                   className={cn(fieldClass, "w-auto min-w-[220px] flex-1")}
                 />
-                <button
-                  type="button"
-                  disabled={!material.trim() || busy}
+                <AomiButton
+                  variant="primary"
+                  busy={busy}
+                  disabled={!material.trim()}
                   onClick={() =>
                     void onRotate(keyRow, material.trim()).then(() => {
                       setMaterial("");
                       setFlow(null);
                     })
                   }
-                  className={COMMIT_BTN}
                 >
-                  {busy ? "Saving…" : "Save"}
-                </button>
+                  Save
+                </AomiButton>
                 <button
                   type="button"
                   onClick={() => setFlow(null)}
@@ -774,10 +774,10 @@ Remove assignment to unavailable agent #{id}
                 >
                   Cancel
                 </button>
-                <button
-                  type="button"
+                <AomiButton
+                  variant="primary"
+                  busy={busy}
                   disabled={
-                    busy ||
                     !validCoverage ||
                     unresolved.some((id) => checked.has(id))
                   }
@@ -788,10 +788,9 @@ Remove assignment to unavailable agent #{id}
                       coverage.trim() === "*" ? "*" : models,
                     )
                   }
-                  className={COMMIT_BTN}
                 >
-                  {busy ? "Saving…" : "Save"}
-                </button>
+                  Save
+                </AomiButton>
               </div>
             ) : null}
           </div>
@@ -883,18 +882,18 @@ function ProviderSection({
               placeholder={`Paste your ${PROVIDER_LABELS[provider]} API key`}
               className={cn(fieldClass, "w-auto min-w-[220px] flex-1")}
             />
-            <button
-              type="button"
-              disabled={!material.trim() || busy}
+            <AomiButton
+              variant="primary"
+              busy={busy}
+              disabled={!material.trim()}
               onClick={() =>
                 void onCreate(provider, material.trim(), label.trim()).then(
                   closeForm,
                 )
               }
-              className={COMMIT_BTN}
             >
-              {busy ? "Adding…" : "Add key"}
-            </button>
+              Add key
+            </AomiButton>
             <button type="button" onClick={closeForm} className={GHOST_BTN}>
               Cancel
             </button>

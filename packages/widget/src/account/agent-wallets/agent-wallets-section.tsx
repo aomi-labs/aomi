@@ -12,7 +12,6 @@ import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { Divider } from "@/account/account-management/controls";
-
 import { AgentWalletRow, type AgentWalletActions } from "./agent-wallet-row";
 import {
   SHOWN_AGENT_WALLETS,
@@ -172,14 +171,15 @@ export function AgentWalletsSection({
         action={
           // An account paused as a whole can still resume.
           data.pause_all ? (
-            <button
-              type="button"
+            <AomiButton
+              variant="ghost"
+              size="sm"
+              busy={busy === "agent:all"}
               disabled={pending !== null}
               onClick={resumeAll}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-chip px-1.5 py-1 font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
             >
-              {busy === "agent:all" ? "Resuming…" : "Resume all"}
-            </button>
+              Resume all
+            </AomiButton>
           ) : undefined
         }
       />

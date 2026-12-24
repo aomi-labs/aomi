@@ -13,6 +13,7 @@ import {
   GithubLogoIcon,
   InfoIcon,
   SealCheckIcon,
+  ArrowSquareOutIcon,
 } from "@aomi-labs/widget/icons";
 import { shortDigest } from "@aomi-labs/widget/controls";
 
@@ -290,9 +291,10 @@ export function SourceStrip({
           href={`${repoUrl(repo)}/blob/${commit ?? "HEAD"}/${file}`}
           target="_blank"
           rel="noreferrer"
-          className="text-aomi-fg font-medium hover:underline"
+          className="text-aomi-fg inline-flex items-center gap-1 font-medium hover:underline"
         >
           Edit in GitHub
+          <ArrowSquareOutIcon className="size-3" aria-hidden />
         </a>
       ) : (
         "no source recorded"

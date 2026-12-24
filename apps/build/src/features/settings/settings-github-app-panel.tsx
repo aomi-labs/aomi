@@ -1,9 +1,8 @@
 import { UrlLink as Link } from "@/components/url-link";
 import { useState } from "react";
 import {
-  ArrowCounterClockwiseIcon,
   ArrowSquareOutIcon,
-  CircleNotchIcon,
+  ArrowClockwiseIcon,
 } from "@aomi-labs/widget/icons";
 import type {
   GitHubRepositoryAccess,
@@ -22,6 +21,7 @@ import {
   EmptyState,
   StatusPill,
   type StatusTone,
+  AomiButton,
 } from "@aomi-labs/widget/controls";
 
 const button = aomiButton({ size: "sm" });
@@ -84,19 +84,10 @@ function RepositoryRow({
             <ArrowSquareOutIcon className="size-3" />
           </a>
         ) : repository.status !== "ok" ? (
-          <button
-            type="button"
-            className={button}
-            onClick={onGrant}
-            disabled={opening}
-          >
-            {opening ? (
-              <CircleNotchIcon className="size-3 animate-spin" />
-            ) : (
-              <ArrowSquareOutIcon className="size-3" />
-            )}
-            {opening ? "Opening GitHub…" : "Grant access"}
-          </button>
+          <AomiButton size="sm" onClick={onGrant} busy={opening}>
+            <ArrowSquareOutIcon className="size-3" />
+            Grant access
+          </AomiButton>
         ) : null)}
     </li>
   );
@@ -137,20 +128,17 @@ export function SettingsGitHubAppPanel() {
           </p>
         </div>
         {state.status !== "loading" && state.status !== "signed_out" && (
-          <button
-            type="button"
-            className={button}
+          <AomiButton
+            size="sm"
+            busy={refetching}
             onClick={() => {
               setActionError(null);
               refetch();
             }}
-            disabled={refetching}
           >
-            <ArrowCounterClockwiseIcon
-              className={`size-3 ${refetching ? "animate-spin" : ""}`}
-            />
-            {refetching ? "Checking…" : "Re-check"}
-          </button>
+            <ArrowClockwiseIcon className="size-3" />
+            Re-check
+          </AomiButton>
         )}
       </div>
 

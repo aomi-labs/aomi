@@ -1,5 +1,11 @@
 import { cn } from "@aomi-labs/widget";
-import { fieldClass, formatDateTime } from "@aomi-labs/widget/controls";
+import {
+  fieldClass,
+  formatDateTime,
+  AomiButton,
+  CopyButton,
+  plural,
+} from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
@@ -47,6 +53,7 @@ function NewCode({ packages }: { packages: Private[] }) {
         <code className="select-all type-address">
           {issue.data.code}
         </code>
+        <CopyButton value={issue.data.code} label="Copy code" />
       </Row>
     );
   return (
@@ -76,13 +83,14 @@ function NewCode({ packages }: { packages: Private[] }) {
         value={agent}
         onChange={(event) => setAgent(event.target.value)}
       />
-      <button
+      <AomiButton
         type="submit"
-        className={aomiButton({ size: "lg" })}
-        disabled={issue.isPending || !id}
+        size="lg"
+        busy={issue.isPending}
+        disabled={!id}
       >
         New activation code
-      </button>
+      </AomiButton>
       {issue.error ? (
         <span role="alert" className="text-aomi-danger type-meta">
           {issue.error.message}
@@ -121,7 +129,7 @@ function Code({
         }
       >
         <Cell width={120}>
-          {holders.length} {holders.length === 1 ? "holder" : "holders"}
+          {plural(holders.length, "holder")}
         </Cell>
         <Cell width={112}>
           {code.revoked_at ? (

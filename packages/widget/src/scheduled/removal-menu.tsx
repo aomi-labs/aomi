@@ -49,7 +49,6 @@ export function RemovalMenu({
         description={description}
         tone="danger"
         confirmLabel={verb}
-        busyLabel={verb === "Delete" ? "Deleting…" : "Removing…"}
         closeOnConfirm={false}
         open={open}
         onOpenChange={setOpen}

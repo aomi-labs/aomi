@@ -1,5 +1,10 @@
 import { cn } from "@aomi-labs/widget";
-import { fieldClass, formatDateTime } from "@aomi-labs/widget/controls";
+import {
+  fieldClass,
+  formatDateTime,
+  AomiButton,
+  CopyButton,
+} from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,6 +71,7 @@ function NewKey() {
         <code className="select-all type-address">
           {create.data.key}
         </code>
+        <CopyButton value={create.data.key} label="Copy key" />
       </Row>
     );
   return (
@@ -92,13 +98,14 @@ function NewKey() {
         onChange={(id) => setKind(id as Kind)}
         options={KINDS}
       />
-      <button
+      <AomiButton
         type="submit"
-        className={aomiButton({ size: "lg" })}
-        disabled={create.isPending || (kind === "observe" && !publisher)}
+        size="lg"
+        busy={create.isPending}
+        disabled={kind === "observe" && !publisher}
       >
         New builder key
-      </button>
+      </AomiButton>
       {kind === "observe" ? (
         <span className="type-meta text-aomi-muted basis-full">
           Reads the health, logs, usage, transactions and statements of{" "}

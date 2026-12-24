@@ -17,7 +17,6 @@ import type { WalletRow } from "@/wallet/composer/wallet-state";
 import {
   ActionsMenu,
   BrandMark,
-  CopyButton,
   rowStart,
   copyText,
   type MenuItem,
@@ -33,6 +32,7 @@ import {
 } from "./wallet-model";
 import { ExpandableRow } from "./expandable-row";
 import { AddressSummary } from "./labels";
+import { CopyButton } from "@/ui/aomi/copy-button";
 
 type RowHandler = (row: WalletRow) => void;
 

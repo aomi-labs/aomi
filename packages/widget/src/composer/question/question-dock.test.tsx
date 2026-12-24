@@ -450,7 +450,7 @@ describe("Composer questions", () => {
       reply({
         route: field_type === "select" ? "fastest" : ["best_price", "fastest"],
       });
-      expect(screen.getByText("Sending…").closest("button")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     },
   );
   it("keeps a legacy selection while folded and resets it on a thread change", () => {

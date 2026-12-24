@@ -9,7 +9,6 @@ import {
   PlusIcon,
   ReceiptIcon,
 } from "@/icons/ui-icons";
-import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
 import { LoadingPane } from "@/ui/aomi/loading-pane";

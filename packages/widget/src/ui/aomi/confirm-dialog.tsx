@@ -34,8 +34,6 @@ export type ConfirmDialogProps = ConfirmDialogOptions & {
   onConfirm: () => void;
   /** Disables both buttons and blocks dismissal while work runs. */
   busy?: boolean;
-  /** Label shown on the confirm button while `busy`. */
-  busyLabel?: string;
   /** Disables only the confirm button; say why in the description. */
   confirmDisabled?: boolean;
   /** Close as soon as confirm is pressed (default). Turn off to drive `busy`. */
@@ -61,7 +59,6 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   tone = "default",
   busy = false,
-  busyLabel,
   confirmDisabled = false,
   closeOnConfirm = true,
   container,
@@ -83,13 +80,14 @@ export function ConfirmDialog({
           )}
           <AomiButton
             variant={tone === "danger" ? "danger-fill" : "primary"}
-            disabled={busy || confirmDisabled}
+            busy={busy}
+            disabled={confirmDisabled}
             onClick={() => {
               onConfirm();
               if (closeOnConfirm) onOpenChange(false);
             }}
           >
-            {busy && busyLabel ? busyLabel : confirmLabel}
+            {confirmLabel}
           </AomiButton>
         </>
       }

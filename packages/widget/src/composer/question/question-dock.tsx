@@ -324,10 +324,11 @@ function Question({
                 <AomiButton
                   variant="primary"
                   size="sm"
-                  disabled={busy || invalid}
+                  busy={busy}
+                  disabled={invalid}
                   onClick={() => void send(false)}
                 >
-                  {busy ? "Sending…" : last ? "Continue" : "Next"}
+                  {last ? "Continue" : "Next"}
                 </AomiButton>
               </div>
             </div>

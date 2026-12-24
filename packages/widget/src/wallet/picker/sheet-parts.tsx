@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import {
   ArrowLeftIcon,
   CaretRightIcon,
-  CircleNotchIcon,
   EnvelopeIcon,
   GoogleLogoIcon,
   WalletIcon,
@@ -99,8 +98,7 @@ export function AddressChip({ address }: { address: string }) {
 /** The quiet full-width button that shows what Aomi is waiting for. */
 export function WaitingButton({ children }: { children: ReactNode }) {
   return (
-    <AomiButton disabled size="lg" className="w-full disabled:opacity-100">
-      <CircleNotchIcon className="size-4 animate-spin" />
+    <AomiButton busy size="lg" className="w-full disabled:opacity-100">
       {children}
     </AomiButton>
   );

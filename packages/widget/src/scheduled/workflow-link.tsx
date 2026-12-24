@@ -2,7 +2,7 @@
 
 import { useContext, useEffect } from "react";
 import {
-  ArrowUpRightIcon,
+  CaretRightIcon,
   ClockIcon,
   FlowArrowIcon,
   ReceiptIcon,
@@ -77,7 +77,7 @@ function OwnedLink({
       <span className="text-aomi-muted">
         {wf ? "Workflow" : run ? "Run" : "Schedule"}
       </span>
-      <ArrowUpRightIcon size={14} />
+      <CaretRightIcon size={14} />
     </button>
   );
 }
