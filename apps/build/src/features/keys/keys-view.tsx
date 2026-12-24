@@ -8,6 +8,7 @@ import {
   Notice,
   Chip,
   LoadingPane,
+  useConfirmDialog,
 } from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
@@ -124,6 +125,7 @@ export function KeysView() {
     mutationFn: revokeKey,
     onSuccess: () => queries.invalidateQueries({ queryKey: KEYS }),
   });
+  const { confirm, dialog } = useConfirmDialog();
   if (isPending) return <LoadingPane label="Loading keys" className="h-full" />;
   if (error)
     return (
@@ -209,7 +211,18 @@ export function KeysView() {
                     type="button"
                     className={aomiButton({ size: "sm" })}
                     disabled={revoke.isPending}
-                    onClick={() => revoke.mutate(key.id)}
+                    onClick={async () => {
+                      if (
+                        await confirm({
+                          title: `Revoke ${key.label ?? "this key"}?`,
+                          description:
+                            "Anything that uses the key stops working.",
+                          confirmLabel: "Revoke key",
+                          tone: "danger",
+                        })
+                      )
+                        revoke.mutate(key.id);
+                    }}
                   >
                     Revoke
                   </button>
@@ -221,6 +234,7 @@ export function KeysView() {
         <NewKey />
       </Card>
       <AccessKeys />
+      {dialog}
     </div>
   );
 }

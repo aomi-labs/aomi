@@ -18,6 +18,7 @@ import {
   checkedBundle,
   type PackageDraft,
 } from "./drafts";
+import { useConfirmDialog } from "@aomi-labs/widget/controls";
 
 export function CreateView() {
   return (
@@ -322,13 +323,18 @@ export function DraftReview({
     () => () => pending.current?.abort(),
     [owner, publisher, draft.id, draft.revision, draft.check_result?.digest],
   );
+  const { confirm, dialog } = useConfirmDialog();
   async function remove() {
     if (
       !owner ||
       busy ||
-      !window.confirm(
-        "Delete this draft and its saved revisions? Published releases and chat messages will remain.",
-      )
+      !(await confirm({
+        title: "Delete this draft?",
+        description:
+          "Its saved revisions go too. Published releases and chat messages will remain.",
+        confirmLabel: "Delete draft",
+        tone: "danger",
+      }))
     )
       return;
     setBusy(true);
@@ -452,6 +458,7 @@ export function DraftReview({
           Delete draft
         </button>
       )}
+      {dialog}
     </article>
   );
 }

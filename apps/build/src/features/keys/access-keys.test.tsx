@@ -105,12 +105,15 @@ it("lists a private package's codes with their holders and shows a new code once
 it("revokes a code and removes one person's access", async () => {
   renderCard();
   fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+  expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  fireEvent.click(await screen.findByRole("button", { name: "Revoke code" }));
   await waitFor(() =>
     expect(calls.map((call) => `${call.method} ${call.url}`)).toContain(
       `DELETE ${CODES}/4`,
     ),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Remove access" }));
   await waitFor(() =>
     expect(calls.map((call) => `${call.method} ${call.url}`)).toContain(
       "DELETE /api/build/packages/token-notes/grants/9",

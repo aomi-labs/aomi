@@ -5,6 +5,7 @@ import {
   AomiButton,
   Notice,
   LoadingPane,
+  useConfirmDialog,
 } from "@aomi-labs/widget/controls";
 import type {
   Channel,
@@ -1000,8 +1001,18 @@ export function ChannelsView() {
     [queryClient, queryKey, agents],
   );
 
+  const { confirm, dialog } = useConfirmDialog();
   const handleRemove = useCallback(
     async (channel: Channel) => {
+      if (
+        !(await confirm({
+          title: `Remove ${displayChannelName(channel)}?`,
+          description: "Your agent stops answering in this bot.",
+          confirmLabel: "Remove bot",
+          tone: "danger",
+        }))
+      )
+        return;
       setRemovingId(channel.id);
       setRemoveError(null);
       try {
@@ -1028,7 +1039,7 @@ export function ChannelsView() {
         setRemovingId(null);
       }
     },
-    [editingId, queryClient, queryKey],
+    [confirm, editingId, queryClient, queryKey],
   );
 
   if (account.loading) {
@@ -1045,6 +1056,7 @@ export function ChannelsView() {
 
       <TelegramHowItWorks />
 
+      {dialog}
       {removeError ? (
         <Notice>{removeError}</Notice>
       ) : null}

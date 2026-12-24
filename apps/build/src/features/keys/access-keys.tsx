@@ -7,6 +7,7 @@ import {
   plural,
   EmptyState,
   Notice,
+  useConfirmDialog,
 } from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
 import { ListPanel } from "@/components/control-plane/list-panel";
@@ -209,6 +210,7 @@ export function AccessKeys() {
     onSuccess: (_, { pkg }) => refresh(pkg),
   });
   const error = revoke.error ?? remove.error;
+  const { confirm, dialog } = useConfirmDialog();
   return (
     <Card
       title="Activation codes"
@@ -241,8 +243,28 @@ export function AccessKeys() {
                 pkg={pkg}
                 code={code}
                 busy={revoke.isPending || remove.isPending}
-                onRevoke={() => revoke.mutate({ pkg, id: code.id })}
-                onRemove={(id) => remove.mutate({ pkg, id })}
+                onRevoke={async () => {
+                  if (
+                    await confirm({
+                      title: `Revoke code #${code.id}?`,
+                      description: `Everyone who used it loses ${pkg.label}.`,
+                      confirmLabel: "Revoke code",
+                      tone: "danger",
+                    })
+                  )
+                    revoke.mutate({ pkg, id: code.id });
+                }}
+                onRemove={async (id) => {
+                  if (
+                    await confirm({
+                      title: "Remove access?",
+                      description: `They lose ${pkg.label}. The code keeps working for others.`,
+                      confirmLabel: "Remove access",
+                      tone: "danger",
+                    })
+                  )
+                    remove.mutate({ pkg, id });
+                }}
               />
             )}
           />
@@ -250,6 +272,7 @@ export function AccessKeys() {
             <Notice className="m-3">{error.message}</Notice>
           ) : null}
           <NewCode packages={packages} />
+          {dialog}
         </>
       )}
     </Card>

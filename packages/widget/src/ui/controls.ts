@@ -5,6 +5,7 @@
 // - Fields: `fieldClass` under a `FormField` label, `Check` for a checkbox or
 //   radio, `SearchField` in a toolbar.
 // - Messages: `Notice`, with `onRetry` for a failed load.
+// - Delete, revoke, remove: `useConfirmDialog` with `tone: "danger"`.
 // - Dropdowns: `Menu`, always. `look="pill"` in a toolbar, `"field"` in a form.
 //   `MenuRow` is one row, for a panel that holds more than a list.
 // - Labels: `StatusPill` for states (tone from `statusTone`) and kinds,
@@ -30,6 +31,7 @@ export { SearchField } from "./aomi/search-field";
 export { HelpHint } from "./aomi/section-header";
 export { LoadingPane, SkeletonRow } from "./aomi/loading-pane";
 export { Notice } from "./aomi/notice";
+export { ConfirmDialog, useConfirmDialog } from "./aomi/confirm-dialog";
 export { Segmented, type SegmentedOption } from "./aomi/segmented";
 export { aomiButton, AomiButton } from "./aomi/button";
 export {

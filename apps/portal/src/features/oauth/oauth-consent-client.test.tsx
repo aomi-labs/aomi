@@ -310,21 +310,19 @@ describe("OAuthConsentClient", () => {
     await waitFor(() => expect(result.current.verification).toBe("failed"));
   });
 
-  it("warns before signing out and lets the user cancel the switch", () => {
-    const confirm = vi
-      .fn()
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
-    vi.stubGlobal("confirm", confirm);
+  it("warns before signing out and lets the user cancel the switch", async () => {
     render(<ConsentSheet {...verified} name="Claude" />);
     const button = screen.getByText("Switch account");
     fireEvent.click(button);
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining("need to reconnect"),
+    expect(await screen.findByText(/need to reconnect/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/need to reconnect/)).not.toBeInTheDocument(),
     );
     expect(mocks.signOut).not.toHaveBeenCalled();
     fireEvent.click(button);
-    expect(mocks.signOut).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(mocks.signOut).toHaveBeenCalledTimes(1));
   });
 
   it.each([
@@ -494,9 +492,9 @@ describe("Instant on a wallet whose admin is a wallet", () => {
     render(<ConsentSheet {...verified} name="Codex" />);
     fireEvent.click(await screen.findByRole("button", { name: /^MetaMask: / }));
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
-    vi.stubGlobal("confirm", () => true);
     mocks.signOut.mockRejectedValueOnce(new Error("offline"));
     fireEvent.click(screen.getByText("Switch account"));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     await screen.findByText("Couldn’t sign out. Try again.");
     fireEvent.click(await allowButton());
     expect(

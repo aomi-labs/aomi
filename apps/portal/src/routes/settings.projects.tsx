@@ -5,6 +5,7 @@ import {
   fieldClass,
   Notice,
 } from "@aomi-labs/widget/host-composition";
+import { useConfirmDialog } from "@aomi-labs/widget/controls";
 
 export const Route = createFileRoute("/settings/projects")({
   component: Projects,
@@ -40,6 +41,7 @@ function Projects() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [secret, setSecret] = useState("");
+  const { confirm, dialog } = useConfirmDialog();
   useEffect(() => {
     let active = true;
     request()
@@ -166,14 +168,15 @@ function Projects() {
               <AomiButton
                 key={action}
                 disabled={busy || !!secret}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      action +
-                        " the key for " +
-                        p.name +
-                        "? The current key will stop working immediately.",
-                    )
+                    await confirm({
+                      title: `${action} the key for ${p.name}?`,
+                      description:
+                        "The current key will stop working immediately.",
+                      confirmLabel: `${action} key`,
+                      tone: "danger",
+                    })
                   )
                     void change({ action: action.toLowerCase(), id: p.id });
                 }}
@@ -184,6 +187,7 @@ function Projects() {
           )}
         </section>
       ))}
+      {dialog}
     </main>
   );
 }

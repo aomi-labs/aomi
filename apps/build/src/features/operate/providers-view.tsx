@@ -8,6 +8,7 @@ import {
   AomiButton,
   Notice,
   LoadingPane,
+  ConfirmDialog,
 } from "@aomi-labs/widget/controls";
 import { buildFetch } from "@/lib/session-expiry";
 // The global Providers page: builder-owned LLM model keys, provider-centric.
@@ -121,7 +122,6 @@ function sumUsage(
 const REPAIR_BTN = aomiButton({ size: "sm" });
 const OUTLINE_BTN = aomiButton({ size: "sm" });
 const GHOST_BTN = aomiButton({ variant: "ghost" });
-const DANGER_BTN = aomiButton({ variant: "danger-fill" });
 
 function StatusBadge({ agentCount }: { agentCount: number }) {
   return agentCount > 0 ? (
@@ -686,32 +686,16 @@ Remove assignment to unavailable agent #{id}
                 </button>
               </div>
             </div>
-          ) : flow === "remove" ? (
-            <div className="border-aomi-danger-line bg-aomi-danger-tint rounded-control border p-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-aomi-muted type-meta min-w-0 flex-1 leading-snug">
-                  Removing this key permanently deletes all its assignments (
-                  {keyRow.agentIds.length} total, {unresolved.length}{" "}
-                  unresolved). It will no longer cover model costs.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setFlow(null)}
-                  className={GHOST_BTN}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void onRemove(keyRow)}
-                  className={DANGER_BTN}
-                >
-                  {busy ? "Removing…" : "Remove key"}
-                </button>
-              </div>
-            </div>
           ) : null}
+          <ConfirmDialog
+            open={flow === "remove"}
+            onOpenChange={() => setFlow(null)}
+            onConfirm={() => void onRemove(keyRow)}
+            title={`Remove ${keyDisplayName(keyRow)}?`}
+            description={`Removing this key permanently deletes all its assignments (${keyRow.agentIds.length} total, ${unresolved.length} unresolved). It will no longer cover model costs.`}
+            confirmLabel="Remove key"
+            tone="danger"
+          />
 
           <div className="pt-2">
             <label className="type-row block font-normal">

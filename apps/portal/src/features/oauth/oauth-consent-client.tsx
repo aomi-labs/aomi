@@ -26,7 +26,7 @@ import {
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { useOAuthClient } from "./oauth-client-name";
 import { createPortalAomi } from "@/lib/portal-client";
-import { SkeletonRow } from "@aomi-labs/widget/controls";
+import { SkeletonRow, useConfirmDialog } from "@aomi-labs/widget/controls";
 
 export function oauthConsentRedirect(body: unknown): string | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
@@ -205,6 +205,7 @@ export function ConsentSheet({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const locked = useRef(false);
+  const { confirm, dialog } = useConfirmDialog();
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
     const next = new AbortController();
@@ -370,12 +371,16 @@ export function ConsentSheet({
             </bdi>
           </span>
           <FootnoteLink
-            onClick={() => {
+            onClick={async () => {
               if (
                 locked.current ||
-                !window.confirm(
-                  "Switching accounts signs you out. Other apps connected during this session will need to reconnect when their access expires. Continue?",
-                )
+                !(await confirm({
+                  title: "Switch account?",
+                  description:
+                    "Switching accounts signs you out. Other apps connected during this session will need to reconnect when their access expires.",
+                  confirmLabel: "Sign out",
+                })) ||
+                locked.current
               )
                 return;
               locked.current = true;
@@ -514,6 +519,7 @@ export function ConsentSheet({
           Allow
         </AomiButton>
       </SheetFooter>
+      {dialog}
     </AomiSheet>
   );
 }
