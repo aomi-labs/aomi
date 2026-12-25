@@ -6,10 +6,8 @@ import {
   ArrowRightIcon,
   ArrowsClockwiseIcon,
   ArrowsLeftRightIcon,
-  ArrowUpIcon,
   BankIcon,
   CheckIcon,
-  CircleNotchIcon,
   CoinsIcon,
   CopyIcon,
   CubeIcon,
@@ -20,7 +18,6 @@ import {
   PlugsIcon,
   PlusIcon,
   ShieldCheckIcon,
-  SquareIcon,
   TrendUpIcon,
 } from "@/icons/ui-icons";
 
@@ -38,6 +35,7 @@ import { LazyMotion, MotionConfig, domMax } from "motion/react";
 import * as m from "motion/react-m";
 
 import { AomiButton } from "@/ui/aomi/button";
+import { SendButton } from "@/composer/send-button";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { MarkdownText } from "./markdown-text";
 import { ToolFallback } from "./tool-fallback";
@@ -1060,7 +1058,9 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
   const safety = useThreadSafety();
   const committingSafety = Boolean(safety?.pending && safety.busy);
   const running = useThread((thread) => thread.isRunning);
+  const threadRuntime = useThreadRuntime();
   const hasText = useComposer((composer) => Boolean(composer.text.trim()));
+  const canSend = useComposer((composer) => composer.canSend);
   // Typed text while the turn works sends a follow-up into that turn.
   const followUp =
     answering === undefined &&
@@ -1068,6 +1068,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
     hasText &&
     aomiRuntime?.turnState === "processing" &&
     !aomiRuntime.isSubmitting;
+  const stop = running && !followUp;
 
   return (
     <div className="aui-composer-action-wrapper relative mx-1 mt-2 mb-3 flex min-h-[38px] items-center gap-1">
@@ -1087,76 +1088,34 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
       {(!composerControl.enabled || onboarding) && <div className="flex-1" />}
 
       <div className="flex shrink-0 items-center">
-        {answering === undefined && (!running || followUp) && (
-          <ComposerPrimitive.Send asChild>
-            <AomiButton
-              type="submit"
-              variant="primary"
-              size="icon"
-              data-testid={testIds.send}
-              className="aui-composer-send duration-fast mr-2 size-8 shrink-0 rounded-full bg-(--aomi-g4) p-1 text-(--aomi-paper) transition-colors hover:bg-(--aomi-g4-hover) md:mr-2.5"
-              aria-label="Send message"
-              // Focus stays in the input. Send swaps this button for Stop, and
-              // removing the focused element restyles the page inside the click.
-              onMouseDown={(event) => event.preventDefault()}
-              disabled={
-                Boolean(hostError) ||
-                committingSafety ||
-                Boolean(composerControl.sendDisabled)
-              }
-              title={hostError ?? undefined}
-            >
-              <ArrowUpIcon className="aui-composer-send-icon size-4" />
-            </AomiButton>
-          </ComposerPrimitive.Send>
-        )}
-
-        {running && !followUp && (
-          <ComposerPrimitive.Cancel asChild>
-            <AomiButton
-              type="button"
-              variant="primary"
-              size="icon"
-              data-testid={testIds.stop}
-              className="aui-composer-cancel bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
-              aria-label={
-                aomiRuntime?.isStopping
-                  ? "Stopping generation"
-                  : "Stop generating"
-              }
-              aria-busy={Boolean(aomiRuntime?.isStopping)}
-              disabled={Boolean(aomiRuntime?.isStopping)}
-              onClick={
-                aomiRuntime
-                  ? (event) => {
-                      event.preventDefault();
-                      aomiRuntime.cancelGeneration();
-                    }
-                  : undefined
-              }
-            >
-              {aomiRuntime?.isStopping ? (
-                <CircleNotchIcon className="size-4 animate-spin motion-reduce:animate-none" />
-              ) : (
-                <SquareIcon
-                  weight="fill"
-                  className="aui-composer-cancel-icon size-3"
-                />
-              )}
-            </AomiButton>
-          </ComposerPrimitive.Cancel>
+        {(answering === undefined || running) && (
+          <SendButton
+            stop={stop}
+            stopping={Boolean(aomiRuntime?.isStopping)}
+            disabled={
+              stop
+                ? false
+                : !canSend ||
+                  Boolean(hostError) ||
+                  committingSafety ||
+                  Boolean(composerControl.sendDisabled)
+            }
+            title={stop ? undefined : (hostError ?? undefined)}
+            onClick={
+              stop
+                ? () =>
+                    aomiRuntime
+                      ? aomiRuntime.cancelGeneration()
+                      : threadRuntime.cancelRun()
+                : undefined
+            }
+          />
         )}
         {answering && (
-          <AomiButton
-            type="submit"
-            variant="primary"
-            size="icon"
+          <SendButton
             aria-label="Submit answer"
             disabled={Boolean(aomiRuntime?.isStopping)}
-            className="aui-composer-send mr-2 size-8 shrink-0 rounded-full bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) md:mr-2.5"
-          >
-            <ArrowUpIcon className="size-4" />
-          </AomiButton>
+          />
         )}
       </div>
     </div>
