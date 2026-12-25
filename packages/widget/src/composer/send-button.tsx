@@ -49,26 +49,6 @@ export function SendButton({
       )}
       {...props}
     >
-      <svg
-        viewBox="0 0 32 32"
-        fill="none"
-        aria-hidden
-        className={cn(
-          "duration-slow absolute -inset-px size-8 animate-spin transition-opacity",
-          (!stop || stopping) && "opacity-0",
-        )}
-        style={{ animationDuration: "var(--aomi-loop-progress)" }}
-      >
-        <circle
-          cx="16"
-          cy="16"
-          r="15.2"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeDasharray="26 70"
-        />
-      </svg>
       <span className="absolute inset-0 overflow-hidden rounded-full">
         <ArrowUpIcon
           className={cn(

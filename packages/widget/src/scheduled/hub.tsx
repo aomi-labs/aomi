@@ -250,22 +250,24 @@ export function Hub({
     ) : null;
   return (
     <TraceAttributionProvider>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="type-title-page">Workflows</h2>
-        <div className="ml-auto flex items-center gap-1">
-          <NotificationToggle viewer={owner} />
-          <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
-        </div>
-      </div>
       <PageBar
         toolsRef={setTools}
+        end={
+          <>
+            <NotificationToggle viewer={owner} />
+            <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
+          </>
+        }
         tabs={
           <SectionTabs
             label="Workflows"
             items={tabs}
             value={TABS[tab]}
             onChange={(label) => open(tabIds[label])}
-            counts={count ? { Scheduled: count } : undefined}
+            counts={{
+              Saved: data?.workflows.length || undefined,
+              Scheduled: count || undefined,
+            }}
             waiting={{ Runs: waiting.length }}
           />
         }

@@ -27,6 +27,7 @@ import {
   ModalNavItem,
   ModalShell,
   ModalSidebar,
+  ModalToolsContext,
 } from "@/ui/aomi/modal-shell";
 import { GeneralSettings } from "./general-settings";
 import { BillingSettings } from "@/account/usage/billing-settings";
@@ -214,6 +215,7 @@ export function SettingsModal({
   });
   const turnTo = (list: boolean) => setPhone({ list, moved: true });
   const pages = useRef<HTMLDivElement>(null);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   // What was pressed is gone: focus goes to its counterpart, if it shows.
   useEffect(() => {
     if (phone.moved)
@@ -283,7 +285,7 @@ export function SettingsModal({
               <Suspense
                 fallback={<LoadingRows label="Loading connections" rows={4} />}
               >
-                <ConnectionsSettings />
+                <ConnectionsSettings active={tab === "connections"} />
               </Suspense>
             ) : id === "policies" ? (
               <Suspense
@@ -326,11 +328,7 @@ export function SettingsModal({
               : "max-md:hidden"
           }
         >
-          <ModalNav
-            opens
-            label="Settings sections"
-            className="mt-1 md:mt-[17px]"
-          >
+          <ModalNav opens label="Settings sections" className="mt-1">
             {NAV.filter((item) => !accountOnly || item.id === "account").map(
               ({ id, label, Icon }) => (
                 <ModalNavItem
@@ -358,11 +356,14 @@ export function SettingsModal({
         >
           <ModalHeader
             title={activeNav.label}
+            toolsRef={setTools}
             onBack={accountOnly ? undefined : () => turnTo(true)}
           />
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
-              {renderContent()}
+              <ModalToolsContext.Provider value={tools}>
+                {renderContent()}
+              </ModalToolsContext.Provider>
             </SettingsNavContext.Provider>
           </div>
         </section>

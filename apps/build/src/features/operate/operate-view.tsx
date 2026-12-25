@@ -337,7 +337,6 @@ function Rows({
         <section className="flex flex-col gap-2">
           <SectionHeader
             as="h2"
-            size="page"
             title="Payment health"
             detail="24h activity"
           />
@@ -379,7 +378,6 @@ function Rows({
       <section className="flex flex-col gap-2">
         <SectionHeader
           as="h2"
-          size="page"
           title="Agents"
           count={agents.length}
         />
@@ -715,9 +713,6 @@ export function OperateView({ kind }: { kind: ViewKind }) {
 
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title={meta[kind].title}
-      />
       {view.repository && !listed ? (
         <PageBar>
           <PageTools onClear={view.clearRepository}>{view.repository}</PageTools>

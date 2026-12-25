@@ -21,11 +21,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ListPanel } from "@/components/control-plane/list-panel";
-import {
-  LoadingPage,
-  PageHeader,
-  pageFrame,
-} from "@/components/control-plane/page";
+import { LoadingPage, pageFrame } from "@/components/control-plane/page";
 import { AccessKeys } from "@/features/keys/access-keys";
 import { OneTime, StatusAndRevoke } from "@/features/keys/parts";
 import { createKey, fetchKeys, revokeKey } from "@/features/packages/client";
@@ -177,9 +173,11 @@ export function KeysView() {
     );
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title="Keys"
-        actions={
+      <Card
+        title="For the CLI and CI"
+        count={data.keys.length || undefined}
+        help="These keys publish for you. Keys that pay for a model are under Models, and a package’s own secrets are on its page."
+        action={
           <AomiButton
             variant="primary"
             aria-expanded={creating}
@@ -189,11 +187,6 @@ export function KeysView() {
             New key
           </AomiButton>
         }
-      />
-      <Card
-        title="For the CLI and CI"
-        count={data.keys.length || undefined}
-        help="These keys publish for you. Keys that pay for a model are under Models, and a package’s own secrets are on its page."
       >
         <Fold open={creating} clip="">
           <NewKey onDone={() => setCreating(false)} />

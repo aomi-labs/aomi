@@ -45,7 +45,6 @@ import {
 } from "./trace-burst";
 import { Swap, useCascade, useFlip } from "./trace-motion";
 import { Fold } from "@/ui/aomi/fold";
-import { RollingNumber } from "@/ui/aomi/rolling-number";
 import { holdStill } from "./use-follow";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 import { formatDuration, plural } from "@/lib/format";
@@ -328,6 +327,16 @@ export const WorkingTrace: FC<{
     0,
   );
   const foldable = segments.length > 0;
+  /** A row in view is at work, and says so itself. */
+  const stepping =
+    open &&
+    items.some((item) =>
+      item.kind === "agent"
+        ? item.run?.status === "running"
+        : item.kind === "tool"
+          ? !isFinished(item.tool)
+          : item.kind === "read" && !item.parts.every(isFinished),
+    );
   const working = running || waiting;
   const body = useCascade<HTMLDivElement>(open, {
     peel: !working,
@@ -406,7 +415,12 @@ export const WorkingTrace: FC<{
                     {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="aui-working-shimmer">
+                  <span
+                    // One thing moves: the running step, or this.
+                    className={
+                      stepping ? "text-aomi-muted" : "aui-working-shimmer"
+                    }
+                  >
                     {STATES.working.label}
                   </span>
                 ) : (
@@ -430,13 +444,9 @@ export const WorkingTrace: FC<{
                 data-flip="time"
                 aria-label="Working time"
                 // In with the word beside it.
-                className="text-aomi-muted type-meta duration-slow transition-opacity delay-75 motion-reduce:transition-none starting:opacity-0"
+                className="text-aomi-muted type-meta duration-slow tabular-nums transition-opacity delay-75 motion-reduce:transition-none starting:opacity-0"
               >
-                <RollingNumber
-                  value={
-                    runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)
-                  }
-                />
+                {runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)}
               </span>
             )}
             {quiet && (

@@ -403,40 +403,7 @@ export function OutcomeTable({
 /* Usage + Statement summary sections                                      */
 /* ---------------------------------------------------------------------- */
 
-export function StatTile({
-  label,
-  value,
-  detail,
-  primary,
-  muted,
-}: {
-  label: string;
-  value: string;
-  detail?: string;
-  primary?: boolean;
-  /** A zero/none value, drawn quieter than a real figure. */
-  muted?: boolean;
-}) {
-  return (
-    <div className="border-aomi-border bg-aomi-raised rounded-card flex min-w-0 flex-col gap-1 border px-3 py-3 sm:px-4 sm:py-3.5">
-      <span className="text-aomi-muted type-meta truncate">{label}</span>
-      <span
-        className={`truncate tabular-nums ${
-          primary ? "type-title" : "type-section-page"
-        } ${muted ? "text-aomi-muted-soft" : ""}`}
-      >
-        {value}
-      </span>
-      {detail && (
-        <span className="text-aomi-muted type-meta truncate">{detail}</span>
-      )}
-    </div>
-  );
-}
-
 export const USAGE_MATRIX_HINT = "– means not billed.";
-
-const SPEND_BREAKDOWN_HINT = "On-chain fees are paid in your transactions.";
 
 /** Usage's section heading: the shared `SectionHeader` with Usage's prop names. */
 export function SectionHeading({
@@ -448,122 +415,7 @@ export function SectionHeading({
   detail?: string;
   hint?: string;
 }) {
-  return (
-    <SectionHeader size="page" title={title} detail={detail} help={hint} />
-  );
-}
-
-export function PeriodTotalHero({
-  periodLabel,
-  totalUsd,
-  periodCaption = "Current period",
-}: {
-  periodLabel: string;
-  totalUsd: number;
-  periodCaption?: string;
-}) {
-  return (
-    <div className="border-aomi-border flex items-end justify-between gap-4 border-b pb-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-aomi-muted type-meta">{periodCaption}</span>
-        <span className="type-section-page">{periodLabel}</span>
-      </div>
-      <div className="shrink-0 text-right">
-        <span className="type-title tabular-nums">{formatUsd(totalUsd)}</span>
-        <span className="text-aomi-muted type-label mt-1 block">
-          Total spend this period
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function monthActivityStats(month: MonthlyStatement) {
-  const turns = month.agents.reduce((s, a) => s + a.model.turns, 0);
-  const toolCalls = month.agents.reduce((s, a) => s + (a.tool?.calls ?? 0), 0);
-  const txns = month.agents.reduce((s, a) => s + (a.outcome?.txns ?? 0), 0);
-  const hasToolData = month.agents.some((a) => a.tool !== null);
-  const hasOutcomeData = month.agents.some((a) => a.outcome !== null);
-  const { payment, summary } = month;
-  const over = payment.creditBankAppliedUsd > 0;
-  const hasAllowance = payment.allowanceCredits.included > 0;
-  const creditsPct = hasAllowance
-    ? Math.min(
-        100,
-        (payment.allowanceCredits.used / payment.allowanceCredits.included) *
-          100,
-      )
-    : 0;
-  const computeShare =
-    summary.totalUsd > 0
-      ? Math.round((summary.computeUsd / summary.totalUsd) * 100)
-      : 0;
-  const onchainShare = 100 - computeShare;
-
-  return {
-    turns,
-    toolCalls,
-    txns,
-    hasToolData,
-    hasOutcomeData,
-    over,
-    hasAllowance,
-    creditsPct,
-    computeShare,
-    onchainShare,
-  };
-}
-
-export function SpendBreakdownSection({ month }: { month: MonthlyStatement }) {
-  const { summary } = month;
-  const {
-    turns,
-    toolCalls,
-    txns,
-    hasToolData,
-    hasOutcomeData,
-    computeShare,
-    onchainShare,
-  } = monthActivityStats(month);
-
-  return (
-    <section className="flex flex-col gap-2.5">
-      <SectionHeading
-        title="Spend breakdown"
-        detail={
-          summary.totalUsd > 0
-            ? `${computeShare}% compute · ${onchainShare}% on-chain`
-            : "No spend yet"
-        }
-        hint={
-          summary.managedMarkupUsd > 0
-            ? `${SPEND_BREAKDOWN_HINT} Compute includes ${formatUsd(summary.managedMarkupUsd)} managed markup on third-party agents.`
-            : SPEND_BREAKDOWN_HINT
-        }
-      />
-      <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-        <StatTile
-          label="Models"
-          value={formatUsd(summary.modelUsd)}
-          detail={plural(turns, "turn")}
-        />
-        <StatTile
-          label="Tool calls"
-          value={hasToolData ? formatUsd(summary.toolUsd) : formatUsd(0)}
-          muted={!hasToolData}
-          detail={hasToolData ? `${toolCalls} calls` : "No charges"}
-        />
-        <StatTile
-          label="On-chain"
-          value={hasOutcomeData ? formatUsd(summary.onchainUsd) : formatUsd(0)}
-          muted={!hasOutcomeData}
-          detail={
-            hasOutcomeData ? `${plural(txns, "transaction")}` : "No charges"
-          }
-        />
-      </div>
-    </section>
-  );
+  return <SectionHeader title={title} detail={detail} help={hint} />;
 }
 
 export function AllowanceSettlementSection({
@@ -599,7 +451,10 @@ export function AllowanceSettlementSection({
     );
   }
   const { payment } = month;
-  const { over, hasAllowance, creditsPct } = monthActivityStats(month);
+  const over = payment.creditBankAppliedUsd > 0;
+  const { included, used } = payment.allowanceCredits;
+  const hasAllowance = included > 0;
+  const creditsPct = hasAllowance ? Math.min(100, (used / included) * 100) : 0;
 
   return (
     <AllowanceSettlementFrame>

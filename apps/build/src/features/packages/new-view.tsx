@@ -81,7 +81,7 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
   const kind = path === "Agent" ? "agent" : named ? "package" : undefined;
   const publish =
     typeof window === "undefined" ? "" : publishCommand(kind, name);
-  const step = "type-section-page";
+  const step = "type-section";
   const keyNote = (
     <p>
       Set AOMI_BUILDER_KEY in your terminal using a{" "}
@@ -93,31 +93,27 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
   );
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title="New"
-        description={<p>Start from a working example or build your own.</p>}
-        actions={
+      <PageBar
+        tabs={
+          <SectionTabs
+            label="Create with"
+            items={modes}
+            value={mode}
+            onChange={setMode}
+          />
+        }
+        end={
           <Link href="/create" className={aomiButton()}>
             <PenNibIcon />
             Create with AI
           </Link>
         }
       />
-      <PageBar
-        tabs={
-        <SectionTabs
-          label="Create with"
-          items={modes}
-          value={mode}
-          onChange={setMode}
-        />
-        }
-      />
       {mode === modes[0] && (
         <div className="max-w-3xl space-y-6">
           <section className="bg-aomi-surface-2 rounded-control space-y-3 p-5">
             <div>
-              <h2 className="type-section-page">Savings Vault</h2>
+              <h2 className="type-section">Savings Vault</h2>
               <p className="type-meta text-aomi-muted">
                 Package and agent · aomi-labs/example/extend
               </p>
@@ -255,7 +251,7 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
       {mode === "New with CLI" && (
         <>
           <section className="max-w-3xl space-y-3">
-            <h2 className="type-section-page">Install the Aomi CLI</h2>
+            <h2 className="type-section">Install the Aomi CLI</h2>
             <Command value="npm install -g @aomi-labs/cli@latest" />
             <p className="type-row text-aomi-muted">
               New to Aomi?{" "}
@@ -269,7 +265,7 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
             </p>
           </section>
           <fieldset className="flex flex-wrap gap-x-5 gap-y-3">
-            <legend className="type-section-page mb-3">Choose a task</legend>
+            <legend className="type-section mb-3">Choose a task</legend>
             {(Object.keys(paths) as Path[]).map((item) => (
               <Check type="radio" key={item} name="workflow"
                   checked={item === path}

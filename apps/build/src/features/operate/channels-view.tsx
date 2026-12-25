@@ -975,7 +975,6 @@ export function ChannelsView() {
   return (
     <div className={pageFrame}>
       <PageHeader
-        title="Channels"
         description="Telegram for now. Discord and Slack come later."
         actions={
           <AomiButton
@@ -1015,7 +1014,6 @@ export function ChannelsView() {
           <section className="flex flex-col gap-2">
             <SectionHeader
               as="h2"
-              size="page"
               title="Your bots"
               count={channels.length || undefined}
             />

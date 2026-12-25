@@ -132,28 +132,16 @@ export function UsageView() {
 
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title="Usage"
-        description={
-          <p className="max-w-prose lg:pr-8">
-            Chats and model costs are counted per agent. Tool calls, fees and
-            hosting are counted per package. Calls from other builders&apos;
-            agents appear only in totals.
-          </p>
-        }
-        actions={
+      <Card
+        title="By agent"
+        action={
           <Segmented
             label="Period"
+            size="sm"
             value={period}
             onChange={setPeriod}
             options={PERIODS.map((name) => ({ value: name, label: name }))}
           />
-        }
-      />
-      <Card
-        title="By agent"
-        action={
-          <HeaderNote>A chat belongs to one agent</HeaderNote>
         }
         footer={usage.error ? `Usage could not be read: ${usage.error.message}` : null}
       >
@@ -216,9 +204,6 @@ export function UsageView() {
       </Card>
       <Card
         title="By package"
-        action={
-          <HeaderNote>Where each package is used</HeaderNote>
-        }
       >
         <ListPanel
           items={publisher.data.packages.map((pkg, index) => ({
@@ -276,7 +261,7 @@ export function UsageView() {
         />
       </Card>
       <Card
-        title="Builder credits"
+        title="Builder funds"
         action={
           <HeaderNote>Pays hosting and the model cost you cover</HeaderNote>
         }
@@ -286,11 +271,11 @@ export function UsageView() {
             <span className="type-title-page tabular-nums">
               {credits.data ? formatUsd(credits.data.balance_microusd / 1_000_000) : "–"}
             </span>
-            <span className="type-meta text-aomi-muted">
-              {credits.error
-                ? `Balance could not be read: ${credits.error.message}`
-                : "Separate from your personal Aomi Chat balance."}
-            </span>
+            {credits.error ? (
+              <span className="type-meta text-aomi-muted">
+                Balance could not be read: {credits.error.message}
+              </span>
+            ) : null}
           </div>
           <Link
             href="/settings/billing"

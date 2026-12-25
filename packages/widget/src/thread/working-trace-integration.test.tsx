@@ -279,8 +279,9 @@ it.each([
       expect(
         screen.getByText("This run failed before it could finish."),
       ).toBeInTheDocument();
+    // The running step moves; the word above it holds still.
     expect(
-      screen.getByText("Working", { selector: ".aui-working-shimmer" }),
+      screen.getByText("Working", { selector: ".text-aomi-muted" }),
     ).toBeInTheDocument();
     expect(screen.getAllByTestId("assistant-row")).toHaveLength(2);
 

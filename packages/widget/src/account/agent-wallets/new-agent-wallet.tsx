@@ -28,9 +28,9 @@ const FAMILIES: Record<Chains, AomiWalletFamily[]> = {
 };
 
 const ADDRESSES: Record<Chains, string> = {
-  both: "You get one EVM address (the same on every EVM network we support) and one SVM address.",
-  evm: "You get one EVM address, the same on every EVM network we support.",
-  svm: "You get one SVM address.",
+  both: "One EVM address and one SVM address.",
+  evm: "One EVM address, the same on every network.",
+  svm: "One SVM address.",
 };
 
 /**
@@ -78,11 +78,7 @@ export function NewAgentWalletStep({
 
   return (
     <>
-      <SheetHeader
-        title="New agent wallet"
-        description="Aomi signs with it when a connection is allowed to"
-        onClose={onClose}
-      />
+      <SheetHeader title="New agent wallet" onClose={onClose} />
       <form
         className="flex min-h-0 flex-col"
         onSubmit={(event) => {
@@ -118,8 +114,7 @@ export function NewAgentWalletStep({
           </p>
           <p className="type-meta text-aomi-muted flex items-start gap-2">
             <PlugIcon className="mt-px size-3.5 shrink-0" />
-            Every connection sees it and trades from it in its ask mode; set ask
-            modes in Connections.
+            Every connection can use it. Change that in Connections.
           </p>
           {error ? <Notice>{error}</Notice> : null}
         </div>

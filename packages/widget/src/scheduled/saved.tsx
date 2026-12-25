@@ -102,7 +102,7 @@ function scheduleHint(tasks: ScheduledThreadView[]) {
 function Templates({ ask }: { ask: Ask }) {
   return (
     <section className="flex flex-col gap-3">
-      <SectionHeader title="Start with a template" size="page" />
+      <SectionHeader title="Start with a template" />
       <div className="grid gap-3 @2xl:grid-cols-3">
         {templates.map(({ name, hint, kind, prompt, Icon }) => (
           <button
@@ -176,11 +176,7 @@ export function Saved({
           tools,
         )}
       <section className="flex flex-col gap-3">
-        <SectionHeader
-          title="Your workflows"
-          size="page"
-          count={workflows.length}
-        />
+        <SectionHeader title="Your workflows" count={workflows.length} />
         {visible.length ? (
           <div>
             <div className={cn(ledgerTable.three, ledgerTable.head)}>

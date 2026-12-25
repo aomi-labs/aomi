@@ -55,7 +55,7 @@ export function AgentWalletsSection({
   rows: readonly WalletRow[];
   /** A wallet-kit step in flight (activating a row). */
   pending: string | null;
-  onActivate?: (row: WalletRow) => void;
+  onActivate?: (rows: WalletRow[]) => void;
 }) {
   const aomi = useShellAomi();
   const query = useDisplayQuery(agentWalletsQuery(aomi));
@@ -160,8 +160,8 @@ export function AgentWalletsSection({
         title="Agent wallets"
         detail={
           data.pause_all
-            ? "Hosted by Aomi · all paused, nothing signs"
-            : "Hosted by Aomi · each connection has an ask mode on it"
+            ? "All paused, nothing signs"
+            : "Aomi signs, inside your policies"
         }
         action={
           // An account paused as a whole can still resume.

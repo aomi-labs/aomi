@@ -302,7 +302,7 @@ function SignsWithRows({
               expanded={opens ? open : undefined}
               disabled={!opens}
               className={cn(walletLine(current).className, "opacity-100!")}
-              aria-label={`${familyTag(family)} default wallet: ${rowTitle(current).title}`}
+              aria-label={`${familyTag(family)} wallet: ${rowTitle(current).title}`}
               onClick={() => setOpenFamily(open ? null : family)}
             />
             <Fold open={open}>

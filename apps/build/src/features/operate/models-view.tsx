@@ -904,7 +904,6 @@ export function ModelsView() {
   return (
     <div className={pageFrame}>
       <PageHeader
-        title="Models"
         description="With your own key, people who use your agent don’t pay for the model"
         actions={
           payload ? (

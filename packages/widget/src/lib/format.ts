@@ -127,6 +127,13 @@ export function formatDate(at: At): string {
   });
 }
 
+/** `Dec 2026`. */
+export const formatMonth = (at: At): string =>
+  dateOf(at)?.toLocaleDateString("en-US", {
+    month: "short",
+    year: "numeric",
+  }) ?? NONE;
+
 /** `Dec 24, 21:30`. */
 export const formatDateTime = (at: At): string =>
   dateOf(at) ? `${formatDate(at)}, ${formatTime(at)}` : NONE;

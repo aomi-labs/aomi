@@ -7,14 +7,13 @@ import { LoadingRows } from "@aomi-labs/widget/controls";
 export const pageFrame =
   "@container mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pt-5 pb-14 sm:gap-7 sm:px-8 sm:pt-8";
 
-/** The page title: `type-title-page` (24), the full-page size. Every page
- * gets it through `PageHeader`. */
+/** The title of one package, agent or run: `type-title-page` (24). A page the
+ * sidebar names has its title in the top bar instead. */
 export const pageTitle = "text-aomi-fg type-title-page";
 
 /**
- * The one header block on every Build page: an optional leading mark (a
- * package tile, an agent mark, a back link), the title with optional pills,
- * an optional muted description under it, and actions at the right.
+ * What a Build page starts with: for one package or agent its mark, title and
+ * pills; on a page the sidebar names, only a line about it and its actions.
  */
 export function PageHeader({
   title,
@@ -23,7 +22,7 @@ export function PageHeader({
   description,
   actions,
 }: {
-  title: ReactNode;
+  title?: ReactNode;
   leading?: ReactNode;
   badges?: ReactNode;
   description?: ReactNode;
@@ -39,10 +38,12 @@ export function PageHeader({
       >
         {leading}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className={pageTitle}>{title}</h1>
-            {badges}
-          </div>
+          {title ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className={pageTitle}>{title}</h1>
+              {badges}
+            </div>
+          ) : null}
           {description ? (
             <div className="text-aomi-muted flex flex-col gap-1 type-row font-normal">
               {description}

@@ -2,12 +2,16 @@
 
 import { cn } from "@/lib/cn";
 import {
+  createContext,
+  useContext,
   useEffect,
   useRef,
   type ComponentType,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react";
+import { createPortal } from "react-dom";
 import { CaretLeftIcon, XIcon } from "@/icons/ui-icons";
 
 import { ModalBackdrop } from "@/ui/modal-backdrop";
@@ -154,7 +158,8 @@ export function ModalCloseButton({
 
 /**
  * Left column: the modal's name (the dialog's label, so give it `titleId`)
- * above one or more `ModalNav`s. Stacks above the content on mobile.
+ * above one or more `ModalNav`s. The name is small: the title is the open
+ * section's. Stacks above the content on mobile, where it is the title.
  */
 export function ModalSidebar({
   title,
@@ -176,7 +181,7 @@ export function ModalSidebar({
     >
       <h1
         id={titleId}
-        className="type-title-page px-4 py-2.5 pr-14 md:px-2.5 md:py-3 md:pr-2.5"
+        className="max-md:type-title-page md:type-meta md:text-aomi-muted px-4 py-2.5 pr-14 md:px-2.5 md:pt-3.5 md:pr-2.5 md:pb-1 md:font-medium"
       >
         {title}
       </h1>
@@ -280,16 +285,18 @@ export function ModalNavItem({
 }
 
 /**
- * Content-column header: title 16/600 over a 12px subtitle. Keeps clear of
- * the shell's close button. No rule underneath — the content starts on the
- * same surface, as in Library. `onBack`: the arrow to the sections, on
- * phones, where the title shares its line with the close button.
+ * Content-column header: the page's title, once, over an optional subtitle.
+ * Keeps clear of the shell's close button. No rule underneath: the content
+ * starts on the same surface, as in Library. `onBack`: the arrow to the
+ * sections, on phones, where the title shares its line with the close button.
+ * `toolsRef`: where the open page puts its own button (`ModalTools`).
  */
 export function ModalHeader({
   title,
   description,
   titleId,
   trailing,
+  toolsRef,
   onBack,
   className,
 }: {
@@ -297,13 +304,14 @@ export function ModalHeader({
   description?: ReactNode;
   titleId?: string;
   trailing?: ReactNode;
+  toolsRef?: Ref<HTMLDivElement>;
   onBack?: () => void;
   className?: string;
 }) {
   return (
     <header
       className={cn(
-        "flex shrink-0 items-center gap-3 px-4 pt-4 pb-2 max-md:min-h-15 max-md:pt-2 max-md:pr-14 md:items-start md:px-6 md:pt-6 md:pr-14 md:pb-3.5",
+        "flex shrink-0 items-center gap-3 px-4 pt-4 pb-2 max-md:min-h-15 max-md:pt-2 max-md:pr-14 md:min-h-15 md:px-6 md:pt-5 md:pr-14 md:pb-3.5",
         className,
       )}
     >
@@ -327,6 +335,27 @@ export function ModalHeader({
         ) : null}
       </div>
       {trailing}
+      {toolsRef ? (
+        <div
+          ref={toolsRef}
+          className="flex shrink-0 items-center gap-1.5 md:mr-1"
+        />
+      ) : null}
     </header>
   );
+}
+
+/** The open page's end of the title line. */
+export const ModalToolsContext = createContext<HTMLElement | null>(null);
+
+/** Puts the page's own button on the modal's title line, while it is open. */
+export function ModalTools({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: ReactNode;
+}) {
+  const slot = useContext(ModalToolsContext);
+  return open && slot ? createPortal(children, slot) : null;
 }

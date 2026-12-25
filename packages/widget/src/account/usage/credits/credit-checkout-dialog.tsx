@@ -534,9 +534,7 @@ export function CreditCheckoutDialog({
             $1,000.
           </Notice>
         ) : null}
-        <SheetFootnote>
-          Never expires. Used once your monthly allowance runs out.
-        </SheetFootnote>
+        <SheetFootnote>Never expires.</SheetFootnote>
       </>
     );
     actions = (
@@ -563,7 +561,7 @@ export function CreditCheckoutDialog({
               }
               description={
                 option.environment === "test"
-                  ? "Test cards · no real card charge · adds account credits"
+                  ? "Test cards"
                   : `Processed by Stripe · ${formatUsd(option.min_microusd / 1_000_000)} minimum`
               }
               disabled={amount < option.min_microusd}
@@ -630,7 +628,7 @@ export function CreditCheckoutDialog({
           <SheetFootnote className="flex items-center justify-center gap-1.5">
             <LockIcon className="size-3" />
             {selectedCard.environment === "test"
-              ? "Stripe sandbox. Test payments add account credits."
+              ? "Stripe sandbox"
               : "Secured by Stripe. Aomi never sees your card."}
           </SheetFootnote>
         </>
@@ -802,9 +800,7 @@ export function CreditCheckoutDialog({
         {error ? <Notice>{error}</Notice> : null}
         {testFundingAvailable && !unavailable ? (
           <Notice tone="warning">
-            Test payments add credits to this account balance. On Production,
-            those credits can be spent on live Aomi services. Stripe sandbox
-            cards are not charged; Base Sepolia USDC has no mainnet value.
+            Test payments add real credits. No money is charged.
           </Notice>
         ) : null}
         {body}
@@ -835,7 +831,7 @@ function StripeMark({ size = 32 }: { size?: number }) {
 }
 
 /** Circle's USDC mark. */
-function UsdcMark({ size = 32 }: { size?: number }) {
+export function UsdcMark({ size = 32 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 2000 2000" aria-hidden>
       <circle cx="1000" cy="1000" r="1000" fill="#2775ca" />

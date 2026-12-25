@@ -16,7 +16,8 @@ import type {
   AomiConnectionKind,
 } from "@aomi-labs/client";
 import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
+import { ModalTools } from "@/ui/aomi/modal-shell";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { ListGroup, listGroupClass } from "@/ui/aomi/list-group";
 import { LoadingRows } from "@/ui/aomi/loading-pane";
@@ -32,7 +33,6 @@ import {
 } from "@/account/account-management/controls";
 import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
-import { CHILD_INDENT } from "@/account/account-management/wallet-rows";
 import { withAgent } from "@/account/account-management/labels";
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
@@ -158,7 +158,7 @@ function sheetDescription(row: AomiAccountConnection): string {
  * use. Telegram is linked once for the account, so its bots sit under one
  * Telegram row.
  */
-export function ConnectionsSettings() {
+export function ConnectionsSettings({ active }: { active: boolean }) {
   const aomi = useShellAomi();
   const query = useDisplayQuery(connectionsQuery(aomi));
   const { confirm, dialog } = useConfirmDialog();
@@ -270,7 +270,7 @@ export function ConnectionsSettings() {
       data-connection={row.key}
       className={cn(
         "flex min-h-14 items-center gap-3 pr-3",
-        nested ? CHILD_INDENT : "pl-4",
+        nested ? "pl-8" : "pl-4",
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3 py-3">
@@ -365,23 +365,12 @@ export function ConnectionsSettings() {
 
   return (
     <section className="aomi-section-body">
-      <SectionHeader
-        size="page"
-        title="Connected"
-        // The phone page's own title says it.
-        className="max-md:[&_h3]:sr-only"
-        detail="Each one uses only the agent wallets you allow"
-        action={
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className={aomiButton({ variant: "primary", size: "sm" })}
-          >
-            <PlusIcon />
-            Add
-          </button>
-        }
-      />
+      <ModalTools open={active}>
+        <AomiButton variant="primary" size="sm" onClick={() => setAdding(true)}>
+          <PlusIcon />
+          Add
+        </AomiButton>
+      </ModalTools>
       {error || query.error ? (
         <Notice>{error ?? "Couldn’t load your connections."}</Notice>
       ) : null}

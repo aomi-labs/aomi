@@ -220,9 +220,7 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "EVM default wallet: Rabby" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "EVM wallet: Rabby" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Use MetaMask 0x99C7…8900" }),
     );
@@ -259,9 +257,7 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "EVM default wallet: Rabby" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "EVM wallet: Rabby" }));
     fireEvent.click(screen.getByRole("button", { name: "Add a wallet" }));
     expect(adapterState.current.openAddWallet).toHaveBeenCalledTimes(1);
   });

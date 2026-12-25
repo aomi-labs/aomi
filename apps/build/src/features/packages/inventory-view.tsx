@@ -27,7 +27,6 @@ import { UrlLink as Link } from "@/components/url-link";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import {
   LoadingPage,
-  PageHeader,
   pageFrame,
 } from "@/components/control-plane/page";
 import { useActivity } from "@/features/operate/activity";
@@ -199,6 +198,16 @@ function Channels({ agents }: { agents: (Agent | undefined)[] }) {
   );
 }
 
+const New = ({ kind }: { kind: "agent" | "package" }) => (
+  <Link
+    href={`/new?start=${kind}`}
+    className={aomiButton({ variant: "primary" })}
+  >
+    <PlusIcon />
+    New {kind}
+  </Link>
+);
+
 function AgentList({ publisher }: { publisher: Publisher }) {
   const details = useAgents(publisher.agents.map((agent) => agent.id));
   const catalog = usePackageCatalog();
@@ -238,7 +247,14 @@ function AgentList({ publisher }: { publisher: Publisher }) {
               chevron
             />
           }
-          empty={<EmptyState compact title="No agents yet" />}
+          action={<New kind="agent" />}
+          empty={
+            <EmptyState
+              compact
+              title="No agents yet"
+              action={<New kind="agent" />}
+            />
+          }
           renderItem={({ agent, detail }) => {
             const config = detail?.live?.manifest;
             const packages = usedPackages(
@@ -411,7 +427,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
   ].filter((id) => !packages.some((pkg) => pkg.id === id));
   return (
     <>
-      <Card title="Yours" count={packages.length}>
+      <Card title="Yours" count={packages.length} action={<New kind="package" />}>
         <OwnedPackages
           items={packages.map((pkg, index) => ({
             pkg,
@@ -446,22 +462,9 @@ export function InventoryView({ only }: { only: "agents" | "packages" }) {
         <Notice onRetry={() => void refetch()}>{error.message}</Notice>
       </div>
     );
-  const agents = only === "agents";
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title={agents ? "Agents" : "Packages"}
-        actions={
-          <Link
-            href={agents ? "/new?start=agent" : "/new?start=package"}
-            className={aomiButton({ variant: "primary" })}
-          >
-            <PlusIcon />
-            {agents ? "New agent" : "New package"}
-          </Link>
-        }
-      />
-      {agents ? (
+      {only === "agents" ? (
         <AgentList publisher={data} />
       ) : (
         <PackageList publisher={data} />

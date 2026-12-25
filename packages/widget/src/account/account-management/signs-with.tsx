@@ -6,7 +6,6 @@ import type { WalletRow } from "@/wallet/composer/wallet-state";
 import type { WalletFamily } from "@/wallet/types";
 import { PendingMark } from "@/ui/aomi/status-pill";
 import { BrandMark } from "./controls";
-import { FamilyTag } from "./family-tag";
 import {
   walletName,
   familySlots,
@@ -19,8 +18,15 @@ import {
 /** An agent wallet lives on the server, so it is always ready to sign. */
 const ready = (row: WalletRow) => row.kind === "agent" || row.connected;
 
+const slotClass =
+  "flex min-w-0 items-center gap-3 px-4 py-3 text-left outline-none";
+const slotButton = cn(
+  slotClass,
+  "hover:bg-aomi-hover focus-visible:bg-aomi-hover w-full transition-colors",
+);
+
 /**
- * The top of Wallets & access: the address a request starts from for each
+ * The top of the wallets card: the wallet a request starts from on each
  * family. It is a default, not a limit: Aomi may act from the account's other
  * wallets. Each slot opens a picker over every address of that family.
  */
@@ -32,11 +38,11 @@ export function SignsWithStrip({
 }: {
   rows: readonly WalletRow[];
   disabled: boolean;
-  onActivate?: (row: WalletRow) => void;
+  onActivate?: (rows: WalletRow[]) => void;
   onAddWallet?: () => void;
 }) {
   return (
-    <div className="divide-aomi-border grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+    <div className="divide-aomi-border grid grid-cols-2 divide-x">
       {familySlots(rows).map((slot) =>
         slot.current ? (
           <FamilySlot
@@ -73,31 +79,24 @@ function EmptySlot({
 }) {
   const tag = familyTag(family);
   const body = (
-    <>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="type-meta text-aomi-muted flex items-center gap-1.5">
-          <FamilyTag family={family} />
-          default wallet
+    <span className="min-w-0">
+      <span className="type-meta text-aomi-muted block">No {tag} wallet</span>
+      {onAddWallet ? (
+        <span className="type-row flex items-center gap-1.5">
+          <PlusIcon className="size-3.5 shrink-0" />
+          Add one
         </span>
-        <span className="type-control text-aomi-muted flex items-center gap-1.5 truncate">
-          {onAddWallet ? <PlusIcon className="size-3.5 shrink-0" /> : null}
-          {onAddWallet ? `Add ${tag} wallet` : `No ${tag} wallet`}
-        </span>
-      </span>
-    </>
+      ) : null}
+    </span>
   );
-  const className = "flex min-w-0 items-center gap-2 px-4 py-2.5 text-left";
-  if (!onAddWallet) return <div className={className}>{body}</div>;
+  if (!onAddWallet) return <div className={slotClass}>{body}</div>;
   return (
     <button
       type="button"
       aria-label={`Add ${tag} wallet`}
       disabled={disabled}
       onClick={onAddWallet}
-      className={cn(
-        className,
-        "hover:bg-aomi-hover focus-visible:bg-aomi-hover transition-colors outline-none",
-      )}
+      className={slotButton}
     >
       {body}
     </button>
@@ -116,57 +115,55 @@ function FamilySlot({
   rows: WalletRow[];
   current: WalletRow;
   disabled: boolean;
-  onActivate?: (row: WalletRow) => void;
+  onActivate?: (rows: WalletRow[]) => void;
   onAddWallet?: () => void;
 }) {
   const tag = familyTag(family);
-  const hint = current.active ? null : pendingHint(current);
-  // Nothing signs here yet: the slot shows the chosen address waiting for its
-  // step, and clicking it does that step, like its row below.
-  if (!current.active && hint && onActivate)
+  const { title } = rowTitle(current);
+  // Nothing signs here yet: the slot says the step the chosen one needs.
+  const step = current.active ? null : pendingHint(current);
+  const body = (
+    <>
+      <span className={cn("@max-md:hidden", !current.active && "opacity-60")}>
+        <BrandMark brand={walletName(current)} size={20} box={24} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="type-meta text-aomi-muted flex items-center gap-1.5">
+          {current.active ? (
+            <span
+              aria-hidden
+              className="bg-aomi-success size-1.5 shrink-0 rounded-full"
+            />
+          ) : null}
+          <span className="truncate">
+            {current.active
+              ? `Active on ${tag}`
+              : `${tag} · ${step ?? "Pick one"}`}
+          </span>
+        </span>
+        <span
+          className={cn("type-row block truncate", step && "text-aomi-muted")}
+        >
+          {title}
+        </span>
+      </span>
+    </>
+  );
+  // Clicking the slot does that step, like the wallet's row below.
+  if (step && onActivate)
     return (
       <button
         type="button"
-        aria-label={`${hint} (${tag} ${rowTitle(current).title})`}
+        aria-label={`${step} (${tag} ${title})`}
         disabled={disabled}
-        onClick={() => onActivate(current)}
-        className="hover:bg-aomi-hover focus-visible:bg-aomi-hover group relative flex min-w-0 items-center gap-2 px-4 py-2.5 text-left transition-colors outline-none"
+        onClick={() => onActivate([current])}
+        className={slotButton}
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="type-meta text-aomi-muted flex items-center gap-1.5">
-            <FamilyTag family={family} />
-            default wallet
-          </span>
-          <span className="flex min-w-0 items-center gap-1.5 opacity-60">
-            <BrandMark
-              brand={walletName(current)}
-              dot={ready(current) ? "on" : "off"}
-              size={13}
-              box={16}
-            />
-            <span className="type-control truncate font-medium">
-              {rowTitle(current).title}
-              <span className="text-aomi-muted font-normal">
-                {" · "}
-                <span className="font-mono">
-                  {shortAddress(current.address)}
-                </span>
-                {rowEmail(current) ? ` · ${rowEmail(current)}` : null}
-              </span>
-            </span>
-          </span>
-        </span>
+        {body}
         {current.activating ? (
           <PendingMark />
         ) : (
-          // Overlays the line's end on hover, so the email gets the full width.
-          <span
-            data-hint
-            className="type-meta text-aomi-muted from-aomi-hover pointer-events-none absolute inset-y-0 right-0 hidden items-center gap-0.5 bg-gradient-to-l from-70% to-transparent pr-3.5 pl-10 whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-fine:inline-flex"
-          >
-            {hint}
-            <CaretRightIcon className="size-3" />
-          </span>
+          <CaretRightIcon className="text-aomi-muted size-3.5 shrink-0" />
         )}
       </button>
     );
@@ -207,7 +204,7 @@ function FamilySlot({
   };
   return (
     <Menu
-      label={`${tag} default wallet: ${rowTitle(current).title}`}
+      label={`${tag} wallet: ${title}`}
       disabled={disabled}
       contentClassName="w-80"
       value={current.active ? current.key : ""}
@@ -217,7 +214,7 @@ function FamilySlot({
       }))}
       onChange={(key) => {
         const row = rows.find((one) => one.key === key);
-        if (row && !row.active) onActivate?.(row);
+        if (row && !row.active) onActivate?.([row]);
       }}
       footer={
         onAddWallet &&
@@ -235,35 +232,12 @@ function FamilySlot({
     >
       <button
         type="button"
-        aria-label={`${tag} default wallet: ${rowTitle(current).title}`}
+        aria-label={`${tag} wallet: ${title}`}
         disabled={disabled}
-        className="hover:bg-aomi-hover focus-visible:bg-aomi-hover flex min-w-0 items-center gap-2 px-4 py-2.5 text-left transition-colors outline-none"
+        className={slotButton}
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="type-meta text-aomi-muted flex items-center gap-1.5">
-            <FamilyTag family={family} />
-            default wallet
-          </span>
-          <span
-            className={cn(
-              "flex min-w-0 items-center gap-1.5",
-              !current.active && !current.connected && "opacity-60",
-            )}
-          >
-            <BrandMark brand={walletName(current)} size={13} box={16} />
-            <span className="type-control truncate font-medium">
-              {rowTitle(current).title}
-              <span className="text-aomi-muted font-normal">
-                {" · "}
-                <span className="font-mono">
-                  {shortAddress(current.address)}
-                </span>
-                {rowEmail(current) ? ` · ${rowEmail(current)}` : null}
-              </span>
-            </span>
-          </span>
-        </span>
-        <CaretDownIcon className="text-aomi-fg size-4 shrink-0" />
+        {body}
+        <CaretDownIcon className="text-aomi-muted size-3.5 shrink-0" />
       </button>
     </Menu>
   );

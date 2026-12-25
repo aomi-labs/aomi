@@ -79,8 +79,8 @@ describe("billing settings", () => {
       render(<BillingSettings />);
     });
 
-    expect(await screen.findByText(/of \$5\.00 left/)).toBeTruthy();
-    expect(screen.getByText("$4.20")).toBeTruthy();
+    expect(await screen.findByText("of $5.00")).toBeTruthy();
+    expect(screen.getByText(/^Used first · resets/)).toBeTruthy();
     expect(screen.getByText("Added balance")).toBeTruthy();
     expect(screen.getAllByText("$0.00").length).toBeGreaterThanOrEqual(1);
     expect(
@@ -106,12 +106,13 @@ describe("billing settings", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Usage" }));
 
-    expect(await screen.findByText("Spend breakdown")).toBeTruthy();
-    expect(screen.getAllByText("$0.80").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("100% compute · 0% on-chain")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "About Spend breakdown" }),
+      await screen.findByRole("img", { name: /^Spent each day in/ }),
     ).toBeTruthy();
+    expect(screen.getAllByText("$0.80").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("1 turn")).toBeTruthy();
+    expect(screen.getAllByText("No charges")).toHaveLength(2);
+    expect(screen.getByText("Full statement")).toBeTruthy();
   });
 
   it("turns account auth failures into an actionable message", async () => {

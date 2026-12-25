@@ -18,14 +18,11 @@
    embedded widget cannot animate another widget's active chat. */
 .aomi-widget {
   --aui-thread-status-color: transparent;
-  --animate-aui-thread-status: none;
 }
 
 .aomi-widget:has(> [data-current-thread-status="run"]) {
   --aui-thread-status-display: block;
   --aui-thread-status-color: var(--aomi-accent-strong);
-  --animate-aui-thread-status: auiThreadStatusPulse var(--aomi-loop-pulse)
-    cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 .aomi-widget:has(> [data-current-thread-status="sign"]) {
@@ -40,24 +37,11 @@
 .aui-thread-list-item[data-active] .aui-thread-status {
   display: var(--aui-thread-status-display, none);
   background-color: var(--aui-thread-status-color);
-  animation: var(--animate-aui-thread-status);
 }
 
 .aui-thread-list-item[data-awaiting-approval] .aui-thread-status {
   display: block;
   background-color: var(--aomi-warning);
-}
-
-@keyframes auiThreadStatusPulse {
-  50% {
-    opacity: 0.5;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .aui-thread-list-item[data-active] .aui-thread-status {
-    animation: none;
-  }
 }
 
 @theme inline {
@@ -341,10 +325,10 @@
    come from design-tokens.css.
 
    Titles and sections, one rule:
-   - Full pages (every Build page through `PageHeader`, the Settings page)
-     use `type-title-page` 24 for the page title. A heading over a section is
-     `type-section-page` 18 in Settings (`SectionHeader size="page"`) and
-     `type-section` 15 in Build, whose pages hold many small sections.
+   - A page is named once. The top bar carries it in `type-title` 20 (Chat's
+     pages, Build's pages in the sidebar); one package, agent or run, and a
+     Settings page, use `type-title-page` 24. No heading repeats it.
+   - Every heading over a section is `type-section` 15 (`SectionHeader`).
    - Inside a Chat panel, modal, sheet, dialog or the activity panel, use
      `type-title` 20 and `type-section` 15 (the `SectionHeader` default).
 
@@ -1124,14 +1108,16 @@
 .aui-living-mark[data-state="hello"] [data-mark="ring"] {
   animation: aui-mark-hello 0.7s var(--aomi-ease-out);
 }
+/* It moves when something changes, then rests: one hop as the work starts or
+   goes on, two nudges when it needs you. The words say it is still working. */
 .aui-living-mark[data-state="work"] [data-mark="lap"] {
-  animation: aui-mark-hop 1.5s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+  animation: aui-mark-hop 1s cubic-bezier(0.5, 0, 0.2, 1);
 }
 .aui-living-mark[data-state="work"] [data-mark="ring"] {
-  animation: aui-mark-squash 1.5s linear infinite;
+  animation: aui-mark-squash 1s linear;
 }
 .aui-living-mark[data-state="wait"] [data-mark="ring"] {
-  animation: aui-mark-ask 1.9s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+  animation: aui-mark-ask 1.1s cubic-bezier(0.3, 0, 0.3, 1) 2;
 }
 .aui-living-mark[data-state="done"] [data-mark="ring"] {
   animation: aui-mark-land 0.52s var(--aomi-ease-out);

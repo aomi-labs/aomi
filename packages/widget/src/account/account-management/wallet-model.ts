@@ -1,7 +1,6 @@
 import type { LinkedAuthAccount } from "@/wallet/account/types";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
-import { plural } from "@/lib/format";
 
 type LoginProvider = "privy";
 
@@ -57,13 +56,6 @@ export const rowEmail = (row: WalletRow) =>
     ? row.loginEmail
     : undefined;
 
-/** `EVM/SVM`, `EVM` or `SVM`: the families a set of addresses covers. */
-export const familyList = (families: readonly WalletFamily[]) =>
-  (["evm", "svm"] as const)
-    .filter((family) => families.includes(family))
-    .map(familyTag)
-    .join("/");
-
 /** What clicking a row that needs a step will do, shown on hover. */
 export function pendingHint(row: WalletRow): string | null {
   if (row.pendingStep === "switch") return `Switch in ${walletName(row)}`;
@@ -92,7 +84,7 @@ export function familySlots(rows: readonly WalletRow[]) {
 }
 
 /**
- * Wallets (linked external addresses, then the one waiting to be verified), then one
+ * Wallet apps (then an address waiting to be verified), then one
  * group per Privy login with its addresses. The account graph does
  * not say which login owns an embedded address, so a provider's addresses
  * sit under its first login.
@@ -101,7 +93,7 @@ export function walletSections(
   rows: readonly WalletRow[],
   unlinked: WalletRow | undefined,
   signInMethods: readonly LinkedAuthAccount[],
-): { wallets: WalletRow[]; logins: LoginGroup[] } {
+): { wallets: WalletRow[][]; logins: LoginGroup[] } {
   const byProvider = new Map<LoginProvider, WalletRow[]>();
   const wallets: WalletRow[] = [];
   for (const row of rows) {
@@ -115,7 +107,6 @@ export function walletSections(
     if (row.linked)
       byProvider.set(provider, [...(byProvider.get(provider) ?? []), row]);
   }
-  if (unlinked) wallets.push(unlinked);
   const familyFirst = (list: WalletRow[] = []) =>
     [...list].sort(
       (a, b) => Number(a.family === "svm") - Number(b.family === "svm"),
@@ -139,13 +130,13 @@ export function walletSections(
       rows: familyFirst(list),
     });
   }
-  return { wallets, logins };
-}
-
-export function addressSummary(rows: readonly WalletRow[]): string {
-  const linked = rows.filter((row) => row.linked);
-  const here = linked.filter((row) => row.connected).length;
-  return `${plural(linked.length, "address", "addresses")} · ${here} on this device`;
+  return {
+    wallets: [
+      ...walletGroups(wallets).map((group) => group.rows),
+      ...(unlinked ? [[unlinked]] : []),
+    ],
+    logins,
+  };
 }
 
 /** One wallet as the account list shows it: its addresses, EVM first. */

@@ -12,6 +12,7 @@ import {
 import { AomiButton } from "@/ui/aomi/button";
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
 import { LoadingLine, LoadingRows, loadingIn } from "@/ui/aomi/loading-pane";
+import { Menu } from "@/ui/aomi/menu";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { EmptyState } from "@/ui/aomi/empty-state";
@@ -23,18 +24,13 @@ import {
   useAccountCredits,
 } from "@/account/use-account-credits";
 import { useUsageStatement } from "./use-usage-statement";
-import {
-  MatrixTable,
-  PeriodTotalHero,
-  SpendBreakdownSection,
-  StatTile,
-  USAGE_MATRIX_HINT,
-} from "./usage-shared";
+import { MatrixTable, USAGE_MATRIX_HINT } from "./usage-shared";
+import { MonthChart } from "./month-chart";
 import type { MonthlyStatement } from "./types";
 import { CreditCheckoutDialog } from "./credits/credit-checkout-dialog";
 import { PaymentsTable } from "./credits/payments-table";
 import { billingFromPosition, type Billing } from "./credits/format";
-import { formatUsd, plural } from "@/lib/format";
+import { formatMonth, formatUsd } from "@/lib/format";
 import { FadeNext } from "@/ui/aomi/motion";
 import { RollingNumber } from "@/ui/aomi/rolling-number";
 import { cn } from "@/lib/cn";
@@ -118,7 +114,7 @@ function Overview({
           {[0, 1].map((card) => (
             <div
               key={card}
-              className="border-aomi-border bg-aomi-raised rounded-card flex h-32 flex-col justify-between border px-[18px] py-4"
+              className="border-aomi-border bg-aomi-raised rounded-card flex h-30 flex-col justify-between border px-4 py-3.5"
             >
               <LoadingLine className="h-4 w-32" />
               <LoadingLine className="h-7 w-24" />
@@ -147,12 +143,12 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-col gap-3.5 border px-[18px] py-3.5">
-      <div className="flex items-center justify-between gap-3">
+    <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-col gap-3 border px-4 py-3.5">
+      <div className="flex h-6 items-center justify-between gap-3">
         <span className="type-section">{title}</span>
         {aside}
       </div>
-      {children}
+      <div className="flex min-h-14 items-center gap-4">{children}</div>
     </div>
   );
 }
@@ -164,24 +160,16 @@ function AllowanceCard({ billing, plan }: { billing: Billing; plan: string }) {
       aside={<StatusPill>{`${plan} plan`}</StatusPill>}
     >
       {billing.allowanceUsd > 0 ? (
-        <div className="flex items-center gap-4 pb-1">
+        <>
           <AllowanceRing left={billing.allowanceLeft} size={56} />
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="type-title tabular-nums">
-              {formatUsd(billing.allowanceLeftUsd)}{" "}
-              <span className="text-aomi-muted type-meta font-medium whitespace-nowrap">
-                of {formatUsd(billing.allowanceUsd)} left
-              </span>
-            </span>
-            <span className="type-meta text-aomi-muted">
-              Resets {billing.resetsOn} · used before your balance
-            </span>
-          </div>
-        </div>
+          <Money
+            value={formatUsd(billing.allowanceLeftUsd)}
+            of={`of ${formatUsd(billing.allowanceUsd)}`}
+            detail={`Used first · resets ${billing.resetsOn}`}
+          />
+        </>
       ) : (
-        <p className="type-meta text-aomi-muted pb-1">
-          No monthly allowance on your plan.
-        </p>
+        <p className="type-meta text-aomi-muted">Not on this plan</p>
       )}
     </Card>
   );
@@ -199,19 +187,36 @@ function BalanceCard({
       title="Added balance"
       aside={<span className="type-meta text-aomi-muted">Never expires</span>}
     >
-      <div className="flex items-end justify-between gap-3 pb-1">
-        <div className="flex flex-col gap-1">
-          <RollingNumber
-            value={formatUsd(billing.balanceUsd)}
-            className="type-amount"
-          />
-        </div>
-        <AomiButton variant="primary" onClick={onAddFunds}>
-          <PlusIcon />
-          Add funds
-        </AomiButton>
-      </div>
+      <Money value={formatUsd(billing.balanceUsd)} detail="Used next" />
+      <AomiButton variant="primary" onClick={onAddFunds}>
+        <PlusIcon />
+        Add funds
+      </AomiButton>
     </Card>
+  );
+}
+
+function Money({
+  value,
+  of,
+  detail,
+}: {
+  value: string;
+  of?: string;
+  detail: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="type-title tabular-nums">
+        <RollingNumber value={value} />
+        {of ? (
+          <span className="text-aomi-muted type-meta ml-1.5 font-sans font-normal whitespace-nowrap">
+            {of}
+          </span>
+        ) : null}
+      </span>
+      <span className="type-meta text-aomi-muted">{detail}</span>
+    </div>
   );
 }
 
@@ -222,47 +227,18 @@ function MonthSoFar({
   month: MonthlyStatement;
   onSeeUsage: () => void;
 }) {
-  const turns = month.agents.reduce((sum, agent) => sum + agent.model.turns, 0);
-  const calls = month.agents.reduce(
-    (sum, agent) => sum + (agent.tool?.calls ?? 0),
-    0,
-  );
-  const txns = month.agents.reduce(
-    (sum, agent) => sum + (agent.outcome?.txns ?? 0),
-    0,
-  );
-  const { summary } = month;
   return (
     <section className="flex flex-col gap-2.5">
       <SectionHeader
-        size="page"
         title={`${month.period.periodLabel.split(" ")[0]} so far`}
-        detail={`${formatUsd(summary.totalUsd)} spent`}
+        detail={formatUsd(month.summary.totalUsd)}
         action={
           <AomiButton size="sm" onClick={onSeeUsage}>
             See usage
           </AomiButton>
         }
       />
-      <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-        <StatTile
-          label="Models"
-          value={formatUsd(summary.modelUsd)}
-          detail={plural(turns, "turn")}
-        />
-        <StatTile
-          label="Tool calls"
-          value={formatUsd(summary.toolUsd)}
-          muted={calls === 0}
-          detail={calls ? `${calls} calls` : "No charges"}
-        />
-        <StatTile
-          label="On-chain"
-          value={formatUsd(summary.onchainUsd)}
-          muted={txns === 0}
-          detail={txns ? plural(txns, "transaction") : "No charges"}
-        />
-      </div>
+      <MonthChart month={month} />
     </section>
   );
 }
@@ -278,18 +254,19 @@ function Payments({
   const entries = ledger.data?.entries ?? [];
   return (
     <section className="flex flex-col gap-2.5">
-      <SectionHeader
-        size="page"
-        title="Payments"
-        count={entries.length || undefined}
-        action={
-          onSeeAll && entries.length ? (
-            <AomiButton size="sm" onClick={onSeeAll}>
-              All payments
-            </AomiButton>
-          ) : undefined
-        }
-      />
+      {full ? null : (
+        <SectionHeader
+          title="Payments"
+          count={entries.length || undefined}
+          action={
+            entries.length ? (
+              <AomiButton size="sm" onClick={onSeeAll}>
+                All payments
+              </AomiButton>
+            ) : undefined
+          }
+        />
+      )}
       {ledger.isPending ? (
         <LoadingRows label="Loading payments" />
       ) : ledger.isError ? (
@@ -307,58 +284,56 @@ function Payments({
   );
 }
 
-/** The month's statement: total, breakdown, by-agent matrix, full statement. */
+/** One month: what it cost, by day, by kind and by agent. */
 function UsageView() {
   const statement = useUsageStatement();
   const month = statement.month;
-  if (!month) {
-    return statement.status === "error" ? (
-      <Notice onRetry={statement.retry}>
-        {statement.error ?? "Couldn’t load usage."}
-      </Notice>
-    ) : (
-      <LoadingRows label="Loading usage" header rows={4} />
-    );
-  }
   return (
     <>
-      <PeriodTotalHero
-        periodLabel={month.period.periodLabel}
-        totalUsd={month.summary.totalUsd}
-      />
-      <SpendBreakdownSection month={month} />
-      {month.agents.length > 0 ? (
-        <section className="flex flex-col gap-2.5">
-          <SectionHeader
-            size="page"
-            title="By agent"
-            detail="This period"
-            help={USAGE_MATRIX_HINT}
-          />
-          <MatrixTable month={month} />
-        </section>
-      ) : (
-        <div className={listGroupClass}>
-          <EmptyState
-            compact
-            icon={<GaugeIcon />}
-            title="No usage yet"
-            description="Usage this month shows up here by agent."
-          />
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-0.5">
+          <span className="type-meta text-aomi-muted">Spent</span>
+          <span className="type-title tabular-nums">
+            {month ? formatUsd(month.summary.totalUsd) : "–"}
+          </span>
         </div>
+        <Menu
+          label="Month"
+          align="end"
+          value={statement.selectedKey}
+          options={statement.monthKeys.map((key) => ({
+            id: key,
+            label: formatMonth(`${key}-01`),
+          }))}
+          onChange={statement.selectMonth}
+        />
+      </div>
+      {month ? (
+        <>
+          <MonthChart month={month} />
+          <section className="flex flex-col gap-2.5">
+            <SectionHeader title="By agent" help={USAGE_MATRIX_HINT} />
+            {month.agents.length > 0 ? (
+              <MatrixTable month={month} />
+            ) : (
+              <div className={listGroupClass}>
+                <EmptyState compact icon={<GaugeIcon />} title="No usage yet" />
+              </div>
+            )}
+          </section>
+        </>
+      ) : statement.status === "error" ? (
+        <Notice onRetry={statement.retry}>
+          {statement.error ?? "Couldn’t load usage."}
+        </Notice>
+      ) : (
+        <LoadingRows label="Loading usage" header rows={4} />
       )}
       <Link
         href="/statement"
         className="border-aomi-border bg-aomi-raised hover:bg-aomi-surface group rounded-card flex items-center justify-between gap-3 border px-4 py-3.5 transition-colors"
       >
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="type-row leading-none font-normal">
-            Full statement
-          </span>
-          <span className="text-aomi-muted type-meta leading-snug">
-            Itemized lines, past months, and filters
-          </span>
-        </div>
+        <span className="type-row font-normal">Full statement</span>
         <CaretRightIcon
           size={14}
           className="text-aomi-muted group-hover:text-aomi-fg shrink-0 transition-colors"

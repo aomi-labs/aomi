@@ -348,7 +348,6 @@ function PortfolioContents() {
               >
                 <SectionHeader
                   title="Tokens"
-                  size="page"
                   count={matchingTokens.length}
                   action={
                     <span className="text-aomi-muted type-meta tabular-nums">
@@ -393,7 +392,6 @@ function PortfolioContents() {
               >
                 <SectionHeader
                   title="Positions"
-                  size="page"
                   count={matchingMarkets.length}
                   action={
                     <span className="text-aomi-muted type-meta tabular-nums">

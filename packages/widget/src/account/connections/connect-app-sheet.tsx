@@ -111,11 +111,7 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
   if (!app)
     return (
       <SheetStack depth={0} onClose={onClose}>
-        <SheetHeader
-          title="Connect an app"
-          description="Use your account and agent wallet from somewhere else."
-          onClose={onClose}
-        />
+        <SheetHeader title="Connect an app" onClose={onClose} />
         <div className={sheetBody}>
           <section className="flex flex-col gap-2">
             <SectionHeader title="AI clients" detail="Over MCP" />

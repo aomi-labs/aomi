@@ -76,8 +76,7 @@ export function ConnectionManage({
           {connection.ask_only ? (
             <p className="type-meta text-aomi-muted flex items-start gap-1.5">
               <LockIcon className="mt-px size-3.5 shrink-0" />
-              This connection asks before every trade. That was set when it
-              connected.
+              Asks before every trade.
             </p>
           ) : null}
         </div>

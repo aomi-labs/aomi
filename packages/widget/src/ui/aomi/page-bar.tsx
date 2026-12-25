@@ -21,9 +21,12 @@ import { SearchField } from "./search-field";
 export function PageBar({
   tabs,
   toolsRef,
+  end,
   children,
 }: {
   tabs?: ReactNode;
+  /** The page's own button, last on the line. */
+  end?: ReactNode;
   /** Where a list inside the page puts its own `PageTools`. */
   toolsRef?: Ref<HTMLDivElement>;
   /** `PageTools`. */
@@ -31,18 +34,23 @@ export function PageBar({
 }) {
   return (
     <div className="bg-aomi-bg @container sticky top-0 z-10 -mx-2 px-2">
-      <div className="border-aomi-border flex flex-col gap-x-4 @xl:min-h-11 @xl:flex-row @xl:items-center @xl:border-b">
+      <div className="@xl:border-aomi-border flex flex-wrap items-stretch @xl:min-h-11 @xl:flex-nowrap @xl:items-center @xl:gap-x-4 @xl:border-b">
         {tabs ? (
-          <div className="border-aomi-border min-w-0 shrink-0 @max-xl:border-b">
+          <div className="@max-xl:border-aomi-border min-w-0 shrink-0 @max-xl:flex-1 @max-xl:border-b">
             {tabs}
           </div>
         ) : null}
         <div
           ref={toolsRef}
-          className="flex min-w-0 flex-1 flex-col justify-center empty:hidden"
+          className="flex min-w-0 flex-1 flex-col justify-center empty:hidden @max-xl:order-1 @max-xl:basis-full"
         >
           {children}
         </div>
+        {end ? (
+          <div className="@max-xl:border-aomi-border ml-auto flex shrink-0 items-center gap-1 @max-xl:border-b @max-xl:pl-2">
+            {end}
+          </div>
+        ) : null}
       </div>
     </div>
   );

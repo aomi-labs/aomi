@@ -1105,7 +1105,6 @@ export function PolicyAuthorityPicker({
     >
       <SectionHeader
         title="Policy change authority"
-        size="page"
         className="px-0"
         action={
           <Segmented

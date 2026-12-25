@@ -113,7 +113,6 @@ function CreateWorkspace() {
   if (signedIn && !confirmed)
     return (
       <section className="space-y-4 px-4 pt-8 pb-16 sm:px-8">
-        <h1 className="type-section-page">Create with AI</h1>
         <p>
           AI usage is charged to Aomi account <strong>{owner}</strong>. GitHub{" "}
           <strong>@{account.githubLogin}</strong> authorizes publishing.
@@ -133,7 +132,6 @@ function CreateWorkspace() {
   return (
     <div className="grid min-h-[70vh] gap-6 px-4 pt-8 pb-16 sm:px-8 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
       <section className="min-w-0">
-        <h1 className="type-section-page mb-2">Create with AI</h1>
         <p className="text-aomi-muted mb-4">
           Describe a skill or pure computation tool. Review its source and
           checks before publishing.

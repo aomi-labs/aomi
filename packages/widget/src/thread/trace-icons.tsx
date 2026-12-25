@@ -28,6 +28,7 @@ import {
   PlugsIcon,
   ProhibitIcon,
   PuzzlePieceIcon,
+  QuestionIcon,
   ReceiptIcon,
   PlanetIcon,
   ScissorsIcon,
@@ -79,6 +80,7 @@ const GLYPHS: Record<string, TraceIconComponent> = {
   // Prepared or staged alike: one transaction ready to review.
   prepare: ListChecksIcon,
   prohibit: ProhibitIcon,
+  question: QuestionIcon,
   quote: TagIcon,
   // A pile: the host's glyph on a count of transactions; counts only.
   receipt: StackIcon,

@@ -82,6 +82,7 @@ export function ListPanel<T>({
   filters,
   header,
   empty,
+  action,
   layout = "table",
   height = "panel",
 }: {
@@ -98,6 +99,8 @@ export function ListPanel<T>({
   header?: ReactNode;
   /** Shown in place of the list when there are no rows at all. */
   empty: ReactNode;
+  /** The page's own button, last on the search line. */
+  action?: ReactNode;
   layout?: "table" | "rows";
   /** `page` for a list that is the page's main content (taller scroll area). */
   height?: "panel" | "page";
@@ -145,7 +148,7 @@ export function ListPanel<T>({
 
   return (
     <>
-      {showSearch || showFilter ? (
+      {showSearch || showFilter || action ? (
         <div className="flex flex-wrap items-center gap-2 p-2.5">
           <p role="status" className="sr-only">
             {shown.length === items.length
@@ -184,6 +187,7 @@ export function ListPanel<T>({
               }))}
             />
           ) : null}
+          {action ? <div className="ml-auto">{action}</div> : null}
         </div>
       ) : null}
       {header}

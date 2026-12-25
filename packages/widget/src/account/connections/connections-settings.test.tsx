@@ -339,7 +339,7 @@ describe("Connections tab", () => {
     fireEvent.click(within(menuOf("Claude")).getByText("Manage"));
     const sheet = await screen.findByRole("dialog");
     expect(
-      await within(sheet).findByText(/asks before every trade/),
+      await within(sheet).findByText(/Asks before every trade/),
     ).toBeInTheDocument();
     expect(await within(sheet).findAllByText("Ask")).toHaveLength(2);
     expect(within(sheet).queryByRole("button", { name: /: Ask/ })).toBeNull();

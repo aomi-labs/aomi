@@ -325,14 +325,15 @@ const Header: FC<HeaderProps> = ({
   const marked = useAgentIncludesUnverified();
   const meta = getThreadMetadata(currentThreadId);
   const { page } = useFrameNavigation();
-  const currentTitle =
+  // A page is named here and nowhere else; a chat shows its own title.
+  const pageTitle =
     page.name === "workflows"
       ? "Workflows"
       : page.name === "portfolio"
         ? "Portfolio"
-        : meta?.title && meta.title.toLowerCase() !== "new chat"
-          ? meta.title
-          : null;
+        : null;
+  const chatTitle =
+    meta?.title && meta.title.toLowerCase() !== "new chat" ? meta.title : null;
 
   return (
     <header
@@ -347,11 +348,11 @@ const Header: FC<HeaderProps> = ({
           className="shrink-0 max-md:size-9 max-md:[&_svg]:size-5"
         />
       )}
-      {currentTitle && (
-        <span className="type-row hidden truncate md:block">
-          {currentTitle}
-        </span>
-      )}
+      {pageTitle ? (
+        <h1 className="type-title truncate">{pageTitle}</h1>
+      ) : chatTitle ? (
+        <span className="type-row hidden truncate md:block">{chatTitle}</span>
+      ) : null}
       {marked && <UnverifiedAgentMark />}
       <div className="ml-auto flex min-w-0 items-center gap-2.5">
         {withControl && <ControlBar {...controlBarProps} />}

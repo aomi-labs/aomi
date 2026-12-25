@@ -15,7 +15,6 @@ import {
   MODEL_COLS,
   OutcomeTable,
   SectionHeading,
-  SpendBreakdownSection,
   StatementSection,
   USAGE_MATRIX_HINT,
 } from "./usage-shared";
@@ -25,30 +24,11 @@ import { Segmented } from "@/ui/aomi/segmented";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { dataTable } from "@/ui/aomi/data-table";
-import { formatUsd } from "@/lib/format";
+import { formatMonth, formatUsd } from "@/lib/format";
+import { MonthChart } from "./month-chart";
 
 type View = "byAgent" | "itemized";
 type Subject = "all" | "model" | "tool" | "onchain";
-
-/** `"2026-07"` → `"Jul 2026"` for the month picker. */
-function monthKeyShortLabel(key: string): string {
-  const [year, month] = key.split("-").map(Number);
-  const names = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-  return `${names[month - 1] ?? key} ${year}`;
-}
 
 const SUBJECTS: { id: Subject; label: string }[] = [
   { id: "all", label: "All" },
@@ -148,14 +128,14 @@ export function StatementView() {
                 value={statement.selectedKey}
                 options={statement.monthKeys.map((key) => ({
                   id: key,
-                  label: monthKeyShortLabel(key),
+                  label: formatMonth(`${key}-01`),
                 }))}
                 onChange={selectMonth}
               />
             </StatementPeriodHero>
           </header>
 
-          <SpendBreakdownSection month={month} />
+          <MonthChart month={month} />
 
           <AllowanceSettlementSection
             month={month}

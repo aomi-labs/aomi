@@ -153,13 +153,7 @@ export function ReleasesView() {
   return (
     <div className={pageFrame}>
       <PageHeader
-        title="Releases"
-        description={
-          <p>
-            Publish from New, the CLI or CI. Promoting a package makes it live.
-            Selecting an agent configuration does not guarantee its packages are ready.
-          </p>
-        }
+        description="Promote a release to make it live."
         actions={
           <button
             type="button"

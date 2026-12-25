@@ -261,40 +261,24 @@ const manage = async (name: string) => {
 const writes = () => calls.filter((call) => call.method !== "GET");
 
 describe("Agent wallets band", () => {
-  it("shows the three most recent without agent labels, the EVM/SVM rows under the active one, then Show all and Archived", async () => {
+  it("shows the three most recent without agent labels, their addresses in the row, then Show all and Archived", async () => {
     await renderSection();
     expect(
-      screen.getByText(
-        "Hosted by Aomi · each connection has an ask mode on it",
-      ),
+      screen.getByText("Aomi signs, inside your policies"),
     ).toBeInTheDocument();
     const shown = Array.from(
       document.querySelectorAll("[data-agent-wallet]"),
     ).map((node) => node.getAttribute("data-agent-wallet"));
     expect(shown).toEqual(["g-trading", "g-world", "g-hoodit"]);
-    // Every parent reads "N addresses · EVM/SVM"; no connection count.
-    expect(parent("g-trading")).toHaveTextContent("2 addresses · EVM/SVM");
+    expect(
+      parent("g-trading").querySelectorAll("[data-wallet-row]"),
+    ).toHaveLength(2);
     expect(parent("g-trading")).not.toHaveTextContent(/connection/);
     // Rows name no agent; Paused sits at the row's end.
-    expect(parent("g-world")).toHaveTextContent("0 addresses");
     expect(within(parent("g-world")).queryByText("used by World")).toBeNull();
     expect(within(parent("g-hoodit")).getByText("Paused")).toBeTruthy();
-    // The active wallet starts open, its SVM child row striped Active.
-    const toggle = within(parent("g-trading")).getByRole("button", {
-      name: "Hide Trading addresses",
-    });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const active = parent("g-trading").querySelector("[data-active]")!;
-    expect(active).toHaveTextContent("Trading");
-    expect(within(active as HTMLElement).getByText("Active")).toBeTruthy();
-    fireEvent.click(toggle);
-    expect(parent("g-trading").querySelector("[data-wallet-row]")).toBeNull();
-    // Wallets without addresses have nothing to expand.
-    expect(
-      within(parent("g-world")).queryByRole("button", {
-        name: /^(Show|Hide) /,
-      }),
-    ).toBeNull();
+    expect(within(parent("g-trading")).getByText("Active")).toBeTruthy();
+    expect(within(parent("g-world")).queryByText("Active")).toBeNull();
     // The rest open in place, under the three; no sheet and no band menu.
     const all = screen.getByRole("button", {
       name: "Show all 4 agent wallets",
@@ -311,7 +295,7 @@ describe("Agent wallets band", () => {
     expect(screen.queryByText("Pause all")).toBeNull();
     expect(screen.queryByText("Old")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
-    expect(parent("g-old")).toHaveTextContent("2 addresses");
+    expect(parent("g-old")).toHaveTextContent("Old");
     for (const gone of ["$", "Export", "Use for an agent", "Lock"])
       expect(screen.queryByText(gone)).toBeNull();
   });
@@ -351,7 +335,7 @@ describe("Agent wallets band", () => {
     expect(screen.queryByText("Keyless")).toBeNull();
   });
 
-  it("renders a wallet with one address as that address row", async () => {
+  it("names the address of a wallet that has one", async () => {
     const solo = wallet("g-solo", "Solo", {
       addresses: [{ family: "evm", address: SOLO, wallet_id: "w_14" }],
     });
@@ -359,9 +343,6 @@ describe("Agent wallets band", () => {
     await renderSection([...rows, agentRow(SOLO, "14", false, "Solo")]);
     const row = parent("g-solo");
     expect(row.querySelectorAll("[data-wallet-row]")).toHaveLength(1);
-    expect(
-      within(row).queryByRole("button", { name: /^(Show|Hide) / }),
-    ).toBeNull();
     expect(within(row).getByText("Solo")).toBeInTheDocument();
     // Its ⋯ is the wallet's own menu; copy stays on the row, the explorer
     // lives in Manage › Receive.
@@ -393,9 +374,7 @@ describe("Agent wallets band", () => {
   it("resumes everything when all wallets were paused", async () => {
     list.pause_all = true;
     await renderSection();
-    expect(
-      screen.getByText("Hosted by Aomi · all paused, nothing signs"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("All paused, nothing signs")).toBeInTheDocument();
     await act(async () =>
       fireEvent.click(screen.getByRole("button", { name: "Resume all" })),
     );

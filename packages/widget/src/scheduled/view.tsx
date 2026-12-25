@@ -39,15 +39,10 @@ export function ScheduledView({
       <div className={pageLayout}>
         {viewer ? (
           <Hub key={viewer} owner={viewer} tab={tab ?? "saved"} id={id} />
+        ) : restoring ? (
+          <LoadState list what="your workflows" />
         ) : (
-          <>
-            <h2 className="type-title-page">Workflows</h2>
-            {restoring ? (
-              <LoadState list what="your workflows" />
-            ) : (
-              <SignInPrompt />
-            )}
-          </>
+          <SignInPrompt />
         )}
       </div>
     </div>

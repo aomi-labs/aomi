@@ -22,7 +22,6 @@ import {
 import { UrlLink as Link } from "@/components/url-link";
 import {
   LoadingPage,
-  PageHeader,
   pageFrame,
 } from "@/components/control-plane/page";
 import { total, totalHourly, useActivity } from "@/features/operate/activity";
@@ -340,15 +339,6 @@ export function OverviewView() {
 
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title="Overview"
-        actions={
-          <Link href="/new" className={aomiButton({ variant: "primary" })}>
-            <PlusIcon />
-            New
-          </Link>
-        }
-      />
       <Blocked
         agents={data.agents.filter((agent) => agent.status === "needs_rebuild")}
       />

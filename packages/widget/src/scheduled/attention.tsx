@@ -30,7 +30,6 @@ export function Attention({
     <section aria-label={STATES.toSign.label} className="flex flex-col gap-3">
       <SectionHeader
         title={STATES.toSign.label}
-        size="page"
         count={runs.length}
         action={
           runs.length > SHOWN && (

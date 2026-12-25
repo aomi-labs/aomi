@@ -375,13 +375,14 @@ function Sidebar({
   );
 }
 
-/** The top bar title: the page's name, or `Section / name` under a section. */
+/** The top bar is the page's title: its name, or `Section / name` under a
+ * section, whose page then has the full title. */
 function TopBarTitle({ pathname }: { pathname: string }) {
   const item = activeItem(pathname);
   if (!item) return null;
   const rest = pathname.slice(item.href.length + 1);
   if (!item.detail || !rest)
-    return <span className="type-row font-normal">{item.label}</span>;
+    return <h1 className="type-title truncate">{item.label}</h1>;
   return (
     <span className="flex min-w-0 items-center gap-2 type-row font-normal">
       <Link href={item.href} className="text-aomi-muted hover:text-aomi-fg">

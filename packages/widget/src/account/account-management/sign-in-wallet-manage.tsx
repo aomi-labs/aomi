@@ -30,7 +30,7 @@ export function SignInWalletManage({
   onClose,
 }: {
   wallet: ManagedWallet;
-  onRename?: (row: WalletRow, label: string | null) => Promise<boolean>;
+  onRename?: (rows: WalletRow[], label: string | null) => Promise<boolean>;
   onClose: () => void;
 }) {
   const { rename, dialog } = useRenameDialog();
@@ -39,7 +39,7 @@ export function SignInWalletManage({
     family: row.family,
     address: row.address,
   }));
-  const linked = wallet.rows.find((row) => row.linkedWalletId);
+  const linked = wallet.rows.filter((row) => row.linkedWalletId);
   if (receive)
     return (
       <SheetStack depth={1} onClose={onClose}>
@@ -73,7 +73,7 @@ export function SignInWalletManage({
           />
         </ListGroup>
         <ConnectionAskModes onClose={onClose} />
-        {linked && onRename ? (
+        {linked.length && onRename ? (
           <ListGroup>
             <ActionRow
               icon={PencilSimpleIcon}
@@ -83,7 +83,7 @@ export function SignInWalletManage({
                 rename({
                   title: "Rename wallet",
                   description: `Only you see this name. Leave it empty to show "${wallet.brand}".`,
-                  value: linked.label ?? "",
+                  value: linked[0]!.label ?? "",
                   placeholder: wallet.brand,
                   allowEmpty: true,
                   onSave: (label) => onRename(linked, label || null),
