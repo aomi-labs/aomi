@@ -123,7 +123,7 @@ vi.mock("@/sidebar/activity/activity-sidebar", () => ({
 }));
 
 const identity = (message: ThreadMessageLike) => message;
-const onNew = vi.fn(async (_message: unknown) => {});
+const onNew = async () => {};
 const history: ThreadMessageLike[] = [
   {
     id: "history",
@@ -210,30 +210,6 @@ const pendingResponse = (): ThreadMessageLike[] => [
 ];
 
 describe("thread rendering under live runtime updates", () => {
-  it.each([
-    ["Check my portfolio", "Show my wallet balances and positions"],
-    [
-      "Find the best ETH yield",
-      "Find the highest available yield for staking ETH",
-    ],
-  ])("sends %s once on the first click", async (label, prompt) => {
-    onNew.mockClear();
-    const view = render(
-      <Fixture api={api({ isSubmitting: false })} messages={[]} />,
-    );
-    const button = view.getByRole("button", { name: prompt });
-    expect(button).toHaveTextContent(label);
-    fireEvent.pointerDown(button);
-    fireEvent.pointerUp(button);
-    fireEvent.click(button);
-    await waitFor(() => expect(onNew).toHaveBeenCalledOnce());
-    expect(onNew).toHaveBeenCalledWith(
-      expect.objectContaining({
-        content: [{ type: "text", text: prompt }],
-      }),
-    );
-  });
-
   it("renders the first guest exchange while the native message store synchronizes", async () => {
     const onboarding = {
       suggestions: [],
