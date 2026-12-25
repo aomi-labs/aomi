@@ -20,6 +20,7 @@ import {
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
 import { PencilSimpleIcon } from "@/icons/ui-icons";
 import { RemoveWorkflow } from "./detail";
+import { OwnedLabel } from "@/thread/reference-preview/labels";
 import { WorkflowLink } from "./workflow-link";
 import { nextTrigger } from "./schedule-fields";
 import { ScheduledView } from "./view";
@@ -1164,6 +1165,24 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
   expect(screen.getByText("Unavailable wallet")).toBeVisible();
   expect(screen.queryByText("w_100")).toBeNull();
   expect(runtime.createThread).not.toHaveBeenCalled();
+});
+
+it("keeps the known wallet on a receipt when a holding leaves the portfolio", () => {
+  runtime.walletRows = [
+    {
+      address: "0x" + "ab".repeat(20),
+      kind: "embedded",
+      linked: true,
+      linkedWalletId: 6,
+      label: "Savings",
+      capability: "read",
+      family: "evm",
+    },
+  ];
+  const view = render(<OwnedLabel id="holding:w_6/eip155:8453/native" />);
+  expect(screen.getByText("Savings")).toBeVisible();
+  view.rerender(<OwnedLabel id="holding:w_7/eip155:8453/native" />);
+  expect(screen.getByText("Reference unavailable")).toBeVisible();
 });
 
 it.each(["Time", "Condition"])(

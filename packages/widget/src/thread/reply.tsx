@@ -11,6 +11,7 @@ import { useMessage, useThread } from "@assistant-ui/react";
 import { packageName, type TraceToolPart } from "@aomi-labs/client/trace";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { traceIcon } from "./trace-icons";
+import { plainReplyLabels } from "./reply-markdown";
 import { ReplyFlow } from "./reply-flow";
 import { ReplyChart } from "./reply-chart";
 import { PlanCards, planRows } from "./reply-plan";
@@ -68,6 +69,15 @@ export function ReplyLabel({ id }: { id: string }) {
       ? facts.get(id)
       : Array.from(facts.values()).find((f) => f?.entity === id);
   const chip = fact?.chip;
+  if (
+    chip?.kind === "wallet" &&
+    (ref.kind === "out" || ref.kind === "wallet")
+  ) {
+    const name = chip.label || (chip.address && shortAddress(chip.address));
+    if (name) return marked(name, traceIcon(chip.icon));
+  }
+  if (ref.kind === "out" && chip?.kind === "address")
+    return <>{shortAddress(chip.address)}</>;
   if (ref.kind === "out" && chip?.kind === "text") return <>{chip.label}</>;
   if (chip && (chip.kind === "token" || chip.kind === "contract")) {
     return <FactLabel fact={fact!} id={id} />;
@@ -220,7 +230,7 @@ export function ReplyBlock({
     </p>
   ) : (
     <pre className="type-meta my-2 overflow-auto">
-      <code>{body}</code>
+      <code>{plainReplyLabels(body)}</code>
     </pre>
   );
   if (language === "plan") {

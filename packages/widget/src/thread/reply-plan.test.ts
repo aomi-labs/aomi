@@ -23,6 +23,12 @@ it("keeps plan figures when the model tags the margin currency", () => {
   ]);
 });
 
+it("resolves the same yield labels on a plan card and its sign-in sheet", () => {
+  expect(planRows("Stake | 1 {{asset:LsETH}} | {{chain:eip155:8453}}")).toEqual([
+    { label: "Stake", value: "1 LSETH", note: "Base" },
+  ]);
+});
+
 it.each([
   "{{asset:<tag>}}",
   "{{asset:USDC|x}}",

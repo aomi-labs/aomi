@@ -221,6 +221,68 @@ flowchart LR
     expect(await screen.findByLabelText("Quoted route")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
   });
+  it("resolves display references in a delegated note without a reply scope", () => {
+    const { container } = render(
+      <TextMessagePartProvider
+        text="**{{asset:LsETH}}** and `{{asset:STETH}}` on {{chain:eip155:8453}}"
+      >
+        <MarkdownText />
+      </TextMessagePartProvider>,
+    );
+    expect(container).toHaveTextContent("LSETH and STETH on Base");
+    expect(container.textContent).not.toContain("{{");
+  });
+
+  it("resolves yield tickers and Base in prose, link captions, tables and failed visuals", async () => {
+    const { container } = render(
+      <Fixture
+        result={{}}
+        text={[
+          "**{{asset:LSETH}}** and `{{asset:STETH}}`",
+          "",
+          "Asset | Chain",
+          "--- | ---",
+          "[{{asset:LsETH}}](https://example.com) | {{CHAIN:EIP155:8453}}",
+          "",
+          "~~~mermaid",
+          "unsupported {{asset:LsETH}} on {{chain:eip155:8453}}",
+          "~~~",
+        ].join("\n")}
+      />,
+    );
+    expect(await screen.findByText("Base")).toBeInTheDocument();
+    expect(screen.getByText("STETH")).toBeVisible();
+    expect(screen.getByRole("link", { name: "LSETH" })).toHaveAttribute(
+      "href",
+      "https://example.com",
+    );
+    expect(container.textContent).toContain("unsupported LSETH on Base");
+    expect(container.textContent).not.toContain("{{");
+  });
+
+  it("renders a saved wallet chip in a portfolio table", async () => {
+    render(
+      <Fixture
+        result={{}}
+        display={{
+          references: {
+            "out:t1/owner": {
+              chip: {
+                kind: "wallet",
+                label: "Savings",
+                icon: "glyph:wallet",
+                address,
+              },
+            },
+          },
+        }}
+        text={"Wallet | Amount\n--- | ---\n{{out:t1/owner}} | 0.000107 ETH"}
+      />,
+    );
+    expect(await screen.findByText("Savings")).toBeVisible();
+    expect(screen.queryByText("Reference unavailable")).toBeNull();
+  });
+
   it("uses the same marks in tables and charts and leaves code alone", async () => {
     render(
       <Fixture
@@ -230,7 +292,7 @@ flowchart LR
           "--- | ---",
           "{{chain:eip155:8453}} | {{pnl:+2.4%}}",
           "",
-          "`{{chain:base}}`",
+          "`const example = {{chain:base}}`",
           "",
           "~~~chart bar usd",
           "chain:base | 123",
@@ -243,7 +305,9 @@ flowchart LR
       2,
     );
     expect(screen.getByText("+2.4%")).toHaveClass("text-aomi-success");
-    expect(screen.getByText("{{chain:base}}").tagName).toBe("CODE");
+    expect(screen.getByText("const example = {{chain:base}}").tagName).toBe(
+      "CODE",
+    );
     expect(screen.getByText("Ethereum")).toBeInTheDocument();
   });
   it("does not turn a tool's arbitrary result into a verified chart", async () => {

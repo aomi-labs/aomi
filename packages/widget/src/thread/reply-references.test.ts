@@ -70,3 +70,11 @@ it("recognizes pinned private workflows, schedules and run receipts", () => {
   expect(parseAomiReference("workflow:wf_01")).toBeUndefined();
   expect(parseAomiReference("run:../../other")).toBeUndefined();
 });
+
+it("falls back to plain display labels after 64 rich references", () => {
+  const value =
+    "{{asset:ETH}} ".repeat(64) + "{{asset:LsETH}} on {{chain:eip155:8453}}";
+  const tree = { type: "root", children: [{ type: "text", value }] };
+  remarkReply()(tree, { value });
+  expect(tree.children.at(-1)?.value).toBe(" LSETH on Base");
+});

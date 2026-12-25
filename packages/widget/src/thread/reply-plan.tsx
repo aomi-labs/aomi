@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { plainReplyLabels } from "./reply-markdown";
 
 export type PlanRow = { label: string; value: string; note?: string };
 
@@ -12,10 +13,12 @@ const short = (value: string) =>
 
 /** Up to three "label | value | note" lines. A malformed plan draws nothing. */
 export function planRows(body: string): PlanRow[] {
-  // Plan cards and the sign-in sheet both render plain text. Decode only
-  // a simple currency symbol, leaving other markup for validation below.
+  // Cards and the sign-in sheet accept only plain, bounded labels.
   const lines = body
-    .replace(/\{\{asset:([A-Za-z0-9][A-Za-z0-9._-]{0,15})\}\}/g, "$1")
+    .replace(
+      /\{\{(?:asset:[A-Za-z0-9][A-Za-z0-9._-]{0,15}|chain:[A-Za-z0-9:.-]{1,48})\}\}/gi,
+      (tag) => plainReplyLabels(tag),
+    )
     .split("\n")
     .filter((line) => line.trim());
   const rows = lines.map((line) => {

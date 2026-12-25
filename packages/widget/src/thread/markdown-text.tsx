@@ -20,7 +20,7 @@ import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 
 import { SignInOffer } from "@/frame/onboarding";
 import { ReplyPrompts } from "./reply-prompts";
-import { remarkReply } from "./reply-markdown";
+import { remarkNoteLabels, remarkReply } from "./reply-markdown";
 import type { TraceToolPart } from "@aomi-labs/client/trace";
 import { ReplyBlock, ReplyLabel, ReplyScope } from "./reply";
 import { TooltipIconButton } from "./tooltip-icon-button";
@@ -67,7 +67,7 @@ const MarkdownTextImpl = ({
     () =>
       reply
         ? [remarkGfm, [remarkReply, { running }], [remarkExplorerLinks, links]]
-        : [remarkGfm, [remarkExplorerLinks, links]],
+        : [remarkGfm, remarkNoteLabels, [remarkExplorerLinks, links]],
     [links, reply, running],
   );
   const body = (

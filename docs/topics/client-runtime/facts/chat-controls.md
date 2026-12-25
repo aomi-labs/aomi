@@ -136,7 +136,10 @@ source through the same Markdown renderer.
 
 While the answer streams, incomplete chart and Mermaid fences show a
 drawing indicator. Other code blocks keep their normal rendering. Inline
-names share the sentence baseline. Hover, focus or tap a reference to see
+names share the sentence baseline. Asset tickers and chain labels also resolve
+in delegated notes, link captions, standalone inline references and visual fallbacks. Captions
+stay plain so they do not nest controls inside links. Code samples and link
+targets keep their source. Hover, focus or tap a reference to see
 its details. Explorer links retain their destination. Known token links
 use the registry name and mark. Signed changes stay plain numbers.
 A wallet preview covers its linked address. Token balances include only
