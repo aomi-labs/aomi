@@ -45,7 +45,10 @@ the host finishes persisting the receipt. The receipt then supplies the steps.
 The workflow header follows the run outcome. A failed program or read that a
 later step made good is left out, any other failed step stays visible. The
 parent presents the final report once. Only the outer trace shows elapsed
-time, anchored to the active turn on rerun.
+time, anchored to the active turn on rerun. The live timer keeps the initial
+wait when the provisional message receives a turn ID. It excludes time spent
+waiting for approval. Grouped steps reserve space for each result value
+before shortening the subject.
 
 The wallet review keeps its place while the commit catches up to a newer
 receipt version. Signing pauses during this gap. Changes to the signer,

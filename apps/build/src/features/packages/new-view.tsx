@@ -1,5 +1,5 @@
 import { BrowserBuild } from "./browser-build";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavigationTab } from "@aomi-labs/widget/controls";
 import { cn } from "@aomi-labs/widget";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
@@ -29,6 +29,7 @@ const modes = {
   Agent: "Agent",
   CLI: "New with CLI",
 };
+const tabKey = "aomi:build:new-tab";
 const example = "https://github.com/aomi-labs/example";
 
 function Command({ value }: { value: string }) {
@@ -61,6 +62,22 @@ function Command({ value }: { value: string }) {
 
 export function NewView() {
   const [mode, setMode] = useState<keyof typeof modes>("Starter");
+  useEffect(() => {
+    try {
+      const tab = sessionStorage.getItem(tabKey);
+      if (tab && Object.hasOwn(modes, tab)) setMode(tab as keyof typeof modes);
+    } catch {
+      // The page still works when browser storage is disabled.
+    }
+  }, []);
+  function selectTab(tab: keyof typeof modes) {
+    setMode(tab);
+    try {
+      sessionStorage.setItem(tabKey, tab);
+    } catch {
+      // Keep the selection in memory.
+    }
+  }
   const [showSetup, setShowSetup] = useState(false);
   const [fork, setFork] = useState("");
   const repo = fork
@@ -119,7 +136,7 @@ export function NewView() {
           <NavigationTab
             key={item}
             active={mode === item}
-            onClick={() => setMode(item)}
+            onClick={() => selectTab(item)}
           >
             {modes[item]}
           </NavigationTab>

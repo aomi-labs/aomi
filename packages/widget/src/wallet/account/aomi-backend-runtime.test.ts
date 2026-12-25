@@ -486,7 +486,7 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(signMessageAsync).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("Privy guest login, stale: %s", async (stale) => {
+  it.each(["ready", "delayed", "stale"])("Privy guest login, token %s", async (token) => {
     const credential: AomiAccountCredential = {
       provider: "privy",
       tokenKind: "access_token",
@@ -514,7 +514,8 @@ describe("useAomiBackendAccountRuntime", () => {
     });
     let authenticated = false;
     const getCredential = vi.fn().mockResolvedValue(credential);
-    if (stale) {
+    if (token === "delayed") getCredential.mockResolvedValueOnce(null);
+    if (token === "stale") {
       getCredential.mockResolvedValueOnce({
         ...credential,
         providerToken: "previous",
@@ -555,6 +556,7 @@ describe("useAomiBackendAccountRuntime", () => {
     );
     expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
     await waitFor(() => expect(result.current.user?.id).toBe("real-user"));
+    if (token === "delayed") expect(client.exchangeProviderCredential).toHaveBeenCalledOnce();
   });
 
   it("restores a matching Privy subject without exchanging or signing out", async () => {

@@ -317,6 +317,30 @@ describe("WorkingTrace", () => {
     }
   });
 
+  it("keeps the wait when the pending row remounts with a server turn", () => {
+    vi.useFakeTimers();
+    try {
+      const chat = { threadId: "chat", store: createChatViewStore() };
+      const row = (events: Event[]) => (
+        <ChatViewContext.Provider value={chat}>
+          <WorkingTrace key={events.length} running items={[]} phaseEvents={events}
+            phaseTurnIds={events.length ? ["turn"] : []} />
+        </ChatViewContext.Provider>
+      );
+      const view = render(row([]));
+      act(() => vi.advanceTimersByTime(4_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^4s$/);
+      view.rerender(row([{
+        event_id: "started", sequence: 1, type: "turn_state_changed",
+        turn_id: "turn", state: "processing", occurred_at: Date.now() / 1000,
+      }]));
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^5s$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not inflate the live count when the server clock runs behind", () => {
     const now = Date.now();
     const skew = 111 * 60_000;

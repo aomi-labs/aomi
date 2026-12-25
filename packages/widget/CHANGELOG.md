@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.56
+
+- Resolve reply references in captions and visual fallbacks. Keep the Working timer across the first chat transition, show grouped results in full and retry delayed provider credentials.
+
 ## 6.0.49
 
 - Show liquidity price bands, token mix and vault shares in the portfolio. Show perpetual direction, leverage, size, net P&L and distance to liquidation. Perpetual positions contribute their quoted equity to net worth.

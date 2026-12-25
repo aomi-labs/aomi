@@ -175,7 +175,21 @@ export const WorkingTrace: FC<{
   const observedLiveWork = useRef(false);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const wasRunning = useRef(running);
-  const startedAt = useRef<number>(startedAtMs ?? Date.now());
+  // The pending row remounts when its server turn ID arrives. Carry only
+  // this chat's live browser timestamp across that handoff.
+  const view = useChatView();
+  const turnId = phaseTurnIds?.[0];
+  const chatTrace = !!phaseTurnIds;
+  const saved = view?.store.get(view.threadId)?.working;
+  const observedAt = useRef(
+    running && saved && (!saved.turnId || saved.turnId === turnId) ? saved.at : Date.now(),
+  ).current;
+  useLayoutEffect(() => {
+    if (!view || !chatTrace) return;
+    if (running) view.store.patch(view.threadId, { working: { turnId, at: observedAt } });
+    else if (wasRunning.current) view.store.patch(view.threadId, { working: undefined });
+  }, [view, chatTrace, running, turnId, observedAt]);
+  const startedAt = useRef(Math.min(startedAtMs ?? observedAt, observedAt));
   const [clockMs, setClockMs] = useState(Date.now);
   // An earlier anchor can arrive after mount (e.g. the first task_started
   // event lands a beat later); only ever move the start backwards.
@@ -202,7 +216,7 @@ export const WorkingTrace: FC<{
     const skew = Date.now() - latestEventMs;
     return latestEventMs > 0 && Math.abs(skew) > 60_000 ? skew : 0;
   }, [latestEventMs]);
-  const persistedActiveMs =
+  const phaseDuration =
     phaseEvents && phaseTurnIds
       ? activeWorkDurationMs(
           phaseEvents,
@@ -211,6 +225,13 @@ export const WorkingTrace: FC<{
           phaseBounds,
         )
       : null;
+  // Count only the local wait before processing, never later approval pauses.
+  const firstPhase = phaseDuration === null || phaseBounds?.start ? undefined :
+    phaseEvents?.find((event) => event.type === "turn_state_changed" &&
+      event.turn_id === turnId && event.state === "processing");
+  const started = phaseTimeMs(firstPhase?.occurred_at);
+  const initialWait = started > 0 ? Math.max(0, started + clockSkewMs - observedAt) : 0;
+  const persistedActiveMs = phaseDuration === null ? null : phaseDuration + initialWait;
   const runningSeconds = Math.max(
     0,
     Math.floor((persistedActiveMs ?? clockMs - startedAt.current) / 1_000),

@@ -725,9 +725,9 @@
   }
 }
 
-/* Optional two-lane suggestion marquee. Consumers opt in by applying
-   `aui-suggestions-marquee` to the AomiFrame root. */
-.aui-suggestions-marquee .aui-thread-welcome-suggestions {
+/* Portal keeps both rows stationary. Embeds can opt into the marquee. */
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestions {
   order: 1;
   display: flex;
   flex-direction: column;
@@ -735,21 +735,25 @@
   padding-bottom: 0;
 }
 
-.aui-suggestions-marquee .aui-thread-welcome-suggestions-track-secondary {
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestions-track-secondary {
   display: flex;
 }
 
-.aui-suggestions-marquee .aui-thread-welcome-suggestion-display {
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestion-display {
   display: block;
 }
 
-.aui-suggestions-marquee .aui-thread-welcome-suggestion {
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestion {
   padding: 0.4375rem 0.75rem;
   font-size: var(--aomi-text-meta);
   line-height: var(--aomi-text-meta-lh);
 }
 
-.aui-suggestions-marquee .aui-thread-welcome-suggestion svg {
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestion svg {
   width: 0.875rem;
   height: 0.875rem;
 }

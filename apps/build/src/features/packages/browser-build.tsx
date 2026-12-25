@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useReducer, useState } from "react";
+import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
 import { UrlLink as Link } from "@/components/url-link";
@@ -43,6 +44,18 @@ const area =
 const field = "flex flex-col gap-2";
 type Artifact = Awaited<ReturnType<typeof buildBundle>>;
 
+const packageDraft = z.object({
+  name: z.string().default(""),
+  description: z.string().default(""),
+  version: z.string().default("0.1.0"),
+  instructions: z.string().default(""),
+  tool: z.boolean().default(false),
+  rust: z.string().default(source),
+  fixture: z.string().default(sample),
+});
+
+const emptyDraft = packageDraft.parse({});
+
 export function BrowserBuild({
   publisher,
   agent,
@@ -51,13 +64,21 @@ export function BrowserBuild({
   agent: boolean;
 }) {
   const query = useQueryClient();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [version, setVersion] = useState("0.1.0");
-  const [instructions, setInstructions] = useState("");
-  const [tool, setTool] = useState(false);
-  const [rust, setRust] = useState(source);
-  const [fixture, setFixture] = useState(sample);
+  const key = "aomi:build:package:" + publisher.publisher;
+  const [draft, edit] = useReducer(
+    (state: typeof emptyDraft, patch: Partial<typeof state>) => ({ ...state, ...patch }),
+    emptyDraft,
+    () => {
+      try {
+        const saved = !agent && sessionStorage.getItem(key);
+        if (saved) return packageDraft.parse(JSON.parse(saved));
+      } catch {
+        // Invalid or unavailable tab storage must not block editing.
+      }
+      return emptyDraft;
+    },
+  );
+  const { name, description, version, instructions, tool, rust, fixture } = draft;
   const [packages, setPackages] = useState<string[]>([]);
   const [modelCost, setModelCost] = useState<ModelCost>("person");
   const [artifact, setArtifact] = useState<Artifact>();
@@ -65,6 +86,15 @@ export function BrowserBuild({
   const [error, setError] = useState("");
   const [published, setPublished] =
     useState<Awaited<ReturnType<typeof publishBundle>>>();
+  useEffect(() => {
+    if (agent || draft === emptyDraft) return;
+    try {
+      if (published) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, JSON.stringify(draft));
+    } catch {
+      setError("Draft storage unavailable. Copy your work before reloading.");
+    }
+  }, [agent, key, draft, published]);
   const id = publisher.publisher + "/" + name;
   const live = publisher.packages.filter(
     (p) => p.active && p.live_release != null,
@@ -162,7 +192,7 @@ export function BrowserBuild({
               maxLength={64}
               placeholder="market-data"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => edit({ name: e.target.value })}
             />
           </label>
           {!agent && (
@@ -171,7 +201,7 @@ export function BrowserBuild({
               <input
                 className={INPUT + " min-h-9 w-32"}
                 value={version}
-                onChange={(e) => setVersion(e.target.value)}
+                onChange={(e) => edit({ version: e.target.value })}
               />
             </label>
           )}
@@ -241,7 +271,7 @@ export function BrowserBuild({
               className={INPUT + " min-h-9"}
               maxLength={240}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => edit({ description: e.target.value })}
               placeholder="When should an agent use this skill?"
             />
           </label>
@@ -293,7 +323,7 @@ export function BrowserBuild({
             rows={5}
             maxLength={16000}
             value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
+            onChange={(e) => edit({ instructions: e.target.value })}
             placeholder={
               agent
                 ? "Describe the agent’s role and how it should respond."
@@ -306,7 +336,7 @@ export function BrowserBuild({
             <input
               type="checkbox"
               checked={tool}
-              onChange={(e) => setTool(e.target.checked)}
+              onChange={(e) => edit({ tool: e.target.checked })}
             />
             Include a Rust tool and test fixture
           </label>
@@ -324,7 +354,7 @@ export function BrowserBuild({
                 spellCheck={false}
                 rows={14}
                 value={rust}
-                onChange={(e) => setRust(e.target.value)}
+                onChange={(e) => edit({ rust: e.target.value })}
               />
             </label>
             <label className={field}>
@@ -334,7 +364,7 @@ export function BrowserBuild({
                 spellCheck={false}
                 rows={8}
                 value={fixture}
-                onChange={(e) => setFixture(e.target.value)}
+                onChange={(e) => edit({ fixture: e.target.value })}
               />
             </label>
           </>

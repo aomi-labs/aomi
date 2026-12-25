@@ -19,7 +19,8 @@ import * as persistence from "../query/display-persistence";
 import { useThreadListSync } from "./thread-list-sync";
 
 vi.mock("../contexts/ext-user-context", () => ({
-  useUser: () => ({ user: {} }),
+  // The signer connects before Portal confirms its session.
+  useUser: () => ({ user: { connection: { is_connected: true } } }),
 }));
 
 function wrapper({ children }: { children: ReactNode }) {

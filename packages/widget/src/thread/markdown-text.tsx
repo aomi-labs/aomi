@@ -67,7 +67,7 @@ const MarkdownTextImpl = ({
     () =>
       reply
         ? [remarkGfm, [remarkReply, { running }], [remarkExplorerLinks, links]]
-        : [remarkGfm, [remarkExplorerLinks, links]],
+        : [remarkGfm, [remarkReply, { notes: true }], [remarkExplorerLinks, links]],
     [links, reply, running],
   );
   const body = (

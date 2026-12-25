@@ -122,7 +122,7 @@ export function useThreadListSync({
   ensureInitialState,
   resetConversation,
   remoteThreadIdsRef,
-  accountSessionAvailable = false,
+  accountSessionAvailable,
   restoringAccount = false,
   owner,
   restoredThreadId,
@@ -154,7 +154,8 @@ export function useThreadListSync({
   const invalidRestoredThread = useRef(onInvalidRestoredThread);
   invalidRestoredThread.current = onInvalidRestoredThread;
   const isConnected = UserStateHelpers.isConnected(user) === true;
-  const canLoadThreads = isConnected || accountSessionAvailable;
+  // A signer can connect before the host finishes its OAuth exchange.
+  const canLoadThreads = accountSessionAvailable ?? isConnected;
 
   const displayCache = useAomiDisplayCache();
   const displayAccount =

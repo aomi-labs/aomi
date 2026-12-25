@@ -793,7 +793,7 @@ describe("review scenarios, rendered", () => {
       });
     const { container } = renderParts([
       part("a", holdings("A", count(6, "tokens"))),
-      part("b", holdings("B", count(2, "tokens"))),
+      part("b", holdings("Coinbase Wrapped Staked ETH", text("glyph:chart", "2.45%"))),
       part("c", holdings("C", amount(BASE, "5", "USDC"), false)),
     ]);
     fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
@@ -802,6 +802,9 @@ describe("review scenarios, rendered", () => {
       '[data-testid="trace-group-members"]',
     )!;
     expect(members.children[0]).toHaveTextContent("A6 tokens");
+    const rate = within(members).getByText("2.45%");
+    expect(rate).toHaveClass("shrink-0");
+    expect(rate).not.toHaveClass("truncate");
     expect(members.children[2]).toHaveTextContent("Checked holdings5 USDC");
     expect(members.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
   });
