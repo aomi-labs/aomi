@@ -11,51 +11,47 @@ type Node = {
   position?: { start: { offset?: number }; end: { offset?: number } };
 };
 
-const skip = new Set(["html", "image", "imageReference", "definition"]);
+const skip = new Set([
+  "link",
+  "linkReference",
+  "inlineCode",
+  "html",
+  "image",
+  "imageReference",
+  "definition",
+]);
 const visuals = ["chart", "mermaid", "plan"];
 const literal = (value: string): Node => ({ type: "text", value });
 
-// A link caption cannot contain a second interactive control. The same
-// plain labels keep failed visuals and over-budget replies readable.
-const displayReference =
-  /\{\{\s*(asset|chain)\s*:\s*([^{}\n]{1,240}?)\s*\}\}/gi;
-
 export function plainReplyLabels(text: string) {
-  return text.replace(displayReference, (_, kind: string, value: string) => {
-    if (kind.toLowerCase() === "asset") return value.toUpperCase();
-    const ref = parseAomiReference("chain:" + value.toLowerCase());
-    return ref?.kind === "chain" ? tokenChainLabel(ref.value) : value;
+  return text.replace(/\{\{((?:asset|chain):[a-z0-9._:-]+)\}\}/gi, (tag, id: string) => {
+    const ref = parseAomiReference(id.toLowerCase());
+    if (ref?.kind === "asset") return ref.value.toUpperCase();
+    return ref?.kind === "chain" ? tokenChainLabel(ref.value) : tag;
   });
 }
 
-// Delegated notes and sidebar summaries have no reply scope. Resolve display
-// labels there without activating prompts or looking up the parent’s facts.
-export function remarkNoteLabels() {
-  function visit(node: Node) {
-    if (node.type === "text" || node.type === "inlineCode") {
-      if (node.value) node.value = plainReplyLabels(node.value);
-    } else {
-      node.children?.forEach(visit);
-    }
-  }
-  return visit;
+// Notes, link captions and overflow text cannot host interactive reply labels.
+function resolvePlainLabels(node: Node) {
+  if (
+    node.value && (
+      node.type === "text" ||
+      (node.type === "code" && visuals.includes(node.lang ?? "")) ||
+      (node.type === "inlineCode" && /^\{\{[^{}]+\}\}$/.test(node.value))
+    )
+  ) node.value = plainReplyLabels(node.value);
+  node.children?.forEach(resolvePlainLabels);
 }
 
 /** Parse only text leaves and completed, bounded fences. No raw HTML pass,
  * no SVG from the model, no rewriting inside URLs or code samples. */
-export function remarkReply({ running = false } = {}) {
+export function remarkReply({ running = false, notes = false } = {}) {
   return (tree: Node, file: { value: unknown }) => {
+    if (notes) return resolvePlainLabels(tree);
     const source = String(file.value);
     let remaining = 64;
     let blocks = 4;
-    function visit(node: Node, inLink = false): Node[] {
-      if (node.type === "link" || node.type === "linkReference") inLink = true;
-      if (
-        node.type === "inlineCode" &&
-        /^\{\{\s*(?:asset|chain)\s*:[^{}]+\}\}$/i.test(node.value ?? "")
-      )
-        return visit(literal(node.value!), inLink);
-
+    function visit(node: Node): Node[] {
       if (skip.has(node.type)) return [node];
       if (node.type === "code") {
         const body = node.value ?? "";
@@ -92,10 +88,7 @@ export function remarkReply({ running = false } = {}) {
             },
           ];
         }
-        if (!closed || blocks <= 0 || body.length > 4096) {
-          node.value = plainReplyLabels(body);
-          return [node];
-        }
+        if (!closed || blocks <= 0 || body.length > 4096) return [node];
         blocks--;
         const language = [node.lang, node.meta].filter(Boolean).join(" ");
         return [
@@ -111,31 +104,17 @@ export function remarkReply({ running = false } = {}) {
           },
         ];
       }
-      if (node.type !== "text" || !node.value) {
-        if (node.children)
-          node.children = node.children.flatMap((child) =>
-            visit(child, inLink),
-          );
+      if (node.type !== "text" || !node.value || !remaining) {
+        if (node.children) node.children = node.children.flatMap(visit);
         return [node];
       }
-      if (inLink || !remaining) return [literal(plainReplyLabels(node.value))];
       const parts: Node[] = [];
       let i = 0;
-      for (const match of node.value.matchAll(/\{\{([^{}\n]{1,240})\}\}/g)) {
-        const id = match[1]!
-          .trim()
-          .replace(
-            /^(asset|chain)\s*:\s*(.+)$/i,
-            (_, kind: string, value: string) =>
-              kind.toLowerCase() === "asset"
-                ? "asset:" + value.toUpperCase()
-                : "chain:" + value.toLowerCase(),
-          );
+      for (const match of node.value.matchAll(/\{\{([^{}\s]{1,240})\}\}/g)) {
+        const id = match[1]!;
         if (!parseAomiReference(id)) continue;
         if (match.index! > i)
-          parts.push(
-            literal(plainReplyLabels(node.value.slice(i, match.index))),
-          );
+          parts.push(literal(node.value.slice(i, match.index)));
         parts.push({
           type: "replyLabel",
           data: { hName: "span", hProperties: { "data-reply-id": id } },
@@ -143,9 +122,8 @@ export function remarkReply({ running = false } = {}) {
         i = match.index! + match[0].length;
         if (--remaining === 0) break;
       }
-      if (!i) return [literal(plainReplyLabels(node.value))];
-      if (i < node.value.length)
-        parts.push(literal(plainReplyLabels(node.value.slice(i))));
+      if (!i) return [node];
+      if (i < node.value.length) parts.push(literal(node.value.slice(i)));
       return parts;
     }
     const last = tree.children?.at(-1);
@@ -166,6 +144,7 @@ export function remarkReply({ running = false } = {}) {
     }
     const prompts = takeReplyPrompts(tree, source);
     visit(tree);
+    resolvePlainLabels(tree);
     // Attach only a plan that passed the same fence and size checks as the cards.
     const plan = tree.children?.findLast(
       (node) => node.data?.hProperties["data-reply-block"] === "plan",

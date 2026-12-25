@@ -69,10 +69,7 @@ export function ReplyLabel({ id }: { id: string }) {
       ? facts.get(id)
       : Array.from(facts.values()).find((f) => f?.entity === id);
   const chip = fact?.chip;
-  if (
-    chip?.kind === "wallet" &&
-    (ref.kind === "out" || ref.kind === "wallet")
-  ) {
+  if (ref.kind === "out" && chip?.kind === "wallet") {
     const name = chip.label || (chip.address && shortAddress(chip.address));
     if (name) return marked(name, traceIcon(chip.icon));
   }
@@ -127,7 +124,7 @@ export function ReplyLabel({ id }: { id: string }) {
       );
     }
     case "asset":
-      return <RegistryLabel symbol={ref.value} />;
+      return <RegistryLabel symbol={ref.value.toUpperCase()} />;
     case "token":
       return <RegistryLabel chain={ref.chain} address={ref.address} />;
     case "holding":

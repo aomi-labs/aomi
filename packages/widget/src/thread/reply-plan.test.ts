@@ -4,12 +4,12 @@ import { planRows } from "./reply-plan";
 
 it("keeps plan figures when the model tags the margin currency", () => {
   const block = [
-    "Margin | $50 | {{asset:USDC}}, isolated at 2x",
+    "Margin | $50 | {{asset:Usdc}} on {{chain:eip155:8453}}, isolated at 2x",
     "Notional | $99.94 | 1.73 SOL at the observed ask",
     "Entry fee | $0.045 | estimated taker fee, extra to margin",
   ].join("\n");
   expect(planRows(block)).toEqual([
-    { label: "Margin", value: "$50", note: "USDC, isolated at 2x" },
+    { label: "Margin", value: "$50", note: "USDC on Base, isolated at 2x" },
     {
       label: "Notional",
       value: "$99.94",
@@ -20,12 +20,6 @@ it("keeps plan figures when the model tags the margin currency", () => {
       value: "$0.045",
       note: "estimated taker fee, extra to margin",
     },
-  ]);
-});
-
-it("resolves the same yield labels on a plan card and its sign-in sheet", () => {
-  expect(planRows("Stake | 1 {{asset:LsETH}} | {{chain:eip155:8453}}")).toEqual([
-    { label: "Stake", value: "1 LSETH", note: "Base" },
   ]);
 });
 

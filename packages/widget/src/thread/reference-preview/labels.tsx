@@ -238,29 +238,18 @@ function CatalogOwnedLabel({
           item.kind === "wallet" && item.walletIds?.includes(id.slice(7)),
       )
     : undefined;
+  const name = ref.label || wallet?.label;
   const address =
     ref.owner ??
     wallet?.walletAddresses?.[wallet.walletIds!.indexOf(id.slice(7))];
-  // The token may have left the portfolio since the reply was written.
-  // Show its owner only when the catalog still knows that exact wallet.
-  const owner =
-    wallet ??
-    (!ref.label && address
-      ? catalog.find(
-          (item) =>
-            item.kind === "wallet" && item.walletAddresses?.includes(address),
-        )
-      : undefined);
-  const name =
-    ref.label || owner?.label || (owner && address && shortAddress(address));
   if (!name)
     return <span className="text-aomi-muted">Reference unavailable</span>;
-  if (owner && address)
+  if (wallet && address)
     return (
       <Preview
-        card={<WalletDetail address={address} name={name} Icon={owner.Icon} />}
+        card={<WalletDetail address={address} name={name} Icon={ref.Icon} />}
       >
-        {marked(name, owner.Icon)}
+        {marked(name, ref.Icon)}
       </Preview>
     );
   return (

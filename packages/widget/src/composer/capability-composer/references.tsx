@@ -169,6 +169,9 @@ export function resolveReference(
                 .map((token) => ({ token, wallet })),
       ),
     );
+  // The holding may have left the portfolio since the reply was saved.
+  if (!source && !group?.symbol && !label && wallet)
+    return { Icon: wallet.Icon, label: wallet.label || shortAddress(holder), owner: holder };
   const token = source?.token;
   const ticker = token?.symbol || symbol;
   return {

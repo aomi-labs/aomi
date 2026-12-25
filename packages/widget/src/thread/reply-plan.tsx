@@ -1,5 +1,5 @@
-import { cn } from "@/lib/cn";
 import { plainReplyLabels } from "./reply-markdown";
+import { cn } from "@/lib/cn";
 
 export type PlanRow = { label: string; value: string; note?: string };
 
@@ -13,12 +13,7 @@ const short = (value: string) =>
 
 /** Up to three "label | value | note" lines. A malformed plan draws nothing. */
 export function planRows(body: string): PlanRow[] {
-  // Cards and the sign-in sheet accept only plain, bounded labels.
-  const lines = body
-    .replace(
-      /\{\{(?:asset:[A-Za-z0-9][A-Za-z0-9._-]{0,15}|chain:[A-Za-z0-9:.-]{1,48})\}\}/gi,
-      (tag) => plainReplyLabels(tag),
-    )
+  const lines = plainReplyLabels(body)
     .split("\n")
     .filter((line) => line.trim());
   const rows = lines.map((line) => {

@@ -29,6 +29,7 @@ vi.mock("remark-gfm", async (importOriginal) => {
     },
   };
 });
+import { wallet } from "@/test/trace-fixtures";
 import { MarkdownText } from "./markdown-text";
 
 const address = "0x1111111111111111111111111111111111111111";
@@ -233,54 +234,27 @@ flowchart LR
     expect(container.textContent).not.toContain("{{");
   });
 
-  it("resolves yield tickers and Base in prose, link captions, tables and failed visuals", async () => {
+  it("renders the yield and portfolio table labels without exposing template syntax", async () => {
+    const chip = wallet("rabby", "Savings", address);
     const { container } = render(
       <Fixture
         result={{}}
+        display={{ references: { "out:t1/owner": { chip } } }}
         text={[
           "**{{asset:LSETH}}** and `{{asset:STETH}}`",
           "",
-          "Asset | Chain",
-          "--- | ---",
-          "[{{asset:LsETH}}](https://example.com) | {{CHAIN:EIP155:8453}}",
-          "",
-          "~~~mermaid",
-          "unsupported {{asset:LsETH}} on {{chain:eip155:8453}}",
-          "~~~",
+          "Asset | Chain | Wallet",
+          "--- | --- | ---",
+          "[{{asset:LsETH}}](https://example.com) | {{CHAIN:EIP155:8453}} | {{out:t1/owner}}",
         ].join("\n")}
       />,
     );
-    expect(await screen.findByText("Base")).toBeInTheDocument();
-    expect(screen.getByText("STETH")).toBeVisible();
-    expect(screen.getByRole("link", { name: "LSETH" })).toHaveAttribute(
-      "href",
-      "https://example.com",
-    );
-    expect(container.textContent).toContain("unsupported LSETH on Base");
-    expect(container.textContent).not.toContain("{{");
-  });
-
-  it("renders a saved wallet chip in a portfolio table", async () => {
-    render(
-      <Fixture
-        result={{}}
-        display={{
-          references: {
-            "out:t1/owner": {
-              chip: {
-                kind: "wallet",
-                label: "Savings",
-                icon: "glyph:wallet",
-                address,
-              },
-            },
-          },
-        }}
-        text={"Wallet | Amount\n--- | ---\n{{out:t1/owner}} | 0.000107 ETH"}
-      />,
-    );
     expect(await screen.findByText("Savings")).toBeVisible();
-    expect(screen.queryByText("Reference unavailable")).toBeNull();
+    expect(screen.getByText("Base")).toBeVisible();
+    expect(screen.getByRole("link", { name: "LSETH" })).toHaveAttribute(
+      "href", "https://example.com",
+    );
+    expect(container.textContent).not.toContain("{{");
   });
 
   it("uses the same marks in tables and charts and leaves code alone", async () => {

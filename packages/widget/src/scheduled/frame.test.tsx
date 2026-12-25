@@ -20,7 +20,6 @@ import {
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
 import { PencilSimpleIcon } from "@/icons/ui-icons";
 import { RemoveWorkflow } from "./detail";
-import { OwnedLabel } from "@/thread/reference-preview/labels";
 import { WorkflowLink } from "./workflow-link";
 import { nextTrigger } from "./schedule-fields";
 import { ScheduledView } from "./view";
@@ -1115,6 +1114,7 @@ it.each([
 );
 
 it("resolves a chat job id to the right receipt without switching threads", async () => {
+  runtime.walletRows = [tradingWallet];
   runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
   runtime.account.listWorkflows.mockResolvedValue({
     workflows: [],
@@ -1126,7 +1126,7 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
         name: "Job from chat",
         test: true,
         test_result: { outcome: "completed_without_staging" },
-        summary: "Checked {{wallet:w_100}}",
+        summary: "Checked {{wallet:w_100}} and {{holding:w_5/eip155:8453/native}}",
         inputs: { wallet: "w_100" },
         permission: "read",
         steps: [
@@ -1159,30 +1159,13 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
   ).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: /Worked for/ }));
   expect(await screen.findByText("Read health factor")).toBeVisible();
+  expect(screen.getByText("Trading")).toBeVisible();
   expect(screen.getByText("Reference unavailable")).toBeTruthy();
   fireEvent.click(screen.getByText("Details"));
   expect(screen.getByText("Wallet")).toBeVisible();
   expect(screen.getByText("Unavailable wallet")).toBeVisible();
   expect(screen.queryByText("w_100")).toBeNull();
   expect(runtime.createThread).not.toHaveBeenCalled();
-});
-
-it("keeps the known wallet on a receipt when a holding leaves the portfolio", () => {
-  runtime.walletRows = [
-    {
-      address: "0x" + "ab".repeat(20),
-      kind: "embedded",
-      linked: true,
-      linkedWalletId: 6,
-      label: "Savings",
-      capability: "read",
-      family: "evm",
-    },
-  ];
-  const view = render(<OwnedLabel id="holding:w_6/eip155:8453/native" />);
-  expect(screen.getByText("Savings")).toBeVisible();
-  view.rerender(<OwnedLabel id="holding:w_7/eip155:8453/native" />);
-  expect(screen.getByText("Reference unavailable")).toBeVisible();
 });
 
 it.each(["Time", "Condition"])(
