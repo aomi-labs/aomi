@@ -1,12 +1,13 @@
 import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
-import { ListRow, StatusPill } from "@aomi-labs/widget/host-composition";
+import { StatusPill } from "@aomi-labs/widget/host-composition";
 import { useState } from "react";
 import { ListPanel } from "@/components/control-plane/list-panel";
 
 import { releaseLabel, type ReleaseKind } from "./client";
 import { usePromote, useReleases } from "./hooks";
-import { Card, Mono } from "./ui";
+import { Card, Cell, Dim, ListHeader, Mono, Row, Tile } from "./ui";
+import { TagIcon } from "@aomi-labs/widget/icons";
 import {
   formatDateTime,
   shortDigest,
@@ -63,7 +64,6 @@ export function ReleaseHistory({
     <Card
       title={title}
       count={data.releases.length || undefined}
-      origin="build"
       footer={
         refusal ? (
           <span role="alert" className="text-aomi-danger">
@@ -85,29 +85,66 @@ export function ReleaseHistory({
         empty={
           <EmptyState compact title="Nothing published yet" description={<code className="break-all">{publishCommand(kind, name)}</code>} />
         }
+        header={
+          data.releases.length ? (
+            <ListHeader
+              title="Release"
+              columns={[
+                ...(kind === "package" ? [{ label: "Built with", width: 230 }] : []),
+                { label: kind === "package" ? "Uploaded" : "Recorded", width: 130 },
+                { width: 96 },
+              ]}
+            />
+          ) : null
+        }
         renderItem={(release) => (
-          <ListRow
-            title={"size" in release ? packageVersion(release, release.number) : `Release #${release.number}`}
-            description={
+          <Row
+            leading={
+              <Tile>
+                <TagIcon />
+              </Tile>
+            }
+            label={
+              "size" in release
+                ? packageVersion(release, release.number)
+                : `Release #${release.number}`
+            }
+            hint={
               <>
-                {"size" in release && (
-                  <span className="block">{buildDescription(release)}</span>
-                )}
-                {"size" in release && `Release #${release.number} · `}
+                {"size" in release ? `#${release.number} · ` : null}
                 <Mono>{shortDigest(release.digest)}</Mono>
-                {" · "}
-                {formatDateTime(release.created_at)}
+                <span className="@3xl:hidden">
+                  {" · "}
+                  {formatDateTime(release.created_at)}
+                </span>
               </>
             }
-            trailing={
-              release.number === data.live ? (
-                <StatusPill tone={kind === "agent" ? "neutral" : "success"} dot={kind === "package"}>
+          >
+            {"size" in release ? (
+              <Cell width={230}>
+                <span className="type-meta text-aomi-muted">
+                  {buildDescription(release).replace(/^built with /, "")}
+                </span>
+              </Cell>
+            ) : null}
+            <Cell width={130}>
+              <Dim>{formatDateTime(release.created_at)}</Dim>
+            </Cell>
+            <Cell width={96} end>
+              {release.number === data.live ? (
+                <StatusPill
+                  tone={kind === "agent" ? "neutral" : "success"}
+                  dot={kind === "package"}
+                >
                   {kind === "agent" ? "Selected" : "Live"}
                 </StatusPill>
               ) : (
                 <AomiButton
                   size="sm"
-                  busy={promote.isPending && promote.variables?.number === release.number}
+                  busy={
+                    promote.isPending &&
+                    promote.variables?.number === release.number
+                  }
                   disabled={promote.isPending}
                   onClick={() => run(release.number)}
                 >
@@ -115,9 +152,9 @@ export function ReleaseHistory({
                     ? "Roll back"
                     : "Promote"}
                 </AomiButton>
-              )
-            }
-          />
+              )}
+            </Cell>
+          </Row>
         )}
       />
     </Card>

@@ -48,8 +48,11 @@ function Command({ value }: { value: string }) {
   );
 }
 
-export function NewView() {
-  const [mode, setMode] = useState<(typeof modes)[number]>(modes[0]);
+/** `start` opens the page on what a "New package" or "New agent" button asks for. */
+export function NewView({ start }: { start?: "package" | "agent" }) {
+  const [mode, setMode] = useState<(typeof modes)[number]>(
+    start ? (start === "agent" ? "Agent" : "Package") : modes[0],
+  );
   const [showSetup, setShowSetup] = useState(false);
   const [fork, setFork] = useState("");
   const repo = fork

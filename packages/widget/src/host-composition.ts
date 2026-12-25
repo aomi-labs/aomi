@@ -102,6 +102,8 @@ export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";
 export { IdentityMark } from "./icons/identity-mark";
 export { PackageMark, PackageTile } from "./icons/package-mark";
+export { MarkStack } from "./icons/mark-stack";
+export { AnthropicIcon, OpenAIIcon } from "./icons/vendor-icons";
 export { PackagesModal } from "./library/packages-modal";
 export {
   PackageSummary,

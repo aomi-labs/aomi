@@ -1,6 +1,6 @@
 import { NewView } from "./new-view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -65,8 +65,8 @@ function renderWithQueries(ui: ReactNode) {
 it("lists the publisher's agents and packages apart", async () => {
   const agents = renderWithQueries(<InventoryView only="agents" />);
   expect(await screen.findByText("Hoodit")).toBeInTheDocument();
-  // Two agents need no search.
-  expect(screen.queryByRole("button", { name: "Search agents" })).toBeNull();
+  // The page is this list, so it can be searched from two rows up.
+  expect(screen.getByRole("textbox", { name: "Search agents" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Hoodit" })).toHaveAttribute(
     "href",
     "/agents/hoodit",
@@ -87,7 +87,7 @@ it("lists the publisher's agents and packages apart", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("lists other publishers' packages as Library rows, naming the one agent that uses them once", async () => {
+it("lists other publishers' packages with the agents that use them", async () => {
   routes["GET /api/build/agents/hoodit"] = { body: agentFixture };
   routes["GET /api/build/agents/dottie"] = {
     body: { ...needsRebuildAgentFixture, live: null },
@@ -109,18 +109,11 @@ it("lists other publishers' packages as Library rows, naming the one agent that 
   });
   const [swap] = within(foreign).getAllByRole("listitem");
   expect(within(swap).getByText("Swap")).toBeInTheDocument();
-  expect(within(swap).getByText("by aomi")).toBeInTheDocument();
-  expect(within(swap).getByText("Trade one token for another.")).toBeInTheDocument();
-  // Every row is used by Hoodit alone: the header says so (under the list on
-  // a phone), the rows do not.
-  const section = foreign.closest("section")!;
-  expect(within(section).getAllByText("Used by")).toHaveLength(2);
-  expect(within(section).getAllByText("Hoodit")).toHaveLength(2);
-  expect(within(foreign).queryByText("Hoodit")).toBeNull();
+  expect(within(swap).getByText("by aomi · Trade one token for another.")).toBeInTheDocument();
+  expect(within(swap).getByText("Hoodit")).toBeInTheDocument();
   // Your own packages keep their columns and their filter.
   const own = screen.getByRole("list", { name: "Your packages" });
   expect(within(own).getAllByRole("listitem")).toHaveLength(2);
-  expect(screen.queryByRole("button", { name: "Search packages" })).toBeNull();
   expect(screen.getAllByRole("region").every((region) => region.className.includes("max-h-"))).toBe(true);
 });
 
@@ -133,10 +126,8 @@ it("names an agent's channel by its bot id when no username is known, with its s
   const channels = await screen.findByRole("list", { name: "Agent channels" });
   const [telegram] = within(channels).getAllByRole("listitem");
   expect(within(telegram).getByText("hoodit_bot")).toBeInTheDocument();
-  expect(within(telegram).getByText("Telegram bot")).toBeInTheDocument();
+  expect(within(telegram).getByText("Telegram")).toBeInTheDocument();
   expect(screen.queryByText(/talks to Hoodit/)).not.toBeInTheDocument();
-  // The explanation sits behind the header's (?), as in Chat.
-  expect(screen.getByRole("button", { name: "About Channels" })).toBeInTheDocument();
   expect(await screen.findByText("Nothing published yet")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Releases" })).toBeInTheDocument();
 });
@@ -191,9 +182,11 @@ async function renderAgentWithPackages(more: string[] = []) {
 const packageRows = () =>
   within(screen.getByRole("list", { name: "Agent packages" })).getAllByRole("listitem");
 
-it("lists every agent package as a Library row in one scroll area, always-on first", async () => {
+const packageIds = () =>
+  packageRows().map((row) => row.querySelector("[title*='/']")?.getAttribute("title"));
+
+it("lists every agent package in one scroll area, always-on first", async () => {
   await renderAgentWithPackages();
-  expect(screen.getByText(/6 packages · 2 always on/)).toBeInTheDocument();
   expect(screen.getByText("Extends")).toHaveTextContent("Extends aomi/main");
 
   const scroll = screen.getByRole("region", { name: "Agent packages list" });
@@ -205,19 +198,19 @@ it("lists every agent package as a Library row in one scroll area, always-on fir
 
   const rows = packageRows();
   expect(rows).toHaveLength(6);
-  expect(rows.map((row) => row.firstElementChild?.getAttribute("title"))).toEqual([
+  expect(packageIds()).toEqual([
     "arixoneth/trade", "aomi/wallets", "aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes",
   ]);
-  expect(within(rows[0]).getByText("^1 → 1.5.0")).toBeInTheDocument();
-  expect(within(rows[3]).getByText("^2 → no match")).toHaveClass("text-aomi-danger");
+  expect(within(rows[0]).getByText("^1")).toBeInTheDocument();
+  expect(within(rows[0]).getByText("1.5.0")).toBeInTheDocument();
+  expect(within(rows[3]).getByText("No match")).toHaveClass("text-aomi-danger");
   // One quiet word marks the always-on packages; optional rows carry none.
   expect(screen.getAllByText("Always on", { selector: "li span" })).toHaveLength(2);
   expect(within(rows[0]).getByText("Always on")).toBeInTheDocument();
   expect(within(rows[2]).queryByText(/always on|optional/i)).not.toBeInTheDocument();
   // Library row: name, "by publisher", verified mark, one-line description.
-  expect(within(rows[1]).getByText("by aomi")).toBeInTheDocument();
   expect(within(rows[1]).getByLabelText("Verified")).toBeInTheDocument();
-  expect(within(rows[1]).getByText("See and manage the wallets in this chat.")).toBeInTheDocument();
+  expect(within(rows[1]).getByText("by aomi · See and manage the wallets in this chat.")).toBeInTheDocument();
   expect(rows[1].querySelector("[data-package-icon]")).toHaveAttribute("data-package-icon", "/api/packages/aomi%2Fwallets/icon");
   // The publisher's own package opens its Build page; others are not links.
   expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/packages/trade");
@@ -232,7 +225,7 @@ it("draws the mark of its id for a package with no logo and keeps an unknown pac
   expect(alpha.querySelector("[data-identity=package] svg")).toBeInTheDocument();
   expect(alpha.querySelector("[data-package-icon]")).toBeNull();
   expect(within(packageRows()[2]).getByText("zeta")).toBeInTheDocument();
-  expect(within(packageRows()[2]).getByText("aomi/zeta")).toBeInTheDocument();
+  expect(packageIds()[2]).toBe("aomi/zeta");
 });
 
 it("searches agent packages by name, id, description and tag, and says when none match", async () => {
@@ -240,20 +233,19 @@ it("searches agent packages by name, id, description and tag, and says when none
   const search = screen.getByRole("textbox", { name: "Search agent packages" });
   const status = screen.getByRole("status");
   expect(status).toHaveTextContent("8 packages");
-  const names = () => packageRows().map((row) => row.firstElementChild?.getAttribute("title"));
 
   fireEvent.change(search, { target: { value: "alpha tools" } });
-  expect(names()).toEqual(["aomi/alpha"]);
+  expect(packageIds()).toEqual(["aomi/alpha"]);
   expect(status).toHaveTextContent("1 of 8 packages");
 
   fireEvent.change(search, { target: { value: "arixoneth/" } });
-  expect(names()).toEqual(["arixoneth/trade"]);
+  expect(packageIds()).toEqual(["arixoneth/trade"]);
 
   fireEvent.change(search, { target: { value: "manage the wallets" } });
-  expect(names()).toEqual(["aomi/wallets"]);
+  expect(packageIds()).toEqual(["aomi/wallets"]);
 
   fireEvent.change(search, { target: { value: "dex" } });
-  expect(names()).toEqual(["aomi/swap"]);
+  expect(packageIds()).toEqual(["aomi/swap"]);
 
   fireEvent.change(search, { target: { value: "nothing like it" } });
   expect(screen.queryByRole("list", { name: "Agent packages" })).not.toBeInTheDocument();
@@ -273,13 +265,12 @@ it("filters agent packages to always-on or optional", async () => {
   await renderAgentWithPackages(["aomi/one", "aomi/two"]);
   const filter = screen.getByRole("radiogroup", { name: "Show packages" });
   expect(within(filter).getByRole("radio", { name: /All 8/ })).toBeChecked();
-  const names = () => packageRows().map((row) => row.firstElementChild?.getAttribute("title"));
 
   fireEvent.click(within(filter).getByRole("radio", { name: /Always on 2/ }));
-  expect(names()).toEqual(["arixoneth/trade", "aomi/wallets"]);
+  expect(packageIds()).toEqual(["arixoneth/trade", "aomi/wallets"]);
 
   fireEvent.click(within(filter).getByRole("radio", { name: /Optional 6/ }));
-  expect(names()).toEqual(["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes", "aomi/one", "aomi/two"]);
+  expect(packageIds()).toEqual(["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes", "aomi/one", "aomi/two"]);
   fireEvent.change(screen.getByRole("textbox", { name: "Search agent packages" }), { target: { value: "wallets" } });
   expect(screen.getByText("No packages match “wallets”")).toBeInTheDocument();
 });
@@ -287,7 +278,7 @@ it("filters agent packages to always-on or optional", async () => {
 it("shows older configs with no defaults without a filter", async () => {
   routes["GET /api/build/agents/hoodit"] = { body: agentFixture };
   renderWithQueries(<AgentDetailView name="hoodit" />);
-  expect(await screen.findByText(/2 packages · 2 always on/)).toBeInTheDocument();
+  expect(await screen.findAllByText("Always on", { selector: "li span" })).toHaveLength(2);
   expect(screen.queryByRole("radiogroup", { name: "Show packages" })).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "Search agent packages" })).toBeNull();
 });
@@ -379,11 +370,12 @@ it("lists and unlists a package, then shows an operator removal reason", async (
   setState("unlisted");
   routes[`PUT ${path}/listing`] = { body: { listed: true } };
   renderWithQueries(<PackageDetailView name="trade" />);
-  const list = await screen.findByRole("button", { name: "List publicly" });
+  const list = await screen.findByRole("switch", { name: "Listed in the Library" });
+  expect(list).not.toBeChecked();
   expect(screen.getByText("Unverified")).toBeVisible();
   setState("listed");
   fireEvent.click(list);
-  const unlist = await screen.findByRole("button", { name: "Unlist" });
+  await waitFor(() => expect(list).toBeChecked());
   expect(fetchMock).toHaveBeenCalledWith(
     `${path}/listing`,
     expect.objectContaining({ method: "PUT", body: '{"listed":true}' }),
@@ -393,10 +385,10 @@ it("lists and unlists a package, then shows an operator removal reason", async (
     status: 409,
     body: { error: "package_delisted", message: "Withdrawn" },
   };
-  fireEvent.click(unlist);
+  fireEvent.click(list);
   expect(await screen.findByText("Removed by Aomi")).toBeVisible();
   expect(screen.getByText("Withdrawn release")).toBeVisible();
-  expect(screen.getByRole("button", { name: "List publicly" })).toBeDisabled();
+  expect(list).toBeDisabled();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "package_delisted: Withdrawn",
   );
@@ -410,12 +402,10 @@ it("names no source when the live release was published without one", async () =
     },
   };
   renderWithQueries(<PackageDetailView name="trade" />);
-  expect(await screen.findByText("1.5.0 · built with build-core 8.0.0 · SDK 8.0.0 · needs engine ^1.0")).toBeInTheDocument();
+  expect(await screen.findByText("build-core 8.0.0 · SDK 8.0.0")).toBeInTheDocument();
   expect(screen.getByText("^1.0")).toBeInTheDocument();
-  expect(await screen.findByText(/no source recorded/)).toBeInTheDocument();
-  expect(
-    screen.queryByRole("link", { name: "Edit in GitHub" }),
-  ).not.toBeInTheDocument();
+  expect(screen.getByText("No source recorded")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Repo" })).not.toBeInTheDocument();
 });
 
 it("reads a live package from a host that omits all version fields", async () => {
@@ -423,7 +413,7 @@ it("reads a live package from a host that omits all version fields", async () =>
     body: { ...packageFixture, live: { ...packageFixture.live, version: undefined, engine: undefined, built_with: undefined } },
   };
   renderWithQueries(<PackageDetailView name="trade" />);
-  expect(await screen.findByText("0.0.5 · published before versioning")).toBeInTheDocument();
+  expect(await screen.findByText("published before versioning")).toBeInTheDocument();
 });
 
 it.each([
@@ -484,7 +474,7 @@ it("replaces a builder secret through the package's secret route, never showing 
       screen.getByRole("group", { name: "Package sections" }),
     ).getByRole("button", { name: "Secrets" }),
   );
-  expect(screen.getByText("Users add their own")).toBeInTheDocument();
+  expect(screen.getByText("People add it")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Add value" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Replace" }));
   fireEvent.change(screen.getByLabelText("New value for GMGN_API_KEY"), {
@@ -505,6 +495,8 @@ it("draws the package's icon as the Library does and checks an SVG before it is 
   await screen.findByRole("heading", { name: "trade" });
   const marks = document.querySelectorAll<HTMLElement>("[data-package-icon]");
   expect([...marks].map((mark) => mark.dataset.packageIcon)).toEqual([
+    // Its title, the Library card and the icon check.
+    "/api/packages/arixoneth%2Ftrade/icon",
     "/api/packages/arixoneth%2Ftrade/icon",
     "/api/packages/arixoneth%2Ftrade/icon",
   ]);
@@ -552,8 +544,9 @@ it("shows the real seven-day usage totals including zero billed calls", async ()
   };
   renderWithQueries(<OverviewView />);
   const summary = within(await screen.findByRole("region", { name: "Summary" }));
-  expect(await summary.findByRole("link", { name: "Credits used 40 Last 7 days" })).toHaveAttribute("href", "/operate/usage");
-  expect(summary.getByRole("link", { name: "Tool calls 0 Last 7 days" })).toHaveAttribute("href", "/operate/usage");
+  expect(await summary.findByText("40")).toBeInTheDocument();
+  expect(summary.getByText("7 days · 0 billed calls")).toBeInTheDocument();
+  expect(summary.getByRole("link", { name: "Credits used" })).toHaveAttribute("href", "/operate/usage");
 });
 
 it("keeps short Overview lists free of a search", async () => {
@@ -568,11 +561,9 @@ it("keeps the summary usable with a missing statement and null release digest", 
     body: { live: first.number, releases: [{ ...first, digest: null }] },
   };
   renderWithQueries(<OverviewView />);
-  expect(await screen.findByText(`trade #${first.number}`)).toBeInTheDocument();
+  expect(await screen.findByText("trade 1.6.0 is live")).toBeInTheDocument();
   const summary = within(screen.getByRole("region", { name: "Summary" }));
-  expect(summary.getByRole("link", { name: /Packages 2 1 live/ })).toHaveAttribute("href", "/packages");
-  expect(summary.getByRole("link", { name: /Agents 2 1 live/ })).toHaveAttribute("href", "/agents");
-  expect(await summary.findByRole("link", { name: /Tool calls.*Unavailable/ })).toHaveAttribute("href", "/operate/usage");
+  expect(await summary.findAllByText("Unavailable")).toHaveLength(4);
 });
 
 it("prepares real CLI commands for this publisher and environment", async () => {
@@ -594,10 +585,10 @@ it("prepares real CLI commands for this publisher and environment", async () => 
 it("explains unavailable package content before promotion", async () => {
   routes["GET /api/build/packages/trade"] = {body: {...packageFixture, live: null, slots: []}};
   renderWithQueries(<PackageDetailView name="trade"/>);
-  expect(await screen.findByText(/Listing enabled/)).toBeInTheDocument();
+  expect(await screen.findByText("Shows once a release is live")).toBeInTheDocument();
   for (const tab of ["Skills", "Tools", "Guards"]) {
     fireEvent.click(screen.getByText(tab));
-    expect(screen.getByText(`Promote a release to inspect its ${tab.toLowerCase()}`)).toBeInTheDocument();
+    expect(screen.getByText(`Promote a release to see its ${tab.toLowerCase()}`)).toBeInTheDocument();
   }
   fireEvent.click(screen.getByText("View releases"));
   expect(await screen.findByRole("list", {name: "Releases"})).toBeInTheDocument();

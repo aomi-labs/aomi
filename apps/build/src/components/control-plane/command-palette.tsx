@@ -81,12 +81,12 @@ const COMMANDS: CommandItem[] = [
     icon: GearSixIcon,
   },
   {
-    id: "providers",
-    label: "Provider",
-    hint: "LLM keys that fund your users",
+    id: "models",
+    label: "Models",
+    hint: "Your own model keys",
     href: "/model-keys",
     icon: CpuIcon,
-    keywords: "model keys llm openai anthropic openrouter byok",
+    keywords: "provider keys llm openai anthropic openrouter byok",
   },
   {
     id: "integrations",

@@ -84,15 +84,16 @@ function renderCard() {
 
 it("lists a private package's codes with their holders and shows a new code once", async () => {
   renderCard();
-  expect(await screen.findByText("1 holder")).toBeInTheDocument();
-  // The code's row and the private package to make a code for; a listed
-  // package needs no code.
-  expect(screen.getAllByText("Token notes")).toHaveLength(2);
+  // Once in its column, once under the name for a narrow page.
+  expect((await screen.findAllByText(/1 holder/)).length).toBeGreaterThan(0);
+  // A listed package needs no code.
+  expect(screen.getByText("Token notes")).toBeInTheDocument();
   expect(screen.queryByText("Trade")).not.toBeInTheDocument();
   expect(screen.getByText("5f0c2a71")).toBeInTheDocument();
   expect(screen.queryByText("77aa0000")).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "New activation code" }));
+  fireEvent.click(screen.getByRole("button", { name: "New code" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create code" }));
   expect(
     await screen.findByText("Copy this code now. It is not shown again."),
   ).toBeInTheDocument();

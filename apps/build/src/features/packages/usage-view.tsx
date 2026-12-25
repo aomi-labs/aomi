@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Aomi } from "@aomi-labs/client";
 import { PlusIcon } from "@aomi-labs/widget/icons";
 import {
   aomiButton,
@@ -15,7 +14,7 @@ import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/p
 import { operateFetch } from "@/features/operate/client";
 
 import { agentsUsingPackage, shortName, type Package } from "./client";
-import { useAgents, usePackages, usePublisher } from "./hooks";
+import { useAgents, useCredits, usePackages, usePublisher } from "./hooks";
 import { channelLabel } from "./inventory-view";
 import { AgentMark, Card, Cell, HeaderNote, ListHeader, Row } from "./ui";
 import {
@@ -41,7 +40,11 @@ export function fromDate(period: Period) {
   return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
 }
 
-export type UsageDay = { agent?: string; creditsUsed?: number };
+export type UsageDay = {
+  periodUtcDay?: string;
+  agent?: string;
+  creditsUsed?: number;
+};
 export type Usage = {
   daily?: UsageDay[];
   /** `available` is false when the statement could not be read. */
@@ -112,11 +115,7 @@ export function UsageView() {
   const agents = useAgents(publisher.data?.agents.map((agent) => agent.id) ?? []);
   const usage = useUsage(fromDate(period));
   const packages = usePackages(publisher.data?.packages.map((pkg) => pkg.id) ?? []);
-  const credits = useQuery({
-    queryKey: ["builder-credits"],
-    queryFn: () => new Aomi({ baseUrl: "", guest: false }).builder.credits.get(),
-    retry: false,
-  });
+  const credits = useCredits();
   if (publisher.isPending) return <LoadingPage label="Loading usage" />;
   if (publisher.error)
     return (

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
 const usePathname = vi.fn();
 
@@ -23,39 +23,28 @@ describe("SettingsNav", () => {
     usePathname.mockReset();
   });
 
-  it("lands on General and keeps planned sections collapsed", () => {
+  it("lands on General and links every section", () => {
     usePathname.mockReturnValue("/settings");
     render(<SettingsNav />);
-    expect(screen.getByRole("link", { name: "General" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(
+      "General",
     );
-    expect(screen.queryByText("Overview")).not.toBeInTheDocument();
-    const planned = screen.getByRole("button", { name: "Planned" });
-    expect(planned).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(planned);
-    expect(planned).toHaveAttribute("aria-expanded", "true");
-    for (const section of settingsSections) {
-      expect(screen.getByRole("link", { name: section.title })).toHaveAttribute(
+    for (const { slug, title } of settingsSections) {
+      expect(screen.getByRole("link", { name: title })).toHaveAttribute(
         "href",
-        `/settings/${section.slug}`,
+        `/settings/${slug}`,
       );
     }
   });
 
   it.each([
-    ["billing", "Billing", false],
-    ["wallets", "Wallets", false],
-    ["notifications", "Notifications", true],
-  ] as const)("shows the current section at %s", (slug, title, planned) => {
+    ["billing", "Billing"],
+    ["wallets", "Wallets"],
+  ])("shows the current section at %s", (slug, title) => {
     usePathname.mockReturnValue(`/settings/${slug}`);
     render(<SettingsNav />);
     expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(
       title,
-    );
-    expect(screen.getByRole("button", { name: "Planned" })).toHaveAttribute(
-      "aria-expanded",
-      String(planned),
     );
   });
 });

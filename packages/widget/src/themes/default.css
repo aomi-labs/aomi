@@ -335,8 +335,9 @@
 
    Titles and sections, one rule:
    - Full pages (every Build page through `PageHeader`, the Settings page)
-     use `type-title-page` 24 for the page title and `type-section-page` 18
-     for a heading over a page section (`SectionHeader size="page"`).
+     use `type-title-page` 24 for the page title. A heading over a section is
+     `type-section-page` 18 in Settings (`SectionHeader size="page"`) and
+     `type-section` 15 in Build, whose pages hold many small sections.
    - Inside a Chat panel, modal, sheet, dialog or the activity panel, use
      `type-title` 20 and `type-section` 15 (the `SectionHeader` default).
 

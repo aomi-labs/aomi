@@ -1,52 +1,52 @@
-import { UrlLink as Link } from "@/components/url-link";
 import { useState } from "react";
 import {
-  ArrowSquareOutIcon,
   ArrowClockwiseIcon,
+  ArrowSquareOutIcon,
+  GithubLogoIcon,
 } from "@aomi-labs/widget/icons";
 import type {
   GitHubRepositoryAccess,
   GitHubRepositoryAccessStatus,
 } from "@aomi-labs/deploy";
-
-import { GitHubSignInPanel } from "@/components/control-plane/sign-in-screen";
-import { launch } from "@/lib/launch-client";
-import { useGitHubAppInstallations } from "./use-github-app";
 import {
+  AomiButton,
   aomiButton,
   EmptyState,
+  LoadingRows,
+  Notice,
   StatusPill,
   type StatusTone,
-  AomiButton,
-  Notice,
-  LoadingRows,
 } from "@aomi-labs/widget/controls";
+import { ListGroup } from "@aomi-labs/widget/host-composition";
 
-const button = aomiButton({ size: "sm" });
+import { UrlLink as Link } from "@/components/url-link";
+import { GitHubSignInPanel } from "@/components/control-plane/sign-in-screen";
+import { launch } from "@/lib/launch-client";
+import { SettingsCard } from "./settings-card";
+import { useGitHubAppInstallations } from "./use-github-app";
 
-const accessLabel: Record<GitHubRepositoryAccessStatus, string> = {
-  ok: "Access OK",
-  missing_permissions: "Permissions missing",
-  suspended: "Suspended",
-  not_installed: "Action required",
-  error: "Check failed",
+const ACCESS: Record<
+  GitHubRepositoryAccessStatus,
+  { label: string; tone: StatusTone; fix?: string }
+> = {
+  ok: { label: "Connected", tone: "success" },
+  missing_permissions: {
+    label: "Needs permission",
+    tone: "warning",
+    fix: "Give it Contents: read on GitHub",
+  },
+  suspended: {
+    label: "Suspended",
+    tone: "danger",
+    fix: "Turn the Aomi app back on in GitHub",
+  },
+  not_installed: {
+    label: "Not installed",
+    tone: "warning",
+    fix: "Install the Aomi app and pick this repo",
+  },
+  error: { label: "Couldn’t check", tone: "danger", fix: "Check again" },
 };
-
-const accessDescription: Record<GitHubRepositoryAccessStatus, string> = {
-  ok: "Aomi can read this repository.",
-  missing_permissions: "Grant Contents: read access to this repository.",
-  suspended: "Restore this GitHub App installation.",
-  not_installed: "Install the GitHub App and select this repository.",
-  error: "Aomi couldn’t verify this repository. Re-check to try again.",
-};
-
-function accessTone(status: GitHubRepositoryAccessStatus): StatusTone {
-  if (status === "ok") return "success";
-  if (status === "missing_permissions" || status === "not_installed") {
-    return "warning";
-  }
-  return "danger";
-}
 
 function RepositoryRow({
   repository,
@@ -57,125 +57,131 @@ function RepositoryRow({
   opening: boolean;
   onGrant: () => void;
 }) {
+  const { status, settingsUrl } = repository;
+  const { label, tone, fix } = ACCESS[status];
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-aomi-fg break-all font-mono type-row font-normal">
-            {repository.githubRepo}
-          </div>
-          <p className="text-aomi-muted mt-1 type-meta">{accessDescription[repository.status]}</p>
-        </div>
-        <StatusPill tone={accessTone(repository.status)}>
-          {accessLabel[repository.status]}
-        </StatusPill>
+    <li className="flex min-h-[60px] flex-wrap items-center gap-3 px-4 py-2.5">
+      <GithubLogoIcon className="size-5 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="type-row [overflow-wrap:anywhere]">
+          {repository.githubRepo}
+        </p>
+        {fix ? <p className="type-meta text-aomi-muted">{fix}</p> : null}
       </div>
-      {repository.status !== "error" &&
-        (repository.settingsUrl ? (
-          <a
-            className={button}
-            href={repository.settingsUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {repository.status === "ok" ? "Manage" : "Review access"}
-            <ArrowSquareOutIcon className="size-3" />
-          </a>
-        ) : repository.status !== "ok" ? (
-          <AomiButton size="sm" onClick={onGrant} busy={opening}>
-            <ArrowSquareOutIcon className="size-3" />
-            Grant access
-          </AomiButton>
-        ) : null)}
+      <StatusPill tone={tone} dot={tone === "success"}>
+        {label}
+      </StatusPill>
+      {status === "error" ? null : settingsUrl ? (
+        <a
+          className={aomiButton({ size: "sm" })}
+          href={settingsUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {status === "ok" ? "Manage" : "Fix"}
+          <ArrowSquareOutIcon aria-hidden />
+        </a>
+      ) : status === "ok" ? null : (
+        <AomiButton size="sm" onClick={onGrant} busy={opening}>
+          Install
+          <ArrowSquareOutIcon aria-hidden />
+        </AomiButton>
+      )}
     </li>
   );
 }
 
 export function SettingsGitHubAppPanel() {
   const { state, refetch, refetching } = useGitHubAppInstallations();
-  const [openingProjectId, setOpeningProjectId] = useState<number | null>(null);
+  /** The repo GitHub is being opened for; "" for a new one. */
+  const [opening, setOpening] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  async function grant(repository: GitHubRepositoryAccess) {
-    setOpeningProjectId(repository.projectId);
+  async function openGitHub(repo?: string) {
+    setOpening(repo ?? "");
     setActionError(null);
     try {
       window.location.assign(
         await launch.githubAppInstallUrl({
-          repo: repository.githubRepo,
+          repo,
           returnTo: `${window.location.origin}/settings/general#github-app`,
         }),
       );
     } catch {
-      setOpeningProjectId(null);
+      setOpening(null);
       setActionError("Couldn’t open GitHub. Try again.");
     }
   }
 
+  if (state.status === "signed_out") return <GitHubSignInPanel />;
   return (
-    <section id="github-app" className="max-w-2xl scroll-mt-24 space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-3">
-          <h2 className="type-section-page text-aomi-fg">
-            GitHub repository access
-          </h2>
-          <p className="text-aomi-muted type-row font-normal leading-6">
-            Review GitHub access for connected repositories. You can publish
-            from your terminal or CI with a <Link href="/keys" className="underline">builder key</Link>.{" "}
-            <Link href="/new" className="underline">Get publishing instructions</Link>
-          </p>
-        </div>
-        {state.status !== "loading" && state.status !== "signed_out" && (
+    <SettingsCard
+      id="github-app"
+      title="GitHub"
+      description="Where your packages and agents are published from"
+      action={
+        state.status === "loading" ? null : (
           <AomiButton
-            size="sm"
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Check again"
+            title="Check again"
             busy={refetching}
             onClick={() => {
               setActionError(null);
               refetch();
             }}
           >
-            <ArrowClockwiseIcon className="size-3" />
-            Re-check
+            <ArrowClockwiseIcon className="size-4" />
           </AomiButton>
-        )}
-      </div>
-
-      {state.status === "loading" && (
-        <LoadingRows label="Checking GitHub repository access" />
+        )
+      }
+      footer={
+        <>
+          <span>
+            Aomi can only read ·{" "}
+            <Link href="/new" className="hover:text-aomi-fg underline">
+              How to publish
+            </Link>
+          </span>
+          <AomiButton
+            size="sm"
+            busy={opening === ""}
+            onClick={() => void openGitHub()}
+          >
+            Add a repo
+            <ArrowSquareOutIcon aria-hidden />
+          </AomiButton>
+        </>
+      }
+    >
+      {state.status === "loading" ? (
+        <LoadingRows label="Checking GitHub" rows={1} />
+      ) : state.status === "error" ? (
+        <Notice onRetry={refetch}>{state.error}</Notice>
+      ) : (
+        <ListGroup>
+          {state.report.repositories.length ? (
+            <ul className="divide-aomi-border divide-y">
+              {state.report.repositories.map((repository) => (
+                <RepositoryRow
+                  key={repository.projectId}
+                  repository={repository}
+                  opening={opening === repository.githubRepo}
+                  onGrant={() => void openGitHub(repository.githubRepo)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              compact
+              title="No repos connected yet"
+              description="You can still publish from your terminal"
+            />
+          )}
+        </ListGroup>
       )}
-      {state.status === "signed_out" && <GitHubSignInPanel />}
-      {state.status === "error" && <Notice onRetry={refetch}>{state.error}</Notice>}
-      {state.status === "ready" && state.report.repositories.length === 0 && (
-        <div className="border-aomi-border bg-aomi-raised rounded-card border">
-          <EmptyState
-            compact
-            title="No repositories are connected yet"
-            description="You can publish a package or agent without connecting GitHub here."
-          />
-        </div>
-      )}
-      {state.status === "ready" && state.report.repositories.length > 0 && (
-        <div className="space-y-3">
-          <p className="text-aomi-muted type-row font-normal">
-            {state.report.status === "ok"
-              ? `All ${state.report.repositories.length} connected repositories are accessible.`
-              : "Some connected repositories need attention."}
-          </p>
-          <ul className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-card divide-y border">
-            {state.report.repositories.map((repository) => (
-              <RepositoryRow
-                key={repository.projectId}
-                repository={repository}
-                opening={openingProjectId === repository.projectId}
-                onGrant={() => void grant(repository)}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
-      {actionError && (
-        <Notice>{actionError}</Notice>
-      )}
-    </section>
+      {actionError ? <Notice className="mt-3">{actionError}</Notice> : null}
+    </SettingsCard>
   );
 }

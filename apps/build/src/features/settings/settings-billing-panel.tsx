@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Aomi, type CreditLedger, type CreditBalance } from "@aomi-labs/client";
+import { Aomi, type CreditLedger } from "@aomi-labs/client";
 import type { OperateStatementResult } from "@aomi-labs/deploy";
 import { useQueryClient } from "@tanstack/react-query";
 import { operateFetch } from "@/features/operate/client";
@@ -11,23 +11,32 @@ import {
   type EIP1193Provider,
 } from "viem";
 import {
-  aomiButton,
+  AomiButton,
   EmptyState,
   formatDate,
   formatDateTime,
   formatUsd,
-  plural,
   Notice,
+  plural,
+  SkeletonRow,
 } from "@aomi-labs/widget/controls";
+import { ListRow } from "@aomi-labs/widget/host-composition";
+import { PlusIcon } from "@aomi-labs/widget/icons";
+import { keys } from "@/features/packages/hooks";
+import { Card, More } from "@/features/packages/ui";
+import { BalanceCard, dollars } from "./balance-card";
 
-const dollars = (microusd: number) => formatUsd(microusd / 1_000_000);
+/** `payment_topup` → "Payment topup". */
+const sentence = (kind: string) => {
+  const words = kind.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 export function SettingsBillingPanel() {
   const credits = useMemo(
     () => new Aomi({ baseUrl: "", guest: false }).builder.credits,
     [],
   );
-  const [position, setPosition] = useState<CreditBalance | null>(null);
   const [ledger, setLedger] = useState<CreditLedger | null>(null);
   const [statement, setStatement] = useState<Pick<
     OperateStatementResult,
@@ -51,14 +60,25 @@ export function SettingsBillingPanel() {
     return value;
   };
   const queryClient = useQueryClient();
+  const loadLedger = useCallback(
+    () =>
+      credits.ledger().then(
+        (next) => {
+          setLedger(next);
+          setError(null);
+        },
+        (failure: Error) => setError(failure.message),
+      ),
+    [credits],
+  );
+  // The balance is one shared read, so the shell's debt banner clears once
+  // funding lands.
   const refresh = useCallback(async () => {
-    const [next, ledger] = await Promise.all([credits.get(), credits.ledger()]);
-    setLedger(ledger);
-    setPosition(next);
-    setError(null);
-    // Clears the shell's debt banner once funding lands.
-    queryClient.setQueryData(["builder-credits"], next);
-  }, [credits, queryClient]);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: keys.credits }),
+      loadLedger(),
+    ]);
+  }, [loadLedger, queryClient]);
   useEffect(() => {
     void operateFetch<{
       statement: Pick<OperateStatementResult, "available" | "charges" | "range">;
@@ -71,8 +91,8 @@ export function SettingsBillingPanel() {
       .catch((e: Error) => setStatementError(e.message));
   }, []);
   useEffect(() => {
-    void refresh().catch((e: Error) => setError(e.message));
-  }, [refresh]);
+    void loadLedger();
+  }, [loadLedger]);
   useEffect(() => {
     const ethereum = (window as Window & { ethereum?: EIP1193Provider })
       .ethereum;
@@ -96,99 +116,73 @@ export function SettingsBillingPanel() {
     };
   }, []);
   return (
-    <div className="space-y-4">
-      <div className="border-aomi-border bg-aomi-raised rounded-card border p-5">
-        <h2 className="type-section-page">Builder credits</h2>
-        <p className="text-aomi-muted mt-1 type-row font-normal">
-          Pays for hosting.
-        </p>
-        <div className="type-amount my-5">
-          {position ? dollars(position.balance_microusd) : "–"}
-        </div>
-        {position && position.debt_microusd > 0 && (
-          <Notice className="mb-4">
-            Pay {dollars(position.debt_microusd)} to restore new deployments and
-            paid executions. Retry blocked work after funding.
-          </Notice>
+    <div className="flex flex-col gap-7">
+      <BalanceCard
+        addFunds={
+          <AomiButton size="sm" variant="primary" onClick={() => setOpen(true)}>
+            <PlusIcon aria-hidden />
+            Add funds
+          </AomiButton>
+        }
+      />
+      <Card
+        title="Charges"
+        action={<More href="/operate/usage">Usage and statements</More>}
+        footer={
+          statement?.range
+            ? `${formatDate(statement.range.fromDate)} – ${formatDate(statement.range.toDate)}`
+            : undefined
+        }
+      >
+        {statementError ? (
+          <Notice className="m-3">{statementError}</Notice>
+        ) : !statement ? (
+          <SkeletonRow />
+        ) : statement.charges.length ? (
+          statement.charges.map((charge) => (
+            <ListRow
+              key={`${charge.agentId}:${charge.agent}:${charge.item}`}
+              title={sentence(charge.item)}
+              description={`${charge.agent} · ${plural(charge.events, "charge")}`}
+              trailing={
+                <span className="type-row tabular-nums">
+                  {formatUsd(charge.amount)}
+                </span>
+              }
+            />
+          ))
+        ) : (
+          <EmptyState compact title="No charges in this period" />
         )}
-        <button
-          className={aomiButton({ variant: "primary" })}
-          onClick={() => setOpen(true)}
-        >
-          Add funds
-        </button>
-        <p className="text-aomi-muted mt-3 type-meta">
-          Hosting: $10 per active agent each month.
-        </p>
-      </div>
-      {error && (
-        <Notice onRetry={() => void refresh().catch((e: Error) => setError(e.message))}>
-          {error}
-        </Notice>
-      )}
-      <div className="border-aomi-border bg-aomi-raised rounded-card border p-4">
-        <h3 className="type-section">Credit ledger</h3>
-        {ledger?.entries.length === 0 && (
+      </Card>
+      <Card title="Money in and out">
+        {error ? (
+          <Notice className="m-3" onRetry={() => void loadLedger()}>
+            {error}
+          </Notice>
+        ) : !ledger ? (
+          <SkeletonRow />
+        ) : ledger.entries.length ? (
+          ledger.entries.map((entry) => (
+            <ListRow
+              key={entry.id}
+              title={sentence(entry.entry_kind)}
+              description={formatDateTime(entry.created_at)}
+              trailing={
+                <span className="type-row tabular-nums">
+                  {dollars(entry.amount_microusd)}
+                </span>
+              }
+            />
+          ))
+        ) : (
           <EmptyState
             compact
-            title="No movements yet"
-            description="Credits you add and spend show up here."
+            title="Nothing yet"
+            description="Money you add and spend shows up here"
           />
         )}
-        <ul className="divide-aomi-border divide-y">
-          {ledger?.entries.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex justify-between gap-3 py-3 type-row font-normal"
-            >
-              <span>
-                {entry.entry_kind.replaceAll("_", " ")}
-                <small className="text-aomi-muted block">
-                  {formatDateTime(entry.created_at)}
-                </small>
-              </span>
-              <span className="tabular-nums">{dollars(entry.amount_microusd)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="border-aomi-border bg-aomi-raised rounded-card border p-4">
-        <h3 className="type-section">Charges</h3>
-        {statement?.range && (
-          <p className="text-aomi-muted mt-2 type-meta">
-            {formatDate(statement.range.fromDate)} –{" "}
-            {formatDate(statement.range.toDate)}
-          </p>
-        )}
-        {statementError && (
-          <Notice className="mt-3">{statementError}</Notice>
-        )}
-        {!statementError && !statement?.charges.length && (
-          <EmptyState compact title="No charges for this period" />
-        )}
-        <ul className="divide-aomi-border divide-y">
-          {statement?.charges.map((charge) => (
-            <li
-              key={`${charge.agentId}:${charge.agent}:${charge.item}`}
-              className="flex justify-between gap-3 py-3 type-row font-normal"
-            >
-              <span>
-                {charge.item}
-                <small className="text-aomi-muted block">
-                  {charge.agent} · {plural(charge.events, "charge")}
-                </small>
-              </span>
-              <span className="tabular-nums">{formatUsd(charge.amount)}</span>
-            </li>
-          ))}
-        </ul>
-        <a
-          href="/operate/usage"
-          className="mt-3 inline-block type-row font-normal underline"
-        >
-          View usage and statements
-        </a>
-      </div>
+      </Card>
       <CreditCheckoutDialog
         open={open}
         onClose={() => setOpen(false)}

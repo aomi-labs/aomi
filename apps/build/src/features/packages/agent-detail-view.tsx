@@ -1,44 +1,56 @@
-import { publishCommand } from "./commands";
 import {
-  DetailRow,
+  aomiButton,
   ListRow,
   StatusPill,
   UnverifiedAgentMark,
 } from "@aomi-labs/widget/host-composition";
-import { ListPanel } from "@/components/control-plane/list-panel";
-import { useChannelUsernames } from "@/features/operate/channel-names";
-import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
+import { ChatCircleIcon, PencilSimpleIcon } from "@aomi-labs/widget/icons";
+import {
+  EmptyState,
+  formatCount,
+  formatDate,
+  formatMs,
+  formatPercent,
+  Notice,
+  plural,
+} from "@aomi-labs/widget/controls";
 
+import { ListPanel } from "@/components/control-plane/list-panel";
+import {
+  LoadingPage,
+  PageHeader,
+  pageFrame,
+} from "@/components/control-plane/page";
+import { total, useAgentDay } from "@/features/operate/activity";
+import { useChannelDetails } from "@/features/operate/channel-names";
+
+import { HourlyChart } from "./activity-chart";
 import { AgentPackages, agentPackageRows } from "./agent-packages";
 import { Chains } from "./chains";
 import { agentPackageIds, releaseLabel, shortName, type Agent } from "./client";
+import { publishCommand } from "./commands";
 import { useAgent, usePackageCatalog, usePublisher } from "./hooks";
+import {
+  agentStatus,
+  ChannelMark,
+  ChannelState,
+  channelText,
+} from "./inventory-view";
 import { ReleaseHistory } from "./release-history";
-import { agentStatus, ChannelMark } from "./inventory-view";
 import {
   AgentMark,
   Card,
   Columns,
-  DETAIL_INSET,
+  Dim,
   Field,
+  manifestUrl,
   Mono,
-  SourceStrip,
+  More,
+  Source,
+  Stats,
 } from "./ui";
-import {
-  formatDateTime,
-  plural,
-  EmptyState,
-  Notice,
-} from "@aomi-labs/widget/controls";
 
 type Config = NonNullable<Agent["live"]>["manifest"];
-
-const CHANNEL_KIND: Record<string, string> = {
-  telegram: "Telegram bot",
-  widget: "Widget",
-  page: "Page",
-  api: "API",
-};
 
 function StatusNotice({ agent, name, missing, dependencyNote }: { agent: Agent; name: string; missing: string[]; dependencyNote?: string }) {
   const { status } = agent.agent;
@@ -94,100 +106,163 @@ function BaseNotice({ agent, name }: { agent: Agent; name: string }) {
   );
 }
 
-function Voice({ config }: { config: Config }) {
+/** How the agent did in the last 24 hours. */
+function Day({ id }: { id: string }) {
+  const { agentId, day, loading } = useAgentDay(id);
+  const href = agentId ? `/operate/observability/${agentId}` : undefined;
+  const funnel = day?.detail.funnel;
+  const hourly = day?.detail.hourly;
+  const people = day?.detail.activeUsers24h;
+  const calls = total(day?.detail.tools.map((tool) => tool.calls) ?? []);
+  const errors = total(day?.detail.tools.map((tool) => tool.errors) ?? []);
+  const latency = day?.health?.metrics?.p95LatencyMs;
+  const none = loading ? "Loading…" : "Unavailable";
   return (
-    <Card title="Voice" origin="repo">
-      <Field label="Name" hint={<Mono>{config.name}</Mono>}>
-        {config.display_name}
+    <Stats
+      label="Last 24 hours"
+      items={[
+        {
+          label: "Chats",
+          href,
+          value: formatCount(funnel?.chats24h),
+          note:
+            funnel?.chats24h == null
+              ? none
+              : people == null
+                ? "24 hours"
+                : plural(people, "person", "people"),
+          chart: (
+            <HourlyChart values={hourly?.chats} noun="chat" height={30} />
+          ),
+        },
+        {
+          label: "Tool calls",
+          href,
+          value: formatCount(funnel?.toolCalls24h),
+          note:
+            funnel?.toolCalls24h == null
+              ? none
+              : calls && errors != null
+                ? `${formatPercent(errors / calls)} failed`
+                : "24 hours",
+          chart: (
+            <HourlyChart
+              values={hourly?.toolCalls}
+              noun="tool call"
+              height={30}
+            />
+          ),
+        },
+        {
+          label: "Transactions",
+          href,
+          value: formatCount(day?.health?.metrics?.transactions24h),
+          note:
+            day?.health?.metrics?.transactions24h == null ? none : "24 hours",
+          chart: (
+            <HourlyChart
+              values={hourly?.transactions}
+              noun="transaction"
+              height={30}
+            />
+          ),
+        },
+        {
+          label: "Reply time",
+          href,
+          value: formatMs(latency),
+          note:
+            latency == null
+              ? day
+                ? "No replies yet"
+                : none
+              : "95% are faster",
+          chart: (
+            <HourlyChart
+              values={hourly?.p95LatencyMs}
+              noun="reply time"
+              format={formatMs}
+              height={30}
+            />
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+function Voice({ id, config }: { id: string; config: Config }) {
+  return (
+    <Card title="Voice" className="flex gap-4 divide-y-0 p-5">
+      <AgentMark id={id} />
+      <p className="type-row min-w-0 leading-6 font-normal whitespace-pre-wrap">
+        {config.voice || "No voice written. It speaks as Aomi."}
+      </p>
+    </Card>
+  );
+}
+
+function Money({ config }: { config: Config }) {
+  const rules = config.wallet_rules;
+  return (
+    <Card title="Money">
+      <Field label="Networks">
+        {config.chains.length ? <Chains chains={config.chains} /> : "None"}
       </Field>
-      <DetailRow
-        className={DETAIL_INSET}
-        label="Text"
-        hint={
-          config.voice ? (
-            <span className="text-aomi-fg whitespace-pre-wrap">
-              {config.voice}
-            </span>
-          ) : (
-            "No voice written: it speaks as Aomi."
-          )
-        }
+      <Field label="Wallet">
+        {rules.agent ? "Made for this agent" : "Each person’s own"}
+      </Field>
+      <Field label="Approval">
+        {rules.ask_only || rules.default === "ask"
+          ? "Ask every time"
+          : "Instant"}
+      </Field>
+    </Card>
+  );
+}
+
+function Shortcuts({ config }: { config: Config }) {
+  if (config.shortcuts.length === 0) return null;
+  return (
+    <Card title="Shortcuts" count={config.shortcuts.length}>
+      <ListPanel
+        items={config.shortcuts}
+        itemKey={(shortcut) => shortcut.command}
+        noun="shortcut"
+        label="Shortcuts"
+        searchText={(shortcut) => [shortcut.command, shortcut.tool]}
+        empty={null}
+        renderItem={(shortcut) => (
+          <Field label={<Mono>/{shortcut.command}</Mono>}>
+            <Mono>{shortcut.tool}</Mono>
+          </Field>
+        )}
       />
     </Card>
   );
 }
 
-function Rules({ config }: { config: Config }) {
-  const rules = config.wallet_rules;
-  return (
-    <>
-      <Card title="Networks" origin="repo">
-        <Field label="Allowed networks" hint="Where the agent may trade">
-          {config.chains.length ? <Chains chains={config.chains} /> : "None"}
-        </Field>
-      </Card>
-      <Card title="Wallet rules" origin="repo">
-        <Field label="Wallet" hint="Where people trade from">
-          {rules.agent
-            ? "A wallet made for this agent"
-            : "The person's own wallets"}
-        </Field>
-        <Field label="Approval" hint="When the agent must ask">
-          {rules.ask_only || rules.default === "ask"
-            ? "Ask"
-            : "Instant"}
-        </Field>
-      </Card>
-      {config.shortcuts.length ? (
-        <Card title="Shortcuts" count={config.shortcuts.length} origin="repo">
-          <ListPanel
-            items={config.shortcuts}
-            itemKey={(shortcut) => shortcut.command}
-            noun="shortcut"
-            label="Shortcuts"
-            searchText={(shortcut) => [shortcut.command, shortcut.tool]}
-            empty={null}
-            renderItem={(shortcut) => (
-              <DetailRow
-                className={DETAIL_INSET}
-                label={<Mono>/{shortcut.command}</Mono>}
-              >
-                <span className="text-aomi-muted">
-                  <Mono>{shortcut.tool}</Mono>
-                </span>
-              </DetailRow>
-            )}
-          />
-        </Card>
-      ) : null}
-    </>
-  );
-}
-
 function Reach({ config }: { config: Config }) {
+  const { group } = config.telegram;
   return (
-    <Card title="Reach and cost" origin="repo">
-      <Field label="Audience">
+    <Card title="Reach and cost">
+      <Field label="Who can use it">
         {config.audience === "public"
           ? "Anyone"
           : config.audience === "partner"
-            ? "Through its partner's app"
+            ? "Its partner’s app"
             : "Signed-in people"}
       </Field>
-      <Field label="Allowed origins">
+      <Field label="Sites">
         {config.allowed_origins.length
           ? config.allowed_origins.join(", ")
           : "Any site"}
       </Field>
-      <Field label="Model cost" hint="Chats are counted per agent">
-        {config.model_cost === "builder"
-          ? "You pay"
-          : "Each person, from their own Aomi balance"}
+      <Field label="Model cost">
+        {config.model_cost === "builder" ? "You pay" : "Each person pays"}
       </Field>
       <Field label="Telegram groups">
-        {config.telegram.group.enabled
-          ? `On · ${config.telegram.group.tools.join(", ") || "no tools"}`
-          : "Off"}
+        {group.enabled ? `On · ${group.tools.join(", ") || "no tools"}` : "Off"}
       </Field>
     </Card>
   );
@@ -195,13 +270,12 @@ function Reach({ config }: { config: Config }) {
 
 /** The agent's channels, each named by its username when Telegram gave one. */
 function AgentChannels({ channels }: { channels: Agent["channels"] }) {
-  const usernames = useChannelUsernames();
+  const details = useChannelDetails();
   return (
     <Card
       title="Channels"
       count={channels.length}
-      origin="build"
-      help="Each channel talks to this one agent. Tokens are set in Build; everything else comes from the file."
+      action={<More href="/channels">Manage</More>}
     >
       <ListPanel
         items={channels}
@@ -210,35 +284,28 @@ function AgentChannels({ channels }: { channels: Agent["channels"] }) {
         label="Agent channels"
         searchText={(channel) => [
           channel.external_bot_id,
-          usernames.get(channel.external_bot_id),
-          CHANNEL_KIND[channel.kind] ?? channel.kind,
+          details.get(channel.external_bot_id)?.username,
+          channel.kind,
         ]}
         empty={<EmptyState compact title="No channels yet" />}
         renderItem={(channel) => {
-          const username = usernames.get(channel.external_bot_id);
+          const { title, description, botId } = channelText(channel, details);
           return (
             <ListRow
               leading={<ChannelMark kind={channel.kind} />}
-              title={username ? `@${username}` : channel.external_bot_id}
+              title={title}
               description={
                 <>
-                  {CHANNEL_KIND[channel.kind] ?? channel.kind}
-                  {username ? (
+                  {description}
+                  {botId ? (
                     <>
                       {" · "}
-                      <Mono>{channel.external_bot_id}</Mono>
+                      <Mono>{botId}</Mono>
                     </>
                   ) : null}
                 </>
               }
-              trailing={
-                <StatusPill
-                  tone={channel.live ? "success" : "neutral"}
-                  dot={channel.live}
-                >
-                  {channel.live ? "Connected" : "Off"}
-                </StatusPill>
-              }
+              trailing={<ChannelState live={channel.live} />}
             />
           );
         }}
@@ -269,43 +336,77 @@ export function AgentDetailView({ name }: { name: string }) {
         title={data.agent.display_name}
         badges={
           <>
-            {data.agent.includes_unverified && (
-              <UnverifiedAgentMark />
-            )}
             <StatusPill tone={status.tone} dot={status.tone === "success"}>
               {status.label}
             </StatusPill>
+            {data.agent.includes_unverified ? <UnverifiedAgentMark /> : null}
           </>
         }
         description={
-          live ? (
-            <>
-              <p>
-                {manifest && (
-                  <>
-                    {plural(ids.length, "package")} · {manifest.packages.length}{" "}
-                    always on ·{" "}
-                  </>
-                )}
-                {plural(data.channels.length, "channel")} · release{" "}
-                <Mono>{releaseLabel(live)}</Mono> selected · recorded{" "}
-                {formatDateTime(live.created_at)}
-              </p>
-              <SourceStrip repo={live.source_repo} commit={live.commit} />
-            </>
-          ) : null
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Dim>
+              <Mono>{data.agent.id}</Mono>
+            </Dim>
+            {live ? (
+              <>
+                <Source repo={live.source_repo} commit={live.commit} />
+                <Dim>
+                  Release <Mono>{releaseLabel(live)}</Mono> ·{" "}
+                  {formatDate(live.created_at)}
+                </Dim>
+              </>
+            ) : null}
+          </div>
+        }
+        actions={
+          <>
+            {live?.source_repo ? (
+              <a
+                href={manifestUrl(live.source_repo, live.commit)}
+                target="_blank"
+                rel="noreferrer"
+                className={aomiButton()}
+              >
+                <PencilSimpleIcon />
+                Edit in GitHub
+              </a>
+            ) : null}
+            {data.agent.ready ? (
+              <a
+                href={`${process.env.NEXT_PUBLIC_CHAT_URL}/?agent=${encodeURIComponent(data.agent.id)}`}
+                target="_blank"
+                rel="noreferrer"
+                className={aomiButton({ variant: "primary" })}
+              >
+                <ChatCircleIcon />
+                Open chat
+              </a>
+            ) : null}
+          </>
         }
       />
-      <StatusNotice agent={data} name={name} dependencyNote={!manifest || publisher.isError ? "Dependency details unavailable. Check aomi.yaml before publishing." : publisher.isPending ? "Loading package releases…" : undefined} missing={(publisher.data?.packages ?? [])
-        .filter(pkg => ids.includes(pkg.id) && pkg.live_release == null)
-        .map(pkg => shortName(pkg.id))} />
+      <StatusNotice
+        agent={data}
+        name={name}
+        dependencyNote={
+          !manifest || publisher.isError
+            ? "Dependency details unavailable. Check aomi.yaml before publishing."
+            : publisher.isPending
+              ? "Loading package releases…"
+              : undefined
+        }
+        missing={(publisher.data?.packages ?? [])
+          .filter((pkg) => ids.includes(pkg.id) && pkg.live_release == null)
+          .map((pkg) => shortName(pkg.id))}
+      />
       <BaseNotice agent={data} name={name} />
+      {live ? <Day id={data.agent.id} /> : null}
       <Columns
         main={
           <>
             {manifest ? (
               <>
-                <Voice config={manifest} />
+                <Voice id={data.agent.id} config={manifest} />
                 <AgentPackages
                   key={data.agent.id}
                   rows={agentPackageRows(
@@ -317,14 +418,21 @@ export function AgentDetailView({ name }: { name: string }) {
                   )}
                   base={data.base?.agent}
                 />
-                <Rules config={manifest} />
               </>
             ) : null}
             <AgentChannels channels={data.channels} />
+            {manifest ? <Shortcuts config={manifest} /> : null}
             <ReleaseHistory kind="agent" name={name} />
           </>
         }
-        side={manifest ? <Reach config={manifest} /> : null}
+        side={
+          manifest ? (
+            <>
+              <Reach config={manifest} />
+              <Money config={manifest} />
+            </>
+          ) : null
+        }
       />
     </div>
   );

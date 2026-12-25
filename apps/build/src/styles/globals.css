@@ -103,18 +103,6 @@
   outline: none;
 }
 
-/* A selectable row in a panel (settings nav, Create with AI rail): the
-   shared nav row, grey on hover and blue when selected. */
-.interactive-item {
-  @apply aomi-nav-row text-aomi-muted rounded-control flex items-center gap-2 px-2.5 py-1.5 type-control duration-fast transition-colors;
-}
-.interactive-item:hover {
-  @apply text-aomi-fg;
-}
-.interactive-item[data-active="true"] {
-  @apply text-aomi-accent-strong font-medium;
-}
-
 .icon-button {
   @apply text-aomi-muted;
 }

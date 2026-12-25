@@ -62,7 +62,8 @@ export function filterItems<T>(
  * are. It sits inside a `Card` (a `ListGroup`), which draws the frame, the
  * section title and the count.
  *
- * - `searchText` turns the search on, from `SEARCH_FROM` rows up.
+ * - `searchText` turns the search on, from `searchFrom` rows up (8, or 2 on
+ *   the page that is this list).
  * - `filters` show as a segmented control with counts, only when they split
  *   the list (some rows match the second choice, but not all).
  * - `layout="table"` keeps hairlines between rows (`Row`s with columns);
@@ -77,6 +78,7 @@ export function ListPanel<T>({
   noun,
   label,
   searchText,
+  searchFrom = SEARCH_FROM,
   filters,
   header,
   empty,
@@ -91,6 +93,7 @@ export function ListPanel<T>({
   /** The list's accessible name, e.g. "Agent packages". */
   label: string;
   searchText?: (item: T) => (string | null | undefined)[];
+  searchFrom?: number;
   filters?: ListFilter<T>[];
   header?: ReactNode;
   /** Shown in place of the list when there are no rows at all. */
@@ -114,7 +117,7 @@ export function ListPanel<T>({
     filters !== undefined &&
     filters.length > 1 &&
     counts.slice(1).some((n) => n > 0 && n < items.length);
-  const showSearch = searchText !== undefined && items.length >= SEARCH_FROM;
+  const showSearch = searchText !== undefined && items.length >= searchFrom;
   const nouns = `${noun}s`;
   const regionLabel = `${label} list`;
 

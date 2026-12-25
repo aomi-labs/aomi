@@ -111,7 +111,7 @@ const navGroups: NavGroup[] = [
     title: "Account",
     items: [
       { label: "Keys", href: "/keys", icon: KeyIcon },
-      { label: "Provider", href: "/model-keys", icon: CpuIcon },
+      { label: "Models", href: "/model-keys", icon: CpuIcon },
       { label: "Channels", href: "/channels", icon: BroadcastIcon },
       { label: "Settings", href: "/settings", icon: GearSixIcon, public: true },
     ],

@@ -8,6 +8,7 @@ import {
 
 import {
   fetchAgent,
+  fetchCodes,
   fetchPackage,
   fetchPublisher,
   fetchReleases,
@@ -25,6 +26,9 @@ export const keys = {
   catalog: ["build", "public-package-catalog"] as const,
   agent: (name: string) => ["build", "agent", name] as const,
   package: (name: string) => ["build", "package", name] as const,
+  codes: (name: string) => ["build", "codes", name] as const,
+  /** The shell's debt banner reads the same entry. */
+  credits: ["builder-credits"] as const,
   releases: (kind: ReleaseKind, name: string) =>
     ["build", "releases", kind, name] as const,
 };
@@ -74,12 +78,31 @@ export const useAgents = (ids: string[]) =>
     combine: (results) => results.map((result) => result.data),
   });
 
+/** The activation codes of private packages, in order. */
+export const useCodes = (ids: string[]) =>
+  useQueries({
+    queries: ids.map((id) => ({
+      queryKey: keys.codes(shortName(id)),
+      queryFn: () => fetchCodes(shortName(id)),
+    })),
+    combine: (results) => results.map((result) => result.data?.codes),
+  });
+
+/** What the builder's own balance holds and owes. */
+export const useCredits = () =>
+  useQuery({
+    queryKey: keys.credits,
+    queryFn: () => new Aomi({ baseUrl: "", guest: false }).builder.credits.get(),
+    retry: false,
+  });
+
 /** One release or agent config, with what it belongs to and whether it is live. */
 export type ReleaseEntry = {
   kind: ReleaseKind;
   /** `publisher/name` */
   id: string;
   name: string;
+  iconUrl: string | null;
   release: Release;
   /** The owner's live number, sent back as `expected_live` on a promote. */
   liveNumber: number | null;
@@ -93,11 +116,13 @@ export function useAllReleases(publisher: Publisher | undefined) {
       kind: "package" as const,
       id: pkg.id,
       name: pkg.display_name,
+      iconUrl: pkg.icon_url,
     })),
     ...(publisher?.agents ?? []).map((agent) => ({
       kind: "agent" as const,
       id: agent.id,
       name: agent.display_name,
+      iconUrl: null,
     })),
   ];
   return useQueries({

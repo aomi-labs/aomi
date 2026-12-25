@@ -46,7 +46,6 @@ import {
   SectionHeader,
   TelegramMark,
 } from "@aomi-labs/widget/host-composition";
-import { DETAIL_INSET } from "@/features/packages/ui";
 import {
   aomiButton,
   dataTable,
@@ -570,7 +569,7 @@ function ChannelCard({
         </div>
       ) : (
         <div className="divide-aomi-border border-aomi-border divide-y border-t">
-          <DetailRow label="Agent" className={DETAIL_INSET}>
+          <DetailRow label="Agent">
             <span className={detailValueClass}>
               {channel.agent.displayName}
               {channel.agent.projectLabel ? (
@@ -581,14 +580,13 @@ function ChannelCard({
               ) : null}
             </span>
           </DetailRow>
-          <DetailRow label="Chats per person" className={DETAIL_INSET}>
+          <DetailRow label="Chats per person">
             <span className={detailValueClass}>
               {channel.threadMode === "multi" ? "Several" : "One"}
             </span>
           </DetailRow>
           <DetailRow
             label="Mini App and commands"
-            className={DETAIL_INSET}
             hint={
               <span
                 className="type-address"
@@ -610,7 +608,6 @@ function ChannelCard({
           {channel.kind === "telegram" ? (
             <DetailRow
               label="Webhook"
-              className={DETAIL_INSET}
               hint={
                 webhook || warning || checkError ? (
                   <span className="flex flex-col gap-0.5">

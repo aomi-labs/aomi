@@ -2,7 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const state = vi.hoisted(() => ({ get: vi.fn(), ledger: vi.fn() }));
-vi.mock("@aomi-labs/client", () => ({
+vi.mock("@aomi-labs/client", async (original) => ({
+  ...(await original<typeof import("@aomi-labs/client")>()),
   Aomi: class {
     builder = { credits: { get: state.get, ledger: state.ledger } };
   },

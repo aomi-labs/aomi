@@ -13,7 +13,7 @@
 // - Labels: `StatusPill` for states (word and tone from `STATES`) and kinds,
 //   `Chip` for a picked value.
 // - Values: `format*`, `shortAddress`, `ago`, `plural`; no other formatter.
-// - Tables: `dataTable`. Empty lists and pages: `EmptyState`.
+// - Tables: `dataTable`. One number over time: `Spark`. Empty lists and pages: `EmptyState`.
 export {
   Menu,
   MenuDivider,
@@ -53,6 +53,8 @@ export { STATES, transactionState, type StateLabel } from "./aomi/states";
 export { CopyButton } from "./aomi/copy-button";
 export { EmptyState } from "./aomi/empty-state";
 export { dataTable } from "./aomi/data-table";
+export { Spark } from "./aomi/spark";
+export { Switch } from "./aomi/switch";
 export * from "@/lib/format";
 export {
   SidebarMarker,
