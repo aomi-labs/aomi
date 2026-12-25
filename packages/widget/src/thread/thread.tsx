@@ -32,7 +32,6 @@ import {
 import type { ComponentProps, FC, FormEvent } from "react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { LazyMotion, MotionConfig, domMax } from "motion/react";
-import * as m from "motion/react-m";
 
 import { AomiButton } from "@/ui/aomi/button";
 import { SendButton } from "@/composer/send-button";
@@ -601,26 +600,13 @@ const ThreadWelcome: FC = () => {
 
   return (
     <div className="aui-thread-welcome-root mx-auto my-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-center justify-center gap-6 px-4">
-      <m.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 10 }}
-        className="aui-thread-welcome-message flex flex-col items-center gap-4"
-      >
+      <div className="aui-thread-welcome-message flex flex-col items-center gap-4">
         <AomiMark size={52} className="text-aomi-fg" />
         <h1 className="aui-thread-welcome-title text-aomi-fg type-display text-center">
           {welcomeTitle}
         </h1>
-      </m.div>
-      <m.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 10 }}
-        transition={{ delay: 0.05 }}
-        className="w-full"
-      >
-        <ComposerBox placeholder="Ask Aomi to swap, bridge, send, or deploy…" />
-      </m.div>
+      </div>
+      <ComposerBox placeholder="Ask Aomi to swap, bridge, send, or deploy…" />
       <ThreadSuggestions />
     </div>
   );
@@ -842,12 +828,8 @@ const ThreadSuggestions: FC = () => {
               )}
               aria-hidden={duplicate || undefined}
             >
-              {row.actions.map((suggestedAction, index) => (
-                <m.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 20 }}
-                  transition={{ delay: 0.05 * index }}
+              {row.actions.map((suggestedAction) => (
+                <div
                   key={`suggested-action-${row.id}-${duplicate ? "duplicate" : "primary"}-${suggestedAction.label}`}
                   className="aui-thread-welcome-suggestion-display @max-xs:[&:nth-child(n+4)]:hidden @max-md:[&:nth-child(n+5)]:hidden"
                 >
@@ -877,7 +859,7 @@ const ThreadSuggestions: FC = () => {
                       {suggestedAction.label}
                     </button>
                   </ThreadPrimitive.Suggestion>
-                </m.div>
+                </div>
               ))}
             </div>
           ))}

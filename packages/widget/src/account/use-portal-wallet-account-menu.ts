@@ -6,7 +6,7 @@ import { useAomiWalletKit } from "@/wallet/context";
 import type { WalletAccountMenuOptions } from "@/account/account-menu-types";
 import { tierLabel, useAccountOverview } from "./account-overview";
 import { billingFromPosition } from "./usage/credits/format";
-import { useShellTransport } from "./transport";
+import { useDark } from "./use-dark";
 import { useSettings } from "./use-settings";
 import {
   accountDisplayName,
@@ -41,8 +41,8 @@ export function usePortalWalletAccountMenu(
       ? Math.round(billing.allowanceLeft * 100) / 100
       : undefined;
   const secondaryLoading = billing === undefined;
-  const { settings, updateSetting } = useSettings();
-  const { themeRoot } = useShellTransport();
+  const { updateSetting } = useSettings();
+  const isDark = useDark();
   const adapter = useAomiWalletKit();
   const { accounts, accountGuest, accountUser, accountError, identity } =
     adapter;
@@ -56,12 +56,6 @@ export function usePortalWalletAccountMenu(
     // as an account or offer account-management actions; linking a wallet
     // replaces this temporary session with a verified wallet sign-in.
     if (!accountUser || accountGuest) return undefined;
-
-    const isDark =
-      settings.colorMode === "dark" ||
-      (settings.colorMode === "auto" &&
-        typeof document !== "undefined" &&
-        (themeRoot ?? document.documentElement).classList.contains("dark"));
 
     return {
       enabled: true,
@@ -93,9 +87,8 @@ export function usePortalWalletAccountMenu(
     planLabel,
     allowanceLeft,
     secondaryLoading,
-    settings.colorMode,
+    isDark,
     updateSetting,
-    themeRoot,
     options.settings,
     options.theme,
   ]);

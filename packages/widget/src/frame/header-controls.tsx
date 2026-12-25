@@ -11,7 +11,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { NetworkSelect } from "@/controls/network-select";
 import { useActivityPanel } from "@/sidebar/activity/activity-panel-context";
-import { useShellTransport } from "@/account/transport";
+import { useDark } from "@/account/use-dark";
 import { useSettings } from "@/account/use-settings";
 
 /**
@@ -61,16 +61,10 @@ export function HeaderControls({
   showActivity?: boolean;
   showNetwork?: boolean;
 }) {
-  const { settings, updateSetting } = useSettings();
-  const { themeRoot } = useShellTransport();
+  const { updateSetting } = useSettings();
   const activity = useActivityPanel();
 
-  // Resolve "auto" against the applied class so the toggle flips what you see.
-  const isDark =
-    settings.colorMode === "dark" ||
-    (settings.colorMode === "auto" &&
-      typeof document !== "undefined" &&
-      (themeRoot ?? document.documentElement).classList.contains("dark"));
+  const isDark = useDark();
 
   return (
     // On phones the network pill drops its label so every control fits.

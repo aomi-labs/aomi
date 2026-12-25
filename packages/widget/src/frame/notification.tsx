@@ -18,10 +18,13 @@ export function NotificationToaster() {
   const { notifications, dismissNotification } = useNotification();
   const overlay = useWidgetOverlay();
   const [paused, setPaused] = useState(false);
+  const [used, setUsed] = useState(false);
   const visible = notifications.filter(
     (notification) => notification.kind !== "payment_required",
   );
-  if (!overlay) return null;
+  if (visible.length && !used) setUsed(true);
+  // The server has no overlay, so the first render must have no toasts either.
+  if (!overlay || !used) return null;
   const quiet = still();
   return createPortal(
     <section
@@ -36,7 +39,6 @@ export function NotificationToaster() {
       <LazyMotion features={domMax}>
         <AnimatePresence
           mode="popLayout"
-          initial={false}
           // The last message can leave from under the pointer.
           onExitComplete={() => setPaused(false)}
         >

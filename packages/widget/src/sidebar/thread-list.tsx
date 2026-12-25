@@ -41,13 +41,15 @@ import { AomiButton } from "@/ui/aomi/button";
 import { fieldClass } from "@/ui/aomi/form-field";
 import { LiveRows } from "@/ui/aomi/live-rows";
 import { MenuDivider, MenuRow } from "@/ui/aomi/menu";
-import { MarkerGroup } from "@/ui/aomi/motion";
+import { LoadingLine, loadingIn } from "@/ui/aomi/loading-pane";
+import { FadeNext, MarkerGroup } from "@/ui/aomi/motion";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { useFrameNavigation, type AomiPage } from "@/frame/navigation";
 import { useAomiWalletKit } from "@/wallet/context";
+import { useAccountSnapshot } from "@/account/account-snapshot";
 import {
   SidebarMarker,
   sidebarNewClass,
@@ -67,11 +69,18 @@ function useSidebarNavigation() {
 
 export { sidebarRowClass };
 
+const sessionPending = (kit: ReturnType<typeof useAomiWalletKit>) =>
+  kit.isReady === false || kit.accountStatus === "loading";
+
 // New chat, Workflows and Portfolio stay put; only the threads scroll, with
 // the same edge fades as the To sign well. A guest sees only New chat.
 export const ThreadList: FC = () => {
   const walletKit = useAomiWalletKit();
-  const signedIn = Boolean(walletKit.accountUser) && !walletKit.accountGuest;
+  const [snapshot] = useAccountSnapshot();
+  // Until the session is known, the last account on this device decides.
+  const signedIn = sessionPending(walletKit)
+    ? Boolean(snapshot)
+    : Boolean(walletKit.accountUser) && !walletKit.accountGuest;
   const scroller = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const measure = () => {
@@ -232,6 +241,7 @@ const ThreadListItems: FC = () => {
   const threadIds = useThreadList((t) => t.threadIds);
   const runtime = useOptionalAomiRuntime();
   const metadata = runtime?.threadMetadata;
+  const pending = sessionPending(useAomiWalletKit());
 
   // Rows arrive newest first; a label starts each run of the same recency.
   const groups = useMemo(() => {
@@ -240,6 +250,20 @@ const ThreadListItems: FC = () => {
       recencyGroup(metadata?.get(id)?.lastActiveAt, now),
     );
   }, [threadIds, metadata]);
+
+  if (!threadIds.length && (pending || runtime?.threadListLoading))
+    return (
+      <div
+        role="status"
+        aria-label="Loading chats"
+        className={cn("flex flex-col gap-5 px-2.5 pt-6", loadingIn)}
+      >
+        {["w-4/5", "w-3/5", "w-2/3"].map((width) => (
+          <LoadingLine key={width} className={width} />
+        ))}
+        <FadeNext />
+      </div>
+    );
 
   // Bind subscribers to ids: archiving removes a regular-list index before
   // its old row can unmount, so an index-bound subscriber can look up undefined.
