@@ -19,7 +19,8 @@ function useLinger(open: boolean, ms: number) {
 
 /**
  * Opens in place: the space folds out as the content fades in. Closed content
- * is unmounted once it has folded away; `keep` leaves it mounted.
+ * is unmounted once it has folded away; `keep` leaves it mounted. One that
+ * arrives open with its page is simply there.
  */
 export function Fold({
   open,
@@ -39,6 +40,8 @@ export function Fold({
   // Callers often empty the content as they close it.
   const last = useRef(children);
   if (open || keep) last.current = children;
+  const arrived = useRef(open && !keep);
+  if (!open) arrived.current = false;
   if (!there && !keep) return null;
   return (
     <div
@@ -46,9 +49,10 @@ export function Fold({
       inert={!open}
       className={cn(
         "ease-aomi duration-slow grid w-full grid-cols-[minmax(0,1fr)] transition-[grid-template-rows,opacity,visibility] motion-reduce:transition-none",
-        open
-          ? "grid-rows-[1fr] opacity-100 starting:grid-rows-[0fr] starting:opacity-0"
-          : "grid-rows-[0fr] opacity-0",
+        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        open &&
+          !arrived.current &&
+          "starting:grid-rows-[0fr] starting:opacity-0",
         className,
       )}
       style={open ? undefined : { visibility: "hidden" }}

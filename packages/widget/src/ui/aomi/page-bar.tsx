@@ -89,8 +89,9 @@ const typing = (target: EventTarget | null) =>
   (target.isContentEditable ||
     ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
-/** Search as an icon that opens into a field. It stays open while it holds
- * text. Escape empties it, then closes it. "/" opens it from the page. */
+/** Search as an icon that opens into a field: the field grows out of the icon,
+ * which slides to its start. It stays open while it holds text. Escape empties
+ * it, then closes it. "/" opens it from the page. */
 function PageSearch({
   label,
   query,
@@ -153,7 +154,7 @@ function PageSearch({
     );
   return (
     <div
-      className="duration-base ease-aomi rounded-pill w-44 transition-[clip-path,opacity] [clip-path:inset(-2px_-2px_-2px_-2px_round_99px)] motion-reduce:transition-none @max-xl:min-w-24 @max-xl:flex-1 starting:opacity-0 starting:[clip-path:inset(-2px_calc(100%-2rem)_-2px_-2px_round_99px)]"
+      className="duration-base ease-aomi rounded-pill [&_label>*]:duration-base [&_label>*]:ease-aomi @container/search w-44 transition-[clip-path] [clip-path:inset(-2px_-2px_-2px_-2px_round_99px)] motion-reduce:transition-none @max-xl:min-w-24 @max-xl:flex-1 starting:[clip-path:inset(-2px_-2px_-2px_calc(100%-2rem)_round_99px)] [&_label>*]:transition-transform motion-reduce:[&_label>*]:transition-none starting:[&_label>*]:translate-x-[calc(100cqw-2.125rem)]"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
           setOpened(false);
