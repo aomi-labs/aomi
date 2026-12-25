@@ -340,7 +340,13 @@ function ActivitySidebarContent() {
   const transactionContent = (
     <SaidNetwork.Provider value={network.name}>
       {toSign.length > 0 && (
-        <ToSignWell max={fit.sign}>
+        <ToSignWell
+          max={fit.sign}
+          at={toSign.findIndex((tx) => {
+            const { signed, terminal } = transactionProgress(tx);
+            return !signed && !terminal;
+          })}
+        >
           {toSign.map((tx) => card(progress(tx)))}
         </ToSignWell>
       )}
@@ -371,7 +377,16 @@ function ActivitySidebarContent() {
   }).length;
   const groups = (
     <>
-      {/* What waits for the reader comes first, as on a phone. */}
+      {/* Packages stay on top, so a card to sign never pushes them away. */}
+      {activity.packages.length > 0 && (
+        <Group
+          title="Packages"
+          count={activity.packages.length}
+          summary={<PackageLogos ids={activity.packages} />}
+        >
+          <ActivePackages ids={activity.packages} />
+        </Group>
+      )}
       <SectionPresence show={hasToSign && !(sheet && signing)} id="to-sign">
         <Group
           title={transactionTitle}
@@ -391,15 +406,6 @@ function ActivitySidebarContent() {
           {transactionContent}
         </Group>
       </SectionPresence>
-      {activity.packages.length > 0 && (
-        <Group
-          title="Packages"
-          count={activity.packages.length}
-          summary={<PackageLogos ids={activity.packages} />}
-        >
-          <ActivePackages ids={activity.packages} />
-        </Group>
-      )}
       <RunGroup title="Workflows" runs={activity.workflows} />
       <RunGroup title="Subagents" runs={activity.agents} />
       {policy.changes.length > 0 && (

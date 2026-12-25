@@ -174,6 +174,21 @@ describe("ToSignWell cap", () => {
     ).toBeInTheDocument();
     expect(fade.className).toContain("opacity-0");
   });
+
+  it("moves along to the transaction whose turn it is", () => {
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    const view = render(<ToSignWell max={1}>{cards(3)}</ToSignWell>);
+    expect(scrollTo).not.toHaveBeenCalled();
+    view.rerender(
+      <ToSignWell max={1} at={1}>
+        {cards(3)}
+      </ToSignWell>,
+    );
+    expect(scrollTo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ top: 80 }),
+    );
+  });
 });
 
 describe("card headings from the host's display", () => {

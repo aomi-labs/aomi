@@ -117,13 +117,16 @@ export const MORE_LINE = 36;
 /** The To sign well: one borderless fill holding a request's transaction
  * rows (`TransactionCard row`), in signing order. The panel and the sign page
  * both draw it. With `max`, it shows that many rows and a peek of the next;
- * the rest scroll inside it, with an edge fade and a "+n more" line below. */
+ * the rest scroll inside it, with an edge fade and a "+n more" line below.
+ * It moves along with `at`, the row whose turn it is. */
 export function ToSignWell({
   children,
   max,
+  at = 0,
 }: {
   children: ReactNode;
   max?: number;
+  at?: number;
 }) {
   const count = Children.count(children);
   const capped = max !== undefined && count > max;
@@ -147,6 +150,15 @@ export function ToSignWell({
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
   }, [capped]);
+  useEffect(() => {
+    if (!capped || at <= 0) return;
+    scroller.current?.scrollTo?.({
+      top: at * ROW_HEIGHT,
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }, [at, capped]);
   const below = capped
     ? Math.max(0, Math.ceil((view.bottom - 2) / ROW_HEIGHT))
     : 0;
