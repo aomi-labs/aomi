@@ -106,10 +106,14 @@ function dateOf(at: At): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-/** The clock everywhere, 12 or 24 hours by the reader's locale. */
-export const formatTime = (at: At): string =>
-  dateOf(at)?.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) ??
-  NONE;
+/** The clock everywhere, 24 hours: `08:56`, or `08:56:07` for a log. */
+export const formatTime = (at: At, seconds = false): string =>
+  dateOf(at)?.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: seconds ? "2-digit" : undefined,
+    hourCycle: "h23",
+  }) ?? NONE;
 
 /** `Dec 24`, with the year when it is not this one. */
 export function formatDate(at: At): string {

@@ -18,13 +18,13 @@ import {
   formatCredits,
   formatDate,
   formatMs,
+  formatTime,
   formatUsd,
   plural,
   shortAddress,
   Fold,
 } from "@aomi-labs/widget/controls";
 import { creditsToUsd } from "@aomi-labs/internal/operate-format";
-import { clockLabel } from "./format";
 
 type LogRow = Record<string, any>;
 
@@ -326,7 +326,7 @@ export function LogRows({
                 <span
                   className={`size-2 self-center rounded-full ${DOT[status]}`}
                 />
-                <span className="text-aomi-muted">{clockLabel(row.occurredAt)}</span>
+                <span className="text-aomi-muted">{formatTime(Number(row.occurredAt) || null, true)}</span>
                 {expandable ? (
                   // The row's click, for the keyboard.
                   <button

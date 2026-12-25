@@ -3,7 +3,7 @@
 // honest no-data state rather than substituted example values.
 
 import { ArrowLeftIcon, ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
-import type { AgentFixture, TxRecord } from "@/features/operate/fixtures";
+import type { AgentFixture } from "@/features/operate/fixtures";
 
 import type { ObservabilityWindow } from "./client";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
@@ -19,6 +19,7 @@ import {
   formatCount,
   formatCredits,
   formatDuration,
+  formatTime,
   plural,
 } from "@aomi-labs/widget/controls";
 
@@ -221,14 +222,6 @@ const AGENT_TONE: Record<string, StatusTone> = {
   not_loaded: "warning",
   inactive: "neutral",
 };
-
-function clockOf(tx: TxRecord): string {
-  // Live rows carry ISO timestamps; fixture rows carry locale strings
-  // ("7/15/2026, 5:47:58 PM"). Render a short clock for both.
-  if (tx.time.includes("T")) return `${tx.time.slice(11, 16)} UTC`;
-  const clock = tx.time.split(", ")[1] ?? tx.time;
-  return clock.replace(/(\d+:\d+):\d+ (AM|PM)/, "$1 $2");
-}
 
 export function AgentHealthView({
   agent,
@@ -538,7 +531,7 @@ export function AgentHealthView({
                       className={dataTable.rowInteractive}
                     >
                       <td className={`${dataTable.td} text-aomi-muted type-meta`}>
-                        {clockOf(tx)}
+                        {formatTime(tx.time)}
                       </td>
                       <td className={`${dataTable.td} max-w-64`}>
                         <button

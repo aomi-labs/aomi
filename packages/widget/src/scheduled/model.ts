@@ -94,12 +94,13 @@ export const fullTime = (seconds: number) =>
   new Date(seconds * 1000).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "long",
+    hourCycle: "h23",
   });
 
 /** The day a run belongs to in the log: "Today", "Yesterday" or "Dec 20". */
 export const dayLabel = (seconds: number) => dayOf(new Date(seconds * 1000));
 
-/** "in 40 s", "12 min ago", "Tomorrow, 8:00 AM" or "Dec 26, 8:00 AM". */
+/** "in 40 s", "12 min ago", "Tomorrow, 08:00" or "Dec 26, 08:00". */
 export function shortTime(seconds: number, now = Date.now() / 1000) {
   const delta = Math.round(seconds - now);
   const size = Math.abs(delta);
@@ -122,7 +123,7 @@ function dayOf(date: Date, today = new Date()) {
   return day ?? formatDate(date.getTime() / 1000);
 }
 
-/** "Every day at 8:00 AM", "Every Monday at 8:00 AM", "Every 6 hours". */
+/** "Every day at 08:00", "Every Monday at 08:00", "Every 6 hours". */
 export function cadence(
   task: Pick<ScheduledThreadView, "recurrence_seconds" | "trigger_at"> & {
     next_run_at?: number | null;

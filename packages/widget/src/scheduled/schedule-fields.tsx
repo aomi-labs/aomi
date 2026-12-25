@@ -6,6 +6,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
 import { Menu } from "@/ui/aomi/menu";
 import { Segmented } from "@/ui/aomi/segmented";
+import { TimeField } from "@/ui/aomi/time-field";
 import { TriggerIcon, whenCondition } from "./plan";
 
 export type Frequency = "Once" | "Daily" | "Weekly";
@@ -179,12 +180,7 @@ function TimeFields({ form }: { form: ScheduleForm }) {
         />
       </Field>
       <Field label="Local time">
-        <input
-          className={fieldClass}
-          type="time"
-          value={form.time}
-          onChange={(e) => form.setTime(e.target.value)}
-        />
+        <TimeField value={form.time} onChange={form.setTime} />
       </Field>
       {frequency === "Once" && (
         <Field label="Date">

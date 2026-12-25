@@ -1,13 +1,5 @@
 import { tokenChainLabel } from "@aomi-labs/widget/controls";
 
-/** A log row's clock, to the second. */
-export function clockLabel(value: unknown) {
-  const n = Number(value ?? 0);
-  return n > 0
-    ? new Date(n * 1000).toLocaleTimeString([], { hour12: false })
-    : "";
-}
-
 export function valueLabel(value: unknown): string {
   const raw = String(value ?? "").trim();
   if (!raw || raw === "0") return "–";
