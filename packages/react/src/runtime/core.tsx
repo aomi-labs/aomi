@@ -292,7 +292,7 @@ export function AomiRuntimeCore({
     account,
     authSource: accountAuthSource,
   };
-  const previousOwner = useRef(owner);
+  const previousOwner = useRef({ ...owner, sdk: displayCache?.aomi });
   // A replacement wallet adapter must confirm the account before closing its chats.
   const restoringAccount =
     account === undefined && previousOwner.current.account !== undefined;
@@ -303,15 +303,41 @@ export function AomiRuntimeCore({
       previousOwner.current.agentScope === owner.agentScope
     )
       return;
-    const change = accountChange(previousOwner.current, owner);
-    previousOwner.current = owner;
-    if (change !== "keep") resetConversation(change === "sign-in");
+    const previous = previousOwner.current;
+    // A first turn may have created the guest before the account read.
+    const guest =
+      previous.account === null && owner.account
+        ? previous.sdk?.raw.guestIdentity()
+        : null;
+    const change = accountChange(
+      guest ? { ...previous, account: { kind: "guest", id: guest } } : previous,
+      owner,
+    );
+    previousOwner.current = { ...owner, sdk: displayCache?.aomi };
+    if (change !== "keep") {
+      // Only forget a guest memo. Account and OAuth grants have their own lifecycle.
+      if (
+        previous.sdk?.auth.mode === "guest" &&
+        (previous.account?.kind !== owner.account?.kind ||
+          previous.account?.id !== owner.account?.id)
+      )
+        void previous.sdk.auth.logout();
+      resetConversation(change === "sign-in");
+    }
+    if (
+      change !== "keep" ||
+      (previous.account === null && owner.account?.kind === "user")
+    ) {
+      for (const notice of notificationContext.notifications)
+        if (notice.kind === "payment_required")
+          notificationContext.dismissNotification(notice.id);
+    }
   });
 
   const listAccount = restoringAccount
     ? previousOwner.current.account
     : account;
-  const userId = listAccount?.kind === "user" ? listAccount.id : null;
+  const ownerId = listAccount ? listAccount.kind + ":" + listAccount.id : null;
   // Bumped when the account's data changed under the same id (a merge).
   const [accountRevision, setAccountRevision] = useState(0);
   // The list belongs to the identity its requests carry. An account that was
@@ -319,18 +345,18 @@ export function AomiRuntimeCore({
   // chats are kept for that change too), so only a change between known
   // identities, including a saved preview's, starts another list.
   const previewAccount = displayCache?.restoredAccount;
-  const knownUser =
+  const knownOwner =
     listAccount !== undefined
-      ? userId
+      ? ownerId
       : previewAccount?.kind === "user"
-        ? previewAccount.id
+        ? "user:" + previewAccount.id
         : undefined;
   const listIdentity = useRef<{ user?: string | null; epoch: number }>({
     epoch: 0,
   });
-  if (knownUser !== undefined && listIdentity.current.user !== knownUser) {
+  if (knownOwner !== undefined && listIdentity.current.user !== knownOwner) {
     listIdentity.current = {
-      user: knownUser,
+      user: knownOwner,
       epoch:
         listIdentity.current.epoch +
         (listIdentity.current.user === undefined ? 0 : 1),

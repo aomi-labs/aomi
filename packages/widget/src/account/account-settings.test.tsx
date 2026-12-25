@@ -144,7 +144,7 @@ describe("AccountSettings", () => {
     ).toEqual([["GET", "/v1/account/agent-wallets"]]);
   });
 
-  it("closes account settings before signing out and drops its errors", async () => {
+  it("keeps account settings open on a failed sign-out", async () => {
     const order: string[] = [];
     const onClose = vi.fn(() => order.push("close"));
     walletKit.signOutAccount.mockImplementationOnce(async () => {
@@ -159,9 +159,9 @@ describe("AccountSettings", () => {
 
     await click(await screen.findByRole("button", { name: "Sign out" }));
 
-    expect(order).toEqual(["close", "sign-out"]);
+    expect(order).toEqual(["sign-out"]);
     expect(walletKit.disconnect).toHaveBeenCalledWith({ family: "all" });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Unauthorized")).toBeVisible();
   });
 
   it("closes after deleting the account but stays open if deletion fails", async () => {

@@ -8,7 +8,7 @@
  */
 
 import { type AomiClientOptions } from "@aomi-labs/client";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useLocation } from "@tanstack/react-router";
 import {
   createWidgetX402Client,
@@ -18,7 +18,6 @@ import {
 export type RequestedAgentConfig = {
   agent: string | null;
   locked: boolean;
-  guided?: boolean;
 };
 
 export function getRequestedAgentConfig(search: string): RequestedAgentConfig {
@@ -26,17 +25,13 @@ export function getRequestedAgentConfig(search: string): RequestedAgentConfig {
   const agent = params.get("agent")?.trim() || null;
   return {
     agent,
-    ...(!agent && params.get("onboarding") === "1" ? { guided: true } : {}),
     locked: params.get("lock_agent") === "1",
   };
 }
 
 export function useRequestedAgentConfig(): RequestedAgentConfig {
-  // Read the entry URL on both server and client. Thread navigation can
-  // rewrite the query later without changing the current conversation mode.
   const search = useLocation({ select: (location) => location.searchStr });
-  const [config] = useState(() => getRequestedAgentConfig(search));
-  return config;
+  return useMemo(() => getRequestedAgentConfig(search), [search]);
 }
 
 export function withDebugLogging(

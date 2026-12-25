@@ -298,10 +298,16 @@ The Portal's `/sign/:ref` page reads the commit and loads the review sheet's cod
 
 ## Guest conversation layout
 
-Portal opts into horizontal chat with `?onboarding=1` for visitors and confirmed
-guests on the default agent. Omitting the flag, opening an agent link or signing
-in uses the ordinary vertical transcript. Portal preserves the thread URL across
-guest sign-in. Restoring it uses the usual authenticated history read.
+Visitors and confirmed guests see the guided layout at Portal home. New chat
+uses `?onboarding=0`. A saved guided conversation carries `?onboarding=1` on
+its thread link. Unmarked threads, agent links and signed-in accounts use
+the ordinary vertical transcript. The flag selects presentation only.
+
+Tabs announce session changes without credentials and re-read their cookie
+on activation. A confirmed sign-out replaces the URL with home. Guest and
+user identifiers belong to separate namespaces. On sign-in the runtime closes
+guest sessions and checks the signed-in thread list before reopening a linked
+guest conversation. It never submits a message on the user's behalf.
 
 The opening is page zero. Each user message and settled user-input decision
 adds a page. Incomplete form fields, assistant streaming and tool revisions

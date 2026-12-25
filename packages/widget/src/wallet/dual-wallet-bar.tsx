@@ -16,6 +16,7 @@ import { AccountMenu } from "@/account/account-menu";
 import { AccountStatusLine } from "@/account/account-status-line";
 import { useAccountSnapshot } from "@/account/account-snapshot";
 import { walletName } from "@/account/account-management/wallet-model";
+import { Notice } from "@/ui/aomi/notice";
 import { PendingMark, StatusPill } from "@/ui/aomi/status-pill";
 import { Popover, PopoverTrigger } from "@/ui/popover";
 import { DisconnectConfirmDialog } from "./disconnect-confirm-dialog";
@@ -63,6 +64,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
   const [sessionAction, setSessionAction] = useState<
     "signout" | "disconnect" | null
   >(null);
+  const [failedSignOut, setFailedSignOut] = useState<string>();
   const [sessionActionBusy, setSessionActionBusy] = useState(false);
 
   const connected = Boolean(identity.address || identity.svmAddress);
@@ -104,6 +106,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     .filter(Boolean)
     .join(" · ");
   const accountId = adapter.accountUser?.id;
+  if (failedSignOut && failedSignOut !== accountId) setFailedSignOut(undefined);
   const cachedStatus = snapshot?.accountId === accountId ? snapshot : null;
   const creditsLine = accountMenu?.secondaryLine ?? cachedStatus?.creditsLine;
   const planLabel = accountMenu?.planLabel ?? cachedStatus?.planLabel;
@@ -204,7 +207,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
   const handleSessionActionConfirm = async () => {
     if (!sessionAction) return;
     if (sessionAction === "signout") {
-      // Close first; errors from the session being ended are not shown.
+      setFailedSignOut(undefined);
       setSessionAction(null);
       try {
         if (accountMenu?.onSignOut) {
@@ -217,7 +220,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
           await signOutAndDisconnect(adapter);
         }
       } catch {
-        // The old session is gone either way.
+        setFailedSignOut(accountId);
       }
       return;
     }
@@ -254,137 +257,143 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
         open={accountMenuEnabled && menuOpen}
         onOpenChange={accountMenuEnabled ? setMenuOpen : () => openPicker()}
       >
-        <PopoverTrigger asChild aria-haspopup={accountMenuEnabled ? "menu" : "dialog"}>
-        <button
-          type="button"
-          disabled={sessionPending}
-          aria-busy={sessionPending ? true : undefined}
-          className={chipClassName}
-          aria-label={
-            accountMenuEnabled
-              ? "Open account menu"
-              : sessionPending
-                ? "Loading account"
-                : disconnectedLabel
-          }
+        <PopoverTrigger
+          asChild
+          aria-haspopup={accountMenuEnabled ? "menu" : "dialog"}
         >
-          {sessionPending ? (
-            <span className="flex min-w-0 flex-1 items-center gap-2.5">
-              {snapshot ? (
-                <>
-                  <AccountAvatar seed={snapshot.accountId} size={AVATAR_SIZE} />
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-aomi-fg truncate type-meta font-medium leading-none">
-                      {snapshot.name}
-                    </span>
-                    {snapshot.creditsLine ? (
-                      // Same wrapper as the live line, so nothing shifts on swap.
-                      <span className="text-aomi-muted truncate type-label leading-none">
-                        <AccountStatusLine
-                          creditsLine={snapshot.creditsLine}
-                          planLabel={snapshot.planLabel}
-                          allowanceLeft={snapshot.allowanceLeft}
-                        />
+          <button
+            type="button"
+            disabled={sessionPending}
+            aria-busy={sessionPending ? true : undefined}
+            className={chipClassName}
+            aria-label={
+              accountMenuEnabled
+                ? "Open account menu"
+                : sessionPending
+                  ? "Loading account"
+                  : disconnectedLabel
+            }
+          >
+            {sessionPending ? (
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                {snapshot ? (
+                  <>
+                    <AccountAvatar
+                      seed={snapshot.accountId}
+                      size={AVATAR_SIZE}
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="text-aomi-fg type-meta truncate leading-none font-medium">
+                        {snapshot.name}
                       </span>
-                    ) : (
-                      <LoadingLine className="h-[11px] w-20" />
-                    )}
+                      {snapshot.creditsLine ? (
+                        // Same wrapper as the live line, so nothing shifts on swap.
+                        <span className="text-aomi-muted type-label truncate leading-none">
+                          <AccountStatusLine
+                            creditsLine={snapshot.creditsLine}
+                            planLabel={snapshot.planLabel}
+                            allowanceLeft={snapshot.allowanceLeft}
+                          />
+                        </span>
+                      ) : (
+                        <LoadingLine className="h-[11px] w-20" />
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <LoadingLine className="rounded-chip size-[30px] shrink-0" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <LoadingLine className="h-[11px] w-28" />
+                      <LoadingLine className="h-[11px] w-16" />
+                    </span>
+                  </>
+                )}
+              </span>
+            ) : accountMenuEnabled ? (
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="text-aomi-fg type-meta truncate leading-none font-medium">
+                      {accountMenu?.primaryLine ??
+                        (primaryWallet
+                          ? shortAddress(primaryWallet.address)
+                          : "Account")}
+                    </span>
+                    {needsVerify ? (
+                      <StatusPill
+                        tone="warning"
+                        className="type-label h-4 px-1.5"
+                      >
+                        Verify
+                      </StatusPill>
+                    ) : null}
                   </span>
-                </>
-              ) : (
-                <>
-                  <LoadingLine className="size-[30px] shrink-0 rounded-chip" />
-                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <LoadingLine className="h-[11px] w-28" />
-                    <LoadingLine className="h-[11px] w-16" />
-                  </span>
-                </>
-              )}
-            </span>
-          ) : accountMenuEnabled ? (
-            <span className="flex min-w-0 flex-1 items-center gap-2.5">
-              <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="text-aomi-fg truncate type-meta font-medium leading-none">
-                    {accountMenu?.primaryLine ??
-                      (primaryWallet
-                        ? shortAddress(primaryWallet.address)
-                        : "Account")}
-                  </span>
-                  {needsVerify ? (
-                    <StatusPill
-                      tone="warning"
-                      className="h-4 px-1.5 type-label"
-                    >
-                      Verify
-                    </StatusPill>
+                  {secondaryLine ? (
+                    <span className="text-aomi-muted type-label truncate leading-none">
+                      {secondaryLine}
+                    </span>
                   ) : null}
                 </span>
-                {secondaryLine ? (
-                  <span className="text-aomi-muted truncate type-label leading-none">
-                    {secondaryLine}
-                  </span>
-                ) : null}
               </span>
-            </span>
-          ) : showWallet ? (
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span className="flex shrink-0 items-center">
+            ) : showWallet ? (
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex shrink-0 items-center">
+                  {accountId ? (
+                    <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
+                  ) : (
+                    <MarkStack
+                      marks={connectedWallets.map((wallet) => (
+                        <WalletIconSlot
+                          key={wallet.family}
+                          label={
+                            wallet.walletName ??
+                            (wallet.family === "solana" ? "Solana" : "Ethereum")
+                          }
+                          size={AVATAR_SIZE}
+                          className="bg-transparent"
+                        />
+                      ))}
+                    />
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="type-meta min-w-0 truncate font-medium">
+                    {connectedWallets.map((wallet, index) => (
+                      <Fragment key={wallet.family}>
+                        {index > 0 ? (
+                          <span className="text-aomi-muted-soft">{" / "}</span>
+                        ) : null}
+                        <span>{shortAddress(wallet.address)}</span>
+                      </Fragment>
+                    ))}
+                  </span>
+                  {secondaryLine ? (
+                    <span className="text-aomi-muted type-label min-w-0 truncate">
+                      {secondaryLine}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+            ) : (
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
                 {accountId ? (
                   <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
                 ) : (
-                  <MarkStack
-                    marks={connectedWallets.map((wallet) => (
-                      <WalletIconSlot
-                        key={wallet.family}
-                        label={
-                          wallet.walletName ??
-                          (wallet.family === "solana" ? "Solana" : "Ethereum")
-                        }
-                        size={AVATAR_SIZE}
-                        className="bg-transparent"
-                      />
-                    ))}
-                  />
-                )}
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <span className="min-w-0 truncate type-meta font-medium">
-                  {connectedWallets.map((wallet, index) => (
-                    <Fragment key={wallet.family}>
-                      {index > 0 ? (
-                        <span className="text-aomi-muted-soft">{" / "}</span>
-                      ) : null}
-                      <span>{shortAddress(wallet.address)}</span>
-                    </Fragment>
-                  ))}
-                </span>
-                {secondaryLine ? (
-                  <span className="text-aomi-muted min-w-0 truncate type-label">
-                    {secondaryLine}
+                  // Same footprint as the signed-in avatar so the card keeps its shape.
+                  <span className="bg-aomi-surface-2 text-aomi-muted rounded-chip flex size-[30px] shrink-0 items-center justify-center">
+                    <UserIcon className="size-4" />
                   </span>
-                ) : null}
-              </span>
-            </span>
-          ) : (
-            <span className="flex min-w-0 flex-1 items-center gap-2.5">
-              {accountId ? (
-                <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
-              ) : (
-                // Same footprint as the signed-in avatar so the card keeps its shape.
-                <span className="bg-aomi-surface-2 text-aomi-muted rounded-chip flex size-[30px] shrink-0 items-center justify-center">
-                  <UserIcon className="size-4" />
+                )}
+                <span className="text-aomi-fg type-meta truncate leading-none font-medium">
+                  {signingIn ? "Signing in…" : disconnectedLabel}
                 </span>
-              )}
-              <span className="text-aomi-fg truncate type-meta font-medium leading-none">
-                {signingIn ? "Signing in…" : disconnectedLabel}
+                {signingIn ? <PendingMark /> : null}
               </span>
-              {signingIn ? <PendingMark /> : null}
-            </span>
-          )}
-          <CaretUpDownIcon className="text-aomi-muted size-4 shrink-0" />
-        </button>
+            )}
+            <CaretUpDownIcon className="text-aomi-muted size-4 shrink-0" />
+          </button>
         </PopoverTrigger>
 
         {accountMenuEnabled ? (
@@ -413,6 +422,9 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
         ) : null}
       </Popover>
 
+      {accountId && failedSignOut === accountId && (
+        <Notice className="mt-2">Sign-out failed. Try again.</Notice>
+      )}
       <DisconnectConfirmDialog
         open={sessionAction !== null}
         mode={sessionAction ?? "signout"}

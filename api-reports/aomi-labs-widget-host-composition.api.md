@@ -219,7 +219,9 @@ export type AomiWalletKit = {
     accounts: readonly AomiAccount[];
     wallets: readonly WalletRow[];
     accountStatus?: AccountRuntimeStatus;
-    refreshAccount?: () => Promise<void>;
+    refreshAccount?: (options?: {
+        background?: boolean;
+    }) => Promise<void>;
     accountError?: string;
     accountConflict?: AccountConflict;
     accountGuest?: boolean;

@@ -13,7 +13,7 @@ export function CookieConsent() {
   }
 
   return (
-    <div className="z-toast fixed right-0 bottom-0 left-0 p-4 sm:p-6">
+    <div className="max-h-[40dvh] shrink-0 overflow-y-auto p-4 pb-[max(1rem,var(--aomi-safe-bottom))] sm:p-6">
       <div className="border-border bg-background/95 rounded-control shadow-popover mx-auto max-w-2xl border p-4 backdrop-blur-sm sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex-1">

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { remarkReply } from "./reply-markdown";
 import { planRows } from "./reply-plan";
 
 it("keeps plan figures when the model tags the margin currency", () => {
@@ -37,3 +38,35 @@ it("shortens long token amounts and leaves prices alone", () =>
       "Receive | 498.697585 USDC\nETH | 0.033832 ETH\nEntry | $57.549",
     ).map((row) => row.value),
   ).toEqual(["498.69 USDC", "0.033832 ETH", "$57.549"]));
+
+it.each([20, 4100])(
+  "uses only a displayed plan for the invitation (%d chars)",
+  (size) => {
+    const body = "Size | $10 | " + "a".repeat(size);
+    const fence = "~~~plan\n" + body + "\n~~~";
+    const value = fence + "\n\n{{offer_sign_in:Review}}";
+    const position = (start: number, end: number) => ({
+      start: { offset: start },
+      end: { offset: end },
+    });
+    const tree: Parameters<ReturnType<typeof remarkReply>>[0] = {
+      type: "root",
+      children: [
+        {
+          type: "code",
+          lang: "plan",
+          value: body,
+          position: position(0, fence.length),
+        },
+        {
+          type: "paragraph",
+          position: position(fence.length + 2, value.length),
+        },
+      ],
+    };
+    remarkReply()(tree, { value });
+    expect(tree.children?.at(-1)?.data?.hProperties["data-offer-plan"]).toBe(
+      size > 4096 ? "" : body,
+    );
+  },
+);

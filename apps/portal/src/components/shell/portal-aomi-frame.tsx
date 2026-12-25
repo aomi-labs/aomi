@@ -5,10 +5,12 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useRef,
 } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
+import { TopNotice } from "@/components/shell/top-notice";
 import { usePortalOnboarding } from "./use-onboarding";
 import {
   DEFAULT_SIDEBAR_PRODUCTS,
@@ -24,7 +26,6 @@ import {
   type AomiPage,
   type SettingsTab,
   type WalletAccountMenuOptions,
-  Notice,
   AomiButton,
 } from "@aomi-labs/widget/host-composition";
 import { identifyAccount } from "@aomi-labs/app-kit/analytics";
@@ -37,8 +38,8 @@ import {
   useSetSearch,
   type OpenedChat,
 } from "@/components/shell/portal-navigation";
-import { useSearchParams } from "@/lib/navigation";
-import { createPortalAomi } from "@/lib/portal-client";
+import { useSearchParams, useRouter } from "@/lib/navigation";
+
 import {
   usePortalClientOptions,
   useRequestedAgentConfig,
@@ -65,11 +66,13 @@ function PortalComposer({
   lockedAgent,
   agentTag,
   sendDisabled,
+  adopting,
   opening,
 }: {
   lockedAgent: string | null;
   agentTag?: { agent: string };
   sendDisabled: boolean;
+  adopting: boolean;
   opening: boolean;
 }) {
   // Before hydration, Send would submit the native form and reload the page.
@@ -77,7 +80,8 @@ function PortalComposer({
   // A list that failed never confirms the link; the new chat is usable then.
   // A saved chat is not: the URL names a different one.
   const { threadListError, currentThreadId, isRemoteThread } = useAomiRuntime();
-  const usable = threadListError && !isRemoteThread?.(currentThreadId);
+  const usable =
+    !adopting && threadListError && !isRemoteThread?.(currentThreadId);
   const routing = useMemo<AomiRoutingConfig>(
     () => (lockedAgent ? { defaultAgent: lockedAgent } : MAIN_ROUTING),
     [lockedAgent],
@@ -122,18 +126,60 @@ function PortalHeaderControls({
   );
 }
 
-/**
- * Names a visitor who just became a guest for analytics. The account read
- * that would name it ran before the guest existed, so read it once more.
- */
-async function identifyNewGuest() {
-  try {
-    const read = await createPortalAomi().account.me();
-    if (read.guest && read.session && "accountId" in read.session)
-      identifyAccount({ kind: "guest", id: read.session.accountId });
-  } catch {
-    // Analytics never blocks the page.
-  }
+type Identity =
+  | NonNullable<ReturnType<typeof useRuntimeAccount>>
+  | { kind: "resolving" | "error" | "visitor" };
+type Entry = "home" | "new" | "guided-thread" | "thread" | "other";
+
+function entryFor(
+  page: AomiPage,
+  agent: ReturnType<typeof useRequestedAgentConfig>,
+  flag: string | null,
+): Entry {
+  if (page.name !== "chat" || agent.agent || agent.locked) return "other";
+  if (page.thread) return flag === "1" ? "guided-thread" : "thread";
+  return flag === "0" ? "new" : "home";
+}
+
+// Tabs exchange invalidations only. Each reads its own same-origin session.
+function usePortalSession(identity: Identity) {
+  const { refreshAccount } = useAomiWalletKit();
+  const refresh = useEffectEvent(
+    () => void refreshAccount?.({ background: true }),
+  );
+  const channel = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    const sync = () => refresh();
+    const bus =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel("aomi:portal-session")
+        : null;
+    channel.current = bus;
+    if (bus) bus.onmessage = sync;
+    window.addEventListener("online", sync);
+    window.addEventListener("focus", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      bus?.close();
+      channel.current = null;
+      window.removeEventListener("online", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, []);
+  const owner =
+    identity.kind === "error" || identity.kind === "resolving"
+      ? undefined
+      : "id" in identity
+        ? identity.kind + ":" + identity.id
+        : "visitor";
+  const previous = useRef(owner);
+  useEffect(() => {
+    if (!owner) return;
+    if (previous.current && previous.current !== owner)
+      channel.current?.postMessage("refresh");
+    previous.current = owner;
+  }, [owner]);
 }
 
 function PortalFrameContents({
@@ -149,18 +195,20 @@ function PortalFrameContents({
   signedOut: boolean;
   page: AomiPage;
   ready: boolean;
+  guided: boolean;
+  adopting: boolean;
   opened: OpenedChat;
   onOpened: (chat: string | null) => void;
 }) {
-  // The first message makes a signed-out visitor a guest, but the account
-  // read only sees it on the next load. Name the guest when its first turn
-  // ends: a turn starts before the guest exists, so a read then finds none.
+  // The first turn can establish the guest cookie after the boot read.
   const { isRunning } = useAomiRuntime();
-  const [turnRan, setTurnRan] = useState(false);
-  if (isRunning && !turnRan) setTurnRan(true);
+  const { refreshAccount } = useAomiWalletKit();
+  const ran = useRef(false);
   useEffect(() => {
-    if (signedOut && turnRan && !isRunning) void identifyNewGuest();
-  }, [signedOut, turnRan, isRunning]);
+    if (signedOut && ran.current && !isRunning)
+      void refreshAccount?.({ background: true });
+    ran.current = isRunning;
+  }, [signedOut, isRunning, refreshAccount]);
 
   // AomiFrame.Root creates the runtime provider. Keep this hook in its
   // subtree; calling it in PortalAomiFrame would read the provider before it
@@ -178,7 +226,8 @@ function PortalFrameContents({
 }
 
 export function PortalAomiFrame() {
-  const { accountStatus, isReady, accountGuestAccountId } = useAomiWalletKit();
+  const { accountStatus, refreshAccount, accountGuestAccountId } =
+    useAomiWalletKit();
   const account = useRuntimeAccount();
   // Portal is where a visitor's analytics identity meets their account. A
   // guest is named by its canonical account, the id its task events carry,
@@ -197,12 +246,28 @@ export function PortalAomiFrame() {
     initialized: false,
     revision: 0,
     clearThreadUrl: false,
+    adopting: undefined as string | undefined,
   }));
   const requestedAgent = useRequestedAgentConfig();
-  const guided = Boolean(requestedAgent.guided) && account?.kind !== "user";
+  const page = usePortalPage();
+  const params = useSearchParams();
+  const router = useRouter();
+  const identity: Identity =
+    accountStatus === "error"
+      ? { kind: "error" }
+      : account === undefined
+        ? { kind: "resolving" }
+        : (account ?? { kind: "visitor" });
+  usePortalSession(identity);
+  const flag = params.get("onboarding");
+  const entry = entryFor(page, requestedAgent, flag);
+  const eligible = identity.kind === "visitor" || identity.kind === "guest";
+  const guided =
+    (entry === "home" || entry === "guided-thread") &&
+    (eligible || (flag === "1" && identity.kind === "resolving"));
   const onboarding = usePortalOnboarding(
-    guided && account !== undefined,
-    account?.kind === "user",
+    guided && eligible,
+    identity.kind === "user",
   );
   const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
   const lockedTarget = useMemo(
@@ -220,9 +285,7 @@ export function PortalAomiFrame() {
   );
   const clientOptions = usePortalClientOptions();
   const backendUrl = getBackendUrl();
-  const page = usePortalPage();
   const go = useGoToPage();
-  const params = useSearchParams();
   const setSearch = useSetSearch();
   // Settings and the Library are popups over any page. `?settings=<tab>` and
   // `?library` keep them open across a reload.
@@ -239,7 +302,7 @@ export function PortalAomiFrame() {
   const [handoffMismatch, setHandoffMismatch] = useState(false);
   const [handoffOwner, setHandoffOwner] = useState<string | null>(null);
   const accountKnown =
-    account !== undefined && isReady !== false && accountStatus !== "loading";
+    identity.kind !== "resolving" && identity.kind !== "error";
   const expectedAccount = params.get("expectedAccount");
   const topUp = params.get("topup") === "credits";
   // A handoff opens Settings only for the account that started it.
@@ -302,7 +365,7 @@ export function PortalAomiFrame() {
   // In-chat controls (the composer's safety menu) deep-link into Settings.
   useSettingsOpenRequest(openSettings);
   if (
-    account !== undefined &&
+    accountKnown &&
     (!accountFrameScope.initialized ||
       accountFrameScope.account?.kind !== account?.kind ||
       accountFrameScope.account?.id !== account?.id)
@@ -310,7 +373,17 @@ export function PortalAomiFrame() {
     setAccountFrameScope({
       account,
       initialized: true,
-      clearThreadUrl: accountFrameScope.account?.kind === "user",
+      clearThreadUrl:
+        accountFrameScope.account?.kind === "user" ||
+        (accountFrameScope.account?.kind === "guest" &&
+          account?.kind !== "user"),
+      adopting:
+        accountFrameScope.initialized &&
+        accountFrameScope.account?.kind !== "user" &&
+        account?.kind === "user" &&
+        page.name === "chat"
+          ? page.thread
+          : undefined,
       // The runtime closes the old account's chats without remounting the
       // shell. URL navigation still starts over for a new account.
       revision:
@@ -320,7 +393,7 @@ export function PortalAomiFrame() {
 
   // The lazy wallet host reports booting before its account adapter exists.
   // Its missing accountStatus must not validate a saved URL as disconnected.
-  const restoringSession = isReady === false || accountStatus === "loading";
+  const restoringSession = identity.kind === "resolving";
   const [chat, setChat] = useState<{ revision: number; opened: OpenedChat }>({
     revision: accountFrameScope.revision,
     opened: undefined,
@@ -334,7 +407,8 @@ export function PortalAomiFrame() {
   );
   const { revision, clearThreadUrl } = accountFrameScope;
   const leaveLinkedChat = useEffectEvent(() => {
-    if (page.name === "chat" && page.thread) go({ name: "chat" }, true);
+    if (eligible) void router.replace("/");
+    else if (page.name === "chat" && page.thread) go({ name: "chat" }, true);
   });
   useLayoutEffect(() => {
     // Account teardown already closed these chats. Do not restore their URL
@@ -343,6 +417,11 @@ export function PortalAomiFrame() {
   }, [revision, clearThreadUrl]);
   // While the URL's chat is confirmed, a reload shows nothing instead of
   // flashing the new-chat screen, and Send cannot start a different chat.
+  const adopting =
+    !!accountFrameScope.adopting &&
+    page.name === "chat" &&
+    accountFrameScope.adopting === page.thread &&
+    chat.opened !== page.thread;
   const opening =
     (guided && account === undefined) ||
     (page.name === "chat" && !!page.thread && chat.opened !== page.thread);
@@ -353,25 +432,28 @@ export function PortalAomiFrame() {
       data-testid="portal-shell"
       className="bg-background relative h-full w-full overflow-hidden"
     >
+      {identity.kind === "error" && (
+        <TopNotice onRetry={() => void refreshAccount?.()}>
+          Couldn’t check your session.
+        </TopNotice>
+      )}
       {handoffMismatch && (
-        <div className="bg-aomi-raised z-toast rounded-control shadow-popover absolute inset-x-4 top-4">
-          <Notice
-            tone="warning"
-            action={
-              <AomiButton
-                variant="ghost"
-                size="sm"
-                className="-my-1.5 -mr-1.5 text-current"
-                onClick={() => setHandoffMismatch(false)}
-              >
-                Dismiss
-              </AomiButton>
-            }
-          >
-            Your Aomi account changed while opening this page. Return to the
-            Fuzzer and choose an account again before adding credits.
-          </Notice>
-        </div>
+        <TopNotice
+          tone="warning"
+          action={
+            <AomiButton
+              variant="ghost"
+              size="sm"
+              className="-my-1.5 -mr-1.5 text-current"
+              onClick={() => setHandoffMismatch(false)}
+            >
+              Dismiss
+            </AomiButton>
+          }
+        >
+          Your Aomi account changed while opening this page. Return to the
+          Fuzzer and choose an account again before adding credits.
+        </TopNotice>
       )}
       <div data-testid="portal-frame-content" className="h-full w-full">
         <AomiFrame.Root
@@ -379,7 +461,15 @@ export function PortalAomiFrame() {
           products={DEFAULT_SIDEBAR_PRODUCTS}
           portfolio="api"
           page={page}
-          onPageChange={go}
+          onPageChange={(next) =>
+            go(
+              next,
+              false,
+              next.name === "chat" && !next.thread && eligible
+                ? "0"
+                : undefined,
+            )
+          }
           apiKeyPersistence="session"
           width="100%"
           height="100%"
@@ -402,8 +492,10 @@ export function PortalAomiFrame() {
             page={page}
             opened={chat.opened}
             onOpened={onOpened}
-            ready={!restoringSession}
-            signedOut={account === null}
+            ready={accountKnown}
+            guided={Boolean(onboarding)}
+            adopting={adopting}
+            signedOut={identity.kind === "visitor"}
             openSettings={openSettings}
             onWalletAccountMenuChange={setWalletAccountMenu}
           />
@@ -418,6 +510,7 @@ export function PortalAomiFrame() {
           <PortalComposer
             lockedAgent={lockedAgent}
             agentTag={agentTag}
+            adopting={adopting}
             sendDisabled={opening}
             opening={opening}
           />

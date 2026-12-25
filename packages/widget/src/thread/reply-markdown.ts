@@ -122,17 +122,20 @@ export function remarkReply({ running = false } = {}) {
       else last!.position!.end.offset = end;
     }
     const prompts = takeReplyPrompts(tree, source);
-    const plan = tree.children?.findLast(
-      (node) => node.type === "code" && node.lang === "plan",
-    )?.value;
     visit(tree);
+    // Attach only a plan that passed the same fence and size checks as the cards.
+    const plan = tree.children?.findLast(
+      (node) => node.data?.hProperties["data-reply-block"] === "plan",
+    )?.data?.hProperties["data-reply-body"];
     if (offer && !running)
       tree.children!.push({
         type: "offerSignIn",
         data: {
           hName: "div",
           hProperties: {
-            "data-offer-sign-in": offer[1]?.trim() ?? "",
+            "data-offer-sign-in": offer[1]
+              ? (replyPrompts(["{{prompt:" + offer[1] + "}}"])[0] ?? "")
+              : "",
             "data-offer-others": prompts.slice(0, 2).join("\n"),
             "data-offer-plan": plan ?? "",
           },
