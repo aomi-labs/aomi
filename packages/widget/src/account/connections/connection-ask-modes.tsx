@@ -39,20 +39,17 @@ const connectionLine = (connection: AomiAccountConnection) => {
 
 /**
  * A wallet's "Who can use it": every connection, three a page, each with its
- * ask mode on an agent wallet (`agentWallet`), or the fixed "Sign in <brand>"
- * for a wallet Aomi has no key for. Ask mode changes save at once.
+ * ask mode on an agent wallet (`agentWallet`), or the fixed "Sign in" for a
+ * wallet Aomi has no key for. Ask mode changes save at once.
  */
 export function ConnectionAskModes({
   agentWallet,
-  brand,
   disabled = false,
   onClose,
   onPoliciesFiled,
 }: {
   /** The agent wallet whose ask modes this sets; omitted, the ask modes are fixed. */
   agentWallet?: { id: string; name: string };
-  /** The wallet app a fixed ask mode signs in. */
-  brand?: string;
   disabled?: boolean;
   /** Close the sheet before "Connections" moves the page. */
   onClose: () => void;
@@ -134,7 +131,7 @@ export function ConnectionAskModes({
                       }
                     />
                   ) : (
-                    <FixedAskMode brand={brand ?? "the wallet"} />
+                    <FixedAskMode />
                   )
                 }
               />

@@ -72,7 +72,7 @@ export function SignInWalletManage({
             onClick={() => setReceive(addresses[0]!.family)}
           />
         </ListGroup>
-        <ConnectionAskModes brand={wallet.brand} onClose={onClose} />
+        <ConnectionAskModes onClose={onClose} />
         {linked && onRename ? (
           <ListGroup>
             <ActionRow

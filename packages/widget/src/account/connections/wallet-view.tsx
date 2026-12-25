@@ -153,7 +153,7 @@ export function AskModeSelect({
  * A wallet Aomi holds no key for: every trade is signed in that wallet.
  * Drawn as a small secondary button, but not a control.
  */
-export function FixedAskMode({ brand }: { brand: string }) {
+export function FixedAskMode() {
   return (
     <span
       className={cn(
@@ -162,9 +162,7 @@ export function FixedAskMode({ brand }: { brand: string }) {
       )}
     >
       <NotePencilIcon />
-      <span className="truncate">
-        {/^siw[es]$/i.test(brand) ? "Sign with wallet" : `Sign in ${brand}`}
-      </span>
+      Sign in
     </span>
   );
 }
@@ -350,7 +348,7 @@ export function WalletView({
             descriptionMono={!row.pending}
             trailing={
               row.kind !== "agent" ? (
-                <FixedAskMode brand={row.brand} />
+                <FixedAskMode />
               ) : row.paused ? (
                 <StatusPill>Paused</StatusPill>
               ) : (

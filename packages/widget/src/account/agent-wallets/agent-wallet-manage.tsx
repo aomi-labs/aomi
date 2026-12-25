@@ -134,7 +134,6 @@ export function AgentWalletManage({
 
         <ConnectionAskModes
           agentWallet={archived ? undefined : wallet}
-          brand="Aomi"
           disabled={paused}
           onClose={onClose}
           onPoliciesFiled={setFiled}
