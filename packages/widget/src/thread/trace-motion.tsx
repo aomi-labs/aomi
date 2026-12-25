@@ -15,12 +15,14 @@ export const move = (
 ): Animation | null =>
   still() ? null : el.animate(frames, { duration, easing: EASE, ...options });
 
-/** Old content fades out in place while the new content fades in. */
+/** The old line rolls up and out while the new one rolls in under it. */
 export const Swap: FC<{
   id: string;
+  /** What it says, when that can change on the same line. */
+  words?: string;
   className?: string;
   children: ReactNode;
-}> = ({ id, className, children }) => {
+}> = ({ id, words, className, children }) => {
   const box = useRef<HTMLSpanElement>(null);
   const body = useRef<HTMLSpanElement>(null);
   const last = useRef<{ id: string; html: string } | null>(null);
@@ -32,7 +34,7 @@ export const Swap: FC<{
     if (before && before.id !== id && box.current && !reduced) {
       const ghost = document.createElement("span");
       ghost.className =
-        "pointer-events-none absolute left-0 top-0 max-w-full truncate";
+        "pointer-events-none absolute left-0 top-0 whitespace-nowrap";
       ghost.setAttribute("aria-hidden", "true");
       ghost.innerHTML = before.html;
       box.current.append(ghost);
@@ -40,27 +42,23 @@ export const Swap: FC<{
         ghost,
         [
           { opacity: 1, translate: "0 0" },
-          { opacity: 0, translate: "0 -5px" },
+          { opacity: 0.6, offset: 0.7 },
+          { opacity: 0, translate: "0 -110%" },
         ],
-        170,
+        420,
         { fill: "forwards" },
       );
       if (out) out.onfinish = () => ghost.remove();
       else ghost.remove();
-      move(
-        el,
-        [
-          { opacity: 0, translate: "0 6px" },
-          { opacity: 1, translate: "0 0" },
-        ],
-        300,
-        { delay: 70, fill: "backwards" },
-      );
+      move(el, [{ translate: "0 100%" }, { translate: "0 0" }], 420);
     }
     last.current = { id, html: reduced ? "" : el.innerHTML };
-  }, [id]);
+  }, [id, words]);
   return (
-    <span ref={box} className={cn("relative block min-w-0", className)}>
+    <span
+      ref={box}
+      className={cn("relative block min-w-0 overflow-x-visible overflow-y-clip", className)}
+    >
       <span ref={body} className="block truncate">
         {children}
       </span>
@@ -114,7 +112,7 @@ export function useFlip<T extends HTMLElement>() {
               { translate: `${before - el.offsetLeft}px 0` },
               { translate: "0 0" },
             ],
-            320,
+            420,
           );
         else if (before === undefined && lefts.current.size > 0 && left >= 0)
           move(el, [{ opacity: 0 }, { opacity: 1 }], 280);
@@ -122,6 +120,49 @@ export function useFlip<T extends HTMLElement>() {
       lefts.current = placed;
     });
   });
+  return ref;
+}
+
+/** Was live a moment ago and has finished since, as this same step. */
+export function useJustDone(id: string, live: boolean): boolean {
+  const seen = useRef<string>(undefined);
+  if (live) seen.current = id;
+  return !live && seen.current === id;
+}
+
+/**
+ * What a list opens to comes in line after line. With `peel` it leaves the
+ * same way, from the bottom up.
+ */
+export function useCascade<T extends HTMLElement>(
+  open: boolean,
+  { peel = false, live = false }: { peel?: boolean; live?: boolean } = {},
+) {
+  const ref = useRef<T>(null);
+  const was = useRef(open);
+  const running = useRef<(Animation | null)[]>([]);
+  useIsomorphicLayoutEffect(() => {
+    const box = ref.current;
+    if (!box || was.current === open) return;
+    was.current = open;
+    running.current.forEach((animation) => animation?.cancel());
+    running.current = [];
+    if (!open && !peel) return;
+    const lines = [...box.children];
+    // A live list opens at its end.
+    const first = live ? Math.max(0, lines.length - 5) : 0;
+    running.current = lines.map((line, index) =>
+      open
+        ? move(line, [{ opacity: 0, translate: "0 -8px" }, {}], 340, {
+            delay: Math.min(8, Math.max(0, index - first)) * 45,
+            fill: "backwards",
+          })
+        : move(line, [{}, { opacity: 0, translate: "0 -6px" }], 300, {
+            delay: Math.min(6, lines.length - 1 - index) * 22,
+            fill: "forwards",
+          }),
+    );
+  }, [open]);
   return ref;
 }
 
@@ -142,11 +183,16 @@ export const Grow: FC<{ animate: boolean; children: ReactNode }> = ({
       el,
       [
         { height: "0px", opacity: 0 },
-        { height, opacity: 0, offset: 0.45 },
         { height, opacity: 1 },
       ],
       420,
     );
+    if (el.firstElementChild)
+      move(
+        el.firstElementChild,
+        [{ translate: "0 100%" }, { translate: "0 0" }],
+        420,
+      );
     const done = () => {
       el.style.overflow = "";
     };
@@ -212,7 +258,7 @@ export const StepWindow: FC<{
   children,
 }) => {
   const viewport = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
+  const body = useCascade<HTMLDivElement>(open, { live });
   const top = useRef<HTMLSpanElement>(null);
   const bottom = useRef<HTMLSpanElement>(null);
   const follow = useRef(live);
@@ -257,7 +303,7 @@ export const StepWindow: FC<{
       ];
       const heights = rows.map((row) => row.scrollHeight);
       const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-      const limit = flat ? 4 : 5;
+      const limit = 4;
       const next =
         Math.round(Math.min(flat ? 276 : 320, sum(heights.slice(-limit)))) + 14;
       setCap(
@@ -322,8 +368,7 @@ export const StepWindow: FC<{
             ref={body}
             className={cn(
               "py-1",
-              !flat &&
-                "border-aomi-border ml-[7px] border-l-[1.5px] pl-[17.5px]",
+              !flat && "border-aomi-border ml-[7.5px] border-l pl-[17.5px]",
             )}
           >
             {children}

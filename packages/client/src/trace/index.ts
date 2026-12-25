@@ -59,7 +59,7 @@ export {
   type Row as ChartRow,
   type Resolve as ChartResolve,
 } from "./chart";
-export { replyFrame } from "./frame";
+export { closeFrame, replyFrame } from "./frame";
 export { traceSegments, isSignatureStep, type TraceSegment } from "./segments";
 export {
   parseTokenSearch,
@@ -68,6 +68,7 @@ export {
   type TokenDeployment,
 } from "./tokens";
 export { replyPrompts } from "./prompts";
+export { hasWorked, leadOf, settleFailures } from "./failures";
 export * from "./rows";
 export * from "./amount";
 export * from "./task-runs";

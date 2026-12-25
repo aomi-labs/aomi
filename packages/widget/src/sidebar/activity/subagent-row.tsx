@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 import { useState } from "react";
 import {
+  CaretRightIcon,
   CircleNotchIcon,
   FlowArrowIcon,
   PlanetIcon,
@@ -47,13 +48,29 @@ export function SubagentRow({ agent }: { agent: TaskRunState }) {
         onClick={() => hasMessage && setOpen((current) => !current)}
         className={cn(
           focusRing,
-          "rounded-control flex w-full items-center gap-2.5 text-left",
+          "group/agent rounded-control flex w-full items-center gap-2.5 text-left",
           hasMessage ? "cursor-pointer" : "cursor-default",
         )}
       >
         <Icon aria-hidden="true" className="text-aomi-muted size-4 shrink-0" />
-        <span className="type-meta min-w-0 flex-1 truncate" title={label}>
+        <span
+          className="type-control min-w-0 truncate font-medium"
+          title={label}
+        >
           {label}
+        </span>
+        <span className="flex min-w-3 flex-1">
+          {hasMessage && (
+            <CaretRightIcon
+              aria-hidden="true"
+              className={cn(
+                "text-aomi-muted-soft duration-slow size-3 transition-[rotate,opacity] motion-reduce:transition-none",
+                open
+                  ? "rotate-90 opacity-100"
+                  : "opacity-0 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100 pointer-coarse:opacity-100",
+              )}
+            />
+          )}
         </span>
         <SubagentStatus status={agent.status} label={status} />
       </button>
@@ -69,7 +86,7 @@ export function SubagentRow({ agent }: { agent: TaskRunState }) {
           )}
         >
           <div className="relative min-h-0 overflow-hidden">
-            <div className="text-aomi-muted type-meta [&_.aui-md]:type-meta overflow-hidden break-words pl-[26px] pt-2 leading-5 [&_.aui-md>*:first-child]:mt-0 [&_.aui-md>*:last-child]:mb-0 [&_.aui-md]:leading-5">
+            <div className="text-aomi-muted type-meta [&_.aui-md]:type-meta overflow-hidden pt-2 pl-[26px] leading-5 break-words [&_.aui-md]:leading-5 [&_.aui-md>*:first-child]:mt-0 [&_.aui-md>*:last-child]:mb-0">
               <TextMessagePartProvider text={message!} isRunning={false}>
                 <MarkdownText />
               </TextMessagePartProvider>

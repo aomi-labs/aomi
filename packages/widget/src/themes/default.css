@@ -22,22 +22,29 @@
 }
 
 .aomi-widget:has(> [data-current-thread-status="run"]) {
+  --aui-thread-status-display: block;
   --aui-thread-status-color: var(--aomi-accent-strong);
   --animate-aui-thread-status: auiThreadStatusPulse var(--aomi-loop-pulse)
     cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 .aomi-widget:has(> [data-current-thread-status="sign"]) {
+  --aui-thread-status-display: block;
   --aui-thread-status-color: var(--aomi-warning);
 }
 
+.aui-thread-status {
+  display: none;
+}
+
 .aui-thread-list-item[data-active] .aui-thread-status {
+  display: var(--aui-thread-status-display, none);
   background-color: var(--aui-thread-status-color);
   animation: var(--animate-aui-thread-status);
 }
 
 .aui-thread-list-item[data-awaiting-approval] .aui-thread-status {
-  opacity: 1;
+  display: block;
   background-color: var(--aomi-warning);
 }
 
@@ -561,7 +568,11 @@
   --aomi-muted: var(--aomi-g3);
   /* secondary text on a gray fill (table heads, tags): one step darker, so it
      reads as clearly as muted text does on white */
-  --aomi-muted-strong: color-mix(in srgb, var(--aomi-muted) 65%, var(--aomi-fg));
+  --aomi-muted-strong: color-mix(
+    in srgb,
+    var(--aomi-muted) 65%,
+    var(--aomi-fg)
+  );
   /* placeholders, disabled marks, zero values, separators in a line */
   --aomi-muted-soft: color-mix(in srgb, var(--aomi-muted) 60%, transparent);
 
@@ -570,7 +581,11 @@
   --aomi-accent: var(--aomi-sky);
   --aomi-accent-strong: var(--aomi-fg);
   --aomi-accent-subtle: var(--aomi-b2);
-  --aomi-accent-tint: color-mix(in srgb, var(--aomi-accent-strong) 5%, transparent);
+  --aomi-accent-tint: color-mix(
+    in srgb,
+    var(--aomi-accent-strong) 5%,
+    transparent
+  );
   --aomi-accent-outline: color-mix(
     in srgb,
     var(--aomi-accent-strong) 24%,
@@ -581,8 +596,12 @@
   /* the hover fill on rows and icon buttons: one step below the g1 fill,
      so g1 tiles inside a hovered row stay visible */
   --aomi-hover: var(--aomi-g1-soft);
-  --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
-  --aomi-ring: var(--aomi-sky-strong); /* keyboard focus, the one blue control color */
+  --aomi-fill-hover: var(
+    --aomi-g2
+  ); /* the hover on something already filled g1 */
+  --aomi-ring: var(
+    --aomi-sky-strong
+  ); /* keyboard focus, the one blue control color */
   --aomi-field-ring: color-mix(in srgb, var(--aomi-fg) 62%, var(--aomi-border));
 
   /* status (success, warning, danger, danger-strong and pink are palette
@@ -590,7 +609,11 @@
   --aomi-on-danger: var(--aomi-white);
   /* Amber is a fill colour: as small text on its own tint it falls under AA.
      Pulled toward the ink it darkens on light and lifts on dark. */
-  --aomi-warning-ink: color-mix(in srgb, var(--aomi-warning) 62%, var(--aomi-fg));
+  --aomi-warning-ink: color-mix(
+    in srgb,
+    var(--aomi-warning) 62%,
+    var(--aomi-fg)
+  );
   --aomi-success-tint: color-mix(in srgb, var(--aomi-success) 12%, transparent);
   --aomi-warning-tint: color-mix(in srgb, var(--aomi-warning) 15%, transparent);
   --aomi-danger-tint: color-mix(in srgb, var(--aomi-danger) 10%, transparent);
@@ -614,14 +637,24 @@
   --aomi-action-ghost-hover: var(--aomi-hover);
   --aomi-action-danger-bg: var(--aomi-danger-strong);
   --aomi-action-danger-fg: var(--aomi-on-danger);
-  --aomi-action-danger-hover: color-mix(in srgb, var(--aomi-danger-strong) 90%, var(--aomi-black));
+  --aomi-action-danger-hover: color-mix(
+    in srgb,
+    var(--aomi-danger-strong) 90%,
+    var(--aomi-black)
+  );
   --aomi-action-danger-ink: var(--aomi-r3);
-  --aomi-action-danger-line: color-mix(in srgb, var(--aomi-r3) 45%, transparent);
+  --aomi-action-danger-line: color-mix(
+    in srgb,
+    var(--aomi-r3) 45%,
+    transparent
+  );
 
   /* controls */
   --aomi-tag: var(--aomi-g1); /* borderless tags */
   --aomi-tag-ink: var(--aomi-muted-strong);
-  --aomi-segment: var(--aomi-segment-fill); /* the selected segment on its track */
+  --aomi-segment: var(
+    --aomi-segment-fill
+  ); /* the selected segment on its track */
   --aomi-on-segment: var(--aomi-fg);
   --aomi-on-band: var(--aomi-white); /* white on a blue band */
   --aomi-on-band-ink: var(--aomi-black);
@@ -949,7 +982,8 @@
   animation: aui-motif-break var(--motif-once) ease-out;
 }
 .aui-motif [data-motion="shimmer"] {
-  animation: aui-motif-shimmer var(--aomi-loop-pulse) ease-in-out infinite alternate;
+  animation: aui-motif-shimmer var(--aomi-loop-pulse) ease-in-out infinite
+    alternate;
 }
 .aui-motif [data-motion="still"] {
   animation: aui-motif-still var(--motif-once) ease-out;
@@ -1231,7 +1265,65 @@
     cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
+/* A finished step: the dark runs through the words from left to right. The
+   words stay painted the same way afterwards, so their weight never snaps. */
+.aui-working-ink {
+  background-image: linear-gradient(
+    90deg,
+    var(--aomi-fg, var(--foreground)) 40%,
+    var(--aomi-muted, var(--muted-foreground)) 60%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: aui-working-ink 700ms cubic-bezier(0.4, 0, 0.3, 1) forwards;
+}
+
+@keyframes aui-working-ink {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* A tag comes in as its round logo, then opens to the right over its name. It
+   starts once the logo can be drawn. */
+.aui-chip-in {
+  animation: aui-chip-in 460ms cubic-bezier(0.3, 0, 0.1, 1) both;
+}
+.aui-chip-in:has([data-mark-loading]) {
+  animation-play-state: paused;
+}
+
+@keyframes aui-chip-in {
+  from {
+    clip-path: inset(0 calc(100% - 30px) 0 4px round 99px);
+    opacity: 0;
+  }
+  35% {
+    clip-path: inset(0 calc(100% - 30px) 0 4px round 99px);
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 99px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .aui-working-ink {
+    animation: none;
+    background: none;
+    color: var(--aomi-fg, var(--foreground));
+  }
+
+  .aui-chip-in {
+    animation: none;
+  }
+
   .aui-working-shimmer {
     animation: none;
     background-image: none;
@@ -1251,6 +1343,19 @@
    Firefox uses the standard property, old Edge/IE use the MS override, and
    Chromium/Safari use the WebKit pseudo-element. Wheel, touch, and keyboard
    scrolling continue to work in each case. */
+/* A capped list dissolves into whatever it stands on, only at an edge with
+   more behind it. */
+.aui-scroll-rows {
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--fade-top, 0px),
+    black calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+}
+
 .aui-working-trace-scroll {
   -ms-overflow-style: none;
   scrollbar-width: none;

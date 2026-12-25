@@ -147,22 +147,29 @@ describe("the playground scenarios, rendered from display", () => {
     const members = bursts[0]!.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
-    expect(members.children).toHaveLength(9);
-    expect(members.children[0]).toHaveTextContent("RabbyBase0.4593 USDT");
-    expect(members.children[1]!.querySelector("button")).toHaveClass(
+    // The one that holds something; the rest are a line of their own.
+    const list = members.querySelector(".grid")!;
+    expect(list.children).toHaveLength(1);
+    fireEvent.click(
+      within(members as HTMLElement).getByText("Nothing in 8 others"),
+    );
+    expect(list.children).toHaveLength(9);
+    expect(list.children[0]).toHaveTextContent("RabbyBase0.4593 USDT");
+    expect(list.children[1]).toHaveTextContent(/0$/);
+    expect(list.children[1]!.querySelector("button")).toHaveClass(
       "text-aomi-muted",
     );
     // Each member opens its own call's named fields, never its raw JSON.
-    const first = members.children[0]!.querySelector("button")!;
+    const first = list.children[0]!.querySelector("button")!;
     expect(first).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(first);
-    const fields = members.children[0]!.querySelector(
+    const fields = list.children[0]!.querySelector(
       '[data-testid="trace-details"]',
     );
     expect(fields).toHaveTextContent("Amount0.4593 USDTAccountRabby");
     expect(members.querySelector("pre")).toBeNull();
     expect(
-      members.children[1]!.querySelector('[data-testid="trace-details"]'),
+      list.children[1]!.querySelector('[data-testid="trace-details"]'),
     ).toBeNull();
   });
 
@@ -232,17 +239,15 @@ describe("the playground scenarios, rendered from display", () => {
     });
     fireEvent.click(lineOf(bursts[0]!));
     const rows = bursts[0]!.querySelectorAll(".aui-working-step");
-    // Side by side, like the simulation's own row: no arrow between them.
+    // One pill, from and to, on both rows.
     expect(rows[0]).toHaveTextContent("Prepared USDT swap");
     expect(pillsOf(rows[0]!)).toEqual([
       "Base",
       "Swap",
-      "−54.79 USDT",
-      "+54.51 USDC",
+      "54.79 USDT to 54.51 USDC",
     ]);
-    expect(rows[0]!.textContent).not.toContain("→");
     expect(rows[1]).toHaveTextContent("Simulated 1 transaction");
-    expect(pillsOf(rows[1]!)).toEqual(["Base", "−54.79 USDT", "+54.51 USDC"]);
+    expect(pillsOf(rows[1]!)).toEqual(["Base", "54.79 USDT to 54.51 USDC"]);
   });
 
   it("keeps every label on one line at any width", () => {
@@ -325,7 +330,8 @@ describe("the playground scenarios, rendered from display", () => {
               .querySelectorAll<HTMLElement>(
                 '[data-testid="trace-burst-chips"] [data-chip]',
               ),
-          ].filter((chip) => chip.style.display !== "none").length
+          ].filter((chip) => chip.parentElement!.style.display !== "none")
+            .length
         : undefined;
     const client = vi
       .spyOn(HTMLElement.prototype, "clientWidth", "get")
@@ -358,7 +364,7 @@ describe("the playground scenarios, rendered from display", () => {
         const header = lineOf(bursts[0]!);
         const pills = [
           ...header.querySelectorAll<HTMLElement>("[data-chip]"),
-        ].filter((chip) => chip.style.display !== "none");
+        ].filter((chip) => chip.parentElement!.style.display !== "none");
         const box = header.querySelector<HTMLElement>(
           '[data-testid="trace-burst-chips"]',
         )!;
@@ -501,7 +507,7 @@ describe("a step the host sent no display for", () => {
     ).toEqual(["evm_get_blockFailed", "evm_get_logsDone"]);
     expect(
       container.querySelector(".aui-trace-burst > button"),
-    ).toHaveTextContent("evm_get_block2 steps");
+    ).toHaveTextContent("evm_get_logs2 steps");
     expect(container.querySelectorAll("[data-chip]")).toHaveLength(0);
     expect(container.querySelector('[data-status="failed"]')).toHaveClass(
       "text-aomi-muted",
@@ -538,7 +544,7 @@ describe("review scenarios, rendered", () => {
     chips: [BASE, wallet("rabby", "Rabby")],
   });
 
-  it("keeps a failed simulation ahead of later draft cleanup", () => {
+  it("marks a failed simulation in the list, not on the closed line", () => {
     const failure = step("Simulated", "withdrawal", {
       tier: 1,
       icon: "glyph:simulate",
@@ -550,13 +556,17 @@ describe("review scenarios, rendered", () => {
     const line = lineOf(
       container.querySelector<HTMLElement>(".aui-trace-burst")!,
     );
-    expect(titleOf(line)).toHaveTextContent("Simulated withdrawal");
-    expect(line).not.toHaveTextContent("Removed 2 drafts");
+    expect(titleOf(line)).toHaveTextContent("Removed 2 drafts");
+    expect(line).not.toHaveTextContent("Failed");
     fireEvent.click(line);
     expect(container.querySelectorAll(".aui-working-step")).toHaveLength(2);
+    expect(pillsOf(container.querySelector(".aui-working-step")!)).toEqual([
+      "Base",
+      "Failed",
+    ]);
   });
 
-  it("lets later progress lead while keeping failed reads in the expanded trace", () => {
+  it("a read the work went on without says so quietly", () => {
     const args = { topic: "Read balances", wallet: null };
     const input = {
       toolName: "portfolio_read",
@@ -576,6 +586,10 @@ describe("review scenarios, rendered", () => {
     const line = () =>
       view.container.querySelector(".aui-trace-burst > button")!;
     expect(titleOf(line())).toHaveTextContent("Checked retry");
+    // The same call again: one step.
+    expect(view.container.querySelectorAll(".aui-working-step")).toHaveLength(
+      1,
+    );
     const other = { topic: "Read another portfolio", wallet: null };
     view.rerender(
       <WorkingTrace
@@ -588,12 +602,14 @@ describe("review scenarios, rendered", () => {
     );
     expect(titleOf(line())).toHaveTextContent("Checked retry");
     fireEvent.click(line());
-    expect(view.container.querySelector(".aui-trace-burst")).toHaveTextContent(
-      "Portfolio read failed",
-    );
+    expect(
+      firstRow(view.container).getByText("Checked portfolio"),
+    ).toBeTruthy();
+    expect(firstRow(view.container).getByText("No result")).toBeTruthy();
+    expect(view.container).not.toHaveTextContent(/failed/i);
   });
 
-  it("lets a matching successful retry supersede only its own failure", () => {
+  it("a retry takes the place of its own failure only", () => {
     const failed = step("Simulated", "withdrawal", {
       tier: 1,
       icon: "glyph:simulate",
@@ -610,9 +626,7 @@ describe("review scenarios, rendered", () => {
     const line = () =>
       view.container.querySelector(".aui-trace-burst > button")!;
     expect(titleOf(line())).toHaveTextContent("Simulated retry");
-    expect(
-      firstRow(view.container).getByText("Failed", { selector: ".sr-only" }),
-    ).toBeTruthy();
+    expect(view.container).not.toHaveTextContent("Failed");
 
     const other = part(
       "3",
@@ -629,7 +643,13 @@ describe("review scenarios, rendered", () => {
         items={buildTraceItems([other, first, retry], [])}
       />,
     );
-    expect(titleOf(line())).toHaveTextContent("Simulated other withdrawal");
+    expect(titleOf(line())).toHaveTextContent("Simulated retry");
+    expect(view.container.querySelectorAll(".aui-working-step")).toHaveLength(
+      2,
+    );
+    expect(
+      firstRow(view.container).getByText("Failed", { selector: ".sr-only" }),
+    ).toBeTruthy();
   });
 
   it("B1: a progress update is a running call, completion its answer", () => {
@@ -667,6 +687,7 @@ describe("review scenarios, rendered", () => {
         view.container.querySelector<HTMLElement>(".aui-trace-burst > button")!;
       expect(titleOf(header())).toHaveTextContent("Checked ETH balance");
       expect(pillsOf(header())).toEqual(["Base", "Rabby"]);
+      const base = header().querySelector("[data-chip]");
       view.rerender(
         <WorkingTrace
           running
@@ -678,7 +699,10 @@ describe("review scenarios, rendered", () => {
       expect(titleOf(header())).toHaveTextContent("Found USDC");
       expect(pillsOf(header())).toEqual(["Base", "USDC"]);
       expect(header()).toHaveTextContent("2 steps");
-      expect(header().querySelector("[data-chip]")).toHaveClass("animate-in");
+      // A tag the next step says too stays put; the new one opens.
+      const [still, usdc] = header().querySelectorAll("[data-chip]");
+      expect(still).toBe(base);
+      expect(usdc).toHaveClass("aui-chip-in");
     } finally {
       vi.useRealTimers();
     }
@@ -722,7 +746,7 @@ describe("review scenarios, rendered", () => {
         },
       ],
     };
-    const moved = ["−0.1 USDC", "+0.1 aBasUSDC"];
+    const moved = ["0.1 USDC to 0.1 aBasUSDC"];
     const prepared = [part("1", approve), part("2", supply)];
     const chipNamed = (root: Element, label: string) =>
       [...root.querySelectorAll("[data-chip]")].find(
@@ -753,17 +777,13 @@ describe("review scenarios, rendered", () => {
         // An approval is a limit, separate from the simulated movements.
         expect(rows).toHaveLength(3);
         expect(pillsOf(rows[0]!)).toEqual(["Base", "0.1 USDC"]);
-        expect(pillsOf(rows[1]!)).toEqual([
-          "Base",
-          "0.1 USDC",
-          ...moved,
-          "Staged",
-        ]);
+        // The pair says what was asked for too.
+        expect(pillsOf(rows[1]!)).toEqual(["Base", ...moved, "Staged"]);
         expect(rows[2]).toHaveTextContent("Simulated 2 transactions");
         expect(pillsOf(rows[2]!)).toEqual(["Base", ...moved, "2 transactions"]);
         for (const label of moved)
-          expect(chipNamed(rows[1]!, label)).toHaveClass("animate-in");
-        expect(chipNamed(rows[1]!, "Staged")).not.toHaveClass("animate-in");
+          expect(chipNamed(rows[1]!, label)).toHaveClass("aui-chip-in");
+        expect(chipNamed(rows[1]!, "Staged")).not.toHaveClass("aui-chip-in");
         fireEvent.click(lineOf(burst));
         // The newest row leads, as before simulations folded.
         expect(titleOf(lineOf(burst))).toHaveTextContent(
@@ -784,7 +804,7 @@ describe("review scenarios, rendered", () => {
       expect(rows).toHaveLength(3);
       expect(pillsOf(rows[2]!)).toEqual(["Base", ...moved, "2 transactions"]);
       for (const label of moved)
-        expect(chipNamed(rows[1]!, label)).not.toHaveClass("animate-in");
+        expect(chipNamed(rows[1]!, label)).not.toHaveClass("aui-chip-in");
     });
   });
 
@@ -802,13 +822,14 @@ describe("review scenarios, rendered", () => {
       part("c", holdings("C", amount(BASE, "5", "USDC"), false)),
     ]);
     fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
-    fireEvent.click(firstRow(container).getByText("Checked holdings"));
+    // Its line already names the only group in it: it opens to the members.
     const members = container.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
-    expect(members.children[0]).toHaveTextContent("A6 tokens");
-    expect(members.children[2]).toHaveTextContent("Checked holdings5 USDC");
-    expect(members.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
+    const list = members.querySelector(".grid")!;
+    expect(list.children[0]).toHaveTextContent("A6 tokens");
+    expect(list.children[2]).toHaveTextContent("Checked holdings5 USDC");
+    expect(list.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
   });
 
   it("TD-HOST5: an approve row shows the allowance after the chain, on one line", () => {

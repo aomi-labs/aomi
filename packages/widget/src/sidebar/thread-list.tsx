@@ -256,7 +256,7 @@ const ThreadListItems: FC = () => {
       <div
         role="status"
         aria-label="Loading chats"
-        className={cn("flex flex-col gap-5 px-2.5 pt-6", loadingIn)}
+        className={cn("flex flex-col gap-5 px-3 pt-6", loadingIn)}
       >
         {["w-4/5", "w-3/5", "w-2/3"].map((width) => (
           <LoadingLine key={width} className={width} />
@@ -442,16 +442,16 @@ const ThreadListItem: FC = () => {
         <>
           <ThreadListItemPrimitive.Trigger
             onClick={() => go({ name: "chat", thread: thread.id })}
-            className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 pl-9 text-start max-md:py-2.5"
+            className="aui-thread-list-item-trigger flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 pl-3 text-start max-md:py-2.5"
           >
-            {/* The dot pulses while Aomi works and turns amber for pending
-                signatures or approvals. Idle chats have no dot. It sits in the icon
-                column, so titles line up with New chat above. */}
+            <ThreadListItemTitle />
+            {/* At the row's end, so titles stand under their group's name: it
+                pulses while Aomi works and is amber when the chat needs the
+                reader. An idle chat has none, and it takes no room. */}
             <span
               aria-hidden="true"
-              className="aui-thread-status absolute top-1/2 left-[17px] size-1.5 -translate-y-1/2 rounded-full opacity-0 group-data-active/thread:opacity-100"
+              className="aui-thread-status size-1.5 shrink-0 rounded-full"
             />
-            <ThreadListItemTitle />
             {/* At the row's end, always visible; the ⋯ that opens on hover
                 pushes it left as it widens. */}
             <ThreadOriginBadge origin={metadata?.origin} />

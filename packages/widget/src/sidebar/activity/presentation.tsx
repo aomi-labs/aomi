@@ -165,8 +165,10 @@ export function approvalLimit(approval: ApprovalChange, exact = false): string {
   if (isRevokedApproval(approval)) return "Revoked";
   if (approval.kind !== "allowance") return "Allowed";
   if (isUnlimited(approval)) return "No limit";
+  // A cap nobody could read is never a cap of nothing.
+  if (approval.amount == null) return "Limit unknown";
   const amount = formatAssetAmount(
-    approval.amount ?? "0",
+    approval.amount,
     approval.decimals ?? undefined,
   );
   return exact ? amount : shownAmount(amount, "up");

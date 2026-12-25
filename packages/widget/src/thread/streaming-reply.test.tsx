@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { closeFrame } from "@aomi-labs/client/trace";
 import { replyFrame, useStreamingReply } from "./streaming-reply";
 
 const motion = vi.hoisted(() => ({ reduced: false }));
@@ -45,24 +46,91 @@ it("waits for the end of bare URLs and bounds ambiguous input", () => {
     expect(replyFrame(text, 0, Infinity)).toBe(text);
 });
 
-it("paces appends, catches up, and immediately flushes on stop or replacement", () => {
+it.each([
+  ["Aave pays **4.1% a", "Aave pays **4.1% a**"],
+  ["Aave pays **4.1% ", "Aave pays **4.1%** "],
+  ["Aave pays **", "Aave pays "],
+  ["Aave pays **4.1%*", "Aave pays **4.1%**"],
+  ["Run `aomi ch", "Run `aomi ch`"],
+  ["**Base** and *soft", "**Base** and *soft*"],
+  ["**Base** pays 2 * 3", "**Base** pays 2 * 3"],
+  ["`a ** b` is code", "`a ** b` is code"],
+  ["```ts\nconst a = 2 ** 3", "```ts\nconst a = 2 ** 3"],
+  ["**One.**\n\n**Two", "**One.**\n\n**Two**"],
+])("closes what is open at the end of %j", (frame, shown) => {
+  expect(closeFrame(frame)).toBe(shown);
+});
+
+it("shows a table line by line, and a line's marker with its words", () => {
+  const table = "Rates\n\n| Network | Rate |\n|---|---|\n| Base | 4.6% |\n";
+  for (const [end, shown] of [
+    ["| Network", "Rates\n\n"],
+    ["Rate |\n|--", "Rates\n\n"],
+    ["|---|---|\n", "Rates\n\n| Network | Rate |\n|---|---|\n"],
+    ["| Base | 4", "Rates\n\n| Network | Rate |\n|---|---|\n"],
+    ["4.6% |\n", table],
+  ] as const)
+    expect(
+      replyFrame(table.slice(0, table.indexOf(end) + end.length), 0, Infinity),
+    ).toBe(shown);
+  for (const mark of ["## ", "- ", "1. ", "> ", "``"])
+    expect(replyFrame("One.\n" + mark, 0, Infinity)).toBe("One.\n");
+  expect(replyFrame("One.\n## Two", 0, Infinity)).toBe("One.\n## Two");
+});
+
+it("keeps flowing through a gap, then finishes at once when the reply ends", () => {
   vi.useFakeTimers();
   const view = renderHook(({ text, live }) => useStreamingReply(text, live), {
     initialProps: { text: "Start ", live: true },
   });
   const text = "Start {{asset:USDC}} " + "more prose ".repeat(10);
   view.rerender({ text, live: true });
-  act(() => vi.advanceTimersToNextFrame());
-  expect(view.result.current).toMatch(/^Start \{\{asset:USDC\}\}/);
-  expect(view.result.current.length).toBeLessThan(text.length);
-  for (let i = 0; i < 32; i++) act(() => vi.advanceTimersToNextFrame());
+  // Nothing new arrives for a second, and it never stands still.
+  let before = view.result.current.length;
+  for (let i = 0; i < 6; i++) {
+    act(() => vi.advanceTimersByTime(160));
+    expect(view.result.current).not.toMatch(/\{\{[^}]*$/);
+    expect(view.result.current.length).toBeGreaterThan(before);
+    before = view.result.current.length;
+  }
+  expect(before).toBeLessThan(text.length);
+  view.rerender({ text, live: false });
+  expect(view.result.current.length).toBe(before);
+  act(() => vi.advanceTimersByTime(400));
   expect(view.result.current).toBe(text);
   view.rerender({ text: "New turn {{ch", live: true });
   expect(view.result.current).toBe("New turn ");
-  view.rerender({ text: "New turn {{ch", live: false });
-  expect(view.result.current).toBe("New turn {{ch");
-  act(() => vi.advanceTimersToNextFrame());
-  expect(view.result.current).toBe("New turn {{ch");
+});
+
+it("holds the words at a reference until its mark is there, but not for long", () => {
+  vi.useFakeTimers();
+  const ready = vi.fn(() => false);
+  const view = renderHook(
+    ({ text }) => useStreamingReply(text, true, undefined, ready),
+    { initialProps: { text: "On " } },
+  );
+  view.rerender({ text: "On {{chain:eip155:8453}} now." });
+  act(() => vi.advanceTimersByTime(600));
+  expect(view.result.current).toBe("On ");
+  expect(ready).toHaveBeenCalledWith("chain:eip155:8453");
+  act(() => vi.advanceTimersByTime(1500));
+  expect(view.result.current).toBe("On {{chain:eip155:8453}} now.");
+});
+
+it("carries a reply from the trace to its answer", () => {
+  vi.useFakeTimers();
+  const shared = { current: "" };
+  const text = "The answer goes on from the words the trace had shown.";
+  const trace = renderHook(() => useStreamingReply(text, true, shared));
+  expect(trace.result.current).toBe("");
+  act(() => vi.advanceTimersByTime(300));
+  const said = trace.result.current;
+  expect(said.length).toBeGreaterThan(0);
+  trace.unmount();
+  const answer = renderHook(() => useStreamingReply(text, false, shared));
+  expect(answer.result.current).toBe(said);
+  act(() => vi.advanceTimersByTime(400));
+  expect(answer.result.current).toBe(text);
 });
 
 it("skips animation for reduced motion while still protecting split markup", () => {

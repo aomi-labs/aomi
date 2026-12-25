@@ -1,17 +1,24 @@
 "use client";
 
-import { useRef, type FC } from "react";
+import { useEffect, useRef, type FC } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { ToolChipView } from "./tool-chip";
+import { chipKey, pairMoves } from "@aomi-labs/client/trace";
+import { TracePill } from "./tool-chip";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
-import { Swap, useFlip } from "./trace-motion";
+import { Swap, useFlip, useJustDone } from "./trace-motion";
 import { usePillFit } from "./use-pill-fit";
+
+const NOT_OPENED = -1;
+
+const pillKey = (pill: ReturnType<typeof pairMoves>[number]) =>
+  "kind" in pill ? chipKey(pill) : pill.map(chipKey).join(" ");
 
 /** Shared disclosure line for grouped steps and individual delegated runs. */
 export const TraceLine: FC<{
+  /** The line. A new one rolls in where the old one was. */
   lineId: string;
   icon: string;
   heading: string;
@@ -22,7 +29,9 @@ export const TraceLine: FC<{
   animate: boolean;
   count?: number;
   expandable?: boolean;
-  agent?: { label: string; status: string; running: boolean };
+  /** The work is on this line. */
+  running?: boolean;
+  agent?: { label: string; status: string };
 }> = ({
   lineId,
   icon,
@@ -34,13 +43,39 @@ export const TraceLine: FC<{
   animate,
   count = 0,
   expandable = true,
+  running = false,
   agent,
 }) => {
   const { packages } = useTraceAttribution();
   const Icon = traceIcon(icon, packages);
-  const firstKey = useRef(lineId);
-  const flip = useFlip<HTMLButtonElement>();
-  const fit = usePillFit(flip, lineId, heading, chips, icon);
+  const finished = useJustDone(lineId, running) && !failed;
+  const pills = pairMoves(chips).map((pill, index, all) => {
+    const name = pillKey(pill);
+    const same = all.slice(0, index).filter((p) => pillKey(p) === name).length;
+    return { pill, key: `${name} ${same}` };
+  });
+  // Whether each tag opened when it came. One the next step says too stays
+  // where it is, and a later render can't cut one short.
+  const opened = useRef(new Map<string, number>());
+  const known = new Map<string, number>();
+  let arriving = 0;
+  for (const { key } of pills)
+    known.set(
+      key,
+      opened.current.get(key) ?? (animate ? arriving++ : NOT_OPENED),
+    );
+  useEffect(() => {
+    opened.current = known;
+  });
+  const flip = useFlip<HTMLButtonElement>(pills.map(({ key }) => key).join());
+  const fit = usePillFit(
+    flip,
+    lineId,
+    heading,
+    // A pair is as important as what it brings.
+    pills.map(({ pill }) => ("kind" in pill ? pill : pill[1])),
+    icon,
+  );
   return (
     <button
       ref={flip}
@@ -57,24 +92,23 @@ export const TraceLine: FC<{
       {agent && <span className="sr-only">{agent.status}</span>}
       <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
         <Swap id={lineId}>
-          <span className="flex size-4 items-center justify-center">
-            <Icon
-              className={cn(
-                "block size-4 shrink-0",
-                agent && "aui-working-agent-bot",
-              )}
-            />
-          </span>
+          <Icon
+            className={cn(
+              "block size-4 shrink-0",
+              agent && "aui-working-agent-bot",
+            )}
+          />
         </Swap>
       </span>
-      <Swap id={lineId}>
+      <Swap id={lineId} words={heading}>
         <span
           ref={fit.title}
           data-testid="trace-burst-title"
           className={cn(
             "text-aomi-fg block min-w-0 truncate whitespace-nowrap",
             agent && "aui-working-agent-label",
-            agent?.running && "aui-working-shimmer",
+            running && "aui-working-shimmer",
+            finished && "aui-working-ink",
           )}
         >
           {heading}
@@ -82,7 +116,6 @@ export const TraceLine: FC<{
       </Swap>
       {chips.length > 0 && (
         <span
-          key={lineId}
           ref={fit.pills}
           data-testid="trace-burst-chips"
           className={cn(
@@ -91,15 +124,19 @@ export const TraceLine: FC<{
               "max-w-[50%] [&>*]:shrink-0",
           )}
         >
-          {chips.map((chip, index) => (
-            <ToolChipView
-              key={index}
-              chip={chip}
-              index={index}
-              inControl
-              animate={animate && lineId !== firstKey.current}
-            />
-          ))}
+          {pills.map(({ pill, key }) => {
+            const place = known.get(key)!;
+            return (
+              <span key={key} data-flip={key} className="flex min-w-0 shrink-0">
+                <TracePill
+                  pill={pill}
+                  index={place}
+                  inControl
+                  animate={place !== NOT_OPENED}
+                />
+              </span>
+            );
+          })}
         </span>
       )}
       {count > 1 && (

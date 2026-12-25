@@ -294,11 +294,11 @@ describe("TransactionReview labels stay on one line", () => {
   it("names the checks in full and shows the short form when narrow", () => {
     show(transactions(1));
     const checks = screen.getByRole("button", {
-      name: "Simulation passed · No guard coverage",
+      name: "Simulation passed · No coverage",
     });
     expect(checks).toHaveAttribute(
       "title",
-      "Simulation passed · No guard coverage",
+      "Simulation passed · No coverage",
     );
     expect(checks.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(within(checks).getByText("Passed")).toHaveAttribute(

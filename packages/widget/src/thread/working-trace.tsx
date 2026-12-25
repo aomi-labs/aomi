@@ -3,7 +3,9 @@
 import { cn } from "@/lib/cn";
 import {
   type FC,
+  type RefObject,
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -25,12 +27,15 @@ import {
   activeWorkDurationMs,
   phaseTimeMs,
   traceSegments,
+  hasWorked,
   isFinished,
   stepOutcome,
   isSignatureStep as signature,
   type TraceSegment,
   type TraceItem as TraceRow,
 } from "@aomi-labs/client/trace";
+import { closeFrame } from "@aomi-labs/client/trace";
+import { ReplyLabel, ReplyScope } from "./reply";
 import { useStreamingReply } from "./streaming-reply";
 import { MarkdownText } from "./markdown-text";
 import { testIds } from "@/test-ids";
@@ -39,8 +44,9 @@ import {
   type BurstItem,
   type DisplayToolPart,
 } from "./trace-burst";
-import { Swap, useFlip } from "./trace-motion";
+import { Swap, useCascade, useFlip } from "./trace-motion";
 import { Fold } from "@/ui/aomi/fold";
+import { RollingNumber } from "@/ui/aomi/rolling-number";
 import { holdStill } from "./use-follow";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 import { formatDuration, plural } from "@/lib/format";
@@ -141,6 +147,8 @@ export const WorkingTrace: FC<{
   sending?: boolean;
   /** A reply without any steps: the row closes and the answer moves up. */
   leaving?: boolean;
+  /** How far the reply has come: what the answer goes on from. */
+  reply?: RefObject<string | undefined>;
 }> = ({
   viewKey = "trace",
   running,
@@ -156,6 +164,7 @@ export const WorkingTrace: FC<{
   waitingLabel = STATES.toSign.label,
   sending = false,
   leaving = false,
+  reply,
 }) => {
   const [open, setOpen] = useChatViewFlag(
     `${viewKey}:open`,
@@ -280,7 +289,7 @@ export const WorkingTrace: FC<{
     )
       return;
     observedLiveWork.current = false;
-    holdStill(header.current, 260);
+    holdStill(header.current, 420);
     setOpen(false);
   }, [
     collapseReady,
@@ -315,6 +324,15 @@ export const WorkingTrace: FC<{
     0,
   );
   const foldable = segments.length > 0;
+  const working = running || waiting;
+  const body = useCascade<HTMLDivElement>(open, {
+    peel: !working,
+    live: running,
+  });
+  // The newest thing that worked: failures before it were got around.
+  const lastWorked = segments.findLastIndex(
+    (segment) => segment.kind === "burst" && segment.items.some(hasWorked),
+  );
 
   // Work seen live ends with a gesture. History is already at rest.
   const sawWork = useRef(false);
@@ -388,7 +406,7 @@ export const WorkingTrace: FC<{
                     {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="aui-working-shimmer font-medium">
+                  <span className="aui-working-shimmer">
                     {STATES.working.label}
                   </span>
                 ) : (
@@ -402,6 +420,7 @@ export const WorkingTrace: FC<{
                         </span>
                       </>
                     )}
+                    {stepCount > 0 && ` · ${plural(stepCount, "step")}`}
                   </span>
                 )}
               </Swap>
@@ -411,22 +430,18 @@ export const WorkingTrace: FC<{
                 data-flip="time"
                 aria-label="Working time"
                 // In with the word beside it.
-                className="text-aomi-muted type-meta type-figure transition-opacity delay-100 duration-[420ms] motion-reduce:transition-none starting:opacity-0"
+                className="text-aomi-muted type-meta transition-opacity delay-100 duration-[420ms] motion-reduce:transition-none starting:opacity-0"
               >
-                {runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)}
+                <RollingNumber
+                  value={
+                    runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)
+                  }
+                />
               </span>
             )}
             {quiet && (
               <span data-flip="quiet" className="text-aomi-muted type-meta">
                 taking a bit longer
-              </span>
-            )}
-            {!running && !leaving && stepCount > 0 && (
-              <span
-                data-flip="steps"
-                className="text-aomi-muted type-meta type-figure"
-              >
-                {plural(stepCount, "step")}
               </span>
             )}
             {foldable && !sending && (
@@ -442,8 +457,13 @@ export const WorkingTrace: FC<{
           </button>
 
           {foldable && (
-            <Fold keep open={open}>
+            <Fold
+              keep
+              open={open}
+              className={cn(!open && !working && "delay-150")}
+            >
               <div
+                ref={body}
                 onPointerEnter={(event) => {
                   if (event.pointerType !== "touch") setPointerInside(true);
                 }}
@@ -464,6 +484,7 @@ export const WorkingTrace: FC<{
                     <div key={segment.key} className="aui-working-note">
                       <RenderedText
                         text={segment.text}
+                        shared={reply}
                         streaming={
                           running && !waiting && index === segments.length - 1
                         }
@@ -492,6 +513,7 @@ export const WorkingTrace: FC<{
                       }
                       live={running && index === segments.length - 1}
                       animate={running}
+                      recovered={index < lastWorked}
                     />
                   ),
                 )}
@@ -504,14 +526,58 @@ export const WorkingTrace: FC<{
   );
 };
 
+/** The references in a text, one a line; replies the reader can send are not
+ * drawn in it. */
+const referencesIn = (text: string) =>
+  [
+    ...new Set(
+      Array.from(text.matchAll(/\{\{(?!prompt:)([^{}\s]+)\}\}/g), (m) => m[1]),
+    ),
+  ].join("\n");
+
+/** The references a reply is about to say, drawn out of sight: their names and
+ * marks load while the words before them are still coming in. */
+const Upcoming = memo(function Upcoming({
+  ids,
+  box,
+}: {
+  ids: string;
+  box: RefObject<HTMLSpanElement | null>;
+}) {
+  if (!ids) return null;
+  return (
+    <span ref={box} hidden aria-hidden>
+      <ReplyScope>
+        {ids.split("\n").map((id) => (
+          <span key={id} data-reference={id}>
+            <ReplyLabel id={id} />
+          </span>
+        ))}
+      </ReplyScope>
+    </span>
+  );
+});
+
 export const RenderedText = memo(function RenderedText({
   text: source,
   streaming = false,
+  shared,
 }: {
   text: string;
   streaming?: boolean;
+  /** How far the turn's reply has come, from its trace to its answer. */
+  shared?: RefObject<string | undefined>;
 }) {
-  const text = useStreamingReply(source, streaming);
+  const upcoming = useRef<HTMLSpanElement>(null);
+  const ready = useCallback(
+    (id: string) =>
+      !upcoming.current?.querySelector(
+        `[data-reference="${CSS.escape(id)}"] [data-mark-loading]`,
+      ),
+    [],
+  );
+  const text = useStreamingReply(source, streaming, shared, ready);
+  const partial = streaming || text !== source;
   // A turn stays live across tool calls and idle gaps. The cursor follows
   // visible text changes. Buffered Markdown alone does not restart it.
   const [idleText, setIdleText] = useState<string>();
@@ -532,11 +598,19 @@ export const RenderedText = memo(function RenderedText({
     }
   }, [text, threadId]);
   return (
-    <TextMessagePartProvider
-      text={text}
-      isRunning={streaming && !!text && idleText !== text}
-    >
-      <MarkdownText reply />
-    </TextMessagePartProvider>
+    <>
+      <TextMessagePartProvider
+        text={partial ? closeFrame(text) : text}
+        isRunning={streaming && !!text && idleText !== text}
+      >
+        <MarkdownText reply partial={partial} />
+      </TextMessagePartProvider>
+      {partial && (
+        <Upcoming
+          ids={referencesIn(source.slice(text.length))}
+          box={upcoming}
+        />
+      )}
+    </>
   );
 });
