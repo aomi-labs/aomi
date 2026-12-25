@@ -701,7 +701,6 @@ export function SearchField(input: {
 // @public
 export function SectionHeader(input: {
     title: string;
-    size?: "panel" | "page";
     as?: "h2" | "h3";
     id?: string;
     count?: ReactNode;

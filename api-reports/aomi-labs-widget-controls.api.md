@@ -133,6 +133,9 @@ export const formatDateTime: (at: At) => string;
 // @public
 export function formatDuration(seconds: Value): string;
 
+// @public
+export const formatMonth: (at: At) => string;
+
 // @public (undocumented)
 export const formatMs: (ms: Value) => string;
 
@@ -282,6 +285,7 @@ export function Notice(input: {
 // @public
 export function PageBar(input: {
     tabs?: ReactNode;
+    end?: ReactNode;
     toolsRef?: Ref<HTMLDivElement>;
     children?: ReactNode;
 }): JSX.Element;
