@@ -454,7 +454,7 @@ function PositionBody({
       {active === "Details" && (
         <div className="divide-aomi-border-soft divide-y pt-1">
           <WalletFact holder={row} onBack={onBack} />
-          <Fact label="Chain">
+          <Fact label="Network">
             <ChainLabel chain={position.chain} />
           </Fact>
           <Fact label="Protocol">{packageName(position.package, names)}</Fact>

@@ -80,7 +80,10 @@ export function useSvmWalletBinding() {
     } catch (error) {
       setState({
         status: "error",
-        message: error instanceof Error ? error.message : "Bind failed",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Couldn’t connect the wallet",
       });
       return false;
     } finally {

@@ -59,7 +59,7 @@ const SCOPE_LINES: Record<string, string[]> = {
   ],
   "account:credentials:write": ["Save and remove package keys"],
   "account:credits:read": ["See your credits"],
-  "account:credits:fund": ["Top up your credits"],
+  "account:credits:fund": ["Add funds to your account"],
   "account:usage:read": ["See your usage"],
   "account:transaction-safety:read": ["See your trade safety settings"],
   "account:transaction-safety:write": ["Change your trade safety settings"],
@@ -157,7 +157,7 @@ function WalletApprovals({
                   ? "Instant"
                   : mode === "ask_client"
                     ? `Ask in ${name}`
-                    : "Ask on Aomi";
+                    : "Ask";
               return (
                 <li key={wallet.id} className="flex justify-between gap-2 py-1">
                   <bdi className="break-all">{wallet.name}</bdi>
@@ -435,8 +435,7 @@ export function ConsentSheet({
                 <p className="mt-1">Your wallet settings still apply.</p>
                 <ul className="mt-1">
                   <li>
-                    <strong>Ask on Aomi</strong> · You approve each trade
-                    (default).
+                    <strong>Ask</strong> · You approve each trade (default).
                   </li>
                   <li>
                     <strong>Ask in {name}</strong> · {name} can approve its own

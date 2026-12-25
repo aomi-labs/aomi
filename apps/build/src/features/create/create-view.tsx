@@ -141,9 +141,9 @@ function CreateWorkspace() {
         {!signedIn && (
           <div className="mb-4 space-y-2">
             <p>
-              Connect a wallet already linked to your Aomi account to use its
-              balance. A new wallet creates a separate Aomi account. GitHub
-              authorizes publishing separately.
+              Connect a wallet already in your Aomi account to use its balance.
+              A new wallet creates a separate Aomi account. GitHub authorizes
+              publishing separately.
             </p>
             <AomiButton size="sm" onClick={requestWalletPickerOpen}>
               Sign in to Aomi
@@ -160,8 +160,8 @@ function CreateWorkspace() {
         {signedIn && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <Menu
-              label="Saved conversations"
-              prefix="Saved conversations"
+              label="Saved chats"
+              prefix="Saved chats"
               value={thread ?? ""}
               onChange={(id) => {
                 setAll(false);
@@ -169,12 +169,12 @@ function CreateWorkspace() {
                 if (!id) setFrameEpoch((n) => n + 1);
               }}
               options={[
-                { id: "", label: "New conversation" },
+                { id: "", label: "New chat" },
                 ...history.threads.map((id, index) => ({
                   id,
                   label:
                     history.titles?.[id] ??
-                    `Conversation ${history.threads.length - index}`,
+                    `Chat ${history.threads.length - index}`,
                 })),
               ]}
             />
@@ -186,7 +186,7 @@ function CreateWorkspace() {
                 setFrameEpoch((n) => n + 1);
               }}
             >
-              New conversation
+              New chat
             </AomiButton>
           </div>
         )}
@@ -220,7 +220,7 @@ function CreateWorkspace() {
               Aomi {owner} · GitHub @{account.githubLogin}
             </p>
             <AomiButton size="sm" onClick={() => setAll(!all)}>
-              {all ? "Current conversation" : "All my drafts"}
+              {all ? "Current chat" : "All my drafts"}
             </AomiButton>{" "}
             <AomiButton
               size="sm"
@@ -445,7 +445,7 @@ export function DraftReview({
           disabled={busy}
           onClick={onResume}
         >
-          Open conversation
+          Open chat
         </AomiButton>
       )}
       {onDeleted && (

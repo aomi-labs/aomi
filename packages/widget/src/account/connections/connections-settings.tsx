@@ -456,7 +456,7 @@ function TelegramSheet({
       <SheetHeader
         mark={<ConnectionMark kind="telegram" name="Telegram" />}
         title="Telegram"
-        description={[user, "linked to this account"]
+        description={[user, "connected to this account"]
           .filter(Boolean)
           .join(" · ")}
         onClose={onClose}

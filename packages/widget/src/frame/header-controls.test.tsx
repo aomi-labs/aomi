@@ -57,7 +57,7 @@ describe("HeaderControls", () => {
       screen.queryByRole("button", { name: "Open settings" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Open capability library" }),
+      screen.getByRole("button", { name: "Open Library" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Chat activity unavailable" }),

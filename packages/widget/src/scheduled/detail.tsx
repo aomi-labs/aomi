@@ -50,11 +50,10 @@ export function RemoveWorkflow({
   return (
     <RemovalMenu
       subject="Workflow"
-      verb="Remove"
       items={[edit]}
       description={
         <>
-          Removing <strong className="break-words">{workflow.name}</strong>{" "}
+          Deleting <strong className="break-words">{workflow.name}</strong>{" "}
           cancels its schedules. Past runs stay in Runs.
         </>
       }
@@ -67,8 +66,8 @@ export function RemoveWorkflow({
           if (!removed) throw new Error();
         } catch (error) {
           return error instanceof AomiApiError && error.status === 409
-            ? "This workflow changed. Reopen it before removing it."
-            : "Couldn’t remove the workflow. Refresh and try again.";
+            ? "This workflow changed. Reopen it before deleting it."
+            : "Couldn’t delete the workflow. Refresh and try again.";
         }
         onRemoved();
       }}

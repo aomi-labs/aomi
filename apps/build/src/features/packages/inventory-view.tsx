@@ -137,7 +137,7 @@ function ChannelKinds({ channels }: { channels: Agent["channels"] }) {
 const AGENT_COLUMNS = [
   { label: "Channels", width: 150 },
   { label: "Packages", width: 100 },
-  { label: "Chains", width: 96 },
+  { label: "Networks", width: 96 },
   { label: "Status", width: 120 },
 ];
 

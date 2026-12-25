@@ -1215,9 +1215,9 @@ it.each(["Time", "Condition"])(
     fireEvent.click(screen.getByRole("button", { name: "wallet" }));
     fireEvent.click(await screen.findByText("Savings"));
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "Automatic" })).toBeEnabled(),
+      expect(screen.getByRole("radio", { name: "Instant" })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Instant" }));
     fireEvent.click(screen.getByText("Review"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Choose an agent wallet",
@@ -1325,7 +1325,7 @@ it("confirms removal of the inspected version and explains what happens to sched
   );
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+    await screen.findByRole("menuitem", { name: "Delete workflow" }),
   );
   expect(screen.getByRole("alertdialog")).toHaveTextContent(
     /cancels its schedules.*Past runs stay/,
@@ -1334,9 +1334,9 @@ it("confirms removal of the inspected version and explains what happens to sched
   expect(runtime.account.removeWorkflow).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+    await screen.findByRole("menuitem", { name: "Delete workflow" }),
   );
-  fireEvent.click(screen.getByText("Remove"));
+  fireEvent.click(screen.getByText("Delete"));
   await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
   expect(runtime.account.removeWorkflow).toHaveBeenCalledWith(
     workflow.id,
@@ -1349,7 +1349,7 @@ it("allows approval without a wallet input on instruction workflows", async () =
   openWorkflows({ ...workflow, inputs: [] });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
-  expect(screen.queryByRole("radio", { name: "Automatic" })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Instant" })).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "Transactions" }));
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.wallets.agentWallets).not.toHaveBeenCalled();

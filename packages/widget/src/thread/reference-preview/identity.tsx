@@ -180,7 +180,7 @@ export function NetworkDetail({
     (chain === "solana:mainnet" ? "https://solscan.io" : undefined);
   return (
     <>
-      <Header Icon={Icon} title={name} detail={id ? "Chain " + id : chain} />
+      <Header Icon={Icon} title={name} detail={id ? "Network " + id : chain} />
       <Rows>
         {ticker && (
           <Row label="Gas token">

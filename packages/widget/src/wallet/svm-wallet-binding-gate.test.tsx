@@ -51,14 +51,14 @@ describe("SvmWalletBindingGate", () => {
     view.rerender(<SvmWalletBindingGate />);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Bind wallet and retry" }),
+      await screen.findByRole("button", { name: "Connect and retry" }),
     );
     expect(
-      screen.getByText(/direct wallet transactions do not require linking/i),
+      screen.getByText(/direct wallet transactions do not need this/i),
     ).toBeInTheDocument();
     await waitFor(() => expect(bind).toHaveBeenCalledOnce());
     expect(sendMessage).toHaveBeenCalledWith(
-      "Retry the previous Solana transaction now that the wallet is bound.",
+      "Retry the previous Solana transaction now that the wallet is connected.",
     );
   });
 
@@ -73,7 +73,7 @@ describe("SvmWalletBindingGate", () => {
     ];
     render(<SvmWalletBindingGate />);
     expect(
-      screen.queryByRole("button", { name: "Bind wallet and retry" }),
+      screen.queryByRole("button", { name: "Connect and retry" }),
     ).toBeNull();
   });
 });

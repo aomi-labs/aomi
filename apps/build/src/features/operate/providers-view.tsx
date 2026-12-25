@@ -207,7 +207,7 @@ function FundingSummary({
               onClick={onRemove}
               className={aomiButton({ variant: "danger", size: "sm" })}
             >
-              Remove
+              Delete
             </button>
           </div>
         </div>
@@ -686,9 +686,9 @@ Remove assignment to unavailable agent #{id}
             open={flow === "remove"}
             onOpenChange={() => setFlow(null)}
             onConfirm={() => void onRemove(keyRow)}
-            title={`Remove ${keyDisplayName(keyRow)}?`}
-            description={`Removing this key permanently deletes all its assignments (${keyRow.agentIds.length} total, ${unresolved.length} unresolved). It will no longer cover model costs.`}
-            confirmLabel="Remove key"
+            title={`Delete ${keyDisplayName(keyRow)}?`}
+            description={`This also deletes all its assignments (${keyRow.agentIds.length} total, ${unresolved.length} unresolved). It will no longer cover model costs.`}
+            confirmLabel="Delete key"
             tone="danger"
           />
 

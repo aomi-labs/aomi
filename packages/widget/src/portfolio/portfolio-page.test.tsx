@@ -221,7 +221,7 @@ describe("one lending market in two wallets", () => {
     click(/^MetaMask/);
     const holdings = screen.getByRole("region", { name: "Holdings" });
     await waitFor(() =>
-      expect(within(holdings).getByText("By chain")).toBeVisible(),
+      expect(within(holdings).getByText("By network")).toBeVisible(),
     );
     expect(within(holdings).getByText("Base")).toBeVisible();
     expect(within(holdings).getByText("100%")).toBeVisible();
@@ -591,12 +591,12 @@ describe("holdings filters", () => {
     render(<PortfolioPage />);
     click("Filter holdings");
     choose("Wallet", /^MetaMask/);
-    choose("Chain", /^Ethereum/);
+    choose("Network", /^Ethereum/);
     expect(
       screen.getByRole("button", { name: "Choose wallet" }),
     ).toHaveTextContent("MetaMask");
     expect(
-      screen.getByRole("button", { name: "Filter by chain" }),
+      screen.getByRole("button", { name: "Filter by network" }),
     ).toHaveTextContent("Ethereum");
     choose("Token", /^WETH/);
     expect(opens("portfolio-tokens")).toHaveLength(1);
@@ -836,7 +836,7 @@ describe("a fresh read landing in stages", () => {
       expect(screen.queryByText("No wallets yet")).toBeNull();
       expect(screen.queryByTestId("portfolio-total")).toBeNull();
       expect(screen.queryByText("All wallets")).toBeNull();
-      expect(screen.queryByText("All chains")).toBeNull();
+      expect(screen.queryByText("All networks")).toBeNull();
       expect(screen.queryByRole("heading", { name: /^Tokens/ })).toBeNull();
     };
     expectSkeleton();
@@ -851,7 +851,7 @@ describe("a fresh read landing in stages", () => {
       expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
       expect(screen.getByTestId("portfolio-total")).toBeTruthy();
       expect(screen.getByText("All wallets")).toBeTruthy();
-      expect(screen.getByText("All chains")).toBeTruthy();
+      expect(screen.getByText("All networks")).toBeTruthy();
       expect(screen.getByRole("heading", { name: /^Tokens/ })).toBeTruthy();
       expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
     }

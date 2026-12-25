@@ -116,7 +116,7 @@ async function openLibrary(
   await expect(
     page.getByText("Includes unverified packages", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Open capability library" }).click();
+  await page.getByRole("button", { name: "Open Library" }).click();
   await expect(page.getByRole("article").getByText("Unverified")).toBeVisible();
   return writes;
 }

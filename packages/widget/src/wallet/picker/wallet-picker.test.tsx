@@ -457,7 +457,7 @@ describe("wallet sheet", () => {
     ],
     [
       "account_merge_in_progress",
-      "One of these accounts is being linked right now. Try again in a minute.",
+      "One of these accounts is being connected right now. Try again in a minute.",
     ],
   ])("explains why a merge remains blocked: %s", async (code, copy) => {
     const mergeAccount = vi

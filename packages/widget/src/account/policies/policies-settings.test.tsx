@@ -422,7 +422,7 @@ describe("Settings › Policies", () => {
   it("lists each live agent wallet with its switches, policies and authority, and counts no spend", async () => {
     const card = await renderPolicies();
     for (const name of [
-      "Only allow transfers to linked wallet",
+      "Only allow transfers to your wallets",
       "Only allow policy-defined actions",
     ])
       expect(within(card).getByRole("switch", { name })).not.toBeChecked();
@@ -520,7 +520,7 @@ describe("Settings › Policies", () => {
     // With the revision it was built from, so a concurrent edit is refused.
     expect(writes()[0]!.body).toMatchObject({ revision: 3 });
     await see("Saved.");
-    await flip("Only allow transfers to linked wallet");
+    await flip("Only allow transfers to your wallets");
     expect(sentRules(1)).toEqual({
       mode: "blacklist",
       rules: [HELD],
@@ -598,7 +598,7 @@ describe("Settings › Policies", () => {
     await renderPolicies();
     fireEvent.click(button("Policy"));
     await submit();
-    await see("Fill in the token, amount, chain and to.");
+    await see("Fill in the token, amount, network and to.");
     fireEvent.click(await screen.findByRole("button", { name: "SOL" }));
     fireEvent.click(button("Jupiter"));
     await submit();
@@ -626,7 +626,7 @@ describe("Settings › Policies", () => {
     );
     fireEvent.click(button("Aerodrome"));
     // A second chain drops a destination it does not have.
-    fireEvent.click(button("Chain"));
+    fireEvent.click(button("Network"));
     fireEvent.click(button("OP"));
     fireEvent.click(button("Next"));
     expect(list().queryByRole("button", { name: "Aerodrome" })).toBeNull();
@@ -713,7 +713,7 @@ describe("Settings › Policies", () => {
     try {
       await renderPolicies();
       await openUsdcOn("Base", "Solana");
-      await see("One address can’t be used across these chains.");
+      await see("One address can’t be used across these networks.");
       expect(
         screen.queryByRole("textbox", { name: "Send to address" }),
       ).toBeNull();

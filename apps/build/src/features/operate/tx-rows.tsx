@@ -302,7 +302,7 @@ export function TransactionRows({
               <th className={`${dataTable.th} w-40`}>Time</th>
               <th className={`${dataTable.th} w-40`}>Agent</th>
               <th className={`${dataTable.th} w-28`}>Status</th>
-              <th className={`${dataTable.th} w-28`}>Chain</th>
+              <th className={`${dataTable.th} w-28`}>Network</th>
               <th className={`${dataTable.th} w-28`}>From</th>
               {show.to ? <th className={`${dataTable.th} w-28`}>To</th> : null}
               {show.value ? <th className={`${dataTable.th} w-24 text-right`}>Value</th> : null}

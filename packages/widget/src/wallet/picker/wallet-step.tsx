@@ -32,7 +32,7 @@ export function ChainStep({ brand, flow }: { brand: string; flow: SheetFlow }) {
         <ListGroup>
           <ChoiceRow
             title="EVM"
-            description="Ethereum, Base, Arbitrum and other EVM chains"
+            description="Ethereum, Base, Arbitrum and other EVM networks"
             onClick={() => flow.pickChain("evm")}
           />
           <ChoiceRow

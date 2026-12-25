@@ -363,7 +363,7 @@ export function OutcomeTable({
           <span className="text-right">Flow</span>
           <span className="text-right">Rate</span>
           <span className="text-right">Fee</span>
-          <span className="text-right">Chain</span>
+          <span className="text-right">Network</span>
           <span className="text-right">Tx</span>
         </div>
         {pairs.map(({ agent, item }, i) => (

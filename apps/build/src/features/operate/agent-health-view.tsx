@@ -517,7 +517,7 @@ export function AgentHealthView({
                   <tr>
                     <th className={dataTable.th}>Time</th>
                     <th className={dataTable.th}>Action</th>
-                    <th className={dataTable.th}>Chain</th>
+                    <th className={dataTable.th}>Network</th>
                     <th className={dataTable.th}>Status</th>
                     <th className={`${dataTable.th} text-right`}>Fee</th>
                     <th className={`${dataTable.th} text-right`}>Platform fee</th>

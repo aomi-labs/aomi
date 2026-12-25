@@ -194,7 +194,7 @@ export function AgentWalletsSection({
       ) : null}
       {!live.length ? (
         <p className="type-control text-aomi-muted px-4 py-3">
-          None yet. Create one with Add a wallet.
+          None yet. Add a wallet to start one.
         </p>
       ) : null}
       {archived.length ? (

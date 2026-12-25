@@ -132,7 +132,7 @@ describe("AccountSettings", () => {
       screen.getByText("Hosted by Aomi · all paused, nothing signs"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("None yet. Create one with Add a wallet."),
+      screen.getByText("None yet. Add a wallet to start one."),
     ).toBeInTheDocument();
     expect(
       vi

@@ -520,7 +520,7 @@ describe("thread rendering under live runtime updates", () => {
         messages={[]}
       />,
     );
-    expect(view.getByText("Couldn't load this conversation")).toBeVisible();
+    expect(view.getByText("Couldn't load this chat")).toBeVisible();
     expect(view.queryByTestId(testIds.composer)).toBeNull();
     fireEvent.click(view.getByTestId(testIds.threadLoadRetry));
     expect(retryThreadLoad).toHaveBeenCalledOnce();

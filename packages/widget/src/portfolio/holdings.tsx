@@ -196,7 +196,7 @@ export function ChainDistribution({
 }) {
   return (
     <Distribution
-      heading={<WalletFact holder={holder} onBack={onBack} label="By chain" />}
+      heading={<WalletFact holder={holder} onBack={onBack} label="By network" />}
       items={chains.map(({ chain, usd, subtitle }) => {
         const Mark = traceIcon(`chain:${chain}`);
         return {

@@ -34,7 +34,7 @@ import { STATES } from "@/ui/aomi/states";
 export type PolicyClient = { account: Pick<AccountTransport, "policy"> };
 
 const familyName = (family: AomiPolicyAdminWallet["family"]) =>
-  family === "evm" ? "EVM" : "Solana";
+  family === "evm" ? "EVM" : "SVM";
 
 /** The address connected here for a wallet family, if any. */
 export const connectedAddress = (

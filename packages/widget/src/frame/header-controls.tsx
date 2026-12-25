@@ -88,7 +88,7 @@ export function HeaderControls({
             type="button"
             onClick={onOpenPackages}
             className={headerButtonClass}
-            aria-label="Open capability library"
+            aria-label="Open Library"
           >
             <BooksIcon size={20} />
           </button>

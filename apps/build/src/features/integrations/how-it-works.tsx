@@ -115,7 +115,7 @@ export function TelegramHowItWorks({ defaultOpen }: { defaultOpen: boolean }) {
     },
     {
       title: "Users choose how their agent signs",
-      body: "Users enable autonomous signing for their own wallet in the Aomi Wallet Mini App. Once they approve the one-time permit, the agent can trade without asking for each transaction.",
+      body: "Users turn on Instant for their own wallet in the Aomi Wallet Mini App. Once they approve the one-time permit, the agent can trade without asking for each transaction.",
     },
     {
       title: "Optional: make slash commands visible",

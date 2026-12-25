@@ -217,7 +217,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
                 const confirmed = await confirm({
                   title: "Delete this Aomi account?",
                   description:
-                    "Linked wallets and sign-in methods will be freed. This can't be undone.",
+                    "Its wallets and sign-in methods will be freed. This can't be undone.",
                   confirmLabel: "Delete account",
                   tone: "danger",
                 });

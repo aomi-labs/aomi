@@ -54,7 +54,7 @@ it("uses builder ownership and refreshes debt after shared checkout succeeds", a
     debt_microusd: 0,
     entries: [],
   });
-  fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add funds" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm test funding" }));
   expect(await screen.findByText("$0.00")).toBeInTheDocument();
   expect(screen.queryByText(/Pay \$10.00 to restore/)).not.toBeInTheDocument();

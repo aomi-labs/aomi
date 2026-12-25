@@ -834,7 +834,7 @@ describe("packages modal", () => {
     expect(keys.getByText("Not added")).toBeTruthy();
     expect(keys.queryByText("POLY_BUILDER")).toBeNull();
     expect(keys.getByRole("button", { name: "Add secrets" })).toBeTruthy();
-    expect(keys.queryByRole("button", { name: "Remove secrets" })).toBeNull();
+    expect(keys.queryByRole("button", { name: "Delete secrets" })).toBeNull();
     actOn("Polymarket", "Connect");
     const sheet = await screen.findByRole("dialog", {
       name: "Connect Polymarket",
@@ -859,10 +859,10 @@ describe("packages modal", () => {
     ]);
     expect(within(details("Polymarket")).getByText("Added")).toBeTruthy();
 
-    // Remove secrets clears the saved person key; Connect comes back.
+    // Delete secrets clears the saved person key; Connect comes back.
     fireEvent.click(
       within(details("Polymarket")).getByRole("button", {
-        name: "Remove secrets",
+        name: "Delete secrets",
       }),
     );
     await footerAction("Polymarket", "Connect");
@@ -873,7 +873,7 @@ describe("packages modal", () => {
     });
     expect(
       within(details("Polymarket")).queryByRole("button", {
-        name: "Remove secrets",
+        name: "Delete secrets",
       }),
     ).toBeNull();
   });

@@ -107,7 +107,7 @@ it("saves only a verified conversation while viewing all drafts", async () => {
   await waitFor(() =>
     expect(readHistory("history-author").active).toBe("remote-1"),
   );
-  expect(screen.getByText("Current conversation")).toBeVisible();
+  expect(screen.getByText("Current chat")).toBeVisible();
   list.mockRestore();
 });
 

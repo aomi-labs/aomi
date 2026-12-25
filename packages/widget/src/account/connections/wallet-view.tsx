@@ -73,7 +73,7 @@ function askModeOptions(
   return [
     {
       id: "ask_aomi",
-      label: "Ask on Aomi",
+      label: "Ask",
       description: "You approve each trade in Aomi",
       Icon: UserCheckIcon,
     },
@@ -102,7 +102,7 @@ export function AskModeSelect({
   client: string;
   askMode: AomiAskMode;
   portal?: boolean;
-  /** Every trade waits for the owner: the ask mode is fixed at Ask on Aomi. */
+  /** Every trade waits for the owner: the ask mode is fixed at Ask. */
   askOnly?: boolean;
   disabled?: boolean;
   onChange: (askMode: AomiAskMode) => void;

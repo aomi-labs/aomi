@@ -298,7 +298,7 @@ describe("Connections tab", () => {
       screen.getByRole("button", { name: /^Ask in Hoodit/ }),
     ).toHaveAttribute("aria-pressed", "true");
     await act(async () =>
-      fireEvent.click(screen.getByRole("button", { name: /^Ask on Aomi/ })),
+      fireEvent.click(screen.getByRole("button", { name: /^Ask(?! in)/ })),
     );
     expect(writes().at(-1)).toEqual({
       method: "PUT",
@@ -334,17 +334,15 @@ describe("Connections tab", () => {
     });
   });
 
-  it("locks an Ask-only connection at Ask on Aomi", async () => {
+  it("locks an Ask-only connection at Ask", async () => {
     await renderTab();
     fireEvent.click(within(menuOf("Claude")).getByText("Manage"));
     const sheet = await screen.findByRole("dialog");
     expect(
       await within(sheet).findByText(/asks before every trade/),
     ).toBeInTheDocument();
-    expect(await within(sheet).findAllByText("Ask on Aomi")).toHaveLength(2);
-    expect(
-      within(sheet).queryByRole("button", { name: /: Ask on Aomi/ }),
-    ).toBeNull();
+    expect(await within(sheet).findAllByText("Ask")).toHaveLength(2);
+    expect(within(sheet).queryByRole("button", { name: /: Ask/ })).toBeNull();
   });
 
   it("renames in a dialog and disconnects an OAuth client after a confirm", async () => {

@@ -455,10 +455,10 @@ export function Launch({
                     setError("");
                   }}
                   options={[
-                    { value: "ask", label: "Review each run" },
+                    { value: "ask", label: "Ask" },
                     {
                       value: "automatic",
-                      label: "Automatic",
+                      label: "Instant",
                       disabled: !signers.length,
                     },
                   ]}

@@ -13,7 +13,7 @@ export function LinkTelegramClient({ code }: { code: string | null }) {
     <StandalonePage
       purpose={{
         icon: <ConnectionMark kind="telegram" name="Telegram" size={16} />,
-        text: "To link your Telegram",
+        text: "To connect your Telegram",
       }}
     >
       <TelegramLinkPanel

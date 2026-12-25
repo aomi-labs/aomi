@@ -133,7 +133,9 @@ export function buildEvmExecutionRuntime(
       throw new Error("Expected signing wallet is not connected");
     if (runtime.currentChainId === payload.chain_id) return;
     if (!switchChainAsync)
-      throw new Error(`EVM wallet cannot switch to chain ${payload.chain_id}`);
+      throw new Error(
+        `EVM wallet cannot switch to network ${payload.chain_id}`,
+      );
     onPhase?.("switching_chain");
     try {
       await switchChainAsync({
@@ -141,7 +143,7 @@ export function buildEvmExecutionRuntime(
         connector: activeConnector,
       });
     } catch (error) {
-      throw new Error(`Wallet chain switch failed: ${errorMessage(error)}`, {
+      throw new Error(`Wallet network switch failed: ${errorMessage(error)}`, {
         cause: error,
       });
     }
@@ -168,9 +170,9 @@ export function buildEvmExecutionRuntime(
     if (!account || account.type !== "local")
       throw new Error("Prepared local wallet client is unavailable");
     if ((await client.getChainId()) !== payload.chain_id)
-      throw new Error("Expected signing wallet is on the wrong chain");
+      throw new Error("Expected signing wallet is on the wrong network");
     const chain = runtime.chainsById[payload.chain_id];
-    if (!chain) throw new Error("Commit chain is not configured");
+    if (!chain) throw new Error("Commit network is not configured");
     return { client, chain, account };
   };
 
@@ -187,13 +189,13 @@ export function buildEvmExecutionRuntime(
             }
             assertActiveSignerAddress(payload);
             if (!runtime.chainsById[payload.chain_id])
-              throw new Error("Commit chain is not configured");
+              throw new Error("Commit network is not configured");
             if (
               runtime.currentChainId !== payload.chain_id &&
               !switchChainAsync
             )
               throw new Error(
-                `EVM wallet cannot switch to chain ${payload.chain_id}`,
+                `EVM wallet cannot switch to network ${payload.chain_id}`,
               );
             // MetaMask can lock while wagmi still has the selected account.
             // Check access before reserving either a single or batch attempt.
@@ -305,7 +307,7 @@ export function buildEvmExecutionRuntime(
         ? async (payload, onPhase, onAccepted) => {
             assertActiveSignerAddress(payload);
             if (!runtime.chainsById[payload.chain_id])
-              throw new Error("Commit chain is not configured");
+              throw new Error("Commit network is not configured");
             return sendWalletCallBundle({
               onRefused: () =>
                 markNoBatch(providerKey, payload.chain_id, payload.signer),
@@ -354,7 +356,7 @@ export function buildEvmExecutionRuntime(
       (async (payload) => {
         const { client, account } = await signerClient(payload.signer);
         const chain = runtime.chainsById[payload.chain_id];
-        if (!chain) throw new Error("Commit chain is not configured");
+        if (!chain) throw new Error("Commit network is not configured");
         const tx = payload.transaction;
         return client.signTransaction({
           account,

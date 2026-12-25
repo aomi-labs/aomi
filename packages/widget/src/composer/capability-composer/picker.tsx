@@ -51,7 +51,7 @@ export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
     .filter((chainId) => Number.isSafeInteger(chainId) && chainId > 0)
     .map((chainId) => ({
       key: String(chainId),
-      name: getChainInfo(chainId)?.name ?? `Chain ${chainId}`,
+      name: getChainInfo(chainId)?.name ?? `Network ${chainId}`,
       Icon: getChainIcon(chainId) ?? GlobeHemisphereWestIcon,
     }));
   return (
@@ -181,7 +181,7 @@ export function CapabilityPicker({
       ? positions
         ? "your positions and tokens"
         : "tokens"
-      : `${agents ? "agents, " : ""}packages, chains and wallets`;
+      : `${agents ? "agents, " : ""}packages, networks and wallets`;
   const hasItems = visibleGroups.some((group) => group.items.length > 0);
   return (
     <div
@@ -279,9 +279,7 @@ export function CapabilityPicker({
             role="status"
             className="text-aomi-muted type-meta px-3 py-7 text-center"
           >
-            {trigger === "$"
-              ? TOKEN_EMPTY[tokenStatus]
-              : "No matching capabilities"}
+            {trigger === "$" ? TOKEN_EMPTY[tokenStatus] : "No matches"}
           </div>
         </div>
       )}

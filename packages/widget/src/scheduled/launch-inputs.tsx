@@ -135,7 +135,7 @@ export function InputFields({
               onInput={onInput}
             />
           ) : i.type === "wallet" && !wallets.length ? (
-            <p className="type-meta">Link a wallet to use {i.name}.</p>
+            <p className="type-meta">Add a wallet to use {i.name}.</p>
           ) : i.type === "wallet" ? (
             <WalletField
               label={i.name}

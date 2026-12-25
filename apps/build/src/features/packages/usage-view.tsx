@@ -300,7 +300,7 @@ export function UsageView() {
             className={aomiButton({ variant: "primary" })}
           >
             <PlusIcon />
-            Add credits
+            Add funds
           </Link>
         </div>
       </Card>

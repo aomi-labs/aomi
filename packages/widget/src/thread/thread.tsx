@@ -620,7 +620,7 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
       className="aui-assistant-notice aui-thread-load-error bg-aomi-surface text-aomi-fg border-aomi-border rounded-card type-row w-full max-w-sm border px-4 py-3 font-normal"
     >
       <div className="aui-assistant-notice-title mb-1 font-medium">
-        Couldn&apos;t load this conversation
+        Couldn&apos;t load this chat
       </div>
       <div className="aui-assistant-notice-message text-aomi-muted leading-5">
         Check your connection and try again.
@@ -1011,8 +1011,8 @@ const CapabilityPickerButton: FC = () => {
     useCapabilityComposer();
   if (!hintsEnabled) return null;
   const label = allowAgentMentions
-    ? "Add an agent, package, chain or wallet"
-    : "Add a package, chain or wallet";
+    ? "Add an agent, package, network or wallet"
+    : "Add a package, network or wallet";
 
   return (
     <button

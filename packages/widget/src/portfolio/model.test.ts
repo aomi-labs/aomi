@@ -287,7 +287,7 @@ describe("freshness and coverage", () => {
     expect(readingText(chainProgress(done))).toBeNull();
     expect(coverageSummary(done).text).toBe("Polygon failed");
     const twoFailed = ids.map((id, i) => at(id, i < 2 ? "failed" : "full"));
-    expect(coverageSummary(twoFailed).text).toBe("2 chains failed");
+    expect(coverageSummary(twoFailed).text).toBe("2 networks failed");
   });
 
   it("shifts the fixture so its newest read is as old as asked", () => {

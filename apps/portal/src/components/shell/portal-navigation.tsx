@@ -141,7 +141,7 @@ export function ChatUrl({
       if (listLoading || threadListError) return;
       showNotification({
         type: "error",
-        title: "Conversation unavailable",
+        title: "Chat unavailable",
         message:
           "This chat may have been archived or belongs to another account. Start a new chat or choose one from Recent.",
       });

@@ -44,7 +44,7 @@ export function SignInScreen() {
             <h2 className="type-title">Sign in to Aomi Build</h2>
             <p className="type-meta text-aomi-muted">
               {creating
-                ? "Sign in with GitHub to access Build and publish packages. Then open Create with AI and sign in with a linked wallet. AI usage is charged to your Aomi account."
+                ? "Sign in with GitHub to access Build and publish packages. Then open Create with AI and sign in with a wallet in your Aomi account. AI usage is charged to your Aomi account."
                 : "Publish packages and agents from your GitHub repositories."}
             </p>
           </div>

@@ -53,7 +53,7 @@ type PanelState =
   | { step: "error"; failure: Failure; preview?: TelegramLinkPreview };
 
 const INVALID = "This link was already used or isn't valid.";
-const IN_PROGRESS = "Linking is already in progress.";
+const IN_PROGRESS = "Already connecting.";
 
 const FAILURES: Record<string, string> = {
   link_code_expired: "This link expired. Send /link in the bot again.",
@@ -61,12 +61,12 @@ const FAILURES: Record<string, string> = {
   link_code_invalid: INVALID,
   invalid_code: INVALID,
   account_has_other_identity:
-    "This account already has a different Telegram linked.",
+    "This account already has a different Telegram connected.",
   account_link_busy:
     "A trade from your Telegram account is still being sent. Try again in a minute.",
   link_in_progress: IN_PROGRESS,
   account_merge_in_progress: IN_PROGRESS,
-  portal_session_required: "Sign in to Aomi to link Telegram.",
+  portal_session_required: "Sign in to Aomi to connect Telegram.",
   rate_limited: "Too many tries. Wait a minute and try again.",
 };
 
@@ -80,8 +80,8 @@ function telegramLinkFailure(
   if (error.error === "identity_already_linked")
     return {
       message: error.sameAccount
-        ? "This Telegram is already linked to this account."
-        : "This Telegram is already linked.",
+        ? "This Telegram is already connected to this account."
+        : "This Telegram is already connected.",
     };
   if (error.error === "account_link_busy") {
     const sending = error.inFlight.length;
@@ -138,7 +138,7 @@ function linkLines(preview: TelegramLinkPreview) {
 }
 
 /**
- * The `/link/telegram` page's sheet: Link Telegram @x? with what it changes,
+ * The `/link/telegram` page's sheet: Connect Telegram @x? with what it changes,
  * then Linked (back to the bot). Loading → preview | error; Link → linking →
  * linked | error.
  */
@@ -252,20 +252,20 @@ export function TelegramLinkPanel({
   ) : null;
   const header =
     state.step === "loading"
-      ? { title: "Link Telegram" }
+      ? { title: "Connect Telegram" }
       : pending
         ? {
-            title: `Link Telegram${handle ? ` ${handle}` : ""}?`,
+            title: `Connect Telegram${handle ? ` ${handle}` : ""}?`,
             description:
               "Aomi bots will use this account and its agent wallet.",
           }
         : state.step === "linked"
           ? {
-              title: "Linked",
+              title: "Connected",
               description: `${bot ?? "Your Telegram bots"} now ${bot ? "uses" : "use"} this account.`,
             }
           : state.step === "cancelled"
-            ? { title: "Not linked", description: "You can close this tab." }
+            ? { title: "Not connected", description: "You can close this tab." }
             : {
                 title: state.failure.message,
                 description: state.failure.detail,
@@ -279,7 +279,7 @@ export function TelegramLinkPanel({
         onClose={pending ? () => void cancel() : onClose}
       />
       <section
-        aria-label="Link Telegram"
+        aria-label="Connect Telegram"
         data-telegram-link={state.step}
         className={cn(sheetBody, "items-center")}
       >
@@ -311,7 +311,7 @@ export function TelegramLinkPanel({
             <div className="flex w-full flex-col gap-2">
               {state.step === "linking" ? (
                 <WaitingButton>
-                  {slow ? "Finishing trades in progress…" : "Linking…"}
+                  {slow ? "Finishing trades in progress…" : "Connecting…"}
                 </WaitingButton>
               ) : (
                 <AomiButton
@@ -325,7 +325,7 @@ export function TelegramLinkPanel({
                   }
                   onClick={() => void confirm(state.preview)}
                 >
-                  Link
+                  Connect
                 </AomiButton>
               )}
               <AomiButton
@@ -339,7 +339,7 @@ export function TelegramLinkPanel({
             </div>
             <SheetFootnote>
               Only continue if {handle ?? "this Telegram account"} is you. You
-              can unlink it later in Settings › Connections.
+              can disconnect it later in Settings › Connections.
             </SheetFootnote>
           </>
         ) : state.step === "linked" ? (

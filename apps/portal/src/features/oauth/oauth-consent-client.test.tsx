@@ -253,7 +253,7 @@ describe("OAuthConsentClient", () => {
       (await screen.findByText("Trading")).parentElement,
     ).toHaveTextContent("Instant");
     expect(screen.getByText("Savings").parentElement).toHaveTextContent(
-      "Ask on Aomi",
+      "Ask",
     );
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
@@ -376,9 +376,9 @@ describe("OAuthConsentClient", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText("Your wallets")).toBeInTheDocument();
     expect(screen.getByText("Codex sees all")).toBeInTheDocument();
-    // The agent's wallet, made on approval, is locked at Ask on Aomi.
+    // The agent's wallet, made on approval, is locked at Ask.
     expect(screen.getByText(/Created on approval/)).toBeInTheDocument();
-    expect(screen.getByText("Ask on Aomi")).toBeInTheDocument();
+    expect(screen.getByText("Ask")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(
       screen.getByText(/requires your approval on Aomi for every trade/),

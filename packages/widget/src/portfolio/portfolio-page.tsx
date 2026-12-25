@@ -682,7 +682,7 @@ function PageHeader({
         />
         {chains.length > 1 || picked ? (
           <Menu
-            label="Filter by chain"
+            label="Filter by network"
             search="chains"
             align="end"
             value={filter.chain}
@@ -700,14 +700,14 @@ function PageHeader({
                   <MarkStack
                     marks={chains.map((chain) => chainMark(chain.chain))}
                   />
-                  <span className="truncate max-sm:sr-only">All chains</span>
+                  <span className="truncate max-sm:sr-only">All networks</span>
                 </span>
               )
             }
             options={[
               {
                 id: "all",
-                label: "All chains",
+                label: "All networks",
                 leading: <StackIcon aria-hidden className="size-4 shrink-0" />,
                 trailing: chainUsd(
                   chains.reduce((sum, chain) => sum + chain.usd, 0),
@@ -1061,7 +1061,7 @@ function WalletSwitcher({
                 setError(null);
               }}
               aria-label="Address to watch"
-              placeholder="0x… or a Solana address"
+              placeholder="EVM or SVM address"
               className={cn(fieldClass, "flex-1")}
             />
             <AomiButton type="submit" size="lg" disabled={!address.trim()}>
@@ -1227,7 +1227,7 @@ function Ledger({
     <section data-testid="portfolio-ledger" className="-mt-2">
       <div className={cn(columns, ledgerTable.head)}>
         <span>Asset</span>
-        <span>Chain</span>
+        <span>Network</span>
         {manyWallets && <span className="hidden @[47rem]:block">Wallet</span>}
         <span className="text-right">
           {!positions.length
@@ -1447,7 +1447,7 @@ function EmptyPortfolio({
       title={wallets.length ? "Nothing here yet" : "No wallets yet"}
       description={
         wallets.length
-          ? `${names.join(" and ")} ${names.length === 1 ? "holds" : "hold"} no tokens or positions on the chains Aomi reads.`
+          ? `${names.join(" and ")} ${names.length === 1 ? "holds" : "hold"} no tokens or positions on the networks Aomi reads.`
           : "Sign in or watch an address to see what it holds."
       }
       action={

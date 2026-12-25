@@ -190,7 +190,7 @@ export function AccountManagement({
             <EmptyState
               compact
               title="No wallets yet"
-              description="Connect or link a wallet to see it here."
+              description="Add a wallet to see it here."
             />
           </ListGroup>
         )}
@@ -224,7 +224,7 @@ export function AccountManagement({
                   </RowIcon>
                 }
                 title="Delete account"
-                description="Permanently remove the account and free linked access"
+                description="Gone for good. Frees its wallets and sign-ins."
                 trailing={
                   <AomiButton
                     variant="danger"

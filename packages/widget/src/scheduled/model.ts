@@ -77,11 +77,7 @@ export const sources = {
 
 /** How a run or schedule's permission reads everywhere in Workflows. */
 export const permissionLabel = (mode: string) =>
-  mode === "read"
-    ? "Read only"
-    : mode === "automatic"
-      ? "Automatic"
-      : "Review each run";
+  mode === "read" ? "Read only" : mode === "automatic" ? "Instant" : "Ask";
 
 /** What an ask-first schedule leaves for the person. */
 export const askFirst = ({ kind }: Pick<Workflow, "kind">) =>

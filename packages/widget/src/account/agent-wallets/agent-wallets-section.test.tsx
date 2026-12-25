@@ -585,7 +585,7 @@ describe("Agent wallets band", () => {
     expect(sheet).not.toHaveTextContent("A change is waiting");
     fireEvent.click(
       await within(sheet).findByRole("button", {
-        name: "Trading: Ask on Aomi",
+        name: "Trading: Ask",
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
@@ -621,7 +621,7 @@ describe("Agent wallets band", () => {
     expect(within(sheet).getByText("Who can use it")).toBeInTheDocument();
     expect(await within(sheet).findByText("Claude Code")).toBeInTheDocument();
     const askMode = within(sheet).getByRole("button", {
-      name: "Trading: Ask on Aomi",
+      name: "Trading: Ask",
     });
     expect(within(sheet).queryByText("Aomi")).toBeNull();
     fireEvent.click(askMode);

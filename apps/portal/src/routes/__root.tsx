@@ -37,7 +37,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "What should happen onchain? Keep your wallet, act on any protocols across chains.",
+          "What should happen onchain? Keep your wallet, act on any protocols across networks.",
       },
     ],
     links: [

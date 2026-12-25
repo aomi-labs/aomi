@@ -12,13 +12,11 @@ import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 /** A popup's ⋯ menu, with removal behind one confirmation. */
 export function RemovalMenu({
   subject,
-  verb,
   items,
   description,
   remove,
 }: {
   subject: string;
-  verb: "Delete" | "Remove";
   items: MenuItem[];
   description: ReactNode;
   /** Resolves with a message when nothing was removed. */
@@ -34,7 +32,7 @@ export function RemovalMenu({
         items={[
           ...items,
           {
-            label: `${verb} ${subject.toLowerCase()}`,
+            label: `Delete ${subject.toLowerCase()}`,
             icon: TrashIcon,
             danger: true,
             onSelect: () => {
@@ -45,10 +43,10 @@ export function RemovalMenu({
         ]}
       />
       <ConfirmDialog
-        title={`${verb} ${subject.toLowerCase()}?`}
+        title={`Delete ${subject.toLowerCase()}?`}
         description={description}
         tone="danger"
-        confirmLabel={verb}
+        confirmLabel="Delete"
         closeOnConfirm={false}
         open={open}
         onOpenChange={setOpen}

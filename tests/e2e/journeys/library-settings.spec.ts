@@ -17,7 +17,7 @@ test("Library and Settings reopen without rereading history or changing the conv
     )
       catalogReads.push(path);
   });
-  for (const name of ["Open capability library", "Open settings"]) {
+  for (const name of ["Open Library", "Open settings"]) {
     for (let open = 0; open < 2; open++) {
       const readsBeforeOpen = catalogReads.length;
       if (name === "Open settings") {
@@ -32,7 +32,7 @@ test("Library and Settings reopen without rereading history or changing the conv
         await widget.page.getByRole("button", { name, exact: true }).click();
       const dialog = widget.page.getByRole("dialog");
       await expect(dialog).toBeVisible();
-      if (name === "Open capability library") {
+      if (name === "Open Library") {
         const loading = dialog.getByRole("status", {
           name: "Loading library",
         });

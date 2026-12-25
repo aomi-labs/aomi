@@ -210,7 +210,7 @@ describe("settings route callers", () => {
 
     await waitFor(() => expect(screen.getByText("Aron")).toBeTruthy());
     expect(
-      screen.getByText(/^2 linked wallets · 1 not connected on this device/),
+      screen.getByText(/^2 wallets · 1 not connected on this device/),
     ).toBeTruthy();
     expect(screen.getByText("Pro plan")).toBeTruthy();
     expect(screen.getByText(/of \$1\.00/)).toBeTruthy();

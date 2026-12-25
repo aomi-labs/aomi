@@ -1164,10 +1164,10 @@ export function readingText(progress: ChainProgress): string | null {
 const chainsPhrase = (ids: readonly string[], what: string) =>
   ids.length === 1
     ? `${tokenChainLabel(ids[0]!)} ${what}`
-    : `${ids.length} chains ${what}`;
+    : `${ids.length} networks ${what}`;
 
 export type CoverageSummary = {
-  /** "Ethereum partly read", "3 chains failed", "Morpho on Base failed",
+  /** "Ethereum partly read", "3 networks failed", "Morpho on Base failed",
    * or null when every chain and package read was full. */
   text: string | null;
   tone: Tone;
@@ -1196,7 +1196,7 @@ export function coverageSummary(
       ? [
           balancesOnly.length === 1
             ? `Balances only on ${tokenChainLabel(balancesOnly[0]!)}`
-            : `Balances only on ${balancesOnly.length} chains`,
+            : `Balances only on ${balancesOnly.length} networks`,
         ]
       : []),
     ...(packages.length === 1

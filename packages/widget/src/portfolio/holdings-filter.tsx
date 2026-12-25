@@ -122,7 +122,7 @@ const fields = [
   ["position", "Position", PulseIcon],
   ["protocol", "Protocol", BankIcon],
   ["wallet", "Wallet", WalletIcon],
-  ["chain", "Chain", StackIcon],
+  ["chain", "Network", StackIcon],
 ] as const;
 
 export function HoldingsFilter({

@@ -187,7 +187,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
             Every network, no switching
           </p>
           <p className="text-aomi-muted type-label mt-1">
-            Just say where. Aomi runs each step on the right chain and bridges
+            Just say where. Aomi runs each step on the right network and bridges
             between them when it needs to.
           </p>
         </div>

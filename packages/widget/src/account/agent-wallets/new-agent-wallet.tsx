@@ -102,9 +102,9 @@ export function NewAgentWalletStep({
           />
         </FormField>
         <div className="flex flex-col gap-2">
-          <span className={fieldLabel}>Chains</span>
+          <span className={fieldLabel}>Networks</span>
           <Segmented
-            label="Chains"
+            label="Networks"
             fullWidth
             value={chains}
             onChange={setChains}

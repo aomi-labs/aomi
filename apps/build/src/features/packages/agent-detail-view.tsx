@@ -121,8 +121,8 @@ function Rules({ config }: { config: Config }) {
   const rules = config.wallet_rules;
   return (
     <>
-      <Card title="Chains" origin="repo">
-        <Field label="Allowed chains" hint="Where the agent may trade">
+      <Card title="Networks" origin="repo">
+        <Field label="Allowed networks" hint="Where the agent may trade">
           {config.chains.length ? <Chains chains={config.chains} /> : "None"}
         </Field>
       </Card>
@@ -134,8 +134,8 @@ function Rules({ config }: { config: Config }) {
         </Field>
         <Field label="Approval" hint="When the agent must ask">
           {rules.ask_only || rules.default === "ask"
-            ? "Ask every time"
-            : "Instant by default"}
+            ? "Ask"
+            : "Instant"}
         </Field>
       </Card>
       {config.shortcuts.length ? (

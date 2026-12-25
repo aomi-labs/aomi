@@ -355,7 +355,7 @@ export function LibraryDetailPanel({
                       disabled={busy}
                       onClick={() => onDisconnect(account)}
                     >
-                      Remove secrets
+                      Delete secrets
                     </AomiButton>
                   ) : null}
                   <AomiButton

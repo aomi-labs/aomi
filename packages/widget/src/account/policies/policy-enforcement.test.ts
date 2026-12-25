@@ -138,7 +138,7 @@ describe("a step the connected wallet cannot take is disabled, with the reason",
   const svm = { family: "svm", address: SOL };
   const sign = vi.fn();
   const NO_SOLANA =
-    "This wallet can’t sign Solana transactions here. Connect another Solana wallet to deploy.";
+    "This wallet can’t sign Solana transactions here. Connect another SVM wallet to deploy.";
   it.each([
     [
       "Swig deploy, direct send",
@@ -193,7 +193,7 @@ describe("a step the connected wallet cannot take is disabled, with the reason",
       { family: "svm" },
       false,
       { identity: { svmAddress: undefined } },
-      "Connect a Solana wallet to sign.",
+      "Connect an SVM wallet to sign.",
     ],
   ])("%s", (_, signer, remove, wallet, hint) => {
     const { identity, ...methods } = {
@@ -231,7 +231,7 @@ describe("a step follows the entry's `next`", () => {
       hook().current.step(
         held({ next: null, signer: { family: "svm", address } }),
       );
-    // No Solana wallet is connected; the policy's owner is on record.
+    // No SVM wallet is connected; the policy's owner is on record.
     kit.identity.svmAddress = undefined;
     expect(step("4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4x")).toMatchObject({
       disabled: false,
@@ -240,7 +240,7 @@ describe("a step follows the entry's `next`", () => {
     // No owner to name in the request: it still takes a wallet.
     expect(step(null)).toMatchObject({
       disabled: true,
-      hint: "Connect a Solana wallet to sign.",
+      hint: "Connect an SVM wallet to sign.",
     });
   });
 
@@ -266,7 +266,7 @@ describe("failureText", () => {
   it("names a Solana adapter error that has no message", () => {
     const cause = new Error("");
     cause.name = "WalletNotSelectedError";
-    expect(failureText(cause)).toMatch(/No Solana wallet is connected/);
+    expect(failureText(cause)).toMatch(/No SVM wallet is connected/);
     expect(failureText(new Error(""))).toBe("");
   });
 

@@ -190,8 +190,8 @@ export function WalletPolicyCard({
           ) : null}
           {error ? <Notice>{error}</Notice> : null}
           <SwitchLine
-            label="Only allow transfers to linked wallet"
-            detail="Transfers go only to wallets linked to your account."
+            label="Only allow transfers to your wallets"
+            detail="Transfers go only to wallets in your account."
             checked={wallet.linkedOnly}
             disabled={saving}
             onChange={onLinkedOnly}
@@ -545,7 +545,7 @@ export function RemovedPolicyRow({
 type Segment = "token" | "chain" | "to";
 const SEGMENT_LABEL: Record<Segment, string> = {
   token: "Token",
-  chain: "Chain",
+  chain: "Network",
   to: "To",
 };
 
@@ -698,7 +698,7 @@ export function PolicyPicker({
 
   const add = () => {
     if (!symbol || chains.length === 0 || !to) {
-      setError("Fill in the token, amount, chain and to.");
+      setError("Fill in the token, amount, network and to.");
       setOpen(!symbol ? "token" : chains.length === 0 ? "chain" : "to");
       return;
     }
@@ -723,7 +723,7 @@ export function PolicyPicker({
   const applyAddress = () => {
     const value = address.trim();
     if (chains.length === 0) {
-      setError("Pick the token and chain first.");
+      setError("Pick the token and network first.");
       return;
     }
     if (!chains.every((entry) => validAddress(entry.asset, value))) {
@@ -839,8 +839,8 @@ export function PolicyPicker({
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="w-full">
               <SearchField
-                label="Search chains"
-                placeholder="Search chains"
+                label="Search networks"
+                placeholder="Search networks"
                 query={chainQuery}
                 onQueryChange={searchChains}
                 shortcut={null}
@@ -938,7 +938,7 @@ export function PolicyPicker({
             </div>
           ) : (
             <p className="type-meta text-aomi-muted">
-              One address can’t be used across these chains.
+              One address can’t be used across these networks.
             </p>
           )}
         </>

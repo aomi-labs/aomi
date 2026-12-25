@@ -183,7 +183,6 @@ export function ScheduleDetail({
       menu={
         <RemovalMenu
           subject="Schedule"
-          verb="Delete"
           items={
             task.retired
               ? []

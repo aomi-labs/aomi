@@ -46,7 +46,7 @@ export function SettingsBillingPanel() {
     const value = (window as Window & { ethereum?: EIP1193Provider }).ethereum;
     if (!value)
       throw new Error(
-        "Open this page in a browser with an Ethereum wallet installed.",
+        "Open this page in a browser with an EVM wallet installed.",
       );
     return value;
   };
@@ -116,7 +116,7 @@ export function SettingsBillingPanel() {
           className={aomiButton({ variant: "primary" })}
           onClick={() => setOpen(true)}
         >
-          Add credits
+          Add funds
         </button>
         <p className="text-aomi-muted mt-3 type-meta">
           Hosting: $10 per active agent each month.
