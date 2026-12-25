@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { ArrowUpIcon, CircleNotchIcon } from "@/icons/ui-icons";
+import { ArrowUpIcon, CircleNotchIcon, SquareIcon } from "@/icons/ui-icons";
 import { testIds } from "@/test-ids";
 import { AomiButton } from "@/ui/aomi/button";
 import { cn } from "@/lib/cn";
@@ -58,11 +58,11 @@ export function SendButton({
           )}
         />
       </span>
-      <span
-        aria-hidden
+      <SquareIcon
+        weight="fill"
         className={cn(
           swap,
-          "rounded-check size-2.5 bg-current",
+          "size-3",
           stop && !stopping ? "delay-60" : "scale-20 opacity-0",
         )}
       />
