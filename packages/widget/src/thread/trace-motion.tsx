@@ -1,28 +1,11 @@
 "use client";
 
 // Trace rows use a coordinated 200/340/420ms sequence.
-import {
-  type FC,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { CaretDownIcon } from "@/icons/ui-icons";
-
-const EASE = "cubic-bezier(.22,.8,.26,1)";
-
-export const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
-const still = (): boolean =>
-  typeof window === "undefined" ||
-  typeof window.matchMedia !== "function" ||
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-  typeof Element.prototype.animate !== "function";
+import { EASE, still, useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 
 export const move = (
   el: Element,
@@ -203,30 +186,6 @@ export const Arrive: FC<{
     </div>
   );
 };
-
-/** Grid-row fold: closed rows take no space and cannot be focused. */
-export const Fold: FC<{
-  open: boolean;
-  className?: string;
-  children: ReactNode;
-}> = ({ open, className, children }) => (
-  <div
-    aria-hidden={!open}
-    inert={!open}
-    className={cn(
-      "grid w-full transition-[grid-template-rows,opacity] duration-[200ms] motion-reduce:transition-none",
-      open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-      className,
-    )}
-    style={{ transitionTimingFunction: EASE }}
-  >
-    {/* The clip box reaches 8px past each side so the rows' focus outlines and
-        optically nudged icons are not cut; content keeps its position. */}
-    <div className="relative -mx-2 min-h-0 overflow-hidden px-2">
-      {children}
-    </div>
-  </div>
-);
 
 /**
  * An opened list scrolls under soft edges. Workflow sheets use one flat list.

@@ -11,7 +11,7 @@ import {
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingLine, LoadingRows, loadingIn } from "@/ui/aomi/loading-pane";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { EmptyState } from "@/ui/aomi/empty-state";
@@ -35,6 +35,9 @@ import { CreditCheckoutDialog } from "./credits/credit-checkout-dialog";
 import { PaymentsTable } from "./credits/payments-table";
 import { billingFromPosition, type Billing } from "./credits/format";
 import { formatUsd, plural } from "@/lib/format";
+import { FadeNext } from "@/ui/aomi/motion";
+import { RollingNumber } from "@/ui/aomi/rolling-number";
+import { cn } from "@/lib/cn";
 
 const VIEWS = ["Overview", "Usage", "Payments"] as const;
 type View = (typeof VIEWS)[number];
@@ -107,7 +110,22 @@ function Overview({
           Couldn’t load your balance.
         </Notice>
       ) : (
-        <LoadingPane label="Loading your balance" className="min-h-36" />
+        <div
+          role="status"
+          aria-label="Loading your balance"
+          className={cn("grid gap-3 sm:grid-cols-2", loadingIn)}
+        >
+          {[0, 1].map((card) => (
+            <div
+              key={card}
+              className="border-aomi-border bg-aomi-raised rounded-card flex h-32 flex-col justify-between border px-[18px] py-4"
+            >
+              <LoadingLine className="h-4 w-32" />
+              <LoadingLine className="h-7 w-24" />
+            </div>
+          ))}
+          <FadeNext />
+        </div>
       )}
 
       {month ? (
@@ -184,7 +202,10 @@ function BalanceCard({
     >
       <div className="flex items-end justify-between gap-3 pb-1">
         <div className="flex flex-col gap-1">
-          <span className="type-amount">{formatUsd(billing.balanceUsd)}</span>
+          <RollingNumber
+            value={formatUsd(billing.balanceUsd)}
+            className="type-amount"
+          />
           <span className="type-meta text-aomi-muted">
             Used once your allowance runs out
           </span>
@@ -274,7 +295,7 @@ function Payments({
         }
       />
       {ledger.isPending ? (
-        <LoadingPane label="Loading payments" className="min-h-16" />
+        <LoadingRows label="Loading payments" />
       ) : ledger.isError ? (
         <Notice onRetry={() => void ledger.refetch()}>
           Couldn’t load payments.
@@ -305,7 +326,7 @@ function UsageView() {
         {statement.error ?? "Couldn’t load usage."}
       </Notice>
     ) : (
-      <LoadingPane label="Loading usage" />
+      <LoadingRows label="Loading usage" header rows={4} />
     );
   }
   return (

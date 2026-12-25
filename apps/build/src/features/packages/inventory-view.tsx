@@ -19,7 +19,7 @@ import {
 } from "@aomi-labs/widget/icons";
 
 import { UrlLink as Link } from "@/components/url-link";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { useChannelUsernames } from "@/features/operate/channel-names";
@@ -42,7 +42,6 @@ import {
   EmptyState,
   Notice,
   Chip,
-  LoadingPane,
 } from "@aomi-labs/widget/controls";
 
 const AGENT_STATUS: Record<
@@ -516,7 +515,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
 export function InventoryView({ only }: { only: "agents" | "packages" }) {
   const { data, error, isPending, refetch } = usePublisher();
   if (isPending)
-    return <LoadingPane label="Loading your agents and packages" className="h-full" />;
+    return <LoadingPage label="Loading your agents and packages" />;
   if (error)
     return (
       <div className={pageFrame}>

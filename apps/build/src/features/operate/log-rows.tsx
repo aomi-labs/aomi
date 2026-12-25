@@ -21,6 +21,7 @@ import {
   formatUsd,
   plural,
   shortAddress,
+  Fold,
 } from "@aomi-labs/widget/controls";
 import { creditsToUsd } from "@aomi-labs/internal/operate-format";
 import { clockLabel } from "./format";
@@ -369,12 +370,14 @@ export function LogRows({
                   {row.agent}
                 </span>
               </div>
-              {open ? (
-                payment ? (
-                  <PaymentDetail row={row} source={payment} />
-                ) : (
-                  <ExpandedDetail row={row} />
-                )
+              {expandable ? (
+                <Fold open={open}>
+                  {payment ? (
+                    <PaymentDetail row={row} source={payment} />
+                  ) : (
+                    <ExpandedDetail row={row} />
+                  )}
+                </Fold>
               ) : null}
             </div>
           );

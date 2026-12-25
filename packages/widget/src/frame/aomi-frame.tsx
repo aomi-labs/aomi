@@ -55,6 +55,7 @@ import {
 } from "./navigation";
 import { PortfolioProvider } from "@/portfolio/portfolio-context";
 import { PortfolioPage } from "@/portfolio/portfolio-page";
+import { usePageFade } from "@/ui/aomi/motion";
 
 // =============================================================================
 // Composer Control Context - signals Thread to show inline controls
@@ -383,6 +384,7 @@ const Composer: FC<ComposerProps> = ({
 }) => {
   const stableControlBarProps = useShallowStable(controlBarProps);
   const { page } = useFrameNavigation();
+  const content = usePageFade<HTMLDivElement>(page.name);
   // Every thread part reads this context: a new value per host render would
   // re-render the whole transcript on each runtime update.
   const control = useMemo(
@@ -397,22 +399,24 @@ const Composer: FC<ComposerProps> = ({
   );
   return (
     <ComposerControlContext.Provider value={control}>
-      {page.name === "workflows" ? (
-        <ScheduledView tab={page.tab} id={page.id} />
-      ) : page.name === "portfolio" ? (
-        <PortfolioPage />
-      ) : null}
-      {/* The chat stays mounted under the page, so its draft and scroll
+      <div ref={content} className="flex min-h-0 flex-1 flex-col">
+        {page.name === "workflows" ? (
+          <ScheduledView tab={page.tab} id={page.id} />
+        ) : page.name === "portfolio" ? (
+          <PortfolioPage />
+        ) : null}
+        {/* The chat stays mounted under the page, so its draft and scroll
           survive a visit to either page. */}
-      <div
-        className={cn(
-          "flex flex-1 flex-col overflow-hidden",
-          page.name !== "chat" && "hidden",
-          className,
-        )}
-      >
-        {CHAT}
-        {children}
+        <div
+          className={cn(
+            "flex flex-1 flex-col overflow-hidden",
+            page.name !== "chat" && "hidden",
+            className,
+          )}
+        >
+          {CHAT}
+          {children}
+        </div>
       </div>
     </ComposerControlContext.Provider>
   );

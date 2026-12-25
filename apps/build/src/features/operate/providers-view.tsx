@@ -7,8 +7,11 @@ import {
   plural,
   AomiButton,
   Notice,
-  LoadingPane,
+  LoadingRows,
   ConfirmDialog,
+  Disclosure,
+  Fold,
+  FoldCaret,
 } from "@aomi-labs/widget/controls";
 import { buildFetch } from "@/lib/session-expiry";
 // The global Providers page: builder-owned LLM model keys, provider-centric.
@@ -24,7 +27,7 @@ import { buildFetch } from "@/lib/session-expiry";
 import type { OperableAgent } from "@aomi-labs/deploy";
 import { cn } from "@aomi-labs/widget";
 import { aomiButton, dataTable, Menu, StatusPill } from "@aomi-labs/widget/controls";
-import { CaretDownIcon, CheckIcon, PlusIcon } from "@aomi-labs/widget/icons";
+import { CheckIcon, PlusIcon } from "@aomi-labs/widget/icons";
 import { ListGroup, SectionHeader } from "@aomi-labs/widget/host-composition";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -37,7 +40,7 @@ import {
 import { modelKeysFetch } from "@/features/operate/client";
 import { API_PATHS } from "@/lib/api-paths";
 import { readJsonResponse } from "@/lib/request-retry";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 
 export const PROVIDERS = ["openai", "anthropic", "openrouter"] as const;
 export type Provider = (typeof PROVIDERS)[number];
@@ -428,10 +431,7 @@ function KeyCheck({ row, agents }: { row: ModelKey; agents: OperableAgent[] }) {
         </p>
       )}
       {eligible.length > 0 && (
-        <details>
-          <summary className="type-control cursor-pointer">
-            Test an assigned agent
-          </summary>
+        <Disclosure title="Test an assigned agent" className="type-control w-fit">
           <p className="type-meta my-2">
             Send one short request using a saved grant. Your provider may charge
             for this test.
@@ -490,7 +490,7 @@ function KeyCheck({ row, agents }: { row: ModelKey; agents: OperableAgent[] }) {
               Run paid test
             </button>
           </div>
-        </details>
+        </Disclosure>
       )}
       <p role="status" className="type-meta break-words">
         {busy ? "Checking provider…" : result}
@@ -597,15 +597,10 @@ function KeyRow({
             )}
           </div>
         </div>
-        <CaretDownIcon
-          className={cn(
-            "text-aomi-muted duration-fast size-4 shrink-0 transition-transform",
-            open && "rotate-180",
-          )}
-        />
+        <FoldCaret open={open} />
       </button>
 
-      {open ? (
+      <Fold open={open}>
         <div className="space-y-3.5 px-6 pb-5">
           {unresolved.length > 0 && (
             <div className="rounded-control border-aomi-border space-y-2 border p-3">
@@ -780,7 +775,7 @@ Remove assignment to unavailable agent #{id}
             ) : null}
           </div>
         </div>
-      ) : null}
+      </Fold>
     </div>
   );
 }
@@ -850,7 +845,7 @@ function ProviderSection({
         }
       />
       <ListGroup>
-        {adding ? (
+        <Fold open={adding} className="empty:hidden">
           <div className="flex flex-wrap items-center gap-2 px-4 py-3">
             <input
               type="text"
@@ -883,7 +878,7 @@ function ProviderSection({
               Cancel
             </button>
           </div>
-        ) : null}
+        </Fold>
 
         {keys.map((key) => (
           <KeyRow
@@ -1012,11 +1007,7 @@ export function ProvidersView() {
   );
 
   if (account.loading) {
-    return (
-      <div className={pageFrame}>
-        <LoadingPane label="Checking GitHub session" className="h-full" />
-      </div>
-    );
+    return <LoadingPage label="Checking GitHub session" />;
   }
 
   return (
@@ -1042,7 +1033,7 @@ export function ProvidersView() {
       ) : null}
 
       {loading ? (
-        <LoadingPane label="Loading keys" />
+        <LoadingRows label="Loading keys" />
       ) : error ? (
         <Notice onRetry={() => void reload()}>{error}</Notice>
       ) : (

@@ -39,7 +39,8 @@ import {
   type BurstItem,
   type DisplayToolPart,
 } from "./trace-burst";
-import { Fold, Swap, useFlip } from "./trace-motion";
+import { Swap, useFlip } from "./trace-motion";
+import { Fold } from "@/ui/aomi/fold";
 import { holdStill } from "./use-follow";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 import { formatDuration, plural } from "@/lib/format";
@@ -439,7 +440,7 @@ export const WorkingTrace: FC<{
           </button>
 
           {foldable && (
-            <Fold open={open}>
+            <Fold keep open={open}>
               <div
                 onPointerEnter={(event) => {
                   if (event.pointerType !== "touch") setPointerInside(true);

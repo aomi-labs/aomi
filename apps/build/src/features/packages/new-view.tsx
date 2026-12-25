@@ -4,7 +4,7 @@ import {
   fieldClass,
   CopyButton,
   Notice,
-  LoadingPane,
+  LoadingRows,
 } from "@aomi-labs/widget/controls";
 import { BrowserBuild } from "./browser-build";
 import { useState } from "react";
@@ -240,7 +240,7 @@ export function NewView() {
           </div>
         ))
       ) : mode === "New with CLI" || mode === modes[0] ? null : publisher.isPending ? (
-        <LoadingPane label="Loading publisher" />
+        <LoadingRows label="Loading publisher" />
       ) : (
         <Notice onRetry={() => void publisher.refetch()}>
           Publisher unavailable.

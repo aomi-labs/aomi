@@ -3,8 +3,8 @@
 import { cn } from "@/lib/cn";
 import { sheetBody, SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
 import { type ReactNode } from "react";
-import { CaretDownIcon } from "@/icons/ui-icons";
 import { SheetPage } from "@/ui/aomi/sheet-stack";
+import { Disclosure as FoldLine } from "@/ui/aomi/fold";
 
 /** A row that opens something. Its hover fill hangs outside the sheet's two
  * edges, so its text lines up with everything above and below. */
@@ -100,28 +100,20 @@ export const foldRow =
 export function Disclosure({
   title,
   children,
-  expanded = false,
+  expanded,
 }: {
   title: ReactNode;
   children: ReactNode;
   expanded?: boolean;
 }) {
   return (
-    <details open={expanded} className="group">
-      <summary
-        className={
-          foldRow +
-          " cursor-pointer list-none [&::-webkit-details-marker]:hidden"
-        }
-      >
-        {title}
-        <CaretDownIcon
-          className="text-aomi-muted ml-auto group-open:rotate-180"
-          size={14}
-        />
-      </summary>
+    <FoldLine
+      title={<span className="flex-1">{title}</span>}
+      defaultOpen={expanded}
+      className={foldRow}
+    >
       <div className="grid grid-cols-1 gap-3 pb-5">{children}</div>
-    </details>
+    </FoldLine>
   );
 }
 

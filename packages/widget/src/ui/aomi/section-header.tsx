@@ -7,6 +7,7 @@ import type { ReactElement, ReactNode } from "react";
 import { QuestionIcon } from "@/icons/ui-icons";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
+import { RollingNumber } from "./rolling-number";
 
 /**
  * The heading above a `ListGroup` or card: the title, then an optional
@@ -61,7 +62,11 @@ export function SectionHeader({
         </Heading>
         {count !== undefined && count !== null ? (
           <span className="type-meta text-aomi-muted tabular-nums">
-            {count}
+            {typeof count === "number" ? (
+              <RollingNumber value={count} />
+            ) : (
+              count
+            )}
           </span>
         ) : null}
         {detail ? (

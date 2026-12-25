@@ -95,9 +95,18 @@ The title rule: **24 on a full page, 20 inside a panel or modal.** Fields keep
 - Motion: `duration-fast` 120, `duration-base` 180, `duration-slow` 240, one
   curve `ease-aomi`. Loops: `--aomi-loop-pulse` 2 s, `--aomi-loop-progress`
   1.3 s, `--aomi-loop-working` 3.4 s, `--aomi-loop-spin` 0.9 s; stagger
-  `--aomi-stagger` 150 ms. All loops stop under reduced motion.
-  Exceptions: the trace choreography (`trace-motion.tsx`, `working-trace.tsx`),
-  the welcome marquee, and Motion (JS) delays in seconds.
+  `--aomi-stagger` 150 ms; a line drawing itself `--aomi-draw` 0.8 s. All of it
+  stops under reduced motion. Exceptions: the trace choreography
+  (`trace-motion.tsx`, `working-trace.tsx`) and the welcome marquee.
+- One part per kind of movement, in `src/ui/aomi`. `Marker` in a `MarkerGroup`:
+  the background or line behind the current item slides to the next one (tabs,
+  segmented controls, sidebar rows). `Fold`, `FoldCaret`, `Disclosure`:
+  everything that opens in place. `LiveRows`: rows that arrive or leave make
+  room. `RollingNumber`: a balance or count that changes while you look; numbers
+  in tables stay still. `LoadingRows` / `loadingIn` / `FadeNext`: skeletons wait
+  a moment before they show, and what replaces them fades in. `liftIn`, `dimIn`,
+  `LiftOut`: popups. `usePageFade`: the page under a changed address.
+  `aui-draw`: a chart line, once.
 
 ## Icons
 

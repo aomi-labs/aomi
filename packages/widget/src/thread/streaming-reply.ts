@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { useIsomorphicLayoutEffect } from "./trace-motion";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 
 import { replyFrame } from "@aomi-labs/client/trace";
 export { replyFrame };

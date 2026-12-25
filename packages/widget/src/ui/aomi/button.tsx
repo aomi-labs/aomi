@@ -13,7 +13,7 @@ import { cva, type VariantProps } from "class-variance-authority";
  */
 export const actionAppearance = {
   primary:
-    "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover disabled:bg-aomi-surface disabled:text-aomi-muted",
+    "active:brightness-[.82] dark:active:brightness-90 bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover disabled:bg-aomi-surface disabled:text-aomi-muted",
   secondary:
     "disabled:opacity-50 bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover active:bg-aomi-border",
   "on-band":
@@ -29,7 +29,7 @@ export const actionAppearance = {
     "border-aomi-action-danger-line text-aomi-action-danger-ink hover:bg-aomi-danger-tint disabled:border-aomi-border disabled:text-aomi-muted",
   /** The committing destructive action, e.g. inside a confirm. */
   "danger-fill":
-    "aomi-action-fill [--action-bg:var(--aomi-danger-strong)] text-aomi-on-danger disabled:[--action-bg:var(--aomi-surface)] disabled:text-aomi-muted",
+    "active:brightness-[.82] dark:active:brightness-90 aomi-action-fill [--action-bg:var(--aomi-danger-strong)] text-aomi-on-danger disabled:[--action-bg:var(--aomi-surface)] disabled:text-aomi-muted",
 };
 
 /**
@@ -37,7 +37,7 @@ export const actionAppearance = {
  * Radix `asChild` triggers that must render something other than a `<button>`.
  */
 export const aomiButton = cva(
-  "duration-fast inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent font-medium transition-colors disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
+  "duration-fast inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent font-medium transition-[color,background-color,border-color,filter] motion-reduce:transition-none disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       variant: actionAppearance,

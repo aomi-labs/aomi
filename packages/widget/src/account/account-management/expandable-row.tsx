@@ -2,6 +2,7 @@ import { cn } from "@/lib/cn";
 import { Children, useState, type ReactNode } from "react";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { rowStart } from "./controls";
+import { Fold } from "@/ui/aomi/fold";
 
 /**
  * A parent row (a login, an agent wallet, Telegram's bots): its mark, name
@@ -50,11 +51,11 @@ export function ExpandableRow({
               event.stopPropagation();
               setOpen(!open);
             }}
-            className="text-aomi-fg focus-visible:ring-aomi-ring -mr-3 flex size-3.5 shrink-0 items-center justify-center rounded-chip outline-none focus-visible:ring-2"
+            className="text-aomi-fg focus-visible:ring-aomi-ring rounded-chip -mr-3 flex size-3.5 shrink-0 items-center justify-center outline-none focus-visible:ring-2"
           >
             <CaretRightIcon
               className={cn(
-                "size-3.5 transition-transform motion-reduce:transition-none",
+                "duration-slow size-3.5 transition-[rotate] motion-reduce:transition-none",
                 open && "rotate-90",
               )}
             />
@@ -77,11 +78,13 @@ export function ExpandableRow({
         </button>
         {trailing}
       </div>
-      {open
-        ? Children.map(children, (child) => (
+      {expands ? (
+        <Fold open={open}>
+          {Children.map(children, (child) => (
             <div className="border-aomi-border border-t">{child}</div>
-          ))
-        : null}
+          ))}
+        </Fold>
+      ) : null}
     </>
   );
 }

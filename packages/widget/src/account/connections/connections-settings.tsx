@@ -19,7 +19,7 @@ import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { aomiButton } from "@/ui/aomi/button";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { ListGroup, listGroupClass } from "@/ui/aomi/list-group";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { ActionRow } from "@/ui/aomi/action-row";
@@ -170,7 +170,8 @@ export function ConnectionsSettings() {
   const [telegramSheet, setTelegramSheet] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (query.isPending) return <LoadingPane label="Loading connections" />;
+  if (query.isPending)
+    return <LoadingRows label="Loading connections" rows={4} />;
   const rows = query.data?.connections ?? [];
   const bots = rows.filter((row) => row.kind === "telegram");
 

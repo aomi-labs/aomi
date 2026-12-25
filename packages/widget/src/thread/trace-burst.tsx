@@ -25,7 +25,8 @@ import {
   type TraceAttribution,
 } from "./trace-attribution";
 import { type activityItems, stepView, traceArgs } from "./trace-display";
-import { Arrive, Fold, Grow, StepWindow } from "./trace-motion";
+import { Arrive, Grow, StepWindow } from "./trace-motion";
+import { Fold } from "@/ui/aomi/fold";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
@@ -330,7 +331,7 @@ export const TraceBurst: FC<{
           setOpen((value) => !value);
         }}
       />
-      <Fold open={open}>
+      <Fold keep open={open}>
         <div className="pt-1.5 pb-1">
           <StepWindow
             open={open}

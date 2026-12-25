@@ -27,8 +27,16 @@ export function CheckMark({
     >
       <span
         className={cn(
-          "duration-fast ease-aomi transition-[scale,opacity] motion-reduce:transition-none",
-          !checked && "scale-50 opacity-0",
+          "ease-aomi duration-base motion-reduce:transition-none",
+          // The tick is drawn from left to right, a dot grows.
+          round
+            ? cn("transition-[scale,opacity]", !checked && "scale-50 opacity-0")
+            : cn(
+                "transition-[clip-path]",
+                checked
+                  ? "[clip-path:inset(0)]"
+                  : "[clip-path:inset(0_100%_0_0)]",
+              ),
         )}
       >
         {round ? (

@@ -6,7 +6,7 @@ import { useAomiDisplayCache, useDisplayQuery } from "@aomi-labs/react";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { useAomiWalletKit } from "@/wallet/context";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import { AccountManagement } from "@/account/account-management/account-management";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { AgentWalletsSection } from "@/account/agent-wallets/agent-wallets-section";
@@ -81,9 +81,9 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
   const renameWallet = adapter.updateLinkedWallet;
   const activateWallet = adapter.activateWallet;
 
-  // One spinner until the agent wallets answer, then everything at once.
+  // Grey rows until the agent wallets answer, then everything at once.
   if (signedIn && agentQuery.isPending)
-    return <LoadingPane label="Loading your account" />;
+    return <LoadingRows label="Loading your account" rows={5} />;
 
   return (
     <div className="flex flex-col">

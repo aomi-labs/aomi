@@ -2,7 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
+import { cn } from "@/lib/cn";
 import { AomiButton } from "./button";
+
+const swap =
+  "ease-aomi duration-base col-start-1 row-start-1 transition-[scale,opacity] motion-reduce:transition-none";
+
+/** The copy sign that turns into a green check. */
+export const CopiedIcon = ({ copied }: { copied: boolean }) => (
+  <span aria-hidden className="grid">
+    <CopyIcon className={cn(swap, copied && "scale-50 opacity-0")} />
+    <CheckIcon
+      className={cn(swap, "text-aomi-success", !copied && "scale-50 opacity-0")}
+    />
+  </span>
+);
 
 /** Copies `value`, and shows a check for 1.5 s. */
 export function CopyButton({
@@ -35,7 +49,7 @@ export function CopyButton({
         );
       }}
     >
-      {copied ? <CheckIcon /> : <CopyIcon />}
+      <CopiedIcon copied={copied} />
     </AomiButton>
   );
 }

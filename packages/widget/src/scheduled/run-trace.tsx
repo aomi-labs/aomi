@@ -2,10 +2,10 @@
 import { useState, useEffect } from "react";
 import type { WorkflowRun } from "@aomi-labs/client";
 import { LivingMark } from "@/ui/living-mark";
-import { CaretDownIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { activityItems } from "@/thread/trace-display";
-import { Fold, Grow, StepWindow } from "@/thread/trace-motion";
+import { Grow, StepWindow } from "@/thread/trace-motion";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { activityRows, RowView } from "@/thread/trace-burst";
 import { formatDuration, plural } from "@/lib/format";
@@ -102,14 +102,11 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
             <span className="text-aomi-muted ml-auto font-normal">
               {plural(steps.length, "step")}
             </span>
-            <CaretDownIcon
-              size={14}
-              className={cn("text-aomi-muted", open && "rotate-180")}
-            />
+            <FoldCaret open={open} />
           </>
         )}
       </button>
-      <Fold open={open}>
+      <Fold keep open={open}>
         <StepWindow
           open={open}
           live={live}

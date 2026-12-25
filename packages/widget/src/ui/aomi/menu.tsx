@@ -15,6 +15,8 @@ import {
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
+import { Fold } from "./fold";
+import { still } from "./motion";
 
 /**
  * The one dropdown, in Chat and Build. Every panel sits on one grid: icons in
@@ -90,7 +92,7 @@ export function MenuRowBody({
         <CaretDownIcon
           aria-hidden
           className={cn(
-            "text-aomi-muted size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
+            "text-aomi-muted duration-slow size-3.5 shrink-0 transition-[rotate] motion-reduce:transition-none",
             expanded && "rotate-180",
           )}
         />
@@ -250,10 +252,12 @@ export function MenuList({
             </span>
           ) : null}
         </div>
-        {branches && open ? (
-          <div className="border-aomi-border ml-5 border-l pl-1">
-            {branches.map(row)}
-          </div>
+        {branches ? (
+          <Fold open={open}>
+            <div className="border-aomi-border ml-5 border-l pl-1">
+              {branches.map(row)}
+            </div>
+          </Fold>
         ) : null}
       </div>
     );
@@ -334,12 +338,18 @@ export const menuTriggerClass = (look: MenuLook = "pill") =>
     triggerLook[look],
   );
 
+/** Turns over while its menu is open. */
 export const MenuCaret = ({ className }: { className?: string }) => (
   <CaretDownIcon
     aria-hidden
-    className={cn("text-aomi-muted size-3.5 shrink-0", className)}
+    className={cn(
+      "text-aomi-muted duration-base size-3.5 shrink-0 transition-[rotate] in-[[aria-haspopup][data-state=open]]:rotate-180 motion-reduce:transition-none",
+      className,
+    )}
   />
 );
+
+const CHECK_LANDS = 90;
 
 export type MenuProps = ListProps & {
   /** Accessible name of the trigger and the panel. */
@@ -471,7 +481,10 @@ export function Menu({
           groups={groups}
           onChange={(id) => {
             list.onChange?.(id);
-            if (!several) toggle(false);
+            if (several) return;
+            // The check lands on the choice before the menu goes.
+            if (actions || still()) toggle(false);
+            else window.setTimeout(toggle, CHECK_LANDS, false);
           }}
         />
         {footer ? (

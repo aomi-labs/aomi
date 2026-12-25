@@ -1,3 +1,5 @@
+import { Marker } from "./motion";
+
 /**
  * The sidebar's shared recipes, used by Chat's thread list and Build's
  * console sidebar so both draw the same header, rows, group labels, New
@@ -13,11 +15,17 @@ export const sidebarHeaderClass =
 /** A sidebar row (the shared nav row: grey hover, blue selection);
  * `data-active` marks the current one. */
 export const sidebarRowClass =
-  "aomi-nav-row rounded-chip transition-colors focus-visible:-outline-offset-2";
+  "aomi-nav-row rounded-chip relative transition-colors focus-visible:-outline-offset-2";
+
+/** The current row's fill, first in the row; it slides from the row before.
+ * The rows share a `MarkerGroup` in an `isolate` box. */
+export const SidebarMarker = () => (
+  <Marker className="bg-aomi-accent-subtle rounded-chip" />
+);
 
 /** "New chat" / "New": a borderless row with a leading plus. */
 export const sidebarNewClass =
-  "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
+  "aomi-nav-row rounded-chip text-aomi-fg relative flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
 
 /** A group label over a run of rows ("Today", "Activity"); callers add the
  * space above it. */

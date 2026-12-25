@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LoadingRows } from "@aomi-labs/widget/controls";
 
 /** The page frame under the top bar: 1080px column, 32px gutters, 24px gaps. */
 export const pageFrame =
@@ -48,3 +49,8 @@ export function PageHeader({
     </header>
   );
 }
+
+/** A Build page before its data. */
+export const LoadingPage = ({ label }: { label: string }) => (
+  <LoadingRows label={label} header rows={6} className={pageFrame} />
+);

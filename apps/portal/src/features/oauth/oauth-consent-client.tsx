@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDisplayQuery } from "@aomi-labs/react";
-import {
-  CaretDownIcon,
-  CoinsIcon,
-  UserCheckIcon,
-  WalletIcon,
-} from "@aomi-labs/widget/icons";
+import { CoinsIcon, UserCheckIcon, WalletIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import {
   AomiButton,
@@ -24,6 +19,7 @@ import {
   useAomiWalletKit,
   useConfirmDialog,
   useConsentAskModes,
+  Disclosure,
 } from "@aomi-labs/widget/host-composition";
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { useOAuthClient } from "./oauth-client-name";
@@ -133,50 +129,49 @@ function WalletApprovals({
   });
   const wallets = data?.wallets.filter((wallet) => wallet.archived_at === null);
   return (
-    <details
-      className="type-meta rounded-control bg-aomi-surface-2 group mt-2 w-full px-3"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="flex cursor-pointer items-center justify-between py-2 font-medium [&::-webkit-details-marker]:hidden">
-        Agent wallet approvals
-        <CaretDownIcon aria-hidden className="size-4 group-open:rotate-180" />
-      </summary>
-      <p className="text-aomi-muted pb-1">
-        Privy manages the keys for Aomi agent wallets.
-      </p>
-      {isError ? (
-        <Notice onRetry={() => void refetch()} className="mb-3">
-          Couldn’t load approvals.
-        </Notice>
-      ) : !wallets ? (
-        <SkeletonRow className="px-0" />
-      ) : !wallets.length ? (
-        <p>No active agent wallets.</p>
-      ) : (
-        <ul className="pb-2">
-          {wallets.map((wallet) => {
-            const mode = wallet.connections.find(
-              (entry) => entry.key === connectionKey,
-            )?.ask_mode;
-            const label =
-              mode === "instant"
-                ? "Instant"
-                : mode === "ask_client"
-                  ? `Ask in ${name}`
-                  : "Ask on Aomi";
-            return (
-              <li key={wallet.id} className="flex justify-between gap-2 py-1">
-                <bdi className="break-all">{wallet.name}</bdi>
-                <span className="text-right">
-                  {label}
-                  {(data?.pause_all || wallet.paused) && " (paused)"}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </details>
+    <div className="type-meta rounded-control bg-aomi-surface-2 mt-2 w-full px-3">
+      <Disclosure
+        title="Agent wallet approvals"
+        className="justify-between py-2 font-medium"
+        onOpenChange={setOpen}
+      >
+        <p className="text-aomi-muted pb-1">
+          Privy manages the keys for Aomi agent wallets.
+        </p>
+        {isError ? (
+          <Notice onRetry={() => void refetch()} className="mb-3">
+            Couldn’t load approvals.
+          </Notice>
+        ) : !wallets ? (
+          <SkeletonRow className="px-0" />
+        ) : !wallets.length ? (
+          <p>No active agent wallets.</p>
+        ) : (
+          <ul className="pb-2">
+            {wallets.map((wallet) => {
+              const mode = wallet.connections.find(
+                (entry) => entry.key === connectionKey,
+              )?.ask_mode;
+              const label =
+                mode === "instant"
+                  ? "Instant"
+                  : mode === "ask_client"
+                    ? `Ask in ${name}`
+                    : "Ask on Aomi";
+              return (
+                <li key={wallet.id} className="flex justify-between gap-2 py-1">
+                  <bdi className="break-all">{wallet.name}</bdi>
+                  <span className="text-right">
+                    {label}
+                    {(data?.pause_all || wallet.paused) && " (paused)"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Disclosure>
+    </div>
   );
 }
 

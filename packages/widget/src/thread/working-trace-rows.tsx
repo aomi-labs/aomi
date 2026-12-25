@@ -22,6 +22,7 @@ import {
   type TraceToolPart,
 } from "@aomi-labs/client/trace";
 import { testIds } from "@/test-ids";
+import { Fold } from "@/ui/aomi/fold";
 
 /**
  * The primitive rows shared by the mother trace (`working-trace.tsx`) and a
@@ -249,7 +250,7 @@ export const ToolStepRow: FC<{
         {hasDetail && (
           <CaretRightIcon
             className={cn(
-              "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
+              "text-aomi-muted-soft duration-slow size-3 shrink-0 transition-[rotate,opacity] motion-reduce:transition-none",
               open
                 ? "rotate-90 opacity-100"
                 : "pointer-coarse:opacity-100 opacity-0 group-hover/step:opacity-100 group-focus-visible/step:opacity-100",
@@ -284,7 +285,8 @@ export const ToolStepRow: FC<{
         </div>
       )}
 
-      {open && hasDetail && (
+      {hasDetail && (
+        <Fold open={open}>
         <div className="aui-working-step-detail ml-[26px] mt-3 flex flex-col gap-1.5">
           {members ? (
             <div
@@ -303,6 +305,7 @@ export const ToolStepRow: FC<{
             />
           )}
         </div>
+        </Fold>
       )}
     </div>
   );
@@ -370,7 +373,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
         {hasDetail && (
           <CaretRightIcon
             className={cn(
-              "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
+              "text-aomi-muted-soft duration-slow size-3 shrink-0 transition-[rotate,opacity] motion-reduce:transition-none",
               open
                 ? "rotate-90 opacity-100"
                 : "pointer-coarse:opacity-100 opacity-0 group-hover/member:opacity-100 group-focus-visible/member:opacity-100",
@@ -378,7 +381,8 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
           />
         )}
       </button>
-      {open && hasDetail && (
+      {hasDetail && (
+        <Fold open={open}>
         <div className="flex flex-col gap-1.5 pb-2">
           <Detail
             details={details}
@@ -386,6 +390,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
             detailText={detailText}
           />
         </div>
+        </Fold>
       )}
     </div>
   );

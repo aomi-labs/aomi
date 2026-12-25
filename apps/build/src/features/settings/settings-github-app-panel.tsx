@@ -19,7 +19,7 @@ import {
   type StatusTone,
   AomiButton,
   Notice,
-  LoadingPane,
+  LoadingRows,
 } from "@aomi-labs/widget/controls";
 
 const button = aomiButton({ size: "sm" });
@@ -141,7 +141,7 @@ export function SettingsGitHubAppPanel() {
       </div>
 
       {state.status === "loading" && (
-        <LoadingPane label="Checking GitHub repository access" className="h-full" />
+        <LoadingRows label="Checking GitHub repository access" />
       )}
       {state.status === "signed_out" && <GitHubSignInPanel />}
       {state.status === "error" && <Notice onRetry={refetch}>{state.error}</Notice>}

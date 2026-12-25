@@ -20,7 +20,7 @@ import {
 } from "@/icons/ui-icons";
 import { useAomiWalletKit } from "@/wallet/context";
 import { AomiButton } from "@/ui/aomi/button";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import {
   ModalHeader,
   ModalNav,
@@ -209,7 +209,7 @@ export function SettingsModal({
 
   const renderContent = () => {
     if (status === "establishing" && !hadSession.current) {
-      return <LoadingPane label="Connecting your account" />;
+      return <LoadingRows label="Connecting your account" rows={4} />;
     }
     if (status === "anonymous" || (status === "error" && !hadSession.current)) {
       return (
@@ -258,15 +258,21 @@ export function SettingsModal({
                 onViewBilling={() => selectTab("usage")}
               />
             ) : id === "account" ? (
-              <Suspense fallback={<LoadingPane label="Loading your account" />}>
+              <Suspense
+                fallback={<LoadingRows label="Loading your account" rows={4} />}
+              >
                 <AccountSettings onClose={onClose} />
               </Suspense>
             ) : id === "connections" ? (
-              <Suspense fallback={<LoadingPane label="Loading connections" />}>
+              <Suspense
+                fallback={<LoadingRows label="Loading connections" rows={4} />}
+              >
                 <ConnectionsSettings />
               </Suspense>
             ) : id === "policies" ? (
-              <Suspense fallback={<LoadingPane label="Loading policies" />}>
+              <Suspense
+                fallback={<LoadingRows label="Loading policies" rows={4} />}
+              >
                 <PoliciesSettings
                   active={tab === "policies"}
                   focus={policyFocus}

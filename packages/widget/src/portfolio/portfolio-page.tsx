@@ -12,7 +12,6 @@ import { cn } from "@/lib/cn";
 import {
   ArrowClockwiseIcon,
   ArrowDownIcon,
-  CaretDownIcon,
   ChatCircleIcon,
   ChartPieSliceIcon,
   CoinsIcon,
@@ -33,7 +32,7 @@ import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
-import { LoadingLine, SkeletonRow } from "@/ui/aomi/loading-pane";
+import { LoadingLine, loadingIn, SkeletonRow } from "@/ui/aomi/loading-pane";
 import { ListGroup } from "@/ui/aomi/list-group";
 import {
   Menu,
@@ -109,6 +108,9 @@ import { HiddenTokensSheet, type HiddenTab } from "./hidden-tokens-sheet";
 import { MarketSheet } from "./position-sheet";
 import { TokenSheet } from "./token-sheet";
 import { ago, formatAmount, formatCount } from "@/lib/format";
+import { Disclosure } from "@/ui/aomi/fold";
+import { FadeNext } from "@/ui/aomi/motion";
+import { RollingNumber } from "@/ui/aomi/rolling-number";
 
 type Layout = "cards" | "ledger";
 type Section = "All" | "Tokens" | "Positions";
@@ -608,7 +610,7 @@ function PageHeader({
               data-testid="portfolio-total"
               className="type-amount min-w-0 break-words tabular-nums"
             >
-              {formatUsd(view.net)}
+              <RollingNumber value={formatUsd(view.net)} />
             </span>
           ) : portfolio.status === "failed" || (unknown && !busy) ? (
             <span className="type-amount text-aomi-muted">–</span>
@@ -848,23 +850,25 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
         <div className="type-label font-normal">{times.join(" · ")}</div>
       )}
       {status ? (
-        <details className="group mt-1">
-          <summary className="aomi-menu-row -mx-2.5 flex min-h-9 cursor-pointer list-none items-center gap-2 px-2.5 [&::-webkit-details-marker]:hidden">
-            {marks.length > 0 && <MarkStack marks={marks.map(chainMark)} />}
-            <span
-              data-testid="portfolio-freshness"
-              className={cn("flex-1", !reading && toneText[coverage.tone])}
-            >
-              {status}
-            </span>
-            <CaretDownIcon
-              aria-hidden
-              className="size-3 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
-            />
-          </summary>
-          {checks}
-          <CoverageDetails selected={chains} />
-        </details>
+        <div className="mt-1">
+          <Disclosure
+            className="aomi-menu-row -mx-2.5 min-h-9 w-auto self-stretch px-2.5"
+            title={
+              <>
+                {marks.length > 0 && <MarkStack marks={marks.map(chainMark)} />}
+                <span
+                  data-testid="portfolio-freshness"
+                  className={cn("flex-1", !reading && toneText[coverage.tone])}
+                >
+                  {status}
+                </span>
+              </>
+            }
+          >
+            {checks}
+            <CoverageDetails selected={chains} />
+          </Disclosure>
+        </div>
       ) : (
         checks
       )}
@@ -1196,7 +1200,10 @@ function Ledger({
           Value{" "}
           <ArrowDownIcon
             aria-hidden
-            className={cn("size-3", ascending && "rotate-180")}
+            className={cn(
+              "duration-base size-3 transition-[rotate] motion-reduce:transition-none",
+              ascending && "rotate-180",
+            )}
           />
         </button>
       </div>
@@ -1320,7 +1327,7 @@ function LoadingSections() {
   return (
     <div
       data-testid="portfolio-page"
-      className="min-h-0 flex-1 overflow-y-auto"
+      className={cn("min-h-0 flex-1 overflow-y-auto", loadingIn)}
       role="status"
       aria-label="Reading your wallets"
       aria-busy="true"
@@ -1352,6 +1359,7 @@ function LoadingSections() {
           <SkeletonRow />
         </ListGroup>
       </div>
+      <FadeNext />
     </div>
   );
 }

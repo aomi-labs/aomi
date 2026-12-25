@@ -23,7 +23,7 @@ import { useShellTransport } from "@/account/transport";
 import { useAccountOverview } from "@/account/account-overview";
 import { requestCapabilityMention } from "@/composer/capability-composer/model";
 import { useAomiWalletKit } from "@/wallet/context";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import { AomiButton } from "@/ui/aomi/button";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import {
@@ -458,7 +458,13 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
               onRetry={() => void refetch()}
             />
           ) : loading ? (
-            <LoadingPane label="Loading library" className="h-full" />
+            <LoadingRows
+              label="Loading library"
+              rows={7}
+              flat
+              mark="size-9 rounded-control"
+              className="mt-4"
+            />
           ) : groups.length === 0 ? (
             <EmptyList />
           ) : (

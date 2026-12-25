@@ -19,6 +19,7 @@ import {
   type VaultToken,
 } from "./vault-model";
 import type { WithdrawAsset } from "./vault-withdraw";
+import { Fold } from "@/ui/aomi/fold";
 
 export type ReadBalances = (
   tokens: readonly VaultToken[],
@@ -229,86 +230,89 @@ export function VaultRow({
         <p className="type-meta text-aomi-muted">{signer.hint}</p>
       ) : null}
 
-      {open && empty ? (
-        <p className="type-meta text-aomi-muted">
-          Nothing to withdraw yet. Your vault is created with your first trade.
-        </p>
-      ) : open && chosen ? (
-        <div
-          role="group"
-          aria-label="Withdraw from vault"
-          className="flex flex-col gap-2.5"
-        >
+      <Fold open={open && (empty || !!chosen)} className="-mt-2">
+        {empty ? (
+          <p className="type-meta text-aomi-muted pt-2">
+            Nothing to withdraw yet. Your vault is created with your first
+            trade.
+          </p>
+        ) : chosen ? (
           <div
             role="group"
-            aria-label="Token"
-            className="flex flex-wrap gap-1.5"
+            aria-label="Withdraw from vault"
+            className="flex flex-col gap-2.5 pt-2"
           >
-            {held.map((entry) => (
-              <PickChip
-                key={tokenKey(entry.token)}
-                icon={tokenGlyph(entry.token.symbol)}
-                label={entry.token.symbol}
-                selected={entry === chosen}
-                onClick={() => {
-                  if (busy) return;
-                  setPicked(tokenKey(entry.token));
-                  setDraft("");
+            <div
+              role="group"
+              aria-label="Token"
+              className="flex flex-wrap gap-1.5"
+            >
+              {held.map((entry) => (
+                <PickChip
+                  key={tokenKey(entry.token)}
+                  icon={tokenGlyph(entry.token.symbol)}
+                  label={entry.token.symbol}
+                  selected={entry === chosen}
+                  onClick={() => {
+                    if (busy) return;
+                    setPicked(tokenKey(entry.token));
+                    setDraft("");
+                    setProblem(null);
+                  }}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                inputMode="decimal"
+                aria-label="Amount"
+                placeholder="Amount"
+                disabled={busy}
+                className={cn(INPUT, "min-w-0 flex-1 tabular-nums")}
+                value={draft}
+                onChange={(event) => {
+                  setDraft(event.target.value);
                   setProblem(null);
                 }}
               />
-            ))}
+              <AomiButton
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  setDraft(exactAmount(chosen.raw, chosen.token.decimals));
+                  setProblem(null);
+                }}
+              >
+                Max
+              </AomiButton>
+            </div>
+            {problem ? (
+              <p className="type-meta text-aomi-danger">{problem}</p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="type-meta text-aomi-muted min-w-0 flex-1">
+                Valid for 10 minutes. You pay the network fee.
+              </p>
+              <AomiButton
+                variant="primary"
+                size="sm"
+                disabled={busy || !signer.canSign}
+                onClick={() => void submit()}
+              >
+                {busy ? "Waiting for wallet…" : "Sign and send"}
+              </AomiButton>
+              <AomiButton
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={close}
+              >
+                Cancel
+              </AomiButton>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <input
-              inputMode="decimal"
-              aria-label="Amount"
-              placeholder="Amount"
-              disabled={busy}
-              className={cn(INPUT, "min-w-0 flex-1 tabular-nums")}
-              value={draft}
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setProblem(null);
-              }}
-            />
-            <AomiButton
-              size="sm"
-              disabled={busy}
-              onClick={() => {
-                setDraft(exactAmount(chosen.raw, chosen.token.decimals));
-                setProblem(null);
-              }}
-            >
-              Max
-            </AomiButton>
-          </div>
-          {problem ? (
-            <p className="type-meta text-aomi-danger">{problem}</p>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="type-meta text-aomi-muted min-w-0 flex-1">
-              Valid for 10 minutes. You pay the network fee.
-            </p>
-            <AomiButton
-              variant="primary"
-              size="sm"
-              disabled={busy || !signer.canSign}
-              onClick={() => void submit()}
-            >
-              {busy ? "Waiting for wallet…" : "Sign and send"}
-            </AomiButton>
-            <AomiButton
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={close}
-            >
-              Cancel
-            </AomiButton>
-          </div>
-        </div>
-      ) : null}
+        ) : null}
+      </Fold>
       {error ? <Notice>{error}</Notice> : null}
     </div>
   );

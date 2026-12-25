@@ -2,9 +2,8 @@
 
 import { cn } from "@/lib/cn";
 import * as React from "react";
-import { CaretDownIcon } from "@/icons/ui-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
-import { MenuRowBody, menuRowClass } from "@/ui/aomi/menu";
+import { MenuRowBody, MenuCaret, menuRowClass } from "@/ui/aomi/menu";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { AomiLogo } from "@/ui/aomi-logo";
 import { AomiMark } from "@/ui/aomi-mark";
@@ -68,12 +67,7 @@ export function ProductSwitcher({
           className="aomi-nav-row rounded-control -ml-1.5 flex items-center gap-2 px-1.5 py-1 transition-colors outline-none"
         >
           {wordmark}
-          <CaretDownIcon
-            className={cn(
-              "text-aomi-muted size-3.5 transition-transform",
-              open && "rotate-180",
-            )}
-          />
+          <MenuCaret />
         </button>
       </PopoverTrigger>
       <PopoverContent

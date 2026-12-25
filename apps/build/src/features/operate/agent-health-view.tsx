@@ -137,6 +137,7 @@ export function LatencyChart({
         {segments.map((segment, index) =>
           segment.length > 1 ? (
             <polyline
+ className="aui-draw"
               key={index}
               points={segment.map(({ x, y }) => `${x},${y}`).join(" ")}
               fill="none"

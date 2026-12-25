@@ -7,7 +7,7 @@ import {
 } from "@aomi-labs/widget/host-composition";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { useChannelUsernames } from "@/features/operate/channel-names";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 
 import { AgentPackages, agentPackageRows } from "./agent-packages";
 import { Chains } from "./chains";
@@ -28,7 +28,6 @@ import {
   formatDateTime,
   plural,
   EmptyState,
-  LoadingPane,
   Notice,
 } from "@aomi-labs/widget/controls";
 
@@ -254,7 +253,7 @@ export function AgentDetailView({ name }: { name: string }) {
   const { data, error, isPending, refetch } = useAgent(name);
   const publisher = usePublisher();
   const catalog = usePackageCatalog();
-  if (isPending) return <LoadingPane label="Loading agent" className="h-full" />;
+  if (isPending) return <LoadingPage label="Loading agent" />;
   if (error)
     return (
       <div className={pageFrame}>

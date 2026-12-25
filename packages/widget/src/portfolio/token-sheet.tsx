@@ -33,6 +33,7 @@ import {
 import { formatUsd, plural } from "@aomi-labs/client/trace";
 import { ChainLabel, groupAmount, TokenMark, toneText } from "./parts";
 import { CopyButton } from "@/ui/aomi/copy-button";
+import { LoadingLine, loadingIn } from "@/ui/aomi/loading-pane";
 
 const SPANS: { value: PriceHistorySpan; label: string; words: string }[] = [
   { value: "7d", label: "7d", words: "7 days" },
@@ -171,9 +172,10 @@ export function PriceBlock({
         {head}
         <div
           role="status"
-          className="text-aomi-muted type-meta flex h-[148px] items-center justify-center"
+          aria-label="Loading price history"
+          className={loadingIn}
         >
-          Loading price history…
+          <LoadingLine className="rounded-control block h-[148px] w-full" />
         </div>
       </div>
     );
@@ -273,11 +275,13 @@ export function PriceBlock({
             className="pointer-events-none block size-full overflow-visible"
           >
             <path
+              className="aui-draw-fill"
               d={`M0,${H} L${line.replaceAll(" ", " L")} L${W},${H} Z`}
               fill="currentColor"
               fillOpacity={0.06}
             />
             <polyline
+              className="aui-draw"
               points={line}
               fill="none"
               stroke="currentColor"

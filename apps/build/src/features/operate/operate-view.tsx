@@ -21,7 +21,7 @@ import {
   LogRows,
   type LogsPageFilter,
 } from "./log-rows";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   aomiButton,
   dataTable,
@@ -36,7 +36,7 @@ import {
   formatUsd,
   plural,
   Notice,
-  LoadingPane,
+  LoadingRows,
   AomiButton,
 } from "@aomi-labs/widget/controls";
 import { SectionHeader } from "@aomi-labs/widget/host-composition";
@@ -174,6 +174,7 @@ function Sparkline({ points }: { points: number[] }) {
       aria-hidden
     >
       <polyline
+ className="aui-draw"
         points={path}
         fill="none"
         stroke="currentColor"
@@ -328,7 +329,7 @@ function Rows({
       </div>
 
       {payment?.loading ? (
-        <LoadingPane label="Loading payment health" />
+        <LoadingRows label="Loading payment health" />
       ) : payment?.error ? (
         <Notice onRetry={payment.retry}>Payment health: {payment.error}</Notice>
       ) : payments?.available ||
@@ -633,11 +634,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
   }, [accountKey, kind, projectId]);
 
   if (account.loading) {
-    return (
-      <div className={pageFrame}>
-        <LoadingPane label="Checking GitHub session" className="h-full" />
-      </div>
-    );
+    return <LoadingPage label="Checking GitHub session" />;
   }
 
   async function loadMore() {
@@ -718,7 +715,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
           ) : null
         }
       />
-      {loading ? <LoadingPane label="Loading" /> : null}
+      {loading ? <LoadingRows label="Loading" /> : null}
       {queryError ? (
         <Notice onRetry={() => void dataQuery.refetch()}>{queryError}</Notice>
       ) : null}

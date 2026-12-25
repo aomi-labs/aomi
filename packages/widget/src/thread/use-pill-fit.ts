@@ -1,7 +1,7 @@
 import { type RefObject, useRef } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
 import { chipKey, chipRank, isPackageChip } from "@aomi-labs/client/trace";
-import { useIsomorphicLayoutEffect } from "./trace-motion";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 
 /**
  * One line, icon · title · pills: the title keeps its whole text while a

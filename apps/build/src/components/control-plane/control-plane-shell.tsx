@@ -4,6 +4,10 @@ import {
   MenuRowBody,
   menuRowClass,
   formatUsd,
+  LoadingLine,
+  MarkerGroup,
+  usePageFade,
+  SidebarMarker,
 } from "@aomi-labs/widget/controls";
 import { usePublisher } from "@/features/packages/hooks";
 import { cn } from "@aomi-labs/widget";
@@ -239,7 +243,11 @@ function AccountCard({
         <Avatar account={account} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate type-meta font-medium leading-none">
-            {account.loading ? "Loading…" : (account.githubLogin ?? "GitHub")}
+            {account.loading ? (
+              <LoadingLine className="w-20" />
+            ) : (
+              (account.githubLogin ?? "GitHub")
+            )}
           </span>
           <span className="text-aomi-muted type-label leading-none">
             Builder · GitHub
@@ -248,7 +256,7 @@ function AccountCard({
         <CaretUpDownIcon className="text-aomi-muted size-4 shrink-0" />
       </button>
       {open ? (
-        <div className="aomi-menu-panel z-popover absolute inset-x-0 bottom-full mb-2 flex flex-col p-1.5">
+        <div className="aomi-menu-panel animate-in-pop z-popover absolute inset-x-0 bottom-full mb-2 flex flex-col p-1.5">
           {account.githubLogin ? (
             <a
               href={`https://github.com/${encodeURIComponent(account.githubLogin)}`}
@@ -308,8 +316,9 @@ function Sidebar({
       </div>
       <nav
         aria-label="Build"
-        className="aomi-scroll-hidden flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
+        className="aomi-scroll-hidden isolate flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
       >
+        <MarkerGroup>
         {signedIn ? (
           <ControlPlaneLink
             href={newItem.href}
@@ -346,6 +355,7 @@ function Sidebar({
                       "text-aomi-muted hover:text-aomi-fg data-active:text-aomi-accent-strong data-active:font-medium flex items-center gap-2.5 px-3 py-2 type-row font-normal",
                     )}
                   >
+                    {active ? <SidebarMarker /> : null}
                     <Icon className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">
                       {item.label}
@@ -356,6 +366,7 @@ function Sidebar({
             </div>
           );
         })}
+        </MarkerGroup>
       </nav>
       <div className={sidebarFooterClass}>
         <AccountCard account={account} onSignedOut={onSignedOut} />
@@ -395,6 +406,7 @@ export function ControlPlaneShell({ children }: { children: React.ReactNode }) {
 
 function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
+  const main = usePageFade<HTMLElement>(pathname);
   const [expanded, setExpanded] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { account, setAccount } = useGitHubSession();
@@ -448,10 +460,10 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
 
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="z-modal bg-aomi-backdrop backdrop-blur-aomi fixed inset-0 lg:hidden" />
+          <Dialog.Overlay className="z-modal bg-aomi-backdrop backdrop-blur-aomi data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 duration-slow fixed inset-0 lg:hidden" />
           <Dialog.Content
             aria-describedby={undefined}
-            className="border-aomi-border bg-aomi-well text-aomi-fg z-modal fixed inset-y-0 left-0 flex w-[252px] flex-col border-r outline-none lg:hidden"
+            className="border-aomi-border bg-aomi-well text-aomi-fg z-modal data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left duration-slow ease-aomi fixed inset-y-0 left-0 flex w-[252px] flex-col border-r outline-none lg:hidden"
           >
             <Dialog.Title className="sr-only">Menu</Dialog.Title>
             <Sidebar
@@ -548,7 +560,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
             ) : null}
           </div>
         ) : null}
-        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <main ref={main} className="min-h-0 flex-1 overflow-y-auto">{children}</main>
         <CommandPalette publisher={account.signedIn ? inventory.data : undefined} loading={account.signedIn && inventory.isPending} failed={account.signedIn && inventory.isError} />
       </div>
     </div>

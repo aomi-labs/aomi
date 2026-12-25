@@ -17,6 +17,7 @@ export {
   MenuDivider,
   MenuLabel,
   MenuRow,
+  MenuCaret,
   MenuRowBody,
   menuRowClass,
   type MenuGroup,
@@ -29,7 +30,16 @@ export { Check } from "./aomi/check";
 export { fieldClass, fieldLabel, FormField } from "./aomi/form-field";
 export { SearchField } from "./aomi/search-field";
 export { HelpHint } from "./aomi/section-header";
-export { LoadingPane, SkeletonRow } from "./aomi/loading-pane";
+export {
+  LoadingLine,
+  LoadingPane,
+  LoadingRows,
+  SkeletonRow,
+} from "./aomi/loading-pane";
+export { Disclosure, Fold, FoldCaret } from "./aomi/fold";
+export { LiveRows } from "./aomi/live-rows";
+export { MarkerGroup, usePageFade } from "./aomi/motion";
+export { RollingNumber } from "./aomi/rolling-number";
 export { Notice } from "./aomi/notice";
 export { ConfirmDialog, useConfirmDialog } from "./aomi/confirm-dialog";
 export { Segmented, type SegmentedOption } from "./aomi/segmented";
@@ -45,6 +55,7 @@ export { EmptyState } from "./aomi/empty-state";
 export { dataTable } from "./aomi/data-table";
 export * from "@/lib/format";
 export {
+  SidebarMarker,
   sidebarRowClass,
   sidebarNewClass,
   sidebarHeaderClass,

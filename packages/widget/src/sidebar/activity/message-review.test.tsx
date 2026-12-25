@@ -83,7 +83,7 @@ describe("message commit review", () => {
     expect(screen.queryByText("Signing request")).not.toBeInTheDocument();
     // The rows summarize; the exact signed message is always one tap away.
     expect(
-      screen.getByText("Full message", { selector: "summary" }),
+      screen.getByRole("button", { name: "Full message" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign message" })).toBeEnabled();
   });
@@ -225,7 +225,7 @@ describe("message commit review", () => {
     ).toBeInTheDocument();
     expect(screen.queryAllByTestId("message-effect")).toHaveLength(0);
     expect(
-      screen.getByText("Full message", { selector: "summary" }),
+      screen.getByRole("button", { name: "Full message" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Signing request")).not.toBeInTheDocument();
   });

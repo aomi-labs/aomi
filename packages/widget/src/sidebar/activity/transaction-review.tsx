@@ -21,7 +21,6 @@ import {
 } from "@aomi-labs/client";
 import {
   ArrowSquareOutIcon,
-  CaretDownIcon,
   GasPumpIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
@@ -31,7 +30,7 @@ import { QuoteExpiry } from "@/ui/aomi/quote-expiry";
 import { useDetailLevel } from "@/ui/aomi/detail-level";
 import { useExpiry } from "@/commit/use-expiry";
 import { testIds } from "@/test-ids";
-import { useIsomorphicLayoutEffect } from "@/thread/trace-motion";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { useAomiWalletKit } from "@/wallet/context";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { resolveWalletBrandKey } from "@/wallet/wallet-brands";
@@ -48,6 +47,7 @@ import {
   formatFeeSummary,
   focusRing,
 } from "./presentation";
+import { Disclosure, Fold, FoldCaret } from "@/ui/aomi/fold";
 
 /** The panel's one decision: 40 px high, with every button's corner. Labels
  * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
@@ -349,12 +349,11 @@ export function TransactionReview({
       {/* The exact signed payload, always: rows summarize it, they never
           replace it (a long message's text row is cut short). */}
       {request.type === "sign" && (
-        <details className="type-meta text-aomi-muted mt-3">
-          <summary
-            className={cn(focusRing, "rounded-control w-fit cursor-pointer")}
-          >
-            {message ? "Full message" : "Signing request"}
-          </summary>
+        <div className="type-meta text-aomi-muted mt-3">
+        <Disclosure
+          className="w-fit"
+          title={message ? "Full message" : "Signing request"}
+        >
           <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all p-2">
             {message
               ? message.payloads
@@ -372,7 +371,8 @@ export function TransactionReview({
                   .join("\n\n")
               : JSON.stringify(request, null, 2)}
           </pre>
-        </details>
+        </Disclosure>
+        </div>
       )}
       </div>
       {/* The action bar: what is true now, then the one decision. */}
@@ -789,18 +789,15 @@ function ReviewFacts({
         {!checkLabel && !guardLabel ? (
           <span className="text-aomi-muted">Details</span>
         ) : null}
-        <CaretDownIcon
-          aria-hidden="true"
-          className={cn(
-            "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
+        <FoldCaret
+          open={open}
+          className="group-hover/facts:text-aomi-fg size-3"
         />
       </button>
+      <Fold open={open} keep className="-mt-2">
       <div
         id={detailsId}
-        hidden={!open}
-        className="text-aomi-muted flex flex-col gap-1.5 pl-5"
+        className="text-aomi-muted flex flex-col gap-1.5 pt-2 pl-5"
       >
         {reasons.length ? (
           <ul className="flex flex-col gap-1">
@@ -829,6 +826,7 @@ function ReviewFacts({
           {fee ? <span className="type-figure">· simulated {fee}</span> : null}
         </p>
       </div>
+      </Fold>
     </div>
   );
 }

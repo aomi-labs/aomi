@@ -237,8 +237,8 @@
    is touched, the less color it gets. React may render a
    false data-active prop as the string "false". */
 @utility aomi-nav-row {
-  &:hover,
-  &:focus-visible {
+  /* The current row's fill may be a `Marker` that slides from row to row. */
+  &:is(:hover, :focus-visible):not(:has(> [data-marker])) {
     background-color: var(--aomi-hover);
   }
 
@@ -246,7 +246,10 @@
   &[aria-pressed="true"],
   &[aria-checked="true"] {
     color: var(--aomi-accent-strong);
-    background-color: var(--aomi-accent-subtle);
+
+    &:not(:has(> [data-marker])) {
+      background-color: var(--aomi-accent-subtle);
+    }
   }
 }
 
@@ -1281,7 +1284,7 @@
 @keyframes aui-pop {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.97);
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
@@ -1307,6 +1310,24 @@
 /* Content replacing its skeleton in the same box. */
 .animate-in-fade {
   animation: aui-fade var(--aomi-duration-base) linear both;
+}
+
+/* A chart draws itself from left to right when it opens. A new period only
+   changes the shape. `-fill` is the wash under the line. */
+.aui-draw {
+  animation: aui-draw var(--aomi-draw) cubic-bezier(0.5, 0, 0.2, 1) backwards;
+}
+.aui-draw-fill {
+  animation: aui-fade var(--aomi-draw) calc(var(--aomi-draw) / 3) linear
+    backwards;
+}
+@keyframes aui-draw {
+  from {
+    clip-path: inset(-20% 100% -20% -20%);
+  }
+  to {
+    clip-path: inset(-20%);
+  }
 }
 
 /* Every overlay sits inside its own .aomi-widget, so a host page keeps its

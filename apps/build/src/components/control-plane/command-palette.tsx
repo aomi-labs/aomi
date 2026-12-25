@@ -195,11 +195,11 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
-      <Dialog.Overlay className="z-modal bg-aomi-backdrop backdrop-blur-aomi fixed inset-0" />
+      <Dialog.Overlay className="z-modal bg-aomi-backdrop backdrop-blur-aomi data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-base data-[state=closed]:duration-fast fixed inset-0" />
       <Dialog.Content
         data-palette
         aria-describedby={undefined}
-        className="border-aomi-border bg-aomi-raised text-aomi-fg z-modal fixed inset-x-4 top-[12vh] mx-auto max-w-lg overflow-hidden rounded-card border shadow-modal outline-none"
+        className="border-aomi-border bg-aomi-raised text-aomi-fg z-modal data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-base data-[state=closed]:duration-fast ease-aomi fixed inset-x-4 top-[12vh] mx-auto max-w-lg overflow-hidden rounded-card border shadow-modal outline-none"
       >
         <Dialog.Title className="sr-only">Command palette</Dialog.Title>
         <div className="border-aomi-border border-b px-3 py-2">

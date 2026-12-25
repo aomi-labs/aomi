@@ -7,8 +7,6 @@ import { Fragment } from "react";
 import { PAGE_LIST_MAX_HEIGHT } from "@/components/control-plane/list-panel";
 import {
   ArrowSquareOutIcon,
-  CaretDownIcon,
-  CaretRightIcon,
   XIcon,
 } from "@aomi-labs/widget/icons";
 import {
@@ -22,6 +20,8 @@ import {
   plural,
   shortAddress,
   CopyButton,
+  Fold,
+  FoldCaret,
 } from "@aomi-labs/widget/controls";
 import { chainLabel, valueLabel } from "./format";
 
@@ -324,11 +324,7 @@ export function TransactionRows({
                         aria-expanded={open}
                         className="rounded-chip block"
                       >
-                        {open ? (
-                          <CaretDownIcon className="size-3.5" />
-                        ) : (
-                          <CaretRightIcon className="size-3.5" />
-                        )}
+                        <FoldCaret open={open} />
                       </button>
                     </td>
                     <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap`}>
@@ -389,13 +385,13 @@ export function TransactionRows({
                       {tx.txHash ? shortAddress(tx.txHash) : "–"}
                     </td>
                   </tr>
-                  {open ? (
-                    <tr>
-                      <td colSpan={columns} className="p-0">
+                  <tr className={open ? undefined : "border-0"}>
+                    <td colSpan={columns} className="p-0">
+                      <Fold open={open}>
                         <TxDetail tx={tx} />
-                      </td>
-                    </tr>
-                  ) : null}
+                      </Fold>
+                    </td>
+                  </tr>
                 </Fragment>
               );
             })}

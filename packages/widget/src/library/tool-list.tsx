@@ -6,8 +6,6 @@ import {
   ArrowsLeftRightIcon,
   ArrowUpRightIcon,
   BankIcon,
-  CaretDownIcon,
-  CaretRightIcon,
   ClockCounterClockwiseIcon,
   ClockIcon,
   CoinsIcon,
@@ -22,7 +20,7 @@ import {
 } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
-import { Fold } from "@/thread/trace-motion";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
 
 type Tool = { name: string; description: string };
 
@@ -130,12 +128,11 @@ const ToolRow: FC<{ tool: Tool; title: string }> = ({ tool, title }) => {
         )}
       >
         {line}
-        <CaretRightIcon
+        <FoldCaret
+          open={open}
           className={cn(
-            "text-aomi-muted group-hover/tool:text-aomi-fg duration-slow size-3 shrink-0 transition-[rotate,opacity,color]",
-            open
-              ? "rotate-90 opacity-75"
-              : "opacity-40 group-hover/tool:opacity-75",
+            "group-hover/tool:text-aomi-fg size-3",
+            open ? "opacity-75" : "opacity-40 group-hover/tool:opacity-75",
           )}
         />
       </button>
@@ -180,12 +177,7 @@ export const ToolList: FC<{ tools: readonly Tool[]; packageId: string }> = ({
             onClick={() => setAll((value) => !value)}
             className="text-aomi-muted hover:text-aomi-fg rounded-control focus-visible:outline-aomi-ring type-control flex min-h-[34px] w-fit items-center gap-2.5 outline-offset-2 transition-colors focus-visible:outline-2"
           >
-            <CaretDownIcon
-              className={cn(
-                "duration-slow mx-0.5 size-3 opacity-75 transition-[rotate]",
-                all && "rotate-180",
-              )}
-            />
+            <FoldCaret open={all} className="mx-0.5 size-3 text-current" />
             {all ? "Show fewer" : `Show all ${tools.length} tools`}
           </button>
         </>

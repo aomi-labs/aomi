@@ -115,9 +115,11 @@ import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { addressKey } from "@aomi-labs/client/trace";
 import { parseToolResultRecord } from "./tool-result";
 import { conversationPages } from "./conversation-pages";
-import { move, useIsomorphicLayoutEffect } from "./trace-motion";
+import { move } from "./trace-motion";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { questionReceipt } from "@aomi-labs/client/viem";
 import { formatTime } from "@/lib/format";
+import { CopiedIcon } from "@/ui/aomi/copy-button";
 
 export const Thread: FC = () => {
   const onboarding = useOnboarding();
@@ -166,13 +168,13 @@ const ThreadBody = memo(function ThreadBody({
             <MotionConfig reducedMotion="user">
               <ThreadPrimitive.Root
                 data-restoring={restoring || undefined}
-                className="aui-root aui-thread-root @container bg-aomi-bg text-aomi-fg relative flex h-full flex-col data-[restoring]:[&_.animate-in]:animate-none"
+                className="aui-root aui-thread-root bg-aomi-bg text-aomi-fg @container relative flex h-full flex-col data-[restoring]:[&_.animate-in]:animate-none"
                 style={{
                   ["--thread-max-width" as string]: "45rem",
                 }}
               >
-                <div className="@[900px]:flex-row relative flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <div className="aui-chat-column @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)] flex min-h-0 min-w-0 max-w-full flex-1 flex-col">
+                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
+                  <div className="aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]">
                     {onboarding ? (
                       <OnboardingSpineProvider>
                         <PagedTranscript
@@ -184,7 +186,7 @@ const ThreadBody = memo(function ThreadBody({
                       <ThreadPrimitive.Viewport
                         {...viewportProps}
                         data-testid={testIds.messageList}
-                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
+                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
                       >
                         <Transcript />
                       </ThreadPrimitive.Viewport>
@@ -384,7 +386,7 @@ function PagedTranscript({
         onScroll={(e) => scroll.current.set(index, e.currentTarget.scrollTop)}
         scrollToBottomOnInitialize={false}
         scrollToBottomOnThreadSwitch={false}
-        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
+        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
         onTouchStart={(e) => {
           const touch = e.touches[0];
           const target = e.target as Element;
@@ -835,7 +837,7 @@ const ThreadSuggestions: FC = () => {
             <div
               key={duplicate ? "duplicate" : "primary"}
               className={cn(
-                "aui-thread-welcome-suggestions-group @max-md:gap-1 mx-auto flex w-full max-w-[620px] flex-wrap justify-center gap-x-3 gap-y-1.5",
+                "aui-thread-welcome-suggestions-group mx-auto flex w-full max-w-[620px] flex-wrap justify-center gap-x-3 gap-y-1.5 @max-md:gap-1",
                 duplicate && "aui-thread-welcome-suggestions-duplicate hidden",
               )}
               aria-hidden={duplicate || undefined}
@@ -935,7 +937,7 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
               reply={reply}
               placeholder={reply?.placeholder ?? placeholder}
               className={cn(
-                "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent pb-2 pt-1.5 outline-none",
+                "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",
                 // On the question's left edge while it answers one.
                 reply ? "px-5" : "px-4",
               )}
@@ -995,7 +997,7 @@ const ComposerSafetyStatus: FC = () => {
     return (
       <p
         role="alert"
-        className="text-aomi-danger type-meta break-words px-4 pb-3"
+        className="text-aomi-danger type-meta px-4 pb-3 break-words"
       >
         {safety.error}
       </p>
@@ -1009,7 +1011,7 @@ const Composer: FC = () => {
   return (
     <div
       className={cn(
-        "aui-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] shrink-0 flex-col gap-4 overflow-visible px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 md:pb-6",
+        "aui-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] shrink-0 flex-col gap-4 overflow-visible px-4 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-6",
         // The guest page draws its background behind the composer.
         onboarding ? "relative" : "bg-aomi-bg",
       )}
@@ -1461,11 +1463,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
           )
         }
       >
-        {copied ? (
-          <CheckIcon className="size-3.5" />
-        ) : (
-          <CopyIcon className="size-3.5" />
-        )}
+        <CopiedIcon copied={copied} />
       </AomiButton>
       <ActionBarPrimitive.Edit asChild>
         <AomiButton

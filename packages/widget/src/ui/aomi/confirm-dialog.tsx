@@ -14,6 +14,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { AomiButton } from "./button";
+import { dimIn, liftIn, LiftOut } from "./motion";
 import { SheetCardContext, SheetFooter } from "./aomi-sheet";
 
 export type ConfirmDialogOptions = {
@@ -132,9 +133,11 @@ export function DialogFrame({
   // Opened from state, not a Radix trigger, so the opener is remembered here
   // and gets focus back on close.
   const opener = useRef<Element | null>(null);
+  // Closed, it is gone at once, title and all: `LiftOut` plays the exit.
+  if (!open) return null;
   return (
     <Dialog.Root
-      open={open}
+      open
       onOpenChange={(next) => {
         if (!next && busy) return;
         onOpenChange(next);
@@ -142,12 +145,17 @@ export function DialogFrame({
     >
       <Dialog.Portal container={card ?? widgetContainer ?? container}>
         <Dialog.Overlay
+          data-slot="modal-backdrop"
           className={cn(
             "z-modal bg-aomi-backdrop inset-0",
             card ? "absolute" : "backdrop-blur-aomi fixed",
+            dimIn,
           )}
-        />
+        >
+          <LiftOut />
+        </Dialog.Overlay>
         <Dialog.Content
+          data-lift=""
           role={role}
           // Radix wires aria-describedby to Description; opt out without one.
           {...(description ? {} : { "aria-describedby": undefined })}
@@ -166,8 +174,9 @@ export function DialogFrame({
           }}
           className={cn(
             "border-aomi-border bg-aomi-raised text-aomi-fg z-modal flex flex-col focus:outline-none",
+            liftIn,
             card
-              ? "animate-in slide-in-from-bottom-4 fade-in-0 ease-aomi absolute inset-x-0 bottom-0 max-h-full border-t duration-(--aomi-duration-base) motion-reduce:animate-none"
+              ? "absolute inset-x-0 bottom-0 max-h-full border-t"
               : "rounded-shell shadow-modal fixed top-1/2 left-1/2 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 border",
           )}
         >
@@ -183,6 +192,7 @@ export function DialogFrame({
             {children ? <div className="mt-4">{children}</div> : null}
           </div>
           <SheetFooter>{footer}</SheetFooter>
+          <LiftOut />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

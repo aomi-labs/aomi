@@ -8,21 +8,16 @@ import type { UserInputAction } from "@aomi-labs/client";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { formatUnits, parseUnits } from "viem";
 import { shownAmount } from "@aomi-labs/client/trace";
-import {
-  WalletIcon,
-  CaretDownIcon,
-  CaretLeftIcon,
-} from "@/icons/ui-icons";
-import {
-  move as animate,
-  useIsomorphicLayoutEffect,
-} from "@/thread/trace-motion";
+import { WalletIcon, CaretLeftIcon } from "@/icons/ui-icons";
+import { move as animate } from "@/thread/trace-motion";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { answerFor, fieldsFor, initialAnswer } from "@aomi-labs/client/viem";
 import { useChoices } from "./options";
 import { QuestionField } from "./field";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
 
 export type QuestionReply = {
   value: string;
@@ -188,7 +183,7 @@ function Question({
         exit={{ height: 0, opacity: 0, y: 6 }}
         transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="border-aomi-border bg-aomi-bg border-b px-5 pb-5 pt-[22px]">
+        <div className="border-aomi-border bg-aomi-bg border-b px-5 pt-[22px] pb-5">
           <div className="flex items-center gap-2">
             {step > 0 && !collapsed && (
               <AomiButton
@@ -225,24 +220,13 @@ function Question({
                   {step + 1} of {fields.length}
                 </span>
               )}
-              <CaretDownIcon
-                className={cn(
-                  "text-aomi-muted duration-base ease-aomi size-4 shrink-0 transition-transform motion-reduce:transition-none",
-                  collapsed && "-rotate-90",
-                )}
-              />
+              <FoldCaret open={!collapsed} className="size-4" />
             </button>
           </div>
-          <div
-            inert={collapsed}
-            className={cn(
-              "duration-base ease-aomi grid transition-[grid-template-rows,opacity] motion-reduce:transition-none",
-              collapsed ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
-            )}
-          >
+          <Fold open={!collapsed} keep clip="-mx-3.5 px-3.5">
             {/* Rows reach past the text on both sides, so their words share the
                 title's left edge. The room also keeps focus rings unclipped. */}
-            <div ref={body} className="-mx-3.5 -my-1 overflow-hidden py-1">
+            <div ref={body} className="-mx-3.5 -my-1 py-1">
               {scope && (
                 <div
                   className={cn(
@@ -332,7 +316,7 @@ function Question({
                 </AomiButton>
               </div>
             </div>
-          </div>
+          </Fold>
         </div>
       </m.section>
       {present && composer?.(reply && { ...reply, isDisabled: busy })}

@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadingPane, SkeletonRow } from "@/ui/aomi/loading-pane";
+import { LoadingPane, LoadingRows } from "@/ui/aomi/loading-pane";
 import { Notice } from "@/ui/aomi/notice";
 
 /** Before the first data arrives. A later failed poll keeps what is shown. */
@@ -18,15 +18,12 @@ export function LoadState({
 }) {
   if (!failed && list)
     return (
-      <div role="status" aria-label={"Loading " + what}>
-        {[0, 1, 2, 3, 4].map((row) => (
-          <SkeletonRow
-            key={row}
-            mark="size-8 rounded-control"
-            className="border-aomi-border-soft border-b px-0 py-3.5"
-          />
-        ))}
-      </div>
+      <LoadingRows
+        label={"Loading " + what}
+        rows={5}
+        flat
+        mark="size-8 rounded-control"
+      />
     );
   if (!failed) return <LoadingPane label={"Loading " + what} />;
   return <Notice onRetry={retry}>Couldn’t load {what}.</Notice>;

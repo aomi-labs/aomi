@@ -12,6 +12,7 @@ import { XIcon } from "@/icons/ui-icons";
 
 import { ModalBackdrop } from "@/ui/modal-backdrop";
 import { LoadingLine } from "./loading-pane";
+import { liftIn, LiftOut, Marker, MarkerGroup } from "./motion";
 
 type IconComponent = ComponentType<{ className?: string }>;
 
@@ -67,7 +68,8 @@ export function ModalShell({
         "a[href], button, input, select, textarea, [tabindex]",
       ),
     ].filter(
-      (el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.checkVisibility(),
+      (el) =>
+        el.tabIndex >= 0 && !el.matches(":disabled") && el.checkVisibility(),
     );
     const [first, last] = [stops[0], stops.at(-1)];
     const edge = event.shiftKey ? first : last;
@@ -86,6 +88,7 @@ export function ModalShell({
       <ModalBackdrop aria-label={dismissLabel} onClick={onClose} />
       <div
         ref={card}
+        data-lift=""
         role="dialog"
         aria-modal="true"
         tabIndex={-1}
@@ -93,7 +96,8 @@ export function ModalShell({
         aria-labelledby={labelledBy}
         className={cn(
           "border-aomi-border bg-aomi-raised text-aomi-fg relative h-full w-full overflow-hidden outline-none",
-          "max-md:animate-in max-md:fade-in-0 max-md:slide-in-from-bottom-3 motion-reduce:animate-none max-md:pb-[var(--aomi-safe-bottom,0px)] max-md:pt-[var(--aomi-safe-top,0px)] max-md:duration-base",
+          liftIn,
+          "max-md:pt-[var(--aomi-safe-top,0px)] max-md:pb-[var(--aomi-safe-bottom,0px)]",
           "md:rounded-shell md:shadow-modal md:max-h-[92%] md:max-w-[96%] md:border",
           wide ? "md:h-[700px] md:w-[1120px]" : "md:h-[620px] md:w-[1000px]",
         )}
@@ -102,7 +106,7 @@ export function ModalShell({
           label={closeLabel}
           onClick={onClose}
           /* z-20: local stacking, the close button above the modal's columns. */
-          className="absolute right-3 top-[calc(var(--aomi-safe-top,0px)+0.625rem)] z-20 max-md:size-10 md:right-4 md:top-[23px] max-md:[&>svg]:size-5"
+          className="absolute top-[calc(var(--aomi-safe-top,0px)+0.625rem)] right-3 z-20 max-md:size-10 md:top-[23px] md:right-4 max-md:[&>svg]:size-5"
         />
         <div
           className={cn(
@@ -117,6 +121,7 @@ export function ModalShell({
           {children}
         </div>
       </div>
+      <LiftOut />
     </div>
   );
 }
@@ -164,7 +169,7 @@ export function ModalSidebar({
   return (
     <aside
       className={cn(
-        "border-aomi-border bg-aomi-bg min-h-0 min-w-0 border-b px-0 pb-2.5 pt-1.5 md:overflow-y-auto md:border-b-0 md:border-r md:p-3",
+        "border-aomi-border bg-aomi-bg min-h-0 min-w-0 border-b px-0 pt-1.5 pb-2.5 md:overflow-y-auto md:border-r md:border-b-0 md:p-3",
         className,
       )}
     >
@@ -197,11 +202,11 @@ export function ModalNav({
     <nav
       aria-label={label}
       className={cn(
-        "aomi-modal-nav flex gap-1.5 overflow-x-auto px-4 md:block md:space-y-1 md:px-0",
+        "aomi-modal-nav isolate flex gap-1.5 overflow-x-auto px-4 md:block md:space-y-1 md:px-0",
         className,
       )}
     >
-      {children}
+      <MarkerGroup>{children}</MarkerGroup>
     </nav>
   );
 }
@@ -238,7 +243,7 @@ export function ModalNavItem({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "aomi-nav-row rounded-control type-row flex h-[34px] w-auto shrink-0 items-center gap-2.5 px-2.5 transition-colors md:w-full",
+        "aomi-nav-row rounded-control type-row relative flex h-[34px] w-auto shrink-0 items-center gap-2.5 px-2.5 transition-colors md:w-full",
         // Phone tabs are pills tall enough to hit with a thumb.
         "max-md:h-9 max-md:gap-2 max-md:rounded-full max-md:px-3.5",
         // The nav scrolls, so an offset outline would be clipped: draw the
@@ -248,6 +253,9 @@ export function ModalNavItem({
         active ? "font-medium" : "max-md:bg-aomi-surface",
       )}
     >
+      {active ? (
+        <Marker className="bg-aomi-accent-subtle rounded-control max-md:rounded-full" />
+      ) : null}
       {/* 10% over the 16px glyph so icons hold up next to row-size labels. */}
       <Icon className="size-[1.1rem] shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
@@ -281,7 +289,7 @@ export function ModalHeader({
   return (
     <header
       className={cn(
-        "flex shrink-0 items-center gap-3 px-4 pb-2 pt-4 md:items-start md:px-6 md:pb-3.5 md:pr-14 md:pt-6",
+        "flex shrink-0 items-center gap-3 px-4 pt-4 pb-2 md:items-start md:px-6 md:pt-6 md:pr-14 md:pb-3.5",
         className,
       )}
     >

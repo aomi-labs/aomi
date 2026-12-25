@@ -117,6 +117,7 @@
   --aomi-loop-progress: 1.3s;
   --aomi-loop-working: 3.4s;
   --aomi-loop-spin: 0.9s;
+  --aomi-draw: 0.8s; /* a chart drawing itself, once */
   --aomi-stagger: 150ms;
 
   /* Type: size / line height per role. The `type-*` utilities in

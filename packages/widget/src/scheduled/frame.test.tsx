@@ -891,8 +891,9 @@ it("reuses just the program from the same version and requires fresh bindings at
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
   expect(screen.getByText("When Balance is positive")).toBeTruthy();
-  expect(screen.getByText("View code").closest("details")).not.toHaveAttribute(
-    "open",
+  expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
   );
   expect(screen.getByText("w_123")).toBeVisible();
   expect(screen.getByText("42.50")).toBeTruthy();
@@ -936,8 +937,9 @@ it("says why a schedule stopped, and keeps it open when a later poll fails", asy
   expect(screen.getByRole("alert")).toHaveTextContent(reason);
   expect(screen.getByText("When Balance is positive")).toBeVisible();
   expect(screen.getByText("Every time this becomes true")).toBeVisible();
-  expect(screen.getByText("View code").closest("details")).not.toHaveAttribute(
-    "open",
+  expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
   );
   expect(screen.getByText("Review with Aomi")).toBeVisible();
   const failed = vi.fn(async () => Promise.reject(new Error("offline")));
@@ -1575,7 +1577,7 @@ it("keeps script details accessible and distinguishes scheduled amounts on two n
   });
   fireEvent.click(await screen.findByText(workflow.name));
   const script = await screen.findByText("View script");
-  expect(script.closest("details")).not.toHaveAttribute("open");
+  expect(script.closest("button")).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(script);
   expect(screen.getByText("return inputs")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Schedule" }));

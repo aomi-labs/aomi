@@ -7,7 +7,6 @@ import {
   EmptyState,
   Notice,
   Chip,
-  LoadingPane,
   useConfirmDialog,
 } from "@aomi-labs/widget/controls";
 import { Menu } from "@aomi-labs/widget/controls";
@@ -21,7 +20,7 @@ import { createKey, fetchKeys, revokeKey } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
 import { AccessKeys } from "@/features/keys/access-keys";
 import { ListPanel } from "@/components/control-plane/list-panel";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 import { Card, Cell, ListHeader, Mono, Row } from "@/features/packages/ui";
 
 /** What a new builder key may do: publish and promote packages and agents, set package secrets. */
@@ -126,7 +125,7 @@ export function KeysView() {
     onSuccess: () => queries.invalidateQueries({ queryKey: KEYS }),
   });
   const { confirm, dialog } = useConfirmDialog();
-  if (isPending) return <LoadingPane label="Loading keys" className="h-full" />;
+  if (isPending) return <LoadingPage label="Loading keys" />;
   if (error)
     return (
       <div className={pageFrame}>

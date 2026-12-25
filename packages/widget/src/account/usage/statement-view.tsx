@@ -7,7 +7,7 @@ import type { MonthlyStatement } from "./types";
 import { useAccountOverview } from "@/account/account-overview";
 import { useUsageStatement } from "./use-usage-statement";
 import { ArrowLeftIcon, FunnelSimpleIcon } from "@/icons/ui-icons";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import {
   AllowanceSettlementSection,
   AgentGroup,
@@ -78,8 +78,13 @@ export function StatementView() {
 
   if (!month && statement.status !== "error") {
     return (
-      <div className="bg-aomi-bg flex h-screen">
-        <LoadingPane label="Loading statement" />
+      <div className="bg-aomi-bg h-screen">
+        <LoadingRows
+          label="Loading statement"
+          header
+          rows={6}
+          className="mx-auto max-w-4xl px-6 py-8"
+        />
       </div>
     );
   }

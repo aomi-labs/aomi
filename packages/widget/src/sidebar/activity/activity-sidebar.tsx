@@ -22,7 +22,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { CaretDownIcon, CircleNotchIcon, XIcon } from "@/icons/ui-icons";
+import { CircleNotchIcon, XIcon } from "@/icons/ui-icons";
 import { useAomiRuntime, type TaskRunState } from "@aomi-labs/react";
 import {
   projectCommitLifecycle,
@@ -66,6 +66,7 @@ import {
 import { ReviewPageSize } from "./wallet-impact";
 import { WalletReview } from "./wallet-review";
 import { PHONE_QUERY, useActivityPanel } from "./activity-panel-context";
+import { FoldCaret } from "@/ui/aomi/fold";
 
 const ScheduledApproval = lazy(() =>
   import("@/commit/approval").then((module) => ({
@@ -492,7 +493,7 @@ function ActivitySidebarContent() {
             >
               <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
                 {signing && (
-                  <div className="pb-4 pt-1">{transactionContent}</div>
+                  <div className="pt-1 pb-4">{transactionContent}</div>
                 )}
                 {groups}
               </div>
@@ -534,12 +535,12 @@ function ActivitySidebarContent() {
               }
             }}
             className={cn(
-              "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-y-auto overflow-x-hidden",
+              "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-x-hidden overflow-y-auto",
               // z-30: local stacking, the compact panel above the thread.
-              compact ? "absolute right-0 top-0 z-30" : "relative top-0 block",
+              compact ? "absolute top-0 right-0 z-30" : "relative top-0 block",
             )}
           >
-            <div className="w-[352px] max-w-[100cqw] py-4 pl-3 pr-6">
+            <div className="w-[352px] max-w-[100cqw] py-4 pr-6 pl-3">
               <div className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-shell divide-y border px-4">
                 <ReviewPageSize.Provider value={fit.changes}>
                   {groups}
@@ -620,7 +621,7 @@ function ActivitySheet({
         >
           <div
             onPointerDown={(event) => dragControls.start(event)}
-            className="shrink-0 cursor-grab touch-none px-4 pb-2 pt-2 active:cursor-grabbing"
+            className="shrink-0 cursor-grab touch-none px-4 pt-2 pb-2 active:cursor-grabbing"
           >
             <div
               aria-hidden="true"
@@ -960,12 +961,7 @@ function GroupHeader({
                 "text-aomi-muted group-hover/header:text-aomi-fg rounded-control flex size-7 items-center justify-center transition-colors after:absolute after:inset-0 after:content-['']",
               )}
             >
-              <CaretDownIcon
-                className={cn(
-                  "duration-base ease-aomi size-3.5 transition-transform motion-reduce:transition-none",
-                  open && "rotate-180",
-                )}
-              />
+              <FoldCaret open={!!open} className="text-current" />
             </button>
           </>
         ) : undefined

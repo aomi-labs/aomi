@@ -16,8 +16,6 @@ import {
   ArrowUpIcon,
   ArrowDownIcon,
   BankIcon,
-  CaretDownIcon,
-  CaretUpIcon,
   ChartLineUpIcon,
   ChatCircleIcon,
   HandCoinsIcon,
@@ -59,6 +57,7 @@ import {
   plural,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
+import { FoldCaret } from "@/ui/aomi/fold";
 
 /** One Phosphor icon per kind. */
 const KIND_ICONS: Record<string, IconComponent> = {
@@ -300,7 +299,6 @@ export function ShowMoreButton({
         {open ? (
           <>
             <span className="text-aomi-fg font-medium">Show fewer</span>
-            <CaretUpIcon aria-hidden className="size-3 shrink-0" />
           </>
         ) : (
           <>
@@ -323,9 +321,9 @@ export function ShowMoreButton({
                 <span className="tabular-nums">{formatUsd(usd)}</span>
               </>
             )}
-            <CaretDownIcon aria-hidden className="size-3 shrink-0" />
           </>
         )}
+        <FoldCaret open={open} className="size-3 text-current" />
       </button>
     </div>
   );

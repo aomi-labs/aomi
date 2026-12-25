@@ -165,6 +165,7 @@ export {
   ProductSwitcher,
   type SidebarProduct,
 } from "./sidebar/product-switcher";
+export { Disclosure } from "./ui/aomi/fold";
 export {
   sidebarRowClass,
   sidebarNewClass,

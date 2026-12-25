@@ -275,7 +275,7 @@ describe("portfolio header", () => {
     const details = screen.getByRole("dialog");
     expect(details).toHaveFocus();
     expect(within(details).queryByRole("tooltip")).toBeNull();
-    expect(within(details).getByText("Optimism")).not.toBeVisible();
+    expect(within(details).queryByText("Optimism")).toBeNull();
     fireEvent.click(screen.getByTestId("portfolio-freshness"));
     expect(within(details).getByText("Optimism")).toBeVisible();
     expect(within(details).getByText("Arbitrum")).toBeVisible();

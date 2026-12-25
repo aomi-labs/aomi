@@ -52,6 +52,7 @@ import {
   type RemovedPolicy,
   type WalletPolicies,
 } from "./policy-model";
+import { Fold } from "@/ui/aomi/fold";
 
 export const INPUT =
   "border-aomi-border bg-aomi-raised focus-visible:ring-aomi-ring rounded-control type-control h-8 border px-2 outline-none focus-visible:ring-1";
@@ -207,7 +208,7 @@ export function WalletPolicyCard({
           />
         </div>
 
-        {adding ? (
+        <Fold open={adding}>
           <PolicyPicker
             catalog={catalog}
             providers={providers}
@@ -216,7 +217,7 @@ export function WalletPolicyCard({
             onRetry={onRetryCatalog}
             onAdd={onAdd}
           />
-        ) : null}
+        </Fold>
 
         {wallet.policies.map((policy) => (
           <PolicyRow
@@ -573,7 +574,7 @@ export function PickChip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "rounded-pill type-label focus-visible:ring-aomi-ring inline-flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5 tabular-nums leading-none outline-none transition-colors focus-visible:ring-2",
+        "rounded-pill type-label focus-visible:ring-aomi-ring inline-flex max-w-full min-w-0 items-center gap-1.5 px-2.5 py-1.5 leading-none tabular-nums transition-colors outline-none focus-visible:ring-2",
         selected
           ? "bg-aomi-accent-subtle text-aomi-accent-strong"
           : "bg-aomi-surface text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg",
@@ -803,7 +804,13 @@ export function PolicyPicker({
         </p>
       ) : open === "token" ? (
         <>
-          <SearchField label="Search tokens" placeholder="Search tokens" query={query} onQueryChange={setQuery} shortcut={null} />
+          <SearchField
+            label="Search tokens"
+            placeholder="Search tokens"
+            query={query}
+            onQueryChange={setQuery}
+            shortcut={null}
+          />
           <div className="flex flex-wrap gap-1.5">
             {shownTokens.map((entry) => (
               <PickChip
@@ -830,7 +837,13 @@ export function PolicyPicker({
         token ? (
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="w-full">
-              <SearchField label="Search chains" placeholder="Search chains" query={chainQuery} onQueryChange={searchChains} shortcut={null} />
+              <SearchField
+                label="Search chains"
+                placeholder="Search chains"
+                query={chainQuery}
+                onQueryChange={searchChains}
+                shortcut={null}
+              />
             </div>
             {token.chains
               .filter((entry) =>
@@ -864,7 +877,13 @@ export function PolicyPicker({
         )
       ) : open === "to" ? (
         <>
-          <SearchField label="Search protocols" placeholder="Search protocols" query={appQuery} onQueryChange={searchApps} shortcut={null} />
+          <SearchField
+            label="Search protocols"
+            placeholder="Search protocols"
+            query={appQuery}
+            onQueryChange={searchApps}
+            shortcut={null}
+          />
           <div
             role="group"
             aria-label="To: a protocol, or an address"
@@ -1146,7 +1165,7 @@ export function PolicyAuthorityPicker({
                     })
                   }
                   className={cn(
-                    "hover:bg-aomi-hover focus-visible:ring-aomi-ring flex items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2",
+                    "hover:bg-aomi-hover focus-visible:ring-aomi-ring flex items-center gap-3 px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2",
                     selected && "bg-aomi-accent-subtle",
                   )}
                 >

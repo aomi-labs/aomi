@@ -671,6 +671,7 @@ describe("sidebar wallet disclosures", () => {
       description: "Sign",
       payloads: [{ kind: "evm_personal", message: "0x1234" }],
     });
+    fireEvent.click(screen.getByRole("button", { name: "Signing request" }));
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent("0x1234");
     view.unmount();
     review({

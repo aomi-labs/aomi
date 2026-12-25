@@ -298,11 +298,13 @@ export function Trend({
             ) : (
               <g style={{ color: TONE }}>
                 <path
+                  className="aui-draw-fill"
                   d={`${path}L${x(latest)} 100L${x(0)} 100Z`}
                   fill="currentColor"
                   fillOpacity={0.08}
                 />
                 <path
+                  className="aui-draw"
                   d={path}
                   fill="none"
                   stroke="currentColor"

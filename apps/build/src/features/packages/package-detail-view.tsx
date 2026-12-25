@@ -6,7 +6,6 @@ import {
   shortDigest,
   AomiButton,
   EmptyState,
-  LoadingPane,
   Notice,
 } from "@aomi-labs/widget/controls";
 import { publishCommand } from "./commands";
@@ -27,7 +26,7 @@ import {
 } from "@aomi-labs/widget/icons";
 import { useState } from "react";
 
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 
 
 import { releaseLabel, shortName, type Package } from "./client";
@@ -294,7 +293,7 @@ export function PackageDetailView({ name }: { name: string }) {
   const catalog = usePackageCatalog();
   const listing = useListing(name);
   const [tab, setTab] = useState<Tab>("Overview");
-  if (isPending) return <LoadingPane label="Loading package" className="h-full" />;
+  if (isPending) return <LoadingPage label="Loading package" />;
   if (error)
     return (
       <div className={pageFrame}>

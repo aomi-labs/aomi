@@ -22,7 +22,7 @@ import {
   useAccountOverview,
   useAccountOverviewStore,
 } from "./account-overview";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import { DetailRow } from "@/ui/aomi/detail-row";
 import { useSettings, type ColorMode } from "./use-settings";
 import { setDetailLevel, useDetailLevel } from "@/ui/aomi/detail-level";
@@ -117,9 +117,7 @@ export function GeneralSettings({
             onViewBilling={onViewBilling}
           />
         ) : (
-          <div className={listGroupClass}>
-            <LoadingPane label="Loading account overview" />
-          </div>
+          <LoadingRows label="Loading account overview" />
         )}
       </section>
 

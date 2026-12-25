@@ -4,7 +4,7 @@ import {
   plural,
   AomiButton,
   Notice,
-  LoadingPane,
+  LoadingRows,
   useConfirmDialog,
 } from "@aomi-labs/widget/controls";
 import type {
@@ -1043,7 +1043,7 @@ export function ChannelsView() {
   );
 
   if (account.loading) {
-    return <LoadingPane label="Checking GitHub session" className="h-full" />;
+    return <LoadingRows label="Checking GitHub session" header />;
   }
 
   return (
@@ -1070,7 +1070,7 @@ export function ChannelsView() {
       ) : null}
 
       {loading ? (
-        <LoadingPane label="Loading channels" />
+        <LoadingRows label="Loading channels" />
       ) : queryError ? (
         <Notice onRetry={() => void channelsQuery.refetch()}>
           {queryError}

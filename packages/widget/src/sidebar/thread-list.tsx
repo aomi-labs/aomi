@@ -2,7 +2,6 @@
 
 import { cn } from "@/lib/cn";
 import {
-  Fragment,
   useContext,
   type FC,
   type RefObject,
@@ -40,7 +39,9 @@ import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { ScheduledContext } from "@/scheduled/frame";
 import { AomiButton } from "@/ui/aomi/button";
 import { fieldClass } from "@/ui/aomi/form-field";
+import { LiveRows } from "@/ui/aomi/live-rows";
 import { MenuDivider, MenuRow } from "@/ui/aomi/menu";
+import { MarkerGroup } from "@/ui/aomi/motion";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
@@ -48,6 +49,7 @@ import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { useFrameNavigation, type AomiPage } from "@/frame/navigation";
 import { useAomiWalletKit } from "@/wallet/context";
 import {
+  SidebarMarker,
   sidebarNewClass,
   sidebarGroupLabelClass,
   sidebarRowClass,
@@ -97,42 +99,44 @@ export const ThreadList: FC = () => {
   return (
     <ThreadListPrimitive.Root
       data-testid={testIds.threadList}
-      className="aui-root aui-thread-list-root flex min-h-0 w-full flex-1 list-none flex-col items-stretch"
+      className="aui-root aui-thread-list-root isolate flex min-h-0 w-full flex-1 list-none flex-col items-stretch"
     >
-      <div className="flex flex-col gap-1 px-2">
-        <ThreadListNew />
-        {signedIn && <ScheduledRow />}
-        {signedIn && <PortfolioRow />}
-      </div>
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
-          ref={scroller}
-          onScroll={measure}
-          className="aui-thread-list-scroll aomi-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain"
-        >
-          <div className="flex flex-col gap-1 px-2 pb-2">
-            <ThreadListItems />
-          </div>
+      <MarkerGroup>
+        <div className="flex flex-col gap-1 px-2">
+          <ThreadListNew />
+          {signedIn && <ScheduledRow />}
+          {signedIn && <PortfolioRow />}
         </div>
-        <div
-          aria-hidden="true"
-          data-scroll-fade="top"
-          className={cn(
-            fade,
-            "top-0 h-6 bg-gradient-to-b",
-            edges.top ? "opacity-100" : "opacity-0",
-          )}
-        />
-        <div
-          aria-hidden="true"
-          data-scroll-fade="bottom"
-          className={cn(
-            fade,
-            "bottom-0 h-10 bg-gradient-to-t",
-            edges.bottom ? "opacity-100" : "opacity-0",
-          )}
-        />
-      </div>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            ref={scroller}
+            onScroll={measure}
+            className="aui-thread-list-scroll aomi-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          >
+            <div className="px-2 pt-1 pb-2">
+              <ThreadListItems />
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            data-scroll-fade="top"
+            className={cn(
+              fade,
+              "top-0 h-6 bg-gradient-to-b",
+              edges.top ? "opacity-100" : "opacity-0",
+            )}
+          />
+          <div
+            aria-hidden="true"
+            data-scroll-fade="bottom"
+            className={cn(
+              fade,
+              "bottom-0 h-10 bg-gradient-to-t",
+              edges.bottom ? "opacity-100" : "opacity-0",
+            )}
+          />
+        </div>
+      </MarkerGroup>
     </ThreadListPrimitive.Root>
   );
 };
@@ -170,6 +174,7 @@ const ScheduledRow: FC = () => {
       aria-current={page.name === "workflows" ? "page" : undefined}
       onClick={() => go({ name: "workflows" })}
     >
+      {page.name === "workflows" && <SidebarMarker />}
       <FlowArrowIcon className="size-4" /> Workflows
       {scheduled.unread && (
         <span
@@ -195,6 +200,7 @@ const PortfolioRow: FC = () => {
       onClick={() => go({ name: "portfolio" })}
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
     >
+      {page.name === "portfolio" && <SidebarMarker />}
       <ChartPieSliceIcon className="size-4" />
       Portfolio
     </button>
@@ -237,23 +243,28 @@ const ThreadListItems: FC = () => {
 
   // Bind subscribers to ids: archiving removes a regular-list index before
   // its old row can unmount, so an index-bound subscriber can look up undefined.
-  return threadIds.map((id, index) => (
-    <Fragment key={id}>
-      {groups[index] !== groups[index - 1] ? (
-        <span
-          className={cn(
-            sidebarGroupLabelClass,
-            "aui-thread-list-separator flex items-center gap-2.5 pr-2.5 text-left",
-            "after:bg-aomi-border after:h-px after:flex-1 after:content-['']",
-            index === 0 ? "pt-5" : "pt-4",
-          )}
-        >
-          {groups[index]}
-        </span>
-      ) : null}
-      <ThreadListRow id={id} />
-    </Fragment>
-  ));
+  return (
+    <LiveRows>
+      {threadIds.flatMap((id, index) => [
+        groups[index] !== groups[index - 1] ? (
+          <div
+            key={groups[index]}
+            className={cn(
+              sidebarGroupLabelClass,
+              "aui-thread-list-separator mb-1 flex items-center gap-2.5 pr-2.5 text-left",
+              "after:bg-aomi-border after:h-px after:flex-1 after:content-['']",
+              index === 0 ? "pt-5" : "pt-4",
+            )}
+          >
+            {groups[index]}
+          </div>
+        ) : null,
+        <div key={id} className="mb-1">
+          <ThreadListRow id={id} />
+        </div>,
+      ])}
+    </LiveRows>
+  );
 };
 
 const ThreadListRow: FC<{ id: string }> = ({ id }) => {
@@ -356,6 +367,7 @@ const ThreadListItem: FC = () => {
       onPointerEnter={cancelClose}
       onPointerLeave={scheduleClose}
     >
+      {page.name === "chat" && thread.isMain && <SidebarMarker />}
       {editing ? (
         <form
           className="flex w-full min-w-0 items-center gap-1 py-1.5 pl-3"

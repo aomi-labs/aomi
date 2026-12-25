@@ -13,7 +13,7 @@ import {
 
 import { UrlLink as Link } from "@/components/url-link";
 import { ListPanel } from "@/components/control-plane/list-panel";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 
 import { agentPackageIds, shortName, type Agent, type Package } from "./client";
 import { useAgents, useAllReleases, usePackages, usePublisher } from "./hooks";
@@ -27,7 +27,6 @@ import {
   plural,
   EmptyState,
   Notice,
-  LoadingPane,
   SkeletonRow,
 } from "@aomi-labs/widget/controls";
 
@@ -85,7 +84,7 @@ export function OverviewView() {
   const agents = useAgents(data?.agents.map((agent) => agent.id) ?? []);
   const releases = useAllReleases(data);
   const usage = useUsage(fromDate("7 days"));
-  if (isPending) return <LoadingPane label="Loading your overview" className="h-full" />;
+  if (isPending) return <LoadingPage label="Loading your overview" />;
   if (error)
     return (
       <div className={pageFrame}>

@@ -1,11 +1,11 @@
 import { useLocation } from "@tanstack/react-router";
-import { CaretDownIcon } from "@aomi-labs/widget/icons";
 import { UrlLink as Link } from "@/components/url-link";
 import {
   getSettingsSection,
   settingsSections,
   type SettingsSection,
 } from "./settings-data";
+import { Disclosure } from "@aomi-labs/widget/controls";
 
 export function SettingsNav() {
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -45,15 +45,15 @@ export function SettingsNav() {
         Related
       </p>
       {links("related")}
-      <details
-        className="group w-full lg:mt-3"
-        open={current?.group === "planned"}
-      >
-        <summary className="text-aomi-muted type-meta hover:text-aomi-fg flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 font-medium">
-          Planned <CaretDownIcon className="size-3.5 group-open:rotate-180" />
-        </summary>
-        <div className="flex flex-wrap gap-1">{links("planned")}</div>
-      </details>
+      <div className="w-full lg:mt-3">
+        <Disclosure
+          title="Planned"
+          defaultOpen={current?.group === "planned"}
+          className="text-aomi-muted type-meta hover:text-aomi-fg px-2.5 py-2 font-medium"
+        >
+          <div className="flex flex-wrap gap-1">{links("planned")}</div>
+        </Disclosure>
+      </div>
     </nav>
   );
 }

@@ -11,7 +11,7 @@ import {
 
 import { UrlLink as Link } from "@/components/url-link";
 import { ListPanel } from "@/components/control-plane/list-panel";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 import { operateFetch } from "@/features/operate/client";
 
 import { agentsUsingPackage, shortName, type Package } from "./client";
@@ -28,7 +28,6 @@ import {
   EmptyState,
   Notice,
   Chip,
-  LoadingPane,
 } from "@aomi-labs/widget/controls";
 
 const PERIODS = ["7 days", "30 days", "This month"] as const;
@@ -118,7 +117,7 @@ export function UsageView() {
     queryFn: () => new Aomi({ baseUrl: "", guest: false }).builder.credits.get(),
     retry: false,
   });
-  if (publisher.isPending) return <LoadingPane label="Loading usage" className="h-full" />;
+  if (publisher.isPending) return <LoadingPage label="Loading usage" />;
   if (publisher.error)
     return (
       <div className={pageFrame}>

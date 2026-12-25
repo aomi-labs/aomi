@@ -15,7 +15,7 @@ import {
 
 import { ListPanel } from "@/components/control-plane/list-panel";
 
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   Menu,
   formatDateTime,
@@ -24,7 +24,6 @@ import {
   AomiButton,
   EmptyState,
   Notice,
-  LoadingPane,
   SkeletonRow,
 } from "@aomi-labs/widget/controls";
 
@@ -116,7 +115,7 @@ export function ReleasesView() {
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
-  if (publisher.isPending) return <LoadingPane label="Loading releases" className="h-full" />;
+  if (publisher.isPending) return <LoadingPage label="Loading releases" />;
   if (publisher.error)
     return (
       <div className={pageFrame}>

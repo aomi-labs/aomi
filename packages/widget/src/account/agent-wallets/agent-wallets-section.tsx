@@ -3,7 +3,6 @@
 import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState } from "react";
-import { CaretDownIcon } from "@/icons/ui-icons";
 import type { AomiAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton } from "@/ui/aomi/button";
@@ -13,14 +12,11 @@ import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { Divider } from "@/account/account-management/controls";
 import { AgentWalletRow, type AgentWalletActions } from "./agent-wallet-row";
-import {
-  SHOWN_AGENT_WALLETS,
-  holdsFunds,
-  shownWallets,
-  walletRows,
-} from "./agent-wallet-model";
+import { holdsFunds, shownWallets, walletRows } from "./agent-wallet-model";
 import { useRefreshWallets } from "./use-refresh-wallets";
 import { plural } from "@/lib/format";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
+import { LiveRows } from "@/ui/aomi/live-rows";
 
 // Opened on demand, so they (and the QR encoder) load only then.
 const AgentWalletManage = lazy(() =>
@@ -138,11 +134,10 @@ export function AgentWalletsSection({
   const archived = data.wallets.filter(
     (wallet) => wallet.archived_at !== null && wallet.addresses.length > 0,
   );
-  const shown = allOpen
-    ? live
-    : shownWallets(live, (wallet) =>
-        walletRows(wallet, rows).some((row) => row.active),
-      );
+  const shown = shownWallets(live, (wallet) =>
+    walletRows(wallet, rows).some((row) => row.active),
+  );
+  const more = live.filter((wallet) => !shown.includes(wallet));
   const row = (wallet: AomiAgentWallet) => (
     <AgentWalletRow
       key={wallet.id}
@@ -184,8 +179,9 @@ export function AgentWalletsSection({
         }
       />
       {error ? <Notice className="m-3">{error}</Notice> : null}
-      {shown.map(row)}
-      {live.length > SHOWN_AGENT_WALLETS ? (
+      <LiveRows>{shown.map(row)}</LiveRows>
+      <Fold open={allOpen && more.length > 0}>{more.map(row)}</Fold>
+      {more.length ? (
         <button
           type="button"
           aria-expanded={allOpen}
@@ -193,6 +189,7 @@ export function AgentWalletsSection({
           className="border-aomi-border text-aomi-accent-strong hover:bg-aomi-hover type-control focus-visible:ring-aomi-ring flex min-h-11 w-full items-center justify-center border-t font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
         >
           {allOpen ? "Show fewer" : `Show all ${live.length} agent wallets`}
+          <FoldCaret open={allOpen} className="ml-1.5 text-current" />
         </button>
       ) : null}
       {!live.length ? (
@@ -213,14 +210,9 @@ export function AgentWalletsSection({
               {plural(archived.length, "wallet")} · hidden from chats and
               connections
             </span>
-            <CaretDownIcon
-              className={cn(
-                "text-aomi-muted ml-auto size-3.5 self-center transition-transform",
-                archivedOpen && "rotate-180",
-              )}
-            />
+            <FoldCaret open={archivedOpen} className="ml-auto self-center" />
           </button>
-          {archivedOpen ? archived.map(row) : null}
+          <Fold open={archivedOpen}>{archived.map(row)}</Fold>
         </>
       ) : null}
 

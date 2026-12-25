@@ -6,7 +6,8 @@ import type { ToolCallMessagePart } from "@assistant-ui/react";
 import type { DisplayChip } from "@aomi-labs/client";
 import { activityRows, RowView, type DisplayToolPart } from "./trace-burst";
 import { TraceLine } from "./trace-line";
-import { Fold, Grow } from "./trace-motion";
+import { Grow } from "./trace-motion";
+import { Fold } from "@/ui/aomi/fold";
 import {
   useChatViewFlag,
   type TaskRunState,
@@ -567,7 +568,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           setOpen(!open);
         }}
       />
-      <Fold open={open}>
+      <Fold keep open={open}>
         <div className="aui-working-agent-rail border-aomi-border mt-0.5 mb-1.5 ml-[7px] flex flex-col gap-0.5 border-l pl-[17px]">
           {rows.map((entry, i) => {
             const newest =

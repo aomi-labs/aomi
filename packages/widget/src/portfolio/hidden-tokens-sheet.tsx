@@ -35,6 +35,7 @@ import {
 import type { PortfolioContextValue } from "./portfolio-context";
 import { formatAmount, formatCount, formatSmallUsd } from "@/lib/format";
 import { CopyButton } from "@/ui/aomi/copy-button";
+import { Fold } from "@/ui/aomi/fold";
 
 export type HiddenTab = "unverified" | "spam" | "dust" | "hidden";
 
@@ -287,7 +288,7 @@ export function HiddenTokensSheet({
             }
           />
         </button>
-        {open ? (
+        <Fold open={open}>
           <div className="border-aomi-border-soft flex flex-col gap-2.5 border-t px-4 pt-2.5 pb-3">
             <div className="flex items-center justify-between gap-4">
               <span className="type-meta text-aomi-muted">Name on chain</span>
@@ -346,7 +347,7 @@ export function HiddenTokensSheet({
               </div>
             )}
           </div>
-        ) : null}
+        </Fold>
       </div>
     );
   };
