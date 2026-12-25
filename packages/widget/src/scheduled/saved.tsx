@@ -163,11 +163,7 @@ export function Saved({
     return (
       <>
         <Templates ask={ask} />
-        <EmptyState
-          icon={<FlowArrowIcon />}
-          title="No workflows yet"
-          description="Start with a template, or describe one to Aomi."
-        />
+        <EmptyState icon={<FlowArrowIcon />} title="No workflows yet" />
       </>
     );
   return (

@@ -372,8 +372,7 @@ export function ConsentSheet({
                 locked.current ||
                 !(await confirm({
                   title: "Switch account?",
-                  description:
-                    "Switching accounts signs you out. Other apps connected during this session will need to reconnect when their access expires.",
+                  description: "This signs you out. Continue?",
                   confirmLabel: "Sign out",
                 })) ||
                 locked.current

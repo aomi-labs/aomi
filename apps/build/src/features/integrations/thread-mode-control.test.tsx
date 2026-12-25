@@ -12,7 +12,7 @@ describe("ThreadModeControl", () => {
       screen.getByRole("button", { name: "About chats per person" }),
     );
     expect(screen.getByRole("tooltip")).toHaveTextContent(
-      "Either way, /new starts a fresh one.",
+      "/new starts a fresh one.",
     );
 
     fireEvent.click(screen.getByRole("radio", { name: "Several" }));

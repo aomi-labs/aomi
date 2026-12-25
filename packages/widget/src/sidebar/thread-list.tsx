@@ -328,7 +328,7 @@ const ThreadListItem: FC = () => {
     wasEditing.current = editing;
   }, [editing]);
   const startRename = () => {
-    setTitle(thread.title ?? "New Chat");
+    setTitle(thread.title ?? "New chat");
     setError(null);
     setMenuOpen(false);
     setEditing(true);
@@ -523,7 +523,7 @@ const ThreadListItemTitle: FC = () => {
       data-testid={testIds.threadItemTitle}
       className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:text-aomi-accent-strong type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors group-data-active/thread:font-medium"
     >
-      <ThreadListItemPrimitive.Title fallback="New Chat" />
+      <ThreadListItemPrimitive.Title fallback="New chat" />
     </span>
   );
 };

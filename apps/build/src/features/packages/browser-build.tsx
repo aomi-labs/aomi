@@ -381,7 +381,7 @@ Include a Rust tool and test fixture</Check>
           <p className="type-meta text-aomi-muted" role="status">
             {busy
               ? "Keep this page open until the request finishes."
-              : "Publishing creates a release. Promotion is a separate step."}
+              : "Promote it to go live."}
           </p>
         </div>
       )}

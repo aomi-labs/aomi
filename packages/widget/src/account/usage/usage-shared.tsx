@@ -254,19 +254,18 @@ export function AgentGroup({
 }
 
 export function SettingsChip({ agent }: { agent: AgentUsageEntry }) {
-  if (agent.builtin) return <StatusPill>builtin · base</StatusPill>;
+  if (agent.builtin) return <StatusPill>Built in</StatusPill>;
   const paymentMethods = new Set(
     agent.model.byModel
       .map((row) => row.paymentMethod)
       .filter((method): method is string => Boolean(method)),
   );
   if ([...paymentMethods].some(isOwnKeyFunding) && paymentMethods.size > 1) {
-    return <StatusPill>mixed billing</StatusPill>;
+    return <StatusPill>Mixed billing</StatusPill>;
   }
-  if (agent.settings.agentByok)
-    return <StatusPill>agent key · model free</StatusPill>;
+  if (agent.settings.agentByok) return <StatusPill>Own key · free</StatusPill>;
   return (
-    <StatusPill tone="accent">{`managed · +${agent.settings.managedMarkupPct}%`}</StatusPill>
+    <StatusPill tone="accent">{`Managed · +${agent.settings.managedMarkupPct}%`}</StatusPill>
   );
 }
 
@@ -435,11 +434,9 @@ export function StatTile({
   );
 }
 
-export const USAGE_MATRIX_HINT =
-  "Point at or tap a cell for counts. — means not billed. $0 with an agent key means the agent uses its own key.";
+export const USAGE_MATRIX_HINT = "– means not billed.";
 
-const SPEND_BREAKDOWN_HINT =
-  "Compute is models plus tool calls, billed against your allowance. On-chain fees settle separately, in-token, on your transactions.";
+const SPEND_BREAKDOWN_HINT = "On-chain fees are paid in your transactions.";
 
 /** Usage's section heading: the shared `SectionHeader` with Usage's prop names. */
 export function SectionHeading({
@@ -664,10 +661,7 @@ export function AllowanceSettlementSection({
 function AllowanceSettlementFrame({ children }: { children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2.5">
-      <SectionHeading
-        title="Allowance & settlement"
-        detail="How usage is paid"
-      />
+      <SectionHeading title="Payment" />
       <div className="border-aomi-border bg-aomi-raised rounded-card overflow-hidden border">
         {children}
       </div>

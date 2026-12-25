@@ -48,32 +48,32 @@ type InventorySource = Pick<
   counts: InventoryCounts;
 };
 
-const TABS: { value: HiddenTab; label: string; noun: string; why: string }[] = [
-  {
-    value: "unverified",
-    label: "Unverified",
-    noun: "unverified",
-    why: "Aomi could not verify these tokens or find a trusted price. Not in the total.",
-  },
-  {
-    value: "spam",
-    label: "Spam",
-    noun: "suspected spam",
-    why: "Hidden from the page. Names show as plain text, never as links.",
-  },
-  {
-    value: "hidden",
-    label: "Hidden",
-    noun: "hidden",
-    why: "You hid these tokens. Restore one to show it in its original category.",
-  },
-  {
-    value: "dust",
-    label: "Dust",
-    noun: "under $0.01",
-    why: "Worth under $0.01 each. Counted in the total, not listed.",
-  },
-];
+const TABS: { value: HiddenTab; label: string; noun: string; why?: string }[] =
+  [
+    {
+      value: "unverified",
+      label: "Unverified",
+      noun: "unverified",
+      why: "No trusted price. Not in the total.",
+    },
+    {
+      value: "spam",
+      label: "Spam",
+      noun: "suspected spam",
+      why: "Hidden from the page. Names show as plain text, never as links.",
+    },
+    {
+      value: "hidden",
+      label: "Hidden",
+      noun: "hidden",
+    },
+    {
+      value: "dust",
+      label: "Dust",
+      noun: "under $0.01",
+      why: "Worth under $0.01 each. Counted in the total, not listed.",
+    },
+  ];
 
 /** Rows drawn at first and per step as the list scrolls; the counts cover
  * every row. */
@@ -436,7 +436,11 @@ export function HiddenTokensSheet({
             ),
           }))}
         />
-        <p className="type-label text-aomi-muted font-normal">{current.why}</p>
+        {current.why ? (
+          <p className="type-label text-aomi-muted font-normal">
+            {current.why}
+          </p>
+        ) : null}
         {tab !== "dust" ? (
           <SearchField
             query={query}

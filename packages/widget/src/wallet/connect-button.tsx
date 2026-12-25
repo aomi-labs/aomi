@@ -91,7 +91,7 @@ const SingleConnectButton: FC<Omit<ConnectButtonProps, "families">> = ({
       : adapter.canDisconnect
         ? "Disconnect account"
         : "Connected account"
-    : "Connect account";
+    : "Sign in";
 
   return (
     <button

@@ -240,7 +240,7 @@ export function liveAgentDetailView(
           sub: healthWindow,
         },
         {
-          label: "Inflight",
+          label: "Active",
           value: inflight,
           sub: "Active turns now",
         },

@@ -410,7 +410,7 @@ export function PolicyChangePanel({
   } else if (state.change.state === "awaiting_admin") {
     const { change } = state;
     header = {
-      title: "Review policy change",
+      title: "Rule change",
       description: change.proposed_by.startsWith("agent:")
         ? "Aomi asks to change this wallet's policies."
         : "You asked to change this wallet's policies.",

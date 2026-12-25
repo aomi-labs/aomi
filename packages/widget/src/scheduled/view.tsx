@@ -17,7 +17,6 @@ function SignInPrompt() {
     <EmptyState
       icon={<FlowArrowIcon />}
       title="Your workflows are private"
-      description="Sign in to manage your private workflows, schedules and runs."
       action={
         <AomiButton variant="primary" onClick={() => openPicker()}>
           Sign in

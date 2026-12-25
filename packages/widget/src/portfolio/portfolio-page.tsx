@@ -309,7 +309,7 @@ function PortfolioContents() {
           <EmptyState
             icon={<WarningCircleIcon />}
             title="Couldn't read your portfolio"
-            description="Nothing is stored for these wallets yet and the read failed. Try again in a moment."
+            description="Try again in a moment."
             action={
               <AomiButton
                 onClick={() => portfolio.refresh()}
@@ -1072,7 +1072,6 @@ function WalletSwitcher({
         ) : (
           <MenuRow
             label="Watch an address"
-            detail="Track balances and positions"
             leading={<EyeIcon />}
             onClick={() => setWatching(true)}
           />
@@ -1424,13 +1423,7 @@ function EmptyPortfolio({
   const portfolio = usePortfolio();
   const names = wallets.map(walletTitle);
   if (!isEmpty(view)) {
-    return (
-      <EmptyState
-        icon={<EyeSlashIcon />}
-        title="No listed holdings"
-        description="Open Hidden tokens below to review excluded holdings and small balances."
-      />
-    );
+    return <EmptyState icon={<EyeSlashIcon />} title="No listed holdings" />;
   }
   if (
     portfolio.refreshFailed ||

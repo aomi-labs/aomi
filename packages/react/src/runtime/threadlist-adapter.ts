@@ -6,7 +6,11 @@ import type { AomiClient } from "@aomi-labs/client";
 import type { ThreadContext } from "../contexts/thread-context";
 import { initThreadControl, type ThreadMetadata } from "../state/thread-store";
 import type { ThreadControlState } from "../state/thread-store";
-import { DEFAULT_THREAD_TITLE, isPlaceholderTitle } from "./thread-title";
+import {
+  DEFAULT_THREAD_TITLE,
+  isGenericTitle,
+  isPlaceholderTitle,
+} from "./thread-title";
 import { parseTimestamp } from "./timestamp";
 
 // =============================================================================
@@ -38,7 +42,7 @@ function buildThreadLists(
     .map(
       ([id, meta]): ExternalStoreThreadData<"regular"> => ({
         id,
-        title: meta.title || DEFAULT_THREAD_TITLE,
+        title: isGenericTitle(meta.title) ? DEFAULT_THREAD_TITLE : meta.title,
         status: "regular",
       }),
     );
@@ -49,7 +53,7 @@ function buildThreadLists(
     .map(
       ([id, meta]): ExternalStoreThreadData<"archived"> => ({
         id,
-        title: meta.title || DEFAULT_THREAD_TITLE,
+        title: isGenericTitle(meta.title) ? DEFAULT_THREAD_TITLE : meta.title,
         status: "archived",
       }),
     );

@@ -51,10 +51,10 @@ describe("SvmWalletBindingGate", () => {
     view.rerender(<SvmWalletBindingGate />);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Connect and retry" }),
+      await screen.findByRole("button", { name: "Link and retry" }),
     );
     expect(
-      screen.getByText(/direct wallet transactions do not need this/i),
+      screen.getByText("Sign once to link it. No funds move."),
     ).toBeInTheDocument();
     await waitFor(() => expect(bind).toHaveBeenCalledOnce());
     expect(sendMessage).toHaveBeenCalledWith(
@@ -73,7 +73,7 @@ describe("SvmWalletBindingGate", () => {
     ];
     render(<SvmWalletBindingGate />);
     expect(
-      screen.queryByRole("button", { name: "Connect and retry" }),
+      screen.queryByRole("button", { name: "Link and retry" }),
     ).toBeNull();
   });
 });

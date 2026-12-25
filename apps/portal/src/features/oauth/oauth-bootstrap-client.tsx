@@ -152,7 +152,7 @@ export function OAuthBootstrapClient() {
           throw new Error(
             body?.message === "portal_session_changed"
               ? "Your portal account changed. Close this window and try again before choosing an account."
-              : "The secure handoff expired or could not be completed. Close this window and try again.",
+              : "This expired. Close the window and retry.",
           );
         }
         const authorization = body.authorization;

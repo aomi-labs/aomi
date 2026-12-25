@@ -190,7 +190,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
               <>
                 <Field label="Ledger scope">
                   <span className="text-aomi-muted type-meta">
-                    recipient bucket · may settle more than one priced call
+                    May cover several calls
                   </span>
                 </Field>
                 <Field label="Credits cleared">

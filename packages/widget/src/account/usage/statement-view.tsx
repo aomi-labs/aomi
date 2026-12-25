@@ -334,7 +334,7 @@ function ItemizedContent({
       {showSectionA && (
         <StatementSection
           title="Compute · off-chain"
-          subtitle="AI models + agent tool calls, in credits"
+          subtitle="In credits"
           total={formatUsd(sectionATotal)}
         >
           {showModels && (
@@ -389,13 +389,13 @@ function ItemizedContent({
           <span className="type-meta font-semibold">Where your money went</span>
           <div className="type-meta flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span>Aomi · model compute on managed/builtin</span>
+              <span>Aomi · models</span>
               <span className="font-mono tabular-nums">
                 {formatUsd(aomiTotal)}
               </span>
             </div>
             <div className="flex flex-col gap-1">
-              <span>The agents · tool + outcome fees</span>
+              <span>Agent fees</span>
               <div className="border-aomi-border flex flex-col gap-1 border-l pl-3">
                 {agentRecipients.map((a) => (
                   <div
@@ -412,13 +412,9 @@ function ItemizedContent({
             </div>
             <div className="text-aomi-muted flex items-center justify-between">
               <span>Your model provider</span>
-              <span>None (would show for BYOK)</span>
+              <span>–</span>
             </div>
           </div>
-          <span className="text-aomi-muted type-label">
-            These tool and outcome fees also appear on the agents&apos; own
-            builder statements as Aomi&apos;s take.
-          </span>
         </div>
       )}
     </div>

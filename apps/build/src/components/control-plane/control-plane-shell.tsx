@@ -547,8 +547,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
             <p>
               Your builder balance is{" "}
               {formatUsd(-builderDebt / 1_000_000)}
-              . Deploys are blocked and your live agents can’t answer chats
-              until you add funds.
+              . Agents can’t answer until you add funds.
             </p>
             {pathname !== "/settings/billing" ? (
               <Link

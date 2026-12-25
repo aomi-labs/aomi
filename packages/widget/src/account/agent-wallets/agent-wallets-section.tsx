@@ -193,9 +193,7 @@ export function AgentWalletsSection({
         </button>
       ) : null}
       {!live.length ? (
-        <p className="type-control text-aomi-muted px-4 py-3">
-          None yet. Add a wallet to start one.
-        </p>
+        <p className="type-control text-aomi-muted px-4 py-3">None yet</p>
       ) : null}
       {archived.length ? (
         <>
@@ -241,7 +239,7 @@ export function AgentWalletsSection({
         <ConfirmDialog
           open
           title={`Archive "${sheet.wallet.name}"?`}
-          description="It’s hidden from chats and connections, and nothing signs with it. Restore it any time."
+          description="It’s hidden and can’t sign. Restore it any time."
           confirmLabel="Archive"
           onOpenChange={(open) => !open && setSheet(null)}
           onConfirm={() =>

@@ -19,7 +19,7 @@ import type { SheetFlow } from "./use-sheet-flow";
 import type { SheetPurpose } from "./wallet-picker-context";
 import { AomiMark } from "@/ui/aomi-mark";
 import { Notice } from "@/ui/aomi/notice";
-import { BrandMark, ChoiceRow, SheetFootnote } from "./sheet-parts";
+import { BrandMark, ChoiceRow } from "./sheet-parts";
 
 /** One list: an agent wallet, social sign-in, then installed wallets and the rest. */
 export function ChooseStep({
@@ -101,11 +101,7 @@ export function ChooseStep({
             : "Add a wallet"
         }
         description={
-          mode === "sign-in"
-            ? purpose?.title
-              ? purpose.text
-              : "Your chats follow your account on any device."
-            : undefined
+          mode === "sign-in" && purpose?.title ? purpose.text : undefined
         }
         onClose={flow.close}
       />
@@ -124,9 +120,6 @@ export function ChooseStep({
                 </div>
               ))}
             </dl>
-            <p className="type-meta text-aomi-muted">
-              Your plan comes with you. Nothing moves until you approve it.
-            </p>
           </section>
         ) : purpose && !purpose.title ? (
           <p
@@ -167,7 +160,6 @@ export function ChooseStep({
                 {choices.map(walletRow)}
               </ListGroup>
             </section>
-            <SheetFootnote>You don’t need a wallet to connect.</SheetFootnote>
           </>
         ) : agent || alternatives.length || choices.length ? (
           <ListGroup>

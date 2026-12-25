@@ -172,8 +172,7 @@ export function ConsentWallets({
       ) : (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
           <CheckIcon className="mt-px size-3.5 shrink-0" />
-          Seeing a wallet never spends from it. Trades from sign-in wallets are
-          signed in that wallet.
+          Seeing a wallet never spends from it.
         </p>
       )}
     </div>

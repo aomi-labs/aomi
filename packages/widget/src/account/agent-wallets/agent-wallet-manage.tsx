@@ -9,7 +9,6 @@ import {
   PauseIcon,
   PencilSimpleIcon,
   QrCodeIcon,
-  ShieldCheckIcon,
   ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
 import {
@@ -160,7 +159,7 @@ export function AgentWalletManage({
                 paused
                   ? pausedAll && !wallet.paused
                     ? "Every agent wallet is paused"
-                    : "Nothing signs until you resume"
+                    : "Paused. Nothing signs."
                   : undefined
               }
               trailing={
@@ -302,10 +301,6 @@ export function ReceiveStep({
                   </Chip>
                 ))}
               </div>
-              <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-                <ShieldCheckIcon className="mt-px size-3.5 shrink-0" />
-                Only send assets on these networks.
-              </p>
             </section>
           </>
         ) : null}

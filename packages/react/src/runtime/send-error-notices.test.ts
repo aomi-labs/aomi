@@ -75,12 +75,7 @@ describe("send failure notices", () => {
   );
 
   it.each([
-    [
-      apiError(404, "session_not_found"),
-      false,
-      "Conversation unavailable",
-      true,
-    ],
+    [apiError(404, "session_not_found"), false, "Chat not found", true],
     [apiError(409, "execution_conflict"), false, "Account busy", undefined],
     [new Error("socket closed"), true, "Unable to confirm message", undefined],
     [

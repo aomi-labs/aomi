@@ -436,7 +436,7 @@ export function DraftReview({
         </AomiButton>
       )}
       <p className="text-aomi-muted type-meta">
-        Publishing creates a release. Promotion is a separate step.
+        Promote it to go live.
       </p>
       {onResume && (
         <AomiButton

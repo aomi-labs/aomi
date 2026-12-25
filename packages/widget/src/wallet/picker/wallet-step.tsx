@@ -41,9 +41,6 @@ export function ChainStep({ brand, flow }: { brand: string; flow: SheetFlow }) {
             onClick={() => flow.pickChain("svm")}
           />
         </ListGroup>
-        <SheetFootnote>
-          You can add the other network later from Settings.
-        </SheetFootnote>
       </div>
     </>
   );
@@ -80,7 +77,7 @@ export function WalletStep({
       case "connecting":
         return {
           title: `Check ${brand}`,
-          description: `Approve the connection in ${brand}. You’ll sign a message to prove the wallet is yours. No transaction is sent.`,
+          description: `Approve the connection in ${brand}. Then sign a message. Nothing is sent.`,
           action: <WaitingButton>Waiting for {brand}…</WaitingButton>,
           footnote: useAnother,
         };

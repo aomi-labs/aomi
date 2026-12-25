@@ -357,7 +357,7 @@ describe("packages modal", () => {
     expect(confirm.getByText("Remove Secret Tool?")).toBeTruthy();
     expect(
       confirm.getByText(
-        "It leaves your Library and your saved secrets for it are permanently deleted. To add it again you need a valid code from the publisher.",
+        "Its secrets are deleted. You’ll need a code to add it again.",
       ),
     ).toBeTruthy();
     fireEvent.click(confirm.getByRole("button", { name: "Cancel" }));
@@ -902,12 +902,12 @@ describe("packages modal", () => {
   it("lists the packages to connect as one group", async () => {
     installBackend([NEEDS_KEY, VERIFIED]);
     await renderModal();
-    fireEvent.click(screen.getByRole("button", { name: /^Needs a key/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Needs setup/ }));
     expect(
       within(screen.getByRole("main"))
         .getAllByRole("heading", { level: 2 })
         .map((h) => h.textContent),
-    ).toEqual(["Needs a key"]);
+    ).toEqual(["Needs setup"]);
     expect(screen.getAllByRole("article")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getAllByRole("article")).toHaveLength(2);

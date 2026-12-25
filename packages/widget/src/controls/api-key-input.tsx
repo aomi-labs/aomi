@@ -17,7 +17,7 @@ export type ApiKeyInputProps = {
 export const ApiKeyInput: FC<ApiKeyInputProps> = ({
   className,
   title = "Agent key",
-  description = "Private Agents need a key. Enter the one the Agent's builder shared with you.",
+  description = "Enter the key from the agent’s builder.",
 }) => {
   // The control context changes during every turn; only the key matters here.
   const { state, actions } = useApiKey();

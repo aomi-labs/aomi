@@ -314,10 +314,10 @@ describe("OAuthConsentClient", () => {
     render(<ConsentSheet {...verified} name="Claude" />);
     const button = screen.getByText("Switch account");
     fireEvent.click(button);
-    expect(await screen.findByText(/need to reconnect/)).toBeInTheDocument();
+    expect(await screen.findByText(/signs you out/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
-      expect(screen.queryByText(/need to reconnect/)).not.toBeInTheDocument(),
+      expect(screen.queryByText(/signs you out/)).not.toBeInTheDocument(),
     );
     expect(mocks.signOut).not.toHaveBeenCalled();
     fireEvent.click(button);

@@ -122,8 +122,6 @@ export function ScheduleList({
         empty={{
           icon: <CalendarBlankIcon />,
           title: "No schedules yet",
-          description:
-            "Schedule a saved workflow, or ask Aomi to run something at a time or on a condition.",
         }}
       />
     </>

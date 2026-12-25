@@ -1107,13 +1107,13 @@ export function coverageDetails(chains: readonly ChainCoverage[]) {
         );
       }
       if (row.balances_only) {
-        notes.add("Position readers unavailable");
+        notes.add("Not supported here");
       } else {
         for (const part of row.note?.split("; ") ?? []) {
           if (!part || part === "inventory incomplete, retry on next visit")
             continue;
           if (part === "no position readers loaded for this chain") {
-            notes.add("Position readers unavailable");
+            notes.add("Not supported here");
           } else if (part.includes("HTTP 403")) {
             notes.add("Provider denied access (HTTP 403)");
           } else notes.add(part);

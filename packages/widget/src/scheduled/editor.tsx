@@ -339,9 +339,8 @@ export function Write({
           ))}
         </div>
       )}
-      <p className="type-meta text-aomi-muted">
+      <p className="type-meta text-aomi-muted empty:hidden">
         {inputs.length > 0 && "Type $ in instructions to insert an input. "}
-        Choose values when you run or schedule.{" "}
         {initial && "Existing schedules stay pinned to their current version."}
       </p>
       {error && <Notice>{error}</Notice>}

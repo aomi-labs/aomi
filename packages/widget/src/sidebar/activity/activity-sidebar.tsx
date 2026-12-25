@@ -374,7 +374,7 @@ function ActivitySidebarContent() {
       <RunGroup title="Workflows" runs={activity.workflows} />
       <RunGroup title="Subagents" runs={activity.agents} />
       {policy.changes.length > 0 && (
-        <Group title="Review policy change" count={policy.changes.length}>
+        <Group title="Rule change" count={policy.changes.length}>
           <div className="flex flex-col gap-3">
             {policy.changes.map((change) => (
               <WaitingPolicyChange
@@ -391,7 +391,7 @@ function ActivitySidebarContent() {
         </Group>
       )}
       {policySignatures > 0 && (
-        <Group title="Sign policy on chain" count={policySignatures}>
+        <Group title="Sign rules" count={policySignatures}>
           <div className="flex flex-col gap-3">
             {policyWallets.signing.map((wallet) => (
               <WalletSignatures

@@ -318,7 +318,6 @@ export function TelegramLinkPanel({
                 ) : null}
                 <SheetFootnote>
                   Only continue if {handle ?? "this Telegram account"} is you.
-                  You can disconnect it later in Settings › Connections.
                 </SheetFootnote>
               </>
             ) : state.step === "linked" ? (

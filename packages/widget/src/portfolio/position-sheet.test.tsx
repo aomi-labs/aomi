@@ -73,7 +73,7 @@ describe("position sheet", () => {
     expect(sheet.getByText("1,000 USDC")).toBeVisible();
     expect(sheet.getByText("1,000")).toBeVisible();
     expect(sheet.getByText("Token mix")).toBeVisible();
-    expect(sheet.getByText(/can earn swap fees/)).toBeVisible();
+    expect(sheet.queryByText(/swap fees|your range/)).toBeNull();
     expect(sheet.getByText("100%")).toBeVisible();
     expect(sheet.getByText("0%")).toBeVisible();
     expect(sheet.queryByText(/tick|bin|bps/i)).toBeNull();
@@ -87,7 +87,7 @@ describe("position sheet", () => {
       legs: [leg, { ...leg, asset: "USDC", symbol: "USDC" }],
     });
     expect(sheet.getByRole("button", { name: "Above range" })).toBeVisible();
-    expect(sheet.getByText(/below the upper limit/)).toHaveClass(
+    expect(sheet.getByText(/below the upper price/)).toHaveClass(
       "bg-aomi-warning-tint",
     );
     expect(sheet.queryByText(/would need to/)).toBeNull();

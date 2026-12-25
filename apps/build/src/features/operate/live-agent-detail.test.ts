@@ -235,7 +235,7 @@ describe("liveAgentDetailView", () => {
       Credits: "–",
       "Credits / turn": "–",
       "P95 latency": "No samples",
-      Inflight: "Unavailable",
+      Active: "Unavailable",
       "Chat errors": "No samples",
       "Tool errors": "–",
       "Tx failures": "–",
@@ -251,7 +251,7 @@ describe("liveAgentDetailView", () => {
       errorRate: 0,
     });
     const kpis = liveAgentDetailView(payload).agent.detail.kpis;
-    expect(kpis.find((kpi) => kpi.label === "Inflight")).toMatchObject({
+    expect(kpis.find((kpi) => kpi.label === "Active")).toMatchObject({
       value: "0",
       sub: "Active turns now",
     });

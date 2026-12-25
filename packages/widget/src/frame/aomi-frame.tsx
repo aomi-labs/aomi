@@ -330,7 +330,7 @@ const Header: FC<HeaderProps> = ({
       ? "Workflows"
       : page.name === "portfolio"
         ? "Portfolio"
-        : meta?.title && meta.title !== "New Chat"
+        : meta?.title && meta.title.toLowerCase() !== "new chat"
           ? meta.title
           : null;
 

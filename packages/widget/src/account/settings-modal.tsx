@@ -135,8 +135,7 @@ function GateNotice({
         <>
           <span className="type-row text-aomi-fg">Finish signing in</span>
           <span className="type-meta text-aomi-muted max-w-sm">
-            Your wallet is connected, but your account session isn’t set up yet.
-            Sign in to view and manage your settings.
+            Sign in to see your settings.
           </span>
           {detail && <Notice className="max-w-sm text-left">{detail}</Notice>}
           <GateAction onClick={onRetry}>Sign in</GateAction>
@@ -144,13 +143,11 @@ function GateNotice({
       )}
       {status === "anonymous" && !walletConnected && (
         <>
-          <span className="type-row text-aomi-fg">Connect your account</span>
+          <span className="type-row text-aomi-fg">Sign in</span>
           <span className="type-meta text-aomi-muted max-w-sm">
-            Settings are tied to your account. Connect to view and manage them.
+            Sign in to see your settings.
           </span>
-          {onConnect && (
-            <GateAction onClick={onConnect}>Connect account</GateAction>
-          )}
+          {onConnect && <GateAction onClick={onConnect}>Sign in</GateAction>}
         </>
       )}
       {status === "error" && (
@@ -256,9 +253,7 @@ export function SettingsModal({
       >
         {status === "error" && (
           <div className="border-aomi-border bg-aomi-surface-2 text-aomi-muted type-meta rounded-control mb-5 flex items-center justify-between gap-3 border px-3.5 py-2.5">
-            <span>
-              Couldn’t refresh your account — some live data may be unavailable.
-            </span>
+            <span>Couldn’t refresh. Some data may be old.</span>
             <AomiButton variant="ghost" size="sm" onClick={retry}>
               Retry
             </AomiButton>

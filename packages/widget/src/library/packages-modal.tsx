@@ -553,7 +553,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           open
           tone="danger"
           title={`Remove ${removeRow.display_name}?`}
-          description="It leaves your Library and your saved secrets for it are permanently deleted. To add it again you need a valid code from the publisher."
+          description="Its secrets are deleted. You’ll need a code to add it again."
           confirmLabel="Remove"
           onConfirm={() => void remove(removeRow)}
           onOpenChange={() => setRemoveRow(null)}

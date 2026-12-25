@@ -464,10 +464,7 @@ function TelegramSheet({
       />
       <div className={sheetBody}>
         <section className="aomi-section-body">
-          <SectionHeader
-            title="Bots"
-            detail="Each bot uses only the wallets you allow it"
-          />
+          <SectionHeader title="Bots" />
           <ListGroup>
             {bots.map((row) => (
               <ChoiceRow

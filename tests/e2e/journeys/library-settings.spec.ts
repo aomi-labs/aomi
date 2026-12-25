@@ -52,7 +52,7 @@ test("Library and Settings reopen without rereading history or changing the conv
           dialog.getByRole("heading", { name: "Account", exact: true }),
         ).toBeVisible();
         await expect(
-          dialog.getByRole("button", { name: "Connect account", exact: true }),
+          dialog.getByRole("button", { name: "Sign in", exact: true }),
         ).toBeVisible();
       }
       if (name === "Open settings")

@@ -342,7 +342,6 @@ export function Hub({
           empty={{
             icon: <PlayIcon />,
             title: "No runs yet",
-            description: "Runs you start and scheduled reports appear here.",
           }}
         />
       )}

@@ -180,8 +180,7 @@ function AllowanceCard({ billing, plan }: { billing: Billing; plan: string }) {
         </div>
       ) : (
         <p className="type-meta text-aomi-muted pb-1">
-          Your plan has no monthly allowance. Usage is paid from your added
-          balance.
+          No monthly allowance on your plan.
         </p>
       )}
     </Card>
@@ -206,9 +205,6 @@ function BalanceCard({
             value={formatUsd(billing.balanceUsd)}
             className="type-amount"
           />
-          <span className="type-meta text-aomi-muted">
-            Used once your allowance runs out
-          </span>
         </div>
         <AomiButton variant="primary" onClick={onAddFunds}>
           <PlusIcon />
@@ -304,12 +300,7 @@ function Payments({
         <PaymentsTable entries={entries} maxHeight={full ? 520 : 254} />
       ) : (
         <div className={listGroupClass}>
-          <EmptyState
-            compact
-            icon={<ReceiptIcon />}
-            title="No payments yet"
-            description="Funds you add show up here with their receipts."
-          />
+          <EmptyState compact icon={<ReceiptIcon />} title="No payments yet" />
         </div>
       )}
     </section>

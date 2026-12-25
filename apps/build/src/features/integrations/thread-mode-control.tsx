@@ -54,7 +54,7 @@ export function ThreadModeControl({
         label="chats per person"
         text={
           tooltip ??
-          "One keeps each person in a single chat with the bot. Several lets them have separate chats. Either way, /new starts a fresh one."
+          "Each person has one chat or many. /new starts a fresh one."
         }
       />
     </div>

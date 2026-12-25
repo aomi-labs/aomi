@@ -90,7 +90,6 @@ export function AccountManagement({
       onSelect: () =>
         rename({
           title: "Rename account",
-          description: "How your account appears in Aomi.",
           value: user?.displayName ?? "",
           placeholder: visibleName,
           maxLength: 64,
@@ -187,11 +186,7 @@ export function AccountManagement({
           </div>
         ) : (
           <ListGroup>
-            <EmptyState
-              compact
-              title="No wallets yet"
-              description="Add a wallet to see it here."
-            />
+            <EmptyState compact title="No wallets yet" />
           </ListGroup>
         )}
       </section>

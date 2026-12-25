@@ -45,13 +45,9 @@ export function SvmWalletBindingGate() {
 
   return (
     <aside className="bg-background border-border z-popover rounded-card shadow-modal absolute right-4 bottom-24 w-[min(24rem,calc(100%-2rem))] border p-4">
-      <p className="type-row font-normal">
-        Connect your SVM wallet for hosted signing
-      </p>
+      <p className="type-row font-normal">Link your Solana wallet</p>
       <p className="text-muted-foreground type-row mt-1 font-normal">
-        Direct wallet transactions do not need this. This one-time signature
-        connects the wallet to your Aomi account so hosted signing can use its
-        account policy; it does not move funds.
+        Sign once to link it. No funds move.
       </p>
       <div className="mt-3 flex gap-2">
         <AomiButton
@@ -68,7 +64,7 @@ export function SvmWalletBindingGate() {
             });
           }}
         >
-          Connect and retry
+          Link and retry
         </AomiButton>
         <AomiButton onClick={() => setVisible(false)}>Not now</AomiButton>
       </div>

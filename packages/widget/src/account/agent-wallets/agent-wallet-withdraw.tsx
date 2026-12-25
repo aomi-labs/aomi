@@ -26,7 +26,7 @@ import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { Segmented } from "@/ui/aomi/segmented";
 import { Notice } from "@/ui/aomi/notice";
-import { SheetFootnote, WaitingButton } from "@/wallet/picker/sheet-parts";
+import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
@@ -373,7 +373,6 @@ function Assets({
             >
               <ListRow
                 title="Add a token by address"
-                description="For tokens we don’t list yet"
                 trailing={<PlusIcon className="text-aomi-muted size-4" />}
               />
             </button>
@@ -558,9 +557,6 @@ function Destination({
           />
         </ListGroup>
         {error ? <Notice>{error}</Notice> : null}
-        <SheetFootnote>
-          You approve it here. It doesn’t wait on any connection’s ask mode.
-        </SheetFootnote>
       </div>
       <SheetFooter>
         <AomiButton onClick={onClose} disabled={busy}>

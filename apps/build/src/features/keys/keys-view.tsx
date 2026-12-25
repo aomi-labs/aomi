@@ -148,7 +148,6 @@ export function KeysView() {
       <Card
         title="Builder keys"
         count={data.keys.length || undefined}
-        help="A key may publish and promote packages and agents, and set package secrets. It can do only what its capabilities allow. Keys are not tied to an agent."
         action={
           <span className="type-meta text-aomi-muted">For the CLI and CI</span>
         }

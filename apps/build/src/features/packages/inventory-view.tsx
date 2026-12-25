@@ -521,7 +521,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
         <Card
           title="From other publishers"
           count={foreign.length}
-          help="Packages other publishers made that your agents use. Their pages are in the Library in Aomi Chat."
+          help="Used by your agents."
           action={
             shared?.length ? (
               <span className="type-meta text-aomi-muted flex items-center gap-1.5 max-sm:hidden">

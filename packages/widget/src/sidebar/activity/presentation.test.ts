@@ -26,7 +26,7 @@ describe("reviewErrorTitle", () => {
     );
     expect(reviewErrorTitle(new Error("User rejected"))).toBe("User rejected");
     expect(reviewErrorTitle(new Error("commit_signed_out_of_compute"))).toMatch(
-      /ran out of compute, so nothing was sent/,
+      /timed out\. Nothing was sent/,
     );
     expect(reviewErrorTitle(new Error("commit_signed_would_fail"))).toMatch(
       /would fail now, so nothing was sent/,

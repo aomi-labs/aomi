@@ -75,18 +75,10 @@ type PaymentState = {
   retry: () => void;
 };
 
-const meta: Record<ViewKind, { title: string; summary?: string }> = {
+const meta: Record<ViewKind, { title: string }> = {
   transactions: { title: "Transactions" },
-  logs: {
-    title: "Logs",
-    summary:
-      "Review tool calls and model usage. Search and row filters apply to loaded records.",
-  },
-  observability: {
-    title: "Health",
-    summary:
-      "Review runtime metrics and past deployments. Check Agents for current readiness.",
-  },
+  logs: { title: "Logs" },
+  observability: { title: "Health" },
 };
 
 const capitalize = (text: string) =>
@@ -348,7 +340,6 @@ function Rows({
             size="page"
             title="Payment health"
             detail="24h activity"
-            help="Outstanding is the live recipient-bucket balance."
           />
           <div className="border-aomi-border bg-aomi-raised rounded-card type-meta grid grid-cols-2 gap-3 border px-4 py-3 lg:grid-cols-4">
             <div>
@@ -490,7 +481,7 @@ function Rows({
                     </div>
                   </div>
                   <div>
-                    <div className="text-aomi-muted">Inflight</div>
+                    <div className="text-aomi-muted">Active</div>
                     <div className="text-aomi-fg font-medium">
                       {formatCount(metrics.inflightRequests)}
                     </div>
@@ -726,7 +717,6 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     <div className={pageFrame}>
       <PageHeader
         title={meta[kind].title}
-        description={meta[kind].summary ? <p>{meta[kind].summary}</p> : null}
       />
       {view.repository && !listed ? (
         <PageBar>

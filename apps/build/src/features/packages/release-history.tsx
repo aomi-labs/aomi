@@ -64,11 +64,6 @@ export function ReleaseHistory({
       title={title}
       count={data.releases.length || undefined}
       origin="build"
-      help={
-        kind === "package"
-          ? "Upload a release locally or from CI. Which one is live is set here."
-          : "Publish releases from aomi.yaml and choose a configuration here. Agent readiness is shown above."
-      }
       footer={
         refusal ? (
           <span role="alert" className="text-aomi-danger">

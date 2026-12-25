@@ -156,11 +156,7 @@ describe("TelegramLinkPanel", () => {
       "1 trade waiting for approval will be cancelled. Nothing was signed.",
     ])
       expect(screen.getByText(line)).toBeTruthy();
-    expect(
-      screen.getByText(
-        "Only continue if @arixon is you. You can disconnect it later in Settings › Connections.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Only continue if @arixon is you.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });

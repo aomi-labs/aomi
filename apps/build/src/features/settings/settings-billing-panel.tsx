@@ -100,8 +100,7 @@ export function SettingsBillingPanel() {
       <div className="border-aomi-border bg-aomi-raised rounded-card border p-5">
         <h2 className="type-section-page">Builder credits</h2>
         <p className="text-aomi-muted mt-1 type-row font-normal">
-          Fund hosting and builder charges. Your personal Chat balance is
-          separate.
+          Pays for hosting.
         </p>
         <div className="type-amount my-5">
           {position ? dollars(position.balance_microusd) : "–"}
@@ -155,10 +154,6 @@ export function SettingsBillingPanel() {
       </div>
       <div className="border-aomi-border bg-aomi-raised rounded-card border p-4">
         <h3 className="type-section">Charges</h3>
-        <p className="text-aomi-muted mt-1 type-meta">
-          Posted charges already appear as debits in your credit ledger.
-          Historical uncollected charges do not reduce your balance.
-        </p>
         {statement?.range && (
           <p className="text-aomi-muted mt-2 type-meta">
             {formatDate(statement.range.fromDate)} –{" "}

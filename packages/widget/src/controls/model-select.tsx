@@ -52,7 +52,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
         aria-disabled={!failed}
         aria-busy={!failed}
         onClick={failed ? () => void getAvailableModels() : undefined}
-        title={failed ? "Couldn't load models. Click to retry." : undefined}
+        title={failed ? "Couldn’t load models." : undefined}
         className={cn(
           menuTriggerClass("ghost"),
           !failed && "cursor-default hover:bg-transparent",

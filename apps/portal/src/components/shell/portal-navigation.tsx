@@ -179,7 +179,8 @@ export function ChatUrl({
     const saved =
       metadata &&
       metadata.status !== "archived" &&
-      (isRemoteThread?.(currentThreadId) ?? metadata.title !== "New Chat")
+      (isRemoteThread?.(currentThreadId) ??
+        metadata.title.toLowerCase() !== "new chat")
         ? currentThreadId
         : null;
     if (saved === thread) return;

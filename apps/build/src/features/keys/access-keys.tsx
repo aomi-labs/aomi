@@ -214,13 +214,13 @@ export function AccessKeys() {
   return (
     <Card
       title="Activation codes"
-      help="People add the package with Activate package in the Aomi Chat Library. Revoking a code ends it for everyone who used it."
+      help="Revoking a code ends it for everyone."
       action={
         <HeaderNote>Codes that open a private package</HeaderNote>
       }
     >
       {packages.length === 0 ? (
-        <EmptyState compact title="No private packages" description="Every package you publish is listed in the Library, so none needs a code. A package that is not listed is private: codes open it." />
+        <EmptyState compact title="No private packages" description="Only unlisted packages need codes." />
       ) : (
         <>
           <ListPanel

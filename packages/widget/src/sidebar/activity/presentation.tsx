@@ -223,8 +223,7 @@ export function formatFeeSummary(
 
 /** Commit Service refused the signature: nothing was sent. */
 const REFUSED_SIGNED: Record<string, string> = {
-  commit_signed_out_of_compute:
-    "The wallet's added safety checks ran out of compute, so nothing was sent. Try again.",
+  commit_signed_out_of_compute: "Wallet checks timed out. Nothing was sent.",
   commit_signed_would_fail:
     "This transaction would fail now, so nothing was sent. Ask for a fresh quote.",
   commit_envelope_mismatch:

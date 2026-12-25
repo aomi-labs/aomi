@@ -225,7 +225,7 @@ describe("freshness and coverage", () => {
         label: "Balances only",
         affected: 8,
         total: 8,
-        notes: ["Position readers unavailable"],
+        notes: ["Not supported here"],
       },
       {
         id: "eip155:5042",

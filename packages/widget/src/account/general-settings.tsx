@@ -96,11 +96,7 @@ export function GeneralSettings({
   return (
     <div className="aomi-section-stack">
       <section className="aomi-section-body">
-        <SectionHeader
-          size="page"
-          title="Account overview"
-          help="Your plan's monthly allowance pays for usage first. Anything beyond it comes from the funds you add."
-        />
+        <SectionHeader size="page" title="Account overview" />
         {accountReady ? (
           <AccountSummaryCard
             primary={accountName}

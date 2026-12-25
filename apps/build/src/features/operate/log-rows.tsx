@@ -161,7 +161,7 @@ function PaymentDetail({
           title={String(details.receipt_id ?? "")}
         >
           {shortAddress(details.receipt_id ?? "") ||
-            (settled ? "–" : "awaiting recipient-bucket settlement")}
+            (settled ? "–" : "Not paid out yet")}
         </div>
       </div>
       {billingItems.length ? (

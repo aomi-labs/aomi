@@ -196,9 +196,6 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("Tx failures")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Payment health" })).toBeInTheDocument();
     expect(screen.getByText("24h activity")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "About Payment health" }),
-    ).toBeInTheDocument();
     expect(screen.getByText("Outstanding").nextElementSibling).toHaveClass(
       "text-aomi-warning",
     );
@@ -477,7 +474,7 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("Settlement amount")).toBeInTheDocument();
     expect(screen.getByText("Coinbase x402")).toBeInTheDocument();
     expect(screen.queryByText("ERC-20 transfers")).not.toBeInTheDocument();
-    expect(screen.getByText(/recipient bucket/i)).toBeInTheDocument();
+    expect(screen.getByText(/several calls/i)).toBeInTheDocument();
   });
 
   it("filters and expands partner payment ledger records in logs", async () => {
@@ -536,7 +533,7 @@ describe("OperateView transactions", () => {
     expect(screen.queryByText("Deployment activated")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Partner fee accrued · 100.00 credits"));
     expect(
-      screen.getByText(/awaiting recipient-bucket settlement/i),
+      screen.getByText("Not paid out yet"),
     ).toBeInTheDocument();
     expect(screen.getByText("Priced calls")).toBeInTheDocument();
     expect(screen.getByText("get_idle_assets")).toBeInTheDocument();

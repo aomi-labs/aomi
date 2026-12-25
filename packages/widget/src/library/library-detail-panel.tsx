@@ -336,8 +336,7 @@ export function LibraryDetailPanel({
               <div>
                 <span className="font-medium">Private package</span>
                 <p className="text-aomi-muted mt-1">
-                  Added with a code. This package is hidden from the public
-                  Library.
+                  Added with a code.
                 </p>
               </div>
             </div>

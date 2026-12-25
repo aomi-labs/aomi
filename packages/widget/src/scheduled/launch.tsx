@@ -363,16 +363,15 @@ export function Launch({
           {review.permission === "automatic" && (
             <p className="type-row flex gap-2">
               <LightningIcon className="mt-0.5 size-4 shrink-0" />
-              Allow this version and inputs to run without asking when your
-              agent wallet allows Instant. Wallet Rules still apply at signing.
+              Runs without asking. Wallet rules still apply.
             </p>
           )}
-          <p className="text-aomi-muted">
+          <p className="text-aomi-muted empty:hidden">
             {review.permission === "ask"
               ? askFirst(workflow) + " Nothing is sent until you sign."
               : review.permission === "automatic"
                 ? "Saving enables future runs. Nothing is sent now."
-                : "Each report will appear in Runs."}
+                : null}
             {review.condition && " The original schedule stays unchanged."}
           </p>
           {review.condition && (
@@ -485,13 +484,8 @@ export function Launch({
               </p>
             </section>
           )}
-          {!scheduled && !workflow.inputs.length && (
-            <p>
-              {workflow.description ||
-                (transactions
-                  ? "Aomi will simulate the transactions before you review them."
-                  : "Aomi will check the latest data and show the result here.")}
-            </p>
+          {!scheduled && !workflow.inputs.length && workflow.description && (
+            <p>{workflow.description}</p>
           )}
         </>
       )}

@@ -394,7 +394,7 @@ export function CreditCheckoutDialog({
         }
       : undefined;
 
-  let header: { title: string; description: string };
+  let header: { title: string; description?: string };
   let body: ReactNode;
   /** The popup's buttons; a step you leave by picking a row has none. */
   let actions: ReactNode;
@@ -420,8 +420,7 @@ export function CreditCheckoutDialog({
         </span>
         <p className="type-row mt-1">Adding funds isn’t available yet</p>
         <p className="type-meta text-aomi-muted mb-2 max-w-[300px]">
-          Card and crypto payments aren’t turned on here. Your monthly allowance
-          still refills each month.
+          Your monthly allowance still refills.
         </p>
       </div>
     );
@@ -474,8 +473,7 @@ export function CreditCheckoutDialog({
     header = { title: `Paying ${usd}`, description: "Confirming your payment" };
     body = (
       <p role="status" className="type-meta text-aomi-muted py-4 text-center">
-        This can take a few seconds. You can close this window; we’ll keep
-        checking.
+        You can close this window.
       </p>
     );
     actions =
@@ -550,10 +548,7 @@ export function CreditCheckoutDialog({
       </>
     );
   } else if (step === "method") {
-    header = {
-      title: `Pay ${usd}`,
-      description: "Choose how you want to pay.",
-    };
+    header = { title: `Pay ${usd}` };
     body = (
       <>
         <ListGroup>
@@ -645,7 +640,7 @@ export function CreditCheckoutDialog({
     const short = balance !== undefined && balance < BigInt(amount);
     header = {
       title: `Pay ${usd}`,
-      description: "USDC from your wallet, settled over x402",
+      description: "USDC from your wallet",
     };
     body = (
       <>

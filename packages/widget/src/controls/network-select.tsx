@@ -184,11 +184,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         <div className="px-4 pt-4 pb-3">
           <p className="text-aomi-fg type-meta flex items-center gap-1.5 font-medium">
             <GlobeIcon className="text-aomi-fg size-3.5" />
-            Every network, no switching
-          </p>
-          <p className="text-aomi-muted type-label mt-1">
-            Just say where. Aomi runs each step on the right network and bridges
-            between them when it needs to.
+            No need to switch networks.
           </p>
         </div>
         <ul

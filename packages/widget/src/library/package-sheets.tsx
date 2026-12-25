@@ -101,10 +101,7 @@ export function AddWithCodeSheet({
       onSubmit={async () => setError(await onActivate(code.trim()))}
       onClose={onClose}
     >
-      <FormField
-        label="Activation code"
-        hint="Codes come from the package’s builder."
-      >
+      <FormField label="Activation code">
         <input
           id="package-code"
           autoComplete="off"
@@ -153,7 +150,7 @@ export function ConnectSheet({
   return (
     <SheetForm
       title={`Connect ${row.display_name}`}
-      description="Add your secret once (usually an API key). It works in every chat."
+      description="Usually an API key."
       leading={<PackageTile id={row.id} iconUrl={packageIconUrl(row)} />}
       submit={replacing ? "Save" : "Connect"}
       canSubmit={complete && filled.length > 0}
@@ -194,10 +191,7 @@ export function ConnectSheet({
           </FormField>
         );
       })}
-      <Notice tone="neutral">
-        Stored encrypted in your Aomi account. The package’s code only receives
-        it during a call.
-      </Notice>
+      <Notice tone="neutral">Stored encrypted.</Notice>
     </SheetForm>
   );
 }

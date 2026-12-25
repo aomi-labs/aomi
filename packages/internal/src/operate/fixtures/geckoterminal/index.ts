@@ -51,7 +51,7 @@ export const geckoterminal: AgentFixture = {
       { label: "Tool errors", value: "1.9%" },
       { label: "Tx failures", value: "—" },
       { label: "P95 turn", value: "3.2 s" },
-      { label: "Inflight", value: "0" },
+      { label: "Active", value: "0" },
       { label: "Active users", value: "6", sub: "24h" },
       { label: "Credits", value: "0.78", sub: "0.043 / turn" },
       { label: "Fee accrued", value: "—", sub: "no priced streams" },

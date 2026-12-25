@@ -131,9 +131,7 @@ describe("AccountSettings", () => {
     expect(
       screen.getByText("Hosted by Aomi · all paused, nothing signs"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("None yet. Add a wallet to start one."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("None yet")).toBeInTheDocument();
     expect(
       vi
         .mocked(fetch)
