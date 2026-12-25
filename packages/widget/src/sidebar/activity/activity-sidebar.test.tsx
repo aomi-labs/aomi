@@ -215,12 +215,12 @@ describe("active transaction presentation", () => {
       event(9, callback, { type: "turn_state_changed", state: "complete" }),
     ];
     rerender(<ActivitySidebar />);
+    // Nobody was asked to sign it, so it stopped here.
     expect(
       card("Approve USDC").querySelector("[data-active-phase]"),
-    ).not.toBeNull();
-    expect(
-      card("Supply USDC").querySelector("[data-active-phase]"),
-    ).not.toBeNull();
+    ).toBeNull();
+    expect(card("Supply USDC").querySelector("[data-active-phase]")).toBeNull();
+    expect(screen.getByRole("heading", { name: /Not sent/ })).toBeVisible();
 
     // A later explicit confirmation admits the same staged sources. Their
     // origin remains the callback, but the new durable wallet request is live.
@@ -424,7 +424,7 @@ describe("active transaction presentation", () => {
     runtime.pendingActions = [];
     runtime.commits = [];
     runtime.commitController = undefined;
-    runtime.isRunning = false;
+    runtime.isRunning = true;
     runtime.events = [user(1, "turn-1"), staged];
     const { rerender } = render(<ActivitySidebar />);
     expect(screen.getByRole("heading", { name: "Working" })).toBeVisible();
@@ -433,6 +433,12 @@ describe("active transaction presentation", () => {
       screen.getByTestId(/^activity-(transaction|history-row)$/);
     expect(card().querySelector("[data-active-phase]")).not.toBeNull();
     expect(card()).toHaveAttribute("data-pending", "true");
+    // The turn ended without asking for it.
+    runtime.isRunning = false;
+    rerender(<ActivitySidebar />);
+    expect(screen.getByRole("heading", { name: "Not sent" })).toBeVisible();
+    expect(card().querySelector("[data-active-phase]")).toBeNull();
+    expect(card().querySelector('[class*="bg-aomi-accent"]')).toBeNull();
     runtime.events = [user(1, "turn-1"), staged, user(3, "turn-2")];
     rerender(<ActivitySidebar />);
     expect(card().querySelector("[data-active-phase]")).toBeNull();

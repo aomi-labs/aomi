@@ -1445,7 +1445,7 @@ describe("context steps", () => {
   });
 
   it("read as plain steps with their sizes", () => {
-    const { container, queryByText } = render(
+    const { container, getByText, queryByText } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
@@ -1453,8 +1453,8 @@ describe("context steps", () => {
       />,
     );
     expect(queryByText("Trimmed evm_commit_txs output")).toBeNull();
+    expect(getByText("Summarized earlier conversation")).toBeTruthy();
     const row = within(stepRow(container));
-    expect(row.getByText("Summarized earlier conversation")).toBeTruthy();
     expect(row.getByText("151k to 38k tokens")).toBeTruthy();
   });
 });
@@ -1513,15 +1513,14 @@ describe("reading a shortened output", () => {
     });
     const items = buildTraceItems([trimmed, ...reads.map(shown)], []);
     expect(items.map((item) => item.kind)).toEqual(["read"]);
-    const { container } = render(
+    const { container, getByText } = render(
       <WorkingTrace running={false} outcome="complete" items={items} />,
     );
     const row = within(
       container.querySelector<HTMLElement>(".aui-working-step")!,
     );
-    expect(row.getByText("Read saved result")).toBeTruthy();
+    expect(getByText("Read saved result")).toBeTruthy();
     expect(row.getByText("earlier step")).toBeTruthy();
-    fireEvent.click(row.getByText("Read saved result"));
     expect(container.querySelector("pre")?.textContent).toBe(
       JSON.stringify(JSON.parse(output), null, 2),
     );
@@ -1535,7 +1534,7 @@ describe("reading a shortened output", () => {
         items={buildTraceItems([trimmed, reads[0]], [])}
       />,
     );
-    expect(container.querySelector(".aui-working-step")).toHaveTextContent(
+    expect(container.querySelector(".aui-trace-burst")).toHaveTextContent(
       "read_tool_output",
     );
   });

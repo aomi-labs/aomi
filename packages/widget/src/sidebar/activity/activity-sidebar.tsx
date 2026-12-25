@@ -92,6 +92,7 @@ function ActivitySidebarContent() {
     commitController,
     currentThreadId,
     getThreadMetadata,
+    isRunning,
   } = useAomiRuntime();
   // Refs a scheduled run of this chat parked on its own hidden thread.
   const scheduled = (
@@ -263,6 +264,7 @@ function ActivitySidebarContent() {
         transaction={tx}
         reviewing={reviewing(tx)}
         current={(tx.sequence ?? -Infinity) > turnStart}
+        ended={!isRunning && !tx.commit && !tx.action}
         waitingFor={waitingFor}
         executing={
           Boolean(
@@ -345,7 +347,9 @@ function ActivitySidebarContent() {
       ? STATES.toSign
       : toSign.some((tx) => tx.commit || tx.action)
         ? STATES.confirming
-        : STATES.working
+        : toSign.length && !isRunning
+          ? STATES.notSent
+          : STATES.working
   ).label;
   // A new wallet request reopens a folded To sign.
   const [signOpen, setSignOpen] = useState(true);

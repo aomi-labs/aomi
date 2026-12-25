@@ -63,6 +63,36 @@ describe("interactive turn display", () => {
       );
     }
   });
+  it("says when a signature request never reached the wallet", () => {
+    const shown = render(
+      view([], {
+        ms: 1000,
+        steps: [
+          {
+            id: "s",
+            name: "evm_commit_txs",
+            result: {
+              status: "preparation_failed",
+              error: { code: "commit_service_unavailable" },
+            },
+            display: {
+              tier: 0,
+              icon: "glyph:sign",
+              title: {
+                done: "Requested swap",
+                running: "Requesting",
+                source: "model",
+              },
+              chips: [{ kind: "wallet", icon: "wallet:rabby", label: "Rabby" }],
+            },
+          },
+        ],
+      }),
+    );
+    expect(shown).toContain("Couldn’t open Rabby");
+    expect(shown).toContain("Nothing was sent");
+    expect(shown).not.toContain("Requested swap");
+  });
   it("keeps a late tool completion from swallowing the final answer or duplicating the draft", () => {
     const before = {
       ...text("Partial", "live"),

@@ -218,7 +218,7 @@ export const RowView: FC<{
   row: TraceRow<Step>;
   active: boolean;
   live: boolean;
-  /** The only row of a line that already names the group. */
+  /** The only row of a line that already says it. */
   alone?: boolean;
 }> = ({ row, active, live, alone }) => {
   if (row.kind === "group")
@@ -246,6 +246,7 @@ export const RowView: FC<{
       argsText={argsText}
       detailText={detailText}
       active={active && !view.done}
+      alone={alone}
       animate={false}
       animateUpdates={live}
     />

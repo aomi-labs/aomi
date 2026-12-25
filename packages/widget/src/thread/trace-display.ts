@@ -4,6 +4,7 @@ import {
   isPackageChip,
   parseRecord,
   showToolStep,
+  unopenedWallet,
   type TracePart,
   stepOutcome,
   traceDetails,
@@ -184,6 +185,19 @@ export function stepView(
       quiet: false,
       done,
       outcome,
+    };
+  // What the request was called still finds a later one like it.
+  const unopened = done && unopenedWallet(display, result);
+  if (unopened)
+    return {
+      tool: toolName,
+      icon: display.icon,
+      title: unopened.title,
+      chips: unopened.chips,
+      quiet: false,
+      done,
+      outcome,
+      display: { ...display, details: unopened.details },
     };
   const original = display;
   const skipped = done && outcome === "failed" && skippedStep(result);

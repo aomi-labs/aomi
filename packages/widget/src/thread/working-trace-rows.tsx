@@ -272,11 +272,15 @@ export const ToolStepRow: FC<{
   const toggle = () => hasDetail && setOpen((o) => !o);
   const { packages } = useTraceAttribution();
   const Icon = traceIcon(view.icon, packages);
-  // The host sends at most four chips and a status, in its order.
-  const chipKeys = chipKeysOf(view.chips);
-  const pills = pairMoves(view.chips);
+  // The host sends at most four chips and a status, in its order. Right under
+  // the line, one that the details repeat is left to them.
+  const chips = view.chips.filter(
+    (chip) => !bare || !details?.some(({ value }) => value === chip.label),
+  );
+  const chipKeys = chipKeysOf(chips);
+  const pills = pairMoves(chips);
   const keyOf = (pill: (typeof pills)[number]) =>
-    chipKeys[view.chips.indexOf("kind" in pill ? pill : pill[1])]!;
+    chipKeys[chips.indexOf("kind" in pill ? pill : pill[1])]!;
   const shone = useJustDone(viewKey ?? "", active) && !view.quiet;
   // A chip that arrives on a live row keeps its arrival class, so the next
   // render can't cut the pop short; the ones the row mounted with never pop.
@@ -338,7 +342,7 @@ export const ToolStepRow: FC<{
         </button>
       )}
 
-      {view.chips.length > 0 && (
+      {chips.length > 0 && (
         // A click on the pills opens the row too, except on a pill's own
         // button (an amount's exact value).
         <div
@@ -370,7 +374,7 @@ export const ToolStepRow: FC<{
           <div
             className={cn(
               "aui-working-step-detail flex flex-col gap-1.5",
-              bare ? view.chips.length > 0 && "mt-2.5" : "mt-3 ml-[26px]",
+              bare ? chips.length > 0 && "mt-2.5" : "mt-3 ml-[26px]",
             )}
           >
             {members ? (

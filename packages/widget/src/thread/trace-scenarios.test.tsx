@@ -206,17 +206,8 @@ describe("the playground scenarios, rendered from display", () => {
     expect(
       [...sign.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["Phantom", "Solana", "To sign"]);
-    // The wallet stays the lead mark; waiting is a muted mark after the title.
-    const marker = sign.querySelector(
-      ".aui-working-step-header > span:first-child",
-    )!;
-    expect(hasIcon(marker as HTMLElement, ClockIcon)).toBe(false);
-    expect(sign.querySelector('[data-status="waiting"]')).toHaveClass(
-      "text-aomi-muted",
-    );
-    expect(sign.querySelector(".aui-working-step-header")).toHaveTextContent(
-      "To sign",
-    );
+    // The line says it once.
+    expect(sign.querySelector(".aui-working-step-header")).toBeNull();
   });
 
   it("shows a stored swap on the preparation and on its simulation", () => {
@@ -938,6 +929,91 @@ describe("review scenarios, rendered", () => {
     ).toBeTruthy();
   });
 
+  describe("a signature that never reached the wallet", () => {
+    const asked = (result: unknown, extra: Partial<Display> = {}) =>
+      part(
+        "sign",
+        step("Requested", "Aave USDC withdrawal", {
+          tier: 0,
+          icon: "glyph:sign",
+          chips: [
+            BASE,
+            wallet("metamask", "MetaMask"),
+            status("failed", "Failed"),
+          ],
+          details: [{ label: "Account", value: "MetaMask" }],
+          ...extra,
+        }),
+        { toolName: "evm_commit_txs", argsText: '{"ids":[1]}', result },
+      );
+    const stopped = (error: object) => ({
+      status: "preparation_failed",
+      error,
+    });
+
+    it("says so on one line that opens straight to why", () => {
+      const { container } = renderParts([
+        asked(stopped({ code: "commit_service_unavailable", retryable: true })),
+      ]);
+      const line = lineOf(container.querySelector(".aui-trace-burst")!);
+      expect(titleOf(line)).toHaveTextContent("Couldn’t open MetaMask");
+      expect(pillsOf(line)).toEqual(["Nothing was sent"]);
+      fireEvent.click(line);
+      expect(container.querySelector(".aui-working-step-header")).toBeNull();
+      expect(rowChips(container).map((chip) => chip.textContent)).toEqual([
+        "MetaMask",
+      ]);
+      expect(
+        container.querySelector('[data-testid="trace-details"]'),
+      ).toHaveTextContent(
+        "WhyAomi’s transaction service didn’t answerMoneyNothing was sentWalletMetaMask",
+      );
+      expect(container).not.toHaveTextContent(/commit_service|Requested/);
+    });
+
+    it("keeps plain words for a code it doesn’t know", () => {
+      const { container } = renderParts([
+        asked(stopped({ code: "evm_something_new" }), {
+          chips: [{ ...wallet("w1", "Treasury"), icon: "glyph:wallet" }],
+        }),
+      ]);
+      expect(container).toHaveTextContent("Couldn’t open your wallet");
+      expect(container).toHaveTextContent("Aomi couldn’t prepare the request");
+      expect(container).not.toHaveTextContent("evm_something_new");
+    });
+
+    it.each([
+      ["rejected", { status: "rejected" }],
+      ["reverted", { error: { code: "execution_reverted" } }],
+      ["unknown", { status: "wallet_outcome_unknown", error: { code: "x" } }],
+      ["maybe held", stopped({ code: "commit_service_transport" })],
+      ["conflict", stopped({ code: "commit_service_conflict" })],
+    ])("keeps its own words when it was %s", (_, result) => {
+      const { container } = renderParts([asked(result)]);
+      expect(container).toHaveTextContent("Requested Aave USDC withdrawal");
+      expect(container).not.toHaveTextContent("Nothing was sent");
+    });
+
+    it("lets the same request that went through lead", () => {
+      const { container } = renderParts([
+        asked(stopped({ code: "commit_service_unavailable" })),
+        {
+          ...asked(
+            { ok: true },
+            { chips: [BASE, wallet("metamask", "MetaMask")] },
+          ),
+          toolCallId: "again",
+        },
+      ]);
+      const line = lineOf(
+        [...container.querySelectorAll<HTMLElement>(".aui-trace-burst")].at(
+          -1,
+        )!,
+      );
+      expect(line).not.toHaveTextContent("Couldn’t open");
+    });
+  });
+
   it("B1: a progress update is a running call, completion its answer", () => {
     const update = part("1", balance, {
       result: { status: "working" },
@@ -955,9 +1031,7 @@ describe("review scenarios, rendered", () => {
         items={buildTraceItems([{ ...update, running: false }], [])}
       />,
     );
-    expect(
-      firstRow(view.container).getByText("Checked ETH balance"),
-    ).toBeTruthy();
+    expect(view.getByText("Checked ETH balance")).toBeTruthy();
   });
 
   it("P7: the closed header is the newest step's own row, each new step rolling in", () => {
@@ -1405,8 +1479,8 @@ describe("review scenarios, rendered", () => {
     );
     const chip = container.querySelector('[data-chip="contract"]')!;
     expect(chip.querySelector('[data-testid="morpho-mark"]')).not.toBeNull();
-    expect(container.querySelector('[data-status="failed"]')).toHaveClass(
-      "text-aomi-muted",
+    expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
+      "Failed",
     );
   });
 
@@ -1435,12 +1509,7 @@ describe("review scenarios, rendered", () => {
         },
       }),
     ]);
-    const row = container.querySelector(".aui-working-step-header")!;
-    expect(container.querySelectorAll(".aui-working-step-header")).toHaveLength(
-      1,
-    );
-    expect(container).not.toHaveTextContent(output);
-    fireEvent.click(row);
+    expect(container.querySelectorAll(".aui-trace-burst")).toHaveLength(1);
     expect(container).toHaveTextContent("Chain read failed");
     expect(container).toHaveTextContent(output);
   });
@@ -1462,8 +1531,6 @@ describe("review scenarios, rendered", () => {
         },
       }),
     ]);
-    expect(container).not.toHaveTextContent("service unavailable");
-    fireEvent.click(container.querySelector(".aui-working-step-header")!);
     expect(container).toHaveTextContent("service unavailable");
   });
 
@@ -1510,7 +1577,6 @@ describe("review scenarios, rendered", () => {
     const { container } = renderParts([
       part("1", failed, { toolName: "save_schedule" }),
     ]);
-    fireEvent.click(container.querySelector(".aui-working-step-header")!);
     const details = container.querySelector('[data-testid="trace-details"]')!;
     expect(within(details as HTMLElement).getAllByText("Result")).toHaveLength(
       1,
@@ -1537,7 +1603,6 @@ describe("review scenarios, rendered", () => {
           result: { error: "internal response" },
         }),
       ]);
-      fireEvent.click(container.querySelector(".aui-working-step-header")!);
       const details = container.querySelector('[data-testid="trace-details"]');
       expect(details).toHaveTextContent(
         why === "Failed" ? "ResultFriday at 9" : "ReasonUnavailable",
@@ -1565,7 +1630,6 @@ describe("review scenarios, rendered", () => {
         },
       }),
     ]);
-    fireEvent.click(container.querySelector(".aui-working-step-header")!);
     expect(
       container.querySelector('[data-testid="trace-details"]'),
     ).toHaveTextContent("ReasonUpstream unavailable");
@@ -1598,7 +1662,6 @@ describe("review scenarios, rendered", () => {
     expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
       "Failed",
     );
-    fireEvent.click(container.querySelector(".aui-working-step-header")!);
     expect(
       container.querySelector('[data-testid="trace-details"]'),
     ).toHaveTextContent("Reasoneth_call execution failed");

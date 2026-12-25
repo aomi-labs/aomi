@@ -218,7 +218,10 @@ function inspect(root: Element) {
       };
     }),
     rows: all(root, "[data-replay-key]").map((row) => {
-      const button = row.querySelector(".aui-working-step-header")!;
+      // A line's only step is said by the line.
+      const button =
+        row.querySelector(".aui-working-step-header") ??
+        row.closest(".aui-trace-burst")!.querySelector(":scope > button")!;
       return {
         key: row.dataset.replayKey,
         members: row.dataset.members
@@ -226,10 +229,12 @@ function inspect(root: Element) {
           : undefined,
         message: row.closest<HTMLElement>("[data-message]")?.dataset.message,
         agent: row.closest<HTMLElement>("[data-agent-id]")?.dataset.agentId,
-        title: button.querySelector(".truncate")!.textContent,
+        title: button.querySelector(
+          '[data-testid="trace-burst-title"], .type-meta.truncate',
+        )!.textContent,
         icon: button.querySelector<HTMLElement>("[data-icon-key]")?.dataset
           .iconKey,
-        status: button.querySelector(".sr-only")!.textContent,
+        status: button.querySelector(".sr-only")?.textContent,
         quiet: !!row.querySelector("[data-quiet]"),
         chips: chips(row),
       };
@@ -449,7 +454,6 @@ it("joins pending and complete code activity once, in order, and detects a missi
     {
       key: "code:p:0",
       title: "Checked SOL balance",
-      status: "Done",
       icon: "glyph:coins",
       chips: [
         {

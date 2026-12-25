@@ -27,6 +27,7 @@ import {
   settleFailures,
   showToolStep,
   stepOutcome,
+  unopenedWallet,
   isFinished,
   closeFrame,
   replyFrame,
@@ -110,18 +111,21 @@ function step(item: Item, wallets: readonly PortfolioWalletInfo[]) {
     else if (stepOutcome(display, tool.result) === "success")
       display = portfolioReadDisplay(display, tool.result, wallets);
   }
+  const unopened = done && display && unopenedWallet(display, tool?.result);
+  if (unopened) display = { ...display!, details: unopened.details };
   const view: StepView = {
     tool: tool?.toolName,
     done,
     display,
     icon: display?.icon ?? "glyph:tool",
     title:
-      (done ? display?.title.done : display?.title.running) ??
+      ((unopened && unopened.title) ||
+        (done ? display?.title.done : display?.title.running)) ??
       run?.title ??
       tool?.toolName ??
       "Agent",
     quiet: !!display?.quiet,
-    chips: display?.chips ?? [],
+    chips: (unopened && unopened.chips) || (display?.chips ?? []),
     outcome: !done
       ? "waiting"
       : run && run.status !== "completed"

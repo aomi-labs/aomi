@@ -22,6 +22,8 @@ export const STATES = {
   failed: { label: "Failed", tone: "danger" },
   /** The person said no. */
   rejected: { label: "Rejected" },
+  /** The turn ended before anyone was asked to sign it. */
+  notSent: { label: "Not sent" },
   /** Nobody answered in time; nothing was sent. */
   expired: { label: "Expired" },
   /** The wallet was asked and what it did is unknown. */

@@ -323,6 +323,7 @@ export function TransactionCard({
   waitingFor,
   executing,
   current,
+  ended = false,
 }: {
   transaction: ActivityTransaction;
   reviewing?: boolean;
@@ -330,6 +331,8 @@ export function TransactionCard({
   executing: boolean;
   /** Staged in the current turn, including its callback turns. */
   current: boolean;
+  /** The turn is over and nobody was asked to sign it. */
+  ended?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const { title, label, Icon, mark } = useCardFace(tx);
@@ -341,8 +344,9 @@ export function TransactionCard({
   const active = current || tx.commit != null || tx.action?.state === "pending";
   const unfinished = !signed && !rejected && !failed && !terminal;
   const queued = unfinished && !executing ? waitingFor : undefined;
-  const moving = unfinished && !queued && (active || executing);
-  const pendingStyle = active && !signed && !rejected && !terminal;
+  const unsent = ended && unfinished && !executing;
+  const moving = unfinished && !unsent && !queued && (active || executing);
+  const pendingStyle = active && !unsent && !signed && !rejected && !terminal;
   const wrong = rejected || failed;
   // The stop it is at: where it goes on, or where it ended.
   const at =
@@ -353,8 +357,8 @@ export function TransactionCard({
           ? 2
           : 1
         : step;
-  // Refused, failed or expired: the way it came goes grey.
-  const over = wrong || (terminal && !signed);
+  // Refused, failed, expired or never sent: the way it came goes grey.
+  const over = wrong || unsent || (terminal && !signed);
   // A message is checked, not simulated: nothing runs on chain. A `signature`
   // (a sign Action, today a Solana message) goes straight to the wallet: no
   // review or safety check runs, so it has no such phase.
