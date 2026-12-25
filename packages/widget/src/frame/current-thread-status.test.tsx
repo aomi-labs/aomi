@@ -24,12 +24,12 @@ it("announces work and gives signature waits priority without replacing the stat
   expect(status).toHaveTextContent("Working");
   state.pendingActions = [{}];
   rerender(<CurrentThreadStatus />);
-  expect(status).toHaveTextContent("Waiting for your signature");
+  expect(status).toHaveTextContent("To sign");
   expect(status).toHaveAttribute("data-current-thread-status", "sign");
   state.pendingActions = [];
   state.commits = [{ state: "needs_signature" }];
   rerender(<CurrentThreadStatus />);
-  expect(status).toHaveTextContent("Waiting for your signature");
+  expect(status).toHaveTextContent("To sign");
   state.isRunning = false;
   state.commits = [];
   rerender(<CurrentThreadStatus />);
@@ -43,7 +43,7 @@ it("announces a commit waiting for approval as an amber wait", () => {
   render(<CurrentThreadStatus />);
   const status = screen.getByRole("status");
   expect(status).toHaveAttribute("data-current-thread-status", "sign");
-  expect(status).toHaveTextContent("Waiting for your approval");
+  expect(status).toHaveTextContent("To sign");
 });
 
 it("stops waiting once approved: Aomi signs", () => {

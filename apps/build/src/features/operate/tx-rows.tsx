@@ -13,7 +13,7 @@ import {
   PageBar,
   PageTools,
   StatusPill,
-  statusTone,
+  transactionState,
   formatCredits,
   formatDateTime,
   plural,
@@ -45,20 +45,15 @@ function Mono({ children }: { children: React.ReactNode }) {
   return <span className="break-all type-address">{children}</span>;
 }
 
+/** The state, and for one that landed how deep it is. */
 function statusDetail(tx: TxRow): string {
-  const svm = tx.family === "svm";
-  if (tx.status === "confirmed") {
-    return svm && tx.slot != null
-      ? `Finalized · slot ${tx.slot}`
-      : tx.confirmations != null
-        ? `Success · ${tx.confirmations} confirmations`
-        : "Success";
-  }
-  if (tx.status === "submitted") {
-    return svm ? "Processing · awaiting finality" : "Pending";
-  }
-  if (tx.status === "failed" || tx.status === "rejected") return "Reverted";
-  return "Awaiting signature";
+  const { label } = transactionState(String(tx.status));
+  if (tx.status !== "confirmed") return label;
+  if (tx.family === "svm")
+    return tx.slot != null ? `${label} · slot ${tx.slot}` : label;
+  return tx.confirmations != null
+    ? `${label} · ${tx.confirmations} confirmations`
+    : label;
 }
 
 function TxDetail({ tx }: { tx: TxRow }) {
@@ -81,7 +76,9 @@ function TxDetail({ tx }: { tx: TxRow }) {
           )}
         </Field>
         <Field label="Status">
-          <StatusPill tone={statusTone(tx.status)}>{statusDetail(tx)}</StatusPill>
+          <StatusPill tone={transactionState(String(tx.status)).tone}>
+            {statusDetail(tx)}
+          </StatusPill>
           {tx.revertReason ? (
             <div className="bg-aomi-danger-tint text-aomi-danger rounded-control mt-1.5 px-2.5 py-1.5 type-meta">
               {tx.revertReason}
@@ -228,11 +225,10 @@ function TxDetail({ tx }: { tx: TxRow }) {
   );
 }
 
-/** `confirmed` → `Confirmed`, as every other pill in Build reads. */
-const statusWord = (status: unknown) => {
-  const text = String(status ?? "");
-  return text.charAt(0).toUpperCase() + text.slice(1).replace(/_/g, " ");
-};
+export function TransactionStatus({ status }: { status: string }) {
+  const { label, tone } = transactionState(status);
+  return <StatusPill tone={tone}>{label}</StatusPill>;
+}
 
 export function TransactionRows({
   repository,
@@ -348,9 +344,7 @@ export function TransactionRows({
                       </div>
                     </td>
                     <td className={dataTable.td}>
-                      <StatusPill tone={statusTone(tx.status)}>
-                        {statusWord(tx.status)}
-                      </StatusPill>
+                      <TransactionStatus status={String(tx.status ?? "")} />
                     </td>
                     <td
                       className={`${dataTable.td} truncate whitespace-nowrap`}

@@ -28,6 +28,7 @@ import {
   sameWallet,
   timeUntil,
 } from "./policy-format";
+import { STATES } from "@/ui/aomi/states";
 
 /** The client a policy change is read and decided with. */
 export type PolicyClient = { account: Pick<AccountTransport, "policy"> };
@@ -272,7 +273,7 @@ export function PolicyChangeCard({
         >
           {signer
             ? busy === "approve"
-              ? "Waiting for wallet…"
+              ? STATES.signing.label
               : "Sign in wallet"
             : busy === "approve"
               ? "Approving…"

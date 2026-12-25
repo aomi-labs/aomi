@@ -5,8 +5,6 @@
 
 export type ChainFamily = "evm" | "svm";
 
-export type TxStatus = "confirmed" | "submitted" | "failed" | "created";
-
 export type TxRecord = {
   id: string;
   family: ChainFamily;
@@ -14,7 +12,8 @@ export type TxRecord = {
   ts: number;
   time: string;
   agent: string;
-  status: TxStatus;
+  /** As the host writes it. */
+  status: string;
   chain: string;
   from: string;
   fromLabel: string;

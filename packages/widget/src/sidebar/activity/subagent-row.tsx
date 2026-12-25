@@ -13,6 +13,7 @@ import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
 import { allowanceExhausted } from "@/thread/notice-codes";
 import { focusRing } from "./presentation";
+import { STATES } from "@/ui/aomi/states";
 
 export function SubagentRow({ agent }: { agent: TaskRunState }) {
   const [open, setOpen] = useState(false);
@@ -28,11 +29,11 @@ export function SubagentRow({ agent }: { agent: TaskRunState }) {
     agent.label || (workflow ? "Run workflow" : agent.agent || "Subagent");
   const status =
     agent.status === "completed"
-      ? "Completed"
+      ? STATES.done.label
       : agent.status === "running"
-        ? "Working"
+        ? STATES.working.label
         : agent.status === "failed"
-          ? "Failed"
+          ? STATES.failed.label
           : agent.status === "cancelled"
             ? "Cancelled"
             : "Stalled";

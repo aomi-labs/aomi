@@ -69,10 +69,10 @@ React chat widget and for first-party host composition.
 - Saved workflows, schedules and runs use Portfolio’s tab and Ledger row
   styles. Workflow details, editing, launch and review keep one backdrop.
   Wallet connection and app connection steps use the same transitions.
-- Workflows keeps its tabs visible while scrolling. Needs you shows up to
+- Workflows keeps its tabs visible while scrolling. To sign shows up to
   three recent runs waiting for a signature, approval or review on Saved
   and Scheduled. Runs lists waiting items first, then groups the rest by
-  day. Scheduled groups active, paused and finished schedules. Sorting by
+  day. Scheduled groups active, paused and done schedules. Sorting by
   status removes the grouping. Saved shows the latest non-test result in
   the recent run history. The row shortcut opens the usual launch form.
 - Portfolio filters can search individual positions, protocols, wallets,

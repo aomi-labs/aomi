@@ -50,6 +50,7 @@ import { PendingMark } from "@/ui/aomi/status-pill";
 import { useAccountCredits } from "@/account/use-account-credits";
 import { billingFromPosition } from "./format";
 import { formatAmount, formatUsd } from "@/lib/format";
+import { STATES } from "@/ui/aomi/states";
 
 const CardForm = lazy(() => import("./card-form"));
 const chains = [mainnet, arbitrum, base, optimism, baseSepolia];
@@ -758,7 +759,7 @@ export function CreditCheckoutDialog({
           onClick={() => void payWallet()}
         >
           {busy
-            ? "Confirm in your wallet…"
+            ? STATES.signing.label
             : !connected
               ? "Connect wallet"
               : `Pay ${usdc}`}

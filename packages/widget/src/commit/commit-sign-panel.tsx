@@ -41,11 +41,11 @@ import {
   olderReviewRef,
   refusedSigned,
   reviewErrorTitle,
-  SENT_LABEL,
 } from "@/sidebar/activity/presentation";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions } from "./commit-transactions";
 import { ago } from "@/lib/format";
+import { STATES } from "@/ui/aomi/states";
 
 const CommitApprovePanel = lazy(() =>
   import("./approval").then((module) => ({
@@ -143,7 +143,9 @@ export function CommitSignPanel({
       lifecycle.phase === "submitted");
   // The leg is out and Commit Service has not confirmed it yet.
   const pendingLabel =
-    !terminal && !message && commitSent(view) ? SENT_LABEL : undefined;
+    !terminal && !message && commitSent(view)
+      ? STATES.confirming.label
+      : undefined;
   // Every member is out (or finished): nothing is left to sign here, so the
   // page drops the review for one "sent" screen. A batch still sending its
   // later members keeps the review, its button saying where it stands.
@@ -356,7 +358,7 @@ export function CommitSignPanel({
           )}
           {!terminal && (
             <p role="status" className="type-meta text-aomi-muted">
-              {SENT_LABEL}
+              {STATES.confirming.label}
             </p>
           )}
         </>
@@ -414,7 +416,7 @@ export function CommitSignPanel({
 
   if (settled.confirmed)
     return done(
-      message ? "Message signed" : "Transaction confirmed",
+      message ? "Message signed" : STATES.confirmed.label,
       goBack,
       review ? (
         // As the panel's History: a confirmed line that opens the explorer.
@@ -430,12 +432,13 @@ export function CommitSignPanel({
       ),
       backButton(true),
     );
+  // The wallet was asked: what it did may still land.
+  const asked = handle.members.some((member) => member.view.wallet_attempt);
   if (settled.failed?.state === "expired")
     return done(
-      "This request expired",
-      // The wallet was asked: what it did may still land.
-      handle.members.some((member) => member.view.wallet_attempt)
-        ? "We couldn’t confirm what your wallet did. Check its activity before you ask again."
+      (asked ? STATES.unknown : STATES.expired).label,
+      asked
+        ? "It may have sent this. Look at its activity before you ask again."
         : (goBack ?? "Nothing was signed. Ask again in the chat."),
       <ClockIcon className="text-aomi-muted size-12" />,
       backButton(false),
@@ -447,7 +450,7 @@ export function CommitSignPanel({
       <>
         {review ? <CommitTransactions handle={handle} review={review} /> : null}
         <p role="status" className="type-meta text-aomi-muted">
-          {SENT_LABEL}
+          {STATES.confirming.label}
         </p>
       </>,
       backButton(false),

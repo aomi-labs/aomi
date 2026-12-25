@@ -10,7 +10,6 @@ import type {
   LogRecord,
   TxRecord,
 } from "./fixtures/types";
-import type { TxStatus } from "./fixtures/types";
 import {
   ago,
   formatCount,
@@ -36,15 +35,6 @@ export type LiveAgentDetailView = {
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-function txStatus(status: string): TxStatus {
-  if (["confirmed", "landed", "success"].includes(status)) return "confirmed";
-  if (["submitted", "broadcast", "inflight"].includes(status))
-    return "submitted";
-  if (["failed", "rejected", "reverted", "expired"].includes(status))
-    return "failed";
-  return "created";
-}
-
 function transactionRow(tx: OperateTransaction, agent: string): TxRecord {
   const family: ChainFamily =
     tx.family === "svm" || (!tx.family && tx.slot) ? "svm" : "evm";
@@ -54,7 +44,7 @@ function transactionRow(tx: OperateTransaction, agent: string): TxRecord {
     ts: tx.createdAt,
     time: new Date(tx.createdAt * 1000).toISOString(),
     agent,
-    status: txStatus(tx.status),
+    status: tx.status,
     chain: chainLabel(tx),
     from: tx.fromAddress,
     fromLabel: tx.fromLabel ?? tx.fromAddress,

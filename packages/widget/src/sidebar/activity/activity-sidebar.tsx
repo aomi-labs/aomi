@@ -67,6 +67,7 @@ import { ReviewPageSize } from "./wallet-impact";
 import { WalletReview } from "./wallet-review";
 import { PHONE_QUERY, useActivityPanel } from "./activity-panel-context";
 import { FoldCaret } from "@/ui/aomi/fold";
+import { STATES } from "@/ui/aomi/states";
 
 const ScheduledApproval = lazy(() =>
   import("@/commit/approval").then((module) => ({
@@ -313,13 +314,13 @@ function ActivitySidebarContent() {
   const history = transactions.filter((tx) => !toSign.includes(tx));
   const fit = usePanelFit(railRef, showRail && !sheet, toSign.length);
   const hasToSign = Boolean(toSign.length || waiting || queue.length);
-  const transactionTitle = signing
-    ? "To sign"
-    : waiting
-      ? "Needs review"
+  const transactionTitle = (
+    signing || waiting
+      ? STATES.toSign
       : toSign.some((tx) => tx.commit || tx.action)
-        ? "In progress"
-        : "Prepared";
+        ? STATES.confirming
+        : STATES.working
+  ).label;
   // A new wallet request reopens a folded To sign.
   const [signOpen, setSignOpen] = useState(true);
   useEffect(() => {
@@ -410,13 +411,10 @@ function ActivitySidebarContent() {
           onOpenChange={setSignOpen}
           summary={
             waiting ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="bg-aomi-warning size-1.5 rounded-full"
-                />
-                waiting for you
-              </span>
+              <span
+                aria-hidden="true"
+                className="bg-aomi-warning block size-1.5 rounded-full"
+              />
             ) : undefined
           }
         >

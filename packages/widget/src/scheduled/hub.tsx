@@ -16,6 +16,7 @@ import {
 } from "@/icons/ui-icons";
 import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { AomiButton } from "@/ui/aomi/button";
+import { STATES } from "@/ui/aomi/states";
 import { PageBar } from "@/ui/aomi/page-bar";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
@@ -70,6 +71,8 @@ const toneIcons = {
   accent: ArrowsClockwiseIcon,
   neutral: ProhibitIcon,
 };
+/** Grey states that still move on their own. */
+const moving: string[] = [STATES.working.label, STATES.confirming.label];
 
 export function Hub({
   owner,
@@ -308,7 +311,9 @@ export function Hub({
           filters={[
             ...new Map(
               runs.map(runState).map(({ label, tone = "neutral" }) => {
-                const Icon = toneIcons[tone];
+                const Icon = moving.includes(label)
+                  ? ArrowsClockwiseIcon
+                  : toneIcons[tone];
                 return [label, { id: label, leading: <Icon /> }];
               }),
             ).values(),
@@ -330,7 +335,7 @@ export function Hub({
               status,
               search: source + " " + fullTime(r.started_at),
               filters: [status.label],
-              group: needsYou(r) ? "Needs you" : dayLabel(r.started_at),
+              group: needsYou(r) ? STATES.toSign.label : dayLabel(r.started_at),
               open: () => open("runs", r.thread_id),
             };
           })}

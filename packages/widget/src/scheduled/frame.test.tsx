@@ -377,7 +377,7 @@ it("opens a report outside the recent list, and says so once it is gone", async 
       <Nav />
     </ScheduledProvider>,
   );
-  expect(screen.getByText("Run failed")).toBeTruthy();
+  expect(screen.getByText("Failed")).toBeTruthy();
   fireEvent.click(screen.getByText("Open report"));
   expect(await screen.findByText("Final answer")).toBeTruthy();
   expect(runtime.account.getWorkflowRun).toHaveBeenLastCalledWith(
@@ -511,7 +511,7 @@ it("recovers a durable completed report on origin chat reload and opens its run"
     </ScheduledProvider>,
   );
 
-  expect(screen.getByText("Report ready")).toBeTruthy();
+  expect(screen.getByText("Done")).toBeTruthy();
   expect(screen.getByText("ETH crossed $4,000")).toBeTruthy();
   await waitFor(() => expect(runtime.account.listScheduled).toHaveBeenCalled());
   expect(runtime.refreshThread).not.toHaveBeenCalled();
@@ -591,11 +591,11 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   fireEvent.click(navButton);
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(screen.getByText("Run final attempt")).toBeTruthy();
-  expect(screen.getByText("Running")).toBeTruthy();
-  expect(screen.queryByText("Last run failed")).toBeNull();
+  expect(screen.getByText("Working")).toBeTruthy();
+  expect(screen.queryByText("Failed")).toBeNull();
 
   fireEvent.click(screen.getByLabelText("Filter schedules"));
-  fireEvent.click(await screen.findByText("Finished"));
+  fireEvent.click(await screen.findByText("Done"));
   expect(screen.queryByText("Run final attempt")).toBeNull();
 });
 
@@ -676,7 +676,7 @@ it("finds another saved report by reading within the same minute", async () => {
   fireEvent.change(history.getByRole("textbox", { name: "Search runs" }), {
     target: { value: "1.42" },
   });
-  fireEvent.click(history.getByText("Completed"));
+  fireEvent.click(history.getByText("Done"));
   expect(await screen.findByText("Health factor 1.42")).toBeVisible();
   expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
 });
@@ -994,20 +994,18 @@ it("puts runs that need the person first on every tab and groups the rest by day
     started_at: 10,
   });
   fireEvent.click(screen.getByText(/^Tasks/));
-  const needs = within(
-    await screen.findByRole("region", { name: "Needs you" }),
-  );
+  const needs = within(await screen.findByRole("region", { name: "To sign" }));
   expect(needs.getAllByRole("button")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: /^Runs/ }));
-  expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "To sign" })).toBeNull();
   const groups = screen.getAllByRole("heading", { level: 3 });
   expect(groups.map((group) => group.textContent)).toEqual([
-    "Needs you1",
+    "To sign1",
     expect.stringMatching(/19(69|70)1$/),
   ]);
 });
 
-it("opens only actionable runs in Needs you and skips test runs", async () => {
+it("opens only actionable runs in To sign and skips test runs", async () => {
   const waiting = {
     ...sampleRun,
     permission: "ask",
@@ -1017,15 +1015,11 @@ it("opens only actionable runs in Needs you and skips test runs", async () => {
   openReceipt(waiting, { ...waiting, thread_id: "trial", test: true });
   runtime.account.getWorkflowRun.mockResolvedValue({ run: waiting });
   fireEvent.click(screen.getByText(/^Tasks/));
-  const queue = within(
-    await screen.findByRole("region", { name: "Needs you" }),
-  );
+  const queue = within(await screen.findByRole("region", { name: "To sign" }));
   expect(queue.getByRole("button")).toHaveTextContent("1 transaction");
   fireEvent.click(screen.getByText("Scheduled"));
   fireEvent.click(
-    within(screen.getByRole("region", { name: "Needs you" })).getByRole(
-      "button",
-    ),
+    within(screen.getByRole("region", { name: "To sign" })).getByRole("button"),
   );
   await screen.findByText("Wallet review");
   expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
@@ -1771,9 +1765,9 @@ it("keeps the correct balance and instruction references through a field rename"
 
 it.each([
   ["needs_signature", "To sign"],
-  ["partial", "Partly completed"],
+  ["partial", "Partly done"],
   ["confirmed", "Confirmed"],
-  ["interrupted", "Interrupted"],
+  ["interrupted", "Failed"],
 ] as const)(
   "shows %s consistently in Scheduled and its history",
   async (status, label) => {
@@ -1782,7 +1776,7 @@ it.each([
     openWorkflows(workflow, [{ ...job, last_run: latest }]);
     fireEvent.click(await screen.findByText("Scheduled"));
     expect(await screen.findByText(label)).toBeVisible();
-    expect(screen.queryByText("Report ready")).toBeNull();
+    expect(screen.queryByText("Done")).toBeNull();
     fireEvent.click(await screen.findByText(job.intent));
     await waitFor(() =>
       expect(screen.getAllByText(label).length).toBeGreaterThan(1),

@@ -48,6 +48,7 @@ import {
   focusRing,
 } from "./presentation";
 import { Disclosure, Fold, FoldCaret } from "@/ui/aomi/fold";
+import { STATES } from "@/ui/aomi/states";
 
 /** The panel's one decision: 40 px high, with every button's corner. Labels
  * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
@@ -253,7 +254,7 @@ export function TransactionReview({
     approveLabel || !progress ? action : [`Send ${progress}`, progress];
   const busy = approving || submitting;
   const sending = busy && !rejecting;
-  const busyLabel = pendingLabel ?? (signs ? "Signing…" : "Sending…");
+  const busyLabel = pendingLabel ?? STATES.signing.label;
   const split = Boolean(onApproveAll && batchProgress && !busy);
   const signers =
     request.type === "sign"

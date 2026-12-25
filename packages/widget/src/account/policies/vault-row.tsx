@@ -20,6 +20,7 @@ import {
 } from "./vault-model";
 import type { WithdrawAsset } from "./vault-withdraw";
 import { Fold } from "@/ui/aomi/fold";
+import { STATES } from "@/ui/aomi/states";
 
 export type ReadBalances = (
   tokens: readonly VaultToken[],
@@ -299,7 +300,7 @@ export function VaultRow({
                 disabled={busy || !signer.canSign}
                 onClick={() => void submit()}
               >
-                {busy ? "Waiting for wallet…" : "Sign and send"}
+                {busy ? STATES.signing.label : "Sign and send"}
               </AomiButton>
               <AomiButton
                 variant="ghost"

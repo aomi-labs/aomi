@@ -105,7 +105,6 @@ import {
   ShowMoreButton,
   TokenMark,
   TokenTile,
-  toneText,
 } from "./parts";
 import { HiddenTokensSheet, type HiddenTab } from "./hidden-tokens-sheet";
 import { MarketSheet } from "./position-sheet";
@@ -114,6 +113,7 @@ import { ago, formatAmount, formatCount } from "@/lib/format";
 import { Disclosure } from "@/ui/aomi/fold";
 import { FadeNext } from "@/ui/aomi/motion";
 import { RollingNumber } from "@/ui/aomi/rolling-number";
+import { toneText } from "@/ui/aomi/status-pill";
 
 type Layout = "cards" | "ledger";
 type Section = "All" | "Tokens" | "Positions";

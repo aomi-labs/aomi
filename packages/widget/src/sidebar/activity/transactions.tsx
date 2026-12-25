@@ -34,6 +34,8 @@ import { traceIcon } from "@/thread/trace-icons";
 import { faceOf, type ActivityTransaction } from "./model";
 import { focusRing } from "./presentation";
 import { tokenChainLabel } from "@/lib/format";
+import { STATES, type StateLabel } from "@/ui/aomi/states";
+import { toneText } from "@/ui/aomi/status-pill";
 
 /** Where a transaction stands, shared by its card, its History row and the
  * panel's To sign / History split. */
@@ -62,7 +64,7 @@ export function transactionProgress(tx: ActivityTransaction) {
     result?.status === "rejected" ||
     tx.action?.state === "rejected";
   // An expired commit is a request nobody answered: nothing was sent and
-  // nothing failed, so it reads "Not sent". So does one that failed only
+  // nothing failed, so it reads "Expired". So does one that failed only
   // because the commit it waited on did (an expired approval before a swap).
   const failed =
     (tx.commit?.state === "failed" &&
@@ -449,40 +451,39 @@ export function HistoryRow({
   const confirmed = tx.commit?.state === "confirmed";
   const bridge = confirmed && !failed && !rejected ? tx.bridge : undefined;
   // An expired commit whose wallet request went out can still land: Commit
-  // Service reconciles a late hash. "Not sent" would invite a second payment.
+  // Service reconciles a late hash. "Expired" would invite a second payment.
   const unresolved = Boolean(tx.commit?.wallet_attempt);
-  const status = rejected
-    ? { word: "Rejected", tone: "muted" as const }
+  const status: StateLabel = rejected
+    ? STATES.rejected
     : failed
-      ? { word: "Failed", tone: "danger" as const }
+      ? STATES.failed
       : confirmed
-        ? {
-            word: bridge ? "Source confirmed" : "Confirmed",
-            tone: "done" as const,
-          }
+        ? bridge
+          ? { ...STATES.confirmed, label: "Source confirmed" }
+          : STATES.confirmed
         : signed
-          ? { word: "Sent", tone: "done" as const }
+          ? STATES.confirming
           : unresolved
-            ? { word: "Unresolved", tone: "muted" as const }
-            : { word: "Not sent", tone: "muted" as const };
+            ? STATES.unknown
+            : STATES.expired;
   const hash = tx.commit
     ? projectCommitLifecycle(tx.commit).transactionId
     : undefined;
   const chain =
     tx.family === "svm" ? normalizeSolanaCluster(tx.cluster) : tx.chainId;
   const href =
-    status.tone === "done" && hash && chain != null
+    (confirmed || signed) && !rejected && !failed && hash && chain != null
       ? explorerUrl(chain, "tx", hash)
       : null;
   const word = (
     <span
       className={cn(
         "type-meta inline-flex items-center gap-1 whitespace-nowrap transition-colors motion-reduce:transition-none",
-        status.tone === "danger" ? "text-aomi-danger" : "text-aomi-muted",
+        toneText[status.tone ?? "neutral"],
         href && "group-hover/row:text-aomi-fg",
       )}
     >
-      {status.word}
+      {status.label}
       {href ? (
         <ArrowSquareOutIcon
           className="size-3 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px motion-reduce:transition-none"
@@ -539,7 +540,7 @@ export function HistoryRow({
           href={href}
           target="_blank"
           rel="noreferrer"
-          aria-label={`${title}, ${status.word}. Open in the explorer`}
+          aria-label={`${title}, ${status.label}. Open in the explorer`}
           className={cn(focusRing, rowClass)}
           data-testid="activity-history-row"
         >

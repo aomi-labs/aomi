@@ -23,6 +23,7 @@ import {
 } from "@aomi-labs/client/trace";
 import { testIds } from "@/test-ids";
 import { Fold } from "@/ui/aomi/fold";
+import { STATES } from "@/ui/aomi/states";
 
 /**
  * The primitive rows shared by the mother trace (`working-trace.tsx`) and a
@@ -64,17 +65,15 @@ const chipKeysOf = (chips: readonly DisplayChip[]): string[] => {
 };
 
 /** How a step stands, for screen readers and the status mark; a failed one
- * in the host's words ("Not sent"). */
+ * in the host's words. */
 const statusText = (view: StepView): string =>
   !view.done
-    ? "Running"
+    ? STATES.working.label
     : view.outcome === "failed"
-      ? (statusLabel(view) ?? "Failed")
+      ? (statusLabel(view) ?? STATES.failed.label)
       : view.outcome === "waiting"
-        ? "Waiting"
-        : view.outcome === "unknown"
-          ? "Finished"
-          : "Done";
+        ? STATES.toSign.label
+        : STATES.done.label;
 
 /** A failed or waiting step's mark after its title, in the muted ink. */
 const StatusMark: FC<{ view: StepView }> = ({ view }) => {

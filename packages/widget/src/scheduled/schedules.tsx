@@ -10,7 +10,8 @@ import {
   PulseIcon,
 } from "@/icons/ui-icons";
 import { ScheduledContext, useOpenWorkflows } from "./frame";
-import { WorkflowLedger, type StateLabel } from "./ledger";
+import { STATES, type StateLabel } from "@/ui/aomi/states";
+import { WorkflowLedger } from "./ledger";
 import { LoadState } from "./load-state";
 import { Mark } from "./mark";
 import { cadence, requiresDecision, runState, shortTime } from "./model";
@@ -22,20 +23,20 @@ export function scheduleStatus(task: ScheduledThreadView): StateLabel {
   if (run && requiresDecision(run)) return runState(run);
   if (task.paused)
     return { label: "Paused", tone: task.last_error ? "warning" : undefined };
-  if (task.retired === "dead_lettered" || run?.status === "failed")
-    return { label: "Last run failed", tone: "danger" };
-  if (task.last_error)
-    return {
-      label: task.kind === "condition" ? "Check failed" : "Schedule error",
-      tone: "danger",
-    };
-  if (task.retired === "expired") return { label: "Expired" };
+  // The detail page says what broke.
+  if (
+    task.retired === "dead_lettered" ||
+    run?.status === "failed" ||
+    task.last_error
+  )
+    return STATES.failed;
+  if (task.retired === "expired") return STATES.expired;
   if (run && run.status !== "complete") return runState(run);
   if (task.kind === "condition" && !task.retired)
     return { label: "Watching", tone: "accent" };
   if (task.next_run_at != null) return { label: "Scheduled", tone: "accent" };
-  if (run) return { label: "Report ready", tone: "success" };
-  return { label: task.retired ? "Finished" : "Scheduled" };
+  if (run || task.retired) return STATES.done;
+  return { label: "Scheduled" };
 }
 
 /** What still runs comes first, soonest next. */
@@ -80,7 +81,7 @@ export function ScheduleList({
           { id: "Time", leading: <ClockIcon /> },
           { id: "Condition", leading: <PulseIcon /> },
           { id: "Paused", leading: <PauseIcon /> },
-          { id: "Finished", leading: <CheckCircleIcon /> },
+          { id: "Done", leading: <CheckCircleIcon /> },
         ]}
         rows={byState(tasks).map((t) => {
           const source = t.kind === "condition" ? "Condition" : "Time";
@@ -109,9 +110,9 @@ export function ScheduleList({
             time: next ? <When at={next} due /> : "–",
             status: scheduleStatus(t),
             search: [description, source, next && shortTime(next)].join(" "),
-            group: t.retired ? "Finished" : t.paused ? "Paused" : "Active",
+            group: t.retired ? "Done" : t.paused ? "Paused" : "Active",
             filters: t.retired
-              ? ["Finished"]
+              ? ["Done"]
               : t.paused
                 ? [source, "Paused"]
                 : [source],

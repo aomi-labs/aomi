@@ -865,13 +865,13 @@ describe("Agent wallets band", () => {
     expect(commit.approve).toHaveBeenCalledOnce();
     // The USDC transfer confirmed, the ETH one is still on its way.
     expect(
-      await screen.findByRole("heading", { name: "Sending…" }),
+      await screen.findByRole("heading", { name: "Signing…" }),
     ).toBeInTheDocument();
     act(() => {
       commit.second = "confirmed";
       commit.listeners.forEach((listener) => listener());
     });
-    expect(await screen.findByText("Sent")).toBeInTheDocument();
+    expect(await screen.findByText("Confirmed")).toBeInTheDocument();
     expect(screen.getByText("View transfer 2 on explorer")).toBeInTheDocument();
   });
 
@@ -945,6 +945,6 @@ describe("Agent wallets band", () => {
       writes().filter((call) => call.path.endsWith("/withdraw")),
     ).toHaveLength(1);
     expect(commit.refs).toEqual(["c_2"]);
-    expect(await screen.findByText("Sent")).toBeInTheDocument();
+    expect(await screen.findByText("Confirmed")).toBeInTheDocument();
   });
 });

@@ -18,45 +18,14 @@ const TONE: Record<StatusTone, string> = {
   danger: "bg-aomi-danger-tint text-aomi-danger",
 };
 
-/**
- * The tone of a transaction, run or delivery state: done is success, in
- * flight is warning, failed or refused is danger, anything else neutral.
- * One map for Chat's activity and Build's Operate tables.
- */
-export function statusTone(status: unknown): StatusTone {
-  switch (String(status ?? "").toLowerCase()) {
-    case "confirmed":
-    case "success":
-    case "succeeded":
-    case "ok":
-    case "active":
-    case "live":
-    case "healthy":
-    case "delivered":
-    case "paid":
-    case "settled":
-      return "success";
-    case "submitted":
-    case "pending":
-    case "running":
-    case "queued":
-    case "warn":
-    case "warning":
-    case "degraded":
-    case "retrying":
-      return "warning";
-    case "failed":
-    case "failure":
-    case "error":
-    case "rejected":
-    case "reverted":
-    case "expired":
-    case "down":
-      return "danger";
-    default:
-      return "neutral";
-  }
-}
+/** The same tones as plain text, for a state beside a row's title. */
+export const toneText: Record<StatusTone, string> = {
+  neutral: "text-aomi-muted",
+  accent: "text-aomi-accent-strong",
+  success: "text-aomi-success",
+  warning: "text-aomi-warning-ink",
+  danger: "text-aomi-danger",
+};
 
 /**
  * A small label: a state ("Active", "Failed") tinted by tone, or a kind (a

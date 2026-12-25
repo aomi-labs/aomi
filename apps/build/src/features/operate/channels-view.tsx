@@ -52,7 +52,6 @@ import {
   dataTable,
   EmptyState,
   StatusPill,
-  statusTone,
 } from "@aomi-labs/widget/controls";
 
 /** The BFF's `/operate/channels/:id/webhook` result: Telegram's registered
@@ -326,8 +325,8 @@ function ChannelCommandFields({
 function ChannelStatus({ status }: { status: string }) {
   const active = status === "active";
   return (
-    <StatusPill tone={statusTone(status)} dot={active}>
-      {active ? "Connected" : status}
+    <StatusPill tone={active ? "success" : "neutral"} dot={active}>
+      {active ? "Connected" : "Off"}
     </StatusPill>
   );
 }

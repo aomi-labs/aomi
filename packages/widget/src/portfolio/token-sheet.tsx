@@ -31,9 +31,10 @@ import {
   type TokenGroup,
 } from "./model";
 import { formatUsd, plural } from "@aomi-labs/client/trace";
-import { ChainLabel, groupAmount, TokenMark, toneText } from "./parts";
+import { ChainLabel, groupAmount, TokenMark } from "./parts";
 import { CopyButton } from "@/ui/aomi/copy-button";
 import { LoadingLine, loadingIn } from "@/ui/aomi/loading-pane";
+import { toneText } from "@/ui/aomi/status-pill";
 
 const SPANS: { value: PriceHistorySpan; label: string; words: string }[] = [
   { value: "7d", label: "7d", words: "7 days" },

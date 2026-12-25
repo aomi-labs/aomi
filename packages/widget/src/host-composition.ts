@@ -55,12 +55,7 @@ export { AomiButton, aomiButton } from "./ui/aomi/button";
 export { ListGroup, ListRow } from "./ui/aomi/list-group";
 export { DetailRow, detailValueClass } from "./ui/aomi/detail-row";
 export { SectionHeader } from "./ui/aomi/section-header";
-export {
-  StatusPill,
-  Chip,
-  statusTone,
-  type StatusTone,
-} from "./ui/aomi/status-pill";
+export { StatusPill, Chip, type StatusTone } from "./ui/aomi/status-pill";
 export { EmptyState } from "./ui/aomi/empty-state";
 export { dataTable } from "./ui/aomi/data-table";
 export { Segmented, type SegmentedOption } from "./ui/aomi/segmented";

@@ -97,7 +97,7 @@ describe("TransactionReview labels", () => {
         {...queued}
       />,
     );
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Working/ })).toBeNull();
   });
@@ -273,9 +273,9 @@ describe("TransactionReview labels stay on one line", () => {
     expect(screen.queryByText(/signatures/)).toBeNull();
   });
 
-  it("says Sending… while a send is out, whatever the caller calls it", () => {
+  it("says Signing… while a send is out, whatever the caller calls it", () => {
     show(transactions(1), { approving: true });
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
   });
 
   it("splits into Send 1 of 3 | Send all, short form 1 of 3", () => {

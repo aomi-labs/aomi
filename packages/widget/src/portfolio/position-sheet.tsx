@@ -47,10 +47,10 @@ import {
   PositionDescription,
   LegMark,
   PositionMarkIcon,
-  toneText,
 } from "./parts";
 import { ago, formatPercent } from "@/lib/format";
 import { CopyButton } from "@/ui/aomi/copy-button";
+import { toneText } from "@/ui/aomi/status-pill";
 
 const GROUPS: { title: string; roles: string[]; icon: IconComponent }[] = [
   { title: "Supplied", roles: ["supplied", "collateral"], icon: TrayArrowDownIcon },

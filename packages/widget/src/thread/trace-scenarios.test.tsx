@@ -62,6 +62,11 @@ function renderScenario(scenario: Scenario) {
   return { ...view, bursts };
 }
 
+/** The chip's words as the row shows them. */
+const shownLabel = (chip: DisplayChip) =>
+  chip.kind === "status" && chip.status === "awaiting_signature"
+    ? "To sign"
+    : chipLabel(chip);
 const NOT_SENT = status("pending", "Not sent");
 
 /** A burst's header: every burst has one, one step or many. */
@@ -103,7 +108,7 @@ describe("the playground scenarios, rendered from display", () => {
         expect(titleOf(line)).toHaveTextContent(title.done);
         if (!group)
           expect(pillsOf(line)).toEqual(
-            withoutRepeats(chips, above).map(chipLabel),
+            withoutRepeats(chips, above).map(shownLabel),
           );
         // Open, the list below shows the pills.
         fireEvent.click(line);
@@ -180,7 +185,7 @@ describe("the playground scenarios, rendered from display", () => {
     fireEvent.click(lineOf(sign));
     expect(
       [...sign.querySelectorAll("[data-chip]")].map((c) => c.textContent),
-    ).toEqual(["Phantom", "Solana", "Awaiting signature"]);
+    ).toEqual(["Phantom", "Solana", "To sign"]);
     // The wallet stays the lead mark; waiting is a muted mark after the title.
     const marker = sign.querySelector(
       ".aui-working-step-header > span:first-child",
@@ -190,7 +195,7 @@ describe("the playground scenarios, rendered from display", () => {
       "text-aomi-muted",
     );
     expect(sign.querySelector(".aui-working-step-header")).toHaveTextContent(
-      "Waiting",
+      "To sign",
     );
   });
 
@@ -493,7 +498,7 @@ describe("a step the host sent no display for", () => {
       [...container.querySelectorAll(".aui-working-step")].map(
         (row) => row.textContent,
       ),
-    ).toEqual(["evm_get_blockFailed", "evm_get_logsFinished"]);
+    ).toEqual(["evm_get_blockFailed", "evm_get_logsDone"]);
     expect(
       container.querySelector(".aui-trace-burst > button"),
     ).toHaveTextContent("evm_get_block2 steps");

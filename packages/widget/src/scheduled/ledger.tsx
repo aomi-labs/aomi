@@ -14,9 +14,9 @@ import { EmptyState } from "@/ui/aomi/empty-state";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
 import { Menu, type MenuOption } from "@/ui/aomi/menu";
 import { PageTools } from "@/ui/aomi/page-bar";
-import { StatusPill, type StatusTone } from "@/ui/aomi/status-pill";
+import type { StateLabel } from "@/ui/aomi/states";
+import { StatusPill } from "@/ui/aomi/status-pill";
 
-export type StateLabel = { label: string; tone?: StatusTone };
 export function State({ label, tone }: StateLabel) {
   return <StatusPill tone={tone}>{label}</StatusPill>;
 }

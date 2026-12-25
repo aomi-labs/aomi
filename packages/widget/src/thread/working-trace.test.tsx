@@ -428,7 +428,7 @@ describe("WorkingTrace", () => {
         container.querySelector(".aui-working-step-chips")!.children,
         (chip) => chip.textContent,
       ),
-    ).toEqual(["Arc", "1 transaction", "Awaiting signature", "Rabby"]);
+    ).toEqual(["Arc", "1 transaction", "To sign", "Rabby"]);
   });
 
   it("wraps whole pills at narrow widths; only a name may ellipsize, never a quantity", () => {
@@ -718,13 +718,13 @@ describe("WorkingTrace", () => {
     const { container, queryByText, rerender } = render(
       <WorkingTrace running waiting items={[]} />,
     );
-    expect(queryByText("Waiting for your signature")).not.toBeNull();
+    expect(queryByText("To sign")).not.toBeNull();
     expect(queryByText(/Worked/)).toBeNull();
     expect(
       container.querySelector("[aria-label='Working time']"),
     ).not.toBeNull();
     rerender(<WorkingTrace running items={[]} />);
-    expect(queryByText("Waiting for your signature")).toBeNull();
+    expect(queryByText("To sign")).toBeNull();
     expect(queryByText("Working")).not.toBeNull();
   });
 

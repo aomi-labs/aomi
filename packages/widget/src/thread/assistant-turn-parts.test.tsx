@@ -752,14 +752,14 @@ describe("AssistantTurnParts lifecycle", () => {
       },
     ];
     const view = render(<AssistantTurnParts />);
-    expect(view.queryByText("Waiting for your signature")).toBeNull();
+    expect(view.queryByText("To sign")).toBeNull();
     expect(view.getByText("Working")).toBeInTheDocument();
     state.pendingActions = [{ turn_id: "turn-1", request: { type: "sign" } }];
     view.rerender(<AssistantTurnParts />);
-    expect(view.getByText("Waiting for your signature")).toBeInTheDocument();
+    expect(view.getByText("To sign")).toBeInTheDocument();
   });
 
-  it("shows 'Waiting for your input' instead of 'Waiting for your signature' when awaiting a user_input action", () => {
+  it("shows 'Waiting for your input' instead of 'To sign' when awaiting a user_input action", () => {
     state.running = false;
     state.turnState = "awaiting_action";
     state.events = [
@@ -789,9 +789,7 @@ describe("AssistantTurnParts lifecycle", () => {
 
     const view = render(<AssistantTurnParts />);
     expect(view.getByText("Waiting for your input")).toBeInTheDocument();
-    expect(
-      view.queryByText("Waiting for your signature"),
-    ).not.toBeInTheDocument();
+    expect(view.queryByText("To sign")).not.toBeInTheDocument();
   });
 });
 

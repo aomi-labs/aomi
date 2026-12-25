@@ -4,10 +4,6 @@ import { AomiApiError, isAomiError, shortAddress } from "@aomi-labs/client";
 import { shownAmount } from "@aomi-labs/client/trace";
 import { tokenChainLabel } from "@/lib/format";
 
-/** What the panel and the sign page say once a transaction is out, until
- * Commit Service confirms it. */
-export const SENT_LABEL = "Sent, waiting for confirmation";
-
 /**
  * Commit Service holds the transaction the wallet sent: it is submitted, or
  * the wallet attempt is reported or being observed. The browser wallet's own

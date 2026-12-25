@@ -271,9 +271,7 @@ describe("CommitSignPanel", () => {
     expect(
       await screen.findByRole("heading", { name: "Transaction sent" }),
     ).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Sent, waiting for confirmation",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("Confirming");
     expect(
       screen.getByLabelText(
         /Transaction preparation: committed; signing: signed/,
@@ -355,9 +353,7 @@ describe("CommitSignPanel", () => {
       }),
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-    expect(
-      screen.getByText(/couldn’t confirm what your wallet did/),
-    ).toBeTruthy();
+    expect(screen.getByText(/It may have sent this/)).toBeTruthy();
     expect(screen.queryByText(/Nothing was signed/)).toBeNull();
   });
 
@@ -382,9 +378,7 @@ describe("CommitSignPanel", () => {
     expect(
       screen.getByRole("heading", { name: "Transaction sent" }),
     ).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Sent, waiting for confirmation",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("Confirming");
     expect(screen.queryByText(/Confirmed on chain/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
     // The step bar agrees: signed, and not yet in History.
@@ -396,9 +390,7 @@ describe("CommitSignPanel", () => {
     initial.transaction_id = hash;
     initial.version++;
     await act(() => handle.refresh().then(() => undefined));
-    expect(
-      screen.getByRole("heading", { name: "Transaction confirmed" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Confirmed" })).toBeTruthy();
     expect(
       screen.getByRole("link", {
         name: "Transfer, Confirmed. Open in the explorer",
@@ -471,7 +463,7 @@ describe("CommitSignPanel", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
     expect(
-      await screen.findByRole("button", { name: "Sending…" }),
+      await screen.findByRole("button", { name: "Signing…" }),
     ).toBeDisabled();
     // No explorer link under the review.
     expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
@@ -479,9 +471,7 @@ describe("CommitSignPanel", () => {
     initial.state = "confirmed";
     initial.version++;
     await act(() => handle.refresh().then(() => undefined));
-    expect(
-      screen.getByRole("heading", { name: "Transaction confirmed" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Confirmed" })).toBeTruthy();
     expect(
       screen.getByRole("link", {
         name: "Transfer, Confirmed. Open in the explorer",
@@ -534,7 +524,7 @@ describe("CommitSignPanel · sequential batch", () => {
     });
 
   /** Each leg needs its own signature; the second asks once the first lands. */
-  // The idle send button, not its in-flight "Sending…".
+  // The idle send button, not its in-flight "Signing…".
   const SEND = /^Send( \d+)? transactions?$/;
   async function openBatch(
     secondOutcome: CommitRefView["state"],
@@ -717,7 +707,7 @@ describe("CommitSignPanel · sequential batch", () => {
     expect(
       await screen.findByRole(
         "heading",
-        { name: "Transaction confirmed" },
+        { name: "Confirmed" },
         { timeout: 3000 },
       ),
     ).toBeTruthy();
@@ -826,9 +816,9 @@ describe("CommitSignPanel · approvals", () => {
       body: { version: 2, review_digest: "digest-2" },
     });
     expect(
-      await screen.findByRole("button", { name: /Sending…/ }),
+      await screen.findByRole("button", { name: /Signing…/ }),
     ).toHaveProperty("disabled", true);
-    expect(screen.queryByText("Signing…")).toBeNull();
+    expect(screen.getAllByText("Signing…")).toHaveLength(1);
     expect(signTransaction).not.toHaveBeenCalled();
   });
 

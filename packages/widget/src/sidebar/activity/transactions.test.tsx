@@ -299,7 +299,7 @@ describe("card headings from the host's display", () => {
     ]);
   });
 
-  it("G7: an expired commit reads Not sent in History, never Failed", () => {
+  it("G7: an expired commit reads Expired in History, never Failed", () => {
     const { container } = render(
       <>
         {(["expired", "failed"] as const).map((state) => (
@@ -320,7 +320,7 @@ describe("card headings from the host's display", () => {
       </>,
     );
     const [expired, failed] = [...container.children] as HTMLElement[];
-    expect(expired).toHaveTextContent("Not sent");
+    expect(expired).toHaveTextContent("Expired");
     expect(expired).not.toHaveTextContent("Failed");
     expect(expired!.querySelector(".text-aomi-danger")).toBeNull();
     expect(failed).toHaveTextContent("Failed");
@@ -347,7 +347,7 @@ describe("card headings from the host's display", () => {
     expect(screen.getByText("Simulate")).not.toHaveClass("text-aomi-danger");
   });
 
-  it("G9: a commit failed only by its expired dependency reads Not sent", () => {
+  it("G9: a commit failed only by its expired dependency reads Expired", () => {
     const { container } = render(
       <HistoryRow
         transaction={{
@@ -365,12 +365,12 @@ describe("card headings from the host's display", () => {
         }}
       />,
     );
-    expect(container).toHaveTextContent("Not sent");
+    expect(container).toHaveTextContent("Expired");
     expect(container).not.toHaveTextContent("Failed");
     expect(container.querySelector(".text-aomi-danger")).toBeNull();
   });
 
-  it("an expired commit whose wallet request is open reads Unresolved, not Not sent", () => {
+  it("an expired commit whose wallet request is open asks to check the wallet, not Expired", () => {
     const { container } = render(
       <HistoryRow
         transaction={{
@@ -395,8 +395,8 @@ describe("card headings from the host's display", () => {
         }}
       />,
     );
-    expect(container).toHaveTextContent("Unresolved");
-    expect(container).not.toHaveTextContent("Not sent");
+    expect(container).toHaveTextContent("Check your wallet");
+    expect(container).not.toHaveTextContent("Expired");
   });
 
   it("RV-WIDGET2 A7: a leg seen alone keeps its own heading, not its commit's", () => {

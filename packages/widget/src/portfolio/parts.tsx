@@ -58,6 +58,7 @@ import {
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
 import { FoldCaret } from "@/ui/aomi/fold";
+import { toneText } from "@/ui/aomi/status-pill";
 
 /** One Phosphor icon per kind. */
 const KIND_ICONS: Record<string, IconComponent> = {
@@ -82,13 +83,6 @@ export function KindIcon({
   const Icon = KIND_ICONS[kind] ?? StackIcon;
   return <Icon aria-hidden className={className} />;
 }
-
-export const toneText: Record<Tone, string> = {
-  neutral: "text-aomi-muted",
-  success: "text-aomi-success",
-  warning: "text-aomi-warning-ink",
-  danger: "text-aomi-danger",
-};
 
 /** A token's mark: its icon key, else the generic disc with its symbol. */
 export function TokenMark({

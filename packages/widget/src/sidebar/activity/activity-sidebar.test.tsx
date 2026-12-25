@@ -85,7 +85,7 @@ describe("activity signing strip", () => {
     ];
     render(<ActivitySidebar />);
     expect(screen.getByTestId("activity-history-row")).toHaveTextContent(
-      "Sent",
+      "Confirming",
     );
     expect(screen.getByTestId("activity-history-row")).not.toHaveTextContent(
       "submitted",
@@ -425,7 +425,7 @@ describe("active transaction presentation", () => {
     runtime.isRunning = false;
     runtime.events = [user(1, "turn-1"), staged];
     const { rerender } = render(<ActivitySidebar />);
-    expect(screen.getByRole("heading", { name: "Prepared" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Working" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "To sign" })).toBeNull();
     const card = () =>
       screen.getByTestId(/^activity-(transaction|history-row)$/);
@@ -677,7 +677,7 @@ describe("active transaction presentation", () => {
     const { container } = render(<ActivitySidebar />);
     expect(
       screen.getByRole("status", {
-        name: status === "failed" ? "Failed" : "Completed",
+        name: status === "failed" ? "Failed" : "Done",
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Done")).not.toBeInTheDocument();
@@ -975,9 +975,10 @@ describe("unified live transaction review", () => {
     expect(
       screen.queryByRole("button", { name: /Send/ }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /^Needs review/ }),
-    ).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^To sign/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Reject request" }));
     await waitFor(() =>
       expect(runtime.rejectAction).toHaveBeenCalledWith(

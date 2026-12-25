@@ -53,6 +53,7 @@ import {
   type WalletPolicies,
 } from "./policy-model";
 import { Fold } from "@/ui/aomi/fold";
+import { STATES } from "@/ui/aomi/states";
 
 export const INPUT =
   "border-aomi-border bg-aomi-raised focus-visible:ring-aomi-ring rounded-control type-control h-8 border px-2 outline-none focus-visible:ring-1";
@@ -430,7 +431,7 @@ export function PolicyRow({
               disabled={deploy.disabled || deploy.busy}
               onClick={deploy.run}
             >
-              {deploy.busy ? "Waiting for wallet…" : "Sign to deploy"}
+              {deploy.busy ? STATES.signing.label : "Sign to deploy"}
             </AomiButton>
           ) : null}
         </span>
@@ -517,7 +518,7 @@ export function RemovedPolicyRow({
               onClick={takeOff.run}
             >
               {takeOff.busy
-                ? "Waiting for wallet…"
+                ? STATES.signing.label
                 : enforcement.send
                   ? "Send revocation"
                   : "Sign to take off"}

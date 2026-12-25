@@ -4,6 +4,7 @@ import type { Workflow, WorkflowRun } from "@aomi-labs/client";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
+import { STATES } from "@/ui/aomi/states";
 import { State } from "./ledger";
 import { Mark } from "./mark";
 import { runState } from "./model";
@@ -26,9 +27,9 @@ export function Attention({
 }) {
   if (!runs.length) return null;
   return (
-    <section aria-label="Needs you" className="flex flex-col gap-3">
+    <section aria-label={STATES.toSign.label} className="flex flex-col gap-3">
       <SectionHeader
-        title="Needs you"
+        title={STATES.toSign.label}
         size="page"
         count={runs.length}
         action={

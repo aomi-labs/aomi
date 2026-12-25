@@ -587,7 +587,7 @@ describe("WalletReview", () => {
     runtime.commits = [commit];
     render(<ActivitySidebar />);
 
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(screen.queryByText(/Confirmed on chain/)).toBeNull();
     expect(screen.queryByTitle(/Confirmed on chain/)).toBeNull();
     // The row agrees: signed, still in To sign, not a confirmed History line.
@@ -1234,7 +1234,7 @@ describe("ordered batch submission", () => {
     expect(
       screen.getByRole("button", { name: "Send 2 transactions" }),
     ).toBeDisabled();
-    expect(screen.queryByText("Sending…")).toBeNull();
+    expect(screen.queryByText("Signing…")).toBeNull();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled(),
     );
@@ -1259,7 +1259,7 @@ describe("ordered batch submission", () => {
     rerender(<WalletReview />);
     expect(execute).toHaveBeenCalledTimes(1);
     // One button, one label while the group is in flight.
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Submit/ })).toBeNull();
 
     runtime.commits = [
@@ -1304,7 +1304,7 @@ describe("ordered batch submission", () => {
       otherChain,
     ];
     rerender(<WalletReview />);
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(execute).toHaveBeenCalledTimes(1);
 
     runtime.commits = [commit(0, "confirmed"), commit(1), otherChain];
@@ -1344,7 +1344,7 @@ describe("ordered batch submission", () => {
       submissionPhase: () => "awaiting_wallet",
     } as unknown as CommitController;
     render(<WalletReview />);
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(
       screen.queryByText("Approve in your wallet"),
     ).not.toBeInTheDocument();

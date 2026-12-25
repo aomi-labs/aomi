@@ -607,7 +607,7 @@ describe("WorkingAgent", () => {
     const rows = [...container.querySelectorAll(".aui-working-step")];
     expect(rows.map((row) => row.textContent)).toEqual([
       "evm_get_blockFailed",
-      "evm_get_logsFinished",
+      "evm_get_logsDone",
     ]);
   });
 
@@ -981,7 +981,7 @@ it("restores script workflow steps from public results without echoing private a
     status: "failed",
     stagedCount: 1,
     steps: [
-      { toolName: "wallets", resultPreview: "Completed" },
+      { toolName: "wallets", resultPreview: "Done" },
       { toolName: "swap", resultPreview: "Failed" },
     ],
   });

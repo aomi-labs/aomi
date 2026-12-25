@@ -136,7 +136,7 @@ Wallet, chain and provider logos come from the brand maps.
 - `FormField` + `fieldClass`: a grey label over a 40 px grey field, with its
   hint or error below. `Check`: every checkbox and radio.
 - `Notice`: every error, warning and note, with "Try again" where it applies.
-- `StatusPill` for states (tone from `statusTone`) and plain labels, `Chip` for
+- `StatusPill` for states (word and tone from `STATES`, one per state) and plain labels, `Chip` for
   values (a token, an amount; `round` for a network), Build's `NameChip` for names. All borderless.
 - `dataTable`: tables with the plain grey header. `EmptyState`: empty lists
   and pages. `AomiButton` / `aomiButton`: every action.

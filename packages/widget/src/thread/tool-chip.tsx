@@ -5,6 +5,7 @@ import { tokenChainLabel, type DisplayChip } from "@aomi-labs/client";
 import type { FC } from "react";
 import { MarkStack } from "@/icons/mark-stack";
 import { ExactAmount } from "@/ui/exact-amount";
+import { STATES } from "@/ui/aomi/states";
 import { chipExact, chipLabel, chipTitle } from "@aomi-labs/client/trace";
 import { chipIcon, chipMark } from "./trace-display";
 import { traceIcon, type TracePackageIcon } from "./trace-icons";
@@ -113,7 +114,12 @@ export const ToolChipView: FC<{
         Glyph && <Glyph className={markClass} />
       )}
       <ExactAmount
-        shown={chipLabel(chip)}
+        shown={
+          // The host's own words only add something when a step failed.
+          chip.kind === "status" && chip.status.startsWith("awaiting_")
+            ? STATES.toSign.label
+            : chipLabel(chip)
+        }
         exact={inControl ? undefined : chipExact(chip)}
         className={cn(
           "min-w-0 leading-4",

@@ -140,27 +140,25 @@ it("keeps Copy hidden and one trace active through receipts and a second-chain c
   const view = render(<Fixture />);
   // One open trace throughout: it waits for the reader's signature while
   // paused and says Working while a wallet callback is processing.
-  const expectOpen = (header: "Waiting for your signature" | "Working") => {
+  const expectOpen = (header: "To sign" | "Working") => {
     view.rerender(<Fixture />);
     expect(screen.getAllByTestId("assistant-row")).toHaveLength(1);
     expect(screen.getAllByTestId(testIds.trace)).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
     expect(screen.getByText(header)).toBeTruthy();
     expect(
-      screen.queryByText(
-        header === "Working" ? "Waiting for your signature" : "Working",
-      ),
+      screen.queryByText(header === "Working" ? "To sign" : "Working"),
     ).toBeNull();
   };
-  expectOpen("Waiting for your signature");
+  expectOpen("To sign");
   receipt("turn-1", "batch-1", 1);
-  expectOpen("Waiting for your signature");
+  expectOpen("To sign");
   receipt("turn-1", "batch-1", 2);
   state("broadcast-terminal:batch-1", "processing");
   expectOpen("Working");
   admission("broadcast-terminal:batch-1", "batch-2", 8453);
   state("broadcast-terminal:batch-1", "complete");
-  expectOpen("Waiting for your signature");
+  expectOpen("To sign");
   receipt("broadcast-terminal:batch-1", "batch-2", 1);
   receipt("broadcast-terminal:batch-1", "batch-2", 2);
   state("broadcast-terminal:batch-2", "processing");
@@ -178,7 +176,9 @@ it("keeps Copy hidden and one trace active through receipts and a second-chain c
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy(),
   );
-  expect(screen.queryByText("Working")).toBeNull();
+  expect(
+    screen.queryByText("Working", { selector: ".aui-working-shimmer" }),
+  ).toBeNull();
   expect(screen.getByText(/Worked/)).toBeTruthy();
   expect(screen.getByText("All steps completed.")).toBeTruthy();
 });
@@ -217,7 +217,9 @@ it("renders acknowledged Stop from projected status before the terminal page arr
   transport.stoppedTurnId = "turn-stop";
   render(<Fixture />);
   await waitFor(() => expect(screen.getByText(/^Stopped/)).toBeInTheDocument());
-  expect(screen.queryByText("Working")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Working", { selector: ".aui-working-shimmer" }),
+  ).not.toBeInTheDocument();
   expect(transport.events.at(-1)?.type).toBe("message");
 });
 
@@ -277,7 +279,9 @@ it.each([
       expect(
         screen.getByText("This run failed before it could finish."),
       ).toBeInTheDocument();
-    expect(screen.getByText("Working")).toBeInTheDocument();
+    expect(
+      screen.getByText("Working", { selector: ".aui-working-shimmer" }),
+    ).toBeInTheDocument();
     expect(screen.getAllByTestId("assistant-row")).toHaveLength(2);
 
     transport.events = [

@@ -517,11 +517,11 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
     .getByRole("button", { name: "Approve transaction", exact: true })
     .click();
   // Approve spins in place while Aomi signs; there is no "Signing…" screen.
-  await expect(request.getByRole("button", { name: /Sending…/ })).toBeVisible({
+  await expect(request.getByRole("button", { name: /Signing…/ })).toBeVisible({
     timeout: 30_000,
   });
 
-  // "Sending…" shows as the request leaves; wait for the upstream to see it.
+  // "Signing…" shows as the request leaves; wait for the upstream to see it.
   const approve = async () =>
     (await upstreamRecords()).find(
       (record) =>

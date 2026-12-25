@@ -10,7 +10,7 @@
 // - Delete, revoke, remove: `useConfirmDialog` with `tone: "danger"`.
 // - Dropdowns: `Menu`, always. `look="pill"` in a toolbar, `"field"` in a form.
 //   `MenuRow` is one row, for a panel that holds more than a list.
-// - Labels: `StatusPill` for states (tone from `statusTone`) and kinds,
+// - Labels: `StatusPill` for states (word and tone from `STATES`) and kinds,
 //   `Chip` for a picked value.
 // - Values: `format*`, `shortAddress`, `ago`, `plural`; no other formatter.
 // - Tables: `dataTable`. Empty lists and pages: `EmptyState`.
@@ -47,12 +47,8 @@ export { Notice } from "./aomi/notice";
 export { ConfirmDialog, useConfirmDialog } from "./aomi/confirm-dialog";
 export { Segmented, type SegmentedOption } from "./aomi/segmented";
 export { aomiButton, AomiButton } from "./aomi/button";
-export {
-  StatusPill,
-  Chip,
-  statusTone,
-  type StatusTone,
-} from "./aomi/status-pill";
+export { StatusPill, Chip, type StatusTone } from "./aomi/status-pill";
+export { STATES, transactionState, type StateLabel } from "./aomi/states";
 export { CopyButton } from "./aomi/copy-button";
 export { EmptyState } from "./aomi/empty-state";
 export { dataTable } from "./aomi/data-table";

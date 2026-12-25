@@ -39,6 +39,8 @@ import {
 import { FamilyLabel } from "./family-label";
 import { useRefreshWallets } from "./use-refresh-wallets";
 import { formatUsd, plural } from "@/lib/format";
+import { commitSent } from "@/sidebar/activity/presentation";
+import { STATES } from "@/ui/aomi/states";
 
 /** One asset line in step 2; `balance` is unknown for a token added by address. */
 type AssetPick = {
@@ -550,7 +552,7 @@ function Destination({
       </ListGroup>
       {error ? <Notice>{error}</Notice> : null}
       {busy ? (
-        <WaitingButton>Sending…</WaitingButton>
+        <WaitingButton>{STATES.signing.label}</WaitingButton>
       ) : (
         <AomiButton
           variant="primary"
@@ -622,7 +624,14 @@ function Sent({
     <>
       <SheetHeader
         title={
-          confirmed ? "Sent" : done ? "The send didn’t go through" : "Sending…"
+          (confirmed
+            ? STATES.confirmed
+            : done
+              ? STATES.failed
+              : commitSent(handle.view)
+                ? STATES.confirming
+                : STATES.signing
+          ).label
         }
         description={
           confirmed
@@ -645,7 +654,12 @@ function Sent({
         {confirmed ? (
           <CheckCircleIcon className="text-aomi-success size-12" />
         ) : !done ? (
-          <WaitingButton>Sending…</WaitingButton>
+          <WaitingButton>
+            {
+              (commitSent(handle.view) ? STATES.confirming : STATES.signing)
+                .label
+            }
+          </WaitingButton>
         ) : null}
         {transfers.map((view, index) =>
           view.transaction_url ? (

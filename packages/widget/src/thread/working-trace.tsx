@@ -44,6 +44,7 @@ import { Fold } from "@/ui/aomi/fold";
 import { holdStill } from "./use-follow";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 import { formatDuration, plural } from "@/lib/format";
+import { STATES } from "@/ui/aomi/states";
 
 /** Interstitial prose and tool progress share one chronological trace. */
 
@@ -134,7 +135,7 @@ export const WorkingTrace: FC<{
   paused?: boolean;
   /** The turn paused for the reader's signature or input; the work is not over. */
   waiting?: boolean;
-  /** Label shown while waiting (defaults to "Waiting for your signature"). */
+  /** Label shown while waiting (defaults to "To sign"). */
   waitingLabel?: string;
   /** The message is still on its way; nothing counts yet. */
   sending?: boolean;
@@ -152,7 +153,7 @@ export const WorkingTrace: FC<{
   phaseBounds,
   paused = false,
   waiting = false,
-  waitingLabel = "Waiting for your signature",
+  waitingLabel = STATES.toSign.label,
   sending = false,
   leaving = false,
 }) => {
@@ -300,7 +301,7 @@ export const WorkingTrace: FC<{
       : undefined;
   const doneLabel =
     outcome === "failed"
-      ? "Failed"
+      ? STATES.failed.label
       : outcome === "interrupted"
         ? paused
           ? "Paused"
@@ -388,7 +389,7 @@ export const WorkingTrace: FC<{
                   </span>
                 ) : leaving || outcome === "running" ? (
                   <span className="aui-working-shimmer font-medium">
-                    Working
+                    {STATES.working.label}
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">

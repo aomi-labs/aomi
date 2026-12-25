@@ -1098,7 +1098,7 @@ describe("Settings › Policies", () => {
       await see(
         "You’re signing for: Up to 200 USDC on Uniswap (Base), with no end date. Check it in your wallet.",
       );
-      expect(button("Waiting for wallet…")).toBeDisabled();
+      expect(button("Signing…")).toBeDisabled();
       await release({ signature });
       // Moved to Base; numbers read as the integers the types declare.
       expect(kit.switchChain).toHaveBeenCalledWith(8453);
@@ -1347,7 +1347,7 @@ describe("Settings › Policies", () => {
           "You’re signing for: Take USDC on Uniswap (Base) off the chain. Check it in your wallet.",
         );
         expect(screen.queryByText(/two signatures/)).toBeNull();
-        expect(button("Waiting for wallet…")).toBeDisabled();
+        expect(button("Signing…")).toBeDisabled();
         await release({ signature });
         expect(kit.signTypedData).toHaveBeenCalledTimes(1);
         expect(kit.signTypedData).toHaveBeenCalledWith(
@@ -1459,7 +1459,7 @@ describe("Settings › Policies", () => {
           await see(
             "You’re sending: Take USDC on Uniswap (Base) off the chain. Your wallet pays the network fee.",
           );
-          expect(button("Waiting for wallet…")).toBeDisabled();
+          expect(button("Signing…")).toBeDisabled();
           // Exactly the prepared transaction: no account abstraction, no value.
           expect(kit.switchChain).toHaveBeenCalledWith(8453);
           expect(kit.sendTransaction).toHaveBeenCalledTimes(1);

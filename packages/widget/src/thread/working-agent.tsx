@@ -19,6 +19,7 @@ import { showToolStep, type StepView } from "@aomi-labs/client/trace";
 import { activityItems, stepView } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 import { plural } from "@/lib/format";
+import { STATES } from "@/ui/aomi/states";
 
 /**
  * A delegated child agent, as one row of the working trace.
@@ -37,9 +38,9 @@ import { plural } from "@/lib/format";
  */
 
 const STATUS_TEXT: Record<TaskRunStatus, string> = {
-  running: "Running",
-  completed: "Done",
-  failed: "Failed",
+  running: STATES.working.label,
+  completed: STATES.done.label,
+  failed: STATES.failed.label,
   stalled: "Stalled",
   cancelled: "Cancelled",
 };
@@ -222,7 +223,8 @@ export function transcriptAgent(
         kind: "tool_call",
         toolName,
         args: {},
-        resultPreview: step?.ok === false ? "Failed" : "Completed",
+        resultPreview:
+          step?.ok === false ? STATES.failed.label : STATES.done.label,
         failed: step?.ok === false,
         childSeq: steps.length + 1,
       });
@@ -413,7 +415,7 @@ function agentHeader(
         kind: "status",
         status: "failed",
         icon: "glyph:x",
-        label: endedEarly ? STATUS_TEXT[status] : "Failed",
+        label: endedEarly ? STATUS_TEXT[status] : STATES.failed.label,
       },
     ];
   } else if (

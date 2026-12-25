@@ -13,8 +13,9 @@ import {
   type PositionRow,
   type TokenGroup,
 } from "./model";
-import { GroupWallets, WalletLabel, toneText } from "./parts";
+import { GroupWallets, WalletLabel } from "./parts";
 import { formatAmount, formatPercent } from "@/lib/format";
+import { toneText } from "@/ui/aomi/status-pill";
 
 type Holder = Pick<PositionRow, "wallet" | "address">;
 

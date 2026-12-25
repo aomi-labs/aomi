@@ -13,7 +13,6 @@ import {
   EmptyState,
   Segmented,
   StatusPill,
-  statusTone,
   type StatusTone,
   ago,
   formatCount,
@@ -22,6 +21,7 @@ import {
   formatTime,
   plural,
 } from "@aomi-labs/widget/controls";
+import { TransactionStatus } from "./tx-rows";
 
 const WINDOW_SECONDS = {
   "1h": 3600,
@@ -543,9 +543,7 @@ export function AgentHealthView({
                       </td>
                       <td className={dataTable.td}>{tx.chain}</td>
                       <td className={dataTable.td}>
-                        <StatusPill tone={statusTone(tx.status)}>
-                          {tx.status}
-                        </StatusPill>
+                        <TransactionStatus status={tx.status} />
                       </td>
                       <td className={`${dataTable.td} text-right tabular-nums`}>
                         {tx.txFee ?? "–"}

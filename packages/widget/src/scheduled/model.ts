@@ -1,11 +1,11 @@
 import { normalizeWalletAddress } from "@/wallet/wallet-utils";
-import type { StateLabel } from "./ledger";
 import type {
   ScheduledRun,
   ScheduledThreadView,
   Workflow,
   WorkflowRun,
 } from "@aomi-labs/client";
+import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { formatDate, formatDuration, formatTime } from "@/lib/format";
 
 export function matchesWalletAddress(address: string, value: string) {
@@ -38,20 +38,20 @@ export const packageChanged = (task: ScheduledThreadView) =>
   /package.* (?:changed|updated)/i.test(task.last_error ?? "");
 
 const states: Record<ScheduledRun["status"], StateLabel> = {
-  needs_signature: { label: "To sign", tone: "warning" },
-  awaiting_approval: { label: "Needs approval", tone: "warning" },
-  confirming: { label: "Confirming", tone: "accent" },
-  confirmed: { label: "Confirmed", tone: "success" },
-  partial: { label: "Partly completed", tone: "warning" },
-  expired: { label: "Expired", tone: "warning" },
-  rejected: { label: "Rejected", tone: "danger" },
-  review: { label: "Ready for review", tone: "warning" },
+  needs_signature: STATES.toSign,
+  awaiting_approval: STATES.toSign,
+  confirming: STATES.confirming,
+  confirmed: STATES.confirmed,
+  partial: { label: "Partly done", tone: "danger" },
+  expired: STATES.expired,
+  rejected: STATES.rejected,
+  review: STATES.toSign,
   superseded: { label: "Unavailable" },
-  complete: { label: "Completed", tone: "success" },
-  processing: { label: "Running", tone: "accent" },
-  pending: { label: "Pending", tone: "warning" },
-  failed: { label: "Failed", tone: "danger" },
-  interrupted: { label: "Interrupted", tone: "danger" },
+  complete: STATES.done,
+  processing: STATES.working,
+  pending: STATES.working,
+  failed: STATES.failed,
+  interrupted: STATES.failed,
 };
 
 export function runState(r: ScheduledRun) {
