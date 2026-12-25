@@ -418,11 +418,12 @@ export function AomiRuntimeCore({
       isThreadListRevalidating &&
       !isLoaded(currentThreadId);
   useEffect(() => {
-    if (!remoteThreadIdsRef.current.has(currentThreadId)) return;
+    if (!canLoadThreads || !remoteThreadIdsRef.current.has(currentThreadId))
+      return;
     ensureInitialState(currentThreadId).catch((error) =>
       console.debug("Failed to load chat:", currentThreadId, error),
     );
-  }, [ensureInitialState, currentThreadId]);
+  }, [canLoadThreads, ensureInitialState, currentThreadId]);
   useEffect(() => {
     const threadId = currentThreadId;
     if (!loadFailed || autoRetry.current.has(threadId)) return;

@@ -154,7 +154,7 @@ export function useThreadListSync({
   const invalidRestoredThread = useRef(onInvalidRestoredThread);
   invalidRestoredThread.current = onInvalidRestoredThread;
   const isConnected = UserStateHelpers.isConnected(user) === true;
-  // A connected signer can precede the host's session cookie on OAuth return.
+  // A signer can connect before the host finishes its OAuth exchange.
   const canLoadThreads = accountSessionAvailable ?? isConnected;
 
   const displayCache = useAomiDisplayCache();

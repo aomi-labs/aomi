@@ -54,7 +54,7 @@ export type AomiRuntimeProviderProps = {
   clientOptions?: Omit<AomiClientOptions, "baseUrl">;
   actions?: ActionCapabilities;
   commits?: CommitCapabilities;
-  /** Explicit session readiness. Omit for hosts that rely on wallet connectivity. */
+  /** Explicit session readiness. Omit to use wallet connectivity. */
   accountSessionAvailable?: boolean;
   /** Optional explicit initial thread. Takes precedence over stored state. */
   initialThreadId?: string;
@@ -132,15 +132,15 @@ export function AomiRuntimeProvider({
     [clientOptions],
   );
 
-  const confirmedCookieSession = useRef(!!accountSessionAvailable);
-  confirmedCookieSession.current = !!accountSessionAvailable;
+  const confirmedCookieSession = useRef(accountSessionAvailable);
+  confirmedCookieSession.current = accountSessionAvailable;
   const aomi = useMemo(
     () =>
       suppliedAomi ??
       new Aomi({
         baseUrl: backendUrl,
         ...resolvedClientOptions,
-        cookieSession: () => confirmedCookieSession.current,
+        cookieSession: () => !!confirmedCookieSession.current,
         // An account bearer alone is the session; it gets no guest beside it.
         guest:
           resolvedClientOptions.guest ??

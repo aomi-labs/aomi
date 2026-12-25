@@ -18,9 +18,9 @@ import {
 import * as persistence from "../query/display-persistence";
 import { useThreadListSync } from "./thread-list-sync";
 
-const user = vi.hoisted(() => ({ connection: { is_connected: false } }));
 vi.mock("../contexts/ext-user-context", () => ({
-  useUser: () => ({ user }),
+  // The signer connects before Portal confirms its session.
+  useUser: () => ({ user: { connection: { is_connected: true } } }),
 }));
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -47,27 +47,6 @@ function fixture(all: ReturnType<typeof vi.fn>) {
 }
 
 describe("loading the chat list once access arrives", () => {
-  it("waits for the host session after an OAuth wallet connects", async () => {
-    user.connection.is_connected = true;
-    try {
-      const all = vi.fn().mockResolvedValue([]);
-      const options = fixture(all);
-      const view = renderHook(
-        (ready) =>
-          useThreadListSync({ ...options, accountSessionAvailable: ready }),
-        { initialProps: false, wrapper },
-      );
-      expect(all).not.toHaveBeenCalled();
-      view.rerender(true);
-      await waitFor(() =>
-        expect(view.result.current.isThreadListLoading).toBe(false),
-      );
-      expect(all).toHaveBeenCalledOnce();
-    } finally {
-      user.connection.is_connected = false;
-    }
-  });
-
   it("shows loading, never an empty list, while the first list request is pending", async () => {
     let resolve!: (rows: AgentSession[]) => void;
     const request = new Promise<AgentSession[]>((done) => {

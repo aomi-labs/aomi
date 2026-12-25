@@ -486,51 +486,7 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(signMessageAsync).not.toHaveBeenCalled();
   });
 
-  it("hydrates a returning Privy subject whose credential becomes available without a render", async () => {
-    const client = mockState.accountClient!;
-    const owner = {
-      user: { id: "owner" },
-      linkedAccounts: [{ provider: "privy", subject: "returning" }],
-      wallets: [],
-      session: null,
-    };
-    client.exchangeProviderCredential.mockImplementation(async () => {
-      client.getAccount.mockResolvedValue(owner);
-      return { status: "linked", account: owner };
-    });
-    const credential = {
-      provider: "privy",
-      tokenKind: "access_token",
-      providerToken: "test",
-    };
-    const getCredential = vi
-      .fn()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue(credential);
-    const auth = {
-      status: "authenticated",
-      provider: "privy",
-      subject: "returning",
-      getCredential,
-    };
-    const { result } = renderHook(() =>
-      useAomiBackendAccountRuntime({
-        enabled: true,
-        auth: auth as never,
-        evm: { accounts: () => [] } as never,
-      }),
-    );
-    await waitFor(() => expect(getCredential).toHaveBeenCalledOnce());
-    expect(client.exchangeProviderCredential).not.toHaveBeenCalled();
-    await waitFor(() => expect(result.current.user?.id).toBe("owner"));
-    expect(client.exchangeProviderCredential).toHaveBeenCalledOnce();
-    expect(client.exchangeProviderCredential).toHaveBeenCalledWith(
-      { ...credential, expectedSubject: "returning" },
-      { newSession: true },
-    );
-  });
-
-  it.each([false, true])("Privy guest login, stale: %s", async (stale) => {
+  it.each(["ready", "delayed", "stale"])("Privy guest login, token %s", async (token) => {
     const credential: AomiAccountCredential = {
       provider: "privy",
       tokenKind: "access_token",
@@ -558,7 +514,8 @@ describe("useAomiBackendAccountRuntime", () => {
     });
     let authenticated = false;
     const getCredential = vi.fn().mockResolvedValue(credential);
-    if (stale) {
+    if (token === "delayed") getCredential.mockResolvedValueOnce(null);
+    if (token === "stale") {
       getCredential.mockResolvedValueOnce({
         ...credential,
         providerToken: "previous",
@@ -599,6 +556,7 @@ describe("useAomiBackendAccountRuntime", () => {
     );
     expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
     await waitFor(() => expect(result.current.user?.id).toBe("real-user"));
+    if (token === "delayed") expect(client.exchangeProviderCredential).toHaveBeenCalledOnce();
   });
 
   it("restores a matching Privy subject without exchanging or signing out", async () => {
