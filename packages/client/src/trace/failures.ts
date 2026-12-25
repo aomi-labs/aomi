@@ -97,11 +97,13 @@ const argsOf = (tool: TraceToolPart) => {
   );
 };
 
-/** Where two calls ran and for whom, as far as both say. */
+/** Where two calls ran, for whom and on which workflow, as far as both say. */
 const agree = (a?: Display, b?: Display): boolean =>
   [
     (chip: DisplayChip) => chip.kind === "chain",
     (chip: DisplayChip) => chip.kind === "wallet",
+    (chip: DisplayChip) =>
+      chip.kind === "text" && chip.icon === "glyph:workflow",
     isPackageChip,
   ].every((about) => {
     const [ours, theirs] = [a, b].map((display) =>
@@ -147,8 +149,10 @@ function madeGood(view: StepView, later: StepView): boolean {
       later.icon === view.icon &&
       saysSame(view.display, later.display)
     );
-  if (view.tool && later.tool === view.tool) return true;
-  if (WRITES.has(view.icon)) return false;
+  const again = !!view.tool && later.tool === view.tool;
+  // Saving another one doesn't save this one.
+  if (WRITES.has(view.icon)) return again && agree(view.display, later.display);
+  if (again) return true;
   return (
     later.icon === "glyph:sign" ||
     (view.icon === "glyph:simulate"

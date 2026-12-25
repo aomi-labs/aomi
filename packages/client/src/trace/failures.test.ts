@@ -204,6 +204,25 @@ describe("something that was to be saved", () => {
   it("goes quiet once a later try made it", () => {
     expect(lead(lost, saved)).toBe("Saved schedule");
   });
+
+  it("still leads when what was saved later is another workflow", () => {
+    const save = (done: string, name: string, label?: string) => {
+      const made = step("glyph:workflow", "save_workflow", done, label);
+      made.view.display.chips.push({
+        kind: "text",
+        icon: "glyph:workflow",
+        label: name,
+      });
+      return made;
+    };
+    const failed = save("Couldn’t save workflow", "Rebalance", "Failed");
+    expect(lead(failed, save("Saved workflow", "Rebalance"))).toBe(
+      "Saved workflow",
+    );
+    expect(lead(failed, save("Saved workflow", "Morning brief"))).toBe(
+      "Couldn’t save workflow",
+    );
+  });
 });
 
 describe("pairMoves", () => {
