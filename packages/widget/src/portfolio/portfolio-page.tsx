@@ -796,7 +796,6 @@ function BalanceDetails({
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus({ preventScroll: true });
         }}
-        collisionPadding={8}
         className="max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto p-1.5"
       >
         <div className="px-2.5 py-2">

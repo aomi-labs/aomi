@@ -325,7 +325,7 @@ const triggerLook = {
   pill: "bg-aomi-surface-2 hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover type-control h-8 max-w-full shrink-0 rounded-full px-3 font-medium",
   /** A form field. */
   field:
-    "bg-aomi-surface-2 hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover rounded-control type-row focus-visible:ring-aomi-ring h-10 w-full px-3 font-normal focus-visible:ring-2",
+    "bg-aomi-surface-2 hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover rounded-control type-row focus-visible:ring-aomi-ring h-10 w-full px-3 font-normal focus-visible:ring-2 max-md:h-11 max-md:text-base",
   /** The composer: no fill until you point at it. */
   ghost:
     "hover:bg-aomi-hover data-[state=open]:bg-aomi-hover type-control h-8 shrink-0 rounded-full px-2.5 font-normal",
@@ -462,7 +462,6 @@ export function Menu({
         align={align}
         {...(actions && { role: "menu" })}
         aria-label={label}
-        collisionPadding={8}
         onClick={(event) => event.stopPropagation()}
         onOpenAutoFocus={(event) => {
           // A tap must not raise the phone keyboard or ring the first row.

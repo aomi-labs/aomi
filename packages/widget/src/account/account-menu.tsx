@@ -96,7 +96,6 @@ export function AccountMenu({
       side="top"
       align="start"
       sideOffset={8}
-      collisionPadding={8}
       onOpenAutoFocus={(event) => {
         event.preventDefault();
         (event.target as HTMLElement).focus({ preventScroll: true });

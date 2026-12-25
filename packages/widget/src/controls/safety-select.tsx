@@ -250,7 +250,6 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
         side="bottom"
         sideOffset={4}
         avoidCollisions
-        collisionPadding={8}
         className="w-[280px] p-1.5"
       >
         {!level ? (

@@ -185,7 +185,6 @@ export function HoldingsFilter({
       <PopoverContent
         align="end"
         aria-label="Filter holdings"
-        collisionPadding={8}
         className="flex max-h-[var(--radix-popover-content-available-height)] w-[300px] flex-col overflow-hidden p-0"
       >
         <div className="aui-command-list min-h-0 overflow-y-auto p-1.5">
