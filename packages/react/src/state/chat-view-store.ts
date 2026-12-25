@@ -2,6 +2,7 @@ export type ChatViewState = {
   draft?: string;
   mentions?: readonly unknown[];
   scroll?: { top: number; atBottom: boolean };
+  working?: { turnId?: string; at: number };
   flags?: Readonly<Record<string, boolean>>;
 };
 

@@ -1,5 +1,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ChatViewContext } from "../../../react/src/state/use-chat-view";
+import { createChatViewStore } from "../../../react/src/state/chat-view-store";
 import { selectTaskRuns } from "@aomi-labs/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
@@ -140,6 +142,40 @@ beforeEach(() => {
 });
 
 describe("AssistantTurnParts lifecycle", () => {
+  it("keeps the wait when the first chat receives its turn ID and processing event", () => {
+    vi.useFakeTimers();
+    try {
+      state.messageId = "placeholder";
+      state.includeTool = false;
+      const chat = { threadId: "chat", store: createChatViewStore() };
+      const row = (sending = false) => (
+        <ChatViewContext.Provider value={chat}>
+          <AssistantTurnParts key={state.messageId} sending={sending} />
+        </ChatViewContext.Provider>
+      );
+      const view = render(row(true));
+      act(() => vi.advanceTimersByTime(1000));
+      view.rerender(row());
+      act(() => vi.advanceTimersByTime(3000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^4s$/);
+      state.turnId = "accepted";
+      state.messageId = "turn:accepted";
+      state.events = [
+        {
+          type: "turn_state_changed",
+          turn_id: "accepted",
+          state: "processing",
+          occurred_at: Date.now(),
+        },
+      ];
+      view.rerender(row());
+      act(() => vi.advanceTimersByTime(1000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^5s$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("resets the reused message slot and times a rerun from its own processing event", () => {
     vi.useFakeTimers();
     try {

@@ -202,7 +202,7 @@ export const WorkingTrace: FC<{
     const skew = Date.now() - latestEventMs;
     return latestEventMs > 0 && Math.abs(skew) > 60_000 ? skew : 0;
   }, [latestEventMs]);
-  const persistedActiveMs =
+  const phaseDuration =
     phaseEvents && phaseTurnIds
       ? activeWorkDurationMs(
           phaseEvents,
@@ -211,6 +211,23 @@ export const WorkingTrace: FC<{
           phaseBounds,
         )
       : null;
+  // The local Working row can precede the first processing event. Keep
+  // that wait when the ledger takes over, without charging later pauses.
+  const firstPhase = phaseEvents?.find(
+    (event) =>
+      event.type === "turn_state_changed" &&
+      event.state === "processing" &&
+      event.turn_id === phaseTurnIds?.[0],
+  );
+  const initialWait =
+    firstPhase && startedAtMs !== undefined && !phaseBounds?.start
+      ? Math.max(
+          0,
+          phaseTimeMs(firstPhase.occurred_at) + clockSkewMs - startedAtMs,
+        ) || 0
+      : 0;
+  const persistedActiveMs =
+    phaseDuration === null ? null : phaseDuration + initialWait;
   const runningSeconds = Math.max(
     0,
     Math.floor((persistedActiveMs ?? clockMs - startedAt.current) / 1_000),

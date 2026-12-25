@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useRef } from "react";
+import { type FC, useLayoutEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -10,6 +10,7 @@ import {
 import {
   selectTaskRuns,
   useOptionalAomiRuntime,
+  useChatView,
   useThreadTaskRuns,
   walletContinuationPending,
   type TaskRunState,
@@ -383,10 +384,35 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   // part only lands once its children have already finished.
   // The message slot is reused on rerun, including the live placeholder.
   const traceKey = traceTurnId ?? messageId;
-  const anchor = useRef<{ key: string; at?: number }>({ key: traceKey });
-  if (anchor.current.key !== traceKey) anchor.current = { key: traceKey };
-  if (live) anchor.current.at ??= Date.now();
+  const view = useChatView();
+  const saved = view?.store.get(view.threadId)?.working;
+  const anchor = useRef<{ key: string; at?: number; provisional?: boolean }>({
+    key: traceKey,
+  });
+  if (anchor.current.key !== traceKey) {
+    // The local placeholder acquires its durable turn ID as the URL settles.
+    const accepting = anchor.current.provisional && traceTurnId;
+    anchor.current = {
+      key: traceKey,
+      at: accepting ? anchor.current.at : undefined,
+    };
+  }
+  anchor.current.provisional = live && !traceTurnId;
+  if (live) {
+    const sameTurn = saved && (!saved.turnId || saved.turnId === traceTurnId);
+    anchor.current.at ??= sameTurn ? saved.at : Date.now();
+  }
   const firstSeenLive = anchor.current.at;
+  useLayoutEffect(() => {
+    if (!view || !isLast) return;
+    if (live && firstSeenLive !== undefined) {
+      view.store.patch(view.threadId, {
+        working: { turnId: traceTurnId, at: firstSeenLive },
+      });
+    } else if (view.store.get(view.threadId)?.working) {
+      view.store.patch(view.threadId, { working: undefined });
+    }
+  }, [view, live, isLast, traceTurnId, firstSeenLive]);
   const earliestDelegation = delegations.reduce<number | undefined>(
     (earliest, run) =>
       run.startedAt > 0

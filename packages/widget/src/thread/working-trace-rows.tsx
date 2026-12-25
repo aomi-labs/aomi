@@ -362,7 +362,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
             key={index}
             data-member-chip={chip.kind}
             title={chipTitle(chip)}
-            className="min-w-0 max-w-[45%] shrink truncate whitespace-nowrap text-right tabular-nums"
+            className="max-w-[35%] shrink-0 text-right tabular-nums [overflow-wrap:anywhere]"
           >
             {chipLabel(chip)}
           </span>
