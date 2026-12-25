@@ -9,8 +9,7 @@ import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
  * later of equals first). A failed status and the name of an activated
  * package stay visible even when the title has to ellipsize.
  *
- * `line` is the flex row and `id` the row it shows (a new one remounts its
- * pills). The returned `title` ref goes on the truncating element and
+ * `line` is the flex row and `id` the row it shows. The returned `title` ref goes on the truncating element and
  * `pills` on the box that holds the pills and nothing else.
  */
 export function usePillFit(

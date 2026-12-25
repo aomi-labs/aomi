@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useRef } from "react";
+import { type FC, useEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -408,6 +408,12 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     firstSeenLive !== undefined && earliestDelegation !== undefined
       ? Math.min(firstSeenLive, earliestDelegation)
       : (firstSeenLive ?? earliestDelegation);
+  // The words a live reply has shown so far. They start in the trace and the
+  // answer goes on from them, so its end never lands in one go.
+  const reply = useRef<string>(undefined);
+  useEffect(() => {
+    reply.current ??= "";
+  }, []);
   // A plain reply had only the Working row: close it instead of dropping it.
   const lastLive = useRef<string | undefined>(undefined);
   if (live) lastLive.current = messageId;
@@ -444,6 +450,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           waitingLabel={waitingForInput ? "Waiting for your input" : undefined}
           sending={sending}
           leaving={leaving}
+          reply={reply}
           startedAtMs={startedAtMs}
           phaseEvents={events}
           phaseTurnIds={
@@ -491,7 +498,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                 !runtime?.pendingActions?.length
               }
             >
-              <RenderedText text={part.text} />
+              <RenderedText text={part.text} shared={reply} />
             </ReplyPromptsEnabled.Provider>
           </div>
         ) : null,

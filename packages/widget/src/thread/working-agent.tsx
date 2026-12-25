@@ -489,11 +489,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     ({ view }) => view,
   );
   const chips = open ? [] : agentChips(latest?.view, status, stagedCount);
-  // A child's steps, or how many the backend counted.
-  const bars = steps.length
-    ? steps.map(({ view }) => view.done)
-    : Array<boolean>(run?.stepCount ?? 0).fill(true);
-
   // Children only animate the first time they are shown, so reopening a folded
   // row replays nothing. A row that mounted already-finished never animates.
   const animatedCount = useRef(animate ? 0 : Number.MAX_SAFE_INTEGER);
@@ -528,14 +523,13 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     >
       <TraceLine
         lineId={viewKey}
-        chipsId={latest?.item.key}
         icon={workflow ? "glyph:workflow" : "glyph:agent"}
         heading={label}
         chips={chips}
         failed={
           (!live && status !== "completed") || latest?.view.outcome === "failed"
         }
-        bars={bars}
+        count={steps.length || run?.stepCount}
         running={live && active}
         open={open}
         expandable={expandable}

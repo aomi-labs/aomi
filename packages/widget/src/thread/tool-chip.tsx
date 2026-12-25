@@ -18,7 +18,7 @@ import { chipIcon, chipMark } from "./trace-display";
 import { traceIcon, type TracePackageIcon } from "./trace-icons";
 import { useTraceAttribution } from "./trace-attribution";
 
-/** Chips pop in from left to right (ms). */
+/** Chips come in one after the other, from left to right (ms). */
 const CHIP_BASE_DELAY_MS = 80;
 const CHIP_STEP_DELAY_MS = 60;
 
@@ -70,13 +70,12 @@ export const chipGlyph = (
 
 type Arriving = { index?: number; animate?: boolean };
 
-/** The pill, popping in where it stands. */
+/** The pill. It comes in as its logo and opens to the right from there. */
 const pill = (animate: boolean) =>
   cn(
     "bg-aomi-surface-2 text-aomi-muted type-label inline-flex max-w-full items-center gap-1.5 rounded-full leading-none whitespace-nowrap tabular-nums",
     "has-aria-pressed:h-auto has-aria-pressed:min-h-[26px] h-[26px] px-2.5",
-    animate &&
-      "animate-in fade-in-0 zoom-in-50 fill-mode-both duration-slow ease-[cubic-bezier(.3,1.5,.5,1)] motion-reduce:animate-none",
+    animate && "aui-chip-in",
   );
 const arrival = (animate: boolean, index: number) =>
   animate ? { animationDelay: chipAnimationDelay(index) } : undefined;

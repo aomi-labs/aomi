@@ -147,29 +147,29 @@ describe("the playground scenarios, rendered from display", () => {
     const members = bursts[0]!.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
-    // Five of them, and one line for the four that hold nothing.
-    expect(members.children).toHaveLength(6);
-    expect(members.children[1]).toHaveTextContent(/0$/);
+    // The one that holds something; the rest are a line of their own.
+    const list = members.querySelector(".grid")!;
+    expect(list.children).toHaveLength(1);
     fireEvent.click(
-      within(members as HTMLElement).getByText("4 more, all empty"),
+      within(members as HTMLElement).getByText("Nothing in 8 others"),
     );
-    expect(members.children).toHaveLength(10);
-    expect(members.lastChild).toHaveTextContent("Show fewer");
-    expect(members.children[0]).toHaveTextContent("RabbyBase0.4593 USDT");
-    expect(members.children[1]!.querySelector("button")).toHaveClass(
+    expect(list.children).toHaveLength(9);
+    expect(list.children[0]).toHaveTextContent("RabbyBase0.4593 USDT");
+    expect(list.children[1]).toHaveTextContent(/0$/);
+    expect(list.children[1]!.querySelector("button")).toHaveClass(
       "text-aomi-muted",
     );
     // Each member opens its own call's named fields, never its raw JSON.
-    const first = members.children[0]!.querySelector("button")!;
+    const first = list.children[0]!.querySelector("button")!;
     expect(first).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(first);
-    const fields = members.children[0]!.querySelector(
+    const fields = list.children[0]!.querySelector(
       '[data-testid="trace-details"]',
     );
     expect(fields).toHaveTextContent("Amount0.4593 USDTAccountRabby");
     expect(members.querySelector("pre")).toBeNull();
     expect(
-      members.children[1]!.querySelector('[data-testid="trace-details"]'),
+      list.children[1]!.querySelector('[data-testid="trace-details"]'),
     ).toBeNull();
   });
 
@@ -330,7 +330,8 @@ describe("the playground scenarios, rendered from display", () => {
               .querySelectorAll<HTMLElement>(
                 '[data-testid="trace-burst-chips"] [data-chip]',
               ),
-          ].filter((chip) => chip.style.display !== "none").length
+          ].filter((chip) => chip.parentElement!.style.display !== "none")
+            .length
         : undefined;
     const client = vi
       .spyOn(HTMLElement.prototype, "clientWidth", "get")
@@ -363,7 +364,7 @@ describe("the playground scenarios, rendered from display", () => {
         const header = lineOf(bursts[0]!);
         const pills = [
           ...header.querySelectorAll<HTMLElement>("[data-chip]"),
-        ].filter((chip) => chip.style.display !== "none");
+        ].filter((chip) => chip.parentElement!.style.display !== "none");
         const box = header.querySelector<HTMLElement>(
           '[data-testid="trace-burst-chips"]',
         )!;
@@ -686,6 +687,7 @@ describe("review scenarios, rendered", () => {
         view.container.querySelector<HTMLElement>(".aui-trace-burst > button")!;
       expect(titleOf(header())).toHaveTextContent("Checked ETH balance");
       expect(pillsOf(header())).toEqual(["Base", "Rabby"]);
+      const base = header().querySelector("[data-chip]");
       view.rerender(
         <WorkingTrace
           running
@@ -697,7 +699,10 @@ describe("review scenarios, rendered", () => {
       expect(titleOf(header())).toHaveTextContent("Found USDC");
       expect(pillsOf(header())).toEqual(["Base", "USDC"]);
       expect(header()).toHaveTextContent("2 steps");
-      expect(header().querySelector("[data-chip]")).toHaveClass("animate-in");
+      // A tag the next step says too stays put; the new one opens.
+      const [still, usdc] = header().querySelectorAll("[data-chip]");
+      expect(still).toBe(base);
+      expect(usdc).toHaveClass("aui-chip-in");
     } finally {
       vi.useRealTimers();
     }
@@ -777,8 +782,8 @@ describe("review scenarios, rendered", () => {
         expect(rows[2]).toHaveTextContent("Simulated 2 transactions");
         expect(pillsOf(rows[2]!)).toEqual(["Base", ...moved, "2 transactions"]);
         for (const label of moved)
-          expect(chipNamed(rows[1]!, label)).toHaveClass("animate-in");
-        expect(chipNamed(rows[1]!, "Staged")).not.toHaveClass("animate-in");
+          expect(chipNamed(rows[1]!, label)).toHaveClass("aui-chip-in");
+        expect(chipNamed(rows[1]!, "Staged")).not.toHaveClass("aui-chip-in");
         fireEvent.click(lineOf(burst));
         // The newest row leads, as before simulations folded.
         expect(titleOf(lineOf(burst))).toHaveTextContent(
@@ -799,7 +804,7 @@ describe("review scenarios, rendered", () => {
       expect(rows).toHaveLength(3);
       expect(pillsOf(rows[2]!)).toEqual(["Base", ...moved, "2 transactions"]);
       for (const label of moved)
-        expect(chipNamed(rows[1]!, label)).not.toHaveClass("animate-in");
+        expect(chipNamed(rows[1]!, label)).not.toHaveClass("aui-chip-in");
     });
   });
 
@@ -817,13 +822,14 @@ describe("review scenarios, rendered", () => {
       part("c", holdings("C", amount(BASE, "5", "USDC"), false)),
     ]);
     fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
-    fireEvent.click(firstRow(container).getByText("Checked holdings"));
+    // Its line already names the only group in it: it opens to the members.
     const members = container.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
-    expect(members.children[0]).toHaveTextContent("A6 tokens");
-    expect(members.children[2]).toHaveTextContent("Checked holdings5 USDC");
-    expect(members.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
+    const list = members.querySelector(".grid")!;
+    expect(list.children[0]).toHaveTextContent("A6 tokens");
+    expect(list.children[2]).toHaveTextContent("Checked holdings5 USDC");
+    expect(list.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
   });
 
   it("TD-HOST5: an approve row shows the allowance after the chain, on one line", () => {

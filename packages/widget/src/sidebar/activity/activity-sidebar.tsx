@@ -38,6 +38,7 @@ import { ToolChipView } from "@/thread/tool-chip";
 import { traceIcon } from "@/thread/trace-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
+import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import {
   selectActivity,
   selectPolicyChangeIds,
@@ -309,9 +310,17 @@ function ActivitySidebarContent() {
       .filter((tx) => isToSign(tx, isCurrent(tx)))
       .map((tx) => batchKey(tx) ?? tx.id),
   );
-  const toSign = transactions.filter((tx) =>
+  const live = transactions.filter((tx) =>
     liveBatches.has(batchKey(tx) ?? tx.id),
   );
+  // Prepared ones stand in the order they will be signed in, so nothing swaps
+  // places when they become a request.
+  const toSign = [
+    ...live.filter(batchKey),
+    ...live
+      .filter((tx) => !batchKey(tx))
+      .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)),
+  ];
   const history = transactions.filter((tx) => !toSign.includes(tx));
   const fit = usePanelFit(railRef, showRail && !sheet, toSign.length);
   const hasToSign = Boolean(toSign.length || waiting || queue.length);
@@ -362,6 +371,26 @@ function ActivitySidebarContent() {
   }).length;
   const groups = (
     <>
+      {/* What waits for the reader comes first, as on a phone. */}
+      <SectionPresence show={hasToSign && !(sheet && signing)} id="to-sign">
+        <Group
+          title={transactionTitle}
+          count={toSign.length || undefined}
+          label={network.label}
+          open={signOpen}
+          onOpenChange={setSignOpen}
+          summary={
+            waiting ? (
+              <span
+                aria-hidden="true"
+                className="bg-aomi-warning block size-1.5 rounded-full"
+              />
+            ) : undefined
+          }
+        >
+          {transactionContent}
+        </Group>
+      </SectionPresence>
       {activity.packages.length > 0 && (
         <Group
           title="Packages"
@@ -405,53 +434,33 @@ function ActivitySidebarContent() {
           </div>
         </Group>
       )}
-      <SectionPresence show={hasToSign && !(sheet && signing)} id="to-sign">
-        <Group
-          title={transactionTitle}
-          count={toSign.length || undefined}
-          label={network.label}
-          open={signOpen}
-          onOpenChange={setSignOpen}
-          summary={
-            waiting ? (
-              <span
-                aria-hidden="true"
-                className="bg-aomi-warning block size-1.5 rounded-full"
-              />
-            ) : undefined
-          }
-        >
-          {transactionContent}
-        </Group>
-      </SectionPresence>
       <SectionPresence show={history.length > 0} id="history">
         <Group
           title="History"
           count={history.length}
           summary={failedHistory ? `${failedHistory} failed` : undefined}
         >
-          <ShowSome
-            noun="transactions"
-            limit={3}
-            items={history.map((tx) => (
-              <m.div
-                key={tx.id}
-                layout="position"
-                initial={reduceMotion ? false : { opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
-                transition={{
-                  duration: reduceMotion ? 0 : 0.28,
-                  ease: [0.22, 1, 0.36, 1],
-                  // Arrive just after the card leaves To sign.
-                  delay: reduceMotion ? 0 : 0.12,
-                }}
-                className="overflow-hidden"
-              >
-                <HistoryRow transaction={tx} />
-              </m.div>
-            ))}
-          />
+          <ScrollRows rows={4} label="History">
+            <AnimatePresence initial={false}>
+              {history.map((tx) => (
+                <m.div
+                  key={tx.id}
+                  initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
+                  transition={{
+                    duration: reduceMotion ? 0 : 0.28,
+                    ease: [0.22, 1, 0.36, 1],
+                    // Arrive just after the card leaves To sign.
+                    delay: reduceMotion ? 0 : 0.12,
+                  }}
+                  className="overflow-hidden"
+                >
+                  <HistoryRow transaction={tx} />
+                </m.div>
+              ))}
+            </AnimatePresence>
+          </ScrollRows>
         </Group>
       </SectionPresence>
     </>
@@ -856,18 +865,11 @@ function RunGroup({
         ) : undefined
       }
     >
-      <ShowSome
-        noun={title.toLowerCase()}
-        limit={2}
-        items={[...runs]
-          .sort(
-            (a, b) =>
-              Number(b.status === "running") - Number(a.status === "running"),
-          )
-          .map((agent) => (
-            <SubagentRow key={agent.agentId} agent={agent} />
-          ))}
-      />
+      <ScrollRows rows={4} label={title}>
+        {runs.map((agent) => (
+          <SubagentRow key={agent.agentId} agent={agent} />
+        ))}
+      </ScrollRows>
     </Group>
   );
 }
@@ -1016,41 +1018,6 @@ function SectionPresence({
   );
 }
 
-/** The first `limit` rows, then "Show all N" to open the rest. */
-function ShowSome({
-  items,
-  limit,
-  noun,
-}: {
-  items: ReactNode[];
-  limit: number;
-  noun: string;
-}) {
-  const [all, setAll] = useState(false);
-  const more = items.length > limit;
-  return (
-    <div className="flex flex-col">
-      <AnimatePresence initial={false}>
-        {all || !more ? items : items.slice(0, limit)}
-      </AnimatePresence>
-      {more ? (
-        <button
-          type="button"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-          className={cn(
-            focusRing,
-            "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-1 flex w-fit items-center gap-2 py-1 transition-colors motion-reduce:transition-none",
-          )}
-        >
-          <span aria-hidden="true">⋯</span>
-          {all ? `Show fewer ${noun}` : `Show all ${items.length} ${noun}`}
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
 /** An activated package as the Library names it; a built-in skill's id is
  * not a package's, so it draws the skill's own mark. */
 function packageChip(
@@ -1094,10 +1061,10 @@ function PackageLogos({ ids }: { ids: string[] }) {
 function ActivePackages({ ids }: { ids: string[] }) {
   const attribution = useTraceAttribution();
   return (
-    <div className="flex flex-wrap gap-2">
+    <ScrollRows rows={3} label="Packages" bodyClassName="flex flex-wrap gap-2">
       {ids.map((id) => (
         <ToolChipView key={id} chip={packageChip(id, attribution)} />
       ))}
-    </div>
+    </ScrollRows>
   );
 }

@@ -690,7 +690,6 @@ describe("WorkingAgent", () => {
     expect(
       container.querySelector(".aui-working-agent-header"),
     ).toHaveTextContent(/swap-worker.*2 steps/);
-    expect(container.querySelectorAll(".aui-step-bar")).toHaveLength(2);
   });
 
   it("RV-WIDGET2 A10: a live child's newest step is complete, so its error shows", () => {
@@ -756,9 +755,6 @@ describe("WorkingAgent", () => {
     expect(
       container.querySelector(".aui-working-agent-header"),
     ).not.toHaveTextContent("3s");
-    expect(
-      container.querySelectorAll('.aui-step-bar[data-done="true"]'),
-    ).toHaveLength(1);
   });
 
   it("says the child is still working once its newest step goes quiet", () => {

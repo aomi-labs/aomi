@@ -222,7 +222,7 @@ describe("AssistantTurnParts lifecycle", () => {
     state.prefixText += " Checking whether it can be transferred.";
     view.rerender(<AssistantTurnParts />);
     expect(initialTrace).toContainElement(
-      await view.findByText(state.prefixText),
+      await view.findByText(state.prefixText, {}, { timeout: 3000 }),
     );
     expect(view.container.querySelector(".aui-working-answer")).toBeNull();
     state.includeTool = true;
@@ -231,7 +231,9 @@ describe("AssistantTurnParts lifecycle", () => {
     const trace = view.container.querySelector(".aui-working-trace");
     expect(trace).toBe(initialTrace);
     expect(trace).toContainElement(view.getByText(state.prefixText));
-    expect(trace).toContainElement(view.getByText(state.answerText));
+    expect(trace).toContainElement(
+      await view.findByText(state.answerText, {}, { timeout: 3000 }),
+    );
     expect(view.container.querySelectorAll(".aui-working-trace")).toHaveLength(
       1,
     );
@@ -522,7 +524,7 @@ describe("AssistantTurnParts lifecycle", () => {
     },
   );
 
-  it("stays Working from commit through wallet confirmation and callback", () => {
+  it("stays Working from commit through wallet confirmation and callback", async () => {
     const callbackId = "broadcast-terminal:batch-1";
     state.continuationTurnIds = [callbackId];
     state.events = [
@@ -543,7 +545,11 @@ describe("AssistantTurnParts lifecycle", () => {
     view.rerender(<AssistantTurnParts />);
     expect(view.getByRole("button", { name: /Working/ })).toBeTruthy();
     const trace = view.container.querySelector(".aui-working-trace");
-    const answer = view.getByText(state.answerText);
+    const answer = await view.findByText(
+      state.answerText,
+      {},
+      { timeout: 3000 },
+    );
     expect(trace).toContainElement(answer);
     expect(view.container.querySelector(".aui-working-answer")).toBeNull();
 

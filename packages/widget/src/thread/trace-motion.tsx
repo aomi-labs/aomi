@@ -4,7 +4,7 @@
 import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
-import { CaretDownIcon, CheckIcon } from "@/icons/ui-icons";
+import { CaretDownIcon } from "@/icons/ui-icons";
 import { EASE, still, useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 
 export const move = (
@@ -34,7 +34,7 @@ export const Swap: FC<{
     if (before && before.id !== id && box.current && !reduced) {
       const ghost = document.createElement("span");
       ghost.className =
-        "pointer-events-none absolute left-0 top-0 max-w-full truncate";
+        "pointer-events-none absolute left-0 top-0 whitespace-nowrap";
       ghost.setAttribute("aria-hidden", "true");
       ghost.innerHTML = before.html;
       box.current.append(ghost);
@@ -57,7 +57,7 @@ export const Swap: FC<{
   return (
     <span
       ref={box}
-      className={cn("relative block min-w-0 overflow-clip", className)}
+      className={cn("relative block min-w-0 overflow-x-visible overflow-y-clip", className)}
     >
       <span ref={body} className="block truncate">
         {children}
@@ -112,7 +112,7 @@ export function useFlip<T extends HTMLElement>() {
               { translate: `${before - el.offsetLeft}px 0` },
               { translate: "0 0" },
             ],
-            320,
+            420,
           );
         else if (before === undefined && lefts.current.size > 0 && left >= 0)
           move(el, [{ opacity: 0 }, { opacity: 1 }], 280);
@@ -129,19 +129,6 @@ export function useJustDone(id: string, live: boolean): boolean {
   if (live) seen.current = id;
   return !live && seen.current === id;
 }
-
-/** A finished step's tick, then its icon again. */
-export const StepIcon: FC<{ done: boolean; children: ReactNode }> = ({
-  done,
-  children,
-}) => (
-  <span className="relative flex size-4 shrink-0 items-center justify-center">
-    <span className={cn("flex", done && "aui-step-ticked")}>{children}</span>
-    {done && (
-      <CheckIcon aria-hidden className="aui-step-tick absolute size-3.5" />
-    )}
-  </span>
-);
 
 /**
  * What a list opens to comes in line after line. With `peel` it leaves the
@@ -316,7 +303,7 @@ export const StepWindow: FC<{
       ];
       const heights = rows.map((row) => row.scrollHeight);
       const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-      const limit = flat ? 4 : 5;
+      const limit = 4;
       const next =
         Math.round(Math.min(flat ? 276 : 320, sum(heights.slice(-limit)))) + 14;
       setCap(

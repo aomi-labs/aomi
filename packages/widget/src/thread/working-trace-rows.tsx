@@ -1,14 +1,9 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, memo, useRef } from "react";
+import { type FC, type ReactNode, memo, useRef } from "react";
 import { TextMessagePartProvider } from "@assistant-ui/react";
-import {
-  CaretRightIcon,
-  CaretUpIcon,
-  ClockIcon,
-  XIcon,
-} from "@/icons/ui-icons";
+import { CaretRightIcon, ClockIcon, XIcon } from "@/icons/ui-icons";
 
 import { useChatViewFlag } from "@aomi-labs/react";
 import { MarkdownText } from "./markdown-text";
@@ -16,13 +11,13 @@ import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import { chipGlyph, ToolChipView, TracePill } from "./tool-chip";
 import { chipIcon } from "./trace-display";
-import { StepIcon, useJustDone } from "./trace-motion";
+import { useJustDone } from "./trace-motion";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
   chipKey,
   chipLabel,
   chipTitle,
-  isEmptyAmount,
+  isEmptyFinding,
   memberChips,
   pairMoves,
   statusLabel,
@@ -30,8 +25,10 @@ import {
   type TraceToolPart,
 } from "@aomi-labs/client/trace";
 import { testIds } from "@/test-ids";
-import { Fold } from "@/ui/aomi/fold";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
+import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import { STATES } from "@/ui/aomi/states";
+import { plural } from "@/lib/format";
 
 /**
  * The primitive rows shared by the mother trace (`working-trace.tsx`) and a
@@ -51,14 +48,9 @@ export const prefersReducedMotion = (): boolean =>
 export const toDetailString = (result: unknown): string =>
   typeof result === "string" ? result : JSON.stringify(result, null, 2);
 
-/**
- * The expanded args/result box. Capped to ~20 lines (`max-h-[26rem]`) and made
- * scrollable beyond that, so a long tool payload (e.g. a full transaction dump
- * of raw calldata) scrolls in place instead of marching the trace — and the
- * answer below it — far down the page.
- */
-export const DETAIL_BOX_CLASS =
-  "bg-aomi-surface-2 text-aomi-muted max-h-[26rem] overflow-auto whitespace-pre-wrap break-words rounded-control p-3 type-address leading-relaxed";
+/** An opened step's details show this much and scroll on inside themselves, so
+ * a raw payload never pushes the answer down the page (px). */
+const DETAIL_HEIGHT = 168;
 
 /** A key per chip that survives reordering: what it names, and an
  * occurrence number for exact repeats. */
@@ -131,7 +123,7 @@ const hasDetailOf = (view: StepView, argsText?: string, detailText?: string) =>
 const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
   <dl
     data-testid="trace-details"
-    className="bg-aomi-surface-2 rounded-control type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 p-3"
+    className="type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5"
   >
     {details.map(({ label, value, chip }, index) => (
       <div key={index} className="contents">
@@ -155,17 +147,52 @@ const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
 /** A row's detail: what the host decoded (every built-in step), else the
  * call's raw args and result (a package or unknown tool that decodes
  * nothing). */
-const Detail: FC<DetailProps> = ({ details, argsText, detailText }) =>
+const Detail: FC<DetailProps & { bare?: boolean }> = ({
+  details,
+  argsText,
+  detailText,
+  bare,
+}) =>
   details?.length ? (
-    <DecodedDetails details={details} />
+    <DetailBox label="Details" bare={bare}>
+      <DecodedDetails details={details} />
+    </DetailBox>
   ) : (
     <>
-      {argsText && <pre className={DETAIL_BOX_CLASS}>{argsText}</pre>}
+      {argsText && (
+        <DetailBox label="Request" bare={bare}>
+          <Raw>{argsText}</Raw>
+        </DetailBox>
+      )}
       {detailText !== undefined && (
-        <pre className={DETAIL_BOX_CLASS}>{detailText}</pre>
+        <DetailBox label="Result" bare={bare}>
+          <Raw>{detailText}</Raw>
+        </DetailBox>
       )}
     </>
   );
+
+const Raw: FC<{ children: string }> = ({ children }) => (
+  <pre className="text-aomi-muted type-address leading-relaxed break-words whitespace-pre-wrap">
+    {children}
+  </pre>
+);
+
+const DetailBox: FC<{ label: string; bare?: boolean; children: ReactNode }> = ({
+  label,
+  bare,
+  children,
+}) => (
+  <div className={cn(!bare && "bg-aomi-surface-2 rounded-control px-3")}>
+    <ScrollRows
+      label={label}
+      max={DETAIL_HEIGHT}
+      bodyClassName={bare ? undefined : "py-3"}
+    >
+      {children}
+    </ScrollRows>
+  </div>
+);
 
 /** One member of a group row, with its detail behind its own toggle. */
 export type GroupMember = {
@@ -193,6 +220,8 @@ export const ToolStepRow: FC<{
   active: boolean;
   animate: boolean;
   animateUpdates?: boolean;
+  /** The line above already says this step: only what it opens to. */
+  alone?: boolean;
   className?: string;
 }> = ({
   viewKey,
@@ -203,15 +232,18 @@ export const ToolStepRow: FC<{
   active,
   animate,
   animateUpdates = false,
+  alone = false,
   className,
 }) => {
-  const [open, setOpen] = useChatViewFlag(
+  const [opened, setOpen] = useChatViewFlag(
     `step:${viewKey ?? view.title + (argsText ?? "")}`,
     false,
   );
   const details = view.display?.details;
   const hasDetail =
     members !== undefined || hasDetailOf(view, argsText, detailText);
+  const bare = alone && hasDetail;
+  const open = opened || bare;
   const toggle = () => hasDetail && setOpen((o) => !o);
   const { packages } = useTraceAttribution();
   const Icon = traceIcon(view.icon, packages);
@@ -220,9 +252,6 @@ export const ToolStepRow: FC<{
   const pills = pairMoves(view.chips);
   const keyOf = (pill: (typeof pills)[number]) =>
     chipKeys[view.chips.indexOf("kind" in pill ? pill : pill[1])]!;
-  const finished =
-    useJustDone(viewKey ?? "", animateUpdates && !view.done) &&
-    view.outcome === "success";
   const shone = useJustDone(viewKey ?? "", active) && !view.quiet;
   // A chip that arrives on a live row keeps its arrival class, so the next
   // render can't cut the pop short; the ones the row mounted with never pop.
@@ -232,59 +261,61 @@ export const ToolStepRow: FC<{
     <div
       data-quiet={view.quiet || undefined}
       className={cn(
-        "aui-working-step py-[9px]",
+        "aui-working-step",
+        bare ? "py-1" : "py-[9px]",
         animate &&
           "animate-in fade-in-0 slide-in-from-bottom-1 duration-slow motion-reduce:animate-none",
         className,
       )}
     >
-      <button
-        type="button"
-        disabled={!hasDetail}
-        aria-expanded={hasDetail ? open : undefined}
-        onClick={toggle}
-        data-testid={testIds.traceStep}
-        className="aui-working-step-header group/step flex w-full min-w-0 items-center gap-2.5 text-left disabled:cursor-default"
-      >
-        <StepIcon done={finished}>
-          <Icon className="text-aomi-muted size-4" />
-        </StepIcon>
-        <span
-          className={cn(
-            "type-meta min-w-0 truncate",
-            active
-              ? "aui-working-shimmer"
-              : view.quiet
-                ? "text-aomi-muted"
-                : cn("text-aomi-fg", shone && "aui-working-ink"),
-          )}
+      {!bare && (
+        <button
+          type="button"
+          disabled={!hasDetail}
+          aria-expanded={hasDetail ? open : undefined}
+          onClick={toggle}
+          data-testid={testIds.traceStep}
+          className="aui-working-step-header group/step flex w-full min-w-0 items-center gap-2.5 text-left disabled:cursor-default"
         >
-          {view.title}
-        </span>
-        <StatusMark view={view} />
-        {/* Touch screens have no hover to reveal the detail affordance. */}
-        {hasDetail && (
-          <CaretRightIcon
+          <Icon className="text-aomi-muted size-4 shrink-0" />
+          <span
             className={cn(
-              "text-aomi-muted-soft duration-slow size-3 shrink-0 transition-[rotate,opacity] motion-reduce:transition-none",
-              open
-                ? "rotate-90 opacity-100"
-                : "opacity-0 group-hover/step:opacity-100 group-focus-visible/step:opacity-100 pointer-coarse:opacity-100",
+              "type-meta min-w-0 truncate",
+              active
+                ? "aui-working-shimmer"
+                : view.quiet
+                  ? "text-aomi-muted"
+                  : cn("text-aomi-fg", shone && "aui-working-ink"),
             )}
-          />
-        )}
-      </button>
+          >
+            {view.title}
+          </span>
+          <StatusMark view={view} />
+          {/* Touch screens have no hover to reveal the detail affordance. */}
+          {hasDetail && (
+            <CaretRightIcon
+              className={cn(
+                "text-aomi-muted-soft duration-slow size-3 shrink-0 transition-[rotate,opacity] motion-reduce:transition-none",
+                open
+                  ? "rotate-90 opacity-100"
+                  : "opacity-0 group-hover/step:opacity-100 group-focus-visible/step:opacity-100 pointer-coarse:opacity-100",
+              )}
+            />
+          )}
+        </button>
+      )}
 
       {view.chips.length > 0 && (
         // A click on the pills opens the row too, except on a pill's own
         // button (an amount's exact value).
         <div
           onClick={(event) => {
-            if (!(event.target as Element).closest("button")) toggle();
+            if (!bare && !(event.target as Element).closest("button")) toggle();
           }}
           className={cn(
-            "aui-working-step-chips mt-2 ml-[26px] flex max-w-full min-w-0 flex-wrap items-center gap-1.5",
-            hasDetail && "cursor-pointer",
+            "aui-working-step-chips flex max-w-full min-w-0 flex-wrap items-center gap-1.5",
+            !bare && "mt-2 ml-[26px]",
+            hasDetail && !bare && "cursor-pointer",
           )}
         >
           {pills.map((pill, i) => (
@@ -303,7 +334,12 @@ export const ToolStepRow: FC<{
 
       {hasDetail && (
         <Fold open={open}>
-          <div className="aui-working-step-detail mt-3 ml-[26px] flex flex-col gap-1.5">
+          <div
+            className={cn(
+              "aui-working-step-detail flex flex-col gap-1.5",
+              bare ? view.chips.length > 0 && "mt-2.5" : "mt-3 ml-[26px]",
+            )}
+          >
             {members ? (
               <GroupMembers viewKey={viewKey} members={members} group={view} />
             ) : (
@@ -331,9 +367,8 @@ const SUBJECTS: readonly DisplayChip["kind"][] = [
   "chain",
 ];
 
-/** Up to this many members show at once. More, and the rest wait behind a
- * line of their own. */
-const MEMBERS = 6;
+/** Members in view; the rest scroll. */
+const MEMBERS = 4;
 
 /** What one member of a group is about, where, and what it found. */
 function memberParts(member: GroupMember, group: StepView) {
@@ -350,7 +385,7 @@ function memberParts(member: GroupMember, group: StepView) {
     subject,
     place,
     found,
-    empty: !!found && isEmptyAmount(found),
+    empty: !!found && isEmptyFinding(found),
     icon: (subject && chipIcon(subject)) ?? member.view.icon,
   };
 }
@@ -361,61 +396,43 @@ const GroupMembers: FC<{
   members: readonly GroupMember[];
   group: StepView;
 }> = ({ viewKey, members, group }) => {
-  const { packages } = useTraceAttribution();
   const [all, setAll] = useChatViewFlag(`members:${viewKey}`, false);
   const rows = members.map((member) => ({
     member,
     parts: memberParts(member, group),
   }));
-  const cut = rows.length > MEMBERS ? MEMBERS - 1 : rows.length;
-  const rest = rows.slice(cut);
-  const icons = [...new Set(rest.map(({ parts }) => parts.icon))].slice(0, 3);
+  // The ones that found nothing only matter when nobody found anything.
+  const found = rows.filter(({ parts }) => !parts.empty);
+  const nothing = found.length ? rows.length - found.length : 0;
   return (
     <div className="@container max-w-[460px]">
       <div
         data-testid="trace-group-members"
-        className="bg-aomi-surface-2 rounded-control divide-aomi-border grid grid-cols-[minmax(0,1fr)_auto_auto] divide-y px-3 py-0.5"
+        className="bg-aomi-surface-2 rounded-control divide-aomi-border divide-y px-3 py-0.5"
       >
-        {(all ? rows : rows.slice(0, cut)).map(({ member, parts }, index) => (
-          <GroupMemberRow
-            key={member.key}
-            member={member}
-            {...parts}
-            arrives={index >= cut}
-          />
-        ))}
-        {rest.length > 0 && (
+        <ScrollRows
+          rows={MEMBERS}
+          label={group.title}
+          bodyClassName="divide-aomi-border grid grid-cols-[minmax(0,1fr)_auto_auto] divide-y"
+        >
+          {(all || !nothing ? rows : found).map(({ member, parts }) => (
+            <GroupMemberRow
+              key={member.key}
+              member={member}
+              {...parts}
+              arrives={parts.empty && nothing > 0}
+            />
+          ))}
+        </ScrollRows>
+        {nothing > 0 && (
           <button
             type="button"
             aria-expanded={all}
             onClick={() => setAll((value) => !value)}
-            className="type-label text-aomi-muted hover:text-aomi-fg col-span-full flex min-h-9 items-center gap-2.5 text-left font-normal transition-colors"
+            className="type-label text-aomi-muted hover:text-aomi-fg flex min-h-8 w-full items-center gap-1.5 text-left font-normal transition-colors"
           >
-            {all ? (
-              <span className="flex size-[22px] items-center justify-center">
-                <CaretUpIcon className="size-3" />
-              </span>
-            ) : (
-              <span className="flex">
-                {icons.map((icon) => {
-                  const Mark = traceIcon(icon, packages);
-                  return (
-                    <span
-                      key={icon}
-                      className={cn(
-                        MEMBER_MARK,
-                        "ring-aomi-surface-2 ring-2 not-first:-ml-2",
-                      )}
-                    >
-                      <Mark className="size-3.5" />
-                    </span>
-                  );
-                })}
-              </span>
-            )}
-            {all
-              ? "Show fewer"
-              : `${rest.length} more${rest.every(({ parts }) => parts.empty) ? ", all empty" : ""}`}
+            Nothing in {plural(nothing, "other")}
+            <FoldCaret open={all} className="size-3" />
           </button>
         )}
       </div>
@@ -505,8 +522,9 @@ const GroupMemberRow: FC<
       </button>
       {hasDetail && (
         <Fold open={open} className="col-span-full">
-          <div className="flex flex-col gap-1.5 pb-2 pl-8 [&>dl]:p-0 [&>pre]:p-0">
+          <div className="flex flex-col gap-1.5 pb-2 pl-8">
             <Detail
+              bare
               details={details}
               argsText={argsText}
               detailText={detailText}

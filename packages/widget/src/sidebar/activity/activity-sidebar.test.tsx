@@ -1303,7 +1303,7 @@ describe("unified live transaction review", () => {
       "Token approval",
     );
   });
-  it("expands the shared list and distinguishes pending from finalized without Review labels", () => {
+  it("lists all of it and distinguishes pending from finalized without Review labels", () => {
     const items = Array.from({ length: 5 }, (_, i) => ({
       ...transfer(`item-${i}`),
       sequence: i + 1,
@@ -1316,28 +1316,14 @@ describe("unified live transaction review", () => {
       screen.queryByText("Review", { exact: true }),
     ).not.toBeInTheDocument();
     // The pending one is in the To sign well; finished ones are
-    // History lines, three shown, then "Show all".
+    // History lines, in a list that scrolls once it is long.
     expect(screen.getAllByTestId("activity-transaction")).toHaveLength(1);
     expect(
       screen.getByRole("region", {
         name: "Transactions to sign, in signing order",
       }),
     ).toHaveClass("bg-aomi-well");
-    expect(screen.getAllByTestId("activity-history-row")).toHaveLength(3);
-    const expand = screen.getByRole("button", {
-      name: "Show all 4 transactions",
-    });
-    expect(expand).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(expand);
-    const less = screen.getByRole("button", {
-      name: "Show fewer transactions",
-    });
-    expect(less).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByTestId("activity-history-row")).toHaveLength(4);
-    fireEvent.click(less);
-    expect(
-      screen.getByRole("button", { name: "Show all 4 transactions" }),
-    ).toHaveAttribute("aria-expanded", "false");
     expect(runtime.executeAction).not.toHaveBeenCalled();
   });
 });

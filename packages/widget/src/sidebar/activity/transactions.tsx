@@ -327,7 +327,6 @@ export function TransactionCard({
     .filter(({ index }) => tx.kind !== "signature" || index !== 1);
   return (
     <m.div
-      layout="position"
       // A row folds open and shut inside the To sign card, so the card's
       // height follows instead of jumping when a batch leaves.
       initial={

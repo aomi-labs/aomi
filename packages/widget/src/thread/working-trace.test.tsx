@@ -581,22 +581,22 @@ describe("WorkingTrace", () => {
     const base = text("glyph:network", "Base");
     const success = text("glyph:success", "Success");
     const { getByText, rerender } = render(row([pending], false));
-    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Pending").parentElement).not.toHaveClass("aui-chip-in");
 
     rerender(row([base, pending]));
-    expect(getByText("Base").parentElement).toHaveClass("animate-in");
-    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Base").parentElement).toHaveClass("aui-chip-in");
+    expect(getByText("Pending").parentElement).not.toHaveClass("aui-chip-in");
 
     rerender(row([base, success]));
-    expect(getByText("Success").parentElement).toHaveClass("animate-in");
+    expect(getByText("Success").parentElement).toHaveClass("aui-chip-in");
 
     // A later render keeps the arrival class (the pop isn't cut short); the
     // badge the row mounted with never gets it.
     rerender(row([base, success]));
-    expect(getByText("Base").parentElement).toHaveClass("animate-in");
-    expect(getByText("Success").parentElement).toHaveClass("animate-in");
+    expect(getByText("Base").parentElement).toHaveClass("aui-chip-in");
+    expect(getByText("Success").parentElement).toHaveClass("aui-chip-in");
     rerender(row([pending]));
-    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Pending").parentElement).not.toHaveClass("aui-chip-in");
   });
 
   it("shows Working and its timer before the first step arrives", () => {
@@ -1331,11 +1331,11 @@ describe("step window", () => {
   });
 
   it("leaves a trace within the overflow tolerance uncapped", () => {
-    // Six rows that are only slightly taller than five rows' window: a cap
+    // Five rows that are only slightly taller than four rows' window: a cap
     // there would show a Show all and fades for a few pixels of scrolling.
     rowPx = 20;
     const { viewport, body, container } = openBurst(
-      <WorkingTrace running={false} items={buildTraceItems(tools(6), [])} />,
+      <WorkingTrace running={false} items={buildTraceItems(tools(5), [])} />,
     );
     publishLayout(body);
     expect(viewport.style.maxHeight).toBe("");
@@ -1344,8 +1344,8 @@ describe("step window", () => {
 
     rowPx = 28;
     publishLayout(body);
-    expect(viewport.style.maxHeight).toBe(`${5 * 28 + 14}px`);
-    expect(container).toHaveTextContent("Show all 6 steps");
+    expect(viewport.style.maxHeight).toBe(`${4 * 28 + 14}px`);
+    expect(container).toHaveTextContent("Show all 5 steps");
   });
 
   it("pins the window to its newest step once the cap lands", () => {
@@ -1353,7 +1353,7 @@ describe("step window", () => {
     // window, not the uncapped one before it.
     rowPx = 20;
     const { viewport, body } = openBurst(
-      <WorkingTrace running items={buildTraceItems(tools(6), [])} />,
+      <WorkingTrace running items={buildTraceItems(tools(5), [])} />,
     );
     frames();
     expect(viewport.style.maxHeight).toBe("");
@@ -1363,7 +1363,7 @@ describe("step window", () => {
     publishLayout(body);
     frames();
 
-    const cap = `${5 * 28 + 14}px`;
+    const cap = `${4 * 28 + 14}px`;
     expect(viewport.style.maxHeight).toBe(cap);
     expect(scrollWrites).toContainEqual({
       top: bottom(viewport),
@@ -1532,10 +1532,15 @@ it("retires the cursor during a gap in live narration and restores it on new tex
     act(() => vi.advanceTimersByTime(700));
     expect(status()).toBe("complete");
     view.rerender(<RenderedText text="Checking. More." streaming />);
-    act(() => vi.advanceTimersByTime(48));
+    act(() => vi.advanceTimersByTime(200));
     expect(status()).toBe("running");
+    // What is left when it ends is there within a moment.
     view.rerender(<RenderedText text="Checking. More." />);
     expect(status()).toBe("complete");
+    act(() => vi.advanceTimersByTime(400));
+    expect(view.getByTestId("rendered-text")).toHaveTextContent(
+      "Checking. More.",
+    );
   } finally {
     vi.useRealTimers();
   }

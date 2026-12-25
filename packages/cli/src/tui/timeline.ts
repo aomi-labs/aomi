@@ -26,6 +26,7 @@ import {
   showToolStep,
   stepOutcome,
   isFinished,
+  closeFrame,
   replyFrame,
   selectTaskRuns,
   type TaskRunStatus,
@@ -384,7 +385,7 @@ export function timeline(
       lines.push(paint.dim("  ╰ Show all · ctrl+t"));
   }
   const final = reply(
-    live ? replyFrame(answer, 0, answer.length) : answer,
+    live ? closeFrame(replyFrame(answer, 0, answer.length)) : answer,
     refs,
     width,
   );

@@ -212,7 +212,9 @@ export const RowView: FC<{
   row: TraceRow<Step>;
   active: boolean;
   live: boolean;
-}> = ({ row, active, live }) => {
+  /** The only row of a line that already names the group. */
+  alone?: boolean;
+}> = ({ row, active, live, alone }) => {
   if (row.kind === "group")
     return (
       <ToolStepRow
@@ -225,6 +227,7 @@ export const RowView: FC<{
           detailText: step.detailText,
         }))}
         active={active && !row.view.done}
+        alone={alone}
         animate={false}
         animateUpdates={live}
       />
@@ -341,6 +344,7 @@ export const TraceBurst: FC<{
                   row={row}
                   active={live && index === rows.length - 1}
                   live={live}
+                  alone={!live && rows.length === 1}
                 />
               </Grow>
             ))}

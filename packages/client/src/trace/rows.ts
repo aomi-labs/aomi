@@ -239,6 +239,11 @@ export const isEmptyAmount = (chip: DisplayChip): boolean => {
   return exact !== undefined && exact.value === BigInt(0);
 };
 
+/** A finding of exactly nothing: no balance, no positions, no matches. Among
+ * findings that say something, it is not worth a row. */
+export const isEmptyFinding = (chip: DisplayChip): boolean =>
+  isEmptyAmount(chip) || (chip.kind === "count" && chip.n === 0);
+
 /** Only exact amounts of one vouched asset can be combined. */
 const tokenOf = (chip: Amount) =>
   chip.vouched && chip.symbol && !chip.basis

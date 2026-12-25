@@ -17,7 +17,7 @@ import { CoinsIcon } from "@/icons/ui-icons";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import {
   tokenMark,
-  useRegistryToken,
+  useRegistryLookup,
 } from "@/composer/capability-composer/tokens";
 import { resolveReference } from "@/composer/capability-composer/references";
 import {
@@ -170,7 +170,7 @@ export function RegistryLabel({
   fallback?: ReactNode;
 }) {
   const deployment = chain && address ? { chain, address } : undefined;
-  const row = useRegistryToken(symbol, deployment);
+  const { match: row, loading } = useRegistryLookup(symbol, deployment);
   if (!row && fallback) return <>{fallback}</>;
   const name =
     row?.symbol ||
@@ -180,6 +180,7 @@ export function RegistryLabel({
   const explorer =
     href ??
     (deployment && linkFor(deployment.chain, deployment.address, "token"));
+  if (loading) return <span data-mark-loading>{name}</span>;
   return tokenLabel(
     name,
     Icon,

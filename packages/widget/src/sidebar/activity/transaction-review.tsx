@@ -701,7 +701,7 @@ function ReviewFacts({
       : shownGuard === "full"
         ? ["Full coverage", "Full"]
         : shownGuard === "none"
-          ? ["No guard coverage", "No guard"]
+          ? ["No coverage", "No guard"]
           : undefined;
   const checksName =
     [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
