@@ -18,6 +18,7 @@ import {
   MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE,
 } from "@aomi-labs/client";
 import { useAomiWalletKit } from "@/wallet/context";
+import { DURATION } from "@/ui/aomi/motion";
 import { selectLegacyReviewAction, selectReviewQueue } from "./model";
 import { useSignHref } from "@/commit/sign-href";
 import { olderReviewLink, TransactionReview } from "./transaction-review";
@@ -560,7 +561,7 @@ function ReviewPresence({ children }: { children?: ReactNode }) {
           initial={false}
           exit={{ height: 0, opacity: 0, y: -4 }}
           transition={{
-            duration: reduceMotion ? 0 : 0.24,
+            duration: reduceMotion ? 0 : DURATION.slow / 1000,
             ease: [0.22, 1, 0.36, 1],
           }}
           className="overflow-hidden"

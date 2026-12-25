@@ -1278,7 +1278,7 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: aui-working-ink 700ms cubic-bezier(0.4, 0, 0.3, 1) forwards;
+  animation: aui-working-ink 240ms cubic-bezier(0.4, 0, 0.3, 1) forwards;
 }
 
 @keyframes aui-working-ink {
@@ -1293,7 +1293,7 @@
 /* A tag comes in as its round logo, then opens to the right over its name. It
    starts once the logo can be drawn. */
 .aui-chip-in {
-  animation: aui-chip-in 460ms cubic-bezier(0.3, 0, 0.1, 1) both;
+  animation: aui-chip-in 220ms cubic-bezier(0.3, 0, 0.1, 1) both;
 }
 .aui-chip-in:has([data-mark-loading]) {
   animation-play-state: paused;
@@ -1404,8 +1404,8 @@
 }
 
 /* ============================================
-   Motion: three speeds (--aomi-duration-fast / -base / -slow: 120 / 180 /
-   240ms), one ease-out curve (--aomi-ease-out), all in design-tokens.css.
+   Motion: three speeds (--aomi-duration-fast / -base / -slow: 90 / 120 /
+   150ms), one ease-out curve (--aomi-ease-out), all in design-tokens.css.
    Menus grow from their trigger, panels slide a short way, content that
    replaces a skeleton fades in place. Nothing bounces.
    ============================================ */

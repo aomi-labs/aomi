@@ -1,19 +1,29 @@
 "use client";
 
-// Trace rows use a coordinated 200/340/420ms sequence.
 import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { CaretDownIcon } from "@/icons/ui-icons";
-import { EASE, still, useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
+import {
+  DURATION,
+  EASE,
+  still,
+  useIsomorphicLayoutEffect,
+} from "@/ui/aomi/motion";
 
+/** One gesture. With its delay it is over within 250 ms. */
 export const move = (
   el: Element,
   frames: Keyframe[] | PropertyIndexedKeyframes,
-  duration: number,
   options: KeyframeAnimationOptions = {},
 ): Animation | null =>
-  still() ? null : el.animate(frames, { duration, easing: EASE, ...options });
+  still()
+    ? null
+    : el.animate(frames, {
+        duration: DURATION.slow,
+        easing: EASE,
+        ...options,
+      });
 
 /** The old line rolls up and out while the new one rolls in under it. */
 export const Swap: FC<{
@@ -45,12 +55,11 @@ export const Swap: FC<{
           { opacity: 0.6, offset: 0.7 },
           { opacity: 0, translate: "0 -110%" },
         ],
-        420,
         { fill: "forwards" },
       );
       if (out) out.onfinish = () => ghost.remove();
       else ghost.remove();
-      move(el, [{ translate: "0 100%" }, { translate: "0 0" }], 420);
+      move(el, [{ translate: "0 100%" }, { translate: "0 0" }]);
     }
     last.current = { id, html: reduced ? "" : el.innerHTML };
   }, [id, words]);
@@ -109,16 +118,12 @@ export function useFlip<T extends HTMLElement>() {
         const before = lefts.current.get(key);
         placed.set(key, el.offsetLeft);
         if (before !== undefined && Math.abs(before - el.offsetLeft) > 0.5)
-          move(
-            el,
-            [
-              { translate: `${before - el.offsetLeft}px 0` },
-              { translate: "0 0" },
-            ],
-            420,
-          );
+          move(el, [
+            { translate: `${before - el.offsetLeft}px 0` },
+            { translate: "0 0" },
+          ]);
         else if (before === undefined && lefts.current.size > 0 && left >= 0)
-          move(el, [{ opacity: 0 }, { opacity: 1 }], 280);
+          move(el, [{ opacity: 0 }, { opacity: 1 }]);
       });
       lefts.current = placed;
     });
@@ -156,12 +161,12 @@ export function useCascade<T extends HTMLElement>(
     const first = live ? Math.max(0, lines.length - 5) : 0;
     running.current = lines.map((line, index) =>
       open
-        ? move(line, [{ opacity: 0, translate: "0 -8px" }, {}], 340, {
-            delay: Math.min(8, Math.max(0, index - first)) * 45,
+        ? move(line, [{ opacity: 0, translate: "0 -8px" }, {}], {
+            delay: Math.min(8, Math.max(0, index - first)) * 12,
             fill: "backwards",
           })
-        : move(line, [{}, { opacity: 0, translate: "0 -6px" }], 300, {
-            delay: Math.min(6, lines.length - 1 - index) * 22,
+        : move(line, [{}, { opacity: 0, translate: "0 -6px" }], {
+            delay: Math.min(6, lines.length - 1 - index) * 10,
             fill: "forwards",
           }),
     );
@@ -182,20 +187,15 @@ export const Grow: FC<{ animate: boolean; children: ReactNode }> = ({
     first.current = false;
     const height = `${el.offsetHeight}px`;
     el.style.overflow = "hidden";
-    const anim = move(
-      el,
-      [
-        { height: "0px", opacity: 0 },
-        { height, opacity: 1 },
-      ],
-      420,
-    );
+    const anim = move(el, [
+      { height: "0px", opacity: 0 },
+      { height, opacity: 1 },
+    ]);
     if (el.firstElementChild)
-      move(
-        el.firstElementChild,
-        [{ translate: "0 100%" }, { translate: "0 0" }],
-        420,
-      );
+      move(el.firstElementChild, [
+        { translate: "0 100%" },
+        { translate: "0 0" },
+      ]);
     const done = () => {
       el.style.overflow = "";
     };
@@ -219,14 +219,10 @@ export const Arrive: FC<{
   const first = useRef(animate);
   useIsomorphicLayoutEffect(() => {
     if (ref.current && first.current)
-      move(
-        ref.current,
-        [
-          { opacity: 0, translate: "0 6px" },
-          { opacity: 1, translate: "0 0" },
-        ],
-        360,
-      );
+      move(ref.current, [
+        { opacity: 0, translate: "0 6px" },
+        { opacity: 1, translate: "0 0" },
+      ]);
     first.current = false;
   }, []);
   return (
@@ -283,7 +279,7 @@ export const StepWindow: FC<{
       if (!el || !follow.current) return;
       const left = el.scrollHeight - el.clientHeight - el.scrollTop;
       if (left <= 0) return edges();
-      el.scrollTop += still() ? left : Math.max(1, left * 0.16);
+      el.scrollTop += still() ? left : Math.max(1, left * 0.3);
       edges();
       frame.current = requestAnimationFrame(step);
     };
@@ -338,14 +334,10 @@ export const StepWindow: FC<{
     if (!el || was.current === expanded || cap === null) return;
     was.current = expanded;
     const full = `${el.scrollHeight}px`;
-    move(
-      el,
-      [
-        { maxHeight: expanded ? `${cap}px` : full },
-        { maxHeight: expanded ? full : `${cap}px` },
-      ],
-      380,
-    );
+    move(el, [
+      { maxHeight: expanded ? `${cap}px` : full },
+      { maxHeight: expanded ? full : `${cap}px` },
+    ]);
     edges();
   }, [expanded, cap]);
 

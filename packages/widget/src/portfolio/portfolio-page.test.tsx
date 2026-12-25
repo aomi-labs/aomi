@@ -449,8 +449,13 @@ describe("portfolio header", () => {
     data = response;
     render(<PortfolioPage />);
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
+    const [tile] = opens("portfolio-tokens");
     click(/^Positions 7/);
-    expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
+    expect(section("portfolio-tokens")).not.toBeVisible();
+    click(/^All 13/);
+    // The same cards come back; they are not built again.
+    expect(opens("portfolio-tokens")[0]).toBe(tile);
+    click(/^Positions 7/);
     ledger();
     expect(opens("portfolio-ledger")).toHaveLength(7);
     click(/^Tokens 6/);

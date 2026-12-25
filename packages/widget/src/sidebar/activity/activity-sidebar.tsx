@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { DURATION } from "@/ui/aomi/motion";
 import {
   AnimatePresence,
   LazyMotion,
@@ -470,10 +471,10 @@ function ActivitySidebarContent() {
                   animate={{ opacity: 1, height: "auto" }}
                   exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
                   transition={{
-                    duration: reduceMotion ? 0 : 0.28,
+                    duration: reduceMotion ? 0 : DURATION.slow / 1000,
                     ease: [0.22, 1, 0.36, 1],
                     // Arrive just after the card leaves To sign.
-                    delay: reduceMotion ? 0 : 0.12,
+                    delay: reduceMotion ? 0 : 0.06,
                   }}
                   className="overflow-hidden"
                 >
@@ -557,7 +558,7 @@ function ActivitySidebarContent() {
             animate={{ width: 352, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{
-              duration: reduceMotion ? 0 : 0.32,
+              duration: reduceMotion ? 0 : DURATION.slow / 1000,
               ease: [0.22, 1, 0.36, 1],
             }}
             aria-label="Chat activity"
@@ -609,7 +610,7 @@ function ActivitySheet({
   const occluded = useOccludedBottom(frameRef);
   useModalFocus(frameRef, sheetRef, onClose);
   const transition = {
-    duration: reduceMotion ? 0 : 0.32,
+    duration: reduceMotion ? 0 : DURATION.slow / 1000,
     ease: [0.22, 1, 0.36, 1] as const,
   };
   // Own the drag and transform features: standalone consumers may not mount
@@ -1003,7 +1004,7 @@ function SectionPresence({
           animate={{ height: "auto", opacity: 1 }}
           exit={reduceMotion ? undefined : { height: 0, opacity: 0 }}
           transition={{
-            duration: reduceMotion ? 0 : 0.3,
+            duration: reduceMotion ? 0 : DURATION.slow / 1000,
             ease: [0.22, 1, 0.36, 1],
           }}
           className="overflow-hidden"

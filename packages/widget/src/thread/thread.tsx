@@ -276,14 +276,10 @@ function PagedTranscript({
     if (!node) return;
     node.scrollTop = scroll.current.get(index) ?? 0;
     const target = exchange.current ?? node;
-    const animation = move(
-      target,
-      {
-        translate: [index > before.index ? "6rem 0" : "-6rem 0", "0 0"],
-        opacity: [0, 1],
-      },
-      520,
-    );
+    const animation = move(target, {
+      translate: [index > before.index ? "6rem 0" : "-6rem 0", "0 0"],
+      opacity: [0, 1],
+    });
     return () => animation?.cancel();
   }, [index, latest, loading, viewport, onAdvance]);
 

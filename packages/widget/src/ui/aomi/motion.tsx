@@ -12,7 +12,7 @@ import {
 import { cn } from "@/lib/cn";
 
 /** The timings of design-tokens.css, for animations started from script. */
-export const DURATION = { fast: 120, base: 180, slow: 240 } as const;
+export const DURATION = { fast: 90, base: 120, slow: 150 } as const;
 export const EASE = "cubic-bezier(.2,.8,.2,1)";
 
 export const useIsomorphicLayoutEffect =
@@ -53,22 +53,23 @@ export function Marker({ className }: { className?: string }) {
     if (from && performance.now() - from.at < 400 && !still()) {
       const to = el.getBoundingClientRect();
       const move = `translate(${from.box.left - to.left}px, ${from.box.top - to.top}px)`;
-      if (to.width && from.box.width)
+      if (to.width && to.height && from.box.width) {
+        const x = from.box.width / to.width;
+        const y = from.box.height / to.height;
+        // Scaling is cheap where width and height are not. The corners are
+        // drawn the other way round, so they come out with their own radius.
+        const r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
         el.animate(
           [
             {
-              transform: move,
-              width: `${from.box.width}px`,
-              height: `${from.box.height}px`,
+              transform: `${move} scale(${x}, ${y})`,
+              borderRadius: `${r / x}px / ${r / y}px`,
             },
-            {
-              transform: "none",
-              width: `${to.width}px`,
-              height: `${to.height}px`,
-            },
+            { transform: "none", borderRadius: `${r}px` },
           ],
-          { duration: DURATION.slow, easing: EASE },
+          { duration: 140, easing: EASE },
         );
+      }
     }
     // Read mid-way too, so a quick second choice starts from where it is.
     return () => {
@@ -84,7 +85,7 @@ export function Marker({ className }: { className?: string }) {
       aria-hidden
       data-marker=""
       className={cn(
-        "pointer-events-none absolute top-0 left-0 -z-10 size-full",
+        "pointer-events-none absolute top-0 left-0 -z-10 size-full origin-top-left",
         className,
       )}
     />

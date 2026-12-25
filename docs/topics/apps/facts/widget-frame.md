@@ -263,6 +263,11 @@ React chat widget and for first-party host composition.
 animate separately so the shared container stays opaque. Reduced motion
 disables both transitions.
 
+Motion has three lengths, 90, 120 and 150 ms, in `design-tokens.css`.
+`DURATION` in `ui/aomi/motion.tsx` repeats them for animations started from
+script. The marker of a tab, segment or nav list travels by transform alone.
+The card tabs of the portfolio keep both lists mounted and hide one.
+
 When the reader scrolls up, automatic trace folds leave the thread scroll position under the reader’s control.
 
 - The default layout shows the thread list sidebar unless `showSidebar={false}` is passed.

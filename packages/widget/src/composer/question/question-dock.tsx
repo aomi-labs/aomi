@@ -10,7 +10,7 @@ import { formatUnits, parseUnits } from "viem";
 import { shownAmount } from "@aomi-labs/client/trace";
 import { WalletIcon, CaretLeftIcon } from "@/icons/ui-icons";
 import { move as animate } from "@/thread/trace-motion";
-import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
+import { DURATION, useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
@@ -72,11 +72,9 @@ function Question({
   useIsomorphicLayoutEffect(() => {
     const el = body.current;
     if (!el || !height.current) return;
-    const motion = animate(
-      el,
-      { height: [height.current + "px", el.scrollHeight + "px"] },
-      220,
-    );
+    const motion = animate(el, {
+      height: [height.current + "px", el.scrollHeight + "px"],
+    });
     return () => motion?.cancel();
   }, [step]);
   function go(next: number) {
@@ -181,7 +179,10 @@ function Question({
         initial={{ height: 0, opacity: 0, y: 6 }}
         animate={{ height: "auto", opacity: 1, y: 0 }}
         exit={{ height: 0, opacity: 0, y: 6 }}
-        transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+        transition={{
+          duration: reduced ? 0 : DURATION.slow / 1000,
+          ease: [0.22, 1, 0.36, 1],
+        }}
       >
         <div className="border-aomi-border bg-aomi-bg border-b px-5 pt-[22px] pb-5">
           <div className="flex items-center gap-2">
@@ -246,7 +247,7 @@ function Question({
                 initial={{ x: reduced ? 0 : direction * 12, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 transition={{
-                  duration: reduced ? 0 : 0.2,
+                  duration: reduced ? 0 : DURATION.slow / 1000,
                   ease: [0.22, 1, 0.36, 1],
                 }}
                 style={{ maxHeight: "min(34dvh, 214px)" }}

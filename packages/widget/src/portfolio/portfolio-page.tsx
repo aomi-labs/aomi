@@ -338,20 +338,22 @@ function PortfolioContents() {
             onPosition={openPosition}
           />
         ) : (
+          // A tab shows or hides a list. Drawing the cards again is slow.
           <>
-            {tokens.length > 0 ? (
+            {matchingTokens.length > 0 ? (
               <section
                 data-testid="portfolio-tokens"
+                hidden={section === "Positions"}
                 className="flex flex-col gap-3"
               >
                 <SectionHeader
                   title="Tokens"
                   size="page"
-                  count={tokens.length}
+                  count={matchingTokens.length}
                   action={
                     <span className="text-aomi-muted type-meta tabular-nums">
                       {subtotal(
-                        tokens,
+                        matchingTokens,
                         view.hasPricedToken ? view.tokensTotal : null,
                       )}
                     </span>
@@ -359,7 +361,7 @@ function PortfolioContents() {
                 />
                 <ShowAll
                   key={listKey}
-                  items={tokens}
+                  items={matchingTokens}
                   first={FIRST_SHOWN.cards.tokens}
                   usd={(group) => group.usd}
                   mark={holdingMark}
@@ -383,19 +385,20 @@ function PortfolioContents() {
                 </ShowAll>
               </section>
             ) : null}
-            {positions.length > 0 ? (
+            {matchingMarkets.length > 0 ? (
               <section
                 data-testid="portfolio-positions"
+                hidden={section === "Tokens"}
                 className="flex flex-col gap-3"
               >
                 <SectionHeader
                   title="Positions"
                   size="page"
-                  count={positions.length}
+                  count={matchingMarkets.length}
                   action={
                     <span className="text-aomi-muted type-meta tabular-nums">
                       {subtotal(
-                        positions,
+                        matchingMarkets,
                         view.hasPricedPosition ? view.positionsTotal : null,
                       )}
                     </span>
@@ -403,7 +406,7 @@ function PortfolioContents() {
                 />
                 <ShowAll
                   key={listKey}
-                  items={positions}
+                  items={matchingMarkets}
                   first={FIRST_SHOWN.cards.positions}
                   usd={holdingUsd}
                   mark={holdingMark}

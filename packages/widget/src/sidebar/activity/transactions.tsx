@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { DURATION } from "@/ui/aomi/motion";
 import {
   Children,
   createElement,
@@ -386,7 +387,7 @@ export function TransactionCard({
           : { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }
       }
       transition={{
-        duration: reduceMotion ? 0 : 0.3,
+        duration: reduceMotion ? 0 : DURATION.slow / 1000,
         ease: [0.22, 1, 0.36, 1],
       }}
       // The line between rows starts and ends with the path.

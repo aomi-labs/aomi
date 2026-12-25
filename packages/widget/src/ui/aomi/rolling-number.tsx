@@ -30,7 +30,7 @@ export function RollingNumber({
                 className="ease-aomi duration-slow block whitespace-pre transition-transform motion-reduce:transition-none"
                 style={{
                   transform: `translateY(${-Number(char)}lh)`,
-                  transitionDelay: `${place * 18}ms`,
+                  transitionDelay: `${place * 8}ms`,
                 }}
               >
                 {STRIP}

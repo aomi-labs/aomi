@@ -209,7 +209,8 @@ of a disclosure extends into the gap around its visible label.
 
 A muted “N steps” counts all steps in the list as they arrive, even while
 the heading animates. A single step has no count.
-The old title fades up and out as the new row slides in from below.
+The old title fades up and out as the new row slides in from below. Every
+open, close, roll and cascade is over within 250 ms, its delays included.
 The heading updates as soon as the step arrives. The open
 header keeps only the icon, title and count because the list shows the pills.
 An expanded holdings step keeps its own title above the balance chips, even

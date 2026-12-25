@@ -362,7 +362,7 @@ export const WorkingTrace: FC<{
       )}
       style={{
         transition:
-          "grid-template-rows 200ms cubic-bezier(.22,.8,.26,1), opacity 160ms ease",
+          "grid-template-rows var(--aomi-duration-slow) var(--aomi-ease-out), opacity var(--aomi-duration-slow) ease",
       }}
     >
       <div className={cn("min-h-0", leaving && "overflow-hidden")}>
@@ -377,7 +377,7 @@ export const WorkingTrace: FC<{
             }}
             aria-expanded={foldable ? open : undefined}
             className={cn(
-              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg type-row relative flex min-h-7 items-center gap-2.5 text-left font-normal duration-500 motion-reduce:animate-none",
+              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg type-row duration-slow relative flex min-h-7 items-center gap-2.5 text-left font-normal motion-reduce:animate-none",
               running || leaving
                 ? // The padding covers steps scrolling under it; the text stays where
                   // the finished header has it.
@@ -388,10 +388,10 @@ export const WorkingTrace: FC<{
             <LivingMark state={mark} size={18} className="md:hidden" />
             <span
               className={cn(
-                "block min-w-0 shrink-0 transition-[opacity,translate] duration-[420ms] ease-[cubic-bezier(.22,.8,.26,1)] motion-reduce:transition-none",
+                "duration-slow ease-aomi block min-w-0 shrink-0 transition-[opacity,translate] motion-reduce:transition-none",
                 sending
                   ? "-translate-x-1 opacity-0"
-                  : "translate-x-0 opacity-100 delay-100",
+                  : "translate-x-0 opacity-100 delay-75",
               )}
             >
               <Swap
@@ -430,7 +430,7 @@ export const WorkingTrace: FC<{
                 data-flip="time"
                 aria-label="Working time"
                 // In with the word beside it.
-                className="text-aomi-muted type-meta transition-opacity delay-100 duration-[420ms] motion-reduce:transition-none starting:opacity-0"
+                className="text-aomi-muted type-meta duration-slow transition-opacity delay-75 motion-reduce:transition-none starting:opacity-0"
               >
                 <RollingNumber
                   value={
@@ -448,7 +448,7 @@ export const WorkingTrace: FC<{
               <span data-flip="arrow">
                 <CaretRightIcon
                   className={cn(
-                    "text-aomi-muted group-hover/head:text-aomi-fg size-3 opacity-75 transition-[rotate,opacity,color] duration-300 group-hover/head:opacity-100",
+                    "text-aomi-muted group-hover/head:text-aomi-fg duration-slow size-3 opacity-75 transition-[rotate,opacity,color] group-hover/head:opacity-100",
                     open && "rotate-90",
                   )}
                 />
@@ -460,7 +460,7 @@ export const WorkingTrace: FC<{
             <Fold
               keep
               open={open}
-              className={cn(!open && !working && "delay-150")}
+              className={cn(!open && !working && "delay-75")}
             >
               <div
                 ref={body}
