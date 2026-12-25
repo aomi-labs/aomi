@@ -176,7 +176,7 @@ export function ModalSidebar({
     >
       <h1
         id={titleId}
-        className="type-title-page max-md:type-section-page px-4 py-3 pr-14 md:px-2.5 md:pr-2.5"
+        className="type-title-page px-4 py-2.5 pr-14 md:px-2.5 md:py-3 md:pr-2.5"
       >
         {title}
       </h1>

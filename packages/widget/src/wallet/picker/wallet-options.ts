@@ -52,9 +52,9 @@ function brandOf(option: { id: string; label: string }): string {
   return label === "injected" ? GENERIC_BROWSER_WALLET : label;
 }
 
-/** "EVM", "SVM" or "EVM and SVM": what a wallet can sign for. */
+/** "EVM", "SVM" or "EVM/SVM": what a wallet can sign for. */
 export function familiesText(families: readonly WalletFamily[]): string {
-  return families.length > 1 ? "EVM and SVM" : familyTag(families[0] ?? "evm");
+  return families.length > 1 ? "EVM/SVM" : familyTag(families[0] ?? "evm");
 }
 
 /** Every wallet app the kit can connect, one choice per app, installed first. */

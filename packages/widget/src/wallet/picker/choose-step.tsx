@@ -183,7 +183,7 @@ export function ChooseStep({
                 }
                 title="New agent wallet"
                 description="No extension needed"
-                detail="EVM and SVM"
+                detail="EVM/SVM"
                 onClick={flow.newAgentWallet}
               />
             ) : null}

@@ -150,11 +150,11 @@ describe("wallet sheet", () => {
     ).toEqual([
       "PrivyEmail, Google, X or Apple",
       "RabbyInstalledEVM",
-      "PhantomInstalledEVM and SVM",
+      "PhantomInstalledEVM/SVM",
       "WalletConnectScan with a phone walletEVM",
     ]);
     expect(screen.getAllByText("Phantom")).toHaveLength(1);
-    expect(screen.getByText("EVM and SVM")).toBeInTheDocument();
+    expect(screen.getByText("EVM/SVM")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Phantom"));
     expect(
