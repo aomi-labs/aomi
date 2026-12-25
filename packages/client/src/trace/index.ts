@@ -68,6 +68,7 @@ export {
   type TokenDeployment,
 } from "./tokens";
 export { replyPrompts } from "./prompts";
+export { hasWorked, leadOf, settleFailures } from "./failures";
 export * from "./rows";
 export * from "./amount";
 export * from "./task-runs";

@@ -6,7 +6,7 @@ import type { ToolCallMessagePart } from "@assistant-ui/react";
 import type { DisplayChip } from "@aomi-labs/client";
 import { activityRows, RowView, type DisplayToolPart } from "./trace-burst";
 import { TraceLine } from "./trace-line";
-import { Grow } from "./trace-motion";
+import { Grow, useCascade } from "./trace-motion";
 import { Fold } from "@/ui/aomi/fold";
 import {
   useChatViewFlag,
@@ -15,7 +15,7 @@ import {
   type TaskRunStep,
 } from "@aomi-labs/react";
 import { useTraceAttribution } from "./trace-attribution";
-import { showToolStep, type StepView } from "@aomi-labs/client/trace";
+import { leadOf, showToolStep, type StepView } from "@aomi-labs/client/trace";
 import { activityItems, stepView } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 import { plural } from "@/lib/format";
@@ -367,77 +367,49 @@ const useNow = (live: boolean): number => {
 const secondsSince = (now: number, at: number): number =>
   Math.max(0, Math.round((now - at) / 1000));
 
-function agentHeader(
-  rows: readonly { view?: StepView }[],
-  label: string,
+/** What the child's newest step says beside its name, or how it ended. */
+function agentChips(
+  latest: StepView | undefined,
   status: TaskRunStatus,
   stagedCount: number,
-  open: boolean,
-) {
-  // A read-only child may have only quiet context reads. Like a grouped
-  // action, use the last of those when there is no more informative row.
-  const latest =
-    rows.findLast(
-      ({ view }) => view && (!view.quiet || view.outcome === "failed"),
-    )?.view ?? rows.findLast(({ view }) => view?.display)?.view;
-  const endedEarly = status !== "running" && status !== "completed";
-  const failed = endedEarly || latest?.outcome === "failed";
-  // Name the preparation only if exactly one step owns all simulated movements.
-  const moves = latest?.display?.moves;
-  const preparations =
-    status === "completed" && !failed && stagedCount > 0 && moves?.length
-      ? rows.filter(({ view }) => {
-          const refs = view?.display?.refs;
-          return (
-            view?.outcome === "success" &&
-            refs &&
-            moves.every(
-              ({ into }) =>
-                into.length > 0 && into.every((ref) => refs.includes(ref)),
-            )
-          );
-        })
-      : [];
-  const prepared =
-    preparations.length === 1 ? preparations[0]?.view : undefined;
-  const heading =
-    open || endedEarly || !latest?.display
-      ? label
-      : (prepared?.title ?? latest.title);
-  let chips: readonly DisplayChip[] = open ? [] : (latest?.chips ?? []);
-  if (
-    endedEarly ||
-    (failed &&
-      !chips.some((chip) => chip.kind === "status" && chip.status === "failed"))
-  ) {
-    chips = [
+): readonly DisplayChip[] {
+  if (status !== "running" && status !== "completed")
+    return [
       {
         kind: "status",
         status: "failed",
         icon: "glyph:x",
-        label: endedEarly ? STATUS_TEXT[status] : STATES.failed.label,
+        label: STATUS_TEXT[status],
       },
     ];
-  } else if (
-    !open &&
-    status === "completed" &&
+  const chips = latest?.chips ?? [];
+  if (latest?.outcome === "failed")
+    return chips.some(
+      (chip) => chip.kind === "status" && chip.status === "failed",
+    )
+      ? chips
+      : [
+          {
+            kind: "status",
+            status: "failed",
+            icon: "glyph:x",
+            label: STATES.failed.label,
+          },
+        ];
+  return status === "completed" &&
     stagedCount > 0 &&
-    !failed &&
     !chips.some((chip) => chip.kind === "count" && chip.of === "transactions")
-  ) {
-    chips = [
-      ...chips,
-      {
-        kind: "count",
-        icon: "glyph:receipt",
-        of: "transactions",
-        n: stagedCount,
-        label: plural(stagedCount, "transaction"),
-      },
-    ];
-  }
-
-  return { heading, chips, failed, lineId: latest?.title ?? label };
+    ? [
+        ...chips,
+        {
+          kind: "count",
+          icon: "glyph:receipt",
+          of: "transactions",
+          n: stagedCount,
+          label: plural(stagedCount, "transaction"),
+        },
+      ]
+    : chips;
 }
 
 export type WorkingAgentProps = {
@@ -485,42 +457,42 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
 
   const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
   // Draft IDs belong to one attempt. A retry may use the same IDs.
-  const { rows, current, childTools } = useMemo(() => {
+  const { rows, steps, current, childTools } = useMemo(() => {
     const renderSteps = (attempt: TaskRunState) =>
       activityRows(
         activityItems(visibleAgentSteps(attempt, workflow)),
         wallets,
         `${viewKey}:${attempt.callId}`,
+        attempt.status === "running",
       );
     const current = renderSteps(
       run && (run.steps.length || !fallback.steps.length) ? run : fallback,
     );
-    const rows = run?.earlier
-      ? [
-          ...run.earlier.flatMap((attempt) => renderSteps(attempt).rows),
-          ...current.rows,
-        ]
-      : current.rows;
+    const attempts = [...(run?.earlier ?? []).map(renderSteps), current];
+    const rows = attempts.flatMap((attempt) => attempt.rows);
+    const steps = attempts.flatMap((attempt) => attempt.steps);
     const childTools = workflow
       ? current.steps.flatMap(({ item }) =>
           item.kind === "tool" ? [item.tool] : [],
         )
       : undefined;
-    return { rows, current, childTools };
+    return { rows, steps, current, childTools };
   }, [run, wallets, fallback, workflow, viewKey]);
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
   const open = expandable && expanded;
   // A recovered tool error belongs to its own row, not the workflow outcome.
-  const { heading, chips, failed, lineId } = agentHeader(
+  const latest = leadOf(
     workflow && status === "completed"
       ? current.steps.filter(({ view }) => view.outcome !== "failed")
       : current.steps,
-    label,
-    status,
-    stagedCount,
-    open,
+    ({ view }) => view,
   );
+  const chips = open ? [] : agentChips(latest?.view, status, stagedCount);
+  // A child's steps, or how many the backend counted.
+  const bars = steps.length
+    ? steps.map(({ view }) => view.done)
+    : Array<boolean>(run?.stepCount ?? 0).fill(true);
 
   // Children only animate the first time they are shown, so reopening a folded
   // row replays nothing. A row that mounted already-finished never animates.
@@ -529,6 +501,8 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     if (!animate) return;
     animatedCount.current = Math.max(animatedCount.current, rows.length);
   }, [animate, rows.length]);
+
+  const rail = useCascade<HTMLDivElement>(open, { live });
 
   const showIdle = !workflow && live && open;
   const now = useNow(showIdle);
@@ -553,17 +527,21 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
       data-open={open}
     >
       <TraceLine
-        lineId={lineId}
+        lineId={viewKey}
+        chipsId={latest?.item.key}
         icon={workflow ? "glyph:workflow" : "glyph:agent"}
-        heading={workflow ? label : heading}
+        heading={label}
         chips={chips}
-        failed={failed}
+        failed={
+          (!live && status !== "completed") || latest?.view.outcome === "failed"
+        }
+        bars={bars}
+        running={live && active}
         open={open}
         expandable={expandable}
         agent={{
           label,
           status: STATUS_TEXT[status],
-          running: live && active && !open,
         }}
         animate={animate}
         onToggle={() => {
@@ -571,7 +549,10 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         }}
       />
       <Fold keep open={open}>
-        <div className="aui-working-agent-rail border-aomi-border mt-0.5 mb-1.5 ml-[7px] flex flex-col gap-0.5 border-l pl-[17px]">
+        <div
+          ref={rail}
+          className="aui-working-agent-rail border-aomi-border mt-0.5 mb-1.5 ml-[7.5px] flex flex-col gap-0.5 border-l pl-[17.5px]"
+        >
           {rows.map((entry, i) => {
             const newest =
               current.rows.length > 0 && i === rows.length - 1 && !idleHint;
@@ -617,7 +598,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             <div
               className={cn(
                 "aui-working-agent-idle type-meta py-1 pl-6 leading-5",
-                active ? "aui-working-shimmer font-medium" : "text-aomi-muted",
+                active ? "aui-working-shimmer" : "text-aomi-muted",
               )}
             >
               {idleHint}

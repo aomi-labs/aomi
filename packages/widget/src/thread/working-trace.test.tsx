@@ -311,7 +311,7 @@ describe("WorkingTrace", () => {
       expect(
         view.getByRole("button", { name: /Worked for 7s/ }),
       ).toBeInTheDocument();
-      expect(view.getByText("1 step")).toBeInTheDocument();
+      expect(view.getByText(/· 1 step$/)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -349,7 +349,7 @@ describe("WorkingTrace", () => {
         />,
       );
       act(() => vi.advanceTimersByTime(3_000));
-      expect(view.getByLabelText("Working time")).toHaveTextContent(/^3s$/);
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^3s/);
     } finally {
       vi.useRealTimers();
     }

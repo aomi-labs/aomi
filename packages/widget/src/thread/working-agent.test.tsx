@@ -130,7 +130,8 @@ describe("WorkingAgent", () => {
     );
     const { container, rerender } = render(child(first, retry));
     const header = container.querySelector(".aui-working-agent-header")!;
-    expect(header).toHaveTextContent("Failed");
+    // It may still be tried again, so it is not called failed yet.
+    expect(header).not.toHaveTextContent("Failed");
     fireEvent.click(header);
     const tools = () => container.querySelectorAll(".aui-working-step-header");
     expect(tools()).toHaveLength(2);
@@ -671,10 +672,11 @@ describe("WorkingAgent", () => {
       rows[0]!.querySelector<HTMLElement>("[data-token-mark]")?.dataset
         .tokenMark,
     ).toBe("/api/tokens/usdc/icon");
-    expect(rows[1]).toHaveTextContent("Checked transaction");
-    expect(rows[1]).toHaveTextContent("Failed");
+    // The step it is on may still be tried again.
+    expect(rows[1]).toHaveTextContent("Checked transaction…");
+    expect(rows[1]).not.toHaveTextContent("Failed");
 
-    // Folded while live, the header names the newest step by its display.
+    // Folded, the header keeps the helper's name and counts its steps.
     fireEvent.click(header);
     rerender(
       <WorkingAgent
@@ -687,7 +689,8 @@ describe("WorkingAgent", () => {
     );
     expect(
       container.querySelector(".aui-working-agent-header"),
-    ).toHaveTextContent("Checked transaction");
+    ).toHaveTextContent(/swap-worker.*2 steps/);
+    expect(container.querySelectorAll(".aui-step-bar")).toHaveLength(2);
   });
 
   it("RV-WIDGET2 A10: a live child's newest step is complete, so its error shows", () => {
@@ -752,7 +755,10 @@ describe("WorkingAgent", () => {
     expect(rail?.querySelectorAll(".aui-working-note")).toHaveLength(1);
     expect(
       container.querySelector(".aui-working-agent-header"),
-    ).not.toHaveTextContent(/step|3s/);
+    ).not.toHaveTextContent("3s");
+    expect(
+      container.querySelectorAll('.aui-step-bar[data-done="true"]'),
+    ).toHaveLength(1);
   });
 
   it("says the child is still working once its newest step goes quiet", () => {
@@ -907,19 +913,21 @@ describe("WorkingAgent", () => {
       trace(step("Checked", "balance", { chips: [BASE], quiet: true })),
     );
     const header = container.querySelector(".aui-working-agent-header")!;
-    expect(header).toHaveTextContent("Checked balance");
+    expect(header).toHaveTextContent("Prepare stablecoin swap");
     expect(header.querySelector("[data-chip]")).toHaveTextContent("Base");
     rerender(trace(simulation, true));
     expect(header).toHaveAttribute("aria-expanded", "false");
-    expect(header).toHaveTextContent("Prepared stablecoin swap");
+    expect(header).toHaveTextContent("Prepare stablecoin swap");
     expect(header).not.toHaveTextContent("private");
     expect(
       [...header.querySelectorAll("[data-chip]")].map((c) => c.textContent),
-    ).toEqual(["Base", "−0.1 USDC", "+0.09976 USDT", "3 transactions"]);
+    ).toEqual(["Base", "0.1 USDC to 0.09976 USDT", "3 transactions"]);
     rerender(
       trace({ ...simulation, chips: [status("failed", "Failed")] }, true),
     );
-    expect(header).toHaveTextContent("Failed");
+    // The preparation leads; the failure is in the list.
+    expect(header).not.toHaveTextContent("Failed");
+    expect(container).toHaveTextContent("Failed");
     expect(header).not.toHaveTextContent("0.09976");
   });
 

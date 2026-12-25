@@ -18,6 +18,8 @@ export type StepView = {
   quiet: boolean;
   done: boolean;
   outcome: StepOutcome;
+  /** Said quietly after the title. */
+  note?: string;
   /** Absent for an event the host sent without one: a plain row. */
   display?: Display;
 };
@@ -86,6 +88,38 @@ export function chipExact(chip: DisplayChip): string | undefined {
   if (chip.basis === "quoted") return `≈ ${exact}`;
   return chip.basis === "reported" ? `${exact} reported` : exact;
 }
+
+/** Money on its way out and in, as one `[out, in]` pair at the first one's
+ * place. It also says what was asked for, when that is the same amount. More
+ * than one of either stays a list. */
+export function pairMoves(
+  chips: readonly DisplayChip[],
+): (DisplayChip | readonly [Amount, Amount])[] {
+  const [out, ...outs] = chips.filter(isMove("out"));
+  const [into, ...intos] = chips.filter(isMove("in"));
+  if (!out || !into || outs.length || intos.length) return [...chips];
+  const first = chips.find((chip) => chip === out || chip === into);
+  const said = new Set([out, into].map((chip) => chipKey(unsigned(chip))));
+  return chips.flatMap((chip): (DisplayChip | readonly [Amount, Amount])[] =>
+    chip === first
+      ? [[out, into]]
+      : chip === out || chip === into || said.has(chipKey(chip))
+        ? []
+        : [chip],
+  );
+}
+
+const isMove =
+  (direction: "in" | "out") =>
+  (chip: DisplayChip): chip is Amount =>
+    chip.kind === "amount" && chip.direction === direction;
+
+/** The amount without its sign, for where the direction is drawn. */
+export const unsigned = (chip: Amount): Amount => ({
+  ...chip,
+  label: chip.label.replace(/^[+−-]/, ""),
+  direction: undefined,
+});
 
 /** The chip's hover: its exact value (else its label), the contract's own
  * name, then the address it stands for. */
@@ -265,11 +299,11 @@ function totalAmount(amounts: readonly Amount[]): Amount | undefined {
 }
 
 /** A quantity or a status: what a row found, not what it was about. */
-const isFound = (chip: DisplayChip) =>
+export const isFound = (chip: DisplayChip) =>
   chip.kind === "amount" || chip.kind === "unbound" || chip.kind === "status";
 
 /** What a read was about (its chain, target and subject), as one key. */
-const subjectOf = (view: StepView): string =>
+export const subjectOf = (view: Pick<StepView, "chips">): string =>
   view.chips
     .filter((chip) => !isFound(chip))
     .map(chipKey)

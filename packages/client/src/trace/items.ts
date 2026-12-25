@@ -10,6 +10,7 @@ import {
   contextPart,
   type ContextStep,
 } from "./context";
+import { foldRetries } from "./failures";
 import { isReadOutputTool, readOutputId } from "./read-output";
 import type {
   TracePart,
@@ -26,7 +27,14 @@ export type TraceItem<
   T extends TraceToolPart = TraceToolPart,
   R extends TraceRun = TraceRun,
 > =
-  | { kind: "tool"; tool: T; key: string; reads?: T[] }
+  | {
+      kind: "tool";
+      tool: T;
+      key: string;
+      reads?: T[];
+      /** How many tries it took, when more than one. */
+      tries?: number;
+    }
   | { kind: "note"; text: string; key: string }
   | { kind: "context"; step: ContextStep; key: string }
   | {
@@ -280,7 +288,7 @@ export const buildTraceItems = <
     });
   }
 
-  return items;
+  return foldRetries(items);
 };
 
 export function isFailedStep(

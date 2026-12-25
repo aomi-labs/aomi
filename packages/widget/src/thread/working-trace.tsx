@@ -25,6 +25,7 @@ import {
   activeWorkDurationMs,
   phaseTimeMs,
   traceSegments,
+  hasWorked,
   isFinished,
   stepOutcome,
   isSignatureStep as signature,
@@ -39,8 +40,9 @@ import {
   type BurstItem,
   type DisplayToolPart,
 } from "./trace-burst";
-import { Swap, useFlip } from "./trace-motion";
+import { Swap, useCascade, useFlip } from "./trace-motion";
 import { Fold } from "@/ui/aomi/fold";
+import { RollingNumber } from "@/ui/aomi/rolling-number";
 import { holdStill } from "./use-follow";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 import { formatDuration, plural } from "@/lib/format";
@@ -280,7 +282,7 @@ export const WorkingTrace: FC<{
     )
       return;
     observedLiveWork.current = false;
-    holdStill(header.current, 260);
+    holdStill(header.current, 420);
     setOpen(false);
   }, [
     collapseReady,
@@ -315,6 +317,15 @@ export const WorkingTrace: FC<{
     0,
   );
   const foldable = segments.length > 0;
+  const working = running || waiting;
+  const body = useCascade<HTMLDivElement>(open, {
+    peel: !working,
+    live: running,
+  });
+  // The newest thing that worked: failures before it were got around.
+  const lastWorked = segments.findLastIndex(
+    (segment) => segment.kind === "burst" && segment.items.some(hasWorked),
+  );
 
   // Work seen live ends with a gesture. History is already at rest.
   const sawWork = useRef(false);
@@ -388,7 +399,7 @@ export const WorkingTrace: FC<{
                     {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="aui-working-shimmer font-medium">
+                  <span className="aui-working-shimmer">
                     {STATES.working.label}
                   </span>
                 ) : (
@@ -402,6 +413,7 @@ export const WorkingTrace: FC<{
                         </span>
                       </>
                     )}
+                    {stepCount > 0 && ` · ${plural(stepCount, "step")}`}
                   </span>
                 )}
               </Swap>
@@ -411,22 +423,18 @@ export const WorkingTrace: FC<{
                 data-flip="time"
                 aria-label="Working time"
                 // In with the word beside it.
-                className="text-aomi-muted type-meta type-figure transition-opacity delay-100 duration-[420ms] motion-reduce:transition-none starting:opacity-0"
+                className="text-aomi-muted type-meta transition-opacity delay-100 duration-[420ms] motion-reduce:transition-none starting:opacity-0"
               >
-                {runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)}
+                <RollingNumber
+                  value={
+                    runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)
+                  }
+                />
               </span>
             )}
             {quiet && (
               <span data-flip="quiet" className="text-aomi-muted type-meta">
                 taking a bit longer
-              </span>
-            )}
-            {!running && !leaving && stepCount > 0 && (
-              <span
-                data-flip="steps"
-                className="text-aomi-muted type-meta type-figure"
-              >
-                {plural(stepCount, "step")}
               </span>
             )}
             {foldable && !sending && (
@@ -442,8 +450,13 @@ export const WorkingTrace: FC<{
           </button>
 
           {foldable && (
-            <Fold keep open={open}>
+            <Fold
+              keep
+              open={open}
+              className={cn(!open && !working && "delay-150")}
+            >
               <div
+                ref={body}
                 onPointerEnter={(event) => {
                   if (event.pointerType !== "touch") setPointerInside(true);
                 }}
@@ -492,6 +505,7 @@ export const WorkingTrace: FC<{
                       }
                       live={running && index === segments.length - 1}
                       animate={running}
+                      recovered={index < lastWorked}
                     />
                   ),
                 )}

@@ -19,7 +19,10 @@ import {
   chipLabel,
   chipTitle,
   groupRows,
+  hasWorked,
+  leadOf,
   placeMoves,
+  settleFailures,
   showToolStep,
   stepOutcome,
   isFinished,
@@ -140,6 +143,7 @@ function summary(
     return symbols ? label + " (" + plain(symbols) + ")" : label;
   });
   const heading = statusGlyph(view.outcome) + " " + plain(view.title);
+  if (view.note) chips.push(view.note);
   const caption = chips.join(" · ");
   const lines = [heading];
   if (caption) {
@@ -317,19 +321,33 @@ export function timeline(
     ].find((h) => visibleWidth(header) + h.length <= width);
     lines.push(header + (hint ? paint.dim(hint) : ""));
   }
-  for (const s of segments) {
+  for (const [index, s] of segments.entries()) {
     if (s.kind === "text") {
       if (open || !size) lines.push("", ...reply(s.text, refs, width).lines);
       continue;
     }
-    const steps = placeMoves(s.items.map((item) => step(item, wallets)));
+    const own = s.items.map((item) => step(item, wallets));
+    const settled = settleFailures(own, {
+      running: live,
+      newest: live && index === segments.length - 1,
+      recovered: segments
+        .slice(index + 1)
+        .some((later) => later.kind === "burst" && later.items.some(hasWorked)),
+    });
+    // How a delegated run ended is its own news.
+    const steps = placeMoves(
+      settled.map((s, i) =>
+        own[i]!.run
+          ? own[i]!
+          : s.view.done
+            ? s
+            : { ...s, view: { ...s.view, outcome: "waiting" as const } },
+      ),
+    );
     const rows = groupRows(steps);
     if (!rows.length) continue;
     const views = rows.map((r) => (r.kind === "step" ? r.step.view : r.view));
-    const lead =
-      views.findLast((v) => v.outcome === "failed") ??
-      views.findLast((v) => !v.quiet) ??
-      views.at(-1)!;
+    const lead = leadOf(views, (view) => view)!;
     const all = turn.open?.has(s.key);
     groups.set(s.key, plain(lead.title) + " · " + count(steps.length));
     if (!open) continue;
