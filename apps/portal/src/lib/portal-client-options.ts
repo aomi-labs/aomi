@@ -76,18 +76,70 @@ export function withDebugLogging(
     }, 5000);
 
     try {
-      // Request inputs pass through untouched: their URL is already absolute,
+      // Normally Request inputs pass through untouched. Their URL is absolute,
       // and rebuilding via `new Request(url, request)` treats the Request as
       // a RequestInit — the buffered body comes back as a ReadableStream,
       // which Chrome only sends over HTTP/2 (plain-http localhost fails ALPN
       // and intercepted bodies read as empty).
-      const normalizedInput =
+      let normalizedInput =
         typeof input === "string"
           ? url
           : input instanceof URL
             ? new URL(url)
             : input;
-      const response = await fetchImpl(normalizedInput, init);
+      // Private Cloud previews authenticate at the gateway before Edge.
+      // Keep public SDK reads anonymous everywhere else, including embeds.
+      const preview =
+        import.meta.env.DEV &&
+        window.location.hostname?.endsWith("--preview.chatgpt.site") &&
+        new URL(url).origin === window.location.origin;
+      let options = init;
+      if (
+        preview &&
+        /^\/api\/public\/catalog\/(models|packages)$/.test(
+          new URL(url).pathname,
+        ) &&
+        method === "GET" &&
+        init?.credentials === "omit"
+      ) {
+        options = { ...init, credentials: "same-origin", cache: "no-store" };
+      }
+      if (
+        preview &&
+        /^\/v1\/agent\/(chat|sessions)(\/|$)/.test(new URL(url).pathname)
+      ) {
+        // The development Worker owns the Portal chat namespace. Keep the
+        // signed headers, cancellation and buffered JSON intact for x402.
+        const target = new URL(url);
+        target.pathname = target.pathname.replace(
+          /^\/v1\/agent\//,
+          "/api/aomi/",
+        );
+        normalizedInput = target.href;
+        if (input instanceof Request) {
+          options = {
+            method: input.method,
+            headers: input.headers,
+            signal: input.signal,
+            credentials: input.credentials,
+            cache: input.cache,
+            redirect: input.redirect,
+            body: input.body ? await input.clone().arrayBuffer() : undefined,
+            ...init,
+          };
+        }
+      }
+      const response = await fetchImpl(normalizedInput, options);
+      if (
+        preview &&
+        response.status === 401 &&
+        response.headers.has("x-error-json")
+      ) {
+        // A gateway denial cannot be repaired by changing Aomi identities.
+        throw new Error(
+          "The private preview denied this request. Check your preview access.",
+        );
+      }
       clearTimeout(pendingWarning);
       console.debug("[aomi][portal-fetch] response", {
         fetchName,

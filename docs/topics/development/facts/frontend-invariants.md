@@ -75,6 +75,16 @@ widget source graph can compile inside the Portal workspace.
 
 ## Authentication and transport
 
+On a private Codex preview in development, Portal sends same-origin cookies
+for the public models and packages reads so the preview gateway can authenticate
+the owner. Edge still serves a public catalog. For chat and session history,
+Portal uses `/api/aomi/chat` and `/api/aomi/sessions` on that host. Only
+the dev Worker maps those resources to the Agent API. It preserves the method,
+body, headers and query, and delegates to the same authenticated Worker.
+Preview gateway errors do not trigger guest creation. SDK and embed defaults
+are unchanged. When the local auth URL is the private port 8078 preview,
+Portal uses Vite bundled development mode to reduce requests during startup.
+
 First-party cookies, origin-bound widget sessions, OAuth access tokens, opaque
 Better Auth session bearers, and server-minted internal assertions are distinct
 credentials. Browser code must not import service assertion signing. The BFF

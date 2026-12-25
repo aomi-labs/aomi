@@ -4,8 +4,12 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadAppEnv(root, mode);
+  const cloudPreview =
+    /^https:\/\/[a-z0-9-]+--8078--preview\.chatgpt\.site\/?$/.test(
+      env.BETTER_AUTH_URL ?? "",
+    );
   const base = appConfig({
     root,
     env,
@@ -23,6 +27,10 @@ export default defineConfig(({ mode }) => {
     },
   });
   return mergeConfig(base, {
+    // Avoid a separate gateway round trip for every source module.
+    ...(cloudPreview && command === "serve"
+      ? { experimental: { bundledDev: true } }
+      : {}),
     resolve: {
       dedupe: ["@assistant-ui/react", "viem", "wagmi", "zustand"],
     },
