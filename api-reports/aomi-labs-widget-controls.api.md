@@ -427,6 +427,9 @@ export const STATES: {
     rejected: {
         label: string;
     };
+    notSent: {
+        label: string;
+    };
     expired: {
         label: string;
     };

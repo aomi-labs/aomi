@@ -216,9 +216,6 @@ export const isFound: (chip: DisplayChip) => boolean;
 // @public (undocumented)
 export const isPackageChip: (chip: DisplayChip) => boolean;
 
-// @public
-export function isRejectedDraft(tool: string, value: unknown): boolean;
-
 // @public (undocumented)
 export const isSignatureStep: (item: TraceItem | undefined) => boolean;
 
@@ -481,6 +478,9 @@ export function replyPrompts(lines: readonly string[]): string[];
 // @public
 export type Rounding = "nearest" | "up" | "down";
 
+// @public
+export function scriptDisplay(result: unknown, display?: Display): Display | undefined;
+
 // @public (undocumented)
 export function selectTaskRuns(events: readonly Event_2[], scope?: "thread" | "turn"): ThreadTaskRuns;
 
@@ -697,6 +697,13 @@ export type TraceToolPart = {
     running?: boolean;
     display?: Display;
 };
+
+// @public
+export function unopenedWallet(display: Display, result: unknown): {
+    title: string;
+    chips: DisplayChip[];
+    details: NonNullable<Display["details"]>;
+} | undefined;
 
 // @public
 export const unsigned: (chip: Amount) => Amount;
