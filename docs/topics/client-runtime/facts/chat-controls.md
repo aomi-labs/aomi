@@ -110,7 +110,9 @@ or flow. The composer owns questions and the commit flow owns approval.
 
 The latest completed answer can end with up to two optional follow-ups.
 After a blank line, use one plain `{{prompt:Compare USDC yields}}` or
-`{{prompt:Compare yields|Compare USDC yields on Base}}` per line.
+`{{prompt:Compare yields|Compare USDC yields on Base}}` per line. The full
+message shows under the label when it brings an amount or the label uses other
+words; otherwise it is in the tooltip.
 The button shows the exact message it sends. Clicking appends that text as
 a new user message in the current thread. Suggestions stay out of Working,
 earlier answers and pending reviews. They have no wallet privileges.
