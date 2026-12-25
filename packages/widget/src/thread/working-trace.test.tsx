@@ -1081,7 +1081,9 @@ describe("step window", () => {
   const rowHeight = (row: Element) => {
     rowReads += 1;
     return (
-      rowPx * (1 + row.querySelectorAll(".aui-working-agent-rail > *").length)
+      rowPx *
+      (1 +
+        row.querySelectorAll(".aui-working-agent-rail .aui-trace-row").length)
     );
   };
   const isWindow = (el: Element) =>
@@ -1091,7 +1093,9 @@ describe("step window", () => {
       (sum, row) =>
         sum +
         rowPx *
-          (1 + row.querySelectorAll(".aui-working-agent-rail > *").length),
+          (1 +
+            row.querySelectorAll(".aui-working-agent-rail .aui-trace-row")
+              .length),
       8,
     );
 

@@ -5,7 +5,6 @@ import { DURATION } from "@/ui/aomi/motion";
 import {
   Children,
   createElement,
-  useContext,
   useEffect,
   useRef,
   useState,
@@ -36,7 +35,7 @@ import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
 import { faceOf, type ActivityTransaction } from "./model";
-import { focusRing, SaidNetwork } from "./presentation";
+import { focusRing } from "./presentation";
 import { tokenChainLabel } from "@/lib/format";
 import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { toneText } from "@/ui/aomi/status-pill";
@@ -282,19 +281,13 @@ function NetworkPill({ name, Icon }: Network) {
   );
 }
 
-/** The one network a request's transactions run on, to say once beside its
- * heading (`name` goes in `SaidNetwork` around its rows). Empty when they span
- * networks: every row then names its own. */
-export function sharedNetwork(transactions: readonly ActivityTransaction[]) {
-  const [first, ...rest] = transactions.map(networkOf);
-  const network =
-    first && rest.every((other) => other?.name === first.name)
-      ? first
-      : undefined;
-  return {
-    label: network && <NetworkPill {...network} />,
-    name: network?.name,
-  };
+/** The one network every transaction of a request runs on, for `SaidNetwork`:
+ * each transaction names it, so the changes below need not. */
+export function sharedNetwork(
+  transactions: readonly ActivityTransaction[],
+): string | undefined {
+  const [first, ...rest] = transactions.map((tx) => networkOf(tx)?.name);
+  return rest.every((name) => name === first) ? first : undefined;
 }
 
 /** A send_calls attempt belongs to the whole group even after a wallet
@@ -337,7 +330,6 @@ export function TransactionCard({
   const reduceMotion = useReducedMotion();
   const { title, label, Icon, mark } = useCardFace(tx);
   const network = networkOf(tx);
-  const said = useContext(SaidNetwork);
   const { step, signed, rejected, failed, terminal } = transactionProgress(tx);
   // An unfinished commit or pending action stays live across turns; staged
   // work that never reached either is live only while its turn is current.
@@ -415,7 +407,7 @@ export function TransactionCard({
         >
           {title}
         </span>
-        {network && network.name !== said ? <NetworkPill {...network} /> : null}
+        {network ? <NetworkPill {...network} /> : null}
       </div>
       {/* One line through the stops, from the row's first pixel to its last. */}
       <ol

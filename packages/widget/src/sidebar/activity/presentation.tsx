@@ -29,8 +29,8 @@ export type Simulation = Extract<
 >["simulation"];
 export type BalanceChange = Simulation["balanceChanges"][number];
 export type ApprovalChange = Simulation["approvals"][number];
-/** The network named once beside a request's heading; what is inside then
- * names only a different one. */
+/** The network every transaction of a request names; its changes then name
+ * only a different one. */
 export const SaidNetwork = createContext<string | undefined>(undefined);
 export type TransactionIcon = FC<SVGProps<SVGSVGElement>>;
 export type SupportedChain = {

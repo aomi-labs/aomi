@@ -251,9 +251,8 @@ export function CommitSignPanel({
     (member) => !isTerminalCommit(member) && !commitSent(member),
   ).length;
   const toSign = review ? commitTransactions(handle.view, review) : [];
-  const network = sharedNetwork(toSign);
   const request = (
-    <SaidNetwork.Provider value={network.name}>
+    <SaidNetwork.Provider value={sharedNetwork(toSign)}>
       <section
         aria-label={
           unavailable
@@ -275,7 +274,6 @@ export function CommitSignPanel({
             <SectionHeader
               title={STATES.toSign.label}
               count={toSign.length}
-              action={network.label}
               className="mb-2.5"
             />
             <CommitTransactions handle={handle} review={review} />

@@ -6,7 +6,7 @@ import type { ToolCallMessagePart } from "@assistant-ui/react";
 import type { DisplayChip } from "@aomi-labs/client";
 import { activityRows, RowView, type DisplayToolPart } from "./trace-burst";
 import { TraceLine } from "./trace-line";
-import { Grow, useCascade } from "./trace-motion";
+import { Grow, StepWindow } from "./trace-motion";
 import { Fold } from "@/ui/aomi/fold";
 import {
   useChatViewFlag,
@@ -490,6 +490,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
   const open = expandable && expanded;
+  const [all, setAll] = useChatViewFlag(`steps:${viewKey}`, false);
   // A recovered tool error belongs to its own row, not the workflow outcome.
   const latest = leadOf(
     workflow && status === "completed"
@@ -513,8 +514,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     if (!animate) return;
     animatedCount.current = Math.max(animatedCount.current, rows.length);
   }, [animate, rows.length]);
-
-  const rail = useCascade<HTMLDivElement>(open, { live });
 
   const showIdle = !workflow && live && open;
   const now = useNow(showIdle);
@@ -560,62 +559,69 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         }}
       />
       <Fold keep open={open}>
-        <div
-          ref={rail}
-          className="aui-working-agent-rail border-aomi-border mt-0.5 mb-1.5 ml-[7.5px] flex flex-col gap-0.5 border-l pl-[17.5px]"
-        >
-          {rows.map((entry, i) => {
-            const newest =
-              current.rows.length > 0 && i === rows.length - 1 && !idleHint;
-            const childActive = active && live && open && newest;
-            const childAnimate = i >= animatedCount.current;
-            if ("text" in entry) {
+        <div className="aui-working-agent-rail mt-0.5 mb-1.5">
+          <StepWindow
+            open={open}
+            live={live}
+            count={rows.length}
+            expanded={all}
+            onExpandedChange={setAll}
+            stepCount={steps.length}
+          >
+            {rows.map((entry, i) => {
+              const newest =
+                current.rows.length > 0 && i === rows.length - 1 && !idleHint;
+              const childActive = active && live && open && newest;
+              const childAnimate = i >= animatedCount.current;
+              if ("text" in entry) {
+                return (
+                  <div key={entry.key} className="aui-trace-row">
+                    <WorkingNote
+                      text={entry.text}
+                      tools={entry.tools}
+                      workflow={workflow}
+                      animate={childAnimate}
+                      active={childActive}
+                    />
+                  </div>
+                );
+              }
               return (
-                <WorkingNote
-                  key={entry.key}
-                  text={entry.text}
-                  tools={entry.tools}
-                  workflow={workflow}
-                  animate={childAnimate}
-                  active={childActive}
-                />
+                <Grow key={entry.key} animate={childAnimate}>
+                  <RowView
+                    row={entry.row}
+                    active={childActive}
+                    live={live && open}
+                  />
+                </Grow>
               );
-            }
-            return (
-              <Grow key={entry.key} animate={childAnimate}>
-                <RowView
-                  row={entry.row}
-                  active={childActive}
-                  live={live && open}
-                />
-              </Grow>
-            );
-          })}
-          {review && (
-            <ToolStepRow
-              viewKey={review.toolCallId}
-              view={stepView(
-                review.toolName,
-                review.display,
-                true,
-                review.result,
-                wallets,
-              )}
-              detailText={toDetailString(review.result)}
-              active={false}
-              animate={false}
-            />
-          )}
-          {idleHint && (
-            <div
-              className={cn(
-                "aui-working-agent-idle type-meta py-1 pl-6 leading-5",
-                active ? "aui-working-shimmer" : "text-aomi-muted",
-              )}
-            >
-              {idleHint}
-            </div>
-          )}
+            })}
+            {review && (
+              <ToolStepRow
+                viewKey={review.toolCallId}
+                view={stepView(
+                  review.toolName,
+                  review.display,
+                  true,
+                  review.result,
+                  wallets,
+                )}
+                detailText={toDetailString(review.result)}
+                active={false}
+                animate={false}
+              />
+            )}
+            {idleHint && (
+              <div
+                className={cn(
+                  "aui-working-agent-idle type-meta py-1 pl-6 leading-5",
+                  active ? "aui-working-shimmer" : "text-aomi-muted",
+                )}
+              >
+                {idleHint}
+              </div>
+            )}
+          </StepWindow>
         </div>
       </Fold>
     </div>

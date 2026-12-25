@@ -1053,8 +1053,8 @@ describe("WorkingAgent", () => {
     expect(row.querySelector("button")).toBeDisabled();
     expect(row).toHaveTextContent("2 transactions");
     expect(
-      container.querySelector(".aui-working-agent-rail")?.children.length,
-    ).toBe(0);
+      container.querySelector(".aui-working-agent-rail .aui-trace-row"),
+    ).toBeNull();
   });
 });
 

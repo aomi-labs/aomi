@@ -107,7 +107,7 @@ const MovePill: FC<
             <ExactAmount
               shown={chipLabel(amount)}
               exact={inControl ? undefined : chipExact(amount)}
-              className={cn("leading-4", side === 1 && "text-aomi-fg")}
+              className="leading-4"
             />
           </Fragment>
         );

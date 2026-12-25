@@ -601,7 +601,7 @@ function spenderChip(
   return new Set(found.map(chipName)).size === 1 ? found[0] : undefined;
 }
 
-/** The network's name, unless the request's heading has said it. */
+/** The network's name, unless the request's transactions have said it. */
 const useUnsaid = (network: string | undefined) =>
   useContext(SaidNetwork) === network ? undefined : network;
 

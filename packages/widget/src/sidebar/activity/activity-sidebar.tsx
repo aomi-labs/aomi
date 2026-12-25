@@ -356,9 +356,8 @@ function ActivitySidebarContent() {
   useEffect(() => {
     if (reviewKey) setSignOpen(true);
   }, [reviewKey]);
-  const network = sharedNetwork(toSign);
   const transactionContent = (
-    <SaidNetwork.Provider value={network.name}>
+    <SaidNetwork.Provider value={sharedNetwork(toSign)}>
       {toSign.length > 0 && (
         <ToSignWell
           max={maxRows}
@@ -411,7 +410,6 @@ function ActivitySidebarContent() {
         <Group
           title={transactionTitle}
           count={toSign.length || undefined}
-          label={network.label}
           open={signOpen}
           onOpenChange={setSignOpen}
           summary={
@@ -525,7 +523,6 @@ function ActivitySidebarContent() {
             <ActivitySheet
               key="activity"
               title={signing ? "Review transaction" : "Activity"}
-              label={signing ? network.label : undefined}
               onClose={() => setPanelOpen(false)}
             >
               <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
@@ -596,13 +593,10 @@ function ActivitySidebarContent() {
  */
 function ActivitySheet({
   title,
-  label,
   onClose,
   children,
 }: {
   title: string;
-  /** Beside the title: what all of it is on. */
-  label?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -669,7 +663,6 @@ function ActivitySheet({
               <h2 id={titleId} className="type-title min-w-0 flex-1 truncate">
                 {title}
               </h2>
-              {label}
               <button
                 type="button"
                 aria-label="Close"
@@ -879,7 +872,6 @@ function RunGroup({
 function Group({
   title,
   count,
-  label,
   summary,
   defaultOpen = true,
   open: controlledOpen,
@@ -888,8 +880,6 @@ function Group({
 }: {
   title: string;
   count?: number;
-  /** What everything inside shares, before the caret. */
-  label?: ReactNode;
   summary?: ReactNode;
   defaultOpen?: boolean;
   open?: boolean;
@@ -908,7 +898,6 @@ function Group({
       <GroupHeader
         title={title}
         count={count}
-        label={label}
         open={open}
         summary={open ? undefined : summary}
         onToggle={toggle}
@@ -937,7 +926,6 @@ function Group({
 function GroupHeader({
   title,
   count,
-  label,
   open,
   summary,
   onToggle,
@@ -945,7 +933,6 @@ function GroupHeader({
 }: {
   title: string;
   count?: number;
-  label?: ReactNode;
   open: boolean;
   summary?: ReactNode;
   onToggle?: () => void;
@@ -967,7 +954,6 @@ function GroupHeader({
                 {summary}
               </span>
             ) : null}
-            {label}
             <button
               type="button"
               aria-expanded={open}
