@@ -41,9 +41,12 @@ import {
   olderReviewRef,
   refusedSigned,
   reviewErrorTitle,
+  SaidNetwork,
 } from "@/sidebar/activity/presentation";
 import { StatusPill } from "@/ui/aomi/status-pill";
-import { CommitTransactions } from "./commit-transactions";
+import { CommitTransactions, commitTransactions } from "./commit-transactions";
+import { sharedNetwork } from "@/sidebar/activity/transactions";
+import { SectionHeader } from "@/ui/aomi/section-header";
 import { ago } from "@/lib/format";
 import { STATES } from "@/ui/aomi/states";
 
@@ -240,110 +243,124 @@ export function CommitSignPanel({
   const remaining = handle.batch.filter(
     (member) => !isTerminalCommit(member) && !commitSent(member),
   ).length;
+  const toSign = review ? commitTransactions(handle.view, review) : [];
+  const network = sharedNetwork(toSign);
   const request = (
-    <section
-      aria-label={message ? "Signature request" : "Transaction request"}
-      data-commit-ref={leg.ref}
-      data-commit-state={view.state}
-      className={
-        embedded
-          ? "flex flex-col"
-          : "flex min-h-0 flex-col overflow-y-auto px-5 pb-5"
-      }
-    >
-      {review ? <CommitTransactions handle={handle} review={review} /> : null}
-      {pendingLabel && !review && (
-        <p role="status" className="type-meta mt-2">
-          {pendingLabel}
-        </p>
-      )}
-      {parkedOrSigning ? (
-        <Suspense fallback={null}>
-          <CommitApprovePanel handle={handle} signing={inFlight} />
-        </Suspense>
-      ) : null}
-      {!parkedOrSigning && review ? (
-        <TransactionReview
-          // The batch's review: it stays put while its members go out.
-          review={{
-            id: handle.ref,
-            revision: handle.view.review?.revision ?? handle.view.version,
-            request: review,
-            details: handle.view.display?.details,
-            chips: handle.view.display?.chips,
-          }}
-          supportedChains={wallet.supportedChains}
-          approving={
-            busy ||
-            sendingBatch ||
-            inFlight ||
-            ["preparing", "switching_chain", "awaiting_wallet"].includes(
-              lifecycle.phase,
-            )
-          }
-          approveDisabled={(!canSign && !checking) || syncing}
-          rejectDisabled={syncing || checking}
-          pendingLabel={checking ? "Checking…" : undefined}
-          approveLabel={
-            checking
-              ? "Check status"
-              : !message && remaining > 0 && remaining < handle.batch.length
-                ? remaining === 1
-                  ? "Send transaction"
-                  : `Send ${remaining} transactions`
+    <SaidNetwork.Provider value={network.name}>
+      <section
+        aria-label={message ? "Signature request" : "Transaction request"}
+        data-commit-ref={leg.ref}
+        data-commit-state={view.state}
+        className={
+          embedded
+            ? "flex flex-col"
+            : "flex min-h-0 flex-col overflow-y-auto px-5 pb-5"
+        }
+      >
+        {review ? (
+          <>
+            <SectionHeader
+              title={STATES.toSign.label}
+              count={toSign.length}
+              action={network.label}
+              className="mb-2.5"
+            />
+            <CommitTransactions handle={handle} review={review} />
+          </>
+        ) : null}
+        {pendingLabel && !review && (
+          <p role="status" className="type-meta mt-2">
+            {pendingLabel}
+          </p>
+        )}
+        {parkedOrSigning ? (
+          <Suspense fallback={null}>
+            <CommitApprovePanel handle={handle} signing={inFlight} />
+          </Suspense>
+        ) : null}
+        {!parkedOrSigning && review ? (
+          <TransactionReview
+            // The batch's review: it stays put while its members go out.
+            review={{
+              id: handle.ref,
+              revision: handle.view.review?.revision ?? handle.view.version,
+              request: review,
+              details: handle.view.display?.details,
+              chips: handle.view.display?.chips,
+            }}
+            supportedChains={wallet.supportedChains}
+            approving={
+              busy ||
+              sendingBatch ||
+              inFlight ||
+              ["preparing", "switching_chain", "awaiting_wallet"].includes(
+                lifecycle.phase,
+              )
+            }
+            approveDisabled={(!canSign && !checking) || syncing}
+            rejectDisabled={syncing || checking}
+            pendingLabel={checking ? "Checking…" : undefined}
+            approveLabel={
+              checking
+                ? "Check status"
+                : !message && remaining > 0 && remaining < handle.batch.length
+                  ? remaining === 1
+                    ? "Send transaction"
+                    : `Send ${remaining} transactions`
+                  : undefined
+            }
+            connect={
+              awaitingWallet && !checking && !connected
+                ? {
+                    label: (
+                      <>
+                        {signerRow?.brand ? (
+                          <BrandMark brand={signerRow.brand} size={16} />
+                        ) : (
+                          <WalletIcon />
+                        )}
+                        {/* A wallet the account already has is only switched to. */}
+                        {signerRow
+                          ? `Use ${signerRow.brand ?? "this wallet"}`
+                          : "Connect wallet"}
+                      </>
+                    ),
+                    disabled: busy || (!signerRow && !wallet.canConnect),
+                    onClick: () =>
+                      void run(async () => {
+                        if (signerRow && wallet.activateWallet)
+                          await wallet.activateWallet(signerRow.key);
+                        else await wallet.connect({ family });
+                      }),
+                  }
                 : undefined
-          }
-          connect={
-            awaitingWallet && !checking && !connected
-              ? {
-                  label: (
-                    <>
-                      {signerRow?.brand ? (
-                        <BrandMark brand={signerRow.brand} size={16} />
-                      ) : (
-                        <WalletIcon />
-                      )}
-                      {/* A wallet the account already has is only switched to. */}
-                      {signerRow
-                        ? `Use ${signerRow.brand ?? "this wallet"}`
-                        : "Connect wallet"}
-                    </>
-                  ),
-                  disabled: busy || (!signerRow && !wallet.canConnect),
-                  onClick: () =>
-                    void run(async () => {
-                      if (signerRow && wallet.activateWallet)
-                        await wallet.activateWallet(signerRow.key);
-                      else await wallet.connect({ family });
-                    }),
-                }
-              : undefined
-          }
-          // As the panel: only outcomes that need attention get a line.
-          status={
-            error ??
-            (checking || lifecycle.phase === "failed"
-              ? lifecycle.label
-              : undefined)
-          }
-          statusIsError={Boolean(error) || lifecycle.phase === "failed"}
-          statusAction={olderReviewLink(
-            olderRef && `/sign/${encodeURIComponent(olderRef)}`,
-          )}
-          recoveringExistingAttempt={Boolean(
-            view.wallet_attempt || leg.recoveryRecord?.attemptId,
-          )}
-          onApprove={approve}
-          rejecting={pending === "reject"}
-          onReject={() => void run(() => leg.reject(), "reject")}
-        />
-      ) : null}
-      {awaitingWallet && !review ? (
-        <p role="status" className="type-meta text-aomi-muted mt-3">
-          This request has no review to show yet.
-        </p>
-      ) : null}
-    </section>
+            }
+            // As the panel: only outcomes that need attention get a line.
+            status={
+              error ??
+              (checking || lifecycle.phase === "failed"
+                ? lifecycle.label
+                : undefined)
+            }
+            statusIsError={Boolean(error) || lifecycle.phase === "failed"}
+            statusAction={olderReviewLink(
+              olderRef && `/sign/${encodeURIComponent(olderRef)}`,
+            )}
+            recoveringExistingAttempt={Boolean(
+              view.wallet_attempt || leg.recoveryRecord?.attemptId,
+            )}
+            onApprove={approve}
+            rejecting={pending === "reject"}
+            onReject={() => void run(() => leg.reject(), "reject")}
+          />
+        ) : null}
+        {awaitingWallet && !review ? (
+          <p role="status" className="type-meta text-aomi-muted mt-3">
+            This request has no review to show yet.
+          </p>
+        ) : null}
+      </section>
+    </SaidNetwork.Provider>
   );
   if (embedded) {
     if (terminal || allSent)

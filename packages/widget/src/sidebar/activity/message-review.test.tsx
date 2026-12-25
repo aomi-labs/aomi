@@ -109,7 +109,7 @@ describe("message commit review", () => {
     expect(screen.getByRole("button", { name: "Sign message" })).toBeEnabled();
   });
 
-  it("reads an unlimited allowance as Unlimited", () => {
+  it("reads an unlimited allowance as no limit", () => {
     show(
       review({
         kind: "permit2",
@@ -125,7 +125,7 @@ describe("message commit review", () => {
         tokens: { [USDC.toLowerCase()]: { symbol: "USDC", decimals: 6 } },
       }),
     );
-    expect(rows()[0]).toHaveTextContent("Unlimited USDC");
+    expect(rows()[0]).toHaveTextContent("No limit on USDC");
     expect(rows()[0]).not.toHaveTextContent("until");
   });
 

@@ -16,7 +16,7 @@ import {
 } from "@/sidebar/activity/transactions";
 
 /** The commit's transactions as the sidebar's cards, in signing order. */
-function commitTransactions(
+export function commitTransactions(
   view: CommitView,
   review: CommitReview,
 ): ActivityTransaction[] {

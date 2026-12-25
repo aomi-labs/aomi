@@ -218,7 +218,7 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("Simulation passed")).toBeInTheDocument();
     // Simulation and coverage share one line; the reason opens on a click.
     const checks = screen.getByRole("button", {
-      name: /Simulation passed.*Limited coverage/,
+      name: /Simulation passed.*Partial coverage/,
     });
     expect(checks).toHaveAttribute("aria-expanded", "false");
     expect(
@@ -237,7 +237,7 @@ describe("TransactionReview labels", () => {
     ).toBeEnabled();
     cleanup();
     show(request);
-    expect(screen.queryByText(/Limited coverage/)).toBeNull();
+    expect(screen.queryByText(/Partial coverage/)).toBeNull();
   });
 });
 

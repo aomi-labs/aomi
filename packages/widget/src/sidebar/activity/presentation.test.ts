@@ -90,8 +90,8 @@ describe("approvalLimit", () => {
     expect(approvalLimit(approval)).toBe(
       "1,461,501,637,330,902,918,203,684,832,717T",
     );
-    expect(approvalScope(approval)).toBe("Spending limit");
-    expect(approvalLimit({ ...approval, unlimited: true })).toBe("Unlimited");
+    expect(approvalScope(approval)).toBe("can spend");
+    expect(approvalLimit({ ...approval, unlimited: true })).toBe("No limit");
     expect(approvalLimit({ ...approval, amount: "0" })).toBe("Revoked");
   });
 });

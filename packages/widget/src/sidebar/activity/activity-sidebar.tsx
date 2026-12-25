@@ -51,7 +51,7 @@ import {
   usePolicyWallets,
   WalletSignatures,
 } from "./policy-changes";
-import { focusRing } from "./presentation";
+import { focusRing, SaidNetwork } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
   HistoryRow,
@@ -61,6 +61,7 @@ import {
   ToSignWell,
   TransactionCard,
   isToSign,
+  sharedNetwork,
   transactionProgress,
 } from "./transactions";
 import { ReviewPageSize } from "./wallet-impact";
@@ -326,8 +327,9 @@ function ActivitySidebarContent() {
   useEffect(() => {
     if (reviewKey) setSignOpen(true);
   }, [reviewKey]);
+  const network = sharedNetwork(toSign);
   const transactionContent = (
-    <>
+    <SaidNetwork.Provider value={network.name}>
       {toSign.length > 0 && (
         <ToSignWell max={fit.sign}>
           {toSign.map((tx) => card(progress(tx)))}
@@ -352,7 +354,7 @@ function ActivitySidebarContent() {
           <ScheduledApproval refs={scheduled} />
         </Suspense>
       ) : null}
-    </>
+    </SaidNetwork.Provider>
   );
   const failedHistory = history.filter((tx) => {
     const state = transactionProgress(tx);
@@ -407,6 +409,7 @@ function ActivitySidebarContent() {
         <Group
           title={transactionTitle}
           count={toSign.length || undefined}
+          label={network.label}
           open={signOpen}
           onOpenChange={setSignOpen}
           summary={
@@ -487,6 +490,7 @@ function ActivitySidebarContent() {
             <ActivitySheet
               key="activity"
               title={signing ? "Review transaction" : "Activity"}
+              label={signing ? network.label : undefined}
               onClose={() => setPanelOpen(false)}
             >
               <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
@@ -559,10 +563,13 @@ function ActivitySidebarContent() {
  */
 function ActivitySheet({
   title,
+  label,
   onClose,
   children,
 }: {
   title: string;
+  /** Beside the title: what all of it is on. */
+  label?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -626,9 +633,10 @@ function ActivitySheet({
               className="bg-aomi-border mx-auto mb-2 h-1 w-9 rounded-full"
             />
             <div className="flex items-center justify-between gap-3">
-              <h2 id={titleId} className="type-title">
+              <h2 id={titleId} className="type-title min-w-0 flex-1 truncate">
                 {title}
               </h2>
+              {label}
               <button
                 type="button"
                 aria-label="Close"
@@ -790,7 +798,7 @@ function usePanelFit(
       const well = rail.querySelector<HTMLElement>("[data-sign-well]");
       const rows = rail.querySelector<HTMLElement>("[data-impact-rows]");
       const entries = Number(rows?.dataset.impactRows ?? 0);
-      const row = rows?.firstElementChild?.getBoundingClientRect().height || 56;
+      const row = rows?.firstElementChild?.getBoundingClientRect().height || 52;
       // The content's height, not the rail's: the rail stretches to the
       // room, so its own height is the room's whatever it holds.
       const spare =
@@ -867,6 +875,7 @@ function RunGroup({
 function Group({
   title,
   count,
+  label,
   summary,
   defaultOpen = true,
   open: controlledOpen,
@@ -875,6 +884,8 @@ function Group({
 }: {
   title: string;
   count?: number;
+  /** What everything inside shares, before the caret. */
+  label?: ReactNode;
   summary?: ReactNode;
   defaultOpen?: boolean;
   open?: boolean;
@@ -893,6 +904,7 @@ function Group({
       <GroupHeader
         title={title}
         count={count}
+        label={label}
         open={open}
         summary={open ? undefined : summary}
         onToggle={toggle}
@@ -921,6 +933,7 @@ function Group({
 function GroupHeader({
   title,
   count,
+  label,
   open,
   summary,
   onToggle,
@@ -928,6 +941,7 @@ function GroupHeader({
 }: {
   title: string;
   count?: number;
+  label?: ReactNode;
   open: boolean;
   summary?: ReactNode;
   onToggle?: () => void;
@@ -949,6 +963,7 @@ function GroupHeader({
                 {summary}
               </span>
             ) : null}
+            {label}
             <button
               type="button"
               aria-expanded={open}

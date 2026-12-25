@@ -148,9 +148,9 @@ describe("ToSignWell cap", () => {
   });
 
   it("past the cap, scrolls the rest inside a focusable box and says how many are below", () => {
-    // jsdom has no layout: 5 rows of 84 px in a 280 px box, at the top.
-    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(420);
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(280);
+    // jsdom has no layout: 5 rows of 80 px in a 268 px box, at the top.
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(268);
     render(<ToSignWell max={3}>{cards(5)}</ToSignWell>);
     const well = screen.getByRole("region", {
       name: "Transactions to sign, in signing order: 5, 3 shown at a time",
@@ -158,7 +158,7 @@ describe("ToSignWell cap", () => {
     expect(well).toHaveAttribute("tabindex", "0");
     expect(well.className).toMatch(/\boverflow-y-auto\b/);
     // Three rows and a peek of the fourth; the box never grows past that.
-    expect(well.style.maxHeight).toBe(`${3 * 84 + 28}px`);
+    expect(well.style.maxHeight).toBe(`${3 * 80 + 28}px`);
     expect(screen.getAllByTestId("activity-transaction")).toHaveLength(5);
     expect(screen.getByRole("button", { name: "+2 more" })).toBeInTheDocument();
     const fade = well.parentElement!.querySelector(
@@ -167,7 +167,7 @@ describe("ToSignWell cap", () => {
     expect(fade.className).toContain("opacity-100");
 
     // Scrolled to the end: the hint offers the way back, the fade goes.
-    well.scrollTop = 140;
+    well.scrollTop = 132;
     fireEvent.scroll(well);
     expect(
       screen.getByRole("button", { name: "All 5 shown · back to top" }),
@@ -345,6 +345,63 @@ describe("card headings from the host's display", () => {
     );
     expect(screen.getByText("Commit")).toHaveClass("text-aomi-danger");
     expect(screen.getByText("Simulate")).not.toHaveClass("text-aomi-danger");
+  });
+
+  it("stops a commit that would fail at Simulate", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "supply",
+          turnId: "turn",
+          family: "evm",
+          label: "Supply",
+          kind: "call",
+          raw: {},
+          stage: "committed",
+          commit: commit({
+            state: "needs_signature",
+            review: {
+              version: 1,
+              revision: 1,
+              digest: "d",
+              legs: [],
+              request: {
+                type: "execute_evm",
+                transactions: [],
+                simulation: { status: "failed" },
+              },
+            } as never,
+          }),
+        }}
+        executing={false}
+        current
+      />,
+    );
+    expect(screen.getByText("Simulate")).toHaveClass("text-aomi-danger");
+    expect(screen.getByText("Commit")).not.toHaveClass("font-medium");
+  });
+
+  it("greys the way a rejected transaction came: only its last stop is red", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "swap",
+          turnId: "turn",
+          family: "evm",
+          label: "Swap",
+          kind: "swap",
+          raw: {},
+          stage: "committed",
+          commit: commit({ state: "rejected" }),
+        }}
+        executing={false}
+        current
+      />,
+    );
+    const card = screen.getByTestId("activity-transaction");
+    expect(card.querySelector("[class*=aomi-accent]")).toBeNull();
+    expect(card.querySelectorAll(".bg-aomi-danger")).toHaveLength(1);
+    expect(screen.getByText("Signed")).toHaveClass("text-aomi-danger");
   });
 
   it("G9: a commit failed only by its expired dependency reads Expired", () => {

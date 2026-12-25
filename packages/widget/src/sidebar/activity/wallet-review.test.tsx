@@ -523,9 +523,15 @@ describe("WalletReview", () => {
     const dismiss = screen.getByRole("button", { name: "Dismiss" });
     await waitFor(() => expect(dismiss).toBeEnabled());
     fireEvent.click(dismiss);
-    await waitFor(() => expect(screen.queryByTestId(testIds.txReview)).toBeNull());
-    fireEvent.click(screen.getByRole("button", {name: "Show unresolved wallet requests"}));
-    expect(await screen.findByRole("button", {name: "Check status"})).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.queryByTestId(testIds.txReview)).toBeNull(),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show unresolved wallet requests" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Check status" }),
+    ).toBeEnabled();
     expect(reject).not.toHaveBeenCalled();
     controller.close();
   });
@@ -981,7 +987,7 @@ describe("WalletReview", () => {
     const [exact, unlimited, revoked, ...rest] =
       screen.getAllByTestId("approval-effect");
     expect(exact).toHaveTextContent(/^USDC.*0\.0075$/);
-    expect(unlimited).toHaveTextContent(/^WETH.*Unlimited$/);
+    expect(unlimited).toHaveTextContent(/^WETH.*No limit$/);
     expect(revoked).toHaveTextContent(/^DAI.*Revoked$/);
     expect(rest).toHaveLength(0);
   });
@@ -1049,7 +1055,7 @@ describe("WalletReview", () => {
     expect(screen.getByText("Collectible minted")).toBeInTheDocument();
     expect(screen.getByText("+3 × Aomi Pass #7")).toBeInTheDocument();
     expect(screen.getByTestId("approval-effect")).toHaveTextContent(
-      /^Aomi Pass\s*Entire collection · to .* · .*Allowed$/,
+      /^Aomi Pass.* can move the whole collection.*Allowed$/,
     );
   });
 
@@ -1109,9 +1115,7 @@ describe("WalletReview", () => {
     expect(
       screen.queryByRole("button", { name: /Send/ }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Reject request" }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
     expect(screen.getByText("Execution reverted")).toBeInTheDocument();
     expect(screen.queryByText("Transaction details")).not.toBeInTheDocument();
     expect(screen.queryByText("Simulation details")).not.toBeInTheDocument();

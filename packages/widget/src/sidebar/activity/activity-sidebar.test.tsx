@@ -35,9 +35,11 @@ describe("activity signing strip", () => {
     runtime.pendingActions = [current];
     runtime.events = [current];
     const { rerender } = render(<ActivitySidebar />);
-    expect(screen.getByTitle("Not yet signed").firstElementChild).toHaveClass(
-      "text-aomi-border",
-    );
+    expect(
+      screen.getByTitle("Not yet signed").querySelector(".border-aomi-border"),
+    ).not.toBeNull();
+    // One network for the whole request: its heading names it, nothing else.
+    expect(screen.getAllByText("Base")).toHaveLength(1);
     runtime.pendingActions = [];
     runtime.events = [
       {
@@ -979,7 +981,7 @@ describe("unified live transaction review", () => {
       "aria-expanded",
       "true",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Reject request" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     await waitFor(() =>
       expect(runtime.rejectAction).toHaveBeenCalledWith(
         "failed",

@@ -189,7 +189,7 @@ describe("sidebar wallet disclosures", () => {
     // A cap rounds up and keeps its precision's zeros.
     expect(rowText(screen.getByTestId("approval-effect"))).toEqual([
       "USDT",
-      "Spending limit · to LI.FI Diamond · Base",
+      "LI.FI can spend · Base",
       "54.80",
     ]);
   });
@@ -240,19 +240,22 @@ describe("sidebar wallet disclosures", () => {
     ]);
     expect(rowText(permission)).toEqual([
       "USDC",
-      "Spending limit · to 0x2222…2222 · Base",
-      "Unlimited",
+      "0x2222…2222 can spend all of it · Base",
+      "No limit",
     ]);
-    // One anatomy: the same element and classes, line by line; the limit in
-    // neutral ink, since nothing moves yet.
+    // One anatomy: the same element and classes, line by line; no limit is amber.
     const [title, line, value] = permission.querySelectorAll("p");
     const [, , amount] = change.querySelectorAll("p");
     expect(permission.className).toBe(change.className);
     expect(title!.className).toBe(change.querySelector("p")!.className);
-    expect(line!.className).toBe(change.querySelectorAll("p")[1]!.className);
+    expect(line!.className).toBe(
+      change
+        .querySelectorAll("p")[1]!
+        .className.replace("text-aomi-muted", "text-aomi-warning-ink"),
+    );
     expect(line).toHaveClass("truncate");
     expect(value!.className).toBe(
-      amount!.className.replace("text-aomi-success", "text-aomi-fg"),
+      amount!.className.replace("text-aomi-success", "text-aomi-warning-ink"),
     );
     // The token's own mark, a key in its corner; no permission disc.
     const mark = permission.querySelector<HTMLElement>("[data-asset-icon]")!;
@@ -290,7 +293,7 @@ describe("sidebar wallet disclosures", () => {
       ],
     );
     const meta = screen.getByText(/To 0xF977…aceC/);
-    expect(meta).toHaveTextContent(/^Base · To 0xF977…aceC$/);
+    expect(meta).toHaveTextContent(/^To 0xF977…aceC · Base$/);
     expect(meta).toHaveAttribute("title", payee);
     expect(meta).toHaveClass("truncate");
   });
@@ -302,14 +305,18 @@ describe("sidebar wallet disclosures", () => {
       amount: "42",
       decimals: 0,
       symbol: "TEST",
-      expected: ["TEST", "Spending limit · to 0x2222…2222 · Ethereum", "42"],
+      expected: ["TEST", "0x2222…2222 can spend · Ethereum", "42"],
     },
     {
       kind: "token",
       standard: "erc721",
       tokenId: "7",
       symbol: "NFT",
-      expected: ["NFT #7", "One NFT · to 0x2222…2222 · Ethereum", "Allowed"],
+      expected: [
+        "NFT #7",
+        "0x2222…2222 can move this NFT · Ethereum",
+        "Allowed",
+      ],
     },
   ] as const)(
     "preserves $kind permissions beside unrelated balance changes",
@@ -460,7 +467,7 @@ describe("sidebar wallet disclosures", () => {
       expect(logo.dataset.tokenMark).toBe(`${origin}/api/tokens/usdc/icon`);
       expect(logo).toHaveClass("size-6");
       expect(logo).not.toHaveClass("rounded-full");
-      expect(mark).toHaveClass("text-aomi-fg", "size-8");
+      expect(mark).toHaveClass("text-aomi-fg", "size-6");
       expect(mark.className).not.toMatch(/text-aomi-(danger|success)/);
       // No icon key: the generic disc with the symbol's first characters.
       const generic =

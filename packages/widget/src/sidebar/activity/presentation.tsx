@@ -1,4 +1,4 @@
-import type { FC, SVGProps } from "react";
+import { createContext, type FC, type SVGProps } from "react";
 import type { ActionRequest, CommitView } from "@aomi-labs/client";
 import { AomiApiError, isAomiError, shortAddress } from "@aomi-labs/client";
 import { shownAmount } from "@aomi-labs/client/trace";
@@ -24,6 +24,9 @@ export type Simulation = Extract<
 >["simulation"];
 export type BalanceChange = Simulation["balanceChanges"][number];
 export type ApprovalChange = Simulation["approvals"][number];
+/** The network named once beside a request's heading; what is inside then
+ * names only a different one. */
+export const SaidNetwork = createContext<string | undefined>(undefined);
 export type TransactionIcon = FC<SVGProps<SVGSVGElement>>;
 export type SupportedChain = {
   id: number;
@@ -140,21 +143,28 @@ export function assetChangePresentation(
   };
 }
 
-/** What a permission covers, the first part of its row's line. */
+/** What a permission lets its spender do, after the spender's name. */
 export function approvalScope(approval: ApprovalChange): string {
-  if (approval.kind === "operator") return "Entire collection";
-  if (approval.kind === "token") return "One NFT";
-  return "Spending limit";
+  const can = isRevokedApproval(approval) ? "can no longer" : "can";
+  if (approval.kind === "operator") return `${can} move the whole collection`;
+  if (approval.kind === "token") return `${can} move this NFT`;
+  return `${can} spend${isUnlimited(approval) ? " all of it" : ""}`;
 }
 
+/** Only the backend's `unlimited` flag reads as no limit; a finite cap,
+ * however large, shows its number. */
+export const isUnlimited = (approval: ApprovalChange) =>
+  approval.kind === "allowance" &&
+  Boolean(approval.unlimited) &&
+  !isRevokedApproval(approval);
+
 /** A permission's value at its row's end: the spending limit (rounded up
- * like chips, since it is a cap; in full when `exact`), "Unlimited",
- * "Revoked", or "Allowed" for NFT access. Only the backend's `unlimited`
- * flag reads unlimited; a finite cap, however large, shows its number. */
+ * like chips, since it is a cap; in full when `exact`), "No limit",
+ * "Revoked", or "Allowed" for NFT access. */
 export function approvalLimit(approval: ApprovalChange, exact = false): string {
   if (isRevokedApproval(approval)) return "Revoked";
   if (approval.kind !== "allowance") return "Allowed";
-  if (approval.unlimited) return "Unlimited";
+  if (isUnlimited(approval)) return "No limit";
   const amount = formatAssetAmount(
     approval.amount ?? "0",
     approval.decimals ?? undefined,

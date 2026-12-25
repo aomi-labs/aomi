@@ -418,6 +418,10 @@ export function WalletReview({
     review.request,
   );
   const walletMismatch = walletAttemptState === "mismatched";
+  // The review itself says so, with the simulation's own words.
+  const wouldFail =
+    "simulation" in review.request &&
+    review.request.simulation.status === "failed";
   const status = signatureAdmissionUnavailable
     ? MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE
     : walletMismatch
@@ -425,7 +429,9 @@ export function WalletReview({
           liveCommit?.wallet_attempt?.failure_code ?? liveCommit?.failure_code,
         )
       : eligibilityBlocksNewAttempt && eligibility?.state === "blocked"
-        ? `Execution blocked: ${eligibility.reason ?? "review failed"}`
+        ? wouldFail
+          ? undefined
+          : `Execution blocked: ${eligibility.reason ?? "review failed"}`
         : eligibilityBlocksNewAttempt && eligibility?.state === "unresolved"
           ? eligibility.reason
           : lifecycle && NOTICE_PHASES.has(lifecycle.phase)
