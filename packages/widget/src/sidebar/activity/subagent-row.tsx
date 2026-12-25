@@ -22,7 +22,8 @@ export function SubagentRow({ agent }: { agent: TaskRunState }) {
   const message =
     agent.status === "failed" && agent.message?.includes(allowanceExhausted)
       ? "This task stopped when the request reached its allowance."
-      : agent.message;
+      : // The preview may end inside a reference.
+        agent.message?.replace(/\{\{[^{}]*$/, "…");
   const hasMessage = Boolean(message?.trim());
   const workflow = agent.toolName === "run_workflow";
   const Icon = workflow ? FlowArrowIcon : PlanetIcon;
@@ -88,7 +89,7 @@ export function SubagentRow({ agent }: { agent: TaskRunState }) {
           <div className="relative min-h-0 overflow-hidden">
             <div className="text-aomi-muted type-meta [&_.aui-md]:type-meta overflow-hidden pt-2 pl-[26px] leading-5 break-words [&_.aui-md]:leading-5 [&_.aui-md>*:first-child]:mt-0 [&_.aui-md>*:last-child]:mb-0">
               <TextMessagePartProvider text={message!} isRunning={false}>
-                <MarkdownText />
+                <MarkdownText reply="labels" />
               </TextMessagePartProvider>
             </div>
           </div>
