@@ -99,20 +99,20 @@ export function PhantomIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-const PrivyWalletIconMarkup =
-  '<path d="M18.658 37.189C28.96 37.189 37.316 28.862 37.316 18.594C37.316 8.326 28.96 0 18.658 0C8.355 -0.001 0 8.326 0 18.594C0 28.861 8.355 37.188 18.658 37.188Z M18.658 48C25.699 48 31.408 46.803 31.408 45.333C31.408 43.865 25.703 42.667 18.658 42.667C11.612 42.667 5.907 43.865 5.907 45.333C5.907 46.803 11.612 48 18.658 48Z" fill="currentColor"/>';
-
 export function PrivyWalletIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       viewBox="0 0 37.32 48"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      xmlnsXlink="http://www.w3.org/1999/xlink"
       aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: PrivyWalletIconMarkup }}
       {...props}
-    />
+    >
+      <path
+        d="M18.658 37.189C28.96 37.189 37.316 28.862 37.316 18.594C37.316 8.326 28.96 0 18.658 0C8.355 -0.001 0 8.326 0 18.594C0 28.861 8.355 37.188 18.658 37.188Z M18.658 48C25.699 48 31.408 46.803 31.408 45.333C31.408 43.865 25.703 42.667 18.658 42.667C11.612 42.667 5.907 43.865 5.907 45.333C5.907 46.803 11.612 48 18.658 48Z"
+        fill="currentColor"
+      />
+    </svg>
   );
 }
 

@@ -69,12 +69,17 @@ export const McpMark = markup(
   "currentColor",
 );
 
-export function PrivyMark({ size = 14, style, ...props }: BrandProps) {
+export function PrivyMark({
+  size = 14,
+  style,
+  className,
+  ...props
+}: BrandProps) {
   return (
     <PrivyWalletIcon
       width={size}
       height={size}
-      className="shrink-0"
+      className={["shrink-0", className].filter(Boolean).join(" ")}
       style={{ color: "#FF775F", ...style }}
       {...props}
     />
