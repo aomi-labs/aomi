@@ -410,7 +410,8 @@ export const WorkingTrace: FC<{
               <span
                 data-flip="time"
                 aria-label="Working time"
-                className="text-aomi-muted type-meta type-figure"
+                // In with the word beside it.
+                className="text-aomi-muted type-meta type-figure transition-opacity delay-100 duration-[420ms] motion-reduce:transition-none starting:opacity-0"
               >
                 {runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)}
               </span>

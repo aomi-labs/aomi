@@ -383,6 +383,16 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   // part only lands once its children have already finished.
   // The message slot is reused on rerun, including the live placeholder.
   const traceKey = traceTurnId ?? messageId;
+  // A sent message gets its turn's id once the backend accepts it: still the
+  // same row, so what it plays goes on.
+  const row = useRef({ id: traceKey, key: traceKey, sent: false });
+  if (row.current.key !== traceKey)
+    row.current = {
+      ...row.current,
+      id: row.current.sent && live ? row.current.id : traceKey,
+      key: traceKey,
+    };
+  row.current.sent = live && !traceTurnId;
   const anchor = useRef<{ key: string; at?: number }>({ key: traceKey });
   if (anchor.current.key !== traceKey) anchor.current = { key: traceKey };
   if (live) anchor.current.at ??= Date.now();
@@ -421,7 +431,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     <>
       {(hasTrace || waitingForInput || leaving) && (
         <WorkingTrace
-          key={traceKey}
+          key={row.current.id}
           viewKey={messageId}
           running={live}
           outcome={

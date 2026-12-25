@@ -149,7 +149,8 @@ describe("AssistantTurnParts lifecycle", () => {
       state.messageId = "placeholder";
       view.rerender(<AssistantTurnParts />);
       act(() => vi.advanceTimersByTime(2000));
-      expect(view.getByLabelText("Working time")).toHaveTextContent(/^2s$/);
+      const time = view.getByLabelText("Working time");
+      expect(time).toHaveTextContent(/^2s$/);
       state.turnId = "rerun";
       state.events = [
         {
@@ -160,7 +161,9 @@ describe("AssistantTurnParts lifecycle", () => {
         },
       ];
       view.rerender(<AssistantTurnParts />);
-      expect(view.getByLabelText("Working time")).toHaveTextContent(/^7s$/);
+      // The backend took the message: the same row goes on, it does not restart.
+      expect(view.getByLabelText("Working time")).toBe(time);
+      expect(time).toHaveTextContent(/^7s$/);
       state.messageId = "turn:rerun";
       view.rerender(<AssistantTurnParts />);
       act(() => vi.advanceTimersByTime(1000));
