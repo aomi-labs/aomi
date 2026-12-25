@@ -2,15 +2,13 @@ import { tokenChainLabel } from "@aomi-labs/client";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
-  ArrowCounterClockwiseIcon,
   BankIcon,
   PulseIcon,
   CoinsIcon,
-  FunnelSimpleIcon,
   StackIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
-import { MenuList, MenuRow } from "@/ui/aomi/menu";
+import { MenuCaret, MenuList, MenuRow, menuTriggerClass } from "@/ui/aomi/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   activeLeg,
@@ -141,7 +139,9 @@ export function HoldingsFilter({
   onChange: (value: Filters) => void;
 }) {
   const [expanded, setExpanded] = useState<keyof Filters | null>(null);
-  const count = fields.filter(([key]) => value[key] !== "all").length;
+  const chosen = fields
+    .map(([key]) => key)
+    .filter((key) => value[key] !== "all");
   const choices: Record<keyof Filters, Map<string, Option>> = {
     token: options.token,
     position: options.position,
@@ -170,15 +170,17 @@ export function HoldingsFilter({
     <Popover onOpenChange={() => setExpanded(null)}>
       <PopoverTrigger
         aria-label="Filter holdings"
-        title="Filter holdings"
-        className="aomi-icon-trigger text-aomi-muted relative ml-auto size-8 shrink-0"
+        className={menuTriggerClass()}
       >
-        <FunnelSimpleIcon className="size-[18px]" />
-        {count > 0 && (
-          <span className="bg-aomi-accent-strong text-aomi-bg type-label absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full font-medium">
-            {count}
-          </span>
-        )}
+        <span className="max-w-40 truncate">
+          {chosen.length > 1
+            ? chosen.length + " filters"
+            : chosen.length
+              ? (choices[chosen[0]].get(value[chosen[0]])?.label ??
+                "Unavailable")
+              : "All holdings"}
+        </span>
+        <MenuCaret />
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -230,18 +232,6 @@ export function HoldingsFilter({
             );
           })}
         </div>
-        {count > 0 ? (
-          <div className="border-aomi-border shrink-0 border-t p-1.5">
-            <MenuRow
-              label="Clear all"
-              leading={<ArrowCounterClockwiseIcon />}
-              onClick={() => {
-                onChange(allHoldings);
-                setExpanded(null);
-              }}
-            />
-          </div>
-        ) : null}
       </PopoverContent>
     </Popover>
   );

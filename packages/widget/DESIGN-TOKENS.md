@@ -125,7 +125,10 @@ Wallet, chain and provider logos come from the brand maps.
   (`look="field"` in a form, `raised` on grey, `ghost` for icons); rows are a
   mark, a name, an optional grey line and a tick. `search` adds a plain search
   line at the top. Never a native `<select>`.
-- `SearchField`: every search box outside a menu (round, grey, 32 px).
+- `PageBar`: the line under a page's title. `SectionTabs` left; `PageTools`
+  right with search (an icon that opens, or `/`), filter pills, Clear while
+  something is filtered, then view options. A phone gives the tools their own line.
+- `SearchField`: a search box in a popup or a card (round, grey, 32 px).
 - `SectionTabs`: tabs that switch a page's content.
 - `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter`: every popup. Footer
   buttons are 40 px, the main action fills the row. `ConfirmDialog` for a

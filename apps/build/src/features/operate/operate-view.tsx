@@ -6,7 +6,7 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ControlPlaneLink } from "@/components/control-plane/control-plane-link";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import {
@@ -27,6 +27,8 @@ import {
   dataTable,
   EmptyState,
   Menu,
+  PageBar,
+  PageTools,
   StatusPill,
   type StatusTone,
   formatAmount,
@@ -215,6 +217,8 @@ type ViewState = {
   setLogsFilter: (filter: LogsPageFilter) => void;
   logOpen: string | null;
   setLogOpen: (id: string | null) => void;
+  repository: ReactNode;
+  clearRepository?: () => void;
 };
 
 function Rows({
@@ -243,6 +247,8 @@ function Rows({
     const agents = [...new Set(rows.map((tx) => String(tx.agent)))];
     return (
       <TransactionRows
+        repository={view.repository}
+        onClearRepository={view.clearRepository}
         rows={rows}
         agents={agents}
         agentFilter={view.txAgentFilter}
@@ -270,6 +276,8 @@ function Rows({
     ];
     return (
       <LogRows
+        repository={view.repository}
+        onClearRepository={view.clearRepository}
         rows={rows}
         agents={agents}
         tools={tools}
@@ -384,7 +392,7 @@ function Rows({
           title="Agents"
           count={agents.length}
         />
-        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {agents.map((agent) => {
             const metrics = agent.metrics ?? {};
             const hasTrend =
@@ -687,34 +695,44 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     setLogsFilter,
     logOpen,
     setLogOpen,
+    repository: projects.length ? (
+      <Menu
+        label="Filter by source repository"
+        value={projectId == null ? "" : String(projectId)}
+        onChange={(value) => setSourceId(value ? Number(value) : null)}
+        options={[
+          { id: "", label: "All repositories" },
+          ...projects.map((ref) => ({
+            id: String(ref.project.id),
+            label: projects.some(
+              (other) =>
+                other.project.id !== ref.project.id &&
+                projectLabel(other) === projectLabel(ref),
+            )
+              ? `${projectLabel(ref)} (#${ref.project.id})`
+              : projectLabel(ref),
+          })),
+        ]}
+      />
+    ) : null,
+    clearRepository: projectId == null ? undefined : () => setSourceId(null),
   };
+  // Those lists put the repository beside their own filters.
+  const listed = !!(kind === "transactions"
+    ? payload?.transactions?.length
+    : kind === "logs" && payload?.logs?.length);
 
   return (
     <div className={pageFrame}>
       <PageHeader
         title={meta[kind].title}
         description={meta[kind].summary ? <p>{meta[kind].summary}</p> : null}
-        actions={
-          projects.length ? (
-            <Menu
-              label="Filter by source repository"
-              prefix="Repository"
-              align="end"
-              value={projectId == null ? "" : String(projectId)}
-              onChange={(value) => setSourceId(value ? Number(value) : null)}
-              options={[
-                { id: "", label: "All" },
-                ...projects.map((ref) => ({
-                  id: String(ref.project.id),
-                  label: projects.some(other => other.project.id !== ref.project.id && projectLabel(other) === projectLabel(ref))
-                    ? `${projectLabel(ref)} (#${ref.project.id})`
-                    : projectLabel(ref),
-                })),
-              ]}
-            />
-          ) : null
-        }
       />
+      {view.repository && !listed ? (
+        <PageBar>
+          <PageTools onClear={view.clearRepository}>{view.repository}</PageTools>
+        </PageBar>
+      ) : null}
       {loading ? <LoadingRows label="Loading" /> : null}
       {queryError ? (
         <Notice onRetry={() => void dataQuery.refetch()}>{queryError}</Notice>

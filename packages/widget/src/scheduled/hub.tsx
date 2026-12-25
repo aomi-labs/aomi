@@ -16,7 +16,7 @@ import {
 } from "@/icons/ui-icons";
 import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { AomiButton } from "@/ui/aomi/button";
-import { PageBar } from "@/ui/aomi/page-layout";
+import { PageBar } from "@/ui/aomi/page-bar";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { useAskWorkflow } from "./ask";
@@ -94,6 +94,8 @@ export function Hub({
   const [panel, setPanel] = useState<Panel>();
   /** The place that shows “Schedule saved.” */
   const [notice, setNotice] = useState("");
+  /** The end of the tab line, where the open list puts its tools. */
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const { ask, failure } = useAskWorkflow();
   // Going anywhere else, with Back too, drops a form and an old notice.
   const place = tab + "/" + (id ?? "");
@@ -252,16 +254,19 @@ export function Hub({
           <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
         </div>
       </div>
-      <PageBar>
-        <SectionTabs
-          label="Workflows"
-          items={tabs}
-          value={TABS[tab]}
-          onChange={(label) => open(tabIds[label])}
-          counts={count ? { Scheduled: count } : undefined}
-          unread={unread || waiting.length ? "Runs" : undefined}
-        />
-      </PageBar>
+      <PageBar
+        toolsRef={setTools}
+        tabs={
+          <SectionTabs
+            label="Workflows"
+            items={tabs}
+            value={TABS[tab]}
+            onChange={(label) => open(tabIds[label])}
+            counts={count ? { Scheduled: count } : undefined}
+            unread={unread || waiting.length ? "Runs" : undefined}
+          />
+        }
+      />
       {!sheet && chatFailure}
       {notice === place && (
         <p role="status" className="type-meta text-aomi-muted">
@@ -277,7 +282,7 @@ export function Hub({
         />
       )}
       {tab === "schedules" ? (
-        <ScheduleList id={id} workflows={data?.workflows} />
+        <ScheduleList id={id} workflows={data?.workflows} tools={tools} />
       ) : !data ? (
         <LoadState
           list
@@ -293,10 +298,13 @@ export function Hub({
           launch={(item) => setPanel({ step: "launch", item })}
           ask={ask}
           view={view}
+          tools={tools}
         />
       ) : (
         <WorkflowLedger
+          key="runs"
           kind="runs"
+          tools={tools}
           filters={[
             ...new Map(
               runs.map(runState).map(({ label, tone = "neutral" }) => {

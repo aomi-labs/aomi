@@ -54,9 +54,11 @@ function byState(tasks: ScheduledThreadView[]) {
 export function ScheduleList({
   id,
   workflows,
+  tools,
 }: {
   id?: string;
   workflows?: Workflow[];
+  tools: HTMLElement | null;
 }) {
   const { tasks, error, fetching, refresh } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
@@ -73,6 +75,7 @@ export function ScheduleList({
       )}
       <WorkflowLedger
         kind="schedules"
+        tools={tools}
         filters={[
           { id: "Time", leading: <ClockIcon /> },
           { id: "Condition", leading: <PulseIcon /> },

@@ -1,4 +1,5 @@
 import {
+  PageBar,
   SectionTabs,
   Check,
   fieldClass,
@@ -99,14 +100,16 @@ export function NewView() {
           </Link>
         }
       />
-      <div className="border-aomi-border border-b">
+      <PageBar
+        tabs={
         <SectionTabs
           label="Create with"
           items={modes}
           value={mode}
           onChange={setMode}
         />
-      </div>
+        }
+      />
       {mode === modes[0] && (
         <div className="max-w-3xl space-y-6">
           <section className="bg-aomi-surface-2 rounded-control space-y-3 p-5">

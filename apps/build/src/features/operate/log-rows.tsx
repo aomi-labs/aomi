@@ -4,16 +4,16 @@
 // surface. Privacy: user intents never reach it; args/results are operational
 // payloads.
 
-import { useState } from "react";
-import { LockIcon, XIcon } from "@aomi-labs/widget/icons";
-import { SearchField } from "@aomi-labs/widget/host-composition";
+import { useState, type ReactNode } from "react";
+import { LockIcon } from "@aomi-labs/widget/icons";
 import { PAGE_LIST_MAX_HEIGHT } from "@/components/control-plane/list-panel";
 import {
-  aomiButton,
   dataTable,
   EmptyState,
   NavigationTab,
   Menu,
+  PageBar,
+  PageTools,
   StatusPill,
   formatCredits,
   formatDate,
@@ -190,6 +190,8 @@ function PaymentDetail({
 }
 
 export function LogRows({
+  repository,
+  onClearRepository,
   rows,
   agents,
   tools,
@@ -198,6 +200,10 @@ export function LogRows({
   openId,
   onToggle,
 }: {
+  /** The page's repository filter. */
+  repository?: ReactNode;
+  /** Set while it is filtered by one. */
+  onClearRepository?: () => void;
   rows: LogRow[];
   agents: string[];
   tools: string[];
@@ -228,66 +234,62 @@ export function LogRows({
 
   return (
     <div className="space-y-3">
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-56 flex-1 sm:max-w-72">
-          <SearchField
-            query={query}
-            onQueryChange={setQuery}
-            label="Search logs"
-            placeholder="Search tool, summary or agent"
-            shortcut={null}
-            clearOnEscape
-          />
-        </div>
-        <Menu
-          label="Filter by agent"
-          prefix="Agent"
-          value={filter.agent ?? ""}
-          onChange={(agent) => onFilterChange({ ...filter, agent: agent || null })}
-          options={[
-            { id: "", label: "All" },
-            ...agents.map((agent) => ({ id: agent, label: agent })),
-          ]}
-        />
-        {tools.length ? (
+      <PageBar>
+        <PageTools
+          search={{ label: "Search logs", query, onChange: setQuery }}
+          onClear={
+            query || active || onClearRepository
+              ? () => {
+                  onClearRepository?.();
+                  setQuery("");
+                  onFilterChange(EMPTY_LOGS_PAGE_FILTER);
+                }
+              : undefined
+          }
+        >
+          {repository}
           <Menu
-            label="Filter by tool"
-            prefix="Tool"
-            value={filter.tool ?? ""}
-            onChange={(tool) => onFilterChange({ ...filter, tool: tool || null })}
+            label="Filter by agent"
+            value={filter.agent ?? ""}
+            onChange={(agent) =>
+              onFilterChange({ ...filter, agent: agent || null })
+            }
             options={[
-              { id: "", label: "Any" },
-              ...tools.map((tool) => ({ id: tool, label: tool })),
+              { id: "", label: "All agents" },
+              ...agents.map((agent) => ({ id: agent, label: agent })),
             ]}
           />
-        ) : null}
-        <NavigationTab
-          active={filter.errorsOnly}
-          onClick={() =>
-            onFilterChange({ ...filter, errorsOnly: !filter.errorsOnly })
-          }
-        >
-          Errors only
-        </NavigationTab>
-        <NavigationTab
-          active={filter.paymentsOnly}
-          onClick={() =>
-            onFilterChange({ ...filter, paymentsOnly: !filter.paymentsOnly })
-          }
-        >
-          Partner payments only
-        </NavigationTab>
-        {active ? (
-          <button
-            type="button"
-            onClick={() => onFilterChange(EMPTY_LOGS_PAGE_FILTER)}
-            className={aomiButton({ size: "sm" })}
+          {tools.length ? (
+            <Menu
+              label="Filter by tool"
+              value={filter.tool ?? ""}
+              onChange={(tool) =>
+                onFilterChange({ ...filter, tool: tool || null })
+              }
+              options={[
+                { id: "", label: "Any tool" },
+                ...tools.map((tool) => ({ id: tool, label: tool })),
+              ]}
+            />
+          ) : null}
+          <NavigationTab
+            active={filter.errorsOnly}
+            onClick={() =>
+              onFilterChange({ ...filter, errorsOnly: !filter.errorsOnly })
+            }
           >
-            <XIcon className="size-3" /> Clear filters
-          </button>
-        ) : null}
-      </div>
+            Errors only
+          </NavigationTab>
+          <NavigationTab
+            active={filter.paymentsOnly}
+            onClick={() =>
+              onFilterChange({ ...filter, paymentsOnly: !filter.paymentsOnly })
+            }
+          >
+            Partner payments only
+          </NavigationTab>
+        </PageTools>
+      </PageBar>
 
       {/* Stream: one line per record */}
       <div

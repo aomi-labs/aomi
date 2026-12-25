@@ -250,6 +250,7 @@ Use level 1 for page titles and primary amounts (24px), level 2 for section titl
 | B3 table group / footer action | `aomi-table-band`, `AomiButton variant="on-band"` |
 | Neutral, primary and destructive actions | `AomiButton` with the corresponding variant |
 | Dropdown or picker / search box / page tabs | `Menu` / `SearchField` / `SectionTabs` |
+| A page's tabs, search and filters | `PageBar` with `PageTools` |
 | Popup, its header, body and footer | `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter` |
 | Form field / checkbox or radio | `FormField` with `fieldClass` / `Check` |
 | Error, warning or note / state or label / value | `Notice` / `StatusPill` / `Chip` |

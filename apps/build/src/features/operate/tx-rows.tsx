@@ -3,16 +3,15 @@
 // transfers, revert reason) light up when the confirmation watcher ships.
 // EVM/SVM vocabulary flexes on the row's `family`.
 
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { PAGE_LIST_MAX_HEIGHT } from "@/components/control-plane/list-panel";
-import {
-  ArrowSquareOutIcon,
-  XIcon,
-} from "@aomi-labs/widget/icons";
+import { ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
 import {
   aomiButton,
   dataTable,
   Menu,
+  PageBar,
+  PageTools,
   StatusPill,
   statusTone,
   formatCredits,
@@ -236,6 +235,8 @@ const statusWord = (status: unknown) => {
 };
 
 export function TransactionRows({
+  repository,
+  onClearRepository,
   rows,
   agents,
   agentFilter,
@@ -243,6 +244,10 @@ export function TransactionRows({
   openId,
   onToggle,
 }: {
+  /** The page's repository filter. */
+  repository?: ReactNode;
+  /** Set while it is filtered by one. */
+  onClearRepository?: () => void;
   rows: TxRow[];
   agents: string[];
   agentFilter: string | null;
@@ -260,30 +265,32 @@ export function TransactionRows({
   const columns = 7 + Number(show.to) + Number(show.value) + Number(show.description);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Menu
-          label="Filter by agent"
-          prefix="Agent"
-          value={agentFilter ?? ""}
-          onChange={(agent) => onAgentFilterChange(agent || null)}
-          options={[
-            { id: "", label: "All" },
-            ...agents.map((agent) => ({ id: agent, label: agent })),
-          ]}
-        />
-        {agentFilter ? (
-          <button
-            type="button"
-            onClick={() => onAgentFilterChange(null)}
-            className={aomiButton({ size: "sm" })}
-          >
-            <XIcon className="size-3" /> Clear filter
-          </button>
-        ) : null}
-        <span className="text-aomi-muted ml-auto type-meta">
-          {plural(visible.length, "record")}
-        </span>
-      </div>
+      <PageBar>
+        <PageTools
+          onClear={
+            agentFilter || onClearRepository
+              ? () => {
+                  onClearRepository?.();
+                  onAgentFilterChange(null);
+                }
+              : undefined
+          }
+        >
+          <span className="text-aomi-muted type-meta mr-auto">
+            {plural(visible.length, "record")}
+          </span>
+          {repository}
+          <Menu
+            label="Filter by agent"
+            value={agentFilter ?? ""}
+            onChange={(agent) => onAgentFilterChange(agent || null)}
+            options={[
+              { id: "", label: "All agents" },
+              ...agents.map((agent) => ({ id: agent, label: agent })),
+            ]}
+          />
+        </PageTools>
+      </PageBar>
       <div
         role="region"
         aria-label="Transactions list"

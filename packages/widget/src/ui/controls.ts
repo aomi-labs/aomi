@@ -2,8 +2,10 @@
 // use where:
 // - Tabs: `SectionTabs` switches a page or popup between its parts (the
 //   underline); `Segmented` only sets a value of 2–4 options.
+// - Under a page's title: `PageBar`, tabs left, `PageTools` right (search,
+//   filters, Clear, view). No page lays these out itself.
 // - Fields: `fieldClass` under a `FormField` label, `Check` for a checkbox or
-//   radio, `SearchField` in a toolbar.
+//   radio, `SearchField` in a popup or a card.
 // - Messages: `Notice`, with `onRetry` for a failed load.
 // - Delete, revoke, remove: `useConfirmDialog` with `tone: "danger"`.
 // - Dropdowns: `Menu`, always. `look="pill"` in a toolbar, `"field"` in a form.
@@ -26,6 +28,7 @@ export {
 } from "./aomi/menu";
 export { NavigationTab, navigationTabClass } from "./aomi/navigation-tab";
 export { SectionTabs } from "./aomi/section-tabs";
+export { PageBar, PageTools } from "./aomi/page-bar";
 export { Check } from "./aomi/check";
 export { fieldClass, fieldLabel, FormField } from "./aomi/form-field";
 export { SearchField } from "./aomi/search-field";

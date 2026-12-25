@@ -1,47 +1,24 @@
 "use client";
 
 import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import {
   ArrowUpIcon,
   CaretRightIcon,
   CaretUpDownIcon,
-  FunnelSimpleIcon,
   ListBulletsIcon,
 } from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
 import { Menu, type MenuOption } from "@/ui/aomi/menu";
-import { SearchField } from "@/ui/aomi/search-field";
+import { PageTools } from "@/ui/aomi/page-bar";
 import { StatusPill, type StatusTone } from "@/ui/aomi/status-pill";
 
 export type StateLabel = { label: string; tone?: StatusTone };
 export function State({ label, tone }: StateLabel) {
   return <StatusPill tone={tone}>{label}</StatusPill>;
-}
-
-export function ListSearch({
-  label,
-  query,
-  search,
-}: {
-  label: string;
-  query: string;
-  search: (query: string) => void;
-}) {
-  return (
-    <div className="w-full max-w-56 min-w-0">
-      <SearchField
-        label={label}
-        placeholder="Search"
-        query={query}
-        onQueryChange={search}
-        shortcut={null}
-        clearOnEscape
-      />
-    </div>
-  );
 }
 
 export function LedgerRow({
@@ -152,8 +129,11 @@ export function WorkflowLedger({
   rows,
   filters,
   empty,
+  tools,
 }: {
   kind: "schedules" | "runs";
+  /** The end of the page's tab line. */
+  tools: HTMLElement | null;
   rows: Entry[];
   filters: Pick<MenuOption, "id" | "leading">[];
   empty: ComponentProps<typeof EmptyState>;
@@ -181,28 +161,37 @@ export function WorkflowLedger({
     if (entries) entries.push(row);
     else groups.set(group, [row]);
   }
+  const clear = () => {
+    search("");
+    select("All");
+  };
   const Sort = sort ? ArrowUpIcon : CaretUpDownIcon;
   if (!rows.length) return <EmptyState {...empty} />;
   return (
     <>
-      <div className="-mb-1 flex items-center justify-between gap-2">
-        <Menu
-          value={filter}
-          label={"Filter " + kind}
-          onChange={select}
-          options={[
-            { id: "All", label: "All " + kind, leading: <ListBulletsIcon /> },
-            ...filters.map((f) => ({ ...f, label: f.id })),
-          ]}
-          trigger={
-            <>
-              <FunnelSimpleIcon size={15} />
-              {filter === "All" ? "All " + kind : filter}
-            </>
-          }
-        />
-        <ListSearch query={query} search={search} label={"Search " + kind} />
-      </div>
+      {tools &&
+        createPortal(
+          <PageTools
+            search={{ label: "Search " + kind, query, onChange: search }}
+            onClear={query || filter !== "All" ? clear : undefined}
+          >
+            <Menu
+              value={filter}
+              label={"Filter " + kind}
+              onChange={select}
+              options={[
+                {
+                  id: "All",
+                  label: "All " + kind,
+                  leading: <ListBulletsIcon />,
+                },
+                ...filters.map((f) => ({ ...f, label: f.id })),
+              ]}
+              trigger={filter === "All" ? "All " + kind : filter}
+            />
+          </PageTools>,
+          tools,
+        )}
       {visible.length ? (
         <div>
           <div
@@ -276,13 +265,7 @@ export function WorkflowLedger({
           compact
           title={`No matching ${kind}`}
           action={
-            <AomiButton
-              size="sm"
-              onClick={() => {
-                search("");
-                select("All");
-              }}
-            >
+            <AomiButton size="sm" onClick={clear}>
               Show all
             </AomiButton>
           }

@@ -7,7 +7,7 @@ import {
   VerificationMark,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   CaretRightIcon,
   CodeIcon,
@@ -21,7 +21,7 @@ import {
 import { UrlLink as Link } from "@/components/url-link";
 import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 
-import { ListPanel } from "@/components/control-plane/list-panel";
+import { filterItems, ListPanel } from "@/components/control-plane/list-panel";
 import { useChannelUsernames } from "@/features/operate/channel-names";
 
 import { agentPackageRows, PackageItem } from "./agent-packages";
@@ -40,8 +40,11 @@ import {
 import {
   plural,
   EmptyState,
+  Menu,
   Notice,
   Chip,
+  PageBar,
+  PageTools,
 } from "@aomi-labs/widget/controls";
 
 const AGENT_STATUS: Record<
@@ -141,6 +144,7 @@ const AGENT_COLUMNS = [
 function AgentList({ publisher }: { publisher: Publisher }) {
   const details = useAgents(publisher.agents.map((agent) => agent.id));
   const usernames = useChannelUsernames();
+  const [query, setQuery] = useState("");
   const rows = publisher.agents.map((agent, index) => ({
     agent,
     detail: details[index],
@@ -153,16 +157,30 @@ function AgentList({ publisher }: { publisher: Publisher }) {
   );
   return (
     <>
+      {rows.length ? (
+        <PageBar>
+          <PageTools
+            search={{ label: "Search agents", query, onChange: setQuery }}
+          />
+        </PageBar>
+      ) : null}
       <section className="flex flex-col gap-2">
         <ListGroup>
           <ListPanel
-            items={rows}
+            items={filterItems(rows, query, ({ agent }) => [
+              agent.id,
+              agent.display_name,
+            ])}
             itemKey={({ agent }) => agent.id}
             noun="agent"
             label="Agents"
             header={<ListHeader title="Agent" columns={AGENT_COLUMNS} chevron />}
-            searchText={({ agent }) => [agent.id, agent.display_name]}
-            empty={<EmptyState compact title="No agents yet" />}
+            empty={
+              <EmptyState
+                compact
+                title={rows.length ? "No agents match" : "No agents yet"}
+              />
+            }
             renderItem={({ agent, detail }) => {
               const config = detail?.live?.manifest;
               const status = agentStatus(agent);
@@ -403,7 +421,16 @@ function sameUsers(lists: AgentName[][]): AgentName[] | null {
   return lists.every((agents) => key(agents) === key(first)) ? first : null;
 }
 
+/** Narrows the page's packages to those in one state. */
+const PACKAGE_STATUS = [
+  { id: "", label: "Any status" },
+  { id: "live", label: "Live" },
+  { id: "not-live", label: "Not live" },
+];
+
 function PackageList({ publisher }: { publisher: Publisher }) {
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
   const { packages } = publisher;
   const catalog = usePackageCatalog();
   const details = usePackages(packages.map((pkg) => pkg.id));
@@ -421,36 +448,71 @@ function PackageList({ publisher }: { publisher: Publisher }) {
       agents.flatMap((agent) => agentPackageIds(agent?.live?.manifest)),
     ),
   ].filter((id) => !packages.some((pkg) => pkg.id === id));
-  const foreign = agentPackageRows(foreignIds, [], [], catalog.data);
+  // They are in use, so "Not live" leaves them out.
+  const foreign =
+    status === "not-live"
+      ? []
+      : filterItems(
+          agentPackageRows(foreignIds, [], [], catalog.data),
+          query,
+          (row) => [
+            row.display_name,
+            row.id,
+            row.id.split("/")[0],
+            row.description,
+            ...row.tags,
+          ],
+        );
+  const shown = filterItems(
+    owned.filter(({ pkg }) => !status || isLive(pkg) === (status === "live")),
+    query,
+    ({ pkg, detail }) => [
+      pkg.id,
+      pkg.display_name,
+      detail?.package.description,
+    ],
+  );
   const shared = sameUsers(foreignIds.map(usedBy));
 
   return (
     <>
-      <Card title="Your packages" count={packages.length}>
+      {packages.length || foreignIds.length ? (
+        <PageBar>
+          <PageTools
+            search={{ label: "Search packages", query, onChange: setQuery }}
+            onClear={
+              query || status
+                ? () => {
+                    setQuery("");
+                    setStatus("");
+                  }
+                : undefined
+            }
+          >
+            <Menu
+              label="Status"
+              value={status}
+              onChange={setStatus}
+              options={PACKAGE_STATUS}
+            />
+          </PageTools>
+        </PageBar>
+      ) : null}
+      <Card title="Your packages" count={shown.length}>
         <ListPanel
-          items={owned}
+          items={shown}
           itemKey={({ pkg }) => pkg.id}
           noun="package"
           label="Your packages"
           header={
             <ListHeader title="Package" columns={PACKAGE_COLUMNS} chevron />
           }
-          searchText={({ pkg, detail }) => [
-            pkg.id,
-            pkg.display_name,
-            detail?.package.description,
-          ]}
-          filters={[
-            { value: "all", label: "All", match: () => true },
-            { value: "live", label: "Live", match: ({ pkg }) => isLive(pkg) },
-            {
-              value: "not-live",
-              label: "Not live",
-              match: ({ pkg }) => !isLive(pkg),
-            },
-          ]}
           empty={
-            <EmptyState compact title="No packages yet" description="Packages you list appear in the Library in Aomi Chat once they are live." />
+            packages.length ? (
+              <EmptyState compact title="No packages match" />
+            ) : (
+              <EmptyState compact title="No packages yet" description="Packages you list appear in the Library in Aomi Chat once they are live." />
+            )
           }
           renderItem={(item) => (
             <OwnedPackageRow item={item} usedBy={usedBy(item.pkg.id)} />
@@ -484,13 +546,6 @@ function PackageList({ publisher }: { publisher: Publisher }) {
             noun="package"
             label="Packages from other publishers"
             layout="rows"
-            searchText={(row) => [
-              row.display_name,
-              row.id,
-              row.id.split("/")[0],
-              row.description,
-              ...row.tags,
-            ]}
             empty={null}
             renderItem={(row) => (
               <PackageItem

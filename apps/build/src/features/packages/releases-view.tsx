@@ -9,7 +9,6 @@ import {
   aomiButton,
   ListGroup,
   PackageTile,
-  SearchField,
   StatusPill,
 } from "@aomi-labs/widget/host-composition";
 
@@ -24,6 +23,8 @@ import {
   AomiButton,
   EmptyState,
   Notice,
+  PageBar,
+  PageTools,
   SkeletonRow,
 } from "@aomi-labs/widget/controls";
 
@@ -170,47 +171,55 @@ export function ReleasesView() {
           </button>
         }
       />
-      <div className="flex flex-wrap gap-2">
-        <div className="min-w-60 flex-1">
-          <SearchField
-            query={query}
-            onQueryChange={setQuery}
-            label="Search by name, version, number or digest"
-            placeholder="Search by name, version, number or digest"
-            shortcut={null}
-            clearOnEscape
+      <PageBar>
+        <PageTools
+          search={{
+            label: "Search by name, version, number or digest",
+            query,
+            onChange: setQuery,
+          }}
+          onClear={
+            query || owner || status
+              ? () => {
+                  setQuery("");
+                  setOwner("");
+                  setStatus("");
+                }
+              : undefined
+          }
+        >
+          <Menu
+            label="Showing"
+            value={owner}
+            onChange={setOwner}
+            options={[
+              { id: "", label: "Packages and agents" },
+              ...publisher.data.packages.map((pkg) => ({
+                id: `package:${pkg.id}`,
+                label: shortName(pkg.id),
+              })),
+              ...publisher.data.agents.map((agent) => ({
+                id: `agent:${agent.id}`,
+                label: `${agent.display_name} release`,
+              })),
+            ]}
           />
-        </div>
-        <Menu
-          label="Showing"
-          prefix="Showing"
-          value={owner}
-          onChange={setOwner}
-          options={[
-            { id: "", label: "Packages and agents" },
-            ...publisher.data.packages.map((pkg) => ({
-              id: `package:${pkg.id}`,
-              label: shortName(pkg.id),
-            })),
-            ...publisher.data.agents.map((agent) => ({
-              id: `agent:${agent.id}`,
-              label: `${agent.display_name} release`,
-            })),
-          ]}
-        />
-        <Menu
-          label="Status"
-          prefix="Status"
-          value={status}
-          onChange={(id) => setStatus(id as typeof status)}
-          options={[
-            { id: "", label: "All", trailing: ofOwner.length },
-            ...["Live", "Selected", "Uploaded", "Previous"].map(label => ({
-              id: label, label, trailing: ofOwner.filter(entry => stateOf(entry) === label).length,
-            })),
-          ]}
-        />
-      </div>
+          <Menu
+            label="Status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              { id: "", label: "Any status", trailing: ofOwner.length },
+              ...["Live", "Selected", "Uploaded", "Previous"].map((label) => ({
+                id: label,
+                label,
+                trailing: ofOwner.filter((entry) => stateOf(entry) === label)
+                  .length,
+              })),
+            ]}
+          />
+        </PageTools>
+      </PageBar>
       <section className="flex flex-col gap-2">
         <ListGroup>
           {releases.error ? (

@@ -601,7 +601,7 @@ describe("holdings filters", () => {
     choose("Token", /^WETH/);
     expect(opens("portfolio-tokens")).toHaveLength(1);
     expect(opens("portfolio-positions")).toHaveLength(1);
-    click("Clear all");
+    click("Clear");
     expect(opens("portfolio-tokens")).toHaveLength(6);
     expect(showMore("portfolio-positions")).toHaveTextContent("Show 4 more");
   });

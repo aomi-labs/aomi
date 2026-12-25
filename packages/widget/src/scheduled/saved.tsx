@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import type {
   ScheduledThreadView,
   Workflow,
@@ -24,10 +25,11 @@ import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
+import { PageTools } from "@/ui/aomi/page-bar";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { Menu } from "@/ui/aomi/menu";
 import type { Ask } from "./ask";
-import { LedgerRow, ListSearch, State } from "./ledger";
+import { LedgerRow, State } from "./ledger";
 import { Mark } from "./mark";
 import { cadence, runState } from "./model";
 import { When } from "./when";
@@ -139,6 +141,7 @@ export function Saved({
   view,
   launch,
   ask,
+  tools,
 }: {
   workflows: Workflow[];
   tasks: ScheduledThreadView[];
@@ -147,6 +150,8 @@ export function Saved({
   view: (item: Workflow) => void;
   launch: (item: Workflow) => void;
   ask: Ask;
+  /** The end of the page's tab line. */
+  tools: HTMLElement | null;
 }) {
   const [query, search] = useState("");
   const visible = workflows.filter((w) =>
@@ -167,19 +172,18 @@ export function Saved({
     );
   return (
     <>
+      {tools &&
+        createPortal(
+          <PageTools
+            search={{ label: "Search workflows", query, onChange: search }}
+          />,
+          tools,
+        )}
       <section className="flex flex-col gap-3">
         <SectionHeader
           title="Your workflows"
           size="page"
           count={workflows.length}
-          className="[&>div:first-child]:shrink-0 [&>div:last-child]:min-w-0 [&>div:last-child]:shrink"
-          action={
-            <ListSearch
-              label="Search workflows"
-              query={query}
-              search={search}
-            />
-          }
         />
         {visible.length ? (
           <div>

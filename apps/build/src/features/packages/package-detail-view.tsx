@@ -1,5 +1,6 @@
 import { cn } from "@aomi-labs/widget";
 import {
+  PageBar,
   SectionTabs,
   fieldClass,
   formatDateTime,
@@ -353,7 +354,8 @@ export function PackageDetailView({ name }: { name: string }) {
           promote it under Releases.
         </Notice>
       )}
-      <div className="border-aomi-border border-b">
+      <PageBar
+        tabs={
         <SectionTabs
           label="Package sections"
           items={TABS}
@@ -361,7 +363,8 @@ export function PackageDetailView({ name }: { name: string }) {
           onChange={setTab}
           counts={count}
         />
-      </div>
+        }
+      />
       {tab === "Overview" ? (
         <Columns
           main={

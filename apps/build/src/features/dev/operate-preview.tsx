@@ -173,7 +173,7 @@ function logWire(log: LogRecord, index: number) {
 }
 
 const OBSERVABILITY = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   scope: "owned_agents",
   monitoring: {
     provider: "grafana_prometheus",
@@ -235,7 +235,7 @@ const OBSERVABILITY = {
 };
 
 const TRANSACTIONS = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   transactions: [
     {
       id: `partner-payout:${SOMM_RECEIPT}`,
@@ -289,7 +289,7 @@ const TRANSACTIONS = {
 };
 
 const LOGS = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   logs: [
     {
       occurredAt: 1_785_119_866,

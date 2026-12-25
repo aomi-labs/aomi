@@ -2,6 +2,7 @@
 import { fieldClass } from "@/ui/aomi/form-field";
 import { Notice } from "@/ui/aomi/notice";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
+import { PageBar, PageTools } from "@/ui/aomi/page-bar";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 
 import { MarkStack } from "@/icons/mark-stack";
@@ -61,6 +62,7 @@ import {
   FIRST_SHOWN,
   hasHoldings,
   kindLabel,
+  legSymbol,
   inventoryCounts,
   perpMarket,
   portfolioView,
@@ -82,6 +84,7 @@ import {
 } from "./model";
 import {
   formatUsd,
+  packageName,
   plural,
   walletTitle,
   type PortfolioWalletInfo,
@@ -148,6 +151,7 @@ function PortfolioContents() {
   const portfolio = usePortfolio();
   const { data, status, packageNames } = portfolio;
   const [filter, setFilter] = useState(allHoldings);
+  const [query, setQuery] = useState("");
   const [layout, setLayout] = useState<Layout>("cards");
   const [section, setSection] = useState<Section>("All");
   const [opened, setOpened] = useState<string | null>(null);
@@ -207,7 +211,11 @@ function PortfolioContents() {
     setFilter(next);
     setSection("All");
   };
+  const words = query.trim().toLowerCase();
+  const says = (...texts: (string | null | undefined)[]) =>
+    texts.join(" ").toLowerCase().includes(words);
   const narrowed =
+    !!words ||
     filter.position !== "all" ||
     filter.token !== "all" ||
     filter.protocol !== "all";
@@ -215,12 +223,19 @@ function PortfolioContents() {
     filter.position !== "all" || filter.protocol !== "all"
       ? []
       : (view?.tokens ?? []).filter(
-          (group) => filter.token === "all" || group.group === filter.token,
+          (group) =>
+            (filter.token === "all" || group.group === filter.token) &&
+            says(group.symbol, group.name),
         );
   const matchingMarkets = markets.filter(({ wallets, legs, group }) => {
     if (filter.position !== "all" && filter.position !== group) return false;
     const p = wallets[0].position;
     return (
+      says(
+        positionTitle(p, packageNames),
+        packageName(p.package, packageNames),
+        ...legs.map(legSymbol),
+      ) &&
       (filter.protocol === "all" || p.package === filter.protocol) &&
       (filter.token === "all" ||
         legs.some(
@@ -261,6 +276,16 @@ function PortfolioContents() {
           filter.chain !== "all" ||
           filter.wallet !== "all") ? (
           <ViewBar
+            query={query}
+            onQuery={setQuery}
+            onClear={
+              narrowed || filter.wallet !== "all" || filter.chain !== "all"
+                ? () => {
+                    setQuery("");
+                    onFilter(allHoldings);
+                  }
+                : undefined
+            }
             filters={
               <HoldingsFilter
                 options={options}
@@ -1059,6 +1084,9 @@ function WalletSwitcher({
 
 function ViewBar({
   filters,
+  query,
+  onQuery,
+  onClear,
   tokenCount,
   positionCount,
   section,
@@ -1068,6 +1096,9 @@ function ViewBar({
   onHidden,
 }: {
   filters: ReactNode;
+  query: string;
+  onQuery: (query: string) => void;
+  onClear?: () => void;
   tokenCount: number;
   positionCount: number;
   section: Section;
@@ -1082,51 +1113,65 @@ function ViewBar({
     Positions: positionCount,
   };
   return (
-    <div className="border-aomi-border flex items-center justify-between gap-1 border-b">
-      <SectionTabs
-        label="Holdings"
-        items={["All", "Tokens", "Positions"]}
-        value={section}
-        counts={counts}
-        onChange={onSection}
-      />
-      {filters}
-      <Menu
-        label="Portfolio settings"
-        align="end"
-        value={layout}
-        groups={[
-          {
-            options: [
-              { id: "cards", label: "Cards", leading: <SquaresFourIcon /> },
-              { id: "ledger", label: "Ledger", leading: <ListBulletsIcon /> },
-            ],
-          },
-          {
-            options: onHidden
-              ? [
+    <PageBar
+      tabs={
+        <SectionTabs
+          label="Holdings"
+          items={["All", "Tokens", "Positions"]}
+          value={section}
+          counts={counts}
+          onChange={onSection}
+        />
+      }
+    >
+      <PageTools
+        search={{ label: "Search holdings", query, onChange: onQuery }}
+        onClear={onClear}
+        view={
+          <Menu
+            label="Portfolio settings"
+            align="end"
+            value={layout}
+            groups={[
+              {
+                options: [
+                  { id: "cards", label: "Cards", leading: <SquaresFourIcon /> },
                   {
-                    id: "hidden",
-                    label: "Hidden tokens",
-                    leading: <EyeSlashIcon />,
-                    onSelect: onHidden,
+                    id: "ledger",
+                    label: "Ledger",
+                    leading: <ListBulletsIcon />,
                   },
-                ]
-              : [],
-          },
-        ]}
-        onChange={(id) => onLayout(id as Layout)}
+                ],
+              },
+              {
+                options: onHidden
+                  ? [
+                      {
+                        id: "hidden",
+                        label: "Hidden tokens",
+                        leading: <EyeSlashIcon />,
+                        onSelect: onHidden,
+                      },
+                    ]
+                  : [],
+              },
+            ]}
+            onChange={(id) => onLayout(id as Layout)}
+          >
+            <AomiButton
+              variant="ghost"
+              size="icon"
+              aria-label="Portfolio settings"
+              title="Portfolio settings"
+            >
+              <SlidersHorizontalIcon className="size-4" />
+            </AomiButton>
+          </Menu>
+        }
       >
-        <button
-          type="button"
-          aria-label="Portfolio settings"
-          title="Portfolio settings"
-          className="aomi-icon-trigger text-aomi-muted size-8 shrink-0"
-        >
-          <SlidersHorizontalIcon className="size-[18px]" />
-        </button>
-      </Menu>
-    </div>
+        {filters}
+      </PageTools>
+    </PageBar>
   );
 }
 
