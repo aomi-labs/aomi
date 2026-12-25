@@ -7,7 +7,7 @@ import {
   shortAddress,
   tokenChainLabel,
 } from "@aomi-labs/client";
-import { useMessage, useThread } from "@assistant-ui/react";
+import { useMessage, useThread, type ThreadState } from "@assistant-ui/react";
 import { packageName, type TraceToolPart } from "@aomi-labs/client/trace";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { traceIcon } from "./trace-icons";
@@ -139,10 +139,28 @@ export function ReplyLabel({ id }: { id: string }) {
       );
     }
     case "out":
-      return (
-        <span className="text-muted-foreground">Reference unavailable</span>
-      );
+      return <EarlierLabel id={id} />;
   }
+}
+
+/** A label from an earlier answer: the model still sees it, and its handle is
+ * unique to the call that made it. */
+function EarlierLabel({ id }: { id: string }) {
+  const fact = useThread({
+    optional: true,
+    selector: ({ messages }: ThreadState) => {
+      for (const { content } of messages) {
+        const found = replyFacts(content).get(id);
+        if (found) return found;
+      }
+      return undefined;
+    },
+  });
+  const chip = fact?.chip;
+  if (chip?.kind === "text") return <>{chip.label}</>;
+  if (chip?.kind === "token" || chip?.kind === "contract")
+    return <FactLabel fact={fact!} />;
+  return <span className="text-muted-foreground">Reference unavailable</span>;
 }
 
 function label(id: string, source?: string) {

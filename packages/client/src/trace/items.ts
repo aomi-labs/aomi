@@ -472,6 +472,19 @@ export const tracePart = (
   return null;
 };
 
+/** The newest display, with the references an earlier delivery named: a wallet
+ * callback redraws its step without them, and the answer still says them. */
+const mergeDisplay = (
+  previous: TraceToolPart["display"],
+  display: TraceToolPart["display"],
+): TraceToolPart["display"] =>
+  display && previous?.references
+    ? {
+        ...display,
+        references: { ...previous.references, ...display.references },
+      }
+    : (display ?? previous);
+
 /** A re-delivered tool part keeps the arguments and display an earlier
  * delivery carried; whether it still runs is the newest delivery's word. */
 export const mergeTracePart = (
@@ -487,7 +500,7 @@ export const mergeTracePart = (
           ...previous,
           ...part,
           args: part.args ?? previous.args,
-          display: part.display ?? previous.display,
+          display: mergeDisplay(previous.display, part.display),
         }
     : part;
 

@@ -420,6 +420,39 @@ describe("traceFromEvents", () => {
     ]);
   });
 
+  it("keeps the labels of a step its wallet callback redraws", () => {
+    const base = { turn_id: "turn-1", occurred_at: 1 };
+    const references = { "out:t1/x0": { entity: "asset:USDC" } };
+    const [item] = traceFromEvents([
+      {
+        ...base,
+        type: "message",
+        sender: "agent",
+        event_id: "e-1",
+        sequence: 1,
+        content: "",
+        tool_call_id: "call-a",
+        tool_name: "evm_commit_txs",
+        tool_result: ["evm_commit_txs", "{}"],
+        display: { title: { done: "Requested" }, chips: [], references },
+      },
+      {
+        ...base,
+        turn_id: "callback",
+        type: "tool_complete",
+        id: "call-a",
+        event_id: "e-2",
+        sequence: 2,
+        tool_name: "evm_commit_txs",
+        result: { status: "success" },
+        display: { title: { done: "Deposited" }, chips: [] },
+      },
+    ] as unknown as Event[]);
+    expect(item).toMatchObject({
+      tool: { display: { title: { done: "Deposited" }, references } },
+    });
+  });
+
   it("keeps a call running until it completes, also when paging a saved output", () => {
     const base = { turn_id: "turn-1", occurred_at: 1 };
     const update = (call: string, tool: string, sequence: number) => ({

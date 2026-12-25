@@ -50,13 +50,35 @@ function Fixture({
   text = displayedText,
   display,
   prompt = "",
+  earlier,
 }: {
   result: unknown;
   text?: string;
   display?: unknown;
   prompt?: string;
+  /** The display of a step in an answer above. */
+  earlier?: unknown;
 }) {
   const messages: ThreadMessageLike[] = [
+    ...(earlier
+      ? [
+          {
+            id: "earlier",
+            role: "assistant" as const,
+            content: [
+              { type: "text" as const, text: "" },
+              {
+                type: "tool-call" as const,
+                toolCallId: "before",
+                toolName: "commit",
+                args: {},
+                result: {},
+                display: earlier,
+              },
+            ],
+          },
+        ]
+      : []),
     { id: "question", role: "user", content: prompt },
     {
       id: "message",
@@ -117,6 +139,29 @@ describe("Markdown display publication", () => {
     await waitFor(() =>
       expect(view.container.querySelector("pre")).toBeTruthy(),
     );
+  });
+  it("names a token by a label from an earlier answer", async () => {
+    render(
+      <Fixture
+        result={{}}
+        text="Deposited 5 {{out:t9/x0}} and {{out:t9/x1}}"
+        earlier={{
+          references: {
+            "out:t9/x0": {
+              chip: {
+                kind: "token",
+                icon: "token:usdc",
+                label: "USDC",
+                chain: "eip155:42161",
+                address,
+              },
+            },
+          },
+        }}
+      />,
+    );
+    expect(await screen.findByText("USDC")).toBeInTheDocument();
+    expect(screen.getAllByText("Reference unavailable")).toHaveLength(1);
   });
   it("draws styled Mermaid examples using Aomi boxes and arrows only", async () => {
     const source = `~~~mermaid
