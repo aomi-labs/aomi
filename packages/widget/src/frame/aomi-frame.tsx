@@ -111,8 +111,7 @@ type RootProps = {
   agentTarget?: AgentTarget;
   /** Optional runtime client overrides. */
   clientOptions?: Omit<AomiClientOptions, "baseUrl">;
-  /** Explicit inference funding lane for Agent turns. */
-  /** Whether an account session can load thread history without a wallet. */
+  /** Explicit session readiness. Omit for hosts that rely on wallet connectivity. */
   accountSessionAvailable?: boolean;
   /** Persist the active materialized thread in localStorage. Defaults to true. */
   persistThread?: boolean;

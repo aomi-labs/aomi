@@ -188,15 +188,26 @@ export function useProviderCredentialExchange(input: {
     if (!auth.getCredential || sessionBusy) return;
     if (!auth.subject) return;
     let cancelled = false;
-    void (async () => {
-      const credential = await auth.getCredential?.().catch(() => null);
-      if (!credential || credential.provider !== auth.provider || cancelled)
+    let timer: ReturnType<typeof setTimeout>;
+    const getCredential = auth.getCredential;
+    const signedOut = () =>
+      (!account?.user || account.guest) &&
+      signedOutSubject.current === signedInAs(auth);
+    const exchangeWhenReady = async (retry = 0) => {
+      if (signedOut()) return;
+      const credential = await getCredential().catch(() => null);
+      if (cancelled || signedOut()) return;
+      // OAuth can publish the subject before the token store is populated.
+      // Reading the store again need not wait for another React render.
+      if (!credential) {
+        if (retry < 6)
+          timer = setTimeout(
+            () => void exchangeWhenReady(retry + 1),
+            250 * 2 ** retry,
+          );
         return;
-      if (
-        (!account?.user || account.guest) &&
-        signedOutSubject.current === signedInAs(auth)
-      )
-        return;
+      }
+      if (credential.provider !== auth.provider) return;
       const hasAccount = Boolean(account?.user) && account?.guest !== true;
       // One attempt per login, not per token: Privy hands over an access
       // token and then an identity token for the same login, and a second
@@ -340,9 +351,11 @@ export function useProviderCredentialExchange(input: {
         if (inFlight.current === attempt) inFlight.current = null;
         if (!hasAccount) setSessionBusy(false);
       }
-    })();
+    };
+    void exchangeWhenReady();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [
     account?.guest,

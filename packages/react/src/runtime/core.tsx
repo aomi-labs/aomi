@@ -118,7 +118,7 @@ export function AomiRuntimeCore({
   agentTarget,
   actions: actionCapabilities,
   commits: commitCapabilities,
-  accountSessionAvailable = false,
+  accountSessionAvailable,
   restoredThreadId,
   threadPersistenceKey,
 }: Readonly<AomiRuntimeCoreProps>) {

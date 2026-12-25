@@ -54,7 +54,7 @@ export type AomiRuntimeProviderProps = {
   clientOptions?: Omit<AomiClientOptions, "baseUrl">;
   actions?: ActionCapabilities;
   commits?: CommitCapabilities;
-  /** Whether an account session can load chats without a wallet. */
+  /** Explicit session readiness. Omit for hosts that rely on wallet connectivity. */
   accountSessionAvailable?: boolean;
   /** Optional explicit initial thread. Takes precedence over stored state. */
   initialThreadId?: string;
@@ -86,7 +86,7 @@ export function AomiRuntimeProvider({
   clientOptions,
   actions,
   commits,
-  accountSessionAvailable = false,
+  accountSessionAvailable,
   initialThreadId,
   threadId,
   onThreadChange,
@@ -132,8 +132,8 @@ export function AomiRuntimeProvider({
     [clientOptions],
   );
 
-  const confirmedCookieSession = useRef(accountSessionAvailable);
-  confirmedCookieSession.current = accountSessionAvailable;
+  const confirmedCookieSession = useRef(!!accountSessionAvailable);
+  confirmedCookieSession.current = !!accountSessionAvailable;
   const aomi = useMemo(
     () =>
       suppliedAomi ??
@@ -204,7 +204,7 @@ type AomiRuntimeInnerProps = {
   backendUrl: string;
   agent?: string | null;
   agentTarget?: AgentTarget;
-  accountSessionAvailable: boolean;
+  accountSessionAvailable?: boolean;
   actions?: ActionCapabilities;
   commits?: CommitCapabilities;
   restoredThreadId?: string;
