@@ -24,7 +24,7 @@ The app surfaces in `apps/` are the main product and validation targets for pack
 - `apps/build` is the Aomi Build control plane (TanStack Start).
 - `apps/edge` is the Cloudflare Worker that serves auth, account, the proxy and the Build BFF.
 
-Build initially opens `/new` on the [Savings Vault starter](https://github.com/aomi-labs/example/tree/main/extend). Forking opens GitHub and reveals setup instructions. The Package and Agent tabs retain drafts while switching tabs. The selected tab and the publisher’s Package inputs survive reloads in the same browser tab through session storage. Clear draft or a successful publish removes the saved inputs. Restored source requires a fresh build before publishing. New with CLI shows the install command and task-specific commands.
+Build initially opens `/new` on the [Savings Vault starter](https://github.com/aomi-labs/example/tree/main/extend). Forking opens GitHub and reveals setup instructions. The Package and Agent tabs retain drafts while switching tabs. The selected tab and the publisher’s Package inputs survive reloads in the same browser tab through session storage. Publishing clears the saved inputs. Restored source requires a fresh build before publishing. New with CLI shows the install command and task-specific commands.
 
 Build and the Chat Library show family-wide support with a family icon and “All EVM chains” or “All Solana chains”. Library network filters include packages declaring the selected chain’s family. The Build agent page shows the resolved chains.
 

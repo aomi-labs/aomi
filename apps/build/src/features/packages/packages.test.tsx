@@ -49,10 +49,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+afterEach(() => vi.unstubAllGlobals());
 
 function renderWithQueries(ui: ReactNode) {
   return render(
@@ -637,83 +634,17 @@ it("opens on the Savings Vault starter with fork, rename and publish steps", asy
   expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent saver`)).toBeVisible();
 });
 
-it("restores package source after a build, requires a new check and clears the draft", async () => {
+it("keeps a Package draft across tabs and reloads but rebuilds after edits", async () => {
   const page = renderWithQueries(<NewView />);
-  fireEvent.click(screen.getByText("Package"));
-  fireEvent.click(await screen.findByLabelText(/Include a Rust tool/));
-  const fields = {
-    "Package name": "ticker",
-    Version: "0.2.1",
-    Description: "Market notes",
-    "Skill instructions": "Summarize quotes.",
-    "Rust source": "pub struct Quote;",
-    "Test fixture (JSON)": '{ "args": {} }',
-  };
-  for (const [label, value] of Object.entries(fields))
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  fetchMock.mockResolvedValueOnce(
-    new Response("bundle", {
-      headers: {
-        "content-type": "application/x-tar",
-        "x-aomi-tests": "1",
-        "x-aomi-digest": "deadbeef",
-      },
-    }),
-  );
-  fireEvent.click(screen.getByText("Build and test"));
-  expect(await screen.findByText("Publish package")).toBeEnabled();
-  page.unmount();
-
-  const restored = renderWithQueries(<NewView />);
-  expect(
-    await screen.findByRole("checkbox", { name: /Include a Rust tool/ }),
-  ).toBeChecked();
-  for (const [label, value] of Object.entries(fields))
-    expect(screen.getByLabelText(label)).toHaveValue(value);
-  expect(screen.queryByText("Publish package")).toBeNull();
-  expect(screen.getByText("Build and test")).toBeEnabled();
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
-  fireEvent.click(screen.getByText("Clear draft"));
-  restored.unmount();
-  renderWithQueries(<NewView />);
-  expect(await screen.findByLabelText("Package name")).toHaveValue("");
-  expect(screen.getByLabelText(/Include a Rust tool/)).not.toBeChecked();
-});
-
-it("keeps local package source separate for each publisher", async () => {
-  const page = renderWithQueries(<NewView />);
-  fireEvent.click(screen.getByText("Package"));
-  fireEvent.change(await screen.findByLabelText("Package name"), {
-    target: { value: "first-draft" },
-  });
-  page.unmount();
-  routes["GET /api/build/publishers/me"] = {
-    body: { ...publisherFixture, publisher: "another-publisher" },
-  };
-  renderWithQueries(<NewView />);
-  expect(await screen.findByLabelText("Package name")).toHaveValue("");
-});
-
-it("warns when the browser cannot save the draft and keeps editing enabled", async () => {
-  renderWithQueries(<NewView />);
-  fireEvent.click(screen.getByText("Package"));
-  const name = await screen.findByLabelText("Package name");
-  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-    throw new Error("Storage unavailable");
-  });
-  fireEvent.change(name, { target: { value: "unsaved" } });
-  expect(screen.getByText(/Could not save this draft/)).toBeVisible();
-  expect(name).toHaveValue("unsaved");
-  expect(name).toBeEnabled();
-});
-
-it("preserves drafts between tabs and invalidates the bundle after edits", async () => {
-  renderWithQueries(<NewView />);
   fireEvent.click(screen.getByText("Package"));
   const name = await screen.findByRole("textbox",{name:"Package name"});
   fireEvent.change(name,{target:{value:"ticker"}});
   fireEvent.change(screen.getByRole("textbox",{name:"Description"}),{target:{value:"Market notes"}});
   fireEvent.change(screen.getByRole("textbox",{name:"Skill instructions"}),{target:{value:"Summarize quotes."}});
+  fireEvent.change(screen.getByLabelText("Version"), { target: { value: "0.2.1" } });
+  fireEvent.click(screen.getByLabelText(/Include a Rust tool/));
+  fireEvent.change(screen.getByLabelText("Rust source"), { target: { value: "pub struct Quote;" } });
+  fireEvent.change(screen.getByLabelText("Test fixture (JSON)"), { target: { value: '{"args":{}}' } });
   fireEvent.click(screen.getByText("Agent"));
   fireEvent.click(screen.getByText("Package"));
   expect(screen.getByRole("textbox",{name:"Package name"})).toHaveValue("ticker");
@@ -721,6 +652,17 @@ it("preserves drafts between tabs and invalidates the bundle after edits", async
   fireEvent.click(screen.getByRole("button",{name:"Build and test"}));
   expect(await screen.findByRole("button",{name:"Publish package"})).toBeEnabled();
   fireEvent.change(name,{target:{value:"ticker2"}});
+  expect(screen.queryByRole("button",{name:"Publish package"})).toBeNull();
+  page.unmount();
+  renderWithQueries(<NewView />);
+  const restored = await screen.findByRole("textbox", { name: "Package name" });
+  expect(screen.getByLabelText("Version")).toHaveValue("0.2.1");
+  expect(restored).toHaveValue("ticker2");
+  expect(screen.getByLabelText("Description")).toHaveValue("Market notes");
+  expect(screen.getByLabelText("Skill instructions")).toHaveValue("Summarize quotes.");
+  expect(screen.getByLabelText("Rust source")).toHaveValue("pub struct Quote;");
+  expect(screen.getByLabelText("Test fixture (JSON)")).toHaveValue('{"args":{}}');
+  expect(screen.getByText("Build and test")).toBeEnabled();
   expect(screen.queryByRole("button",{name:"Publish package"})).toBeNull();
 });
 

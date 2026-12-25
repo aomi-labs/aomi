@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
@@ -45,34 +45,16 @@ const field = "flex flex-col gap-2";
 type Artifact = Awaited<ReturnType<typeof buildBundle>>;
 
 const packageDraft = z.object({
-  name: z.string(),
-  description: z.string(),
-  version: z.string(),
-  instructions: z.string(),
-  tool: z.boolean(),
-  rust: z.string(),
-  fixture: z.string(),
+  name: z.string().default(""),
+  description: z.string().default(""),
+  version: z.string().default("0.1.0"),
+  instructions: z.string().default(""),
+  tool: z.boolean().default(false),
+  rust: z.string().default(source),
+  fixture: z.string().default(sample),
 });
-type Draft = z.infer<typeof packageDraft>;
-const initial: Draft = {
-  name: "",
-  description: "",
-  version: "0.1.0",
-  instructions: "",
-  tool: false,
-  rust: source,
-  fixture: sample,
-};
 
-function restore(key: string) {
-  try {
-    const saved = sessionStorage.getItem(key);
-    if (saved) return packageDraft.parse(JSON.parse(saved));
-  } catch {
-    // Unavailable storage or an unreadable draft must not block editing.
-  }
-  return initial;
-}
+const emptyDraft = packageDraft.parse({});
 
 export function BrowserBuild({
   publisher,
@@ -82,27 +64,21 @@ export function BrowserBuild({
   agent: boolean;
 }) {
   const query = useQueryClient();
-  // NewView keys each editor by publisher and kind. Never restore a compiled
-  // bundle or treat stored source as having passed the current checks.
-  const key = "aomi:build:package:v1:" + publisher.publisher;
-  const [draft, setDraft] = useState(() => (agent ? initial : restore(key)));
-  const [unsaved, setUnsaved] = useState(false);
-  const { name, description, version, instructions, tool, rust, fixture } =
-    draft;
-  function edit(patch: Partial<Draft>) {
-    const next = { ...draft, ...patch };
-    setDraft(next);
-    if (!agent) save(next);
-  }
-  function save(next?: Draft) {
-    try {
-      if (next) sessionStorage.setItem(key, JSON.stringify(next));
-      else sessionStorage.removeItem(key);
-      setUnsaved(false);
-    } catch {
-      setUnsaved(true);
-    }
-  }
+  const key = "aomi:build:package:" + publisher.publisher;
+  const [draft, edit] = useReducer(
+    (state: typeof emptyDraft, patch: Partial<typeof state>) => ({ ...state, ...patch }),
+    emptyDraft,
+    () => {
+      try {
+        const saved = !agent && sessionStorage.getItem(key);
+        if (saved) return packageDraft.parse(JSON.parse(saved));
+      } catch {
+        // Invalid or unavailable tab storage must not block editing.
+      }
+      return emptyDraft;
+    },
+  );
+  const { name, description, version, instructions, tool, rust, fixture } = draft;
   const [packages, setPackages] = useState<string[]>([]);
   const [modelCost, setModelCost] = useState<ModelCost>("person");
   const [artifact, setArtifact] = useState<Artifact>();
@@ -110,6 +86,15 @@ export function BrowserBuild({
   const [error, setError] = useState("");
   const [published, setPublished] =
     useState<Awaited<ReturnType<typeof publishBundle>>>();
+  useEffect(() => {
+    if (agent || draft === emptyDraft) return;
+    try {
+      if (published) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, JSON.stringify(draft));
+    } catch {
+      setError("Draft storage unavailable. Copy your work before reloading.");
+    }
+  }, [agent, key, draft, published]);
   const id = publisher.publisher + "/" + name;
   const live = publisher.packages.filter(
     (p) => p.active && p.live_release != null,
@@ -168,7 +153,6 @@ export function BrowserBuild({
             )
           : await publishBundle(id, artifact!.bundle),
       );
-      if (!agent) save();
       void query.invalidateQueries({ queryKey: ["build"] });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Request failed. Try again.");
@@ -191,36 +175,6 @@ export function BrowserBuild({
           ? "Choose live packages and write the agent’s voice. This agent will be public when promoted."
           : "Write a skill, optionally add a Rust tool, then check the release before publishing."}
       </p>
-      {!agent && !published && draft !== initial && (
-        <div className="type-meta flex flex-wrap items-center gap-3">
-          {unsaved ? (
-            <span role="alert">
-              Could not save this draft. Copy your work before reloading.
-            </span>
-          ) : (
-            <span className="text-aomi-muted">Draft saved in this tab</span>
-          )}
-          <button
-            type="button"
-            disabled={!!busy}
-            className="underline"
-            onClick={() => {
-              if (
-                !window.confirm(
-                  "Clear this package draft and its build result?",
-                )
-              )
-                return;
-              save();
-              setDraft(initial);
-              setArtifact(undefined);
-              setError("");
-            }}
-          >
-            Clear draft
-          </button>
-        </div>
-      )}
       <fieldset
         disabled={!!busy}
         className="min-w-0 space-y-4"
