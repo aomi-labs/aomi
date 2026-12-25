@@ -210,7 +210,7 @@ function Money({
       <span className="type-title tabular-nums">
         <RollingNumber value={value} />
         {of ? (
-          <span className="text-aomi-muted type-meta ml-1.5 font-sans font-normal whitespace-nowrap">
+          <span className="text-aomi-muted type-meta ml-1.5 font-sans font-normal tracking-normal whitespace-nowrap">
             {of}
           </span>
         ) : null}

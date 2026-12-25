@@ -34,9 +34,9 @@ export function PageBar({
 }) {
   return (
     <div className="bg-aomi-bg @container sticky top-0 z-10 -mx-2 px-2">
-      <div className="@xl:border-aomi-border flex flex-wrap items-stretch @xl:min-h-11 @xl:flex-nowrap @xl:items-center @xl:gap-x-4 @xl:border-b">
+      <div className="@xl:border-aomi-border flex flex-wrap items-stretch @xl:min-h-11 @xl:flex-nowrap @xl:items-center @xl:gap-x-1 @xl:border-b">
         {tabs ? (
-          <div className="@max-xl:border-aomi-border min-w-0 shrink-0 @max-xl:flex-1 @max-xl:border-b">
+          <div className="@max-xl:border-aomi-border min-w-0 shrink-0 @max-xl:flex-1 @max-xl:border-b @xl:mr-3">
             {tabs}
           </div>
         ) : null}

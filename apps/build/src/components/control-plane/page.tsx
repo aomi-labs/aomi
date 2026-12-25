@@ -29,11 +29,17 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+    <header
+      className={cn(
+        "flex items-center justify-between gap-x-4 gap-y-3",
+        // A note alone keeps its button beside it on a phone.
+        title && "flex-wrap",
+      )}
+    >
       <div
         className={cn(
           "flex min-w-0 items-center gap-4",
-          description && "flex-[1_1_480px]",
+          description && (title ? "flex-[1_1_480px]" : "flex-1"),
         )}
       >
         {leading}
@@ -45,14 +51,21 @@ export function PageHeader({
             </div>
           ) : null}
           {description ? (
-            <div className="text-aomi-muted flex flex-col gap-1 type-row font-normal">
+            <div className="text-aomi-muted type-row flex flex-col gap-1 font-normal">
               {description}
             </div>
           ) : null}
         </div>
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-2",
+            !title && "shrink-0",
+          )}
+        >
+          {actions}
+        </div>
       ) : null}
     </header>
   );

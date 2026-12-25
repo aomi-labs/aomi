@@ -40,7 +40,8 @@ function nextMonthStart(period?: string): string {
     now.getUTCFullYear(),
     now.getUTCMonth() + 1,
   ];
-  return formatDate(
+  const [day] = formatDate(
     new Date(Date.UTC(year!, month!, 1)).toISOString().slice(0, 10),
-  );
+  ).split(",");
+  return day!;
 }

@@ -980,7 +980,7 @@ it.each([
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     openReceipt({ ...sampleRun, status });
     fireEvent.click(screen.getByText("Tasks"));
-    await screen.findByText("Your workflows");
+    await screen.findByText("Last run");
     runtime.account.listWorkflows.mockClear();
     vi.advanceTimersByTime(3_500);
     expect(runtime.account.listWorkflows).toHaveBeenCalledTimes(polls);

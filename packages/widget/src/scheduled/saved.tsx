@@ -85,7 +85,9 @@ export function NewWorkflow({ ask, write }: { ask: Ask; write: () => void }) {
     >
       <AomiButton variant="primary">
         <PlusIcon />
-        New workflow
+        <span>
+          New<span className="@max-xl:sr-only"> workflow</span>
+        </span>
         <CaretDownIcon />
       </AomiButton>
     </Menu>
@@ -175,78 +177,75 @@ export function Saved({
           />,
           tools,
         )}
-      <section className="flex flex-col gap-3">
-        <SectionHeader title="Your workflows" count={workflows.length} />
-        {visible.length ? (
-          <div>
-            <div className={cn(ledgerTable.three, ledgerTable.head)}>
-              <span>Workflow</span>
-              <span>Last run</span>
-              <span className="pr-[22px] text-right">Schedule</span>
-            </div>
-            {visible.map((w) => {
-              const last = runs.find((r) => r.workflow_id === w.id && !r.test);
-              const schedule = scheduleHint(
-                tasks.filter(
-                  (t) => t.workflow_id === w.id && !t.retired && !t.paused,
-                ),
-              );
-              const script = w.kind === "script";
-              const Kind = script ? CodeIcon : FileTextIcon;
-              return (
-                <LedgerRow
-                  key={w.id}
-                  mark={<Mark workflow={w} />}
-                  name={w.name}
-                  description={
-                    <>
-                      <Kind size={14} className="shrink-0" aria-hidden />
-                      <span className="sr-only">
-                        {script ? "Script" : "Instructions"}
-                      </span>
-                      <span className="truncate">
-                        {w.description?.trim() ||
-                          (script ? "Runs without an agent" : w.body)}
-                      </span>
-                    </>
-                  }
-                  detail={schedule}
-                  cells={[
-                    last ? (
-                      <span className="flex flex-col items-start gap-0.5">
-                        <State {...runState(last)} />
-                        <When at={last.started_at} />
-                      </span>
-                    ) : (
-                      "–"
-                    ),
-                  ]}
-                  end={
-                    <>
-                      <span className="hidden whitespace-nowrap @[36rem]:inline">
-                        {schedule}
-                      </span>
-                      {last && (
-                        <span className="@[36rem]:hidden">
-                          <State {...runState(last)} />
-                        </span>
-                      )}
-                    </>
-                  }
-                  action={{
-                    label: "Run " + w.name,
-                    icon: <PlayIcon />,
-                    run: () => launch(w),
-                  }}
-                  open={() => view(w)}
-                />
-              );
-            })}
+      {visible.length ? (
+        <div>
+          <div className={cn(ledgerTable.three, ledgerTable.head)}>
+            <span>Workflow</span>
+            <span>Last run</span>
+            <span className="pr-[22px] text-right">Schedule</span>
           </div>
-        ) : (
-          <EmptyState compact title="No matching workflows" />
-        )}
-      </section>
+          {visible.map((w) => {
+            const last = runs.find((r) => r.workflow_id === w.id && !r.test);
+            const schedule = scheduleHint(
+              tasks.filter(
+                (t) => t.workflow_id === w.id && !t.retired && !t.paused,
+              ),
+            );
+            const script = w.kind === "script";
+            const Kind = script ? CodeIcon : FileTextIcon;
+            return (
+              <LedgerRow
+                key={w.id}
+                mark={<Mark workflow={w} />}
+                name={w.name}
+                description={
+                  <>
+                    <Kind size={14} className="shrink-0" aria-hidden />
+                    <span className="sr-only">
+                      {script ? "Script" : "Instructions"}
+                    </span>
+                    <span className="truncate">
+                      {w.description?.trim() ||
+                        (script ? "Runs without an agent" : w.body)}
+                    </span>
+                  </>
+                }
+                detail={schedule}
+                cells={[
+                  last ? (
+                    <span className="flex flex-col items-start gap-0.5">
+                      <State {...runState(last)} />
+                      <When at={last.started_at} />
+                    </span>
+                  ) : (
+                    "–"
+                  ),
+                ]}
+                end={
+                  <>
+                    <span className="hidden whitespace-nowrap @[36rem]:inline">
+                      {schedule}
+                    </span>
+                    {last && (
+                      <span className="@[36rem]:hidden">
+                        <State {...runState(last)} />
+                      </span>
+                    )}
+                  </>
+                }
+                action={{
+                  label: "Run " + w.name,
+                  icon: <PlayIcon />,
+                  run: () => launch(w),
+                }}
+                open={() => view(w)}
+              />
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState compact title="No matching workflows" />
+      )}
       <Templates ask={ask} />
     </>
   );

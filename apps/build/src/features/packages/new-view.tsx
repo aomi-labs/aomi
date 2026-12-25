@@ -34,7 +34,12 @@ const paths = {
     "Check an existing repository from the folder containing its root aomi.yaml.",
 };
 type Path = keyof typeof paths;
-const modes = ["Start from example", "Package", "Agent", "New with CLI"] as const;
+const modes = [
+  "Start from example",
+  "Package",
+  "Agent",
+  "New with CLI",
+] as const;
 const example = "https://github.com/aomi-labs/example";
 
 function Command({ value }: { value: string }) {
@@ -105,7 +110,7 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
         end={
           <Link href="/create" className={aomiButton()}>
             <PenNibIcon />
-            Create with AI
+            <span className="@max-xl:sr-only">Create with AI</span>
           </Link>
         }
       />
@@ -241,7 +246,8 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
             />
           </div>
         ))
-      ) : mode === "New with CLI" || mode === modes[0] ? null : publisher.isPending ? (
+      ) : mode === "New with CLI" ||
+        mode === modes[0] ? null : publisher.isPending ? (
         <LoadingRows label="Loading publisher" />
       ) : (
         <Notice onRetry={() => void publisher.refetch()}>
@@ -267,10 +273,14 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
           <fieldset className="flex flex-wrap gap-x-5 gap-y-3">
             <legend className="type-section mb-3">Choose a task</legend>
             {(Object.keys(paths) as Path[]).map((item) => (
-              <Check type="radio" key={item} name="workflow"
-                  checked={item === path}
-                  onChange={() => choose(item)}>
-{
+              <Check
+                type="radio"
+                key={item}
+                name="workflow"
+                checked={item === path}
+                onChange={() => choose(item)}
+              >
+                {
                   {
                     Start: "Start a project",
                     Package: "Add package",
@@ -278,7 +288,8 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
                     Migrate: "Migrate",
                     Publish: "Publish",
                   }[item]
-                }</Check>
+                }
+              </Check>
             ))}
           </fieldset>
           <div className="max-w-3xl space-y-5" key={path}>

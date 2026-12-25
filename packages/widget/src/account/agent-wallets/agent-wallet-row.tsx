@@ -112,7 +112,7 @@ export function AgentWalletRow({
     <div
       data-agent-wallet={wallet.id}
       data-paused={paused || undefined}
-      className="border-aomi-border border-t [[data-band]+&]:border-t-0"
+      className="border-aomi-border border-t [[data-band]+&]:border-t-0 [[data-band]+*>&]:border-t-0"
     >
       <WalletLine
         rows={rows}

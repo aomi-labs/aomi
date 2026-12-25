@@ -357,8 +357,8 @@ function reviewAmount(exact: string): string {
   if (fraction.length <= places || zeros === fraction.length)
     return groupedExact(exact);
   const kept = BigInt(whole + fraction.slice(0, places));
-  const rounded = kept + BigInt(fraction[places]! >= "5" ? 1 : 0);
-  return groupedExact(formatAssetAmount(rounded.toString(), places));
+  const nearest = kept + BigInt(fraction[places]! >= "5" ? 1 : 0);
+  return groupedExact(formatAssetAmount(nearest.toString(), places));
 }
 
 /** The amount as a review row shows it (`reviewAmount`), with `raw` the exact

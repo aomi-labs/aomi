@@ -487,7 +487,7 @@ function Money({
         <span className="type-figure type-title tabular-nums">
           {value}
           {of ? (
-            <span className="type-meta text-aomi-muted ml-1.5 font-sans font-normal">
+            <span className="type-meta text-aomi-muted ml-1.5 font-sans font-normal tracking-normal">
               {of}
             </span>
           ) : null}
