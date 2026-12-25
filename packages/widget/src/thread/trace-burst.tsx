@@ -13,6 +13,8 @@ import {
   portfolioReadScope,
   groupMembers,
   groupRows,
+  hasWorked,
+  isFailedStep,
   leadOf,
   placeMoves,
   settleFailures,
@@ -63,6 +65,7 @@ function toStep(
         done,
         tool.result,
         wallets,
+        tool.args,
       );
       const reads = item.reads && readOutputDetail(item.reads);
       if (reads && view.display?.details?.length) {
@@ -139,6 +142,9 @@ const stepsOf = (
       state,
     ),
   );
+
+const didFail = ({ tool }: Extract<BurstItem, { kind: "tool" }>) =>
+  isFinished(tool) && isFailedStep(tool.display, tool.result);
 
 /** Run chat's step preparation within an attempt. A note splits groups, but
  * does not break the relationship between a draft and its simulation. */
@@ -260,15 +266,21 @@ export const TraceBurst: FC<{
   live: boolean;
   /** The turn is still running, so new rows may animate. */
   animate: boolean;
-  /** Later work in the turn came to something. */
-  recovered?: boolean;
-}> = ({ viewKey, items, above, live, animate, recovered }) => {
+  /** The bursts after it: what they did can make up for a failure in this. */
+  later?: readonly (readonly BurstItem[])[];
+}> = ({ viewKey, items, above, live, animate, later }) => {
   const { wallets } = useTraceAttribution();
-  const steps = useMemo(
-    () =>
-      stepsOf(items, wallets, { running: animate, newest: live, recovered }),
-    [items, wallets, animate, live, recovered],
-  );
+  const steps = useMemo(() => {
+    const after = items.some((item) => item.kind === "tool" && didFail(item))
+      ? (later ?? []).flat()
+      : [];
+    return stepsOf(items, wallets, {
+      running: animate,
+      newest: live,
+      recovered: after.some(hasWorked),
+      later: after.map((item) => toStep(item, wallets).view),
+    });
+  }, [items, wallets, animate, live, later]);
   const said = useMemo(
     () =>
       (above ?? []).flatMap(

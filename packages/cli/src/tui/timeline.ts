@@ -7,6 +7,7 @@ import {
 } from "@aomi-labs/client";
 import {
   traceFromEvents,
+  isRejectedDraft,
   traceDetails,
   parseRecord,
   phaseTimeMs,
@@ -105,6 +106,7 @@ function step(item: Item, wallets: readonly PortfolioWalletInfo[]) {
       display = portfolioReadDisplay(display, tool.result, wallets);
   }
   const view: StepView = {
+    tool: tool?.toolName,
     done,
     display,
     icon: display?.icon ?? "glyph:tool",
@@ -236,7 +238,8 @@ export function timeline(
   const { work, answer: recorded } = separateAnswer(events, live);
   const items: Item[] = traceFromEvents(work, runs(events));
   if (!items.some((i) => i.kind !== "note"))
-    for (const s of turn.steps)
+    for (const s of turn.steps) {
+      if (isRejectedDraft(s.name, s.result)) continue;
       items.push({
         kind: "tool",
         key: s.id,
@@ -248,6 +251,7 @@ export function timeline(
           display: s.display,
         },
       });
+    }
   const facts = replyFacts(
     items.flatMap((i) =>
       i.kind === "read" ? i.parts : "tool" in i && i.tool ? [i.tool] : [],
@@ -322,18 +326,21 @@ export function timeline(
     ].find((h) => visibleWidth(header) + h.length <= width);
     lines.push(header + (hint ? paint.dim(hint) : ""));
   }
+  const bursts = segments.map((s) =>
+    s.kind === "burst" ? s.items.map((item) => step(item, wallets)) : [],
+  );
   for (const [index, s] of segments.entries()) {
     if (s.kind === "text") {
       if (open || !size) lines.push("", ...reply(s.text, refs, width).lines);
       continue;
     }
-    const own = s.items.map((item) => step(item, wallets));
+    const own = bursts[index]!;
+    const later = bursts.slice(index + 1).flat();
     const settled = settleFailures(own, {
       running: live,
       newest: live && index === segments.length - 1,
-      recovered: segments
-        .slice(index + 1)
-        .some((later) => later.kind === "burst" && later.items.some(hasWorked)),
+      recovered: later.some(({ item }) => hasWorked(item)),
+      later: later.map(({ view }) => view),
     });
     // How a delegated run ended is its own news.
     const steps = placeMoves(

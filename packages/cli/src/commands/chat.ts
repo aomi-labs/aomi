@@ -1,3 +1,4 @@
+import { isRejectedDraft } from "@aomi-labs/client/trace";
 import type { CommitHandle } from "@aomi-labs/client";
 import {
   CliError,
@@ -54,6 +55,7 @@ export async function ask(flags: ChatFlags, text: string): Promise<void> {
   let steps = 0;
   try {
     for await (const step of turn.steps()) {
+      if (isRejectedDraft(step.name, step.result)) continue;
       steps += 1;
       if (flags.json)
         json({

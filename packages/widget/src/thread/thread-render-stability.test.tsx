@@ -241,6 +241,130 @@ describe("thread rendering under live runtime updates", () => {
     expect(onboarding.onAdvance).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["following", "reading", "wallet"] as const)(
+    "handles growth below the viewport after a question appears (%s)",
+    async (mode) => {
+      // Keep React and Motion on jsdom's real animation clock throughout.
+      // The suite's afterEach restores these browser globals.
+      vi.stubGlobal("scrollTo", () => {});
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query.includes("prefers-reduced-motion"),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const frame = () =>
+        act(
+          () =>
+            new Promise<void>((done) => requestAnimationFrame(() => done())),
+        );
+      // Model only measured growth of the transcript, with no browser layout.
+      const resizes = new Map<() => void, Set<Element>>();
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          readonly nodes = new Set<Element>();
+          constructor(private callback: () => void) {
+            resizes.set(callback, this.nodes);
+          }
+          observe(node: Element) {
+            this.nodes.add(node);
+          }
+          unobserve(node: Element) {
+            this.nodes.delete(node);
+          }
+          disconnect() {
+            resizes.delete(this.callback);
+          }
+        },
+      );
+      const question = {
+        type: "action",
+        id: "question",
+        revision: 0,
+        state: "pending",
+        turn_id: "turn-1",
+        request: {
+          type: "user_input",
+          call_id: "name",
+          kind: "form",
+          title: "Which item?",
+          fields: [
+            { name: "item", label: "Item", field_type: "text", required: true },
+          ],
+        },
+      } as AomiRuntimeApi["pendingActions"][number];
+      const wallet = {
+        ...question,
+        id: "review",
+        request: { type: "sign" },
+      } as AomiRuntimeApi["pendingActions"][number];
+      const respondToAction = vi.fn();
+      const model = api({
+        isSubmitting: false,
+        isRunning: true,
+        turnState: "awaiting_action",
+        pendingActions: mode === "wallet" ? [question, wallet] : [question],
+        actionAttempts: new Map(),
+        respondToAction,
+      });
+      const display = (text: string) => (
+        <Fixture
+          api={model}
+          messages={[{ id: "turn:turn-1", role: "assistant", content: text }]}
+        />
+      );
+      const view = render(display("Checking the name"));
+      try {
+        const viewport = view.getByTestId(testIds.messageList);
+        let height = 1_000;
+        Object.defineProperties(viewport, {
+          scrollTop: { value: 700, writable: true },
+          scrollHeight: { get: () => height },
+          clientHeight: { value: 300 },
+        });
+        await frame();
+        await frame();
+        if (mode === "reading") {
+          fireEvent.wheel(viewport, { deltaY: -120 });
+          viewport.scrollTop = 580;
+          fireEvent.scroll(viewport);
+        }
+        const start = viewport.scrollTop;
+        const draft = view.getByLabelText("Reply");
+        fireEvent.change(draft, { target: { value: "draft" } });
+        const text = "The name alone is ambiguous.";
+        view.rerender(display(text));
+        const note = view.getByText(text);
+        // Only this fixture's light text stub needs the production note class.
+        note.classList.add("aui-working-note");
+        // Same assistant message grew. Its new note begins 40px below the fold.
+        height = 1_500;
+        const top = () => 1_040 - viewport.scrollTop;
+        note.getBoundingClientRect = () => ({ top: top() }) as DOMRect;
+        expect(top()).toBeGreaterThan(viewport.clientHeight);
+        // Wake only observers tracking the viewport and its child rows.
+        const observers = [...resizes].filter(
+          ([, nodes]) => nodes.has(viewport) && nodes.size > 1,
+        );
+        expect(observers.length).toBeGreaterThan(0);
+        act(() => {
+          for (const [wake] of observers) wake();
+        });
+        await frame();
+        await frame();
+        if (mode === "following") {
+          expect(top()).toBeGreaterThanOrEqual(0);
+          expect(top()).toBeLessThan(viewport.clientHeight);
+        } else expect(viewport.scrollTop).toBe(start);
+        expect(view.getByLabelText("Reply")).toHaveValue("draft");
+        expect(respondToAction).not.toHaveBeenCalled();
+      } finally {
+        view.unmount();
+        await frame();
+      }
+    },
+  );
+
   it("keeps Stop available for unanswered questions even with a draft reply", () => {
     const cancelGeneration = vi.fn();
     const respondToAction = vi.fn();
@@ -482,6 +606,32 @@ describe("thread rendering under live runtime updates", () => {
       "border-destructive/40",
     );
     expect(view.getByTestId(testIds.continueAfterPause)).toBeEnabled();
+  });
+  it("keeps the receipt guidance when a follow-up expires", () => {
+    const detail =
+      "The follow-up timed out. Some steps may still be unfinished. Check the receipt before asking me to continue.";
+    const view = render(
+      <Fixture
+        api={api({ isSubmitting: false })}
+        messages={[
+          {
+            id: "aomi-notice-1",
+            role: "assistant",
+            content: [{ type: "text", text: detail }],
+            metadata: {
+              custom: {
+                aomiNoticeKind: "error",
+                aomiNoticeTitle: "Error",
+                aomiNoticeCode: "execution_deadline_expired",
+              },
+            },
+          },
+        ]}
+      />,
+    );
+    expect(view.getByText("Time limit reached")).toBeVisible();
+    expect(view.getByText(detail)).toBeVisible();
+    expect(view.queryByTestId(testIds.continueAfterPause)).toBeNull();
   });
   it.each([
     ["execution_budget_exhausted", /spending limit/],

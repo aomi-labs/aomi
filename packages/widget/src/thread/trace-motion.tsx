@@ -57,7 +57,10 @@ export const Swap: FC<{
   return (
     <span
       ref={box}
-      className={cn("relative block min-w-0 overflow-x-visible overflow-y-clip", className)}
+      className={cn(
+        "relative block min-w-0 overflow-x-visible overflow-y-clip",
+        className,
+      )}
     >
       <span ref={body} className="block truncate">
         {children}
@@ -359,7 +362,7 @@ export const StepWindow: FC<{
           role={capped ? "group" : undefined}
           aria-label={capped ? "Steps" : undefined}
           className={cn(
-            "aui-working-trace-scroll rounded-control",
+            "aui-working-trace-scroll rounded-control -mr-1.5 pr-1.5",
             capped ? "overflow-y-auto" : "overflow-hidden",
           )}
           style={{ maxHeight: capped ? cap : undefined }}

@@ -41,7 +41,7 @@ const MarkdownTextImpl = ({
   replyTools,
   partial = false,
 }: {
-  reply?: boolean;
+  reply?: boolean | "labels";
   /** More of this text is still to be shown. */
   partial?: boolean;
   replyTools?: readonly TraceToolPart[];
@@ -62,7 +62,11 @@ const MarkdownTextImpl = ({
   >(
     () =>
       reply
-        ? [remarkGfm, [remarkReply, { running }], [remarkExplorerLinks, links]]
+        ? [
+            remarkGfm,
+            [remarkReply, { running, labelsOnly: reply === "labels" }],
+            [remarkExplorerLinks, links],
+          ]
         : [remarkGfm, [remarkExplorerLinks, links]],
     [links, reply, running],
   );

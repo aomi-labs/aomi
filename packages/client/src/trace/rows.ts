@@ -10,6 +10,8 @@ import { groupedExact, shownAmount } from "./amount";
 
 /** One step as its row shows it. */
 export type StepView = {
+  /** The tool that ran, where the row is a call. */
+  tool?: string;
   /** Icon key: the host's kind of action (`glyph:`), or the trace's own. */
   icon: string;
   title: string;
@@ -303,9 +305,15 @@ function totalAmount(amounts: readonly Amount[]): Amount | undefined {
   };
 }
 
-/** A quantity or a status: what a row found, not what it was about. */
+const isWarning = (chip: DisplayChip) =>
+  chip.kind === "text" && chip.icon === "glyph:warning";
+
+/** A result, status or coverage warning belongs to its own call. */
 export const isFound = (chip: DisplayChip) =>
-  chip.kind === "amount" || chip.kind === "unbound" || chip.kind === "status";
+  chip.kind === "amount" ||
+  chip.kind === "unbound" ||
+  chip.kind === "status" ||
+  isWarning(chip);
 
 /** What a read was about (its chain, target and subject), as one key. */
 export const subjectOf = (view: Pick<StepView, "chips">): string =>
@@ -352,10 +360,31 @@ function groupChips(views: readonly StepView[]): DisplayChip[] {
   const shared = views[0]!.chips.filter(
     (chip) =>
       !isFound(chip) &&
+      // "1 result" belongs to each response, never to the group.
+      !(chip.kind === "count" && chip.of === "results") &&
       views.every((view) =>
         view.chips.some((other) => chipKey(other) === chipKey(chip)),
       ),
   );
+  // One incomplete member rules out a group total. Never promote that
+  // member's "no matches" qualifier to the entire group.
+  if (views.some((view) => view.chips.some(isWarning)))
+    return [
+      ...shared,
+      { kind: "text", icon: "glyph:warning", label: "Incomplete data" },
+    ];
+  // A quote can have both an unmarked input and a quoted output. The
+  // inputs are alternatives, not holdings, even across different routes.
+  if (
+    views.some((view) =>
+      view.chips.some(
+        (chip) =>
+          (chip.kind === "amount" || chip.kind === "unbound") &&
+          chip.basis === "quoted",
+      ),
+    )
+  )
+    return shared;
   const amounts = views.flatMap((view) => amountOf(view) ?? []);
   const total =
     amounts.length === views.length && distinctSubjects(views)
@@ -453,6 +482,40 @@ const CHIPS = 4;
 
 /** What one simulated transaction moved, for the step that staged `into`. */
 type Move = NonNullable<Display["moves"]>[number];
+
+/** A single prepared amount and its exact simulated debit share one pill.
+ * The display keeps the original plan for detail and replay. */
+function stagedView(view: StepView, moves: readonly Move[]): StepView {
+  const [move] = moves;
+  if (
+    !view.done ||
+    view.icon !== "glyph:prepare" ||
+    view.outcome !== "success" ||
+    view.display?.absorb?.kind === "approve" ||
+    view.chips.some((c) => c.kind === "chain" && c.to) ||
+    moves.length !== 1 ||
+    move?.into.length !== 1 ||
+    move.details?.length
+  )
+    return view;
+  const [plan, other] = view.chips.filter((c) => c.kind === "amount");
+  if (!plan || other || plan.direction || plan.all) return view;
+  const token = tokenOf(plan);
+  if (!token || plan.decimals === undefined || !/^\d+$/.test(plan.units ?? ""))
+    return view;
+  const [debit, more] = move.chips.filter(
+    (c): c is Amount => c.kind === "amount" && tokenOf(c) === token,
+  );
+  if (
+    more ||
+    debit?.direction !== "out" ||
+    debit.all ||
+    debit.units !== plan.units ||
+    debit.decimals !== plan.decimals
+  )
+    return view;
+  return { ...view, chips: view.chips.map((c) => (c === plan ? debit : c)) };
+}
 
 /** Place the simulation's amounts after the row's own. Each set is already
  * capped by the host. A full row can drop a count, never the received asset. */
@@ -567,9 +630,14 @@ function simulationView(view: StepView, moves: readonly Move[]): StepView {
   const room =
     CHIPS -
     context.filter((c) => c.kind !== "count" && c.kind !== "status").length;
+  // Equal-ranked pills disappear from the right as a summary narrows.
+  // Keep the first debit and receipt together without guessing which is a fee.
+  const visible = net.slice(0, room);
+  const receipt = visible.findIndex((chip) => chip.direction === "in");
+  if (receipt > 1) visible.splice(1, 0, ...visible.splice(receipt, 1));
   return withMoves(
     { ...view, chips: context },
-    net.slice(0, room),
+    visible,
     net.slice(room).map((chip) => ({
       label: chip.direction === "out" ? "Sent" : "Received",
       chip,
@@ -604,7 +672,7 @@ export function placeMoves<S extends { view: StepView }>(
     return {
       ...step,
       view: withMoves(
-        view,
+        stagedView(view, staged),
         staged.flatMap((m) => m.chips),
         staged.flatMap((m) => m.details ?? []),
       ),

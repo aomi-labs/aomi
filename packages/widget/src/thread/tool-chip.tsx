@@ -74,7 +74,7 @@ type Arriving = { index?: number; animate?: boolean };
 const pill = (animate: boolean) =>
   cn(
     "bg-aomi-surface-2 text-aomi-muted type-label inline-flex max-w-full items-center gap-1.5 rounded-full leading-none whitespace-nowrap tabular-nums",
-    "has-aria-pressed:h-auto has-aria-pressed:min-h-[26px] h-[26px] px-2.5",
+    "h-[26px] px-2.5 has-aria-pressed:h-auto has-aria-pressed:min-h-[26px] [&>button]:scroll-mt-12 [&>button]:self-stretch",
     animate && "aui-chip-in",
   );
 const arrival = (animate: boolean, index: number) =>
@@ -144,6 +144,15 @@ export const ToolChipView: FC<{
 }> = ({ chip, index = 0, animate = false, compact = false, inControl }) => {
   const { packages } = useTraceAttribution();
   const Glyph = chipGlyph(chip, packages);
+  // A partial scan can't establish absence. Save the zero-match detail
+  // for the open step so the action still fits beside the warning.
+  const label =
+    inControl &&
+    chip.kind === "text" &&
+    chip.icon === "glyph:warning" &&
+    chip.label === "No matches · data incomplete"
+      ? "Incomplete data"
+      : chipLabel(chip);
   const quantity =
     chip.kind === "amount" || chip.kind === "unbound" || chip.kind === "count";
   const markClass = cn("text-aomi-fg shrink-0", "size-3.5");
@@ -174,7 +183,7 @@ export const ToolChipView: FC<{
           // The host's own words only add something when a step failed.
           chip.kind === "status" && chip.status.startsWith("awaiting_")
             ? STATES.toSign.label
-            : chipLabel(chip)
+            : label
         }
         exact={inControl ? undefined : chipExact(chip)}
         className={cn(

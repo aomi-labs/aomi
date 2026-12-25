@@ -361,10 +361,10 @@ export const shortDigest: (digest: string | null | undefined) => string;
 export const sidebarFooterClass = "shrink-0 px-5 pb-6 pt-3";
 
 // @public
-export const sidebarGroupLabelClass = "text-aomi-muted px-4 pb-2 type-meta font-medium";
+export const sidebarGroupLabelClass = "text-aomi-muted px-3 pb-2 type-meta font-medium";
 
 // @public
-export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
+export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-5 pr-2 pt-6";
 
 // @public
 export const SidebarMarker: () => JSX.Element;

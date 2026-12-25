@@ -24,6 +24,9 @@ import {
   shortAddress,
   normalizeSolanaCluster,
   projectCommitLifecycle,
+  type CommitPresentation,
+  type CommitView,
+  type GroupPlan,
 } from "@aomi-labs/client";
 import { Preview } from "@/thread/reference-preview/card";
 import { Transaction } from "@/thread/reference-preview/transfer";
@@ -131,14 +134,17 @@ export function ToSignWell({
   const count = Children.count(children);
   const capped = max !== undefined && count > max;
   const scroller = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ top: 0, bottom: 0 });
+  const [{ top, below }, setView] = useState({ top: 0, below: 0 });
   const measure = () => {
     const el = scroller.current;
-    if (!el) return;
-    setView({
-      top: el.scrollTop,
-      bottom: el.scrollHeight - el.clientHeight - el.scrollTop,
-    });
+    const rows = el?.firstElementChild;
+    if (!el || !rows) return;
+    // Rows not whole above the fold, the peek included.
+    const edge = el.getBoundingClientRect().bottom + 2;
+    const hidden = Array.from(rows.children).filter(
+      (row) => row.getBoundingClientRect().bottom > edge,
+    ).length;
+    setView({ top: el.scrollTop, below: hidden });
   };
   useEffect(() => {
     const el = scroller.current;
@@ -147,6 +153,7 @@ export function ToSignWell({
     if (typeof ResizeObserver === "undefined") return;
     // Rows fold open and shut, so the content's height moves on its own.
     const observer = new ResizeObserver(measure);
+    observer.observe(el);
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
   }, [capped]);
@@ -159,16 +166,16 @@ export function ToSignWell({
         : "smooth",
     });
   }, [at, capped]);
-  const below = capped
-    ? Math.max(0, Math.ceil((view.bottom - 2) / ROW_HEIGHT))
-    : 0;
-  const scrollBy = (rows: number) =>
-    scroller.current?.scrollBy({
-      top: rows * ROW_HEIGHT,
+  const move = () => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollBy({
+      top: below ? ROW_HEIGHT : -el.scrollTop,
       behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
     });
+  };
   const rows = (
     <div>
       <AnimatePresence initial={false}>{children}</AnimatePresence>
@@ -193,7 +200,7 @@ export function ToSignWell({
           role="region"
           // Scrollable, so it takes focus: arrow keys and Page Down scroll it.
           tabIndex={0}
-          aria-label={`Transactions to sign, in signing order: ${count}, ${max} shown at a time`}
+          aria-label={`Transactions to sign, in signing order: ${count}, up to ${max} shown at a time`}
           onScroll={measure}
           data-scroll
           style={{ maxHeight: max * ROW_HEIGHT + ROW_PEEK }}
@@ -209,7 +216,7 @@ export function ToSignWell({
           data-scroll-fade="top"
           className={cn(
             "from-aomi-well rounded-t-control duration-base pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b to-transparent transition-opacity motion-reduce:transition-none",
-            view.top > 2 ? "opacity-100" : "opacity-0",
+            top > 2 ? "opacity-100" : "opacity-0",
           )}
         />
         <div
@@ -225,7 +232,7 @@ export function ToSignWell({
           scrolls; it names what is out of view and scrolls to it. */}
       <button
         type="button"
-        onClick={() => (below ? scrollBy(1) : scrollBy(-count))}
+        onClick={move}
         className={cn(
           focusRing,
           "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-2 flex items-center gap-2 px-1.5 py-1 transition-colors motion-reduce:transition-none",
@@ -289,16 +296,36 @@ export function sharedNetwork(transactions: readonly ActivityTransaction[]) {
   };
 }
 
+/** A send_calls attempt belongs to the whole group even after a wallet
+ * change makes a fresh bundle unavailable. */
+export function waitingForPrevious(
+  commit: CommitView,
+  lifecycle: CommitPresentation,
+  plan?: GroupPlan,
+): string | undefined {
+  return lifecycle.phase === "waiting_predecessor" &&
+    commit.state === "needs_signature" &&
+    commit.signing_mode !== "auto" &&
+    !commit.transaction_id &&
+    !commit.atomic &&
+    !plan?.atomic &&
+    plan?.transport !== "send_calls"
+    ? lifecycle.label
+    : undefined;
+}
+
 /** One transaction's row in the `ToSignWell`: its title over the
  * Stage · Simulate · Commit · Signed path. The well owns the fill. */
 export function TransactionCard({
   transaction: tx,
   reviewing = false,
+  waitingFor,
   executing,
   current,
 }: {
   transaction: ActivityTransaction;
   reviewing?: boolean;
+  waitingFor?: string;
   executing: boolean;
   /** Staged in the current turn, including its callback turns. */
   current: boolean;
@@ -311,8 +338,9 @@ export function TransactionCard({
   // An unfinished commit or pending action stays live across turns; staged
   // work that never reached either is live only while its turn is current.
   const active = current || tx.commit != null || tx.action?.state === "pending";
-  const moving =
-    (active || executing) && !signed && !rejected && !failed && !terminal;
+  const unfinished = !signed && !rejected && !failed && !terminal;
+  const queued = unfinished && !executing ? waitingFor : undefined;
+  const moving = unfinished && !queued && (active || executing);
   const pendingStyle = active && !signed && !rejected && !terminal;
   const wrong = rejected || failed;
   // The stop it is at: where it goes on, or where it ended.
@@ -332,7 +360,7 @@ export function TransactionCard({
   const phases = [
     "Stage",
     tx.kind === "message" ? "Check" : "Simulate",
-    "Commit",
+    queued ? "Queued" : "Commit",
     "Signed",
   ]
     .map((name, index) => ({ name, index }))
@@ -365,7 +393,7 @@ export function TransactionCard({
       className="before:bg-aomi-border-soft relative flex flex-col justify-center overflow-hidden px-3 before:absolute before:inset-x-3 before:top-0 before:h-px first:before:hidden"
       data-pending={pendingStyle || undefined}
       aria-description={
-        reviewing && pendingStyle
+        reviewing && pendingStyle && !queued
           ? "Included in the current wallet request"
           : undefined
       }
@@ -387,7 +415,7 @@ export function TransactionCard({
       {/* One line through the stops, from the row's first pixel to its last. */}
       <ol
         className="m-0 mt-2.5 flex h-[26px] list-none p-0"
-        aria-label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}`}
+        aria-label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}${queued ? `. ${queued}` : ""}`}
       >
         {phases.map(({ name, index }, position) => {
           const here = index === at;
@@ -409,7 +437,9 @@ export function TransactionCard({
                     : signed
                       ? "Signed"
                       : "Not yet signed"
-                  : name
+                  : index === 2 && queued
+                    ? queued
+                    : name
               }
             >
               <span aria-hidden="true" className="flex h-2 items-center">

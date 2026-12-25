@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { testIds } from "@/test-ids";
 import { WidgetStorageProvider } from "@/lib/widget-storage";
 import type { Action, Display } from "@aomi-labs/client";
@@ -61,6 +61,72 @@ const rowText = (row: HTMLElement) =>
   [...row.querySelectorAll("p")].map((line) => line.textContent);
 
 describe("sidebar wallet disclosures", () => {
+  it("rounds redemption movements and keeps the exact amounts", () => {
+    review({
+      type: "execute_svm",
+      transactions: [
+        {
+          payer: "Signer",
+          cluster: "mainnet-beta",
+          version: "legacy",
+          instructions: [],
+          description: "Redeem shares",
+          kind: "transfer",
+        },
+      ],
+      simulation: {
+        ...simulation(),
+        balanceChanges: [
+          {
+            account: "Signer",
+            asset: "shares",
+            symbol: "SHARE",
+            direction: "out",
+            amount: "139680899",
+            decimals: 6,
+          },
+          {
+            account: "Signer",
+            asset: "cash",
+            symbol: "USD",
+            direction: "in",
+            amount: "150001707",
+            decimals: 6,
+          },
+        ],
+      },
+    });
+    const [debit, credit] = screen.getAllByTestId("asset-effect");
+    expect(debit).toHaveTextContent("−139.6809 SHARE");
+    expect(credit).toHaveTextContent("+150.0017 USD");
+    // The cut amount keeps the exact one on hover and tap.
+    expect(credit!.querySelector("button")).toHaveAttribute(
+      "title",
+      "+150.001707",
+    );
+  });
+
+  it("rounds an EVM receipt and refuses an unknown token scale", () => {
+    review(
+      baseCall(asset, "call", {
+        balanceChanges: [
+          {
+            account,
+            asset,
+            amount: "78389481",
+            decimals: 6,
+            direction: "in",
+            symbol: "SHARE",
+          },
+          { account, asset: "unknown", amount: "123", direction: "out" },
+        ],
+      }),
+    );
+    const [receipt, unknown] = screen.getAllByTestId("asset-effect");
+    expect(receipt).toHaveTextContent("+78.3895 SHARE");
+    expect(unknown).toHaveTextContent("Amount unavailable");
+  });
+
   it("names an unknown token and its amount by the host's on-chain symbol and decimals", () => {
     const aBasUSDC = "0x4e65fe4dba92790696d040ac24aa414708f5c0ab";
     review(
@@ -152,6 +218,127 @@ describe("sidebar wallet disclosures", () => {
     );
   });
 
+  it("names a spender only on the correct chain with unambiguous evidence", () => {
+    const address = "0x" + "ab".repeat(20);
+    const contract = (chain: string, label: string) => ({
+      label: "Spender",
+      chip: {
+        kind: "contract" as const,
+        chain,
+        address,
+        label,
+        icon: "glyph:contract",
+      },
+    });
+    const request = baseCall(asset, "approval", {
+      approvals: [
+        {
+          account,
+          spender: "0x" + "AB".repeat(20),
+          asset,
+          standard: "erc20",
+          kind: "allowance",
+          chainId: 8453,
+          amount: "1",
+        },
+      ],
+    });
+    const correct = contract("eip155:8453", "Router");
+    const wrong = contract("eip155:1", "Other chain");
+    const view = review(request, "", [wrong, correct]);
+    expect(screen.getByTestId("approval-effect")).toHaveTextContent(
+      "Router can spend",
+    );
+    view.unmount();
+    review(request, "", [correct, contract("eip155:8453", "Conflicting")]);
+    const row = screen.getByTestId("approval-effect");
+    expect(row).toHaveTextContent("0xABaB…ABaB can spend");
+    expect(row).not.toHaveTextContent(/Router|Conflicting/);
+  });
+
+  it("keeps Solana account changes distinct from EVM approval logs", () => {
+    review({
+      type: "execute_svm",
+      transactions: [
+        {
+          payer: "Owner",
+          cluster: "devnet",
+          version: "legacy",
+          instructions: [],
+          description: "Delegates",
+          kind: "transfer",
+        },
+      ],
+      simulation: {
+        ...simulation(),
+        approvals: ["First", "Second"].map((asset) => ({
+          account: "Owner",
+          asset,
+          spender: "Delegate",
+          standard: "spl_token",
+          kind: "allowance",
+          cluster: "devnet",
+          approved: true,
+          amount: "10",
+          unlimited: false,
+          decimals: 0,
+        })),
+      },
+    });
+    expect(screen.getAllByTestId("approval-effect")).toHaveLength(2);
+    expect(screen.queryByText(/event order/i)).toBeNull();
+  });
+
+  it("preserves case on Solana and does not invent an ownership transfer", () => {
+    const recipient = "B" + "x".repeat(31);
+    review(
+      {
+        type: "execute_svm",
+        transactions: [
+          {
+            payer: "Owner",
+            cluster: "devnet",
+            version: "legacy",
+            instructions: [],
+            description: "Account authority",
+            kind: "transfer",
+          },
+        ],
+        simulation: {
+          ...simulation(),
+          approvals: [
+            {
+              account: "Owner",
+              asset: "Mint",
+              spender: recipient,
+              standard: "spl_token",
+              kind: "operator",
+              cluster: "devnet",
+              approved: null,
+            },
+          ],
+        },
+      },
+      "",
+      [
+        {
+          label: "Spender",
+          chip: {
+            kind: "contract",
+            chain: "solana:devnet",
+            address: recipient.toLowerCase(),
+            label: "Different account",
+            icon: "glyph:contract",
+          },
+        },
+      ],
+    );
+    const row = screen.getByTestId("approval-effect");
+    expect(row).toHaveTextContent("Bxxxxx…xxxx · Solana Devnet");
+    expect(row).not.toHaveTextContent(/Different account|Full control|Revoked/);
+    expect(screen.getByRole("alert")).toHaveTextContent("Permission unknown");
+  });
+
   it("names an approved spender from the card's details", () => {
     review(
       baseCall(asset, "approval", {
@@ -186,11 +373,11 @@ describe("sidebar wallet disclosures", () => {
         },
       ],
     );
-    // A cap rounds up and keeps its precision's zeros.
+    // The limit is the exact authority requested, regardless of available space.
     expect(rowText(screen.getByTestId("approval-effect"))).toEqual([
       "USDT",
       "LI.FI can spend · Base",
-      "54.80",
+      "54.790992",
     ]);
   });
 
@@ -253,7 +440,7 @@ describe("sidebar wallet disclosures", () => {
         .querySelectorAll("p")[1]!
         .className.replace("text-aomi-muted", "text-aomi-warning-ink"),
     );
-    expect(line).toHaveClass("truncate");
+    expect(line!.firstElementChild).toHaveClass("truncate");
     expect(value!.className).toBe(
       amount!.className.replace("text-aomi-success", "text-aomi-warning-ink"),
     );
@@ -292,10 +479,9 @@ describe("sidebar wallet disclosures", () => {
         },
       ],
     );
-    const meta = screen.getByText(/To 0xF977…aceC/);
+    const meta = screen.getByText(/To 0xF977…aceC/).closest("p");
     expect(meta).toHaveTextContent(/^To 0xF977…aceC · Base$/);
     expect(meta).toHaveAttribute("title", payee);
-    expect(meta).toHaveClass("truncate");
   });
 
   it.each([
@@ -315,6 +501,16 @@ describe("sidebar wallet disclosures", () => {
       expected: [
         "NFT #7",
         "0x2222…2222 can move this NFT · Ethereum",
+        "Allowed",
+      ],
+    },
+    {
+      kind: "operator",
+      standard: "erc721",
+      symbol: "NFT",
+      expected: [
+        "NFT",
+        "0x2222…2222 can move the whole collection · Ethereum",
         "Allowed",
       ],
     },
@@ -495,6 +691,153 @@ describe("sidebar wallet disclosures", () => {
     },
   );
 
+  it("shows a sign once and stays neutral on conflicting evidence", () => {
+    const common = { account, asset, decimals: 2, symbol: "TOKEN" };
+    review(
+      baseCall(asset, "call", {
+        balanceChanges: [
+          { ...common, amount: "-123", direction: "out" },
+          { ...common, amount: "+234", direction: "in" },
+          { ...common, amount: "-345", direction: "in" },
+          { ...common, amount: "+456", direction: "out" },
+        ],
+      }),
+    );
+    const [out, into, ...conflicts] = screen.getAllByTestId("asset-effect");
+    expect(rowText(out!)[2]).toBe("−1.23 TOKEN");
+    expect(rowText(into!)[2]).toBe("+2.34 TOKEN");
+    for (const row of conflicts) {
+      expect(rowText(row)[2]).toBe("Amount unavailable");
+      expect(row.querySelectorAll("p")[2]).toHaveClass("text-aomi-fg");
+      expect(row).not.toHaveTextContent(/You receive|You send/);
+    }
+  });
+
+  it("warns about an unreadable allowance without changing eligibility", () => {
+    review(
+      baseCall(asset, "approval", {
+        approvals: [
+          { account, asset, spender, kind: "allowance", standard: "erc20" },
+        ],
+      }),
+    );
+    const warning = screen.getByText("Limit unknown");
+    expect(warning).toHaveClass("text-aomi-warning-ink");
+    expect(warning).toHaveAttribute("role", "alert");
+    expect(
+      screen.getByRole("button", { name: "Send transaction" }),
+    ).toBeEnabled();
+  });
+
+  it("keeps permissions on page one with long labels on one line", () => {
+    const symbol = "W".repeat(200);
+    review(
+      baseCall(asset, "approval", {
+        balanceChanges: [1, 2, 3, 4, 5].map((n) => ({
+          account,
+          asset,
+          amount: String(n),
+          decimals: 0,
+          symbol: "TOK",
+        })),
+        approvals: [
+          {
+            account,
+            asset,
+            spender,
+            kind: "allowance",
+            standard: "erc20",
+            amount: "123456789",
+            decimals: 6,
+            symbol,
+          },
+        ],
+      }),
+    );
+    const permission = screen.getByTestId("approval-effect");
+    expect(rowText(permission)[2]).toBe("123.456789");
+    const label = screen.getByText(symbol);
+    expect(label).toHaveClass("truncate");
+    expect(label).toHaveAttribute("title", symbol);
+    expect(permission.querySelector("button")).toBeNull();
+  });
+
+  it("shows a protocol's receipt as the token it stands for", () => {
+    const receipt = (direction: "in" | "out") => ({
+      account,
+      asset,
+      symbol: "aArbUSDCn",
+      name: "Aave Arbitrum USDCn",
+      amount: "9673612345678",
+      decimals: 12,
+      direction,
+      chainId: 42161,
+      icon: "token:usdc",
+      badge: "package:aomi/aave",
+    });
+    review(
+      baseCall(asset, "call", {
+        balanceChanges: [
+          {
+            ...receipt("out"),
+            symbol: "USDC",
+            name: "USD Coin",
+            badge: undefined,
+          },
+          receipt("in"),
+          receipt("out"),
+        ],
+      }),
+    );
+    const rows = screen.getAllByTestId("asset-effect");
+    expect(rows.map(rowText)).toEqual([
+      ["USDC", "USD Coin · Arbitrum", "−9.6736 USDC"],
+      ["USDC", "In Aave · Arbitrum", "+9.6736 aArbUSDCn"],
+      ["USDC", "In Aave · Arbitrum", "−9.6736 aArbUSDCn"],
+    ]);
+    // The hover keeps the exact ticker.
+    expect(rows[1]!.querySelectorAll("p")[1]).toHaveAttribute(
+      "title",
+      `aArbUSDCn · ${asset}`,
+    );
+  });
+
+  it("describes a cleared NFT approval without inventing a recipient", () => {
+    review({
+      type: "execute_evm",
+      transactions: [
+        {
+          chain_id: 1,
+          from: account,
+          to: asset,
+          data: "0x",
+          kind: "approval",
+          label: "Transfer",
+        },
+      ],
+      simulation: {
+        ...simulation(),
+        approvals: [
+          {
+            account,
+            spender: "0x" + "0".repeat(40),
+            asset,
+            kind: "token",
+            standard: "erc721",
+            tokenId: "7",
+            symbol: "NFT",
+            approved: false,
+            unlimited: false,
+            chainId: 1,
+          },
+        ],
+      },
+    });
+    const row = screen.getByTestId("approval-effect");
+    expect(row).toHaveTextContent("Approval for this NFT · EthereumCleared");
+    expect(row).not.toHaveTextContent(/Revoked|Unknown spender|to 0x/);
+  });
+
   it("keeps additional permissions reachable through the existing pager", () => {
     review({
       type: "execute_evm",
@@ -525,13 +868,16 @@ describe("sidebar wallet disclosures", () => {
       },
     });
     expect(screen.getAllByTestId("approval-effect")).toHaveLength(4);
+    expect(screen.getByText(/1 permission on other pages/)).toBeVisible();
+    expect(screen.getByText(/in order/)).toBeVisible();
     fireEvent.click(
       screen.getByRole("button", { name: "Next wallet impact page" }),
     );
     expect(rowText(screen.getByTestId("approval-effect"))[2]).toBe("5");
+    expect(screen.getByText(/4 permissions on other pages/)).toBeVisible();
   });
 
-  it("rounds long amounts like chips, exact on hover, never clipped (G7 s4)", () => {
+  it("rounds 18-decimal movements and keeps the cap exact", () => {
     const weth = "0x4200000000000000000000000000000000000006";
     review({
       type: "execute_evm",
@@ -586,20 +932,56 @@ describe("sidebar wallet disclosures", () => {
       },
     });
     const [out, into] = screen.getAllByTestId("asset-effect");
-    const outAmount = out!.querySelector<HTMLElement>("button[title]")!;
-    expect(outAmount).toHaveTextContent(/^−0\.008629$/);
-    expect(outAmount).toHaveAttribute("title", "0.008628513992210969");
-    expect(outAmount.closest("p")).toHaveClass("truncate", "whitespace-nowrap");
-    expect(into).toHaveTextContent("+0.006436");
-    expect(into).not.toHaveTextContent("0.0064362");
+    expect(out).toHaveTextContent("−0.008629 WETH");
+    expect(into).toHaveTextContent("+0.006436 ETH");
+    expect(out!.querySelector("button")).toHaveAttribute(
+      "title",
+      "−0.008628513992210969",
+    );
 
-    // One page: the permission shows with the balance changes.
-    const limit = screen
-      .getByTestId("approval-effect")
-      .querySelector<HTMLElement>("button[title]")!;
-    expect(limit).toHaveTextContent(/^0\.008629$/);
-    expect(limit).toHaveAttribute("title", "0.008628513992210969");
-    expect(limit.closest("p")).toHaveClass("truncate", "whitespace-nowrap");
+    const limit = screen.getByTestId("approval-effect");
+    expect(rowText(limit)[2]).toBe("0.008628513992210969");
+    expect(limit.querySelector("button")).toBeNull();
+    expect(limit.querySelectorAll("p")[2]).not.toHaveClass("truncate");
+  });
+
+  it("warns when full control of a Solana token account changes hands", () => {
+    const owner = "11111111111111111111111111111111";
+    review({
+      type: "execute_svm",
+      transactions: [
+        {
+          payer: owner,
+          cluster: "devnet",
+          version: "legacy",
+          instructions: [],
+          description: "Change owner",
+          kind: "transfer",
+        },
+      ],
+      simulation: {
+        ...simulation(),
+        approvals: [
+          {
+            account: owner,
+            asset: "Mint",
+            spender: "NewSolanaOwner",
+            standard: "spl_token",
+            kind: "operator",
+            cluster: "devnet",
+            approved: true,
+            symbol: "TOK",
+          },
+        ],
+      },
+    });
+    const row = screen.getByTestId("approval-effect");
+    expect(row).toHaveTextContent("will own this token account");
+    expect(row).toHaveTextContent("Solana Devnet");
+    expect(row).not.toHaveTextContent("collection");
+    expect(screen.getByText("Full control")).toHaveClass(
+      "text-aomi-warning-ink",
+    );
   });
 
   it("does not turn missing Solana effect decoding into a no-change assurance", () => {
@@ -660,10 +1042,6 @@ describe("sidebar wallet disclosures", () => {
     const impact = screen.getByLabelText("Simulated wallet impact");
     expect(impact).toHaveAttribute("data-change-count", "1");
     expect(impact).toHaveTextContent("−0.1 SOL");
-    expect(impact.querySelector("button[title]")).toHaveAttribute(
-      "title",
-      "0.100005",
-    );
     expect(impact).not.toHaveTextContent("+0.1");
   });
 
@@ -752,9 +1130,10 @@ describe("Solana review detail", () => {
         ],
       },
     });
-    const amount = screen.getByText("+1.002");
+    const amount = screen.getByText("+1.0017");
+    expect(screen.getByLabelText("+1.0017 NVDAx")).toContainElement(amount);
     expect(amount.getAttribute("title")).toBe(
-      "1 raw × 1.0017 display multiplier",
+      "+1 raw × 1.0017 display multiplier",
     );
   });
 });

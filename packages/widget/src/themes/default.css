@@ -1367,6 +1367,12 @@
   height: 0;
 }
 
+/* Never fade the exact amount or focus ring a keyboard user just selected. */
+.aui-working-trace-scroll:has(:focus-visible)
+  ~ :is(.aui-working-trace-edge-fade-top, .aui-working-trace-edge-fade-bottom) {
+  visibility: hidden;
+}
+
 /* Smoothly dissolve clipped rows into the theme background at both edges. These
    are color fades only — no backdrop blur, so text stays crisp until it fades.
    Multiple alpha stops avoid a visible cutoff while pointer-transparent overlays

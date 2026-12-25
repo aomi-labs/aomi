@@ -357,11 +357,22 @@ export function TransactionReview({
               className="w-fit"
               title={message ? "Full message" : "Signing request"}
             >
-              <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto p-2 break-all whitespace-pre-wrap">
-                {message
-                  ? message.payloads
-                      .map((payload) =>
-                        payload.kind === "evm_personal"
+              {message ? (
+                message.payloads.map((payload, index) => {
+                  const decoded = messageText(payload);
+                  return (
+                    <div key={index}>
+                      {decoded ? (
+                        <>
+                          <p className="mt-2">Read as text</p>
+                          <pre dir="auto" className={messageStyle}>
+                            {decoded}
+                          </pre>
+                          <p className="mt-2">Exact payload</p>
+                        </>
+                      ) : null}
+                      <pre className={messageStyle}>
+                        {payload.kind === "evm_personal"
                           ? payload.message
                           : JSON.stringify(
                               payload.kind === "evm_typed_data"
@@ -369,11 +380,16 @@ export function TransactionReview({
                                 : payload,
                               null,
                               2,
-                            ),
-                      )
-                      .join("\n\n")
-                  : JSON.stringify(request, null, 2)}
-              </pre>
+                            )}
+                      </pre>
+                    </div>
+                  );
+                })
+              ) : (
+                <pre className={messageStyle}>
+                  {JSON.stringify(request, null, 2)}
+                </pre>
+              )}
             </Disclosure>
           </div>
         )}
@@ -560,6 +576,37 @@ const addressForms = (address: string) =>
   (address.startsWith("0x") ? [6, 4, 2] : [4, 2, 0]).map((head) =>
     shortAddress(address, { head, tail: 4 }),
   );
+
+const messageStyle =
+  "bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto p-2 break-all whitespace-pre-wrap";
+
+/** Render a readable interpretation alongside the bytes, never in their place. */
+function messageText(
+  payload: Extract<ActionRequest, { type: "sign" }>["payloads"][number],
+): string | undefined {
+  try {
+    let bytes: Uint8Array;
+    if (payload.kind === "svm_message") {
+      bytes = Uint8Array.from(atob(payload.message_base64), (c) =>
+        c.charCodeAt(0),
+      );
+    } else if (
+      payload.kind === "evm_personal" &&
+      /^0x(?:[\da-fA-F]{2})+$/.test(payload.message)
+    ) {
+      const hex = payload.message.slice(2);
+      bytes = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < bytes.length; i++)
+        bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    } else return;
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      bytes,
+    );
+  } catch {
+    // Invalid base64 or binary content has no trustworthy text interpretation.
+    return undefined;
+  }
+}
 
 /** The signer's wallet app as the wallet menu names it: the agent wallet,
  * else the person's own wallet row, else the trace's pill. Only a brand with

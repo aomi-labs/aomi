@@ -64,8 +64,8 @@ import {
   isToSign,
   sharedNetwork,
   transactionProgress,
+  waitingForPrevious,
 } from "./transactions";
-import { ReviewPageSize } from "./wallet-impact";
 import { WalletReview } from "./wallet-review";
 import { PHONE_QUERY, useActivityPanel } from "./activity-panel-context";
 import { FoldCaret } from "@/ui/aomi/fold";
@@ -239,32 +239,47 @@ function ActivitySidebarContent() {
     const commit = tx.commit && commitController?.groupView?.(tx.commit);
     return commit && commit !== tx.commit ? { ...tx, commit } : tx;
   };
-  const card = (tx: ActivityTransaction) => (
-    <TransactionCard
-      key={tx.id}
-      transaction={tx}
-      reviewing={reviewing(tx)}
-      current={(tx.sequence ?? -Infinity) > turnStart}
-      executing={
-        Boolean(
-          tx.action &&
-          ["executing", "responding"].includes(
-            actionAttempts.get(tx.action.id)?.state ?? "",
-          ),
-        ) ||
-        Boolean(
-          tx.commit &&
-          ["preparing", "switching_chain", "awaiting_wallet"].includes(
-            projectCommitLifecycle(
-              tx.commit,
-              commitController?.submissionPhase?.(tx.commit.commit_id),
-              commitController?.recoveryRecord?.(tx.commit.commit_id),
-            ).phase,
-          ),
-        )
-      }
-    />
-  );
+  const card = (tx: ActivityTransaction) => {
+    const commit = tx.commit;
+    const lifecycle =
+      commit &&
+      projectCommitLifecycle(
+        commit,
+        commitController?.submissionPhase?.(commit.commit_id),
+        commitController?.recoveryRecord?.(commit.commit_id),
+      );
+    const waitingFor =
+      commit && lifecycle
+        ? waitingForPrevious(
+            commit,
+            lifecycle,
+            commitController?.plan?.(commit),
+          )
+        : undefined;
+    return (
+      <TransactionCard
+        key={tx.id}
+        transaction={tx}
+        reviewing={reviewing(tx)}
+        current={(tx.sequence ?? -Infinity) > turnStart}
+        waitingFor={waitingFor}
+        executing={
+          Boolean(
+            tx.action &&
+            ["executing", "responding"].includes(
+              actionAttempts.get(tx.action.id)?.state ?? "",
+            ),
+          ) ||
+          Boolean(
+            lifecycle &&
+            ["preparing", "switching_chain", "awaiting_wallet"].includes(
+              lifecycle.phase,
+            ),
+          )
+        }
+      />
+    );
+  };
   const hasActivity = Boolean(
     activity.agents.length ||
     activity.workflows.length ||
@@ -322,7 +337,7 @@ function ActivitySidebarContent() {
       .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)),
   ];
   const history = transactions.filter((tx) => !toSign.includes(tx));
-  const fit = usePanelFit(railRef, showRail && !sheet, toSign.length);
+  const maxRows = usePanelFit(railRef, showRail && !sheet, toSign.length);
   const hasToSign = Boolean(toSign.length || waiting || queue.length);
   const transactionTitle = (
     signing || waiting
@@ -341,7 +356,7 @@ function ActivitySidebarContent() {
     <SaidNetwork.Provider value={network.name}>
       {toSign.length > 0 && (
         <ToSignWell
-          max={fit.sign}
+          max={maxRows}
           at={toSign.findIndex((tx) => {
             const { signed, terminal } = transactionProgress(tx);
             return !signed && !terminal;
@@ -559,9 +574,7 @@ function ActivitySidebarContent() {
           >
             <div className="w-[352px] max-w-[100cqw] py-4 pr-6 pl-3">
               <div className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-shell divide-y border px-4">
-                <ReviewPageSize.Provider value={fit.changes}>
-                  {groups}
-                </ReviewPageSize.Provider>
+                {groups}
               </div>
             </div>
           </m.aside>
@@ -782,25 +795,17 @@ function useOccludedBottom(ref: RefObject<HTMLElement | null>) {
   return occluded;
 }
 
-/**
- * A panel section that folds to one line. Closed, `summary` stands in for
- * the content on the right of the title (logos, "2 working", a dot).
- */
-const FULL = { sign: 3, changes: 4 };
+/** How many To sign rows (1–3) the rail shows so that it fits its height
+ * without a scroll. What else it holds, the review's page of changes with it,
+ * keeps its measured height: a review never repaginates under the reader. */
+const MAX_SIGN_ROWS = 3;
 
-/**
- * How many To sign rows (1–3) and Wallet changes rows a page (1–4) the rail
- * shows so that it fits its height without a scroll, measured: what else it
- * holds (the Packages row, the headings, the review's facts and buttons)
- * keeps its height. Wallet changes gives way first, down to two rows; then
- * To sign, down to one; then Wallet changes, down to one.
- */
 function usePanelFit(
   railRef: RefObject<HTMLElement | null>,
   enabled: boolean,
   toSign: number,
 ) {
-  const [fit, setFit] = useState(FULL);
+  const [fit, setFit] = useState(MAX_SIGN_ROWS);
   useEffect(() => {
     const rail = railRef.current;
     const room = rail?.parentElement;
@@ -811,31 +816,17 @@ function usePanelFit(
       if (!room.clientHeight) return;
       const content = rail.firstElementChild as HTMLElement | null;
       const well = rail.querySelector<HTMLElement>("[data-sign-well]");
-      const rows = rail.querySelector<HTMLElement>("[data-impact-rows]");
-      const entries = Number(rows?.dataset.impactRows ?? 0);
-      const row = rows?.firstElementChild?.getBoundingClientRect().height || 52;
-      // The content's height, not the rail's: the rail stretches to the
-      // room, so its own height is the room's whatever it holds.
       const spare =
         room.clientHeight -
-        ((content?.offsetHeight ?? 0) -
-          (well?.offsetHeight ?? 0) -
-          (rows?.offsetHeight ?? 0));
-      const height = (sign: number, changes: number) =>
-        (well
-          ? toSign > sign
-            ? sign * ROW_HEIGHT + ROW_PEEK + MORE_LINE
-            : toSign * ROW_HEIGHT
-          : 0) +
-        Math.min(changes, entries) * row;
-      let { sign, changes } = FULL;
-      while (height(sign, changes) > spare && (sign > 1 || changes > 1)) {
-        if (changes > 2 || sign === 1) changes--;
-        else sign--;
-      }
-      setFit((now) =>
-        now.sign === sign && now.changes === changes ? now : { sign, changes },
-      );
+        (content?.offsetHeight ?? 0) +
+        (well?.offsetHeight ?? 0);
+      const height = (sign: number) =>
+        toSign > sign
+          ? sign * ROW_HEIGHT + ROW_PEEK + MORE_LINE
+          : toSign * ROW_HEIGHT;
+      let sign = MAX_SIGN_ROWS;
+      while (well && sign > 1 && height(sign) > spare) sign--;
+      setFit(sign);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -843,7 +834,7 @@ function usePanelFit(
     if (rail.firstElementChild) observer.observe(rail.firstElementChild);
     return () => observer.disconnect();
   }, [railRef, enabled, toSign]);
-  return enabled ? fit : FULL;
+  return enabled ? fit : MAX_SIGN_ROWS;
 }
 
 function RunGroup({

@@ -331,7 +331,15 @@ export function turnParts({
     delegations,
     traceItems,
     answerParts,
-    hasTrace: traceItems.length > 0 || live,
+    // A turn interrupted during preparation still needs its Stopped/Paused
+    // header even when there were no visible tool steps.
+    hasTrace:
+      traceItems.length > 0 ||
+      live ||
+      (outcome !== "complete" &&
+        traceParts.some(
+          (part) => part.type === "tool-call" && part.toolName === "run_code",
+        )),
   };
 }
 

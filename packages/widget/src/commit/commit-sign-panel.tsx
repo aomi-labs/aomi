@@ -23,7 +23,7 @@ import {
   type ThreadOrigin,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { BrandMark } from "@/wallet/picker/sheet-parts";
 import { useAomiWalletKit } from "@/wallet/context";
@@ -162,6 +162,13 @@ export function CommitSignPanel({
   const awaitingWallet = Boolean(view.action) && !terminal && !parkedOrSigning;
   const canSign = connected && leg.canSign(capabilities);
   const checking = lifecycle.phase === "checking_submission";
+  const unavailable =
+    !parkedOrSigning &&
+    !terminal &&
+    view.state === "needs_signature" &&
+    !view.action &&
+    !view.review &&
+    lifecycle.phase === "unavailable";
   const signerRow = wallet.wallets.find(
     (row) => walletKey(row.family, row.address) === signer,
   );
@@ -248,7 +255,13 @@ export function CommitSignPanel({
   const request = (
     <SaidNetwork.Provider value={network.name}>
       <section
-        aria-label={message ? "Signature request" : "Transaction request"}
+        aria-label={
+          unavailable
+            ? "Wallet request"
+            : message
+              ? "Signature request"
+              : "Transaction request"
+        }
         data-commit-ref={leg.ref}
         data-commit-state={view.state}
         className={
@@ -257,7 +270,7 @@ export function CommitSignPanel({
             : "flex min-h-0 flex-col overflow-y-auto px-5 pb-5"
         }
       >
-        {review ? (
+        {review && !unavailable ? (
           <>
             <SectionHeader
               title={STATES.toSign.label}
@@ -278,7 +291,7 @@ export function CommitSignPanel({
             <CommitApprovePanel handle={handle} signing={inFlight} />
           </Suspense>
         ) : null}
-        {!parkedOrSigning && review ? (
+        {!parkedOrSigning && !unavailable && review ? (
           <TransactionReview
             // The batch's review: it stays put while its members go out.
             review={{
@@ -338,7 +351,9 @@ export function CommitSignPanel({
             // As the panel: only outcomes that need attention get a line.
             status={
               error ??
-              (checking || lifecycle.phase === "failed"
+              (checking ||
+              lifecycle.phase === "failed" ||
+              lifecycle.phase === "unavailable"
                 ? lifecycle.label
                 : undefined)
             }
@@ -353,6 +368,22 @@ export function CommitSignPanel({
             rejecting={pending === "reject"}
             onReject={() => void run(() => leg.reject(), "reject")}
           />
+        ) : null}
+        {unavailable ? (
+          <div className="flex flex-col gap-3">
+            <p role="status" className="type-meta text-aomi-muted">
+              {error ??
+                "This request can’t be signed. Reject it and ask for a new review."}
+            </p>
+            <AomiButton
+              variant="danger"
+              size="lg"
+              disabled={busy || syncing}
+              onClick={() => void run(() => leg.reject(), "reject")}
+            >
+              {pending === "reject" ? "Rejecting…" : "Reject"}
+            </AomiButton>
+          </div>
         ) : null}
         {awaitingWallet && !review ? (
           <p role="status" className="type-meta text-aomi-muted mt-3">
@@ -465,7 +496,9 @@ export function CommitSignPanel({
       handle.members.length > 1 ? "Transactions sent" : "Transaction sent",
       goBack,
       <>
-        {review ? <CommitTransactions handle={handle} review={review} /> : null}
+        {review && !unavailable ? (
+          <CommitTransactions handle={handle} review={review} />
+        ) : null}
         <p role="status" className="type-meta text-aomi-muted">
           {STATES.confirming.label}
         </p>
@@ -483,7 +516,13 @@ export function CommitSignPanel({
   return (
     <AomiSheet backdrop={false}>
       <SheetHeader
-        title={message ? "Review signature" : "Review trade"}
+        title={
+          unavailable
+            ? "Review unavailable"
+            : message
+              ? "Review signature"
+              : "Review trade"
+        }
         description={[
           `From ${from}`,
           expiry ?? (view.created_at ? ago(view.created_at) : undefined),

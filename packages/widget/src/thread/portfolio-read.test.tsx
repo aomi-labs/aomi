@@ -226,12 +226,147 @@ describe("portfolio read", () => {
       marks: [{ symbol: "4" }, { symbol: "3" }, { symbol: "2" }],
     });
   });
+  it("shows a partial position scan even with zero matches", () => {
+    const data = {
+      view: "positions",
+      total_matching: 0,
+      wallets: [
+        { chains: [{ coverage: "full" }] },
+        { chains: [{ coverage: "partial", note: "do not show" }] },
+      ],
+    };
+    const limited = stepView(
+      "portfolio_read",
+      display,
+      true,
+      JSON.stringify(data),
+    );
+    const label = "No matches · data incomplete";
+    expect(limited.outcome).toBe("success");
+    expect(limited.chips.at(-1)).toMatchObject({
+      label,
+      icon: "glyph:warning",
+    });
+    expect(JSON.stringify(limited)).not.toContain("do not show");
+    const presented = { ...display, chips: [...limited.chips] };
+    expect(stepView("portfolio_read", presented, true, data).chips).toEqual(
+      limited.chips,
+    );
+    const other = { ...data, total_matching: 2 };
+    expect(
+      stepView("portfolio_read", display, true, other).chips.at(-1)?.label,
+    ).toBe("Incomplete data");
+    const full = { ...data, wallets: [data.wallets[0]] };
+    expect(
+      stepView("portfolio_read", display, true, full).chips.at(-1)?.label,
+    ).toBe("No matching positions");
+    expect(stepView("portfolio_read", display, false, data).chips).toEqual(
+      display.chips,
+    );
+    expect(
+      stepView(
+        "portfolio_read",
+        display,
+        true,
+        JSON.stringify(data).slice(0, -1),
+      ).chips,
+    ).toEqual(display.chips);
+  });
+
+  it("preserves four existing facts alongside an older scan warning", () => {
+    const chips = [BASE, ETHEREUM, count(2, "tokens"), count(3, "positions")];
+    const full = { ...display, chips };
+    const data = { wallets: [{ chains: [{ coverage: "unread" }] }] };
+    const view = stepView("portfolio_read", full, true, data);
+    expect(view.chips.slice(0, 4)).toEqual(chips);
+    expect(view.chips[4]).toMatchObject({
+      icon: "glyph:warning",
+      label: "Incomplete data",
+    });
+    expect(full.chips).toHaveLength(4);
+  });
+
+  it("does not claim a match from a successful empty built-in search", () => {
+    const found = step("Located", "distributor", { source: "model" });
+    const data = { found: false, count: 0, contracts: [] };
+    const lookup = (result: unknown) =>
+      stepView("evm_get_contract", found, true, result);
+    const view = lookup(JSON.stringify(data));
+    expect(view.title).toBe("Searched contracts");
+    expect(view.outcome).toBe("success");
+    expect(view.chips.at(-1)?.label).toBe("not found");
+    for (const result of [
+      {},
+      { ...data, count: 1 },
+      { ...data, found: true },
+      { ...data, contracts: [{}] },
+      { ...data, is_error: true },
+    ])
+      expect(lookup(result).chips).toEqual(found.chips);
+    expect(stepView("vendor_lookup", found, true, data).title).toBe(
+      found.title.done,
+    );
+    expect(stepView("search_tokens", found, true, { results: [] }).title).toBe(
+      "Searched tokens",
+    );
+  });
+
+  it("identifies a missing Solana account only on an explicit successful lookup", () => {
+    const absent = { found: false };
+    const missing = stepView("svm_get_account_info", display, true, absent);
+    expect(missing.outcome).toBe("success");
+    expect(missing.chips.at(-1)?.label).toBe("Account not found");
+    for (const other of [
+      {},
+      { found: "false" },
+      { found: true },
+      { ...absent, error: "rpc" },
+    ]) {
+      expect(
+        stepView("svm_get_account_info", display, true, other).chips,
+      ).toEqual(display.chips);
+    }
+    expect(stepView("get_account", display, true, absent).chips).toEqual(
+      display.chips,
+    );
+  });
+
+  it("only identifies the host's specific stale-position failure", () => {
+    const error = {
+      code: "tool_call_failed",
+      message: "unavailable: position needs rediscovery",
+    };
+    const view = (value: unknown) =>
+      stepView("portfolio_read", display, true, { error: value });
+    expect(view(error)).toMatchObject({
+      outcome: "failed",
+      title: "Position needs refresh",
+    });
+    for (const message of [
+      error.message +
+        ". Refresh positions once for package example/reader and this wallet with fresh=true and no key.",
+      "position_not_found: No stored position has this key.",
+      "position_not_found: run portfolio_read to find a current key",
+    ]) {
+      expect(view({ ...error, message }).title).toBe("Position needs refresh");
+      expect(view({ ...error, message: "Other error " + message }).title).toBe(
+        "Checked portfolio holdings",
+      );
+    }
+    expect(view({ ...error, code: "unknown" }).title).toBe(
+      "Checked portfolio holdings",
+    );
+    expect(view({ ...error, message: error.message + " xyz" }).title).toBe(
+      "Checked portfolio holdings",
+    );
+  });
+
   it("labels failed reads and hides only unused top-level arguments in details", () => {
     const failed = stepView("portfolio_read", display, true, {
       ...result,
       is_error: true,
     });
-    expect(failed.title).toBe("Portfolio read failed");
+    expect(failed.title).toBe("Checked portfolio holdings");
     const args = JSON.stringify({
       topic: "Checked Fluid",
       view: "positions",

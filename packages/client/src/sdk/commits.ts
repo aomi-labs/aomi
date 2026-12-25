@@ -17,6 +17,7 @@ import {
   type CommitReview,
   type CommitSubmissionPhase,
   type CommitView,
+  type GroupPlan,
   type OnChainOutcome,
 } from "../commits";
 import type { CommitRefView } from "../commit-ref";
@@ -87,6 +88,11 @@ export class CommitHandle {
         ? this
         : new CommitHandle(view.commit_id, this.controller),
     );
+  }
+
+  /** How the batch is signed, including a transport already used by the leader. */
+  get groupPlan(): GroupPlan {
+    return this.controller.plan(this.view);
   }
 
   /** `view` as its card shows it: an unsettled member of an atomic group

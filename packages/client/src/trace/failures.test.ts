@@ -90,8 +90,13 @@ describe("foldRetries", () => {
 });
 
 describe("settleFailures", () => {
-  const step = (shown: Display, outcome: StepView["outcome"] = "success") => ({
+  const step = (
+    shown: Display,
+    outcome: StepView["outcome"] = "success",
+    tool?: string,
+  ) => ({
     view: {
+      tool,
       icon: shown.icon,
       title: shown.title.done,
       chips: shown.chips,
@@ -101,7 +106,11 @@ describe("settleFailures", () => {
       display: shown,
     } satisfies StepView,
   });
-  const read = step(display("Checked pool", [BASE, failedChip()]), "failed");
+  const read = step(
+    display("Checked pool", [BASE, failedChip()]),
+    "failed",
+    "evm_call",
+  );
   const action = step(
     display("Prepared swap", [BASE, failedChip()], 1),
     "failed",
@@ -121,9 +130,9 @@ describe("settleFailures", () => {
     ]);
   });
 
-  it("marks nothing as failed while the turn works", () => {
+  it("keeps what failed quiet while the turn may still make it good", () => {
     expect(seen([action, read, ok], { running: true })).toEqual([
-      ["Prepared swap", true, "No result"],
+      ["Prepared swap", true, "failed"],
       ["Checked pool", true, "No result"],
       ["Found route", true, "success"],
     ]);
@@ -149,13 +158,17 @@ describe("settleFailures", () => {
     const steps = settleFailures([reverted, ok], { running: true });
     expect(steps[0]).toBe(reverted);
     expect(leadOf(steps, ({ view }) => view)).toBe(reverted);
-    expect(leadOf([ok, action], ({ view }) => view)).toBe(ok);
-    expect(leadOf([action], ({ view }) => view)).toBe(action);
+    expect(leadOf([ok, action], ({ view }) => view)).toBe(action);
   });
 });
 
 describe("something that was to be saved", () => {
-  const step = (icon: Display["icon"], done: string, label?: string) => {
+  const step = (
+    icon: Display["icon"],
+    tool: string,
+    done: string,
+    label?: string,
+  ) => {
     const shown = {
       ...display(done, label ? [failedChip(label)] : [BASE], 3),
       icon,
@@ -163,6 +176,7 @@ describe("something that was to be saved", () => {
     return {
       view: {
         icon,
+        tool,
         title: done,
         chips: shown.chips,
         quiet: false,
@@ -172,16 +186,19 @@ describe("something that was to be saved", () => {
       } satisfies StepView,
     };
   };
-  const lost = step("glyph:clock", "Couldn’t save schedule", "Failed");
-  const saved = step("glyph:clock", "Saved schedule");
-  const read = step("glyph:coins", "Checked balance");
-  const code = step("glyph:code", "Code failed", "Code check failed");
+  const lost = step(
+    "glyph:clock",
+    "save_schedule",
+    "Couldn’t save schedule",
+    "Failed",
+  );
+  const saved = step("glyph:clock", "save_schedule", "Saved schedule");
+  const read = step("glyph:coins", "portfolio_read", "Checked balance");
   const lead = (...steps: { view: StepView }[]) =>
     leadOf(settleFailures(steps), ({ view }) => view)!.view.title;
 
   it("leads when it never was, whatever worked around it", () => {
-    expect(lead(code, lost, read)).toBe("Couldn’t save schedule");
-    expect(lead(read, code)).toBe("Checked balance");
+    expect(lead(lost, read)).toBe("Couldn’t save schedule");
   });
 
   it("goes quiet once a later try made it", () => {

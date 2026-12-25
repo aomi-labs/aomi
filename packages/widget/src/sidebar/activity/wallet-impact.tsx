@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "@/lib/cn";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
@@ -26,32 +26,27 @@ import {
   type ApprovalChange,
   type SupportedChain,
   pageRangeLabel,
-  isRevokedApproval,
   firstEvmChainId,
   assetFallback,
   balanceChangeNetwork,
+  solanaNetworkName,
   assetChangePresentation,
   formatAssetAmount,
   shownAssetAmount,
-  approvalLimit,
+  approvalValue,
   approvalScope,
-  isUnlimited,
+  validQuantity,
   SaidNetwork,
   focusRing,
 } from "./presentation";
-import { shortAddress } from "@aomi-labs/client";
+import { normalizeSolanaCluster, shortAddress } from "@aomi-labs/client";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
-import {
-  type Rounding,
-  groupedExact,
-  packageName,
-  shownAmount,
-} from "@aomi-labs/client/trace";
+import { addressKey, groupedExact, packageName } from "@aomi-labs/client/trace";
 import { formatDateTime, tokenChainLabel } from "@/lib/format";
-/** Rows a page: four, a swap's balance changes and its permission
- * together; fewer where the panel is short (`usePanelFit`). */
-export const ReviewPageSize = createContext(4);
+
+// A stable page keeps the same entries when a label expands or the rail resizes.
+const PAGE_SIZE = 4;
 
 function ReviewPager({
   current,
@@ -119,7 +114,7 @@ export function ImpactPanel({
   failed: boolean;
 }) {
   const [page, setPage] = useState(0);
-  const size = useContext(ReviewPageSize);
+  const size = PAGE_SIZE;
   const entries: Array<
     | { type: "balance"; value: BalanceChange }
     | { type: "approval"; value: ApprovalChange }
@@ -133,9 +128,18 @@ export function ImpactPanel({
         })),
         ...approvals.map((value) => ({ type: "approval" as const, value })),
       ];
+  // Only reorder a paged summary. Preserve relative order within each
+  // group and never change the request, its payload or signing order.
+  const permission = (row: (typeof entries)[number]) =>
+    row.type === "approval" ||
+    (row.type === "message" && row.value.kind === "allowance");
+  if (entries.length > size)
+    entries.sort((a, b) => Number(permission(b)) - Number(permission(a)));
   const pages = Math.max(1, Math.ceil(entries.length / size));
   const safePage = Math.min(page, pages - 1);
   const shown = entries.slice(safePage * size, safePage * size + size);
+  const elsewhere =
+    entries.filter(permission).length - shown.filter(permission).length;
   const heading = message
     ? messageHeading(message)
     : balanceChanges.length && approvals.length
@@ -161,6 +165,13 @@ export function ImpactPanel({
       <div className="mb-1 flex items-center gap-2">
         <p className="type-meta text-aomi-muted flex-1 font-medium">
           {heading}
+          {!message &&
+            request.type === "execute_evm" &&
+            approvals.length > 1 &&
+            approvals.every((a) => a.standard !== "spl_token") &&
+            " · in order"}
+          {elsewhere > 0 &&
+            ` · ${elsewhere} permission${elsewhere === 1 ? "" : "s"} on other pages`}
         </p>
         {pages > 1 ? (
           <ReviewPager
@@ -184,10 +195,11 @@ export function ImpactPanel({
           className="type-meta text-aomi-muted mb-1 truncate"
           title={addressOf(recipient)}
         >
-          To {chipName(recipient)}
+          {`To ${chipName(recipient)}`}
         </p>
       ) : null}
       <div
+        key={safePage}
         data-impact-rows={entries.length}
         // Changes that will not happen lose their gain and loss colors but stay
         // readable: they are the reason to stop.
@@ -211,13 +223,14 @@ export function ImpactPanel({
               key={`${entry.value.asset}-${entry.value.kind}-${entry.value.tokenId ?? "all"}-${index}`}
               approval={entry.value}
               request={request}
-              spender={spenderChip(details, entry.value.spender)}
+              spender={spenderChip(details, entry.value)}
             />
           ) : (
             <MessageEffect
               key={`${entry.value.kind}-${safePage}-${index}`}
               row={entry.value}
               tokens={message?.tokens}
+              reviewKind={message?.kind}
             />
           ),
         )}
@@ -248,7 +261,7 @@ export function ImpactPanel({
 }
 
 function AssetChange({
-  change,
+  change: effect,
   request,
   supportedChains,
   recipient,
@@ -259,6 +272,21 @@ function AssetChange({
   /** Who an outgoing change pays, from the card's `Recipient` detail. */
   recipient?: DisplayChip;
 }) {
+  const { packages } = useTraceAttribution();
+  // The host normally supplies a magnitude and a direction. A signed
+  // amount must agree with the direction. Never render a double sign.
+  const raw = typeof effect.amount === "string" ? effect.amount : "";
+  const signed = raw.startsWith("-")
+    ? "out"
+    : raw.startsWith("+")
+      ? "in"
+      : null;
+  const change: BalanceChange = {
+    ...effect,
+    amount: signed ? raw.slice(1) : raw,
+    direction: effect.direction ?? signed,
+  };
+  const network = useUnsaid(balanceChangeNetwork(change, request));
   const incoming = change.direction === "in";
   const outgoing = change.direction === "out";
   const chainId = change.chainId ?? firstEvmChainId(request);
@@ -282,37 +310,6 @@ function AssetChange({
         ? 9
         : 18
       : undefined);
-  const network = useUnsaid(balanceChangeNetwork(change, request));
-  const presentation = assetChangePresentation(change, symbol, decimals);
-  const unscaled = decimals == null && /^\d+$/.test(change.amount);
-  const amount = shownAssetAmount(change, decimals);
-  const assetName =
-    change.asset !== "native" &&
-    !change.tokenId &&
-    change.name?.trim() &&
-    change.name.trim().toLocaleLowerCase() !== symbol.toLocaleLowerCase()
-      ? change.name.trim()
-      : undefined;
-  const { packages } = useTraceAttribution();
-  const source = change.badge?.startsWith("package:")
-    ? change.badge.slice("package:".length)
-    : undefined;
-  // One short thing: who gets it, how a debt moved, where a deposit sits, or
-  // the token's own name.
-  const context = [
-    recipient
-      ? `To ${chipName(recipient)}`
-      : change.debt
-        ? presentation.verb
-        : source
-          ? `In ${packages?.find(({ id }) => id === source)?.label ?? packageName(source)}`
-          : assetName,
-    network,
-  ]
-    .filter((value): value is string => Boolean(value))
-    .join(" · ");
-
-  const tone = incoming ? "in" : outgoing ? "out" : "neutral";
   const mark = (
     <AssetMark
       standard={change.standard}
@@ -321,7 +318,51 @@ function AssetChange({
       symbol={ticker}
     />
   );
+  if (
+    (signed && change.direction !== signed) ||
+    !validQuantity(change.amount, decimals)
+  )
+    return (
+      <ChangeRow
+        testId="asset-effect"
+        mark={mark}
+        title={symbol}
+        line="Wallet change"
+        tone="neutral"
+      >
+        Amount unavailable
+      </ChangeRow>
+    );
+  const presentation = assetChangePresentation(change, symbol, decimals);
+  const unscaled = decimals == null && /^\d+$/.test(change.amount);
+  const amount = shownAssetAmount(change, decimals);
+  const sign = incoming ? "+" : outgoing ? "−" : "";
+  const amountLabel = change.uiMultiplier
+    ? `${sign}${amount.shown} ${symbol}`
+    : presentation.value;
+  const assetName =
+    change.asset !== "native" &&
+    !change.tokenId &&
+    change.name?.trim() &&
+    change.name.trim().toLocaleLowerCase() !== symbol.toLocaleLowerCase()
+      ? change.name.trim()
+      : undefined;
+  const source = change.badge?.startsWith("package:")
+    ? change.badge.slice("package:".length)
+    : undefined;
+  const underlying =
+    change.debt || recipient ? undefined : underlyingTicker(change);
+  // One short thing: who gets it, how a debt moved, where a deposit sits, or
+  // the token's own name.
+  const place = recipient
+    ? `To ${chipName(recipient)}`
+    : change.debt
+      ? presentation.verb
+      : source
+        ? `In ${packages?.find(({ id }) => id === source)?.label ?? packageName(source)}`
+        : assetName;
 
+  const tone = incoming ? "in" : outgoing ? "out" : "neutral";
   if (
     !change.tokenId &&
     change.standard !== "erc721" &&
@@ -331,12 +372,13 @@ function AssetChange({
       <ChangeRow
         testId="asset-effect"
         mark={mark}
-        title={change.debt && assetName ? assetName : symbol}
-        line={context || presentation.verb}
+        title={change.debt && assetName ? assetName : (underlying ?? symbol)}
+        line={place || presentation.verb}
+        network={network}
         lineTitle={
           recipient
             ? addressOf(recipient)
-            : [change.debt ? symbol : assetName, change.asset]
+            : [change.debt || underlying ? symbol : assetName, change.asset]
                 .filter(Boolean)
                 .join(" · ")
         }
@@ -344,7 +386,7 @@ function AssetChange({
         valueLabel={
           unscaled
             ? `${change.amount} raw units; token decimals unavailable`
-            : presentation.value
+            : amountLabel
         }
       >
         {unscaled ? (
@@ -354,9 +396,9 @@ function AssetChange({
         ) : (
           <span>
             <ExactAmount
-              sign={incoming ? "+" : outgoing ? "−" : ""}
-              shown={amount.shown}
-              exact={amount.raw}
+              shown={`${sign}${amount.shown}`}
+              exact={amount.raw && `${sign}${amount.raw}`}
+              className="max-w-full text-right wrap-anywhere whitespace-normal"
             />
             <span className="sr-only"> {symbol}</span>
           </span>
@@ -370,9 +412,9 @@ function AssetChange({
       <div className="min-w-0 flex-1">
         <p className="type-eyebrow text-aomi-muted">
           {presentation.verb}
-          {context ? (
+          {place || network ? (
             <span className="ml-1 tracking-normal normal-case">
-              · {context}
+              · {[place, network].filter(Boolean).join(" · ")}
             </span>
           ) : null}
         </p>
@@ -406,14 +448,27 @@ const TONE = {
  * same place, down through the wallet and the checks under them. */
 const rowClass = "flex min-h-13 min-w-0 items-center gap-3 py-1.5";
 
+/** The ticker a package's receipt token stands for, as its own symbol spells
+ * it ("USDC" in Aave's "aArbUSDCn"): the token whose mark it carries, with
+ * the package's in the corner. The hover keeps the exact ticker. */
+function underlyingTicker({ symbol, icon, badge }: BalanceChange) {
+  if (!symbol || !icon?.startsWith("token:") || !badge?.startsWith("package:"))
+    return;
+  const id = icon.slice("token:".length);
+  const at = symbol.toLowerCase().indexOf(id.toLowerCase());
+  return at < 0 ? undefined : symbol.slice(at, at + id.length);
+}
+
 /** One Wallet changes row: the asset's mark, its title over one muted line
- * (both ellipsize, never wrap), and its value at the end in `tone`'s colour.
- * Balance changes and permissions share it. */
+ * (the title and what the line says ellipsize; a network the heading has not
+ * named never does), and its value at the end in `tone`'s colour, always
+ * whole. Balance changes and permissions share it. */
 function ChangeRow({
   testId,
   mark,
   title,
   line,
+  network,
   lineTitle,
   tone,
   valueLabel,
@@ -423,6 +478,7 @@ function ChangeRow({
   mark: ReactNode;
   title: string;
   line: string;
+  network?: string;
   lineTitle?: string;
   tone: keyof typeof TONE;
   valueLabel?: string;
@@ -437,18 +493,21 @@ function ChangeRow({
         </p>
         <p
           className={cn(
-            "type-meta truncate",
+            "type-meta flex min-w-0",
             tone === "warning" ? TONE.warning : "text-aomi-muted",
           )}
-          title={lineTitle}
+          title={lineTitle ?? line}
         >
-          {line}
+          <span className="truncate">{line}</span>
+          {network ? (
+            <span className="shrink-0 whitespace-pre">{` · ${network}`}</span>
+          ) : null}
         </p>
       </div>
       <p
         className={cn(
           // What leaves and arrives is the largest thing on the card.
-          "type-section-page max-w-[60%] truncate text-right font-medium whitespace-nowrap tabular-nums",
+          "type-section-page max-w-[60%] min-w-0 text-right font-medium wrap-anywhere tabular-nums",
           TONE[tone],
         )}
         aria-label={valueLabel}
@@ -519,26 +578,36 @@ const chipName = (chip: DisplayChip) =>
 const addressOf = (chip: DisplayChip) =>
   "address" in chip ? chip.address : undefined;
 
-/** The spender as the card's details name it. */
+/** The spender as the card's details name it. Only a matching contract on
+ * this network can: a token's self-reported ticker and an address on another
+ * chain cannot identify it, nor can two different names. */
 function spenderChip(
   details: Display["details"],
-  spender: string,
+  { chainId, cluster, spender, standard }: ApprovalChange,
 ): DisplayChip | undefined {
-  return details?.find(
-    ({ label, chip }) =>
-      label === "Spender" &&
-      chip &&
-      "address" in chip &&
-      chip.address?.toLowerCase() === spender.toLowerCase(),
-  )?.chip;
+  const chain =
+    standard === "spl_token"
+      ? chainId == null && normalizeSolanaCluster(cluster)
+      : !cluster && chainId && `eip155:${chainId}`;
+  if (!chain) return;
+  const found = (details ?? []).flatMap(({ label, chip }) =>
+    label === "Spender" &&
+    chip?.kind === "contract" &&
+    (normalizeSolanaCluster(chip.chain) ?? chip.chain) === chain &&
+    addressKey(chip.address) === addressKey(spender)
+      ? [chip]
+      : [],
+  );
+  return new Set(found.map(chipName)).size === 1 ? found[0] : undefined;
 }
 
 /** The network's name, unless the request's heading has said it. */
 const useUnsaid = (network: string | undefined) =>
   useContext(SaidNetwork) === network ? undefined : network;
 
-/** A permission, as a Wallet changes row: the token, "<spender> can spend",
- * and the limit in neutral ink (nothing moves yet), or amber without one. */
+/** A permission, as a Wallet changes row: the token, what its spender can do,
+ * and the exact limit in neutral ink (nothing moves yet), or amber for broad
+ * authority and for a limit nobody could read. */
 function ApprovalEffect({
   approval,
   request,
@@ -549,18 +618,29 @@ function ApprovalEffect({
   spender?: DisplayChip;
 }) {
   const symbol =
-    approval.symbol ?? approval.name ?? assetFallback(approval.asset);
+    approval.symbol?.trim() ||
+    approval.name?.trim() ||
+    assetFallback(approval.asset);
+  const chains =
+    request.type === "execute_evm"
+      ? new Set(request.transactions.map((tx) => tx.chain_id))
+      : undefined;
+  const chainId =
+    approval.chainId ??
+    (chains?.size === 1 ? firstEvmChainId(request) : undefined);
   const network = useUnsaid(
-    approval.chainId
-      ? tokenChainLabel(`eip155:${approval.chainId}`)
-      : balanceChangeNetwork({ asset: approval.asset, amount: "0" }, request),
+    (approval.standard === "spl_token"
+      ? approval.cluster && approval.chainId == null
+        ? solanaNetworkName(approval.cluster)
+        : undefined
+      : chainId && !approval.cluster
+        ? tokenChainLabel(`eip155:${chainId}`)
+        : undefined) ?? "Network unknown",
   );
-  const line = [
-    `${spender?.label ?? shortAddress(approval.spender)} ${approvalScope(approval)}`,
-    network,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const value = approvalValue(approval);
+  const { limit, revoked, warning } = value;
+  const cleared = revoked && approval.kind === "token";
+  const address = approval.spender.trim();
 
   return (
     <ChangeRow
@@ -569,20 +649,36 @@ function ApprovalEffect({
         <AssetMark
           icon={approval.icon}
           symbol={approval.symbol ?? undefined}
-          Corner={isRevokedApproval(approval) ? ProhibitIcon : KeyIcon}
+          Corner={revoked ? ProhibitIcon : KeyIcon}
         />
       }
-      title={approval.tokenId ? `${symbol} #${approval.tokenId}` : symbol}
-      line={line}
-      lineTitle={[spender && chipName(spender), approval.spender]
-        .filter(Boolean)
-        .join(" · ")}
-      tone={isUnlimited(approval) ? "warning" : "neutral"}
+      title={
+        approval.kind === "token" && /^\d+$/.test(approval.tokenId ?? "")
+          ? `${symbol} #${approval.tokenId}`
+          : symbol
+      }
+      line={approvalScope(
+        approval,
+        value,
+        spender?.label ?? (address ? shortAddress(address) : undefined),
+      )}
+      network={network}
+      lineTitle={
+        cleared
+          ? undefined
+          : [spender && chipName(spender), approval.spender]
+              .filter(Boolean)
+              .join(" · ")
+      }
+      tone={warning ? "warning" : "neutral"}
     >
-      <ExactAmount
-        shown={approvalLimit(approval)}
-        exact={approvalLimit(approval, true)}
-      />
+      {limit ?? (
+        <span role="alert" className="text-aomi-warning-ink">
+          {approval.kind === "allowance"
+            ? "Limit unknown"
+            : "Permission unknown"}
+        </span>
+      )}
     </ChangeRow>
   );
 }
@@ -608,45 +704,76 @@ function tokenOf(tokens: MessageReview["tokens"], token: string) {
   )?.[1];
 }
 
-/** A token the map names with decimals reads as "500 USDC" (cut like chips
- * by `round`, in full when "exact"); otherwise its raw amount and short
- * address. */
+/** A signed bound is an integer in base units. Only its token label may fold. */
 function messageAmount(
   tokens: MessageReview["tokens"],
-  token: string,
-  amount: string,
-  round: Rounding | "exact" = "nearest",
-): string {
+  row: Extract<MessageReviewRow, { token: string }>,
+) {
+  const { token, amount } = row;
   const known = tokenOf(tokens, token);
-  if (known?.decimals == null) return `${amount} ${assetFallback(token)}`;
-  const value = formatAssetAmount(amount, known.decimals);
-  return `${round === "exact" ? value : shownAmount(value, round)} ${known.symbol?.trim() || assetFallback(token)}`;
+  const permission = row.kind === "allowance";
+  const unlimited = permission && row.unlimited;
+  if (
+    !validQuantity(amount, known?.decimals) ||
+    amount.includes(".") ||
+    (unlimited && !/[1-9]/.test(amount))
+  )
+    return (
+      <span role="alert" className="text-aomi-warning-ink">
+        {permission ? "Limit unknown" : "Amount unavailable"}
+      </span>
+    );
+  const prefix = permission ? "≤ " : row.kind === "receive" ? "+" : "−";
+  if (!unlimited && known?.decimals == null)
+    return `${prefix}${groupedExact(amount)} raw units · ${assetFallback(token)}`;
+  return (
+    <>
+      {unlimited
+        ? "No limit on"
+        : prefix +
+          groupedExact(formatAssetAmount(amount, known?.decimals))}{" "}
+      <span className="inline-block max-w-full truncate align-bottom">
+        {known?.symbol?.trim() || assetFallback(token)}
+      </span>
+    </>
+  );
 }
 
-/** Permit2's "never" (2^48 - 1) is past what a JS date can hold. */
-function until(seconds: number): string {
-  const at = formatDateTime(seconds);
-  return at === "–" ? "no expiry" : `until ${at}`;
+/** When a permission's signature lapses. EIP-2612 bounds the signature, not
+ * the allowance; Permit2 bounds the allowance itself. */
+function allowanceTime(
+  kind: MessageReview["kind"] | undefined,
+  seconds?: number,
+): string {
+  const valid = seconds != null && Number.isInteger(seconds) && seconds >= 0;
+  // Past what a date can hold.
+  const never = valid && seconds > 8_640_000_000_000;
+  if (kind === "permit")
+    return `${
+      !valid
+        ? "signature deadline unknown"
+        : never
+          ? "no signature deadline"
+          : `signature valid until ${formatDateTime(seconds)}`
+    } · no allowance expiry stated`;
+  if (kind !== "permit2" || !valid || seconds >= 2 ** 48)
+    return "expiry unknown";
+  if (seconds === 0) return "expires in the approval block";
+  return never ? "no expiry" : `until ${formatDateTime(seconds)}`;
 }
 
 /** One row of what a message signature allows, in the trade rows' layout. */
 function MessageEffect({
   row,
   tokens,
+  reviewKind,
 }: {
+  reviewKind?: MessageReview["kind"];
   row: MessageReviewRow;
   tokens: MessageReview["tokens"];
 }) {
   if (row.kind === "sell" || row.kind === "receive") {
     const incoming = row.kind === "receive";
-    // A guaranteed minimum rounds down, never promising more.
-    const value = messageAmount(
-      tokens,
-      row.token,
-      row.amount,
-      incoming && row.minimum ? "down" : "nearest",
-    );
-    const exact = messageAmount(tokens, row.token, row.amount, "exact");
     return (
       <div
         data-testid="message-effect"
@@ -655,7 +782,7 @@ function MessageEffect({
       >
         <AssetMark symbol={tokenOf(tokens, row.token)?.symbol} />
         <div className="min-w-0 flex-1">
-          <p className="type-meta text-aomi-muted truncate">
+          <p className="type-meta text-aomi-muted">
             {incoming
               ? row.minimum
                 ? "You receive at least"
@@ -665,39 +792,24 @@ function MessageEffect({
         </div>
         <p
           className={cn(
-            "type-section-page max-w-[65%] truncate text-right font-medium whitespace-nowrap tabular-nums",
+            "type-section-page max-w-[65%] min-w-0 text-right font-medium wrap-anywhere tabular-nums",
             incoming ? "text-aomi-success" : "text-aomi-danger",
           )}
-          title={groupedExact(exact)}
         >
-          <ExactAmount
-            sign={incoming ? "+" : "−"}
-            shown={value}
-            exact={exact}
-          />
+          {messageAmount(tokens, row)}
         </p>
       </div>
     );
   }
-  // A cap rounds up, never promising less than the signature allows.
-  const cap =
-    row.kind === "allowance" && !row.unlimited
-      ? (round: Rounding | "exact") =>
-          `≤ ${messageAmount(tokens, row.token, row.amount, round)}`
-      : undefined;
   const [Icon, eyebrow, title, detail, tone] =
     row.kind === "allowance"
       ? [
           KeyIcon,
           "Permission requested",
-          cap
-            ? cap("up")
-            : `No limit on ${tokenOf(tokens, row.token)?.symbol?.trim() || assetFallback(row.token)}`,
+          messageAmount(tokens, row),
           // A symbol is whatever the token contract says; the address isn't.
-          `${shortAddress(row.spender)} may spend token ${shortAddress(row.token)}${
-            row.expires_at ? ` · ${until(row.expires_at)}` : ""
-          }`,
-          cap ? "accent" : "warning",
+          `${shortAddress(row.spender)} may spend token ${shortAddress(row.token)} · ${allowanceTime(reviewKind, row.expires_at)}`,
+          row.unlimited ? "warning" : "accent",
         ]
       : row.kind === "sign_in"
         ? [
@@ -707,7 +819,13 @@ function MessageEffect({
             row.statement,
             "accent",
           ]
-        : [SignatureIcon, "Message", row.text, undefined, "neutral"];
+        : [
+            SignatureIcon,
+            Array.from(row.text).length >= 280 ? "Message preview" : "Message",
+            row.text,
+            undefined,
+            "neutral",
+          ];
   return (
     <div data-testid="message-effect" data-kind={row.kind} className={rowClass}>
       <span
@@ -727,16 +845,22 @@ function MessageEffect({
         <p className="type-eyebrow text-aomi-muted">{eyebrow}</p>
         <p
           className={cn(
-            "type-control font-medium",
-            row.kind === "text" ? "line-clamp-4 break-words" : "truncate",
+            "type-control font-medium wrap-anywhere",
+            row.kind === "text" && "line-clamp-4",
             tone === "warning" ? "text-aomi-warning-ink" : "text-aomi-fg",
           )}
-          title={groupedExact(cap?.("exact") ?? title)}
+          title={typeof title === "string" ? title : undefined}
         >
-          <ExactAmount shown={title} exact={cap?.("exact")} />
+          {title}
         </p>
         {detail ? (
-          <p className="type-meta text-aomi-muted truncate" title={detail}>
+          <p
+            className={cn(
+              "type-meta text-aomi-muted wrap-anywhere",
+              row.kind === "sign_in" && "line-clamp-2",
+            )}
+            title={detail}
+          >
             {detail}
           </p>
         ) : null}

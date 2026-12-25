@@ -130,7 +130,13 @@ export const Thread: FC = () => {
       key={onboarding ? "paged" : "vertical"}
       hasRuntime={Boolean(runtime)}
       canWelcome={Boolean(onboarding && !runtime?.threadLoadError)}
-      isReviewingAction={Boolean(runtime?.pendingActions.length)}
+      isReviewingAction={
+        // A question can arrive before its explanation. Keep following the
+        // transcript unless the reader left the bottom or a review is open.
+        runtime?.pendingActions.some(
+          (action) => action.request?.type !== "user_input",
+        ) ?? false
+      }
     />
   );
 };
@@ -1251,7 +1257,9 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
                     />
                   )}
                 </div>
-                {pause && isLast && <ContinueAfterPause />}
+                {pause && pause.offerContinue !== false && isLast && (
+                  <ContinueAfterPause />
+                )}
               </div>
             )}
 

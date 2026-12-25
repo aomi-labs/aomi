@@ -27,7 +27,6 @@ import {
   activeWorkDurationMs,
   phaseTimeMs,
   traceSegments,
-  hasWorked,
   isFinished,
   stepOutcome,
   isSignatureStep as signature,
@@ -107,12 +106,10 @@ function traceLines(items: readonly TraceItem[]): Segment[] {
   return lines;
 }
 
-/** For each segment, the calls of every burst before it. */
-const burstsBefore = (segments: readonly Segment[]) =>
-  segments.map((_, index) =>
-    segments
-      .slice(0, index)
-      .flatMap((segment) => (segment.kind === "burst" ? [segment.items] : [])),
+/** The calls of every burst in a stretch of the trace. */
+const burstsIn = (segments: readonly Segment[]) =>
+  segments.flatMap((segment) =>
+    segment.kind === "burst" ? [segment.items] : [],
   );
 
 export type WorkingTraceOutcome =
@@ -222,7 +219,14 @@ export const WorkingTrace: FC<{
   );
 
   const segments = useMemo(() => traceLines(items), [items]);
-  const before = useMemo(() => burstsBefore(segments), [segments]);
+  const around = useMemo(
+    () =>
+      segments.map((_, index) => ({
+        above: burstsIn(segments.slice(0, index)),
+        later: burstsIn(segments.slice(index + 1)),
+      })),
+    [segments],
+  );
   // Repeat network and wallet on each request when more than one is present.
   const multipleRequests = items.filter(signature).length > 1;
 
@@ -329,10 +333,6 @@ export const WorkingTrace: FC<{
     peel: !working,
     live: running,
   });
-  // The newest thing that worked: failures before it were got around.
-  const lastWorked = segments.findLastIndex(
-    (segment) => segment.kind === "burst" && segment.items.some(hasWorked),
-  );
 
   // Work seen live ends with a gesture. History is already at rest.
   const sawWork = useRef(false);
@@ -509,11 +509,11 @@ export const WorkingTrace: FC<{
                       above={
                         multipleRequests && signature(segment.items[0])
                           ? undefined
-                          : before[index]
+                          : around[index]!.above
                       }
                       live={running && index === segments.length - 1}
                       animate={running}
-                      recovered={index < lastWorked}
+                      later={around[index]!.later}
                     />
                   ),
                 )}

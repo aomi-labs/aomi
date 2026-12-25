@@ -71,9 +71,14 @@ describe("TransactionReview labels", () => {
     ).toBeEnabled();
     cleanup();
     show(transactions(3));
-    expect(
-      screen.getByRole("button", { name: "Send 3 transactions" }),
-    ).toBeEnabled();
+    const send = screen.getByRole("button", { name: "Send 3 transactions" });
+    expect(send).toBeEnabled();
+    expect(within(send).getByText("Send 3")).toHaveClass(
+      "@max-[14.5rem]/review:inline",
+    );
+    expect(within(send).getByText("Send 3 transactions")).toHaveClass(
+      "@max-[14.5rem]/review:hidden",
+    );
     cleanup();
     show(message, { approving: true });
     expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
@@ -296,10 +301,7 @@ describe("TransactionReview labels stay on one line", () => {
     const checks = screen.getByRole("button", {
       name: "Simulation passed · No coverage",
     });
-    expect(checks).toHaveAttribute(
-      "title",
-      "Simulation passed · No coverage",
-    );
+    expect(checks).toHaveAttribute("title", "Simulation passed · No coverage");
     expect(checks.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(within(checks).getByText("Passed")).toHaveAttribute(
       "aria-hidden",

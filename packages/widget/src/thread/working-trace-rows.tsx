@@ -117,6 +117,27 @@ const hasDetailOf = (view: StepView, argsText?: string, detailText?: string) =>
   (!view.portfolio &&
     (!!view.display?.details?.length || argsText !== undefined));
 
+// A failed call can echo a requested time or label as a "Result".
+// The flat row already shows every pill. Keep the last decoded field
+// when removing it would fall back to raw arguments and output.
+function rowDetails(view: StepView) {
+  const details = view.display?.details;
+  if (view.outcome !== "failed" || !details?.length) return details;
+  const kept = details.filter(
+    ({ label, chip, value }) =>
+      label !== "Result" ||
+      chip?.kind !== "text" ||
+      value != null ||
+      !view.chips.some(
+        (row) =>
+          row.kind === "text" &&
+          row.label === chip.label &&
+          row.icon === chip.icon,
+      ),
+  );
+  return kept.length ? kept : details;
+}
+
 /** What the host decoded: the function, each typed result field by name (an
  * address as the chip that names it), the staged call (an argument a line),
  * setup. A long value wraps, never cut. */
@@ -239,7 +260,11 @@ export const ToolStepRow: FC<{
     `step:${viewKey ?? view.title + (argsText ?? "")}`,
     false,
   );
-  const details = view.display?.details;
+  const details = rowDetails(view);
+  const count = members ? `${members.length} calls` : undefined;
+  const warning = view.chips.find(
+    (chip) => chip.kind === "text" && chip.icon === "glyph:warning",
+  )?.label;
   const hasDetail =
     members !== undefined || hasDetailOf(view, argsText, detailText);
   const bare = alone && hasDetail;
@@ -275,7 +300,15 @@ export const ToolStepRow: FC<{
           aria-expanded={hasDetail ? open : undefined}
           onClick={toggle}
           data-testid={testIds.traceStep}
-          className="aui-working-step-header group/step flex w-full min-w-0 items-center gap-2.5 text-left disabled:cursor-default"
+          data-group-size={members?.length}
+          aria-label={
+            count || warning
+              ? [view.title, count, warning, view.note ?? statusText(view)]
+                  .filter(Boolean)
+                  .join(", ")
+              : undefined
+          }
+          className="aui-working-step-header group/step -my-1.5 flex w-full min-w-0 scroll-mt-12 items-center gap-2.5 py-1.5 text-left disabled:cursor-default"
         >
           <Icon className="text-aomi-muted size-4 shrink-0" />
           <span
@@ -373,19 +406,30 @@ const MEMBERS = 4;
 /** What one member of a group is about, where, and what it found. */
 function memberParts(member: GroupMember, group: StepView) {
   const own = memberChips(member.view, group);
+  // Incomplete evidence stays in sight, and never counts as "nothing there".
+  const warning = own.find(
+    (chip) => chip.kind === "text" && chip.icon === "glyph:warning",
+  );
   const subject = SUBJECTS.flatMap(
-    (kind) => own.find((chip) => chip.kind === kind) ?? [],
+    (kind) => own.find((chip) => chip !== warning && chip.kind === kind) ?? [],
   )[0];
-  const rest = own.filter((chip) => chip !== subject);
+  const rest = own.filter((chip) => chip !== subject && chip !== warning);
   const place = rest.find((chip) => chip.kind === "chain");
   const found =
+    // What a quote came to, not what was put in.
+    rest.find(
+      (chip) =>
+        (chip.kind === "amount" || chip.kind === "unbound") &&
+        chip.basis === "quoted",
+    ) ??
     rest.find((chip) => chip.kind === "amount") ??
     rest.find((chip) => chip !== place);
   return {
     subject,
     place,
     found,
-    empty: !!found && isEmptyFinding(found),
+    warning,
+    empty: !warning && !!found && isEmptyFinding(found),
     icon: (subject && chipIcon(subject)) ?? member.view.icon,
   };
 }
@@ -447,7 +491,7 @@ const MEMBER_MARK =
  * its title) and what it found; it opens its own detail. */
 const GroupMemberRow: FC<
   ReturnType<typeof memberParts> & { member: GroupMember; arrives: boolean }
-> = ({ member, subject, place, found, empty, icon, arrives }) => {
+> = ({ member, subject, place, found, warning, empty, icon, arrives }) => {
   const { packages } = useTraceAttribution();
   const [open, setOpen] = useChatViewFlag(`member:${member.key}`, false);
   const { view, argsText, detailText } = member;
@@ -469,6 +513,12 @@ const GroupMemberRow: FC<
         disabled={!hasDetail}
         aria-expanded={hasDetail ? open : undefined}
         onClick={() => setOpen((value) => !value)}
+        aria-label={[
+          subject ? chipLabel(subject) : view.title,
+          ...[place, found, warning].flatMap((chip) =>
+            chip ? chipLabel(chip) : [],
+          ),
+        ].join(", ")}
         className={cn(
           "type-label group/member col-span-full grid min-h-9 grid-cols-subgrid items-center text-left font-normal disabled:cursor-default",
           empty ? "text-aomi-muted" : "text-aomi-fg",
@@ -484,6 +534,11 @@ const GroupMemberRow: FC<
           >
             {subject ? chipLabel(subject) : view.title}
           </span>
+          {warning && (
+            <span data-member-chip="text" className="text-aomi-muted shrink-0">
+              {chipLabel(warning)}
+            </span>
+          )}
           {hasDetail && (
             <CaretRightIcon
               className={cn(
@@ -543,17 +598,20 @@ const GroupMemberRow: FC<
  * not in the answer). `active` makes it the single live signal.
  */
 export const WorkingNote: FC<{
-  tools?: readonly TraceToolPart[];
+  tools: readonly TraceToolPart[];
+  workflow: boolean;
   text: string;
   animate: boolean;
   active?: boolean;
 }> = memo(function WorkingNote({
   tools,
+  workflow,
   text,
   animate,
   active = false,
 }: {
-  tools?: readonly TraceToolPart[];
+  tools: readonly TraceToolPart[];
+  workflow: boolean;
   text: string;
   animate: boolean;
   active?: boolean;
@@ -579,7 +637,7 @@ export const WorkingNote: FC<{
         )}
       >
         <TextMessagePartProvider text={text}>
-          <MarkdownText reply={!!tools} replyTools={tools} />
+          <MarkdownText reply={workflow || "labels"} replyTools={tools} />
         </TextMessagePartProvider>
       </div>
     </div>

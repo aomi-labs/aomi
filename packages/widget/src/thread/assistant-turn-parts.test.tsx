@@ -172,6 +172,42 @@ describe("AssistantTurnParts lifecycle", () => {
       vi.useRealTimers();
     }
   });
+  it("keeps the terminal status after a draft-only interruption and preserves a real answer", () => {
+    const draft = {
+      type: "tool-call",
+      argsText: "{}",
+      args: {},
+      toolName: "run_code",
+      toolCallId: "draft",
+      result: { error: { code: "invalid_program", phase: "draft" } },
+    } satisfies ToolCallMessagePart;
+    const turn = {
+      messageId: "turn:1",
+      running: false,
+      isLast: true,
+      events: [],
+      taskRuns: {},
+      metadata: { aomiFinalAnswerStartIndex: 1 },
+    };
+    for (const turnState of ["interrupted", "failed"] as const) {
+      expect(turnParts({ ...turn, content: [draft], turnState })).toMatchObject(
+        {
+          hasTrace: true,
+          traceItems: [],
+          live: false,
+          outcome: turnState,
+        },
+      );
+    }
+    const answer = { type: "text", text: "I couldn’t set the alert." } as const;
+    expect(
+      turnParts({ ...turn, content: [draft, answer], turnState: "complete" }),
+    ).toMatchObject({
+      hasTrace: false,
+      traceItems: [],
+      answerParts: [answer],
+    });
+  });
   it("omits internal tool lookup before grouping without moving the answer or hiding a failure", () => {
     const search = {
       type: "tool-call",
@@ -766,6 +802,34 @@ describe("AssistantTurnParts lifecycle", () => {
     state.pendingActions = [{ turn_id: "turn-1", request: { type: "sign" } }];
     view.rerender(<AssistantTurnParts />);
     expect(view.getByText("To sign")).toBeInTheDocument();
+  });
+
+  it("adds a late explanation to the open trace without settling the question", async () => {
+    state.turnState = "awaiting_action";
+    state.events = [
+      {
+        type: "turn_state_changed",
+        turn_id: "turn-1",
+        state: "awaiting_action",
+      },
+    ];
+    state.pendingActions = [
+      {
+        type: "action",
+        turn_id: "turn-1",
+        state: "pending",
+        request: { type: "user_input", kind: "form" },
+      },
+    ];
+    const view = render(<AssistantTurnParts />);
+    expect(view.getByText("Waiting for your input")).toBeInTheDocument();
+    state.answerText = "The name alone is ambiguous.";
+    view.rerender(<AssistantTurnParts />);
+    const explanation = await view.findByText(state.answerText);
+    expect(explanation).toBeVisible();
+    expect(explanation.closest(".aui-working-note")).toBeInTheDocument();
+    expect(view.container.querySelector(".aui-working-answer")).toBeNull();
+    expect(view.getByText("Waiting for your input")).toBeInTheDocument();
   });
 
   it("shows 'Waiting for your input' instead of 'To sign' when awaiting a user_input action", () => {

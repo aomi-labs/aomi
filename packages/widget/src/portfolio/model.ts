@@ -187,8 +187,19 @@ export function positionTitle(
     case "perp":
       return packageName(position.package, names);
     case "receipt":
-    case "vault":
-      return heldAs(position) ?? assets.join(" / ");
+    case "vault": {
+      // A share nothing names yet: its vault, never its address.
+      const held = position.legs.filter((leg) => leg.role === "held");
+      if (held.length > 0 && held.every((leg) => leg.symbol))
+        return held.map(legSymbol).join(", ");
+      return [
+        packageName(position.package, names),
+        assets.join(" / "),
+        position.kind === "vault" ? "vault" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
     case "claim":
       return `${assets.join(" / ")} to claim`;
     default:

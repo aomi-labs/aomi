@@ -4,6 +4,8 @@
 export {
   buildTraceItems,
   isFailedResult,
+  isFailedStep,
+  isRejectedDraft,
   isFinished,
   mergeTracePart,
   traceFromEvents,

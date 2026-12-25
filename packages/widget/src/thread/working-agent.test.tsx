@@ -12,8 +12,18 @@ vi.mock("./markdown-text", async () => {
     typeof import("@assistant-ui/react")
   >("@assistant-ui/react");
   return {
-    MarkdownText: ({ reply }: { reply?: boolean }) => (
-      <span data-reply={reply ? "true" : undefined}>
+    MarkdownText: ({
+      reply,
+      replyTools,
+    }: {
+      reply?: boolean | "labels";
+      replyTools?: { toolName: string }[];
+    }) => (
+      <span
+        data-reply={reply === true ? "true" : undefined}
+        data-labels={reply === "labels" ? "true" : undefined}
+        data-tools={replyTools?.map((t) => t.toolName).join(",")}
+      >
         {useMessagePartText().text}
       </span>
     ),
@@ -60,6 +70,51 @@ describe("WorkingAgent", () => {
     vi.useRealTimers();
   });
 
+  it("keeps completed research and resumed tasks distinct after the same final read", () => {
+    const child = (label: string, resumed = false) => (
+      <WorkingAgent
+        viewKey="research"
+        agentId="child"
+        active={false}
+        animate={false}
+        run={makeRun({
+          status: "completed",
+          label,
+          resumed,
+          steps: [
+            {
+              kind: "tool_call",
+              childSeq: 1,
+              toolName: "svm_get_account_info",
+              args: null,
+              resultPreview: "",
+              display: step("Checked", "token mint", { chips: [BASE] }),
+            },
+          ],
+        })}
+      />
+    );
+    const { container, rerender } = render(child("Check balances"));
+    const header = container.querySelector<HTMLElement>(
+      ".aui-working-agent-header",
+    )!;
+    expect(header).toHaveTextContent("Check balances");
+    expect(header).not.toHaveTextContent("token mint");
+    expect(header.querySelector("[data-chip]")).toBeNull();
+    rerender(child("Research pool", true));
+    expect(header).toHaveTextContent("Research pool · resumed");
+    fireEvent.click(header);
+    expect(container.querySelector(".aui-working-step")).toHaveTextContent(
+      "Checked token mint",
+    );
+    expect(header).toHaveTextContent("Research pool · resumed");
+    rerender(child(""));
+    if (header.getAttribute("aria-expanded") === "true")
+      fireEvent.click(header);
+    // Nothing names it, so what it last did still says something.
+    expect(header).toHaveTextContent("SubagentBase");
+  });
+
   it("keeps a recovered failure inside the workflow and leaves the report to the parent", () => {
     const run = makeRun({
       agent: "workflow",
@@ -100,6 +155,48 @@ describe("WorkingAgent", () => {
     fireEvent.click(header);
     expect(container.textContent).toContain("Failed");
     expect(container.textContent).not.toContain("Portfolio total");
+  });
+
+  it("uses only the current attempt's tools to render labels in a child note", () => {
+    const attempt = (callId: string, toolName: string) =>
+      makeRun({
+        callId,
+        status: "completed",
+        steps: [
+          {
+            kind: "tool_call",
+            childSeq: 1,
+            toolName,
+            args: null,
+            resultPreview: "",
+            display: step("Checked", "price", { chips: [BASE] }),
+          },
+          { kind: "note", childSeq: 2, text: "Result {{out:abc/x0}}" },
+        ],
+      });
+    const { container } = render(
+      <ChatViewContext.Provider
+        value={{ threadId: "chat", store: createChatViewStore() }}
+      >
+        <WorkingAgent
+          viewKey="call-1"
+          agentId="child"
+          run={{
+            ...attempt("call-2", "evm_call"),
+            earlier: [attempt("call-1", "portfolio_read")],
+          }}
+          active={false}
+          animate={false}
+        />
+      </ChatViewContext.Provider>,
+    );
+    fireEvent.click(container.querySelector(".aui-working-agent-header")!);
+    expect(
+      Array.from(container.querySelectorAll("[data-labels]"), (note) =>
+        note.getAttribute("data-tools"),
+      ),
+    ).toEqual(["portfolio_read", "evm_call"]);
+    expect(container.querySelector("[data-reply]")).toBeNull();
   });
 
   it("keeps a retry detail open when an earlier invocation gains a late note", () => {
@@ -635,7 +732,7 @@ describe("WorkingAgent", () => {
         },
         {
           kind: "tool_call",
-          toolName: "get_transaction",
+          toolName: "evm_call",
           args: {},
           resultPreview: '{"error":"not found"}',
           display: failedRead,
@@ -921,9 +1018,8 @@ describe("WorkingAgent", () => {
     rerender(
       trace({ ...simulation, chips: [status("failed", "Failed")] }, true),
     );
-    // The preparation leads; the failure is in the list.
-    expect(header).not.toHaveTextContent("Failed");
-    expect(container).toHaveTextContent("Failed");
+    // No later try worked, so the failure is what it came to.
+    expect(header).toHaveTextContent("Failed");
     expect(header).not.toHaveTextContent("0.09976");
   });
 

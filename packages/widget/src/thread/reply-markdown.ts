@@ -1,5 +1,9 @@
 import { replyPrompts } from "@aomi-labs/client/trace";
-import { parseAomiReference } from "@aomi-labs/client";
+import {
+  parseAomiReference,
+  shortAddress,
+  tokenChainLabel,
+} from "@aomi-labs/client";
 
 type Node = {
   type: string;
@@ -25,7 +29,7 @@ const literal = (value: string): Node => ({ type: "text", value });
 
 /** Parse only text leaves and completed, bounded fences. No raw HTML pass,
  * no SVG from the model, no rewriting inside URLs or code samples. */
-export function remarkReply({ running = false } = {}) {
+export function remarkReply({ running = false, labelsOnly = false } = {}) {
   return (tree: Node, file: { value: unknown }) => {
     const source = String(file.value);
     let remaining = 64;
@@ -33,6 +37,7 @@ export function remarkReply({ running = false } = {}) {
     function visit(node: Node): Node[] {
       if (skip.has(node.type)) return [node];
       if (node.type === "code") {
+        if (labelsOnly) return [node];
         const body = node.value ?? "";
         if (!node.position) return [node];
         const raw = source.slice(
@@ -91,13 +96,26 @@ export function remarkReply({ running = false } = {}) {
       let i = 0;
       for (const match of node.value.matchAll(/\{\{([^{}\s]{1,240})\}\}/g)) {
         const id = match[1]!;
-        if (!parseAomiReference(id)) continue;
+        const ref = parseAomiReference(id);
+        if (!ref) continue;
         if (match.index! > i)
           parts.push(literal(node.value.slice(i, match.index)));
-        parts.push({
-          type: "replyLabel",
-          data: { hName: "span", hProperties: { "data-reply-id": id } },
-        });
+        // A delegated note may quote a ticker or an address. Only a scoped
+        // host result may supply the identity behind a rich label.
+        if (labelsOnly && ref.kind !== "out") {
+          const label =
+            "address" in ref
+              ? tokenChainLabel(ref.chain) + " " + shortAddress(ref.address)
+              : ref.kind === "chain"
+                ? tokenChainLabel(ref.value)
+                : ref.value;
+          parts.push(literal(label));
+        } else {
+          parts.push({
+            type: "replyLabel",
+            data: { hName: "span", hProperties: { "data-reply-id": id } },
+          });
+        }
         i = match.index! + match[0].length;
         if (--remaining === 0) break;
       }
@@ -127,7 +145,7 @@ export function remarkReply({ running = false } = {}) {
     const plan = tree.children?.findLast(
       (node) => node.data?.hProperties["data-reply-block"] === "plan",
     )?.data?.hProperties["data-reply-body"];
-    if (offer && !running)
+    if (offer && !running && !labelsOnly)
       tree.children!.push({
         type: "offerSignIn",
         data: {
@@ -141,7 +159,7 @@ export function remarkReply({ running = false } = {}) {
           },
         },
       });
-    else if (prompts.length && !running)
+    else if (prompts.length && !running && !labelsOnly)
       tree.children?.push({
         type: "replyPrompts",
         data: {

@@ -244,6 +244,33 @@ describe("CommitSignPanel", () => {
     },
   );
 
+  it.each(["evm:1", "evm-message:1"])(
+    "keeps an unavailable %s request rejectable without a wallet",
+    async (stage_id) => {
+      const initial = view({ stage_id, review: null, action: null });
+      const { handle, writes } = await open(initial, {
+        ...initial,
+        version: initial.version + 1,
+        state: "rejected",
+      });
+      render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+      expect(
+        screen.getByRole("heading", { name: "Review unavailable" }),
+      ).toBeTruthy();
+      expect(screen.getByText(/request can’t be signed/)).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: /Sign|Send|Approve/ }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toEqual({
+        path: `/v1/commits/${ref}/reject`,
+        body: { version: initial.version },
+      });
+      expect(signTransaction).not.toHaveBeenCalled();
+    },
+  );
+
   it("renders the review with its origin and signs the reviewed version", async () => {
     const { handle, writes } = await open(
       view(),
@@ -499,6 +526,7 @@ describe("CommitSignPanel · sequential batch", () => {
   >;
   const batchReview = {
     ...review,
+    version: 3,
     request: {
       ...request,
       transactions: [
@@ -576,6 +604,49 @@ describe("CommitSignPanel · sequential batch", () => {
       batch: "batch_1",
     })),
   };
+
+  it("queues a later member only while it needs a separate request", async () => {
+    const { handle } = await openBatch("confirmed");
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(screen.getAllByText("Queued")).toHaveLength(1);
+    expect(
+      screen.getByLabelText(/not signed.*Waiting for previous transaction/),
+    ).toBeTruthy();
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("keeps a sent bundle together when the wallet can no longer bundle", async () => {
+    const views = new Map([
+      [
+        ref,
+        leg(0, {
+          action: null,
+          wallet_attempt: {
+            attempt_id: "prior",
+            state: "observing",
+            transport: "send_calls",
+            transaction_id: null,
+            failure_code: null,
+          },
+        }),
+      ],
+      [second, leg(1, { action: null })],
+    ]);
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) =>
+      Response.json(views.get(new URL(String(input)).pathname.split("/")[3]!)),
+    );
+    handle = await new AomiCommits(
+      new AomiClient({ baseUrl: "https://api.example", guest: false, fetch }),
+    ).get(ref);
+    handle.canSign({ canWalletSendCalls: () => false });
+    expect(handle.members[1]?.groupPlan).toMatchObject({
+      transport: "send_calls",
+      atomic: false,
+    });
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(screen.queryByText("Queued")).toBeNull();
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
 
   it("opens one matching workflow review and never signs on mount", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {

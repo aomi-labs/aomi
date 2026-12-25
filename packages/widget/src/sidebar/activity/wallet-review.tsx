@@ -112,6 +112,7 @@ function walletMismatchMessage(failureCode: string | null | undefined): string {
 // Progress phases (wallet prompt, network switch, waiting on a predecessor)
 // already show in the Submit button and the transaction card's progress bar.
 const NOTICE_PHASES = new Set([
+  "unavailable",
   "checking_submission",
   "rejected",
   "failed",
@@ -422,6 +423,15 @@ export function WalletReview({
   const wouldFail =
     "simulation" in review.request &&
     review.request.simulation.status === "failed";
+  // An old, unsigned manual review will never become ready. Rejection
+  // releases the queue without resubmitting or abandoning an in-flight send.
+  const canRejectUnavailable =
+    lifecycle?.phase === "unavailable" &&
+    liveCommit?.state === "needs_signature" &&
+    liveCommit.signing_mode !== "auto" &&
+    !liveCommit.action &&
+    !recoveringExistingAttempt &&
+    !liveCommit.transaction_id;
   const status = signatureAdmissionUnavailable
     ? MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE
     : walletMismatch
@@ -434,9 +444,11 @@ export function WalletReview({
           : `Execution blocked: ${eligibility.reason ?? "review failed"}`
         : eligibilityBlocksNewAttempt && eligibility?.state === "unresolved"
           ? eligibility.reason
-          : lifecycle && NOTICE_PHASES.has(lifecycle.phase)
-            ? lifecycle.label
-            : refused?.reason;
+          : canRejectUnavailable
+            ? "Review unavailable. Reject this request and ask for a new review."
+            : lifecycle && NOTICE_PHASES.has(lifecycle.phase)
+              ? lifecycle.label
+              : refused?.reason;
   const statusIsRefusal = Boolean(refused) && status === refused?.reason;
   // While a send runs, progress counts the groups pinned at the click.
   const groups = batchSubmission?.batches ?? queuedBatches;
@@ -479,7 +491,9 @@ export function WalletReview({
         }
         connect={signerSwitch.connect}
         note={signerSwitch.note}
-        rejectDisabled={Boolean(liveCommit && !liveCommit.action)}
+        rejectDisabled={Boolean(
+          liveCommit && !liveCommit.action && !canRejectUnavailable,
+        )}
         onDismiss={
           checkingSubmission && liveCommit && onDismiss
             ? () => {

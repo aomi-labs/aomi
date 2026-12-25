@@ -449,34 +449,43 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
       ? "failed"
       : (run?.status ?? fallback.status);
   const live = status === "running";
-  const label =
-    asText(asRecord(tool?.result)?.workflow_name) ||
-    asText(run?.label) ||
-    fallback.label ||
-    (workflow ? "Run workflow" : "Subagent");
+  const taskName = asText(run?.label) || fallback.label;
+  const label = workflow
+    ? asText(asRecord(tool?.result)?.workflow_name) ||
+      taskName ||
+      "Run workflow"
+    : taskName
+      ? taskName + (run?.resumed && !run.earlier?.length ? " · resumed" : "")
+      : "Subagent";
 
   const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
   // Draft IDs belong to one attempt. A retry may use the same IDs.
-  const { rows, steps, current, childTools } = useMemo(() => {
-    const renderSteps = (attempt: TaskRunState) =>
-      activityRows(
+  const { rows, steps, current } = useMemo(() => {
+    const renderSteps = (attempt: TaskRunState) => {
+      const { steps, rows } = activityRows(
         activityItems(visibleAgentSteps(attempt, workflow)),
         wallets,
         `${viewKey}:${attempt.callId}`,
         attempt.status === "running",
       );
+      // References are local to the attempt, even if a retry reuses IDs.
+      const tools = steps.flatMap(({ item }) =>
+        item.kind === "tool" ? [item.tool] : [],
+      );
+      return {
+        steps,
+        rows: rows.map((row) => ("text" in row ? { ...row, tools } : row)),
+      };
+    };
     const current = renderSteps(
       run && (run.steps.length || !fallback.steps.length) ? run : fallback,
     );
     const attempts = [...(run?.earlier ?? []).map(renderSteps), current];
-    const rows = attempts.flatMap((attempt) => attempt.rows);
-    const steps = attempts.flatMap((attempt) => attempt.steps);
-    const childTools = workflow
-      ? current.steps.flatMap(({ item }) =>
-          item.kind === "tool" ? [item.tool] : [],
-        )
-      : undefined;
-    return { rows, steps, current, childTools };
+    return {
+      rows: attempts.flatMap((attempt) => attempt.rows),
+      steps: attempts.flatMap((attempt) => attempt.steps),
+      current,
+    };
   }, [run, wallets, fallback, workflow, viewKey]);
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
@@ -488,7 +497,15 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
       : current.steps,
     ({ view }) => view,
   );
-  const chips = open ? [] : agentChips(latest?.view, status, stagedCount);
+  // The last thing a finished helper looked up isn't what its task came to.
+  const research =
+    !workflow &&
+    !!taskName &&
+    status === "completed" &&
+    stagedCount === 0 &&
+    latest?.view.outcome !== "failed";
+  const chips =
+    open || research ? [] : agentChips(latest?.view, status, stagedCount);
   // Children only animate the first time they are shown, so reopening a folded
   // row replays nothing. A row that mounted already-finished never animates.
   const animatedCount = useRef(animate ? 0 : Number.MAX_SAFE_INTEGER);
@@ -557,7 +574,8 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
                 <WorkingNote
                   key={entry.key}
                   text={entry.text}
-                  tools={childTools}
+                  tools={entry.tools}
+                  workflow={workflow}
                   animate={childAnimate}
                   active={childActive}
                 />

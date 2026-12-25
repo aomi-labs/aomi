@@ -533,29 +533,72 @@ describe("code tool calls", () => {
       occurred_at: 101,
     }) as Event;
 
-  it("drops only a compile error after a later tool succeeds", () => {
-    const invalid = {
+  const rejected = (id: string, value: unknown) =>
+    ({
       ...result(true),
-      tool_call_id: "bad",
-      event_id: "bad",
+      tool_call_id: id,
+      event_id: id,
       sequence: 0,
-      tool_result: [
-        "Checked data",
-        JSON.stringify({ error: { code: "invalid_program" } }),
-      ],
+      tool_result: ["Checked data", JSON.stringify(value)],
+    }) as Event;
+  const draft = { error: { code: "invalid_program", phase: "draft" } };
+
+  it("never shows a draft, even before a retry or when the turn stops", () => {
+    const start = {
+      type: "tool_update",
+      tool_name: "run_code",
+      call_id: "bad",
+      id: "p",
     } as Event;
-    expect(traceFromEvents([invalid])).toHaveLength(1);
-    expect(traceFromEvents([invalid, phase(1)])).toHaveLength(2);
-    expect(traceFromEvents([invalid, phase(1, false)])).toHaveLength(2);
-    expect(traceFromEvents([invalid, phase(1, true)])).toMatchObject([
-      { key: "code:read:1" },
+    const prefix = [start, rejected("bad", draft), rejected("bad2", draft)];
+    for (let i = 1; i <= prefix.length; i++)
+      expect(traceFromEvents(prefix.slice(0, i))).toEqual([]);
+    for (const ok of [undefined, true, false])
+      expect(traceFromEvents([...prefix, phase(1, ok)])).toMatchObject([
+        { key: "code:read:1" },
+      ]);
+    expect(traceFromEvents([...prefix, result(false)])).toMatchObject([
+      { key: "read" },
     ]);
-    const runtime = {
-      ...result(true),
-      tool_call_id: "bad",
-      sequence: 0,
+  });
+
+  it("keeps consequences, unclassified refusals and runtime errors after unrelated success", () => {
+    for (const value of [
+      { error: { code: "reference_unresolved" } },
+      { error: { code: "program_check_failed" } },
+      { ...draft, step_discarded: [{ ids: [1] }] },
+      { ...draft, steps: [{ ok: false }] },
+    ]) {
+      const bad = rejected("bad", value);
+      expect(traceFromEvents([bad, phase(1, true)])).toMatchObject([
+        { key: "bad" },
+        { key: "code:read:1" },
+      ]);
+    }
+    const discard = rejected("read", {
+      error: { code: "program_drafts_discarded" },
+    });
+    expect(traceFromEvents([phase(1, false), discard])).toHaveLength(2);
+  });
+
+  it("hides a script that called no tool, unless it staged or failed", () => {
+    const script = (value: object) =>
+      traceFromEvents([rejected("calc", value)]);
+    expect(script({ steps: [], staged_count: 0 })).toEqual([]);
+    expect(script({ steps: [], staged_count: 1 })).toHaveLength(1);
+    expect(script({ steps: [], error: { code: "timeout" } })).toHaveLength(1);
+  });
+
+  it("ignores delayed parent progress after a finished calculation", () => {
+    const late = {
+      type: "tool_update",
+      tool_name: "run_code",
+      call_id: "read",
+      id: "p",
     } as Event;
-    expect(traceFromEvents([runtime, phase(1, true)])).toHaveLength(2);
+    expect(traceFromEvents([result(false), late])).toEqual(
+      traceFromEvents([result(false)]),
+    );
   });
 
   it("keeps the previous group stable as live prose is persisted before its code result", () => {

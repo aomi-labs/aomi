@@ -1,8 +1,13 @@
 import { createContext, type FC, type SVGProps } from "react";
 import type { ActionRequest, CommitView } from "@aomi-labs/client";
-import { AomiApiError, isAomiError, shortAddress } from "@aomi-labs/client";
-import { shownAmount } from "@aomi-labs/client/trace";
+import {
+  AomiApiError,
+  isAomiError,
+  normalizeSolanaCluster,
+  shortAddress,
+} from "@aomi-labs/client";
 import { tokenChainLabel } from "@/lib/format";
+import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
 
 /**
  * Commit Service holds the transaction the wallet sent: it is submitted, or
@@ -82,14 +87,14 @@ export function assetChangePresentation(
     return {
       verb: zeroCounterparty
         ? incoming
-          ? "NFT minted"
+          ? "Expected NFT mint"
           : outgoing
-            ? "NFT burned"
+            ? "NFT burn"
             : "NFT change"
         : incoming
-          ? "NFT received"
+          ? "Expected NFT transfer in"
           : outgoing
-            ? "NFT sent"
+            ? "NFT transfer out"
             : "NFT change",
       value: `${collection}${change.tokenId ? ` #${change.tokenId}` : ""}`,
       detail: zeroCounterparty
@@ -106,14 +111,14 @@ export function assetChangePresentation(
     return {
       verb: zeroCounterparty
         ? incoming
-          ? "Collectible minted"
+          ? "Expected collectible mint"
           : outgoing
-            ? "Collectible burned"
+            ? "Collectible burn"
             : "Collectible change"
         : incoming
-          ? "Collectible received"
+          ? "Expected collectible transfer in"
           : outgoing
-            ? "Collectible sent"
+            ? "Collectible transfer out"
             : "Collectible change",
       value: `${incoming ? "+" : outgoing ? "−" : ""}${formatAssetAmount(change.amount, 0)} × ${collection}${change.tokenId ? ` #${change.tokenId}` : ""}`,
       detail: zeroCounterparty
@@ -143,54 +148,115 @@ export function assetChangePresentation(
   };
 }
 
-/** What a permission lets its spender do, after the spender's name. */
-export function approvalScope(approval: ApprovalChange): string {
-  const can = isRevokedApproval(approval) ? "can no longer" : "can";
-  if (approval.kind === "operator") return `${can} move the whole collection`;
-  if (approval.kind === "token") return `${can} move this NFT`;
-  return `${can} spend${isUnlimited(approval) ? " all of it" : ""}`;
+const isCollectionStandard = (standard: ApprovalChange["standard"]) =>
+  ["erc721", "erc1155", "erc721_or_erc1155"].includes(standard);
+
+/** A permission's line: what its spender can do with the asset. */
+export function approvalScope(
+  approval: ApprovalChange,
+  { limit, revoked, warning }: ReturnType<typeof approvalValue>,
+  who = "Unknown spender",
+): string {
+  const can = `${who} can${revoked ? " no longer" : ""}`;
+  if (approval.kind === "allowance")
+    return `${can} spend${warning ? " all of it" : ""}`;
+  if (!limit) return `Permission for ${who}`;
+  if (approval.kind === "token")
+    return revoked ? "Approval for this NFT" : `${can} move this NFT`;
+  return approval.standard === "spl_token"
+    ? `${who} will own this token account`
+    : `${can} move the whole collection`;
 }
 
-/** Only the backend's `unlimited` flag reads as no limit; a finite cap,
- * however large, shows its number. */
-export const isUnlimited = (approval: ApprovalChange) =>
-  approval.kind === "allowance" &&
-  Boolean(approval.unlimited) &&
-  !isRevokedApproval(approval);
-
-/** A permission's value at its row's end: the spending limit (rounded up
- * like chips, since it is a cap; in full when `exact`), "No limit",
- * "Revoked", or "Allowed" for NFT access. */
-export function approvalLimit(approval: ApprovalChange, exact = false): string {
-  if (isRevokedApproval(approval)) return "Revoked";
-  if (approval.kind !== "allowance") return "Allowed";
-  if (isUnlimited(approval)) return "No limit";
-  // A cap nobody could read is never a cap of nothing.
-  if (approval.amount == null) return "Limit unknown";
-  const amount = formatAssetAmount(
-    approval.amount,
-    approval.decimals ?? undefined,
-  );
-  return exact ? amount : shownAmount(amount, "up");
-}
-
-export function isRevokedApproval(approval: ApprovalChange): boolean {
+/** Base units need a token scale. Keep already-decimal values as given. */
+export function validQuantity(
+  amount: string | null | undefined,
+  decimals?: number | null,
+): amount is string {
   return (
-    approval.approved === false ||
-    approval.amount === "0" ||
-    (approval.kind === "token" && isZeroAddress(approval.spender))
+    typeof amount === "string" &&
+    /^\d+(?:\.\d+)?$/.test(amount) &&
+    (decimals == null ||
+      (Number.isInteger(decimals) && decimals >= 0 && decimals <= 255))
   );
+}
+
+/** A permission's value at its row's end: the exact spending limit, "No
+ * limit", "Revoked", or "Allowed" for NFT access. No `limit` when the host's
+ * facts do not say: a cap nobody could read is never a cap of nothing. An SPL
+ * delegate can remain assigned with a spending limit of zero. */
+export function approvalValue(approval: ApprovalChange): {
+  limit?: string;
+  revoked?: true;
+  warning?: true;
+} {
+  const { kind, standard, approved, unlimited, amount, decimals, tokenId } =
+    approval;
+  const revoked = { limit: "Revoked", revoked: true } as const;
+  // An NFT's approval is cleared by granting it to nobody, whoever had it.
+  const cleared = { limit: "Cleared", revoked: true } as const;
+  if (
+    !approval.spender.trim() ||
+    (approved === false && unlimited) ||
+    (standard === "spl_token" ? approval.chainId != null : !!approval.cluster)
+  )
+    return {};
+  if (kind !== "allowance") {
+    if (approved == null || amount != null) return {};
+    if (kind === "token") {
+      if (
+        standard !== "erc721" ||
+        !/^\d+$/.test(tokenId ?? "") ||
+        unlimited ||
+        approved === isZeroAddress(approval.spender)
+      )
+        return {};
+      return approved ? { limit: "Allowed" } : cleared;
+    }
+    if (kind !== "operator" || tokenId != null) return {};
+    if (standard === "spl_token")
+      return approved ? { limit: "Full control", warning: true } : {};
+    if (!isCollectionStandard(standard)) return {};
+    return approved ? { limit: "Allowed", warning: true } : revoked;
+  }
+
+  if (
+    (standard !== "erc20" && standard !== "spl_token") ||
+    tokenId != null ||
+    (amount != null && !validQuantity(amount, decimals))
+  )
+    return {};
+  const zero = amount != null && !/[1-9]/.test(amount);
+  if (approved === false) return amount == null || zero ? revoked : {};
+  if (unlimited) return zero ? {} : { limit: "No limit", warning: true };
+  if (amount == null) return {};
+  if (zero) {
+    if (standard === "spl_token") return { limit: "0" };
+    return approved ? {} : revoked;
+  }
+  return {
+    limit:
+      decimals == null && !amount.includes(".")
+        ? `${groupedExact(amount)} raw units`
+        : groupedExact(formatAssetAmount(amount, decimals ?? undefined)),
+  };
 }
 
 export function isZeroAddress(value: string | null | undefined): boolean {
   return Boolean(value && /^0x0{40}$/i.test(value));
 }
 
+/** A cluster by its network's name; one nobody knows by its own label. */
+export function solanaNetworkName(cluster: string): string {
+  const known = normalizeSolanaCluster(cluster);
+  return known ? tokenChainLabel(known) : cluster;
+}
+
 export function balanceChangeNetwork(
   change: BalanceChange,
   request: ActionRequest,
 ): string | undefined {
-  if (change.cluster) return tokenChainLabel(`solana:${change.cluster}`);
+  if (change.cluster) return solanaNetworkName(change.cluster);
   const chainId = change.chainId ?? firstEvmChainId(request);
   return chainId ? tokenChainLabel(`eip155:${chainId}`) : undefined;
 }
@@ -280,28 +346,45 @@ export function reviewErrorTitle(error: unknown): string {
     : message;
 }
 
-/** A balance change's amount as the wallet shows it: a Solana scaled-UI
- * token (a tokenized stock) multiplies its raw amount for display. `raw`
- * says what moved underneath when that differs, else the exact amount when
- * `shown` rounds it (`shownAmount`, the rule chips follow). */
+/** An amount for a review row: every whole digit, then four decimals (below
+ * one, four significant digits). One that would read as zero stays exact. */
+function reviewAmount(exact: string): string {
+  const match = /^(\d+)\.(\d+)$/.exec(exact);
+  if (!match) return groupedExact(exact);
+  const [, whole, fraction] = match;
+  const zeros = /^0*$/.test(whole) ? /^0*/.exec(fraction)![0].length : 0;
+  const places = zeros + 4;
+  if (fraction.length <= places || zeros === fraction.length)
+    return groupedExact(exact);
+  const kept = BigInt(whole + fraction.slice(0, places));
+  const rounded = kept + BigInt(fraction[places]! >= "5" ? 1 : 0);
+  return groupedExact(formatAssetAmount(rounded.toString(), places));
+}
+
+/** The amount as a review row shows it (`reviewAmount`), with `raw` the exact
+ * one when that cut anything. A scaled-UI token also discloses the underlying
+ * quantity. Multiply the two supplied decimals without a float round-trip. */
 export function shownAssetAmount(
   change: Pick<BalanceChange, "amount" | "uiMultiplier">,
   decimals?: number,
 ): { shown: string; raw?: string } {
   const amount = formatAssetAmount(change.amount, decimals);
-  const multiplier = Number(change.uiMultiplier);
-  if (
-    !Number.isFinite(multiplier) ||
-    multiplier <= 0 ||
-    multiplier === 1 ||
-    decimals == null
-  ) {
-    const shown = shownAmount(amount);
-    return shown === amount ? { shown } : { shown, raw: amount };
-  }
+  const cut = (exact: string) => {
+    const shown = reviewAmount(exact);
+    return shown === groupedExact(exact) ? { shown } : { shown, raw: exact };
+  };
+  const multiplier = change.uiMultiplier;
+  if (!multiplier || /^1(?:\.0+)?$/.test(multiplier)) return cut(amount);
+  if (!validQuantity(multiplier) || !/[1-9]/.test(multiplier))
+    return { shown: `${groupedExact(amount)} unscaled` };
+  const scale = (value: string) => value.split(".")[1]?.length ?? 0;
+  const product =
+    BigInt(amount.replace(".", "")) * BigInt(multiplier.replace(".", ""));
   return {
-    shown: shownAmount((Number(amount) * multiplier).toFixed(decimals)),
-    raw: `${amount} raw × ${Number(multiplier.toPrecision(6))} display multiplier`,
+    shown: reviewAmount(
+      formatAssetAmount(product.toString(), scale(amount) + scale(multiplier)),
+    ),
+    raw: `${amount} raw × ${multiplier} display multiplier`,
   };
 }
 

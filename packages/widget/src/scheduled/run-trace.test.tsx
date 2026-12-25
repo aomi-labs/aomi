@@ -3,12 +3,13 @@ import type { WorkflowRun } from "@aomi-labs/client";
 import { expect, it } from "vitest";
 import { RunTrace } from "./run-trace";
 
-it("drops a failed program that a later step made good, and keeps a last failure", () => {
-  const step = (label: string, status: string, tool: string) => ({
+it("keeps failed runs and reads when a later lookup succeeds", () => {
+  const step = (label: string, status: string, tool: string, tier = 1) => ({
     label,
     status,
     tool,
     display: {
+      tier,
       icon: "glyph:tool",
       title: { done: label, running: label },
       chips: [],
@@ -20,12 +21,14 @@ it("drops a failed program that a later step made good, and keeps a last failure
     last_active_at: 5,
     steps: [
       step("Code failed", "error", "run_code"),
+      step("Lookup failed", "error", "evm_call", 3),
       step("Checked balance", "ok", "get_balance"),
       step("Send failed", "error", "simulate_batch"),
     ],
   } as unknown as WorkflowRun;
   render(<RunTrace run={run} live />);
-  expect(screen.queryByText("Code failed")).toBeNull();
+  expect(screen.getByText("Code failed")).toBeVisible();
+  expect(screen.getByText("Lookup failed")).toBeVisible();
   expect(screen.getByText("Checked balance")).toBeVisible();
   expect(screen.getByText("Send failed")).toBeVisible();
 });

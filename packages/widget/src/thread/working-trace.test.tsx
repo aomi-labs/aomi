@@ -537,6 +537,24 @@ describe("WorkingTrace", () => {
     expect(container.querySelector("pre")).toBeNull();
   });
 
+  it("keeps a short coverage warning in the header and the full result in the step", () => {
+    const full = "No matches · data incomplete";
+    const warning = text("glyph:warning", full);
+    const { getByText, rerender } = render(
+      <ToolChipView chip={warning} inControl />,
+    );
+    expect(getByText("Incomplete data").closest("[data-chip]")).toHaveAttribute(
+      "title",
+      full,
+    );
+    rerender(<ToolChipView chip={warning} />);
+    expect(getByText(full)).toBeInTheDocument();
+    rerender(
+      <ToolChipView chip={text("glyph:warning", "Fee unknown")} inControl />,
+    );
+    expect(getByText("Fee unknown")).toBeInTheDocument();
+  });
+
   it("shows a cut chip amount exact and grouped on tap, hover-only in a header (G9 D2-9)", () => {
     const usdc = amount(BASE, "16,857,679", "USDC", {
       whole: "16857679.464198",
