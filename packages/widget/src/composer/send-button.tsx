@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { ArrowUpIcon, CircleNotchIcon, SquareIcon } from "@/icons/ui-icons";
+import { ArrowUpIcon, CircleNotchIcon } from "@/icons/ui-icons";
 import { testIds } from "@/test-ids";
 import { AomiButton } from "@/ui/aomi/button";
 import { cn } from "@/lib/cn";
@@ -12,7 +12,7 @@ const swap =
 /**
  * Send, which becomes Stop while Aomi works. One button throughout, so the
  * arrow leaves with the message and the square settles in its place. Charcoal
- * only when there is something to send; a still ring while it can stop.
+ * only when there is something to send or to stop.
  */
 export function SendButton({
   stop = false,
@@ -43,10 +43,8 @@ export function SendButton({
       onMouseDown={(event) => event.preventDefault()}
       className={cn(
         "relative mr-2 md:mr-2.5",
-        stop &&
-          "text-aomi-fg hover:bg-aomi-surface-2 border-current bg-transparent",
-        // The spinner is the ring while it stops.
-        stopping && "disabled:text-aomi-fg border-transparent",
+        stopping &&
+          "disabled:bg-aomi-action-primary disabled:text-aomi-action-ink",
         className,
       )}
       {...props}
@@ -60,11 +58,11 @@ export function SendButton({
           )}
         />
       </span>
-      <SquareIcon
-        weight="fill"
+      <span
+        aria-hidden
         className={cn(
           swap,
-          "size-3",
+          "rounded-check size-2.5 bg-current",
           stop && !stopping ? "delay-60" : "scale-20 opacity-0",
         )}
       />
