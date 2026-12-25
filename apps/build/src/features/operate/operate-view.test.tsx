@@ -369,6 +369,7 @@ describe("OperateView transactions", () => {
     const records = await screen.findByRole("region", { name: "Log records" });
     expect(records.className).toMatch(/max-h-\[min\(44rem,70dvh\)\]/);
     expect(records.className).toMatch(/overflow-y-auto/);
+    fireEvent.click(screen.getByRole("button", { name: "Search logs" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Search logs" }), {
       target: { value: "gpt-5" },
     });
@@ -392,7 +393,7 @@ describe("OperateView transactions", () => {
     render(<OperateView kind="transactions" />);
     await screen.findByText("Confirmed");
     const headers = screen.getAllByRole("columnheader").map((th) => th.textContent);
-    expect(headers).toEqual(["", "Time", "Agent", "Status", "Chain", "From", "Hash"]);
+    expect(headers).toEqual(["", "Time", "Agent", "Status", "Network", "From", "Hash"]);
     expect(screen.getByText(/Nov 14, 2023, \d/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Transactions list" }).className).toMatch(/overflow-y-auto/);
   });
@@ -530,7 +531,7 @@ describe("OperateView transactions", () => {
       screen.getByText("Partner fee accrued · 100.00 credits"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Clear filters" }),
+      screen.getByRole("button", { name: "Clear" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Deployment activated")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Partner fee accrued · 100.00 credits"));
@@ -563,8 +564,7 @@ describe("OperateView transactions", () => {
         projectId: 42,
       });
     });
-    expect(await screen.findByText("Repository")).toBeInTheDocument();
-    expect(screen.getByText("a/b")).toBeInTheDocument();
+    expect(await screen.findByText("a/b")).toBeInTheDocument();
   });
 
   it("shows a project-less agent's logs and transactions beside project rows", async () => {

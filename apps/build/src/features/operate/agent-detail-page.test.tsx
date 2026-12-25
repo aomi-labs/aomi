@@ -168,10 +168,10 @@ describe("AgentDetailPage", () => {
     expect(screen.queryByText("Partial example data")).not.toBeInTheDocument();
     expect(screen.getByText("Conversion funnel · 24h")).toBeInTheDocument();
     expect(screen.getByText(/20 calls · 1 error/)).toBeInTheDocument();
-    // Live rows: rejected renders as a failed chip, ISO time as a short clock.
+    // Live rows: rejected renders as a rejected chip, time as a short clock.
     expect(screen.getByText("Rejected transfer")).toBeInTheDocument();
-    expect(screen.getByText("failed")).toBeInTheDocument();
-    expect(screen.getByText(/^\d{2}:\d{2} UTC$/)).toBeInTheDocument();
+    expect(screen.getByText("Rejected")).toBeInTheDocument();
+    expect(screen.getByText(/^\d{2}:\d{2}$/)).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Back to observability" }),

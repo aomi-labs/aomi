@@ -65,7 +65,7 @@ function renderWithQueries(ui: ReactNode) {
 it("lists the publisher's agents and packages apart", async () => {
   const agents = renderWithQueries(<InventoryView only="agents" />);
   expect(await screen.findByText("Hoodit")).toBeInTheDocument();
-  expect(screen.getByPlaceholderText("Search 2 agents")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Search agents" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Hoodit" })).toHaveAttribute(
     "href",
     "/agents/hoodit",
@@ -117,7 +117,7 @@ it("lists other publishers' packages as Library rows, naming the one agent that 
   // Your own packages keep their columns and their search and filter.
   const own = screen.getByRole("list", { name: "Your packages" });
   expect(within(own).getAllByRole("listitem")).toHaveLength(2);
-  expect(screen.getByRole("textbox", { name: "Search your packages" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Search packages" })).toBeInTheDocument();
   expect(screen.getAllByRole("region").every((region) => region.className.includes("max-h-"))).toBe(true);
 });
 
@@ -155,7 +155,7 @@ it("lists every release in one scroll area and drops Source when no release show
   expect(screen.getByText("Version")).toBeInTheDocument();
   expect(screen.getByText(/published before versioning/)).toBeInTheDocument();
   expect(screen.getByText("Recorded")).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Search by name, version, number or digest" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Search by name, version, number or digest" })).toBeInTheDocument();
 });
 
 async function renderAgentWithPackages() {
@@ -327,6 +327,7 @@ it("shows a migrated agent config, which has no digest, as #1", async () => {
   renderWithQueries(<ReleasesView />);
   const list = await screen.findByRole("list", { name: "Releases" });
   expect(within(list).getByText("release #1")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Search by name, version, number or digest" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Search by name, version, number or digest" }), {
     target: { value: "37be" },
   });

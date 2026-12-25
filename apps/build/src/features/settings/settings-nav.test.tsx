@@ -31,10 +31,10 @@ describe("SettingsNav", () => {
       "page",
     );
     expect(screen.queryByText("Overview")).not.toBeInTheDocument();
-    const planned = screen.getByText("Planned");
-    expect(planned.closest("details")).not.toHaveAttribute("open");
+    const planned = screen.getByRole("button", { name: "Planned" });
+    expect(planned).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(planned);
-    expect(planned.closest("details")).toHaveAttribute("open");
+    expect(planned).toHaveAttribute("aria-expanded", "true");
     for (const section of settingsSections) {
       expect(screen.getByRole("link", { name: section.title })).toHaveAttribute(
         "href",
@@ -53,6 +53,9 @@ describe("SettingsNav", () => {
     expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(
       title,
     );
-    expect(screen.getByText("Planned").closest("details")?.open).toBe(planned);
+    expect(screen.getByRole("button", { name: "Planned" })).toHaveAttribute(
+      "aria-expanded",
+      String(planned),
+    );
   });
 });
