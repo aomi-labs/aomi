@@ -12,7 +12,7 @@ const swap =
 /**
  * Send, which becomes Stop while Aomi works. One button throughout, so the
  * arrow leaves with the message and the square settles in its place. Charcoal
- * only when there is something to send.
+ * only when there is something to send; a still ring while it can stop.
  */
 export function SendButton({
   stop = false,
@@ -43,8 +43,10 @@ export function SendButton({
       onMouseDown={(event) => event.preventDefault()}
       className={cn(
         "relative mr-2 md:mr-2.5",
-        stop && "bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover",
-        stopping && "disabled:text-aomi-fg",
+        stop &&
+          "text-aomi-fg hover:bg-aomi-surface-2 border-[1.5px] border-current bg-transparent",
+        // The spinner is the ring while it stops.
+        stopping && "disabled:text-aomi-fg border-transparent",
         className,
       )}
       {...props}

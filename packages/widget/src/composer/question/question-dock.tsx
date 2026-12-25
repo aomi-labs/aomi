@@ -277,8 +277,8 @@ function Question({
                   />
                 </div>
               </m.fieldset>
-              {error && <Notice className="mt-2">{error}</Notice>}
-              <div className="mt-3 flex items-center gap-1">
+              {error && <Notice className="mx-3.5 mt-2">{error}</Notice>}
+              <div className="mt-3 flex items-center gap-1 px-3.5">
                 <span className="type-meta text-aomi-muted mr-auto min-w-0 [overflow-wrap:anywhere]">
                   {reply?.value.trim() && current === undefined ? (
                     "Message only"
