@@ -62,7 +62,7 @@ function RepositoryRow({
   return (
     <li className="flex min-h-[60px] flex-wrap items-center gap-3 px-4 py-2.5">
       <GithubLogoIcon className="size-5 shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_180px]">
         <p className="type-row [overflow-wrap:anywhere]">
           {repository.githubRepo}
         </p>
