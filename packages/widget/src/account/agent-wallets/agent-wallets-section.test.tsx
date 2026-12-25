@@ -477,7 +477,7 @@ describe("Agent wallets band", () => {
     );
   });
 
-  it("counts a wallet's connections and live policies between its ask modes and its actions, with the way to each tab, and hides them once archived", async () => {
+  it("leads from a wallet to its connections and its live policies, and has no policies once archived", async () => {
     const rule = (id: string, extra: object = {}) => ({
       id,
       asset: "solana:mainnet-beta/native",
@@ -512,56 +512,34 @@ describe("Agent wallets band", () => {
     try {
       await renderSection();
       const sheet = await manage("Trading");
-      const summary = await within(sheet).findByRole("region", {
-        name: "Connections and policies",
+      // Orca's has ended, so it is not counted.
+      const policies = await within(sheet).findByRole("button", {
+        name: "Policies 2",
       });
-      // The portal is not a connection to manage: one is left.
-      expect(summary).toHaveTextContent("Connections1");
-      await waitFor(() => expect(summary).toHaveTextContent("Policies2"));
       // The policies themselves are managed in Settings › Policies.
       expect(
         within(sheet).queryByRole("switch", { name: /linked wallet/ }),
       ).toBeNull();
       expect(sheet).not.toHaveTextContent("Policy change authority");
-      const after = (node: Element) =>
-        Boolean(
-          summary.compareDocumentPosition(node) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-        );
-      expect(
-        within(sheet).getByRole("button", { name: /Manage in Connections/ }),
-      ).toBe(
-        within(summary).getByRole("button", { name: /Manage in Connections/ }),
-      );
-      expect(after(within(sheet).getByText("Who can use it"))).toBe(false);
-      expect(after(within(sheet).getByRole("button", { name: "Send" }))).toBe(
-        true,
-      );
       expect(
         calls.some(
           (call) => call.path === "/v1/account/agent-wallets/g-trading/policy",
         ),
       ).toBe(true);
-      fireEvent.click(
-        within(summary).getByRole("button", { name: /Manage in Policies/ }),
-      );
+      fireEvent.click(policies);
       expect(opened).toEqual(["policies"]);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       fireEvent.click(
-        within(
-          within(await manage("Trading")).getByRole("region", {
-            name: "Connections and policies",
-          }),
-        ).getByRole("button", { name: /Manage in Connections/ }),
+        within(await manage("Trading")).getByRole("button", {
+          name: "Connections",
+        }),
       );
       expect(opened).toEqual(["policies", "connections"]);
 
       fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
       const archived = await manage("Old");
       expect(
-        within(archived).queryByRole("region", {
-          name: "Connections and policies",
-        }),
+        within(archived).queryByRole("button", { name: /Policies/ }),
       ).toBeNull();
       expect(calls.some((call) => call.path.includes("g-old/policy"))).toBe(
         false,
@@ -604,12 +582,11 @@ describe("Agent wallets band", () => {
     window.addEventListener("aomi:open-settings", listen);
     await renderSection();
     const sheet = await manage("Trading");
-    await within(sheet).findByRole("region", {
-      name: "Connections and policies",
-    });
-    expect(sheet).not.toHaveTextContent("A policy change is waiting");
+    expect(sheet).not.toHaveTextContent("A change is waiting");
     fireEvent.click(
-      within(sheet).getByRole("button", { name: "Trading: Ask on Aomi" }),
+      await within(sheet).findByRole("button", {
+        name: "Trading: Ask on Aomi",
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
     await act(async () =>
@@ -617,9 +594,7 @@ describe("Agent wallets band", () => {
     );
     // The change is decided in Settings › Policies; the sheet says so.
     const notice = await within(sheet).findByRole("status");
-    expect(notice).toHaveTextContent(
-      "A policy change is waiting for approval.",
-    );
+    expect(notice).toHaveTextContent("A change is waiting for approval");
     expect(writes().slice(-2)).toEqual([
       {
         method: "PUT",
@@ -633,9 +608,7 @@ describe("Agent wallets band", () => {
       },
     ]);
     expect(screen.queryByText("Couldn’t save that. Try again.")).toBeNull();
-    fireEvent.click(
-      within(notice).getByRole("button", { name: "Review in Policies" }),
-    );
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Policies/ }));
     expect(opened).toEqual(["policies"]);
     window.removeEventListener("aomi:open-settings", listen);
   });
@@ -739,9 +712,7 @@ describe("Agent wallets band", () => {
     expect(sheet).toHaveTextContent(shortAddress(SWIG));
     expect(sheet).not.toHaveTextContent(shortAddress(SVM));
     // The sheet has no Limits step and no on-chain control of its own.
-    await within(sheet).findByRole("region", {
-      name: "Connections and policies",
-    });
+    await within(sheet).findByRole("button", { name: /^Policies/ });
     expect(
       within(sheet).queryByRole("button", {
         name: /^(\+|Update|Remove from) Swig/,

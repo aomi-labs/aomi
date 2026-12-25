@@ -57,6 +57,7 @@ export function ChoiceRow({
   leading,
   title,
   description,
+  detail,
   disabled,
   onClick,
   onPointerEnter,
@@ -64,6 +65,8 @@ export function ChoiceRow({
   leading?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
+  /** Quiet text before the ›. */
+  detail?: ReactNode;
   disabled?: boolean;
   onClick: () => void;
   onPointerEnter?: () => void;
@@ -81,7 +84,16 @@ export function ChoiceRow({
         leading={leading}
         title={title}
         description={description}
-        trailing={<CaretRightIcon className="text-aomi-muted size-4" />}
+        // Stays on the row's line at 375px, where other rows wrap.
+        className="flex-nowrap"
+        trailing={
+          <>
+            {detail ? (
+              <span className="text-aomi-muted type-meta">{detail}</span>
+            ) : null}
+            <CaretRightIcon className="text-aomi-muted size-3.5" />
+          </>
+        }
       />
     </button>
   );

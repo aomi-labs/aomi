@@ -140,12 +140,6 @@ describe("DualWalletBar account menu", () => {
     adapterState.current.identity.address = "0xanother-wallet";
     rerender(<DualWalletBar {...props} />);
     expect(avatar().innerHTML).toBe(geometry);
-    fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    expect(
-      screen.getByRole("menu").querySelector("[data-account-avatar]")
-        ?.innerHTML,
-    ).toBe(geometry);
-    expect(screen.queryByText("Deployments")).not.toBeInTheDocument();
   });
 
   it("uses an available guest id on the sign-in chip", () => {
@@ -229,11 +223,8 @@ describe("DualWalletBar account menu", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "EVM default wallet: Rabby" }),
     );
-    expect(
-      screen.getByRole("menuitemradio", { name: "Use Rabby 0x71C7…976F" }),
-    ).toHaveAttribute("aria-checked", "true");
     fireEvent.click(
-      screen.getByRole("menuitemradio", { name: "Use MetaMask 0x99C7…8900" }),
+      screen.getByRole("button", { name: "Use MetaMask 0x99C7…8900" }),
     );
 
     await waitFor(() =>
@@ -245,28 +236,12 @@ describe("DualWalletBar account menu", () => {
       screen.getByRole("menu", { name: "Account menu" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("group", { name: "EVM wallets" }),
+      screen.getByRole("group", { name: "Other EVM wallets" }),
     ).toBeInTheDocument();
-  });
-
-  it("always lists EVM and SVM, and adds to the empty family", () => {
-    adapterState.current.wallets = [
-      walletRow("0x71C7656EC7ab88b098defB751B7401B5f6d8976F", "Rabby", {
-        operating: true,
-      }),
-    ];
-
-    render(
-      <DualWalletBar
-        families={["evm"]}
-        accountMenu={{ enabled: true, primaryLine: "Aron" }}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    expect(screen.queryByText("No SVM wallet")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add SVM wallet" }));
-    expect(adapterState.current.openAddWallet).toHaveBeenCalledTimes(1);
+    // Disconnecting sits with the wallet that is connected.
+    expect(
+      screen.getByRole("button", { name: /^Disconnect/ }),
+    ).toBeInTheDocument();
   });
 
   it("offers Add a wallet under the families", () => {
@@ -366,7 +341,6 @@ describe("DualWalletBar account menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
     const accountMenu = screen.getByRole("menu", { name: "Account menu" });
     expect(accountMenu).toBeInTheDocument();
-    expect(accountMenu).toHaveTextContent("Alice");
     expect(openPicker).not.toHaveBeenCalled();
   });
 
@@ -424,7 +398,6 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(
       screen.getByRole("button", { name: /Disconnect MetaMask/ }),
     );
@@ -448,7 +421,6 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
 
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
@@ -481,7 +453,6 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -500,7 +471,6 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(
       screen.getByRole("button", { name: /Disconnect MetaMask/ }),
     );
@@ -527,7 +497,6 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -553,7 +522,6 @@ describe("DualWalletBar account menu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: /Session & wallet/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 

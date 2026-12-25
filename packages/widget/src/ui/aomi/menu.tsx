@@ -136,7 +136,10 @@ export function MenuRow({
 
 /** The line between two parts of a panel, edge to edge. */
 export const MenuDivider = () => (
-  <div role="separator" className="bg-aomi-border -mx-1.5 my-1.5 h-px" />
+  <div
+    role="separator"
+    className="bg-aomi-border -mx-1.5 my-1.5 h-px shrink-0"
+  />
 );
 
 export const MenuLabel = ({ children }: { children: ReactNode }) => (
@@ -163,7 +166,8 @@ const matches = (option: MenuOption, query: string) =>
     (text) => typeof text === "string" && text.toLowerCase().includes(query),
   );
 
-function moveFocus(event: KeyboardEvent<HTMLElement>) {
+/** Arrow keys, Home and End step through the panel's rows. */
+export function moveMenuFocus(event: KeyboardEvent<HTMLElement>) {
   const { key, currentTarget, target } = event;
   if (!["ArrowDown", "ArrowUp", "Home", "End", "Enter"].includes(key)) return;
   const input = target instanceof HTMLInputElement ? target : null;
@@ -264,7 +268,7 @@ export function MenuList({
   };
 
   return (
-    <div className="flex min-h-0 flex-col" onKeyDown={moveFocus}>
+    <div className="flex min-h-0 flex-col" onKeyDown={moveMenuFocus}>
       {search ? (
         <label className="border-aomi-border flex h-11 shrink-0 cursor-text items-center gap-2.5 border-b px-4 max-md:h-12">
           <span className="flex size-5 shrink-0 items-center justify-center">

@@ -262,7 +262,6 @@ export async function portalAccount(page: Page): Promise<AccountSnapshot> {
 
 export async function signOutThroughUi(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Open account menu" }).click();
-  await page.getByRole("button", { name: "Session & wallet" }).click();
   await page.getByRole("button", { name: /^Sign out/ }).click();
   const dialog = page.getByRole("dialog", { name: "Sign out of Aomi?" });
   await expect(dialog).toBeVisible();

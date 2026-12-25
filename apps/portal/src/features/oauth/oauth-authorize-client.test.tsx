@@ -192,10 +192,10 @@ describe("OAuth account gate and wallet sheet", () => {
       );
     }
     const view = render(<LateAccount signedIn={false} />);
-    await screen.findByText("Privy");
+    await screen.findByText("Email or social");
     view.rerender(<LateAccount signedIn />);
     await screen.findByText("Review Host");
-    expect(screen.queryByText("Privy")).toBeNull();
+    expect(screen.queryByText("Email or social")).toBeNull();
   });
 
   it("keeps the host visible and lets users recover when provider discovery fails", async () => {

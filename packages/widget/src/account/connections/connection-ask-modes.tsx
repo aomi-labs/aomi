@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext } from "react";
-import { ArrowRightIcon } from "@/icons/ui-icons";
+import { CaretRightIcon } from "@/icons/ui-icons";
 import type {
   AomiAccountConnection,
   AomiAskMode,
@@ -13,7 +13,10 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { Notice } from "@/ui/aomi/notice";
 import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery, connectionsQuery } from "@/account/account-queries";
-import { SettingsNavContext } from "@/account/settings-events";
+import {
+  requestSettingsOpen,
+  SettingsNavContext,
+} from "@/account/settings-events";
 import { ConnectionMark } from "./connection-mark";
 import { connectionTitle, KIND_LABEL } from "./connections-settings";
 import { useAccessWrite } from "./use-access-write";
@@ -51,8 +54,8 @@ export function ConnectionAskModes({
   /** The wallet app a fixed ask mode signs in. */
   brand?: string;
   disabled?: boolean;
-  /** Close the sheet before "Manage in Connections" moves the page. */
-  onClose?: () => void;
+  /** Close the sheet before "Connections" moves the page. */
+  onClose: () => void;
   /** Instant needed the admin wallet's signature: the change waits in these rules. */
   onPoliciesFiled?: (policies: AomiWalletPolicies) => void;
 }) {
@@ -78,28 +81,27 @@ export function ConnectionAskModes({
     <section className="flex flex-col gap-2">
       <SectionHeader
         title="Who can use it"
-        count={<span className="normal-nums">{rows.length}</span>}
+        count={rows.length}
         action={
-          rows.length > PAGE_SIZE ? (
+          <>
             <Pager
               page={page}
               pageSize={PAGE_SIZE}
               total={rows.length}
               onPage={setPage}
             />
-          ) : goTo && onClose ? (
             <button
               type="button"
               onClick={() => {
                 onClose();
-                goTo("connections");
+                (goTo ?? requestSettingsOpen)("connections");
               }}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg inline-flex items-center gap-1 rounded-chip px-1 py-0.5 font-medium outline-none focus-visible:ring-2"
+              className="type-control text-aomi-muted hover:text-aomi-fg rounded-chip flex items-center gap-1 outline-none focus-visible:ring-2"
             >
-              Manage in Connections
-              <ArrowRightIcon className="size-3.5" />
+              Connections
+              <CaretRightIcon className="size-3" />
             </button>
-          ) : undefined
+          </>
         }
       />
       {error ? <Notice>{error}</Notice> : null}

@@ -17,6 +17,7 @@ import { AccountStatusLine } from "@/account/account-status-line";
 import { useAccountSnapshot } from "@/account/account-snapshot";
 import { walletName } from "@/account/account-management/wallet-model";
 import { PendingMark, StatusPill } from "@/ui/aomi/status-pill";
+import { Popover, PopoverTrigger } from "@/ui/popover";
 import { DisconnectConfirmDialog } from "./disconnect-confirm-dialog";
 import type { WalletAccountMenuOptions } from "@/account/account-menu-types";
 import { shortAddress } from "@aomi-labs/client";
@@ -200,19 +201,6 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     }
   }, [accountMenuEnabled, connected]);
 
-  const handleChipClick = () => {
-    if (accountMenuEnabled) {
-      setMenuOpen((open) => !open);
-      return;
-    }
-    openPicker();
-  };
-
-  const handleSessionActionRequest = (action: "signout" | "disconnect") => {
-    setMenuOpen(false);
-    setSessionAction(action);
-  };
-
   const handleSessionActionConfirm = async () => {
     if (!sessionAction) return;
     if (sessionAction === "signout") {
@@ -250,14 +238,6 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     }
   };
 
-  const wrapMenuAction = (action?: () => void) => {
-    if (!action) return undefined;
-    return () => {
-      setMenuOpen(false);
-      action();
-    };
-  };
-
   // One card shape for every state so signing in does not resize it; the
   // same recipe as Build's account card.
   const chipClassName = cn(
@@ -270,10 +250,13 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
 
   return (
     <>
-      <div className="relative w-full">
+      <Popover
+        open={accountMenuEnabled && menuOpen}
+        onOpenChange={accountMenuEnabled ? setMenuOpen : () => openPicker()}
+      >
+        <PopoverTrigger asChild aria-haspopup={accountMenuEnabled ? "menu" : "dialog"}>
         <button
           type="button"
-          onClick={handleChipClick}
           disabled={sessionPending}
           aria-busy={sessionPending ? true : undefined}
           className={chipClassName}
@@ -284,7 +267,6 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 ? "Loading account"
                 : disconnectedLabel
           }
-          aria-expanded={accountMenuEnabled ? menuOpen : undefined}
         >
           {sessionPending ? (
             <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -403,16 +385,13 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
           )}
           <CaretUpDownIcon className="text-aomi-muted size-4 shrink-0" />
         </button>
+        </PopoverTrigger>
 
         {accountMenuEnabled ? (
           <AccountMenu
-            open={menuOpen}
-            accountLabel={accountMenu?.primaryLine}
-            accountId={accountId}
             address={visibleAddress}
             walletLabel={walletLabel}
             allowanceLine={accountMenu?.secondaryLine}
-            planLabel={accountMenu?.planLabel}
             allowanceLeft={accountMenu?.allowanceLeft}
             allowanceLoading={accountMenu?.secondaryLoading}
             noticeLine={accountMenu?.noticeLine}
@@ -420,21 +399,19 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
             rows={adapter.wallets}
             unlinked={adapter.unlinkedWallet}
             onClose={() => setMenuOpen(false)}
-            onManageAccount={wrapMenuAction(accountMenu?.onManageAccount)}
-            onToggleTheme={wrapMenuAction(accountMenu?.onToggleTheme)}
-            onOpenSettings={wrapMenuAction(accountMenu?.onOpenSettings)}
-            onSignIn={wrapMenuAction(accountMenu?.onSignIn)}
+            onManageAccount={accountMenu?.onManageAccount}
+            onToggleTheme={accountMenu?.onToggleTheme}
+            onOpenSettings={accountMenu?.onOpenSettings}
+            onOpenBilling={accountMenu?.onOpenBilling}
+            onSignIn={accountMenu?.onSignIn}
             onActivateWallet={adapter.activateWallet}
-            onAddWallet={() => {
-              setMenuOpen(false);
-              adapter.openAddWallet?.();
-            }}
+            onAddWallet={() => adapter.openAddWallet?.()}
             onVerify={adapter.openVerify}
-            onSignOut={() => handleSessionActionRequest("signout")}
-            onDisconnect={() => handleSessionActionRequest("disconnect")}
+            onSignOut={() => setSessionAction("signout")}
+            onDisconnect={() => setSessionAction("disconnect")}
           />
         ) : null}
-      </div>
+      </Popover>
 
       <DisconnectConfirmDialog
         open={sessionAction !== null}

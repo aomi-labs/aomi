@@ -139,11 +139,20 @@ function Harness({
 }
 
 describe("wallet sheet", () => {
-  it("lists social sign-in, detected wallets and more wallets, with Phantom once", () => {
+  it("lists every way in at once, installed wallets first, with Phantom once", () => {
     render(<Harness initial={baseKit()} />);
     expect(screen.getByText("Sign in to Aomi")).toBeInTheDocument();
-    expect(screen.getByText("Social sign-in")).toBeInTheDocument();
-    expect(screen.getByText("More wallets")).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole("button")
+        .map((row) => row.textContent)
+        .filter((text) => /Privy|Rabby|Phantom|WalletConnect/.test(text ?? "")),
+    ).toEqual([
+      "PrivyEmail, Google, X or Apple",
+      "RabbyInstalledEVM",
+      "PhantomInstalledEVM and SVM",
+      "WalletConnectScan with a phone walletEVM",
+    ]);
     expect(screen.getAllByText("Phantom")).toHaveLength(1);
     expect(screen.getByText("EVM and SVM")).toBeInTheDocument();
 
@@ -170,9 +179,6 @@ describe("wallet sheet", () => {
       }),
     );
     render(<Harness initial={baseKit({ accountUser: { id: "acct-1" } })} />);
-    expect(
-      screen.getByText("Create one Aomi hosts, or connect one you own"),
-    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /New agent wallet/ }));
     // The step loads on demand.
     const name = await screen.findByRole(

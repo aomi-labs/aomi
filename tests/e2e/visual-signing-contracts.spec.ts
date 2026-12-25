@@ -43,12 +43,16 @@ test("signed-in chat, account, settings, and usage surfaces match visual contrac
   await expect(menu).toBeVisible();
   await expect(menu).toHaveScreenshot("account-menu.png", screenshot());
 
-  await menu.getByRole("button", { name: "Manage account" }).click();
+  await menu.getByRole("button", { name: "Settings" }).click();
   const accountSettings = page.getByRole("dialog", {
     name: "Settings",
     exact: true,
   });
   await expect(accountSettings).toBeVisible();
+  await accountSettings
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("button", { name: "Account" })
+    .click();
   // The agent wallets band sits at the bottom, with no balances on its rows.
   await expect(
     accountSettings.locator(

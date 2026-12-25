@@ -2,8 +2,7 @@
 
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState } from "react";
-import { CaretRightIcon, PencilSimpleIcon, QrCodeIcon } from "@/icons/ui-icons";
-import { shortAddress } from "@aomi-labs/client";
+import { PencilSimpleIcon, QrCodeIcon } from "@/icons/ui-icons";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { ActionRow } from "@/ui/aomi/action-row";
@@ -11,7 +10,10 @@ import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import { SheetFootnote } from "@/wallet/picker/sheet-parts";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
-import { ReceiveStep } from "@/account/agent-wallets/agent-wallet-manage";
+import {
+  AddressLine,
+  ReceiveStep,
+} from "@/account/agent-wallets/agent-wallet-manage";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { BrandMark } from "./controls";
 import { familyTag } from "./wallet-model";
@@ -62,22 +64,13 @@ export function SignInWalletManage({
       />
       <div className={sheetBody}>
         <ListGroup>
-          <button
-            type="button"
+          <ActionRow
+            icon={QrCodeIcon}
+            label="Receive"
+            description={<AddressLine addresses={addresses} />}
+            step
             onClick={() => setReceive(addresses[0]!.family)}
-            className="hover:bg-aomi-hover flex min-h-14 w-full items-center gap-3 px-4 text-left transition-colors"
-          >
-            <QrCodeIcon className="text-aomi-fg size-4 shrink-0" />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="type-row">Receive</span>
-              <span className="type-address text-aomi-muted truncate">
-                {addresses
-                  .map((entry) => shortAddress(entry.address))
-                  .join(" · ")}
-              </span>
-            </span>
-            <CaretRightIcon className="text-aomi-fg size-4 shrink-0" />
-          </button>
+          />
         </ListGroup>
         <ConnectionAskModes brand={wallet.brand} onClose={onClose} />
         {linked && onRename ? (

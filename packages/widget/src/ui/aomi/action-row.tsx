@@ -13,6 +13,7 @@ export function ActionRow({
   icon: Icon,
   label,
   description,
+  value,
   trailing,
   step = false,
   danger = false,
@@ -22,6 +23,8 @@ export function ActionRow({
   icon: IconComponent;
   label: string;
   description?: ReactNode;
+  /** A quiet count or state before the ›. */
+  value?: ReactNode;
   trailing?: ReactNode;
   /** Opens another step or dialog: shows a ›. */
   step?: boolean;
@@ -58,9 +61,14 @@ export function ActionRow({
           </span>
         ) : null}
       </span>
+      {value !== undefined ? (
+        <span className="type-row text-aomi-muted shrink-0 font-normal tabular-nums">
+          {value}
+        </span>
+      ) : null}
       {trailing ??
         (step ? (
-          <CaretRightIcon className="text-aomi-fg size-4 shrink-0" />
+          <CaretRightIcon className="text-aomi-muted size-3.5 shrink-0" />
         ) : null)}
     </button>
   );
