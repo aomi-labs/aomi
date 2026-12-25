@@ -9,7 +9,7 @@ test("live status styles stay inside their widget without sidebar writes", async
     "utf8",
   );
   const row = (active: boolean) =>
-    `<div class="aui-thread-list-item group/thread" ${active ? "data-active" : ""}><span class="aui-thread-status size-1.5 shrink-0 rounded-full group-data-active/thread:opacity-100 opacity-0"></span></div>`;
+    `<div class="aui-thread-list-item group/thread" ${active ? "data-active" : ""}><span class="aui-thread-status size-1.5 shrink-0 rounded-full hidden group-data-active/thread:inline"></span></div>`;
   const widget = (id: string, nested = "") =>
     `<div class="aomi-widget" id="${id}" style="--aomi-accent-strong:rgb(0,100,200);--aomi-warning:rgb(200,120,0)"><span role="status" data-current-thread-status="idle"></span><div data-testid="aomi-sidebar">${row(true)}${row(false)}</div><div data-aomi-overlays><div data-testid="aomi-mobile-sheet">${row(true)}</div></div>${nested}</div>`;
   await page.setContent(
@@ -63,7 +63,7 @@ test("live status styles stay inside their widget without sidebar writes", async
     "aomi-widget-auiThreadStatusPulse",
   );
   await expect(inactive).toHaveCSS("animation-name", "none");
-  await expect(inactive).toHaveCSS("opacity", "0");
+  await expect(inactive).toBeHidden();
   await expect(other).toHaveCSS("animation-name", "none");
   await expect(
     page.locator("#nested [data-active] .aui-thread-status").first(),

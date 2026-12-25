@@ -154,6 +154,41 @@ describe("settleFailures", () => {
   });
 });
 
+describe("something that was to be saved", () => {
+  const step = (icon: Display["icon"], done: string, label?: string) => {
+    const shown = {
+      ...display(done, label ? [failedChip(label)] : [BASE], 3),
+      icon,
+    };
+    return {
+      view: {
+        icon,
+        title: done,
+        chips: shown.chips,
+        quiet: false,
+        done: true,
+        outcome: label ? "failed" : "success",
+        display: shown,
+      } satisfies StepView,
+    };
+  };
+  const lost = step("glyph:clock", "Couldn’t save schedule", "Failed");
+  const saved = step("glyph:clock", "Saved schedule");
+  const read = step("glyph:coins", "Checked balance");
+  const code = step("glyph:code", "Code failed", "Code check failed");
+  const lead = (...steps: { view: StepView }[]) =>
+    leadOf(settleFailures(steps), ({ view }) => view)!.view.title;
+
+  it("leads when it never was, whatever worked around it", () => {
+    expect(lead(code, lost, read)).toBe("Couldn’t save schedule");
+    expect(lead(read, code)).toBe("Checked balance");
+  });
+
+  it("goes quiet once a later try made it", () => {
+    expect(lead(lost, saved)).toBe("Saved schedule");
+  });
+});
+
 describe("pairMoves", () => {
   const amount = (label: string, direction?: "in" | "out"): DisplayChip => ({
     kind: "amount",

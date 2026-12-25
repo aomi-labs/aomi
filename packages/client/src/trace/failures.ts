@@ -6,20 +6,31 @@ import type { TraceRun, TraceToolPart } from "./types";
 
 /**
  * Trying again is part of the work, so a trace says what the work came to.
- * A signature or a sent transaction that went wrong always shows.
+ * A signature or a sent transaction that went wrong always shows, and so does
+ * something that was to be saved, sent or run and never was.
  */
 
 type Failure = Pick<StepView, "icon" | "chips">;
 
-/** A signature, or a failure the host has its own word for ("Reverted"). */
-const isLoud = ({ icon, chips }: Failure): boolean =>
+/** A signature, or a transaction the host has its own word for ("Reverted").
+ * Code that didn't pass its check and a source that is down have one too, and
+ * theirs end nothing. */
+const isFinal = ({ icon, chips }: Failure): boolean =>
   icon === "glyph:sign" ||
-  chips.some(
-    (chip) =>
-      chip.kind === "status" &&
-      chip.status === "failed" &&
-      chip.label !== "Failed",
-  );
+  (icon !== "glyph:code" &&
+    chips.some(
+      (chip) =>
+        chip.kind === "status" &&
+        chip.status === "failed" &&
+        !["Failed", "Unavailable"].includes(chip.label),
+    ));
+
+/** What a step was to leave behind: a schedule, a workflow or its run, an
+ * order. Nothing read later makes up for it. */
+const WRITES = new Set(["glyph:clock", "glyph:workflow", "glyph:send"]);
+
+const isLoud = (view: StepView): boolean =>
+  isFinal(view) || WRITES.has(view.icon);
 
 const argsOf = ({ argsText, args }: TraceToolPart) => {
   const text = argsText ?? JSON.stringify(args);
@@ -63,7 +74,7 @@ export function foldRetries<T extends TraceToolPart, R extends TraceRun>(
       item.kind !== "tool" ||
       !isFinished(item.tool) ||
       !isFailedStep(item.tool.display, item.tool.result) ||
-      (item.tool.display && isLoud(item.tool.display))
+      (item.tool.display && isFinal(item.tool.display))
     )
       continue;
     const at = kept.findIndex(
@@ -115,7 +126,7 @@ export function settleFailures<S extends { view: StepView }>(
   return steps.map((step, index) => {
     const { view } = step;
     const { display } = view;
-    if (!view.done || view.outcome !== "failed" || !display || isLoud(view))
+    if (!view.done || view.outcome !== "failed" || !display || isFinal(view))
       return step;
     const calm = { ...view, chips: unmarked(view.chips) };
     if (newest && index === steps.length - 1)
@@ -128,6 +139,15 @@ export function settleFailures<S extends { view: StepView }>(
           outcome: "success" as const,
         },
       };
+    if (WRITES.has(view.icon)) {
+      const made = steps
+        .slice(index + 1)
+        .some(
+          (later) =>
+            later.view.icon === view.icon && later.view.outcome === "success",
+        );
+      if (!made) return step;
+    }
     if (
       running ||
       (display.tier >= READ_TIER && (recovered || index < progress))
@@ -147,7 +167,7 @@ export function settleFailures<S extends { view: StepView }>(
 }
 
 /** The row a closed line shows: the newest that came to something. A
- * signature or transaction that went wrong always leads. */
+ * signature, a transaction or a save that went wrong always leads. */
 export const leadOf = <S>(
   rows: readonly S[],
   viewOf: (row: S) => StepView,
