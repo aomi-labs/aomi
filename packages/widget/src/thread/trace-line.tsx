@@ -67,7 +67,7 @@ export const TraceLine: FC<{
   useEffect(() => {
     opened.current = known;
   });
-  const flip = useFlip<HTMLButtonElement>(pills.map(({ key }) => key).join());
+  const flip = useFlip<HTMLButtonElement>();
   const fit = usePillFit(
     flip,
     lineId,
