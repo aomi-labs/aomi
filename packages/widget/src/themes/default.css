@@ -905,18 +905,6 @@
   transform-origin: 8px 5px;
   animation: aui-motif-pull var(--motif-once) ease-out;
 }
-.aui-motif [data-motion="orbit"],
-.aui-motif [data-motion="settle"] {
-  offset-path: path("M13.96 4.83A6.75 3 -28 1 1 2.04 11.17 6.75 3 -28 1 1 13.96 4.83");
-  offset-rotate: 0deg;
-  transform-origin: 0 0; /* the dot itself rides the ring */
-  cx: 0;
-  cy: 0;
-  animation: aui-motif-orbit var(--aomi-loop-working) linear infinite;
-}
-.aui-motif [data-motion="settle"] {
-  animation: aui-motif-settle var(--motif-once) cubic-bezier(0.1, 0.7, 0.2, 1);
-}
 .aui-motif [data-motion="check"] {
   animation: aui-motif-check var(--aomi-loop-pulse) ease-in-out infinite;
   animation-delay: calc(var(--motif-step) * var(--aomi-stagger));
@@ -981,19 +969,6 @@
   }
   72% {
     transform: scaleY(1.12);
-  }
-}
-@keyframes aui-motif-orbit {
-  to {
-    offset-distance: 100%;
-  }
-}
-@keyframes aui-motif-settle {
-  from {
-    offset-distance: 35%;
-  }
-  to {
-    offset-distance: 100%;
   }
 }
 @keyframes aui-motif-check {
@@ -1062,11 +1037,134 @@
   .aui-motif [data-motion] {
     animation: none;
   }
-  .aui-motif [data-motion="orbit"],
-  .aui-motif [data-motion="settle"] {
-    offset-path: none;
-    cx: 13.6px;
-    cy: 4.4px;
+}
+
+/* The living mark (ui/living-mark.tsx). Its laps and moods keep their own
+   timings, like the trace beside it. */
+.aui-living-mark {
+  overflow: visible;
+}
+.aui-living-mark * {
+  transform-box: view-box;
+}
+.aui-living-mark [data-mark="lap"],
+.aui-living-mark [data-mark="big"] {
+  transform-origin: 181px 181px;
+}
+.aui-living-mark [data-mark="ring"] {
+  transform-origin: 267.765px 94.235px;
+}
+.aui-living-mark-ring {
+  transition: stroke var(--aomi-duration-slow) linear;
+}
+.aui-living-mark[data-state="wait"] .aui-living-mark-ring {
+  stroke: var(--aomi-warning);
+}
+.aui-living-mark[data-state="fail"] .aui-living-mark-ring {
+  stroke: var(--aomi-danger);
+}
+.aui-living-mark[data-state="hello"] [data-mark="big"] {
+  animation: aui-mark-hello-big 0.5s var(--aomi-ease-out);
+}
+.aui-living-mark[data-state="hello"] [data-mark="ring"] {
+  animation: aui-mark-hello 0.7s var(--aomi-ease-out);
+}
+.aui-living-mark[data-state="work"] [data-mark="lap"] {
+  animation: aui-mark-hop 1.5s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+}
+.aui-living-mark[data-state="work"] [data-mark="ring"] {
+  animation: aui-mark-squash 1.5s linear infinite;
+}
+.aui-living-mark[data-state="wait"] [data-mark="ring"] {
+  animation: aui-mark-ask 1.9s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+.aui-living-mark[data-state="done"] [data-mark="ring"] {
+  animation: aui-mark-land 0.52s var(--aomi-ease-out);
+}
+.aui-living-mark[data-state="fail"] {
+  animation: aui-mark-shake 0.36s ease-out;
+}
+@keyframes aui-mark-hello-big {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+@keyframes aui-mark-hello {
+  0%,
+  25% {
+    scale: 0;
+  }
+  70% {
+    scale: 1.14;
+  }
+}
+@keyframes aui-mark-hop {
+  0%,
+  16% {
+    rotate: 0deg;
+  }
+  66%,
+  100% {
+    rotate: 360deg;
+  }
+}
+@keyframes aui-mark-squash {
+  0%,
+  10% {
+    scale: 1;
+  }
+  14% {
+    scale: 1.12 0.82;
+  }
+  30%,
+  52% {
+    scale: 0.86;
+  }
+  66% {
+    scale: 1.16 0.84;
+  }
+  78% {
+    scale: 0.96 1.05;
+  }
+  90%,
+  100% {
+    scale: 1;
+  }
+}
+@keyframes aui-mark-ask {
+  0%,
+  55%,
+  100% {
+    scale: 1;
+  }
+  25% {
+    scale: 1.14;
+  }
+}
+@keyframes aui-mark-land {
+  0% {
+    scale: 0.55;
+  }
+  55% {
+    scale: 1.16;
+  }
+}
+@keyframes aui-mark-shake {
+  20% {
+    translate: -1.5px;
+  }
+  50% {
+    translate: 1.5px;
+  }
+  80% {
+    translate: -0.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aui-living-mark,
+  .aui-living-mark * {
+    animation: none !important;
   }
 }
 

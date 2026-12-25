@@ -2,14 +2,13 @@ import { cn } from "@/lib/cn";
 import type { CSSProperties, ReactNode } from "react";
 
 /**
- * Aomi's six motifs as row-height glyphs. Each one means a single thing, and
+ * Aomi's five motifs as row-height glyphs. Each one means a single thing, and
  * its state always sits beside a word that says the same: a motif never
  * carries information alone, and it is never decoration. A state that is
  * still happening loops slowly; one that has ended plays once, then rests.
  *
  *   pearl    what you asked for, waiting to happen
  *   thread   two things that are connected
- *   orbit    Aomi working, or choosing a route
  *   veil     what protects this request, and how much of it
  *   ripple   something leaving for the chain, or landed there
  *   horizon  the time an offer has left
@@ -17,7 +16,6 @@ import type { CSSProperties, ReactNode } from "react";
 export type MotifState =
   | { name: "pearl"; state?: "open" | "held" | "set" }
   | { name: "thread"; state?: "loose" | "joined" }
-  | { name: "orbit"; state?: "still" | "working" }
   | { name: "veil"; layers?: 0 | 1 | 2 | 3; checking?: boolean }
   | { name: "ripple"; state?: "sending" | "landed" | "broken" }
   | {
@@ -70,29 +68,6 @@ function draw(motif: MotifState): ReactNode {
             data-motion={motif.state === "loose" ? "drift" : "pull"}
             d="M2.75 5C3.6 13.4 12.4 13.4 13.25 5"
             strokeDasharray={motif.state === "loose" ? "2.2 2.6" : undefined}
-          />
-        </>
-      );
-    case "orbit":
-      return (
-        <>
-          <circle cx="8" cy="8" r="1.9" fill="currentColor" stroke="none" />
-          <ellipse
-            cx="8"
-            cy="8"
-            rx="6.75"
-            ry="3"
-            transform="rotate(-28 8 8)"
-            opacity=".55"
-          />
-          <circle
-            key={motif.state}
-            data-motion={motif.state === "working" ? "orbit" : "settle"}
-            cx="13.6"
-            cy="4.4"
-            r="1.5"
-            fill="currentColor"
-            stroke="none"
           />
         </>
       );

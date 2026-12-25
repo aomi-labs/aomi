@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import type { WorkflowRun } from "@aomi-labs/client";
-import { AomiMark } from "@/ui/aomi-mark";
+import { LivingMark } from "@/ui/living-mark";
 import { CaretDownIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { activityItems } from "@/thread/trace-display";
@@ -86,7 +86,7 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
       >
         {live ? (
           <>
-            <AomiMark className="text-aomi-fg" size={26} />
+            <LivingMark state="work" />
             <span role="status" className="aui-working-shimmer font-medium">
               Working
             </span>

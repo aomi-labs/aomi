@@ -12,7 +12,8 @@ import {
 } from "react";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { CaretRightIcon } from "@/icons/ui-icons";
-import { Motif } from "@/ui/aomi/motif";
+import { LivingMark, type MarkState } from "@/ui/living-mark";
+import { useRowMark } from "./assistant-message-row";
 
 import {
   useChatViewFlag,
@@ -313,6 +314,22 @@ export const WorkingTrace: FC<{
   );
   const foldable = segments.length > 0;
 
+  // Work seen live ends with a gesture. History is already at rest.
+  const sawWork = useRef(false);
+  if (running || waiting) sawWork.current = true;
+  const mark: MarkState = sending
+    ? "hello"
+    : waiting && !leaving
+      ? "wait"
+      : running
+        ? "work"
+        : !sawWork.current || paused
+          ? "idle"
+          : outcome === "failed" || outcome === "interrupted"
+            ? "fail"
+            : "done";
+  useRowMark(mark);
+
   return (
     <div
       data-testid={testIds.trace}
@@ -348,19 +365,7 @@ export const WorkingTrace: FC<{
                 : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
-            {(running || leaving) && (
-              // Sending: a dot where the word will be. Both stay mounted, so one
-              // becomes the other without anything moving.
-              <span
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute left-0 flex size-2.5 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none",
-                  sending ? "scale-100 opacity-100" : "scale-[.3] opacity-0",
-                )}
-              >
-                <span className="bg-aomi-fg size-2.5 animate-pulse rounded-full motion-reduce:animate-none" />
-              </span>
-            )}
+            <LivingMark state={mark} size={18} className="md:hidden" />
             <span
               className={cn(
                 "block min-w-0 shrink-0 transition-[opacity,translate] duration-[420ms] ease-[cubic-bezier(.22,.8,.26,1)] motion-reduce:transition-none",
@@ -376,17 +381,13 @@ export const WorkingTrace: FC<{
                 {waiting && !leaving ? (
                   <span
                     role="status"
-                    className="aui-working-waiting text-aomi-fg inline-flex items-center gap-2 font-medium"
+                    className="aui-working-waiting text-aomi-fg font-medium"
                   >
-                    <Motif name="pearl" state="held" className="text-aomi-warning" />
                     {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Motif name="orbit" state="working" className="text-aomi-muted" />
-                    <span className="aui-working-shimmer font-medium">
-                      Working
-                    </span>
+                  <span className="aui-working-shimmer font-medium">
+                    Working
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">

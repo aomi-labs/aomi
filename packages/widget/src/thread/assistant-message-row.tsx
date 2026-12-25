@@ -1,7 +1,25 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { AomiMark } from "@/ui/aomi-mark";
+import { LivingMark, type MarkState } from "@/ui/living-mark";
+
+const RowMark = createContext<((state: MarkState) => void) | undefined>(
+  undefined,
+);
+
+/** The row's mark acts out what the turn inside it is doing. */
+export function useRowMark(state: MarkState) {
+  const show = useContext(RowMark);
+  useEffect(() => show?.(state), [show, state]);
+}
 
 /** Reserve the avatar gutter only while a mobile reader pulls a turn right. */
 export function AssistantMessageRow({
@@ -15,6 +33,7 @@ export function AssistantMessageRow({
     null,
   );
   const [offset, setOffset] = useState(0);
+  const [mark, setMark] = useState<MarkState>("idle");
   const reset = () => {
     start.current = null;
     setOffset(0);
@@ -22,7 +41,7 @@ export function AssistantMessageRow({
 
   return (
     <div
-      className="aui-assistant-message-row relative flex w-full gap-3 px-0 md:px-3"
+      className="aui-assistant-message-row group/row relative flex w-full gap-3 px-0 md:px-3"
       onTouchStart={(event) => {
         if (
           !showMark ||
@@ -62,13 +81,10 @@ export function AssistantMessageRow({
     >
       {showMark && (
         <>
-          <AomiMark
-            size={26}
-            className="text-aomi-fg mt-px hidden shrink-0 md:block"
-            aria-hidden
-          />
+          <LivingMark state={mark} className="mt-px hidden md:block" />
+          {/* A working line carries its own mark on phones. */}
           <span
-            className="pointer-events-none absolute left-0 top-0.5 motion-reduce:transition-none md:hidden"
+            className="pointer-events-none absolute top-0.5 left-0 group-has-[.aui-working-trace_.aui-living-mark]/row:hidden md:hidden"
             style={{ opacity: offset / 40 }}
             aria-hidden
           >
@@ -77,13 +93,13 @@ export function AssistantMessageRow({
         </>
       )}
       <div
-        className="min-w-0 flex-1 transition-transform duration-base motion-reduce:transition-none"
+        className="duration-base min-w-0 flex-1 transition-transform motion-reduce:transition-none"
         style={{
           transform: offset ? `translateX(${offset}px)` : undefined,
           transitionDuration: offset ? "0ms" : undefined,
         }}
       >
-        {children}
+        <RowMark.Provider value={setMark}>{children}</RowMark.Provider>
       </div>
     </div>
   );
