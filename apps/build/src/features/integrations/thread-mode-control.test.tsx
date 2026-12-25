@@ -8,12 +8,14 @@ describe("ThreadModeControl", () => {
     const onChange = vi.fn();
     render(<ThreadModeControl value="single" onChange={onChange} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "About thread mode" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "About chats per person" }),
+    );
     expect(screen.getByRole("tooltip")).toHaveTextContent(
-      "In either mode, /new starts a fresh conversation.",
+      "Either way, /new starts a fresh one.",
     );
 
-    fireEvent.click(screen.getByRole("radio", { name: "Multiple threads" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Several" }));
     expect(onChange).toHaveBeenCalledWith("multi");
   });
 });

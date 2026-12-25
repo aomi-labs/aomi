@@ -8,7 +8,6 @@
     { "path": "packages/widget/src/wallet/wallet-brands.tsx", "rules": ["hex"], "reason": "Brand marks: wallet logos keep their own colours." },
     { "path": "packages/widget/src/wallet/wallet-icon-slot.tsx", "rules": ["hex"], "reason": "Brand marks: wallet brand colours behind their logos." },
     { "path": "packages/widget/src/account/usage/credits/credit-checkout-dialog.tsx", "rules": ["hex"], "reason": "Brand marks: the Stripe and USDC logos." },
-    { "path": "apps/build/src/features/operate/channels-view.tsx", "rules": ["hex"], "reason": "Brand marks: the Telegram, Discord and Slack logos." },
     { "path": "apps/build/src/features/integrations/how-it-works.tsx", "rules": ["hex"], "reason": "Brand mark: a picture of a Telegram chat, drawn in Telegram's own dark colours." },
     { "path": "packages/widget/src/icons/token-icon.tsx", "rules": ["hex"], "reason": "Mask stop: #000 is the opaque stop of the gap cut into a token mark under its badge; a mask reads only alpha, so it is never a drawn colour." },
     { "path": "packages/widget/src/account/account-avatar.tsx", "rules": ["hex"], "reason": "Identity hues: ten fixed avatar colours, one per account seed, the same in both themes." },

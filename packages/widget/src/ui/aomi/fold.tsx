@@ -87,20 +87,22 @@ export function Disclosure({
   children,
 }: {
   title: ReactNode;
+  /** Followed until the person opens or closes it themselves. */
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** The line itself. */
   className?: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const open = picked ?? defaultOpen;
   return (
     <div className="min-w-0">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => {
-          setOpen(!open);
+          setPicked(!open);
           onOpenChange?.(!open);
         }}
         className={cn(

@@ -1,6 +1,7 @@
 import {
   Check,
   fieldClass,
+  Fold,
   plural,
   AomiButton,
   Notice,
@@ -13,13 +14,12 @@ import type {
   OperableAgent,
   UserChannelsResult,
 } from "@aomi-labs/deploy";
-// Telegram bot channels for the Integrations page: provider rail, the
-// how-it-works explainer, an inline add flow, and one card per registered
-// channel with in-place agent editing.
+// The Channels page: one card per Telegram bot with in-place agent editing, an
+// inline add flow, and how it all works folded away underneath.
 
 import { cn } from "@aomi-labs/widget";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChatCircleIcon, PlusIcon, TrashIcon } from "@aomi-labs/widget/icons";
+import { PlusIcon, TrashIcon } from "@aomi-labs/widget/icons";
 import { useCallback, useId, useMemo, useState } from "react";
 import type React from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
@@ -29,6 +29,11 @@ import {
   githubAccountKey,
 } from "@/lib/query-keys";
 import { ListPanel } from "@/components/control-plane/list-panel";
+import {
+  LoadingPage,
+  PageHeader,
+  pageFrame,
+} from "@/components/control-plane/page";
 import { TelegramHowItWorks } from "@/features/integrations/how-it-works";
 import { ThreadModeControl } from "@/features/integrations/thread-mode-control";
 import { API_PATHS } from "@/lib/api-paths";
@@ -39,6 +44,7 @@ import {
   detailValueClass,
   ListGroup,
   SectionHeader,
+  TelegramMark,
 } from "@aomi-labs/widget/host-composition";
 import { DETAIL_INSET } from "@/features/packages/ui";
 import {
@@ -120,7 +126,6 @@ function commandList(value: string): string[] {
     .filter(Boolean);
 }
 
-
 function displayChannelName(channel: Channel): string {
   if (channel.label?.trim()) return channel.label;
   if (channel.platformUsername?.trim()) return `@${channel.platformUsername}`;
@@ -131,23 +136,6 @@ function maskedToken(channel: Channel): string {
   return `${channel.externalBotId ?? channel.id}:••••••••••••`;
 }
 
-function monogram(channel: Channel): string {
-  const name =
-    channel.label ??
-    channel.platformUsername ??
-    channel.externalBotId ??
-    "channel";
-  const parts = name
-    .replace(/^@/, "")
-    .split(/[_\s-]+/)
-    .filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "B";
-}
-
-function threadModeLabel(threadMode: string): string {
-  return threadMode === "multi" ? "Multiple threads" : "Single thread";
-}
-
 function channelsUrl(extra: Record<string, string> = {}): string {
   const params = new URLSearchParams(extra);
   const query = params.toString();
@@ -155,8 +143,6 @@ function channelsUrl(extra: Record<string, string> = {}): string {
     ? `${API_PATHS.build.operate.channels}?${query}`
     : API_PATHS.build.operate.channels;
 }
-
-// ── shared glyphs (recipes shared with providers-view.tsx) ──────────────────
 
 // ── agent mapping table ───────────────────────────────────────────────────────
 
@@ -177,7 +163,12 @@ function AgentTable({
     <div className={dataTable.frame}>
       {options.length > 0 && !options.some((option) => option.ready) && (
         <p className="type-meta p-3">
-          <a className="underline" href="/agents" target="_blank" rel="noreferrer">
+          <a
+            className="underline"
+            href="/agents"
+            target="_blank"
+            rel="noreferrer"
+          >
             Review agent readiness (new tab)
           </a>
         </p>
@@ -202,20 +193,27 @@ function AgentTable({
               )}
             >
               <td className={dataTable.td}>
-                <Check type="radio" name="channel-agent"
-                    checked={agentId === agent.id}
-                    disabled={disabled || !agent.ready}
-                    onChange={() => onChange(agent.id)}
-                    aria-label={`Select ${agent.label} (${agent.slug})`} />
+                <Check
+                  type="radio"
+                  name="channel-agent"
+                  checked={agentId === agent.id}
+                  disabled={disabled || !agent.ready}
+                  onChange={() => onChange(agent.id)}
+                  aria-label={`Select ${agent.label} (${agent.slug})`}
+                />
               </td>
               <td className={cn(dataTable.td, "text-aomi-fg truncate")}>
                 {agent.label}
-                {!agent.ready && <span className="block whitespace-normal text-aomi-muted type-meta">{unavailableReason(agent)}</span>}
+                {!agent.ready && (
+                  <span className="text-aomi-muted type-meta block whitespace-normal">
+                    {unavailableReason(agent)}
+                  </span>
+                )}
               </td>
               <td
                 className={cn(
                   dataTable.td,
-                  "text-aomi-muted truncate type-address",
+                  "text-aomi-muted type-address truncate",
                 )}
               >
                 {agent.slug}
@@ -246,83 +244,6 @@ function AgentTable({
   );
 }
 
-// ── provider rail ───────────────────────────────────────────────────────────
-
-function ProviderRail({
-  channelCount,
-  onAdd,
-  addOpen,
-}: {
-  channelCount: number;
-  onAdd: () => void;
-  addOpen: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2">
-        <svg
-          viewBox="0 0 24 24"
-          className="size-4 text-[#2AABEE]"
-          fill="currentColor"
-          aria-hidden
-        >
-          <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
-        </svg>
-        <span className="text-aomi-fg type-meta font-medium">
-          Telegram
-        </span>
-        <StatusPill tone={channelCount ? "success" : "neutral"}>
-          {channelCount} {channelCount === 1 ? "channel" : "channels"}
-        </StatusPill>
-      </div>
-      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
-        <svg
-          viewBox="0 0 24 24"
-          className="size-4 text-[#5865F2]"
-          fill="currentColor"
-          aria-hidden
-        >
-          <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03Z" />
-        </svg>
-        <span className="type-meta">Discord</span>
-        <StatusPill>Soon</StatusPill>
-      </div>
-      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
-        <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-          <path
-            fill="#E01E5A"
-            d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313z"
-          />
-          <path
-            fill="#36C5F0"
-            d="M8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312z"
-          />
-          <path
-            fill="#2EB67D"
-            d="M18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312z"
-          />
-          <path
-            fill="#ECB22E"
-            d="M15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"
-          />
-        </svg>
-        <span className="type-meta">Slack</span>
-        <StatusPill>Soon</StatusPill>
-      </div>
-      {!addOpen ? (
-        <button
-          type="button"
-          onClick={onAdd}
-          className={`${aomiButton({ variant: "primary" })} ml-auto`}
-        >
-          <PlusIcon className="size-4" aria-hidden />
-          Add channel
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
 // ── channel card ────────────────────────────────────────────────────────────────
 
 function ChannelCommandFields({
@@ -344,8 +265,11 @@ function ChannelCommandFields({
     input: { type: "url" | "text"; placeholder: string },
     help: string,
   ) => (
-    <div className="space-y-2 type-meta">
-      <label htmlFor={`${id}-${key}`} className="text-aomi-muted block type-meta">
+    <div className="type-meta space-y-2">
+      <label
+        htmlFor={`${id}-${key}`}
+        className="text-aomi-muted type-meta block"
+      >
         {label}
       </label>
       <input
@@ -461,7 +385,7 @@ function ChannelCard({
   const assigned = options.find((option) => option.id === channel.agentId);
   const ghost = assigned ? null : channel.agent;
   const canSave =
-    options.some(option => option.id === agentId && option.ready) &&
+    options.some((option) => option.id === agentId && option.ready) &&
     (commandList(commandDraft.commands).length === 0 ||
       commandDraft.commandEndpoint.trim().length > 0) &&
     !saving;
@@ -469,16 +393,12 @@ function ChannelCard({
   const displayName = displayChannelName(channel);
 
   return (
-    <div className={cn(editing && "bg-aomi-surface")}>
+    <div>
       <div className="flex min-h-14 flex-wrap items-center gap-3 [padding:var(--aomi-row-padding)]">
-        <div className="bg-aomi-surface-2 text-aomi-fg flex size-8 shrink-0 items-center justify-center rounded-full type-label font-semibold">
-          {monogram(channel)}
-        </div>
+        <TelegramMark size={32} />
         <div className="flex min-w-0 flex-col gap-[var(--aomi-caption-gap)]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-aomi-fg type-row">
-              {displayName}
-            </span>
+            <span className="text-aomi-fg type-row">{displayName}</span>
             {channel.label && channel.platformUsername ? (
               <span className="text-aomi-muted type-meta">
                 @{channel.platformUsername}
@@ -490,12 +410,17 @@ function ChannelCard({
           </div>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2.5">
-          <span className="text-aomi-muted type-meta">
-            {threadModeLabel(channel.threadMode)}
-          </span>
           <ChannelStatus status={channel.status} />
-          {!assigned && <span className="type-meta">Agent unavailable · choose another agent</span>}
-          {assigned && !assigned.ready && <span className="type-meta">Agent · {unavailableReason(assigned)}</span>}
+          {!assigned && (
+            <span className="type-meta">
+              Agent unavailable · choose another agent
+            </span>
+          )}
+          {assigned && !assigned.ready && (
+            <span className="type-meta">
+              Agent · {unavailableReason(assigned)}
+            </span>
+          )}
           {editing ? (
             <span className="text-aomi-muted type-meta font-medium">
               Editing
@@ -526,7 +451,7 @@ function ChannelCard({
 
       {editing ? (
         <div className="border-aomi-border border-t p-4">
-          <div className="mb-3 flex justify-end">
+          <div className="mb-3">
             <ThreadModeControl
               value={draftThreadMode}
               onChange={setDraftThreadMode}
@@ -596,7 +521,7 @@ function ChannelCard({
             </ChannelCommandFields>
           </div>
           <div className="mt-6 flex items-center justify-between gap-4">
-            <span className="text-aomi-muted type-meta">One agent per channel</span>
+            <span className="text-aomi-muted type-meta">One agent per bot</span>
             <div className="flex items-center gap-3">
               {error ? (
                 <span className="text-aomi-danger type-meta">{error}</span>
@@ -657,6 +582,11 @@ function ChannelCard({
               ) : null}
             </span>
           </DetailRow>
+          <DetailRow label="Chats per person" className={DETAIL_INSET}>
+            <span className={detailValueClass}>
+              {channel.threadMode === "multi" ? "Several" : "One"}
+            </span>
+          </DetailRow>
           <DetailRow
             label="Mini App and commands"
             className={DETAIL_INSET}
@@ -711,7 +641,9 @@ function ChannelCard({
                       </span>
                     ) : null}
                     {checkError ? (
-                      <span className="text-aomi-danger type-meta">{checkError}</span>
+                      <span className="text-aomi-danger type-meta">
+                        {checkError}
+                      </span>
                     ) : null}
                   </span>
                 ) : (
@@ -787,24 +719,22 @@ function AddChannelCard({
   const canRegister =
     !busy &&
     token.trim().length > 0 &&
-    options.some(option => option.id === agentId && option.ready) &&
+    options.some((option) => option.id === agentId && option.ready) &&
     (commandList(commandDraft.commands).length === 0 ||
       commandDraft.commandEndpoint.trim().length > 0);
 
   return (
     <div className="border-aomi-muted-soft bg-aomi-raised rounded-card border">
       <div className="border-aomi-border border-b p-5">
-        <h2 className="text-aomi-fg type-section">
-          Add a Telegram bot
-        </h2>
-        <p className="text-aomi-muted mt-1 type-meta">
+        <h2 className="text-aomi-fg type-section">Add a Telegram bot</h2>
+        <p className="text-aomi-muted type-meta mt-1">
           Paste the token from BotFather and pick the agent this bot serves.
         </p>
       </div>
       <div className="space-y-5 p-5">
         <div className="grid gap-5 md:grid-cols-2">
-          <label className="block space-y-2 type-meta">
-            <span className="text-aomi-muted block type-meta">Bot token</span>
+          <label className="type-meta block space-y-2">
+            <span className="text-aomi-muted type-meta block">Bot token</span>
             <input
               type="password"
               value={token}
@@ -814,8 +744,10 @@ function AddChannelCard({
               className={fieldClass}
             />
           </label>
-          <label className="block space-y-2 type-meta">
-            <span className="text-aomi-muted block type-meta">Label (optional)</span>
+          <label className="type-meta block space-y-2">
+            <span className="text-aomi-muted type-meta block">
+              Label (optional)
+            </span>
             <input
               type="text"
               value={label}
@@ -832,7 +764,7 @@ function AddChannelCard({
           disabled={busy}
         />
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div>
             <ThreadModeControl
               value={threadMode}
               onChange={setThreadMode}
@@ -848,7 +780,9 @@ function AddChannelCard({
         </div>
 
         <div className="flex items-center justify-end gap-3">
-          {error ? <span className="text-aomi-danger type-meta">{error}</span> : null}
+          {error ? (
+            <span className="text-aomi-danger type-meta">{error}</span>
+          ) : null}
           <button
             type="button"
             onClick={onCancel}
@@ -875,15 +809,13 @@ function AddChannelCard({
               })
                 .catch((err: unknown) => {
                   setError(
-                    err instanceof Error
-                      ? err.message
-                      : "Failed to register channel",
+                    err instanceof Error ? err.message : "Couldn’t add the bot",
                   );
                 })
                 .finally(() => setBusy(false));
             }}
           >
-            Register channel
+            Add bot
           </AomiButton>
         </div>
       </div>
@@ -947,9 +879,9 @@ export function ChannelsView() {
       });
       const json = await readJsonResponse<{ channel?: Channel }>(
         res,
-        "Failed to register channel",
+        "Couldn’t add the bot",
       );
-      if (!json.channel) throw new Error("Failed to register channel");
+      if (!json.channel) throw new Error("Couldn’t add the bot");
       const created = json.channel;
       queryClient.setQueryData<UserChannelsResult>(queryKey, (current) => ({
         agents: current?.agents ?? agents,
@@ -1024,9 +956,7 @@ export function ChannelsView() {
           current
             ? {
                 ...current,
-                channels: current.channels.filter(
-                  (b) => b.id !== channel.id,
-                ),
+                channels: current.channels.filter((b) => b.id !== channel.id),
               }
             : current,
         );
@@ -1043,31 +973,40 @@ export function ChannelsView() {
   );
 
   if (account.loading) {
-    return <LoadingRows label="Checking GitHub session" header />;
+    return <LoadingPage label="Checking GitHub session" />;
   }
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <ProviderRail
-        channelCount={channels.length}
-        addOpen={adding}
-        onAdd={() => setAdding(true)}
+    <div className={pageFrame}>
+      <PageHeader
+        title="Channels"
+        description="Telegram for now. Discord and Slack come later."
+        actions={
+          <AomiButton
+            variant="primary"
+            onClick={() => setAdding(true)}
+            // Keeps its place, so the page doesn't move when the form opens.
+            style={{ visibility: adding ? "hidden" : undefined }}
+          >
+            <PlusIcon aria-hidden />
+            Add bot
+          </AomiButton>
+        }
       />
 
-      <TelegramHowItWorks />
-
       {dialog}
-      {removeError ? (
-        <Notice>{removeError}</Notice>
-      ) : null}
+      {removeError ? <Notice>{removeError}</Notice> : null}
 
-      {adding ? (
-        <AddChannelCard
-          options={agents}
-          onCancel={() => setAdding(false)}
-          onRegister={handleRegister}
-        />
-      ) : null}
+      {/* The page's gap folds away with the form. */}
+      <Fold open={adding} className="-mt-6">
+        <div className="pt-6">
+          <AddChannelCard
+            options={agents}
+            onCancel={() => setAdding(false)}
+            onRegister={handleRegister}
+          />
+        </div>
+      </Fold>
 
       {loading ? (
         <LoadingRows label="Loading channels" />
@@ -1076,68 +1015,66 @@ export function ChannelsView() {
           {queryError}
         </Notice>
       ) : (
-        <section className="flex flex-col gap-2">
-          <SectionHeader
-            as="h2"
-            size="page"
-            title="Your bots"
-            count={channels.length || undefined}
-          />
-          <ListGroup>
-            <ListPanel
-              items={channels}
-              itemKey={(channel) =>
-                // Keyed on the configuration version so a channel refreshed
-                // from the server (another admin's save, or our own) remounts
-                // the card with fresh seeds. Drafts are only ever compared
-                // against the seed they were taken from, so a stale draft can
-                // never restore an older config during an unrelated save.
-                `${channel.id}:${channel.configurationVersion ?? 0}`
-              }
-              noun="bot"
-              label="Telegram bots"
-              height="page"
-              searchText={(channel) => [
-                channel.label,
-                channel.platformUsername,
-                channel.externalBotId,
-                channel.agent.displayName,
-              ]}
-              searchFrom={9}
-              empty={
-                adding ? (
-                  <EmptyState compact title="No bots yet" />
-                ) : (
-                  <EmptyState
-                    icon={<ChatCircleIcon />}
-                    title="No Telegram bots yet"
-                    description="Add one to start receiving messages."
-                  />
-                )
-              }
-              renderItem={(channel) => (
-                <ChannelCard
-                  channel={channel}
-                  options={agents}
-                  editing={editingId === channel.id}
-                  onBeginEdit={() => setEditingId(channel.id)}
-                  onCancel={() => setEditingId(null)}
-                  onSave={(agentId, threadMode, commandConfig) =>
-                    handleSaveAgent(channel, agentId, threadMode, commandConfig)
-                  }
-                  onRemove={() => void handleRemove(channel)}
-                  removing={removingId === channel.id}
-                  warning={webhookWarnings[channel.id] ?? null}
-                  onWebhookChecked={() =>
-                    setWebhookWarnings(
-                      ({ [channel.id]: _checked, ...rest }) => rest,
-                    )
-                  }
-                />
-              )}
+        <>
+          <section className="flex flex-col gap-2">
+            <SectionHeader
+              as="h2"
+              size="page"
+              title="Your bots"
+              count={channels.length || undefined}
             />
-          </ListGroup>
-        </section>
+            <ListGroup>
+              <ListPanel
+                items={channels}
+                itemKey={(channel) =>
+                  // Keyed on the configuration version so a channel refreshed
+                  // from the server (another admin's save, or our own) remounts
+                  // the card with fresh seeds. Drafts are only ever compared
+                  // against the seed they were taken from, so a stale draft can
+                  // never restore an older config during an unrelated save.
+                  `${channel.id}:${channel.configurationVersion ?? 0}`
+                }
+                noun="bot"
+                label="Telegram bots"
+                height="page"
+                searchText={(channel) => [
+                  channel.label,
+                  channel.platformUsername,
+                  channel.externalBotId,
+                  channel.agent.displayName,
+                ]}
+                searchFrom={9}
+                empty={<EmptyState compact title="No bots yet" />}
+                renderItem={(channel) => (
+                  <ChannelCard
+                    channel={channel}
+                    options={agents}
+                    editing={editingId === channel.id}
+                    onBeginEdit={() => setEditingId(channel.id)}
+                    onCancel={() => setEditingId(null)}
+                    onSave={(agentId, threadMode, commandConfig) =>
+                      handleSaveAgent(
+                        channel,
+                        agentId,
+                        threadMode,
+                        commandConfig,
+                      )
+                    }
+                    onRemove={() => void handleRemove(channel)}
+                    removing={removingId === channel.id}
+                    warning={webhookWarnings[channel.id] ?? null}
+                    onWebhookChecked={() =>
+                      setWebhookWarnings(
+                        ({ [channel.id]: _checked, ...rest }) => rest,
+                      )
+                    }
+                  />
+                )}
+              />
+            </ListGroup>
+          </section>
+          <TelegramHowItWorks defaultOpen={channels.length === 0} />
+        </>
       )}
     </div>
   );

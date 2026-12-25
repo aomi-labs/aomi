@@ -77,6 +77,7 @@ export { fieldClass, fieldLabel, FormField } from "./ui/aomi/form-field";
 export { SectionTabs } from "./ui/aomi/section-tabs";
 export { WidgetScope } from "./ui/widget-scope";
 export { ConnectionMark } from "./account/connections/connection-mark";
+export { TelegramMark } from "./wallet/wallet-brands";
 export {
   ConsentWallets,
   type ConsentWalletsProps,
