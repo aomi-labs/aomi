@@ -8,21 +8,29 @@ import { ClassProp } from 'class-variance-authority/types';
 import { ComponentProps } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
 import type { ComponentPropsWithRef } from 'react';
+import { formatUsd } from '@aomi-labs/client/trace';
 import { JSX } from 'react/jsx-runtime';
+import { plural } from '@aomi-labs/client/trace';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
-import type { RefObject } from 'react';
+import { Ref } from 'react';
+import { RefObject } from 'react';
+import { shortAddress } from '@aomi-labs/client';
+import { tokenChainLabel } from '@aomi-labs/client';
 import { VariantProps } from 'class-variance-authority';
 
 // @public
 export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:bg-aomi-hover rounded-account border p-2 transition-colors";
+
+// @public
+export function ago(unixSeconds: number, now?: number): string;
 
 // @public (undocumented)
 export function AomiButton(input: AomiButtonProps): JSX.Element;
 
 // @public
 export const aomiButton: (props?: ({
-    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-fill" | null | undefined;
+    variant?: "ghost" | "secondary" | "primary" | "on-band" | "danger" | "danger-outline" | "danger-fill" | null | undefined;
     size?: "icon" | "lg" | "md" | "sm" | "icon-sm" | null | undefined;
 } & ClassProp) | undefined) => string;
 
@@ -41,6 +49,16 @@ export function Chip(input: Omit<ComponentPropsWithoutRef<"span">, "children"> &
 }): JSX.Element;
 
 // @public
+export function ConfirmDialog(input: ConfirmDialogProps): JSX.Element;
+
+// @public
+export function CopyButton(input: {
+    value: string;
+    label: string;
+    className?: string;
+}): JSX.Element;
+
+// @public
 export const dataTable: {
     readonly frame: "border-aomi-border bg-aomi-raised rounded-card overflow-x-auto border";
     readonly table: "w-full border-collapse text-left type-meta";
@@ -53,6 +71,15 @@ export const dataTable: {
     readonly td: "aomi-row-padding align-middle";
     readonly group: "bg-aomi-surface text-aomi-muted-strong px-4 py-1.5 type-meta font-medium";
 };
+
+// @public
+export function Disclosure(input: {
+    title: ReactNode;
+    defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    className?: string;
+    children: ReactNode;
+}): JSX.Element;
 
 // @public
 export function EmptyState(input: {
@@ -70,6 +97,62 @@ export const fieldClass = "bg-aomi-surface-2 type-row max-md:text-base font-norm
 // @public
 export const fieldLabel = "type-meta text-aomi-muted";
 
+// @public
+export function Fold(input: {
+    open: boolean;
+    keep?: boolean;
+    className?: string;
+    clip?: string;
+    children: ReactNode;
+}): JSX.Element | null;
+
+// @public
+export const FoldCaret: (input: {
+    open: boolean;
+    className?: string;
+}) => JSX.Element;
+
+// @public
+export function formatAmount(amount: number): string;
+
+// @public
+export function formatChange(delta: number, unit?: "%" | " pp"): string;
+
+// @public
+export function formatCount(count: Value): string;
+
+// @public
+export const formatCredits: (credits: Value) => string;
+
+// @public
+export function formatDate(at: At): string;
+
+// @public
+export const formatDateTime: (at: At) => string;
+
+// @public
+export function formatDuration(seconds: Value): string;
+
+// @public (undocumented)
+export const formatMs: (ms: Value) => string;
+
+// @public
+export function formatPercent(ratio: Value): string;
+
+// @public
+export function formatPrice(usd: number): string;
+
+// @public
+export function formatSmallUsd(usd: number): string;
+
+// @public
+export const formatTime: (at: At, seconds?: boolean) => string;
+
+export { formatUsd }
+
+// @public
+export const formatWorth: (usd: number) => string;
+
 // @public (undocumented)
 export function FormField(input: {
     label: string;
@@ -78,8 +161,50 @@ export function FormField(input: {
     error?: string;
 }): JSX.Element;
 
+// @public
+export function HelpHint(input: {
+    label: string;
+    text: string;
+}): JSX.Element;
+
+// @public
+export function LiveRows(input: {
+    children: ReactNode;
+}): JSX.Element | JSX.Element[];
+
+// @public
+export function LoadingLine(input: {
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function LoadingPane(input: {
+    label: string;
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function LoadingRows(input: {
+    label: string;
+    rows?: number;
+    header?: boolean;
+    flat?: boolean;
+    mark?: string;
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function MarkerGroup(input: {
+    children: ReactNode;
+}): JSX.Element;
+
 // @public (undocumented)
 export function Menu(input: MenuProps): JSX.Element;
+
+// @public
+export const MenuCaret: (input: {
+    className?: string;
+}) => JSX.Element;
 
 // @public
 export const MenuDivider: () => JSX.Element;
@@ -155,6 +280,38 @@ export function Notice(input: {
 }): JSX.Element;
 
 // @public
+export function PageBar(input: {
+    tabs?: ReactNode;
+    toolsRef?: Ref<HTMLDivElement>;
+    children?: ReactNode;
+}): JSX.Element;
+
+// @public
+export function PageTools(input: {
+    search?: {
+        label: string;
+        query: string;
+        onChange: (query: string) => void;
+    };
+    children?: ReactNode;
+    onClear?: () => void;
+    view?: ReactNode;
+}): JSX.Element;
+
+export { plural }
+
+// @public
+export function RollingNumber(input: {
+    value: string | number;
+    className?: string;
+}): JSX.Element;
+
+// @public
+export const RowCaret: (input: {
+    className?: string;
+}) => JSX.Element;
+
+// @public
 export function SearchField(input: {
     query: string;
     onQueryChange: (query: string) => void;
@@ -172,7 +329,7 @@ export function SectionTabs<T extends string>(input: {
     value: T;
     onChange: (item: T) => void;
     counts?: Partial<Record<T, number>>;
-    unread?: T;
+    waiting?: Partial<Record<T, number>>;
 }): JSX.Element;
 
 // @public
@@ -195,6 +352,11 @@ export type SegmentedOption<T extends string> = {
     disabled?: boolean;
 };
 
+export { shortAddress }
+
+// @public
+export const shortDigest: (digest: string | null | undefined) => string;
+
 // @public
 export const sidebarFooterClass = "shrink-0 px-5 pb-6 pt-3";
 
@@ -205,10 +367,74 @@ export const sidebarGroupLabelClass = "text-aomi-muted px-4 pb-2 type-meta font-
 export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
 
 // @public
-export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
+export const SidebarMarker: () => JSX.Element;
 
 // @public
-export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:-outline-offset-2";
+export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg relative flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
+
+// @public
+export const sidebarRowClass = "aomi-nav-row rounded-chip relative transition-colors focus-visible:-outline-offset-2";
+
+// @public
+export function SkeletonRow(input: {
+    className?: string;
+    mark?: string;
+}): JSX.Element;
+
+// @public
+export function Spark(input: {
+    label: string;
+    values: readonly (number | null)[];
+    at: (index: number) => string;
+    format?: (value: number) => string;
+    height?: number;
+    className?: string;
+}): JSX.Element;
+
+// @public (undocumented)
+export type StateLabel = {
+    label: string;
+    tone?: StatusTone;
+};
+
+// @public
+export const STATES: {
+    working: {
+        label: string;
+    };
+    toSign: {
+        label: string;
+        tone: "warning";
+    };
+    signing: {
+        label: string;
+    };
+    confirming: {
+        label: string;
+    };
+    confirmed: {
+        label: string;
+        tone: "success";
+    };
+    done: {
+        label: string;
+        tone: "success";
+    };
+    failed: {
+        label: string;
+        tone: "danger";
+    };
+    rejected: {
+        label: string;
+    };
+    expired: {
+        label: string;
+    };
+    unknown: {
+        label: string;
+        tone: "warning";
+    };
+};
 
 // @public
 export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
@@ -221,7 +447,24 @@ export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "childr
 export type StatusTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 // @public
-export function statusTone(status: unknown): StatusTone;
+export function Switch(input: Omit<ComponentProps<"button">, "onChange"> & {
+    checked: boolean;
+    onCheckedChange: (checked: boolean) => void;
+}): JSX.Element;
+
+export { tokenChainLabel }
+
+// @public
+export function transactionState(status: string): StateLabel;
+
+// @public
+export function useConfirmDialog(): {
+    confirm: (options: ConfirmDialogOptions) => Promise<boolean>;
+    dialog: ReactNode;
+};
+
+// @public
+export function usePageFade<T extends HTMLElement>(page: string): RefObject<T | null>;
 
 // (No @packageDocumentation comment for this package)
 

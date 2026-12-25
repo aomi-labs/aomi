@@ -334,8 +334,8 @@ export function placeMoves<S extends {
     view: StepView;
 }>(steps: readonly S[]): S[];
 
-// @public (undocumented)
-export const plural: (count: number, word: string) => string;
+// @public
+export const plural: (count: number, word: string, words?: string) => string;
 
 // @public (undocumented)
 export function portfolioReadDisplay(display: Display, result: unknown, wallets?: readonly PortfolioWalletInfo[]): Display;

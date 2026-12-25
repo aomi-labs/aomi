@@ -46,12 +46,9 @@ export function Spark({
           >
             <span
               className={cn(
-                "duration-slow ease-aomi block min-h-[1.5px] w-full origin-bottom rounded-t-[2px] transition-[scale,background-color] motion-reduce:transition-none starting:scale-y-0",
-                !bar
-                  ? "bg-aomi-border"
-                  : index === picked
-                    ? "bg-aomi-accent"
-                    : "bg-aomi-accent/60",
+                "duration-slow ease-aomi block min-h-[1.5px] w-full origin-bottom rounded-t-[2px] transition-[scale,opacity] motion-reduce:transition-none starting:scale-y-0",
+                bar ? "bg-aomi-accent" : "bg-aomi-border",
+                bar && index !== picked && "opacity-60",
               )}
               style={{ height: `${((bar ?? 0) / max) * 100}%` }}
             />
