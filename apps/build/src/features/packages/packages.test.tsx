@@ -29,6 +29,7 @@ const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
 });
 
 beforeEach(() => {
+  sessionStorage.clear();
   fetchMock.mockClear();
   routes = {
     "GET /api/build/publishers/me": { body: publisherFixture },
@@ -48,7 +49,10 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function renderWithQueries(ui: ReactNode) {
   return render(
@@ -631,6 +635,76 @@ it("opens on the Savings Vault starter with fork, rename and publish steps", asy
   expect(screen.getByText(/pay for guest model usage/)).toBeVisible();
   expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --package savings-vault`)).toBeVisible();
   expect(screen.getByText(`AOMI_BUILD_URL=${window.location.origin} aomi build publish --agent saver`)).toBeVisible();
+});
+
+it("restores package source after a build, requires a new check and clears the draft", async () => {
+  const page = renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Package"));
+  fireEvent.click(await screen.findByLabelText(/Include a Rust tool/));
+  const fields = {
+    "Package name": "ticker",
+    Version: "0.2.1",
+    Description: "Market notes",
+    "Skill instructions": "Summarize quotes.",
+    "Rust source": "pub struct Quote;",
+    "Test fixture (JSON)": '{ "args": {} }',
+  };
+  for (const [label, value] of Object.entries(fields))
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fetchMock.mockResolvedValueOnce(
+    new Response("bundle", {
+      headers: {
+        "content-type": "application/x-tar",
+        "x-aomi-tests": "1",
+        "x-aomi-digest": "deadbeef",
+      },
+    }),
+  );
+  fireEvent.click(screen.getByText("Build and test"));
+  expect(await screen.findByText("Publish package")).toBeEnabled();
+  page.unmount();
+
+  const restored = renderWithQueries(<NewView />);
+  expect(
+    await screen.findByRole("checkbox", { name: /Include a Rust tool/ }),
+  ).toBeChecked();
+  for (const [label, value] of Object.entries(fields))
+    expect(screen.getByLabelText(label)).toHaveValue(value);
+  expect(screen.queryByText("Publish package")).toBeNull();
+  expect(screen.getByText("Build and test")).toBeEnabled();
+  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+  fireEvent.click(screen.getByText("Clear draft"));
+  restored.unmount();
+  renderWithQueries(<NewView />);
+  expect(await screen.findByLabelText("Package name")).toHaveValue("");
+  expect(screen.getByLabelText(/Include a Rust tool/)).not.toBeChecked();
+});
+
+it("keeps local package source separate for each publisher", async () => {
+  const page = renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Package"));
+  fireEvent.change(await screen.findByLabelText("Package name"), {
+    target: { value: "first-draft" },
+  });
+  page.unmount();
+  routes["GET /api/build/publishers/me"] = {
+    body: { ...publisherFixture, publisher: "another-publisher" },
+  };
+  renderWithQueries(<NewView />);
+  expect(await screen.findByLabelText("Package name")).toHaveValue("");
+});
+
+it("warns when the browser cannot save the draft and keeps editing enabled", async () => {
+  renderWithQueries(<NewView />);
+  fireEvent.click(screen.getByText("Package"));
+  const name = await screen.findByLabelText("Package name");
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("Storage unavailable");
+  });
+  fireEvent.change(name, { target: { value: "unsaved" } });
+  expect(screen.getByText(/Could not save this draft/)).toBeVisible();
+  expect(name).toHaveValue("unsaved");
+  expect(name).toBeEnabled();
 });
 
 it("preserves drafts between tabs and invalidates the bundle after edits", async () => {
