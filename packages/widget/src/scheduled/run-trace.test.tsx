@@ -27,7 +27,8 @@ it("keeps failed runs and reads when a later lookup succeeds", () => {
     ],
   } as unknown as WorkflowRun;
   render(<RunTrace run={run} live />);
-  expect(screen.getByText("Code failed")).toBeVisible();
+  expect(screen.queryByText("Code failed")).toBeNull();
+  expect(screen.getByText("3 steps")).toBeVisible();
   expect(screen.getByText("Lookup failed")).toBeVisible();
   expect(screen.getByText("Checked balance")).toBeVisible();
   expect(screen.getByText("Send failed")).toBeVisible();

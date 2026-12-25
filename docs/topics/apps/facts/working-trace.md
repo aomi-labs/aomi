@@ -86,13 +86,11 @@ These controls never approve a wallet action.
 The widget omits internal `tool_search` calls from main and delegated traces
 unless they fail. Filtering happens before grouping and counting, after
 identifying the final answer. The transcript retains all calls. Package
-activation stays visible. Working covers script preparation. A pending
-`run_code` wrapper and a host-confirmed rejected draft (`invalid_program` with
-`error.phase = "draft"` and no steps or discard) contribute no row or count.
-Inline calls appear as they run. A host that sends no phase has its refused
-drafts left out once later work succeeds. Other unclassified errors, failed
-checks at runtime, guard decisions and discarded drafts stay in the expanded
-list.
+activation stays visible. A script (`run_code`) is never a
+row or a count, whether it runs, ended or failed: the tools it called are its
+steps, and Working covers the rest. When it threw away prepared transactions,
+one row says “Prepared transactions were discarded”, without the script or its
+output (`scriptDisplay`). The same holds for helpers, workflow runs and the CLI.
 
 A step's row is `display.icon` (always a kind-of-action glyph: read, coins,
 search, quote, prepare, stage, simulate, sign, approve, package, web, wallet,

@@ -136,6 +136,8 @@ export function skippedStep(result: unknown) {
 
 function failureTitle(tool: string, display: Display, result: unknown) {
   if (skippedStep(result)) return display.title.running;
+  // What a script threw away was prepared before.
+  if (tool === "run_code") return display.title.done;
   if (tool === "portfolio_read" && stalePosition(result))
     return "Position needs refresh";
   // A past-tense model topic can claim a quote we never received. Keep
@@ -176,13 +178,8 @@ export function stepView(
   if (!display)
     return {
       tool: toolName,
-      icon: toolName === "run_code" ? "glyph:code" : "glyph:tool",
-      title:
-        toolName === "run_code"
-          ? done
-            ? "Ran code"
-            : "Running code"
-          : toolName,
+      icon: "glyph:tool",
+      title: toolName,
       chips: [],
       quiet: false,
       done,

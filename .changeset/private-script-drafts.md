@@ -4,4 +4,4 @@
 "@aomi-labs/cli": patch
 ---
 
-Keep rejected script drafts out of the working trace, including live retries and CLI output. Real execution failures and discarded transactions stay visible. Custom renderers can use `isRejectedDraft` from `@aomi-labs/client/trace`. The SDK still returns the raw steps.
+Never show a script as a step of its own. The trace, workflow runs and the CLI list the tools it called, and say when prepared transactions were discarded. `turn.steps()` now yields the tools a script called, before the script itself. Custom renderers can use `scriptDisplay` from `@aomi-labs/client/trace`.

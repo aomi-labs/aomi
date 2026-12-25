@@ -546,7 +546,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         failed={
           (!live && status !== "completed") || latest?.view.outcome === "failed"
         }
-        count={steps.length || run?.stepCount}
+        count={run?.steps.length ? steps.length : run?.stepCount}
         running={live && active}
         open={open}
         expandable={expandable}

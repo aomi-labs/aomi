@@ -5,7 +5,7 @@ export {
   buildTraceItems,
   isFailedResult,
   isFailedStep,
-  isRejectedDraft,
+  scriptDisplay,
   isFinished,
   mergeTracePart,
   traceFromEvents,

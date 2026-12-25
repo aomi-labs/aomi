@@ -639,17 +639,8 @@ describe("review scenarios, rendered", () => {
       step("Simulated", "retry", { tier: 1, icon: "glyph:simulate" }),
       { toolName: first.toolName, argsText: first.argsText, args: first.args },
     );
-    const invalid = part(
-      "c",
-      step("Checked", "code", {
-        tier: 1,
-        icon: "glyph:code",
-        chips: [status("failed", "Failed")],
-      }),
-      { toolName: "run_code", result: { error: { code: "invalid_program" } } },
-    );
-    for (const original of [first, invalid]) {
-      const ui = renderParts([original, blocked, retry]);
+    for (const cause of [[first], []]) {
+      const ui = renderParts([...cause, blocked, retry]);
       const line = ui.container.querySelector(".aui-trace-burst > button")!;
       expect(titleOf(line)).toHaveTextContent("repayment");
       expect(line.querySelector('[data-chip="status"]')).toHaveTextContent(
@@ -841,7 +832,7 @@ describe("review scenarios, rendered", () => {
       );
     }
     expect(ui.container).toHaveTextContent("Alert not saved");
-    expect(ui.container.querySelectorAll(".aui-working-step")).toHaveLength(3);
+    expect(ui.container.querySelectorAll(".aui-working-step")).toHaveLength(2);
   });
 
   it("leads with the failed inner simulation and keeps the discard", () => {
@@ -875,7 +866,8 @@ describe("review scenarios, rendered", () => {
     const { container } = renderParts([failed, parent, part("read", balance)]);
     const line = lineOf(container.querySelector(".aui-trace-burst")!);
     expect(titleOf(line)).toHaveTextContent("Couldn’t simulate swap");
-    expect(container).toHaveTextContent("Drafts discarded");
+    expect(container).toHaveTextContent("Prepared transactions were discarded");
+    expect(container).not.toHaveTextContent(/code|script/i);
   });
 
   it("clears a failed read after an exact quiet retry and keeps other failures", () => {

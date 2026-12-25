@@ -7,7 +7,8 @@ import {
 } from "@aomi-labs/client";
 import {
   traceFromEvents,
-  isRejectedDraft,
+  buildTraceItems,
+  scriptDisplay,
   traceDetails,
   parseRecord,
   phaseTimeMs,
@@ -73,12 +74,16 @@ function runs(events: readonly Event[]): Run[] {
       callId: run.callId,
       title: run.label || run.agent || "Agent",
       status: run.status,
-      children: run.steps.map((s) =>
-        s.kind === "note"
-          ? s.text
-          : ((s.running ? s.display?.title.running : s.display?.title.done) ??
-            s.toolName),
-      ),
+      children: run.steps.flatMap((s) => {
+        if (s.kind === "note") return [s.text];
+        const script = s.toolName === "run_code";
+        const display = script
+          ? scriptDisplay(s.resultPreview, s.display)
+          : s.display;
+        if (script && !display) return [];
+        const { running, done } = display?.title ?? {};
+        return [(s.running ? running : done) ?? s.toolName];
+      }),
     })),
   );
 }
@@ -238,20 +243,18 @@ export function timeline(
   const { work, answer: recorded } = separateAnswer(events, live);
   const items: Item[] = traceFromEvents(work, runs(events));
   if (!items.some((i) => i.kind !== "note"))
-    for (const s of turn.steps) {
-      if (isRejectedDraft(s.name, s.result)) continue;
-      items.push({
-        kind: "tool",
-        key: s.id,
-        tool: {
+    items.push(
+      ...buildTraceItems<TraceToolPart, Run>(
+        turn.steps.map((s) => ({
           type: "tool-call",
           toolName: s.name,
           toolCallId: s.id,
           result: s.result,
           display: s.display,
-        },
-      });
-    }
+        })),
+        [],
+      ),
+    );
   const facts = replyFacts(
     items.flatMap((i) =>
       i.kind === "read" ? i.parts : "tool" in i && i.tool ? [i.tool] : [],

@@ -14,6 +14,7 @@ import { foldRetries } from "./failures";
 import { parseRecord } from "./portfolio";
 import { isReadOutputTool, readOutputId } from "./read-output";
 import type {
+  Display,
   TracePart,
   TraceRun,
   TraceTextPart,
@@ -83,48 +84,44 @@ const taskResultAgentIds = (result: unknown): string[] => {
   ];
 };
 
+const DISCARDED = "program_drafts_discarded";
+
 /** A call the host answered: a result that is not a progress update. */
 export const isFinished = (part: TraceToolPart): boolean =>
   part.result !== undefined && part.running !== true;
 
-/** Only a host-marked rejection without evidence of execution can stay private.
- * Older invalid_program errors also cover missing dependencies and host failures. */
-export function isRejectedDraft(tool: string, value: unknown): boolean {
-  if (tool !== "run_code") return false;
-  const result = parseRecord(value);
-  const error = parseRecord(result?.error);
-  return (
-    error?.code === "invalid_program" &&
-    error.phase === "draft" &&
-    !("steps" in (result ?? {})) &&
-    !("step_discarded" in (result ?? {}))
-  );
-}
-
-/** The host's own word that a finished script called and staged nothing. */
-function ranNothing(value: unknown): boolean {
-  const result = parseRecord(value);
-  return (
-    Array.isArray(result?.steps) &&
-    result.steps.length === 0 &&
-    !result.staged_count
-  );
-}
-
-function codeVisibility(part: TraceToolPart, hasSteps: boolean) {
-  const result = parseRecord(part.result);
-  if (
-    result?.step_discarded != null ||
-    parseRecord(result?.error)?.code === "program_drafts_discarded"
-  )
-    return "consequence";
-  if (
-    part.running ||
-    (!isFinished(part) && !isFailedStep(part.display, part.result))
-  )
-    return "pending";
-  if (!hasSteps && isRejectedDraft(part.toolName, result)) return "draft";
-  return "normal";
+/**
+ * A script is how work gets done, never a step of its own: the tools it called
+ * are. Only prepared transactions it threw away are news.
+ */
+export function scriptDisplay(
+  result: unknown,
+  display?: Display,
+): Display | undefined {
+  const record = parseRecord(result);
+  const discarded =
+    record?.step_discarded != null ||
+    parseRecord(record?.error)?.code === DISCARDED ||
+    // A clipped result still has the host's status.
+    display?.chips.some(
+      (chip) => chip.kind === "status" && chip.label === "Drafts discarded",
+    );
+  if (!discarded) return undefined;
+  const title = "Prepared transactions were discarded";
+  return {
+    tier: 1,
+    icon: "glyph:prohibit",
+    title: { done: title, running: title, source: "host" },
+    chips: [],
+    result: {
+      kind: "problem",
+      chip: {
+        kind: "text",
+        icon: "glyph:prohibit",
+        label: "A step failed, so none of them were kept",
+      },
+    },
+  };
 }
 
 /**
@@ -181,15 +178,6 @@ export const buildTraceItems = <
   }
   if (pending) ordered.push(...(inline.get(pending) ?? []));
 
-  // Older hosts don't mark a refused draft. Once the work goes on, the
-  // refusal is noise there too.
-  const lastSuccess = ordered.findLastIndex(
-    (part) =>
-      part.type === "tool-call" &&
-      part.toolName !== CONTEXT_STEP_TOOL &&
-      isFinished(part) &&
-      !isFailedStep(part.display, part.result),
-  );
   ordered.forEach((part, i) => {
     if (part.type === "tool-call") {
       if (part.toolName === CONTEXT_STEP_TOOL) {
@@ -204,35 +192,16 @@ export const buildTraceItems = <
         return;
       }
       if (part.toolName === "run_code") {
-        const steps = inline.get(part.toolCallId);
-        const visibility = codeVisibility(part, !!steps);
-        // Working covers preparation. Emit actual tools immediately, and
-        // never mount a draft row that a future result would have to erase.
-        if (visibility === "pending" || visibility === "draft") return;
-        const result = parseRecord(part.result);
-        if (
-          visibility === "normal" &&
-          !steps &&
-          i < lastSuccess &&
-          !result?.steps &&
-          parseRecord(result?.error)?.code === "invalid_program"
-        )
-          return;
-        if (
-          steps &&
-          visibility === "normal" &&
-          (!isFailedStep(part.display, part.result) ||
-            steps.some((step) => isFailedStep(step.display, step.result)))
-        )
-          return;
-        // A script that called no tool only did its own arithmetic.
-        if (
-          !steps &&
-          visibility === "normal" &&
-          !isFailedStep(part.display, part.result) &&
-          ranNothing(part.result)
-        )
-          return;
+        const display = scriptDisplay(part.result, part.display);
+        if (!display || !isFinished(part)) return;
+        // Neither the script nor its output belongs to what the row says.
+        const result = { error: { code: DISCARDED } };
+        items.push({
+          kind: "tool",
+          tool: { ...part, args: {}, argsText: undefined, result, display },
+          key: part.toolCallId ?? `tool-${i}`,
+        });
+        return;
       }
       if (part.toolName === "task" || part.toolName === "run_workflow") {
         const resultAgentIds = taskResultAgentIds(part.result);

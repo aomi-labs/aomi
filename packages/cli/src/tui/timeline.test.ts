@@ -34,7 +34,7 @@ const render = (turn: TurnView, open = true, width = 80) =>
   strip(timeline(turn, width, labels, open).lines.join("\n"));
 
 describe("interactive turn display", () => {
-  it("does not restore rejected drafts from the SDK fallback", () => {
+  it("shows no script from the SDK fallback, only what it threw away", () => {
     const result = { error: { code: "invalid_program", phase: "draft" } };
     const display: TurnView["steps"][number]["display"] = {
       tier: 2,
@@ -53,16 +53,14 @@ describe("interactive turn display", () => {
         const turn = view(events, { ms, steps: [step] });
         expect(render(turn)).not.toContain("Code failed");
       }
-      expect(
+      const ended = (code: string) =>
         render(
-          view([], {
-            ms,
-            steps: [
-              { ...step, result: { error: { code: "program_check_failed" } } },
-            ],
-          }),
-        ),
-      ).toContain(ms ? "Code failed" : "Running code");
+          view([], { ms, steps: [{ ...step, result: { error: { code } } }] }),
+        );
+      expect(ended("program_check_failed")).not.toContain("Code failed");
+      expect(ended("program_drafts_discarded")).toContain(
+        "Prepared transactions were discarded",
+      );
     }
   });
   it("keeps a late tool completion from swallowing the final answer or duplicating the draft", () => {
