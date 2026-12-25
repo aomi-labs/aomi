@@ -857,8 +857,8 @@ const ThreadSuggestions: FC = () => {
             >
               {row.actions.map((suggestedAction, index) => (
                 <m.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   exit={{ opacity: 0, y: 20 }}
                   transition={{ delay: 0.05 * index }}
                   key={`suggested-action-${row.id}-${duplicate ? "duplicate" : "primary"}-${suggestedAction.label}`}

@@ -482,7 +482,7 @@ export function PortalAomiFrame() {
           walletFamilies={["evm", "solana"]}
           walletConnectLabel="Sign in"
           walletAccountMenu={walletAccountMenu}
-          className="portal-aomi-frame aui-suggestions-marquee rounded-none border-0 shadow-none"
+          className="portal-aomi-frame aui-suggestions-grid rounded-none border-0 shadow-none"
           clientOptions={clientOptions}
         >
           <PortalFrameContents

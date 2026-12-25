@@ -303,6 +303,8 @@ uses `?onboarding=0`. A saved guided conversation carries `?onboarding=1` on
 its thread link. Unmarked threads, agent links and signed-in accounts use
 the ordinary vertical transcript. The flag selects presentation only.
 
+Portal shows two stationary rows of prompts on the signed-in welcome screen. Embeds can opt into scrolling with `aui-suggestions-marquee`.
+
 Tabs announce session changes without credentials and re-read their cookie
 on activation. A confirmed sign-out replaces the URL with home. Guest and
 user identifiers belong to separate namespaces. On sign-in the runtime closes
