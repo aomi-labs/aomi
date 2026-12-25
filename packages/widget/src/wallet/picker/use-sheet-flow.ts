@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -491,7 +492,7 @@ export function useSheetFlow(
         flowToken.current++;
         dispatch({ type: "back" });
       },
-      newAgentWallet: () => dispatch({ type: "agent" }),
+      newAgentWallet: () => startTransition(() => dispatch({ type: "agent" })),
       pick,
       pickChain,
       pickSocial,
