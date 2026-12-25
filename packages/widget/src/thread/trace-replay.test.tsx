@@ -247,8 +247,9 @@ function inspect(root: Element) {
 function openGroups(root: Element) {
   return all(root, "[data-members]").map((row) => {
     const keys = JSON.parse(row.dataset.members!) as string[];
-    const toggle = row.querySelector(".aui-working-step-header")!;
-    if (toggle.getAttribute("aria-expanded") === "false")
+    const toggle = row.querySelector(".aui-working-step-header");
+    // The only row of a line has no header: its members already show.
+    if (toggle?.getAttribute("aria-expanded") === "false")
       fireEvent.click(toggle);
     // The members that found nothing are behind a line of their own.
     const rest = all(row, '[data-testid="trace-group-members"] > button')[0];
@@ -260,7 +261,7 @@ function openGroups(root: Element) {
     expect(buttons).toHaveLength(keys.length);
     return {
       key: row.dataset.replayKey,
-      count: toggle.getAttribute("data-group-size"),
+      count: toggle?.getAttribute("data-group-size"),
       members: buttons.map((button, index) => ({
         key: keys[index],
         caption: button.getAttribute("aria-label") ?? button.textContent,
