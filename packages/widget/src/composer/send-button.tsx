@@ -44,7 +44,7 @@ export function SendButton({
       className={cn(
         "relative mr-2 md:mr-2.5",
         stop &&
-          "text-aomi-fg hover:bg-aomi-surface-2 border-[1.5px] border-current bg-transparent",
+          "text-aomi-fg hover:bg-aomi-surface-2 border-current bg-transparent",
         // The spinner is the ring while it stops.
         stopping && "disabled:text-aomi-fg border-transparent",
         className,
