@@ -98,6 +98,10 @@ const NAV: {
   },
 ];
 
+/** A phone page turning in, from the side it lives on. */
+const turnIn =
+  "max-md:animate-in max-md:fade-in-0 duration-base ease-aomi motion-reduce:animate-none";
+
 function GateAction({
   children,
   onClick,
@@ -205,6 +209,23 @@ export function SettingsModal({
     if (status === "ready") hadSession.current = true;
     else if (status === "anonymous" && hadSession.current) onClose();
   }, [status, onClose]);
+  // Phones show the sections or one of them, never both. A link to a section
+  // opens on it.
+  const [phone, setPhone] = useState({
+    list: !accountOnly && tab === "general",
+    moved: false,
+  });
+  const turnTo = (list: boolean) => setPhone({ list, moved: true });
+  const pages = useRef<HTMLDivElement>(null);
+  // What was pressed is gone: focus goes to its counterpart, if it shows.
+  useEffect(() => {
+    if (phone.moved)
+      pages.current
+        ?.querySelector<HTMLElement>(
+          phone.list ? "nav [aria-pressed=true]" : "[data-back]",
+        )
+        ?.focus({ preventScroll: true });
+  }, [phone]);
   const activeNav = NAV.find((item) => item.id === tab) ?? NAV[0];
 
   const renderContent = () => {
@@ -296,30 +317,61 @@ export function SettingsModal({
       closeLabel="Close settings"
       onClose={onClose}
     >
-      <ModalSidebar title="Settings" titleId="settings-title">
-        <ModalNav label="Settings sections" className="mt-2 md:mt-[17px]">
-          {NAV.filter((item) => !accountOnly || item.id === "account").map(
-            ({ id, label, Icon }) => (
-              <ModalNavItem
-                key={id}
-                label={label}
-                icon={Icon}
-                active={id === tab}
-                onClick={() => selectTab(id)}
-              />
-            ),
-          )}
-        </ModalNav>
-      </ModalSidebar>
+      <div ref={pages} className="contents">
+        <ModalSidebar
+          title="Settings"
+          titleId="settings-title"
+          className={
+            phone.list
+              ? cn(
+                  "max-md:row-span-2 max-md:border-b-0",
+                  phone.moved && "max-md:slide-in-from-left-4",
+                  phone.moved && turnIn,
+                )
+              : "max-md:hidden"
+          }
+        >
+          <ModalNav
+            opens
+            label="Settings sections"
+            className="mt-1 md:mt-[17px]"
+          >
+            {NAV.filter((item) => !accountOnly || item.id === "account").map(
+              ({ id, label, Icon }) => (
+                <ModalNavItem
+                  key={id}
+                  label={label}
+                  icon={Icon}
+                  active={id === tab}
+                  onClick={() => {
+                    selectTab(id);
+                    if (phone.list) turnTo(false);
+                  }}
+                />
+              ),
+            )}
+          </ModalNav>
+        </ModalSidebar>
 
-      <section className="flex min-h-0 min-w-0 flex-col">
-        <ModalHeader title={activeNav.label} />
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
-            {renderContent()}
-          </SettingsNavContext.Provider>
-        </div>
-      </section>
+        <section
+          className={cn(
+            "flex min-h-0 min-w-0 flex-col max-md:row-span-2",
+            phone.list && "max-md:hidden",
+            phone.moved && !phone.list && "max-md:slide-in-from-right-4",
+            phone.moved && !phone.list && turnIn,
+          )}
+        >
+          <ModalHeader
+            title={activeNav.label}
+            onBack={accountOnly ? undefined : () => turnTo(true)}
+          />
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
+              {renderContent()}
+            </SettingsNavContext.Provider>
+          </div>
+        </section>
+      </div>
     </ModalShell>
   );
 }

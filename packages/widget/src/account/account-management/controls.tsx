@@ -125,12 +125,6 @@ export function ActionsMenu({
   );
 }
 
-/**
- * A top-level row's left edge. Every logo box starts at 16px, like every other
- * list; a row that expands draws its 14px chevron in that gutter.
- */
-export const rowStart = (expands: boolean) => (expands ? "pl-0.5" : "pl-4");
-
 export function titleCase(value: string): string {
   return value
     .replace(/[_-]+/g, " ")

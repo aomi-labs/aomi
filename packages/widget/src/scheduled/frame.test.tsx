@@ -99,7 +99,8 @@ function Nav() {
   return (
     <>
       <button onClick={() => navigate({ name: "workflows" })}>
-        Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
+        Tasks {scheduled.count}{" "}
+        {scheduled.unread ? scheduled.unread + " unread" : ""}
       </button>
       <button onClick={() => navigate({ name: "chat" })}>New chat</button>
       {page.name === "workflows" && (
@@ -319,7 +320,7 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
     </ScheduledProvider>
   );
   const { rerender } = render(frame("alice"));
-  fireEvent.click(await screen.findByText("Tasks 2 unread"));
+  fireEvent.click(await screen.findByText("Tasks 2 1 unread"));
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(runtime.refreshThread).toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText("Filter schedules"));
@@ -340,7 +341,7 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(screen.getByText("New chat"));
   expect(screen.queryByText(/unread/)).toBeNull();
   rerender(frame("bob"));
-  fireEvent.click(await screen.findByText("Tasks 2 unread"));
+  fireEvent.click(await screen.findByText("Tasks 2 1 unread"));
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(screen.getByText("Track price"));
   fireEvent.click(screen.getByRole("button", { name: "Schedule actions" }));

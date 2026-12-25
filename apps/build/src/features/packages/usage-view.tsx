@@ -177,7 +177,6 @@ export function UsageView() {
             />
           }
           searchText={({ agent }) => [agent.id, agent.display_name]}
-          searchFrom={9}
           empty={<EmptyState compact title="No agents yet" />}
           renderItem={({ agent, detail }) => {
             const config = detail?.live?.manifest;
@@ -241,7 +240,6 @@ export function UsageView() {
             />
           }
           searchText={({ pkg }) => [pkg.id, pkg.display_name, ...usedIn(pkg.id).map((agent) => agent.display_name)]}
-          searchFrom={9}
           empty={<EmptyState compact title="No packages yet" />}
           renderItem={({ pkg, detail }) => (
             <Row

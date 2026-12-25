@@ -38,8 +38,8 @@ Every alias is re-declared under `.dark`. Status boxes use `*-tint` (fill) and
   **Dropdowns** use a neutral checkmark for the chosen option (`aomi-menu-row`).
   Hover uses g1-soft, or g2 on controls already filled with grey.
 - **Backdrop**: `bg-aomi-backdrop backdrop-blur-aomi` behind every modal, sheet
-  and drawer (30% black light, 55% dark, 3 px blur). A confirm inside a sheet
-  adds none.
+  and drawer (30% black light, 55% dark, 3 px blur). A popup
+  over another adds none: its shadow (`--aomi-shadow-stacked`) lifts it.
 
 ## Corners
 
@@ -58,7 +58,7 @@ Thirteen `type-*` roles, no raw sizes:
 | Role                | Size      | Use                                              |
 | ------------------- | --------- | ------------------------------------------------ |
 | `type-display`      | 30 serif  | the welcome title only                           |
-| `type-amount`       | 32        | hero amounts                                     |
+| `type-amount`       | 32        | hero amounts, in the text font                   |
 | `type-title-page`   | 24        | full pages: Build pages, the Settings page title |
 | `type-title`        | 20        | inside Chat panels and modals                    |
 | `type-section-page` | 18        | a section on a page                              |
@@ -126,12 +126,17 @@ Wallet, chain and provider logos come from the brand maps.
   mark, a name, an optional grey line and a tick. `search` adds a plain search
   line at the top. Never a native `<select>`.
 - `PageBar`: the line under a page's title. `SectionTabs` left; `PageTools`
-  right with search (an icon that opens, or `/`), filter pills, Clear while
+  right with search (an icon that opens, or `/`; Build drops it under eight rows), filter pills, Clear while
   something is filtered, then view options. A phone gives the tools their own line.
 - `SearchField`: a search box in a popup or a card (round, grey, 32 px).
-- `SectionTabs`: tabs that switch a page's content.
+- `SectionTabs`: tabs that switch a page's content. `NewCount`: how many new
+  things a tab or sidebar row holds; nothing at zero.
+- A row that opens ends in a muted caret: `RowCaret` for another place,
+  `FoldCaret` in place. A row's own buttons come after it.
+- `ModalShell` windows on a phone: Settings shows its sections as a list, then
+  one section with a back arrow and its title.
 - `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter`: every popup. Footer
-  buttons are 40 px, the main action fills the row. `ConfirmDialog` for a
+  buttons are 40 px, Cancel left, the main action fills the row. `ConfirmDialog` for a
   yes/no question.
 - `FormField` + `fieldClass`: a grey label over a 40 px grey field, with its
   hint or error below. `Check`: every checkbox and radio.

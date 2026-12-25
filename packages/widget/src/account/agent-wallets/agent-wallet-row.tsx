@@ -162,16 +162,14 @@ export function AgentWalletRow({
               families={wallet.addresses.map((entry) => entry.family)}
             />
           }
+          state={state}
           trailing={
-            <>
-              {state}
-              <ActionsMenu
-                label={`Actions for ${wallet.name}`}
-                items={items}
-                disabled={pending !== null}
-                busy={busy}
-              />
-            </>
+            <ActionsMenu
+              label={`Actions for ${wallet.name}`}
+              items={items}
+              disabled={pending !== null}
+              busy={busy}
+            />
           }
         >
           {rows.map((row) => (

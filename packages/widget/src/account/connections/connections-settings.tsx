@@ -28,7 +28,6 @@ import { useShellAomi } from "@/account/transport";
 import {
   ActionsMenu,
   Divider,
-  rowStart,
   type MenuItem,
 } from "@/account/account-management/controls";
 import { connectionsQuery } from "@/account/account-queries";
@@ -271,7 +270,7 @@ export function ConnectionsSettings() {
       data-connection={row.key}
       className={cn(
         "flex min-h-14 items-center gap-3 pr-3",
-        nested ? CHILD_INDENT : rowStart(false),
+        nested ? CHILD_INDENT : "pl-4",
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3 py-3">
@@ -369,6 +368,8 @@ export function ConnectionsSettings() {
       <SectionHeader
         size="page"
         title="Connected"
+        // The phone page's own title says it.
+        className="max-md:[&_h3]:sr-only"
         detail="Each one uses only the agent wallets you allow"
         action={
           <button

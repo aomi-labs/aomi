@@ -65,7 +65,8 @@ function renderWithQueries(ui: ReactNode) {
 it("lists the publisher's agents and packages apart", async () => {
   const agents = renderWithQueries(<InventoryView only="agents" />);
   expect(await screen.findByText("Hoodit")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Search agents" })).toBeInTheDocument();
+  // Two agents need no search.
+  expect(screen.queryByRole("button", { name: "Search agents" })).toBeNull();
   expect(screen.getByRole("link", { name: "Hoodit" })).toHaveAttribute(
     "href",
     "/agents/hoodit",
@@ -76,8 +77,10 @@ it("lists the publisher's agents and packages apart", async () => {
 
   renderWithQueries(<InventoryView only="packages" />);
   expect(
-    await screen.findByRole("link", { name: /trade.*Unverified/i }),
+    await screen.findByRole("link", { name: /trade/ }),
   ).toHaveAttribute("href", "/packages/trade");
+  // Your own package's page says it once.
+  expect(screen.queryByText("Unverified")).toBeNull();
   expect(screen.getByText("No release live")).toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: "Hoodit" }),
@@ -114,10 +117,10 @@ it("lists other publishers' packages as Library rows, naming the one agent that 
   expect(within(section).getAllByText("Used by")).toHaveLength(2);
   expect(within(section).getAllByText("Hoodit")).toHaveLength(2);
   expect(within(foreign).queryByText("Hoodit")).toBeNull();
-  // Your own packages keep their columns and their search and filter.
+  // Your own packages keep their columns and their filter.
   const own = screen.getByRole("list", { name: "Your packages" });
   expect(within(own).getAllByRole("listitem")).toHaveLength(2);
-  expect(screen.getByRole("button", { name: "Search packages" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Search packages" })).toBeNull();
   expect(screen.getAllByRole("region").every((region) => region.className.includes("max-h-"))).toBe(true);
 });
 
@@ -158,10 +161,10 @@ it("lists every release in one scroll area and drops Source when no release show
   expect(screen.getByRole("button", { name: "Search by name, version, number or digest" })).toBeInTheDocument();
 });
 
-async function renderAgentWithPackages() {
+async function renderAgentWithPackages(more: string[] = []) {
   const live = agentFixture.live!;
   const required = ["arixoneth/trade", "aomi/wallets"];
-  const optional = ["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes"];
+  const optional = ["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes", ...more];
   routes["GET /api/build/agents/hoodit"] = {
     body: {
       ...agentFixture,
@@ -233,15 +236,15 @@ it("draws the mark of its id for a package with no logo and keeps an unknown pac
 });
 
 it("searches agent packages by name, id, description and tag, and says when none match", async () => {
-  await renderAgentWithPackages();
+  await renderAgentWithPackages(["aomi/one", "aomi/two"]);
   const search = screen.getByRole("textbox", { name: "Search agent packages" });
   const status = screen.getByRole("status");
-  expect(status).toHaveTextContent("6 packages");
+  expect(status).toHaveTextContent("8 packages");
   const names = () => packageRows().map((row) => row.firstElementChild?.getAttribute("title"));
 
   fireEvent.change(search, { target: { value: "alpha tools" } });
   expect(names()).toEqual(["aomi/alpha"]);
-  expect(status).toHaveTextContent("1 of 6 packages");
+  expect(status).toHaveTextContent("1 of 8 packages");
 
   fireEvent.change(search, { target: { value: "arixoneth/" } });
   expect(names()).toEqual(["arixoneth/trade"]);
@@ -255,28 +258,28 @@ it("searches agent packages by name, id, description and tag, and says when none
   fireEvent.change(search, { target: { value: "nothing like it" } });
   expect(screen.queryByRole("list", { name: "Agent packages" })).not.toBeInTheDocument();
   expect(screen.getByText("No packages match “nothing like it”")).toBeInTheDocument();
-  expect(status).toHaveTextContent("0 of 6 packages");
+  expect(status).toHaveTextContent("0 of 8 packages");
 
   fireEvent.keyDown(search, { key: "Escape" });
   expect(search).toHaveValue("");
-  expect(packageRows()).toHaveLength(6);
+  expect(packageRows()).toHaveLength(8);
 
   fireEvent.change(search, { target: { value: "swap" } });
   fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-  expect(packageRows()).toHaveLength(6);
+  expect(packageRows()).toHaveLength(8);
 });
 
 it("filters agent packages to always-on or optional", async () => {
-  await renderAgentWithPackages();
+  await renderAgentWithPackages(["aomi/one", "aomi/two"]);
   const filter = screen.getByRole("radiogroup", { name: "Show packages" });
-  expect(within(filter).getByRole("radio", { name: /All 6/ })).toBeChecked();
+  expect(within(filter).getByRole("radio", { name: /All 8/ })).toBeChecked();
   const names = () => packageRows().map((row) => row.firstElementChild?.getAttribute("title"));
 
   fireEvent.click(within(filter).getByRole("radio", { name: /Always on 2/ }));
   expect(names()).toEqual(["arixoneth/trade", "aomi/wallets"]);
 
-  fireEvent.click(within(filter).getByRole("radio", { name: /Optional 4/ }));
-  expect(names()).toEqual(["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes"]);
+  fireEvent.click(within(filter).getByRole("radio", { name: /Optional 6/ }));
+  expect(names()).toEqual(["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes", "aomi/one", "aomi/two"]);
   fireEvent.change(screen.getByRole("textbox", { name: "Search agent packages" }), { target: { value: "wallets" } });
   expect(screen.getByText("No packages match “wallets”")).toBeInTheDocument();
 });
@@ -286,7 +289,7 @@ it("shows older configs with no defaults without a filter", async () => {
   renderWithQueries(<AgentDetailView name="hoodit" />);
   expect(await screen.findByText(/2 packages · 2 always on/)).toBeInTheDocument();
   expect(screen.queryByRole("radiogroup", { name: "Show packages" })).not.toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Search agent packages" })).toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Search agent packages" })).toBeNull();
 });
 
 it("tells the builder an agent carried over from an earlier deployment needs a rebuild", async () => {
@@ -553,15 +556,10 @@ it("shows the real seven-day usage totals including zero billed calls", async ()
   expect(summary.getByRole("link", { name: "Tool calls 0 Last 7 days" })).toHaveAttribute("href", "/operate/usage");
 });
 
-it("keeps short Overview lists independently searchable", async () => {
+it("keeps short Overview lists free of a search", async () => {
   renderWithQueries(<OverviewView />);
-  const packages = await screen.findByPlaceholderText("Search 2 packages");
-  const agents = screen.getByPlaceholderText("Search 2 agents");
-  fireEvent.change(agents, { target: { value: "no-such-agent" } });
-  expect(screen.queryByRole("link", { name: "Hoodit" })).toBeNull();
-  expect(packages).toHaveValue("");
-  fireEvent.change(agents, { target: { value: "hoodit" } });
-  expect(screen.getByRole("link", { name: "Hoodit" })).toHaveAttribute("href", "/agents/hoodit");
+  expect(await screen.findByRole("link", { name: "Hoodit" })).toHaveAttribute("href", "/agents/hoodit");
+  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
 it("keeps the summary usable with a missing statement and null release digest", async () => {

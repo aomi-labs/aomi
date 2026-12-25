@@ -87,7 +87,6 @@ export function ReleaseHistory({
           releaseLabel(release),
           formatDateTime(release.created_at),
         ]}
-        searchFrom={9}
         empty={
           <EmptyState compact title="Nothing published yet" description={<code className="break-all">{publishCommand(kind, name)}</code>} />
         }

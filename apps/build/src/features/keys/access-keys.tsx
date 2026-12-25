@@ -236,7 +236,6 @@ export function AccessKeys() {
               `#${code.id}`,
               code.agent,
             ]}
-            searchFrom={9}
             empty={null}
             renderItem={({ pkg, code }) => (
               <Code

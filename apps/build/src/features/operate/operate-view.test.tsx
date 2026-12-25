@@ -393,7 +393,7 @@ describe("OperateView transactions", () => {
     render(<OperateView kind="transactions" />);
     await screen.findByText("Confirmed");
     const headers = screen.getAllByRole("columnheader").map((th) => th.textContent);
-    expect(headers).toEqual(["", "Time", "Agent", "Status", "Network", "From", "Hash"]);
+    expect(headers).toEqual(["Time", "Agent", "Status", "Network", "From", "Hash", ""]);
     expect(screen.getByText(/Nov 14, 2023, \d/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Transactions list" }).className).toMatch(/overflow-y-auto/);
   });

@@ -23,6 +23,7 @@ import {
   plural,
   shortAddress,
   Fold,
+  FoldCaret,
 } from "@aomi-labs/widget/controls";
 import { creditsToUsd } from "@aomi-labs/internal/operate-format";
 
@@ -319,7 +320,7 @@ export function LogRows({
                 onClick={
                   expandable ? () => onToggle(open ? null : rowId) : undefined
                 }
-                className={`grid grid-cols-[8px_66px_150px_1fr] items-baseline gap-x-3 px-4 py-1.5 type-address sm:grid-cols-[8px_66px_150px_60px_1fr_110px] ${
+                className={`grid grid-cols-[8px_66px_150px_1fr_14px] items-baseline gap-x-3 px-4 py-1.5 type-address sm:grid-cols-[8px_66px_150px_60px_1fr_110px_14px] ${
                   expandable ? "hover:bg-aomi-hover cursor-pointer" : ""
                 } ${open ? "bg-aomi-surface" : ""}`}
               >
@@ -371,6 +372,9 @@ export function LogRows({
                 <span className="text-aomi-muted hidden truncate text-right sm:block">
                   {row.agent}
                 </span>
+                {expandable ? (
+                  <FoldCaret open={open} className="self-center" />
+                ) : null}
               </div>
               {expandable ? (
                 <Fold open={open}>

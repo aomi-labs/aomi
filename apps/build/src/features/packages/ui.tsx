@@ -164,7 +164,7 @@ export function ListHeader({
           {column.label}
         </Cell>
       ))}
-      {chevron ? <span className="w-4 shrink-0" /> : null}
+      {chevron ? <span className="w-3.5 shrink-0" /> : null}
     </div>
   );
 }

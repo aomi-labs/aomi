@@ -298,7 +298,6 @@ export function TransactionRows({
         >
           <thead className={`${dataTable.head} sticky top-0 z-10`}>
             <tr>
-              <th className={`${dataTable.th} w-10`} aria-label="expand" />
               <th className={`${dataTable.th} w-40`}>Time</th>
               <th className={`${dataTable.th} w-40`}>Agent</th>
               <th className={`${dataTable.th} w-28`}>Status</th>
@@ -308,6 +307,7 @@ export function TransactionRows({
               {show.value ? <th className={`${dataTable.th} w-24 text-right`}>Value</th> : null}
               {show.description ? <th className={dataTable.th}>Description</th> : null}
               <th className={`${dataTable.th} w-28`}>Hash</th>
+              <th className={`${dataTable.th} bg-aomi-surface sticky right-0 w-12`} />
             </tr>
           </thead>
           <tbody className={dataTable.body}>
@@ -317,19 +317,8 @@ export function TransactionRows({
                 <Fragment key={tx.id}>
                   <tr
                     onClick={() => onToggle(open ? null : String(tx.id))}
-                    className={dataTable.rowInteractive}
+                    className={`${dataTable.rowInteractive} group`}
                   >
-                    <td className={`${dataTable.td} text-aomi-muted`}>
-                      {/* The row's click, for the keyboard. */}
-                      <button
-                        type="button"
-                        aria-label="Details"
-                        aria-expanded={open}
-                        className="rounded-chip block"
-                      >
-                        <FoldCaret open={open} />
-                      </button>
-                    </td>
                     <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap`}>
                       {formatDateTime(tx.createdAt)}
                     </td>
@@ -384,6 +373,18 @@ export function TransactionRows({
                       title={String(tx.txHash ?? "")}
                     >
                       {tx.txHash ? shortAddress(tx.txHash) : "–"}
+                    </td>
+                    <td className={`${dataTable.td} bg-aomi-raised group-hover:bg-aomi-hover sticky right-0 transition-colors`}>
+                      {/* The row's click, for the keyboard; it stays in view when
+                          the table scrolls sideways. */}
+                      <button
+                        type="button"
+                        aria-label="Details"
+                        aria-expanded={open}
+                        className="rounded-chip block"
+                      >
+                        <FoldCaret open={open} />
+                      </button>
                     </td>
                   </tr>
                   <tr className={open ? undefined : "border-0"}>

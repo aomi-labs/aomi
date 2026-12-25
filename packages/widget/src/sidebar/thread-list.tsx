@@ -56,6 +56,8 @@ import {
   sidebarGroupLabelClass,
   sidebarRowClass,
 } from "@/ui/aomi/sidebar-recipes";
+import { NewCount } from "@/ui/aomi/new-count";
+import { plural } from "@/lib/format";
 
 function useSidebarNavigation() {
   const sidebar = useOptionalSidebar();
@@ -185,13 +187,11 @@ const ScheduledRow: FC = () => {
     >
       {page.name === "workflows" && <SidebarMarker />}
       <FlowArrowIcon className="size-4" /> Workflows
-      {scheduled.unread && (
-        <span
-          role="img"
-          aria-label="New report"
-          className="bg-aomi-fg ml-auto size-2 rounded-full"
-        />
-      )}
+      <NewCount
+        value={scheduled.unread}
+        label={plural(scheduled.unread, "new report")}
+        className="ml-auto"
+      />
     </button>
   );
 };

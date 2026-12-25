@@ -23,7 +23,12 @@ import {
   type TelegramLinkResult,
 } from "@aomi-labs/client";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
-import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import {
+  AomiSheet,
+  SheetFooter,
+  SheetHeader,
+  sheetBody,
+} from "@/ui/aomi/aomi-sheet";
 import { SheetFootnote, WaitingButton } from "@/wallet/picker/sheet-parts";
 import { TelegramMark } from "@/wallet/wallet-brands";
 import { plural } from "@/lib/format";
@@ -235,7 +240,8 @@ export function TelegramLinkPanel({
   const backToBot = bot ? (
     <a
       href={`https://t.me/${bot.slice(1)}`}
-      className={`${aomiButton({ variant: "primary", size: "lg" })} w-full`}
+      data-variant="primary"
+      className={cn(aomiButton({ variant: "primary" }), "h-10")}
     >
       <PaperPlaneTiltIcon />
       Back to {bot}
@@ -246,7 +252,7 @@ export function TelegramLinkPanel({
     ? `@${preview.identity.username}`
     : null;
   const accountChip = preview ? (
-    <span className="rounded-control bg-aomi-surface-2 type-meta max-w-full truncate px-2.5 py-1">
+    <span className="rounded-control bg-aomi-surface-2 type-meta max-w-full shrink-0 truncate px-2.5 py-1">
       {preview.account.label}
     </span>
   ) : null;
@@ -281,78 +287,77 @@ export function TelegramLinkPanel({
       <section
         aria-label="Connect Telegram"
         data-telegram-link={state.step}
-        className={cn(sheetBody, "items-center")}
+        className="flex min-h-0 flex-col"
       >
-        {state.step === "loading" ? (
-          <WaitingButton>Loading link…</WaitingButton>
-        ) : pending ? (
-          <>
-            <TelegramMark size={36} />
-            {accountChip}
-            <ul className="type-control flex w-full flex-col gap-1.5">
-              {linkLines(state.preview).map((line) => (
-                <li
-                  key={line.key}
-                  className="[&_svg]:text-aomi-muted flex items-start gap-2 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0"
-                >
-                  {line.icon}
-                  {line.text}
-                </li>
-              ))}
-            </ul>
-            {state.preview.identity.linked_from ? (
-              <ConsentWallets
-                client={client}
-                connectionKey={`telegram:${state.preview.identity.linked_from.bot_id}`}
-                name={state.preview.identity.linked_from.label}
-                onChange={askModes.onChange}
-              />
+        {state.step === "loading" || pending || state.step === "linked" ? (
+          <div className={cn(sheetBody, "items-center")}>
+            {state.step === "loading" ? (
+              <WaitingButton>Loading link…</WaitingButton>
+            ) : pending ? (
+              <>
+                <TelegramMark size={36} />
+                {accountChip}
+                <ul className="type-control flex w-full flex-col gap-1.5">
+                  {linkLines(state.preview).map((line) => (
+                    <li
+                      key={line.key}
+                      className="[&_svg]:text-aomi-muted flex items-start gap-2 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0"
+                    >
+                      {line.icon}
+                      {line.text}
+                    </li>
+                  ))}
+                </ul>
+                {state.preview.identity.linked_from ? (
+                  <ConsentWallets
+                    client={client}
+                    connectionKey={`telegram:${state.preview.identity.linked_from.bot_id}`}
+                    name={state.preview.identity.linked_from.label}
+                    onChange={askModes.onChange}
+                  />
+                ) : null}
+                <SheetFootnote>
+                  Only continue if {handle ?? "this Telegram account"} is you.
+                  You can disconnect it later in Settings › Connections.
+                </SheetFootnote>
+              </>
+            ) : state.step === "linked" ? (
+              <>
+                <TelegramMark size={36} />
+                {accountChip}
+              </>
             ) : null}
-            <div className="flex w-full flex-col gap-2">
-              {state.step === "linking" ? (
-                <WaitingButton>
-                  {slow ? "Finishing trades in progress…" : "Connecting…"}
-                </WaitingButton>
-              ) : (
-                <AomiButton
-                  variant="primary"
-                  size="lg"
-                  className="w-full"
-                  disabled={
-                    cancelling ||
-                    (Boolean(state.preview.identity.linked_from) &&
-                      !askModes.ready)
-                  }
-                  onClick={() => void confirm(state.preview)}
-                >
-                  Connect
-                </AomiButton>
-              )}
-              <AomiButton
-                size="lg"
-                className="w-full"
-                disabled={state.step === "linking" || cancelling}
-                onClick={() => void cancel()}
-              >
-                Cancel
-              </AomiButton>
-            </div>
-            <SheetFootnote>
-              Only continue if {handle ?? "this Telegram account"} is you. You
-              can disconnect it later in Settings › Connections.
-            </SheetFootnote>
-          </>
-        ) : state.step === "linked" ? (
-          <>
-            <TelegramMark size={36} />
-            {accountChip}
-            {backToBot}
-          </>
-        ) : state.step === "error" ? (
-          state.failure.retry ? (
+          </div>
+        ) : null}
+        {pending ? (
+          <SheetFooter>
             <AomiButton
-              size="lg"
-              className="w-full"
+              disabled={state.step === "linking" || cancelling}
+              onClick={() => void cancel()}
+            >
+              Cancel
+            </AomiButton>
+            <AomiButton
+              variant="primary"
+              busy={state.step === "linking"}
+              disabled={
+                cancelling ||
+                (Boolean(state.preview.identity.linked_from) && !askModes.ready)
+              }
+              onClick={() => void confirm(state.preview)}
+            >
+              {state.step !== "linking"
+                ? "Connect"
+                : slow
+                  ? "Finishing trades in progress…"
+                  : "Connecting…"}
+            </AomiButton>
+          </SheetFooter>
+        ) : state.step === "error" && state.failure.retry ? (
+          <SheetFooter>
+            <AomiButton onClick={onClose}>Close</AomiButton>
+            <AomiButton
+              variant="primary"
               onClick={() =>
                 state.failure.retry === "confirm" && state.preview
                   ? void confirm(state.preview)
@@ -361,9 +366,9 @@ export function TelegramLinkPanel({
             >
               Try again
             </AomiButton>
-          ) : (
-            backToBot
-          )
+          </SheetFooter>
+        ) : backToBot && (state.step === "linked" || state.step === "error") ? (
+          <SheetFooter>{backToBot}</SheetFooter>
         ) : null}
       </section>
     </AomiSheet>

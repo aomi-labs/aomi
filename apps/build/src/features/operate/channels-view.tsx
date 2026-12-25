@@ -1042,7 +1042,6 @@ export function ChannelsView() {
                   channel.externalBotId,
                   channel.agent.displayName,
                 ]}
-                searchFrom={9}
                 empty={<EmptyState compact title="No bots yet" />}
                 renderItem={(channel) => (
                   <ChannelCard

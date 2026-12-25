@@ -146,7 +146,6 @@ function Rules({ config }: { config: Config }) {
             noun="shortcut"
             label="Shortcuts"
             searchText={(shortcut) => [shortcut.command, shortcut.tool]}
-            searchFrom={9}
             empty={null}
             renderItem={(shortcut) => (
               <DetailRow
@@ -214,7 +213,6 @@ function AgentChannels({ channels }: { channels: Agent["channels"] }) {
           usernames.get(channel.external_bot_id),
           CHANNEL_KIND[channel.kind] ?? channel.kind,
         ]}
-        searchFrom={9}
         empty={<EmptyState compact title="No channels yet" />}
         renderItem={(channel) => {
           const username = usernames.get(channel.external_bot_id);

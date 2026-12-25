@@ -15,6 +15,9 @@ export type ListFilter<T> = {
   match: (item: T) => boolean;
 };
 
+/** A list this long gets a search; a shorter one is read at a glance. */
+export const SEARCH_FROM = 8;
+
 /** The scroll area's height: about 7½ Library rows, never over 60% of the screen. */
 export const LIST_MAX_HEIGHT = "max-h-[min(27rem,60dvh)]";
 
@@ -59,8 +62,7 @@ export function filterItems<T>(
  * are. It sits inside a `Card` (a `ListGroup`), which draws the frame, the
  * section title and the count.
  *
- * - `searchText` turns the search on; `searchFrom` keeps it hidden until the
- *   list has that many rows (for lists that are usually short).
+ * - `searchText` turns the search on, from `SEARCH_FROM` rows up.
  * - `filters` show as a segmented control with counts, only when they split
  *   the list (some rows match the second choice, but not all).
  * - `layout="table"` keeps hairlines between rows (`Row`s with columns);
@@ -75,7 +77,6 @@ export function ListPanel<T>({
   noun,
   label,
   searchText,
-  searchFrom = 0,
   filters,
   header,
   empty,
@@ -90,7 +91,6 @@ export function ListPanel<T>({
   /** The list's accessible name, e.g. "Agent packages". */
   label: string;
   searchText?: (item: T) => (string | null | undefined)[];
-  searchFrom?: number;
   filters?: ListFilter<T>[];
   header?: ReactNode;
   /** Shown in place of the list when there are no rows at all. */
@@ -114,7 +114,7 @@ export function ListPanel<T>({
     filters !== undefined &&
     filters.length > 1 &&
     counts.slice(1).some((n) => n > 0 && n < items.length);
-  const showSearch = searchText !== undefined && items.length >= searchFrom;
+  const showSearch = searchText !== undefined && items.length >= SEARCH_FROM;
   const nouns = `${noun}s`;
   const regionLabel = `${label} list`;
 

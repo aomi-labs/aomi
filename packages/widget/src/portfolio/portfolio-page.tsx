@@ -16,6 +16,7 @@ import {
   ChatCircleIcon,
   ChartPieSliceIcon,
   CoinsIcon,
+  CaretRightIcon,
   CurrencyCircleDollarIcon,
   EyeIcon,
   EyeSlashIcon,
@@ -1239,7 +1240,7 @@ function Ledger({
         <button
           type="button"
           aria-label="Sort by value"
-          className="hover:text-aomi-fg flex items-center justify-end gap-1"
+          className="hover:text-aomi-fg flex items-center justify-end gap-1 pr-5.5"
           onClick={() => setAscending(!ascending)}
         >
           Value{" "}
@@ -1353,11 +1354,14 @@ function Ledger({
                 <span className="hidden text-right @[36rem]:block">
                   {status}
                 </span>
-                <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                  <span className="text-aomi-fg type-row">{value}</span>
-                  <span className="max-w-32 text-right @[36rem]:hidden">
-                    {status}
+                <span className="flex items-center justify-end gap-2">
+                  <span className="flex flex-col items-end gap-0.5 tabular-nums">
+                    <span className="text-aomi-fg type-row">{value}</span>
+                    <span className="max-w-32 text-right @[36rem]:hidden">
+                      {status}
+                    </span>
                   </span>
+                  <CaretRightIcon size={14} aria-hidden className="shrink-0" />
                 </span>
               </button>
             );

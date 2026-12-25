@@ -14,13 +14,7 @@ import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import { PendingMark, StatusPill } from "@/ui/aomi/status-pill";
 import type { LinkedAuthAccount } from "@/wallet/account/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
-import {
-  ActionsMenu,
-  BrandMark,
-  rowStart,
-  copyText,
-  type MenuItem,
-} from "./controls";
+import { ActionsMenu, BrandMark, copyText, type MenuItem } from "./controls";
 import {
   walletName,
   familyTag,
@@ -51,7 +45,7 @@ export type WalletRowHandlers = {
 
 /**
  * A child row sits a step in from its parent: its logo box starts 16px right
- * of the parent's, which is at 16px ([`rowStart`]).
+ * of the parent's, which is at 16px.
  */
 export const CHILD_INDENT = "pl-8";
 
@@ -173,7 +167,7 @@ export function AddressRow({
       data-active={row.active || undefined}
       className={cn(
         "group relative flex min-h-14 items-center transition-colors",
-        !nested && cn(rowStart(false), "gap-3"),
+        !nested && "gap-3 pl-4",
         row.active
           ? "bg-aomi-success-wash"
           : click &&

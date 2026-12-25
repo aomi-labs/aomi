@@ -1,14 +1,13 @@
 "use client";
 
 import { fieldClass, fieldLabel, FormField } from "@/ui/aomi/form-field";
-import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetFooter, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState } from "react";
 import { PlugIcon, WalletIcon } from "@/icons/ui-icons";
 import type { AomiWalletFamily } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
 import { Notice } from "@/ui/aomi/notice";
-import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import { useShellAomi } from "@/account/transport";
 import { FamilyLabel } from "./family-label";
 import { useRefreshWallets } from "./use-refresh-wallets";
@@ -85,56 +84,58 @@ export function NewAgentWalletStep({
         onClose={onClose}
       />
       <form
-        className={sheetBody}
+        className="flex min-h-0 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
           if (trimmed && !busy) void create();
         }}
       >
-        <FormField label="Name">
-          <input
-            autoFocus
-            value={name}
-            maxLength={60}
-            onChange={(event) => setName(event.target.value)}
-            onFocus={(event) => event.target.select()}
-            className={fieldClass}
-          />
-        </FormField>
-        <div className="flex flex-col gap-2">
-          <span className={fieldLabel}>Networks</span>
-          <Segmented
-            label="Networks"
-            fullWidth
-            value={chains}
-            onChange={setChains}
-            options={CHAIN_OPTIONS}
-            disabled={busy}
-          />
+        <div className={sheetBody}>
+          <FormField label="Name">
+            <input
+              autoFocus
+              value={name}
+              maxLength={60}
+              onChange={(event) => setName(event.target.value)}
+              onFocus={(event) => event.target.select()}
+              className={fieldClass}
+            />
+          </FormField>
+          <div className="flex flex-col gap-2">
+            <span className={fieldLabel}>Networks</span>
+            <Segmented
+              label="Networks"
+              fullWidth
+              value={chains}
+              onChange={setChains}
+              options={CHAIN_OPTIONS}
+              disabled={busy}
+            />
+          </div>
+          <p className="type-meta text-aomi-muted flex items-start gap-2">
+            <WalletIcon className="mt-px size-3.5 shrink-0" />
+            {ADDRESSES[chains]} Add gas before the first trade.
+          </p>
+          <p className="type-meta text-aomi-muted flex items-start gap-2">
+            <PlugIcon className="mt-px size-3.5 shrink-0" />
+            Every connection sees it and trades from it in its ask mode; set ask
+            modes in Connections.
+          </p>
+          {error ? <Notice>{error}</Notice> : null}
         </div>
-        <p className="type-meta text-aomi-muted flex items-start gap-2">
-          <WalletIcon className="mt-px size-3.5 shrink-0" />
-          {ADDRESSES[chains]} Add gas before the first trade.
-        </p>
-        <p className="type-meta text-aomi-muted flex items-start gap-2">
-          <PlugIcon className="mt-px size-3.5 shrink-0" />
-          Every connection sees it and trades from it in its ask mode; set ask
-          modes in Connections.
-        </p>
-        {error ? <Notice>{error}</Notice> : null}
-        {busy ? (
-          <WaitingButton>Creating wallet…</WaitingButton>
-        ) : (
+        <SheetFooter>
+          <AomiButton onClick={onClose} disabled={busy}>
+            Cancel
+          </AomiButton>
           <AomiButton
             type="submit"
             variant="primary"
-            size="lg"
-            className="w-full"
+            busy={busy}
             disabled={!trimmed}
           >
-            Create wallet
+            {busy ? "Creating…" : "Create wallet"}
           </AomiButton>
-        )}
+        </SheetFooter>
       </form>
     </>
   );

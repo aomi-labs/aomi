@@ -84,7 +84,7 @@ export function Hub({
   /** The workflow, schedule or run open on the tab. */
   id?: string;
 }) {
-  const { tasks, refresh, count, unread } = useContext(ScheduledContext)!;
+  const { tasks, refresh, count } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
   /** A run just launched: its job id, then its own id once it starts. */
   const [pending, setPending] = useState<{
@@ -266,7 +266,7 @@ export function Hub({
             value={TABS[tab]}
             onChange={(label) => open(tabIds[label])}
             counts={count ? { Scheduled: count } : undefined}
-            unread={unread || waiting.length ? "Runs" : undefined}
+            waiting={{ Runs: waiting.length }}
           />
         }
       />

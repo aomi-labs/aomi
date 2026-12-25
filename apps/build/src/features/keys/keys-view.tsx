@@ -170,7 +170,6 @@ export function KeysView() {
             />
           }
           searchText={(key) => [key.label, key.prefix, ...key.capabilities]}
-          searchFrom={9}
           empty={<EmptyState compact title="No builder keys yet" />}
           renderItem={(key) => (
             <Row

@@ -8,9 +8,10 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { XIcon } from "@/icons/ui-icons";
+import { CaretLeftIcon, XIcon } from "@/icons/ui-icons";
 
 import { ModalBackdrop } from "@/ui/modal-backdrop";
+import { RowCaret } from "./action-row";
 import { LoadingLine } from "./loading-pane";
 import { liftIn, LiftOut, Marker, MarkerGroup } from "./motion";
 
@@ -186,23 +187,30 @@ export function ModalSidebar({
 
 /**
  * A labelled list of `ModalNavItem`s: a row on mobile that scrolls edge to
- * edge under a fade, a column from md.
+ * edge under a fade, a column from md. `opens`: on mobile it is the whole
+ * page, and each item opens its own (`ModalHeader` has the way back).
  */
 export function ModalNav({
   label,
+  opens = false,
   className,
   children,
 }: {
   /** Accessible name, e.g. "Settings sections". */
   label: string;
+  opens?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <nav
       aria-label={label}
+      data-opens={opens || undefined}
       className={cn(
-        "aomi-modal-nav isolate flex gap-1.5 overflow-x-auto px-4 md:block md:space-y-1 md:px-0",
+        "group/nav isolate flex md:block md:space-y-1 md:px-0",
+        opens
+          ? "flex-col px-1.5"
+          : "aomi-modal-nav gap-1.5 overflow-x-auto px-4",
         className,
       )}
     >
@@ -246,6 +254,8 @@ export function ModalNavItem({
         "aomi-nav-row rounded-control type-row relative flex h-[34px] w-auto shrink-0 items-center gap-2.5 px-2.5 transition-colors md:w-full",
         // Phone tabs are pills tall enough to hit with a thumb.
         "max-md:h-9 max-md:gap-2 max-md:rounded-full max-md:px-3.5",
+        // Or rows, when each opens a page of its own.
+        "max-md:group-data-opens/nav:rounded-control max-md:group-data-opens/nav:h-12 max-md:group-data-opens/nav:w-full max-md:group-data-opens/nav:gap-3 max-md:group-data-opens/nav:bg-transparent max-md:group-data-opens/nav:px-2.5 max-md:group-data-opens/nav:font-normal",
         // The nav scrolls, so an offset outline would be clipped: draw the
         // keyboard ring inside the item instead, and none after a click.
         "focus-visible:ring-aomi-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
@@ -254,7 +264,7 @@ export function ModalNavItem({
       )}
     >
       {active ? (
-        <Marker className="bg-aomi-accent-subtle rounded-control max-md:rounded-full" />
+        <Marker className="bg-aomi-accent-subtle rounded-control max-md:rounded-full max-md:group-data-opens/nav:hidden" />
       ) : null}
       {/* 10% over the 16px glyph so icons hold up next to row-size labels. */}
       <Icon className="size-[1.1rem] shrink-0" />
@@ -264,6 +274,7 @@ export function ModalNavItem({
       ) : count !== undefined ? (
         <span className="font-normal tabular-nums">{count}</span>
       ) : null}
+      <RowCaret className="hidden max-md:group-data-opens/nav:block" />
     </button>
   );
 }
@@ -271,28 +282,42 @@ export function ModalNavItem({
 /**
  * Content-column header: title 16/600 over a 12px subtitle. Keeps clear of
  * the shell's close button. No rule underneath — the content starts on the
- * same surface, as in Library.
+ * same surface, as in Library. `onBack`: the arrow to the sections, on
+ * phones, where the title shares its line with the close button.
  */
 export function ModalHeader({
   title,
   description,
   titleId,
   trailing,
+  onBack,
   className,
 }: {
   title: ReactNode;
   description?: ReactNode;
   titleId?: string;
   trailing?: ReactNode;
+  onBack?: () => void;
   className?: string;
 }) {
   return (
     <header
       className={cn(
-        "flex shrink-0 items-center gap-3 px-4 pt-4 pb-2 md:items-start md:px-6 md:pt-6 md:pr-14 md:pb-3.5",
+        "flex shrink-0 items-center gap-3 px-4 pt-4 pb-2 max-md:min-h-15 max-md:pt-2 max-md:pr-14 md:items-start md:px-6 md:pt-6 md:pr-14 md:pb-3.5",
         className,
       )}
     >
+      {onBack ? (
+        <button
+          type="button"
+          data-back
+          aria-label="Back"
+          onClick={onBack}
+          className="hover:bg-aomi-hover focus-visible:ring-aomi-ring -mr-2 -ml-2.5 flex size-10 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 md:hidden"
+        >
+          <CaretLeftIcon className="size-5" />
+        </button>
+      ) : null}
       <div className="min-w-0 flex-1">
         <h2 id={titleId} className="type-title-page">
           {title}

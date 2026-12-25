@@ -3,13 +3,11 @@ import {
   ListGroup,
   PackageTile,
   StatusPill,
-  UnverifiedAgentMark,
   VerificationMark,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
 import { useState, type ReactNode } from "react";
 import {
-  CaretRightIcon,
   CodeIcon,
   GlobeIcon,
   PaperPlaneTiltIcon,
@@ -21,7 +19,7 @@ import {
 import { UrlLink as Link } from "@/components/url-link";
 import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 
-import { filterItems, ListPanel } from "@/components/control-plane/list-panel";
+import { filterItems, ListPanel, SEARCH_FROM } from "@/components/control-plane/list-panel";
 import { useChannelUsernames } from "@/features/operate/channel-names";
 
 import { agentPackageRows, PackageItem } from "./agent-packages";
@@ -45,6 +43,7 @@ import {
   Chip,
   PageBar,
   PageTools,
+  RowCaret,
 } from "@aomi-labs/widget/controls";
 
 const AGENT_STATUS: Record<
@@ -109,10 +108,6 @@ export function ChannelMark({ kind }: { kind: string }) {
   );
 }
 
-const RowChevron = () => (
-  <CaretRightIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
-);
-
 /** A muted cell text, for empty states inside a column. */
 const Quiet = ({ children }: { children: ReactNode }) => (
   <span className="text-aomi-muted truncate type-meta">{children}</span>
@@ -157,7 +152,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
   );
   return (
     <>
-      {rows.length ? (
+      {rows.length >= SEARCH_FROM ? (
         <PageBar>
           <PageTools
             search={{ label: "Search agents", query, onChange: setQuery }}
@@ -197,8 +192,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                   }
                   hint={
                     <>
-                      <Mono>{agent.id}</Mono>{" "}
-                      {agent.includes_unverified && <UnverifiedAgentMark />}
+                      <Mono>{agent.id}</Mono>
                     </>
                   }
                 >
@@ -227,7 +221,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                       {status.label}
                     </StatusPill>
                   </Cell>
-                  <RowChevron />
+                  <RowCaret />
                 </Row>
               );
             }}
@@ -270,7 +264,6 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             channelLabel(channel.kind),
             agent.display_name,
           ]}
-          searchFrom={9}
           empty={<EmptyState compact title="No channels yet" />}
           renderItem={({ channel, agent }) => {
             const username = usernames.get(channel.external_bot_id);
@@ -341,14 +334,15 @@ const PACKAGE_COLUMNS = [
   { label: "Status", width: 120 },
 ];
 
-/** A package id with its publisher muted, and Aomi's mark. */
+/** A package id with its publisher muted, and Aomi's check. Its page says when
+ * Aomi has not checked it. */
 function PackageName({ id, verified }: { id: string; verified: boolean }) {
   return (
     <>
       <span className="text-aomi-muted font-normal">
         {id.slice(0, id.indexOf("/") + 1)}
       </span>
-      {shortName(id)} <VerificationMark verified={verified} />
+      {shortName(id)} {verified ? <VerificationMark verified /> : null}
     </>
   );
 }
@@ -408,7 +402,7 @@ function OwnedPackageRow({
           {status.label}
         </StatusPill>
       </Cell>
-      <RowChevron />
+      <RowCaret />
     </Row>
   );
 }
@@ -479,7 +473,11 @@ function PackageList({ publisher }: { publisher: Publisher }) {
       {packages.length || foreignIds.length ? (
         <PageBar>
           <PageTools
-            search={{ label: "Search packages", query, onChange: setQuery }}
+            search={
+              packages.length + foreignIds.length >= SEARCH_FROM
+                ? { label: "Search packages", query, onChange: setQuery }
+                : undefined
+            }
             onClear={
               query || status
                 ? () => {

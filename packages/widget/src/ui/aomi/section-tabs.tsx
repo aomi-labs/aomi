@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { Marker, MarkerGroup } from "./motion";
 import { NavigationTab } from "./navigation-tab";
+import { NewCount } from "./new-count";
 import { RollingNumber } from "./rolling-number";
 
 /** The tabs of a page, a Settings section or a popup: the underline marks
@@ -11,14 +12,15 @@ export function SectionTabs<T extends string>({
   value,
   onChange,
   counts,
-  unread,
+  waiting,
 }: {
   label: string;
   items: readonly T[];
   value: T;
   onChange: (item: T) => void;
   counts?: Partial<Record<T, number>>;
-  unread?: T;
+  /** What waits on a tab, e.g. `{ Runs: 2 }`. */
+  waiting?: Partial<Record<T, number>>;
 }) {
   return (
     <div
@@ -41,12 +43,10 @@ export function SectionTabs<T extends string>({
             )}
           >
             {item}
-            {unread === item && (
-              <span
-                aria-label="Unread"
-                className="bg-aomi-accent-strong size-1.5 rounded-full"
-              />
-            )}
+            <NewCount
+              value={waiting?.[item] ?? 0}
+              label={`${waiting?.[item]} waiting`}
+            />
             {counts?.[item] != null && (
               <span className="text-aomi-muted type-meta tabular-nums">
                 {" "}

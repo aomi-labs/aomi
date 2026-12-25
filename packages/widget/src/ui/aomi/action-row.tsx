@@ -4,6 +4,14 @@ import { cn } from "@/lib/cn";
 import type { ReactNode } from "react";
 import { CaretRightIcon, type IconComponent } from "@/icons/ui-icons";
 
+/** The end of a row that opens somewhere else. In place, use `FoldCaret`. */
+export const RowCaret = ({ className }: { className?: string }) => (
+  <CaretRightIcon
+    aria-hidden
+    className={cn("text-aomi-muted size-3.5 shrink-0", className)}
+  />
+);
+
 /**
  * One action in a Manage sheet: icon, label, an optional line, and a › when
  * it opens a step (or `trailing`, e.g. a switch). `danger` draws it red; put
@@ -66,10 +74,7 @@ export function ActionRow({
           {value}
         </span>
       ) : null}
-      {trailing ??
-        (step ? (
-          <CaretRightIcon className="text-aomi-muted size-3.5 shrink-0" />
-        ) : null)}
+      {trailing ?? (step ? <RowCaret /> : null)}
     </button>
   );
 }

@@ -1,7 +1,12 @@
 "use client";
 
 import { Segmented } from "@/ui/aomi/segmented";
-import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import {
+  AomiSheet,
+  SheetFooter,
+  SheetHeader,
+  sheetBody,
+} from "@/ui/aomi/aomi-sheet";
 import {
   lazy,
   Suspense,
@@ -12,7 +17,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  CaretLeftIcon,
   CheckCircleIcon,
   CheckIcon,
   CreditCardIcon,
@@ -102,6 +106,8 @@ export function CreditCheckoutDialog({
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Stripe's Pay needs its form's context, so the form puts it in here.
+  const [cardFooter, setCardFooter] = useState<HTMLElement | null>(null);
   const owner = useRef(creditsApi);
   const key = useRef<string>(crypto.randomUUID());
   const notified = useRef<string | null>(null);
@@ -390,6 +396,18 @@ export function CreditCheckoutDialog({
 
   let header: { title: string; description: string };
   let body: ReactNode;
+  /** The popup's buttons; a step you leave by picking a row has none. */
+  let actions: ReactNode;
+  // Payment decides: card funding cancels its PaymentIntent; a wallet funding
+  // cancels only while no authorization is signed.
+  const leave =
+    fundingEvent?.status === "awaiting_action" ? (
+      <AomiButton disabled={busy} onClick={() => void cancel()}>
+        Cancel payment
+      </AomiButton>
+    ) : (
+      <AomiButton onClick={close}>Cancel</AomiButton>
+    );
   if (!methods && !error) {
     header = { title: "Add funds", description: "Loading payment options…" };
     body = <LoadingPane label="Loading payment options" className="min-h-40" />;
@@ -405,10 +423,12 @@ export function CreditCheckoutDialog({
           Card and crypto payments aren’t turned on here. Your monthly allowance
           still refills each month.
         </p>
-        <AomiButton size="lg" className="w-full" onClick={close}>
-          Close
-        </AomiButton>
       </div>
+    );
+    actions = (
+      <AomiButton variant="primary" onClick={close}>
+        Close
+      </AomiButton>
     );
   } else if (fundingEvent?.status === "credited") {
     header = {
@@ -421,22 +441,15 @@ export function CreditCheckoutDialog({
         <p className="type-title tabular-nums">
           {formatUsd(fundingEvent.amount_microusd / 1_000_000)} added
         </p>
-        <AomiButton
-          variant="primary"
-          size="lg"
-          className="w-full"
-          onClick={close}
-        >
+      </div>
+    );
+    actions = (
+      <>
+        <AomiButton onClick={reset}>Add more</AomiButton>
+        <AomiButton variant="primary" onClick={close}>
           Done
         </AomiButton>
-        <button
-          type="button"
-          className="type-meta text-aomi-muted hover:text-aomi-fg"
-          onClick={reset}
-        >
-          Add more
-        </button>
-      </div>
+      </>
     );
   } else if (
     fundingEvent &&
@@ -449,15 +462,13 @@ export function CreditCheckoutDialog({
           ? "This payment was canceled."
           : "This payment could not be completed.",
     };
-    body = (
-      <AomiButton
-        variant="primary"
-        size="lg"
-        className="w-full"
-        onClick={reset}
-      >
-        Try again
-      </AomiButton>
+    actions = (
+      <>
+        <AomiButton onClick={close}>Close</AomiButton>
+        <AomiButton variant="primary" onClick={reset}>
+          Try again
+        </AomiButton>
+      </>
     );
   } else if (waiting) {
     header = { title: `Paying ${usd}`, description: "Confirming your payment" };
@@ -467,6 +478,12 @@ export function CreditCheckoutDialog({
         checking.
       </p>
     );
+    actions =
+      fundingEvent?.status === "awaiting_action" ? (
+        leave
+      ) : (
+        <AomiButton onClick={close}>Close</AomiButton>
+      );
   } else if (step === "amount") {
     header = {
       title: "Add funds",
@@ -519,18 +536,17 @@ export function CreditCheckoutDialog({
             $1,000.
           </Notice>
         ) : null}
-        <AomiButton
-          variant="primary"
-          size="lg"
-          className="w-full"
-          disabled={!valid}
-          onClick={next}
-        >
-          Continue
-        </AomiButton>
         <SheetFootnote>
           Never expires. Used once your monthly allowance runs out.
         </SheetFootnote>
+      </>
+    );
+    actions = (
+      <>
+        {leave}
+        <AomiButton variant="primary" disabled={!valid} onClick={next}>
+          Continue
+        </AomiButton>
       </>
     );
   } else if (step === "method") {
@@ -613,6 +629,7 @@ export function CreditCheckoutDialog({
               begin={begin}
               completed={() => setWaiting(true)}
               failed={setError}
+              footer={cardFooter}
             />
           </Suspense>
           <SheetFootnote className="flex items-center justify-center gap-1.5">
@@ -623,6 +640,7 @@ export function CreditCheckoutDialog({
           </SheetFootnote>
         </>
       ) : null;
+    actions = leave;
   } else {
     const short = balance !== undefined && balance < BigInt(amount);
     header = {
@@ -745,12 +763,20 @@ export function CreditCheckoutDialog({
             {selected.name}. Pick another wallet or add USDC to it.
           </Notice>
         ) : null}
+        <SheetFootnote>
+          {wrongNetwork
+            ? `Your wallet switches to ${selected?.name}, then asks for one signature. No gas.`
+            : "One signature, no gas. Credited once it settles."}
+        </SheetFootnote>
+      </>
+    );
+    actions = (
+      <>
+        {leave}
         <AomiButton
           variant="primary"
-          size="lg"
-          className="w-full"
+          busy={busy}
           disabled={
-            busy ||
             !walletOk ||
             !selected ||
             Boolean(switchingTo) ||
@@ -764,11 +790,6 @@ export function CreditCheckoutDialog({
               ? "Connect wallet"
               : `Pay ${usdc}`}
         </AomiButton>
-        <SheetFootnote>
-          {wrongNetwork
-            ? `Your wallet switches to ${selected?.name}, then asks for one signature. No gas.`
-            : "One signature, no gas. Credited once it settles."}
-        </SheetFootnote>
       </>
     );
   }
@@ -792,19 +813,10 @@ export function CreditCheckoutDialog({
           </Notice>
         ) : null}
         {body}
-        {fundingEvent?.status === "awaiting_action" ? (
-          // Payment decides: card funding cancels its PaymentIntent; a
-          // wallet funding cancels only while no authorization is signed.
-          <button
-            type="button"
-            disabled={busy}
-            className="type-meta text-aomi-muted hover:text-aomi-fg"
-            onClick={() => void cancel()}
-          >
-            Cancel this payment
-          </button>
-        ) : null}
       </div>
+      {actions ? (
+        <SheetFooter ref={setCardFooter}>{actions}</SheetFooter>
+      ) : null}
     </AomiSheet>
   );
 }

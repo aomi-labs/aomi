@@ -201,6 +201,23 @@
 @utility z-window {
   z-index: var(--aomi-z-window);
 }
+/* One dim for stacked popups: over an open window or sheet the next one adds no
+   second backdrop, and its shadow lifts it off the one below. An `inert` one is
+   only leaving. */
+:root:has(.z-window:not([inert]) > [data-slot="modal-backdrop"]) .z-modal,
+.z-modal:not([inert]):has(> [data-slot="modal-backdrop"]) ~ .z-modal {
+  > [data-slot="modal-backdrop"],
+  &.fixed[data-slot="modal-backdrop"] {
+    background-color: transparent;
+    backdrop-filter: none;
+  }
+
+  > [data-lift],
+  &.fixed[data-lift] {
+    box-shadow: var(--aomi-shadow-stacked);
+  }
+}
+
 @utility z-modal {
   z-index: var(--aomi-z-modal);
 }
@@ -348,11 +365,11 @@
 }
 
 @utility type-amount {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--aomi-text-amount);
   line-height: var(--aomi-text-amount-lh);
   font-weight: 500;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 

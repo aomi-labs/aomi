@@ -27,6 +27,7 @@ import {
   plural,
   EmptyState,
   Notice,
+  RowCaret,
   SkeletonRow,
 } from "@aomi-labs/widget/controls";
 
@@ -208,10 +209,7 @@ export function OverviewView() {
                         {status.label}
                       </StatusPill>
                     </Cell>
-                    <CaretRightIcon
-                      className="text-aomi-muted size-3.5 max-sm:hidden"
-                      aria-hidden
-                    />
+                    <RowCaret className="max-sm:hidden" />
                   </Row>
                 );
               }}
@@ -265,10 +263,7 @@ export function OverviewView() {
                         {status.label}
                       </StatusPill>
                     </Cell>
-                    <CaretRightIcon
-                      className="text-aomi-muted size-3.5 max-sm:hidden"
-                      aria-hidden
-                    />
+                    <RowCaret className="max-sm:hidden" />
                   </Row>
                 );
               }}

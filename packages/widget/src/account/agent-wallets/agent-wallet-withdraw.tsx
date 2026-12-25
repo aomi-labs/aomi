@@ -2,12 +2,10 @@
 
 import { Check, CheckMark } from "@/ui/aomi/check";
 import { fieldClass } from "@/ui/aomi/form-field";
-import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetFooter, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { cn } from "@/lib/cn";
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import {
-  CaretLeftIcon,
-  CaretRightIcon,
   CheckCircleIcon,
   GasPumpIcon,
   PlusIcon,
@@ -22,6 +20,7 @@ import {
   type CommitHandle,
 } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
+import { RowCaret } from "@/ui/aomi/action-row";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
@@ -193,6 +192,7 @@ export function AgentWalletWithdraw({
             family={family}
             picks={state.picks}
             onChange={(picks) => setState({ ...state, picks })}
+            onClose={onClose}
             onNext={() => setState({ ...state, step: "destination" })}
           />
         </>
@@ -205,6 +205,7 @@ export function AgentWalletWithdraw({
             network={state.network}
             picks={state.picks}
             rows={rows}
+            onClose={onClose}
             onSent={(handle) =>
               setState({ step: "sent", network: state.network, handle })
             }
@@ -246,7 +247,7 @@ function Networks({
                   {network.usd_total !== null &&
                     formatUsd(Number(network.usd_total))}
                 </span>
-                <CaretRightIcon className="text-aomi-muted size-4" />
+                <RowCaret />
               </>
             }
           />
@@ -276,11 +277,13 @@ function Assets({
   family,
   picks,
   onChange,
+  onClose,
   onNext,
 }: {
   family: WalletFamily;
   picks: AssetPick[];
   onChange: (picks: AssetPick[]) => void;
+  onClose: () => void;
   onNext: () => void;
 }) {
   const [adding, setAdding] = useState<string | null>(null);
@@ -309,104 +312,103 @@ function Assets({
     setAdding(null);
   };
   return (
-    <div className={sheetBody}>
-      <ListGroup>
-        {picks.map((pick, index) => (
-          <div
-            key={pick.token}
-            data-asset={pick.token}
-            className="flex min-h-14 items-center gap-3 px-4 py-2.5"
-          >
-            <Check
-              aria-label={`Send ${pick.symbol}`}
-              checked={pick.checked}
-              onChange={(event) =>
-                set(index, { checked: event.target.checked })
-              }
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="type-row truncate">{pick.symbol}</span>
-              <span className="type-meta text-aomi-muted truncate">
-                {pick.token === "native" ? "native" : tokenKind}
-                {pick.balance !== undefined ? ` · ${pick.balance}` : ""}
+    <>
+      <div className={sheetBody}>
+        <ListGroup>
+          {picks.map((pick, index) => (
+            <div
+              key={pick.token}
+              data-asset={pick.token}
+              className="flex min-h-14 items-center gap-3 px-4 py-2.5"
+            >
+              <Check
+                aria-label={`Send ${pick.symbol}`}
+                checked={pick.checked}
+                onChange={(event) =>
+                  set(index, { checked: event.target.checked })
+                }
+              />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="type-row truncate">{pick.symbol}</span>
+                <span className="type-meta text-aomi-muted truncate">
+                  {pick.token === "native" ? "native" : tokenKind}
+                  {pick.balance !== undefined ? ` · ${pick.balance}` : ""}
+                </span>
               </span>
-            </span>
-            <input
-              inputMode="decimal"
-              aria-label={`${pick.symbol} amount`}
-              aria-invalid={pickError(pick) || undefined}
-              disabled={!pick.checked}
-              value={pick.max ? "Max" : pick.amount}
-              placeholder="0.0"
-              onChange={(event) =>
-                set(index, { amount: event.target.value.trim(), max: false })
-              }
-              className={cn(fieldClass, "w-24 shrink-0 text-right")}
-            />
+              <input
+                inputMode="decimal"
+                aria-label={`${pick.symbol} amount`}
+                aria-invalid={pickError(pick) || undefined}
+                disabled={!pick.checked}
+                value={pick.max ? "Max" : pick.amount}
+                placeholder="0.0"
+                onChange={(event) =>
+                  set(index, { amount: event.target.value.trim(), max: false })
+                }
+                className={cn(fieldClass, "w-24 shrink-0 text-right")}
+              />
+              <button
+                type="button"
+                disabled={!pick.checked}
+                onClick={() => set(index, { max: true, amount: "" })}
+                className="type-meta text-aomi-accent-strong font-medium disabled:opacity-50"
+              >
+                Max
+              </button>
+            </div>
+          ))}
+        </ListGroup>
+        {nativeMax ? (
+          <p className="type-meta text-aomi-muted flex items-start gap-1.5">
+            <GasPumpIcon className="mt-px size-3.5 shrink-0" />
+            Max keeps enough of the native token for this send’s gas.
+          </p>
+        ) : null}
+        <ListGroup>
+          {adding === null ? (
             <button
               type="button"
-              disabled={!pick.checked}
-              onClick={() => set(index, { max: true, amount: "" })}
-              className="type-meta text-aomi-accent-strong font-medium disabled:opacity-50"
+              onClick={() => setAdding("")}
+              className="hover:bg-aomi-hover focus-visible:ring-aomi-ring block w-full text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
             >
-              Max
+              <ListRow
+                title="Add a token by address"
+                description="For tokens we don’t list yet"
+                trailing={<PlusIcon className="text-aomi-muted size-4" />}
+              />
             </button>
-          </div>
-        ))}
-      </ListGroup>
-      {nativeMax ? (
-        <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-          <GasPumpIcon className="mt-px size-3.5 shrink-0" />
-          Max keeps enough of the native token for this send’s gas.
-        </p>
-      ) : null}
-      <ListGroup>
-        {adding === null ? (
-          <button
-            type="button"
-            onClick={() => setAdding("")}
-            className="hover:bg-aomi-hover focus-visible:ring-aomi-ring block w-full text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
-          >
-            <ListRow
-              title="Add a token by address"
-              description="For tokens we don’t list yet"
-              trailing={<PlusIcon className="text-aomi-muted size-4" />}
-            />
-          </button>
-        ) : (
-          <div className="flex items-center gap-2 px-4 py-2.5">
-            <input
-              autoFocus
-              value={adding}
-              aria-label="Token address"
-              placeholder={family === "evm" ? "0x…" : "Mint address"}
-              onChange={(event) => setAdding(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") addToken();
-                if (event.key === "Escape") setAdding(null);
-              }}
-              className={cn(fieldClass, "flex-1")}
-            />
-            <AomiButton
-              size="sm"
-              disabled={!ADDRESS[family].test(adding.trim())}
-              onClick={addToken}
-            >
-              Add
-            </AomiButton>
-          </div>
-        )}
-      </ListGroup>
-      <AomiButton
-        variant="primary"
-        size="lg"
-        className="w-full"
-        disabled={!ready}
-        onClick={onNext}
-      >
-        Next
-      </AomiButton>
-    </div>
+          ) : (
+            <div className="flex items-center gap-2 px-4 py-2.5">
+              <input
+                autoFocus
+                value={adding}
+                aria-label="Token address"
+                placeholder={family === "evm" ? "0x…" : "Mint address"}
+                onChange={(event) => setAdding(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") addToken();
+                  if (event.key === "Escape") setAdding(null);
+                }}
+                className={cn(fieldClass, "flex-1")}
+              />
+              <AomiButton
+                size="sm"
+                disabled={!ADDRESS[family].test(adding.trim())}
+                onClick={addToken}
+              >
+                Add
+              </AomiButton>
+            </div>
+          )}
+        </ListGroup>
+      </div>
+      <SheetFooter>
+        <AomiButton onClick={onClose}>Cancel</AomiButton>
+        <AomiButton variant="primary" disabled={!ready} onClick={onNext}>
+          Next
+        </AomiButton>
+      </SheetFooter>
+    </>
   );
 }
 
@@ -416,6 +418,7 @@ function Destination({
   network,
   picks,
   rows,
+  onClose,
   onSent,
 }: {
   wallet: AomiAgentWallet;
@@ -423,6 +426,7 @@ function Destination({
   network: AomiAgentWalletNetwork;
   picks: AssetPick[];
   rows: readonly WalletRow[];
+  onClose: () => void;
   onSent: (handle: CommitHandle) => void;
 }) {
   const aomi = useShellAomi();
@@ -507,67 +511,71 @@ function Destination({
   };
 
   return (
-    <div className={sheetBody}>
-      {/* Fixed once the send exists. */}
-      <fieldset disabled={ref !== null} className="contents">
-        <ListGroup role="radiogroup" aria-label="Destination">
-          {own.map((row) => (
-            <Choice
-              key={row.key}
-              checked={to === row.address}
-              onSelect={() => setTo(row.address)}
-              leading={<BrandMark brand={walletName(row)} size={15} box={28} />}
-              title={rowTitle(row).title}
-              description={`${shortAddress(row.address)} · your sign-in wallet`}
-            />
-          ))}
-          <Choice
-            checked={to === null}
-            onSelect={() => setTo(null)}
-            title="Another address"
-            description={`Paste an address on ${network.name}`}
-          />
-          {to === null ? (
-            <div className="px-4 pb-3">
-              <input
-                autoFocus
-                value={typed}
-                aria-label="Destination address"
-                aria-invalid={(typed.length > 0 && !valid) || undefined}
-                placeholder={family === "evm" ? "0x…" : "SVM address"}
-                onChange={(event) => setTyped(event.target.value)}
-                className={cn(fieldClass, "flex-1")}
+    <>
+      <div className={sheetBody}>
+        {/* Fixed once the send exists. */}
+        <fieldset disabled={ref !== null} className="contents">
+          <ListGroup role="radiogroup" aria-label="Destination">
+            {own.map((row) => (
+              <Choice
+                key={row.key}
+                checked={to === row.address}
+                onSelect={() => setTo(row.address)}
+                leading={
+                  <BrandMark brand={walletName(row)} size={15} box={28} />
+                }
+                title={rowTitle(row).title}
+                description={`${shortAddress(row.address)} · your sign-in wallet`}
               />
-            </div>
-          ) : null}
+            ))}
+            <Choice
+              checked={to === null}
+              onSelect={() => setTo(null)}
+              title="Another address"
+              description={`Paste an address on ${network.name}`}
+            />
+            {to === null ? (
+              <div className="px-4 pb-3">
+                <input
+                  autoFocus
+                  value={typed}
+                  aria-label="Destination address"
+                  aria-invalid={(typed.length > 0 && !valid) || undefined}
+                  placeholder={family === "evm" ? "0x…" : "SVM address"}
+                  onChange={(event) => setTyped(event.target.value)}
+                  className={cn(fieldClass, "flex-1")}
+                />
+              </div>
+            ) : null}
+          </ListGroup>
+        </fieldset>
+        <ListGroup>
+          <ListRow
+            title={`${plural(chosen.length, "transfer")} on ${network.name}`}
+            description={chosen
+              .map((pick) => `${pick.max ? "all" : pick.amount} ${pick.symbol}`)
+              .join(" + ")}
+          />
         </ListGroup>
-      </fieldset>
-      <ListGroup>
-        <ListRow
-          title={`${plural(chosen.length, "transfer")} on ${network.name}`}
-          description={chosen
-            .map((pick) => `${pick.max ? "all" : pick.amount} ${pick.symbol}`)
-            .join(" + ")}
-        />
-      </ListGroup>
-      {error ? <Notice>{error}</Notice> : null}
-      {busy ? (
-        <WaitingButton>{STATES.signing.label}</WaitingButton>
-      ) : (
+        {error ? <Notice>{error}</Notice> : null}
+        <SheetFootnote>
+          You approve it here. It doesn’t wait on any connection’s ask mode.
+        </SheetFootnote>
+      </div>
+      <SheetFooter>
+        <AomiButton onClick={onClose} disabled={busy}>
+          Cancel
+        </AomiButton>
         <AomiButton
           variant="primary"
-          size="lg"
-          className="w-full"
+          busy={busy}
           disabled={!valid && !ref}
           onClick={() => void withdraw()}
         >
-          {ref ? "Try again" : "Send"}
+          {busy ? STATES.signing.label : ref ? "Try again" : "Send"}
         </AomiButton>
-      )}
-      <SheetFootnote>
-        You approve it here. It doesn’t wait on any connection’s ask mode.
-      </SheetFootnote>
-    </div>
+      </SheetFooter>
+    </>
   );
 }
 
@@ -677,12 +685,14 @@ function Sent({
             </a>
           ) : null,
         )}
-        {done ? (
-          <AomiButton size="lg" className="w-full" onClick={onClose}>
+      </div>
+      {done ? (
+        <SheetFooter>
+          <AomiButton variant="primary" onClick={onClose}>
             Done
           </AomiButton>
-        ) : null}
-      </div>
+        </SheetFooter>
+      ) : null}
     </>
   );
 }

@@ -39,6 +39,7 @@ export {
   LoadingRows,
   SkeletonRow,
 } from "./aomi/loading-pane";
+export { RowCaret } from "./aomi/action-row";
 export { Disclosure, Fold, FoldCaret } from "./aomi/fold";
 export { LiveRows } from "./aomi/live-rows";
 export { MarkerGroup, usePageFade } from "./aomi/motion";

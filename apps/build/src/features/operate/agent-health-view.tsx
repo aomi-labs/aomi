@@ -20,6 +20,7 @@ import {
   formatDuration,
   formatTime,
   plural,
+  RowCaret,
 } from "@aomi-labs/widget/controls";
 import { TransactionStatus } from "./tx-rows";
 
@@ -449,7 +450,7 @@ export function AgentHealthView({
         title={`Tools · ${window}`}
         right={
           <span className="text-aomi-muted type-meta">
-            {detail.toolsSummary} · click a row to open its trace in Logs
+            {detail.toolsSummary}
           </span>
         }
       >
@@ -462,6 +463,7 @@ export function AgentHealthView({
                 <th className={`${dataTable.th} text-right`}>Error rate</th>
                 <th className={`${dataTable.th} text-right`}>P95</th>
                 <th className={dataTable.th}>Last error</th>
+                <th className={`${dataTable.th} w-12`} />
               </tr>
             </thead>
             <tbody className={dataTable.body}>
@@ -487,11 +489,12 @@ export function AgentHealthView({
                     </td>
                     <td className={`${dataTable.td} text-right tabular-nums`}>{row.p95}</td>
                     <td className={`${dataTable.td} text-aomi-muted type-meta`}>{row.last}</td>
+                    <td className={dataTable.td}><RowCaret /></td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="p-0">
+                  <td colSpan={7} className="p-0">
                     <EmptyState compact title="No tool calls in this window" />
                   </td>
                 </tr>
@@ -507,7 +510,7 @@ export function AgentHealthView({
           title="Recent transactions"
           right={
             <span className="text-aomi-muted type-meta">
-              {detail.fees24h} · click a row to open it in Transactions
+              {detail.fees24h}
             </span>
           }
         >
@@ -521,6 +524,7 @@ export function AgentHealthView({
                     <th className={dataTable.th}>Status</th>
                     <th className={`${dataTable.th} text-right`}>Fee</th>
                     <th className={`${dataTable.th} text-right`}>Platform fee</th>
+                    <th className={`${dataTable.th} w-12`} />
                   </tr>
                 </thead>
                 <tbody className={dataTable.body}>
@@ -551,6 +555,7 @@ export function AgentHealthView({
                       <td className={`${dataTable.td} text-right tabular-nums`}>
                         {tx.platformFee ?? "–"}
                       </td>
+                      <td className={dataTable.td}><RowCaret /></td>
                     </tr>
                   ))}
                 </tbody>

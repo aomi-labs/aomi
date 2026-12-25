@@ -85,6 +85,9 @@
   --aomi-shadow-lift: 0 1px 3px rgb(28 23 29 / 0.04);
   --aomi-shadow-popover: 0 4px 14px rgb(28 23 29 / 0.07);
   --aomi-shadow-modal: 0 8px 28px rgb(28 23 29 / 0.08);
+  /* A popup over another: its shadow is all that sets it apart. */
+  --aomi-shadow-stacked:
+    0 4px 12px rgb(28 23 29 / 0.08), 0 24px 64px rgb(28 23 29 / 0.24);
 
   /* Layers, one scale: windows (Settings, Library, full pages), then dialogs
      and sheets opened over them, then menus and tooltips, then toasts.
@@ -198,6 +201,8 @@
   /* Dark grounds swallow a soft shadow; deeper black keeps the lift. */
   --aomi-shadow-popover: 0 6px 20px rgb(0 0 0 / 0.32);
   --aomi-shadow-modal: 0 24px 64px rgb(0 0 0 / 0.5);
+  --aomi-shadow-stacked:
+    0 4px 16px rgb(0 0 0 / 0.5), 0 24px 72px rgb(0 0 0 / 0.75);
   --aomi-backdrop: rgb(8 8 7 / 0.62);
   --aomi-b3: #506f99;
   --aomi-brand-blue: #416ca3;
