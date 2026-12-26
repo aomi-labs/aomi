@@ -137,11 +137,16 @@ export function resolveReference(
     };
   const wallet = unique(
     catalog.filter(
-      (item) => item.kind === "wallet" && item.walletIds?.includes(owner),
+      (item) =>
+        item.kind === "wallet" &&
+        (item.walletIds?.includes(owner) ||
+          item.walletAddresses?.some(
+            (address) => addressKey(address) === addressKey(owner),
+          )),
     ),
   );
   const holder =
-    wallet?.walletAddresses?.[wallet.walletIds!.indexOf(owner)] ?? owner;
+    wallet?.walletAddresses?.[wallet.walletIds?.indexOf(owner) ?? -1] ?? owner;
   const row = unique(
     (group?.rows ?? []).filter(
       (r) =>

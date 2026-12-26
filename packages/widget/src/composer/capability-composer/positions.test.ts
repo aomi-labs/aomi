@@ -7,6 +7,7 @@ import {
   expandPositions,
   heldTokenItem,
 } from "./positions";
+import { resolveReference } from "./references";
 import { tokenItemFromHint, tokenPickerItem } from "./tokens";
 
 const view = portfolioView(response, FIXTURE_WALLETS, {
@@ -218,4 +219,28 @@ describe('"$" picker', () => {
     });
     expect(unpriced).toEqual([]);
   });
+});
+
+it("names a missing holding's owner by wallet id or address, only when exactly one matches", () => {
+  const evm = "0x" + "aB".repeat(20);
+  const svm = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const wallet = (id: string, address: string, label: string) => ({
+    kind: "wallet" as const,
+    key: "wallet:" + id,
+    id,
+    walletIds: [id],
+    walletAddresses: [address],
+    label,
+    searchText: label,
+    Icon: () => null,
+  });
+  const wallets = [wallet("w_1", evm, "Rabby"), wallet("w_2", svm, "Phantom")];
+  const label = (owner: string, catalog = wallets) =>
+    resolveReference(`holding:${owner}/eip155:8453/native`, "", catalog).label;
+  expect(label("w_1")).toBe("Rabby");
+  expect(label(evm.toLowerCase())).toBe("Rabby");
+  expect(label(svm)).toBe("Phantom");
+  expect(label(svm.toLowerCase())).toBeFalsy();
+  expect(label("0x" + "cd".repeat(20))).toBeFalsy();
+  expect(label(evm, [...wallets, wallet("w_3", evm, "Copy")])).toBeFalsy();
 });

@@ -84,6 +84,7 @@ export function BrowserBuild({
   const [artifact, setArtifact] = useState<Artifact>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [storageFailed, setStorageFailed] = useState(false);
   const [published, setPublished] =
     useState<Awaited<ReturnType<typeof publishBundle>>>();
   useEffect(() => {
@@ -91,8 +92,9 @@ export function BrowserBuild({
     try {
       if (published) sessionStorage.removeItem(key);
       else sessionStorage.setItem(key, JSON.stringify(draft));
+      setStorageFailed(false);
     } catch {
-      setError("Draft storage unavailable. Copy your work before reloading.");
+      setStorageFailed(true);
     }
   }, [agent, key, draft, published]);
   const id = publisher.publisher + "/" + name;
@@ -384,6 +386,13 @@ export function BrowserBuild({
             Download bundle
           </button>
         </div>
+      )}
+      {storageFailed && (
+        <p role="alert" className="type-control">
+          {published
+            ? "Couldn’t remove the saved draft. It may reappear after you reload."
+            : "Draft storage unavailable. Copy your work before reloading."}
+        </p>
       )}
       {error && (
         <pre role="alert" className="type-control break-all whitespace-pre-wrap">

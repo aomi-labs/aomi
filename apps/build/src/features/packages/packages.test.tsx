@@ -666,6 +666,37 @@ it("keeps a Package draft across tabs and reloads but rebuilds after edits", asy
   expect(screen.queryByRole("button",{name:"Publish package"})).toBeNull();
 });
 
+it("keeps the draft storage warning until storage works, through build and publish", async () => {
+  const denied = () => { throw new Error("denied"); };
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+  const remove = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(denied);
+  try {
+    renderWithQueries(<NewView />);
+    fireEvent.click(screen.getByText("Package"));
+    fireEvent.change(await screen.findByLabelText("Package name"), { target: { value: "ticker" } });
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Market notes" } });
+    fireEvent.change(screen.getByLabelText("Skill instructions"), { target: { value: "Summarize." } });
+    const build = async () => {
+      fetchMock.mockResolvedValueOnce(new Response("bundle",{headers:{"content-type":"application/x-tar","x-aomi-tests":"0","x-aomi-digest":"deadbeef"}}));
+      fireEvent.click(screen.getByText("Build and test"));
+      return screen.findByText("Publish package");
+    };
+    await build();
+    expect(screen.getByRole("alert")).toHaveTextContent("Draft storage unavailable");
+    write.mockRestore();
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Notes" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    const publish = await build();
+    fetchMock.mockResolvedValueOnce(Response.json({ release: { number: 1 } }, { status: 201 }));
+    fireEvent.click(publish);
+    expect(await screen.findByText(/Published arixoneth\/ticker #1/)).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent("remove the saved draft");
+  } finally {
+    write.mockRestore();
+    remove.mockRestore();
+  }
+});
+
 it.each([
   ["person", undefined],
   ["builder", /^You, through your own provider key/],
