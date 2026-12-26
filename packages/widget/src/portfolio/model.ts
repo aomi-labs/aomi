@@ -852,6 +852,8 @@ export type PortfolioView = {
   /** Priced legs by category, including dust and partially priced positions. */
   breakdown: PositionBreakdown;
   chains: ChainCoverage[];
+  /** Oldest successful balance observation, independent of position reads. */
+  balancesAt: number | null;
   updatedAt: number | null;
 };
 
@@ -884,6 +886,7 @@ export function portfolioView(
     dustPositions: [],
     breakdown: new Map(),
     chains: [],
+    balancesAt: null,
     updatedAt: null,
   };
   const inChain = (chain: string) =>
@@ -896,13 +899,24 @@ export function portfolioView(
     const row = { wallet, address: read.wallet };
     if (read.observation)
       view.observations.push({ ...row, observation: read.observation });
+    const readBalances = new Set<string>();
     for (const chain of read.chains) {
       if (!inChain(chain.chain)) continue;
+      if (
+        chain.updated_at > 0 &&
+        (chain.coverage === "full" ||
+          (chain.coverage === "partial" && chain.balances_only))
+      ) {
+        readBalances.add(chain.chain);
+        view.balancesAt = oldest([view.balancesAt, chain.updated_at]);
+      }
       view.chains.push({ ...chain, wallet });
       view.updatedAt = oldest([view.updatedAt, chain.updated_at]);
     }
     for (const token of read.tokens.valued) {
       if (!inChain(token.chain)) continue;
+      if (readBalances.has(token.chain))
+        view.balancesAt = oldest([view.balancesAt, token.updated_at]);
       view.updatedAt = oldest([view.updatedAt, token.updated_at]);
       view.quotedAt = oldest([view.quotedAt, token.price?.observed_at]);
       if (token.usd !== null) {
@@ -915,8 +929,11 @@ export function portfolioView(
       const { location, coverage, updated_at } = service;
       if (!inChain(serviceKey(location))) continue;
       if (coverage === "failed") view.failedServices.push(location);
-      if (service.accounts.length)
+      if (service.accounts.length) {
+        if (coverage === "full")
+          view.balancesAt = oldest([view.balancesAt, updated_at]);
         view.updatedAt = oldest([view.updatedAt, updated_at]);
+      }
       for (const account of service.accounts) {
         view.accounts.push({ ...row, account, location, coverage });
         if (location.network === "mainnet") {
@@ -1328,25 +1345,15 @@ export function coverageDetails(chains: readonly ChainCoverage[]) {
         affected.add(row.wallet.id);
         packageFailure = true;
         notes.add(
-          [
-            pkg.name ?? packageName(pkg.package),
-            pkg.note ?? "Position read failed",
-          ].join(" · "),
+          `${pkg.name ?? packageName(pkg.package)} · Position read failed`,
         );
       }
-      if (row.balances_only) {
-        notes.add("Position readers unavailable");
-      } else {
-        for (const part of row.note?.split("; ") ?? []) {
-          if (!part || part === "inventory incomplete, retry on next visit")
-            continue;
-          if (part === "no position readers loaded for this chain") {
-            notes.add("Position readers unavailable");
-          } else if (part.includes("HTTP 403")) {
-            notes.add("Provider denied access (HTTP 403)");
-          } else notes.add(part);
-        }
-      }
+      // Reader notes may contain raw RPC payloads or decoder errors.
+      if (row.coverage === "failed") notes.add("Balances unavailable");
+      else if (row.coverage === "unread") notes.add("Balances not read");
+      else if (row.balances_only) notes.add("Position readers unavailable");
+      else if (row.coverage === "partial")
+        notes.add("Some holdings may be missing");
     }
     if (!affected.size) return [];
     const label = progress.reading.includes(id)

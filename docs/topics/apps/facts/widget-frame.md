@@ -152,9 +152,11 @@ React chat widget and for first-party host composition.
   explains that it includes only priced amounts. These can come from
   positions excluded from net worth.
   Balance details groups excluded holdings separately from included
-  dust and shows the oldest balance and price observations in view. Expand
-  the status row to see each network once, with affected wallet counts
-  and distinct errors. Balances only means inventory completed without
+  dust and shows the oldest successful balance read and oldest price
+  separately. Position timestamps and failed or unread inventory never
+  supply the balance time. Expand the status row to see each network once,
+  affected wallet counts and coverage messages without raw reader errors.
+  Balances only means inventory completed without
   position readers. Those balances use the normal freshness window. Unpriced debt and
   failed refreshes stay visible beside the total. Both Portfolio settings and the footer open
   Hidden tokens. Only counts travel with the initial response.

@@ -1008,7 +1008,7 @@ function BalanceDetails({
 
 function FreshnessLine({ view }: { view: PortfolioView }) {
   const { updating, refreshFailed } = usePortfolio();
-  const { updatedAt, quotedAt, chains } = view;
+  const { balancesAt, quotedAt, chains } = view;
   const coverage = coverageSummary(chains);
   const progress = chainProgress(chains);
   const reading = refreshFailed ? null : readingText(progress);
@@ -1028,7 +1028,7 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
       </div>
     ) : null;
   const times = [
-    updatedAt && "Balances " + ago(updatedAt, now),
+    balancesAt && "Oldest successful balance read " + ago(balancesAt, now),
     quotedAt && "Oldest price " + ago(quotedAt, now),
   ].filter(Boolean);
   return (

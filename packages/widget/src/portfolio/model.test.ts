@@ -240,7 +240,7 @@ describe("freshness and coverage", () => {
         label: "Failed",
         affected: 8,
         total: 8,
-        notes: ["Provider denied access (HTTP 403)"],
+        notes: ["Balances unavailable"],
       },
     ]);
     const mixed = rows.map((row, i) =>
@@ -1024,6 +1024,7 @@ describe("selected observations", () => {
       { wallet: FIXTURE_WALLETS[0]!.id, chain: chain.chain },
     );
     expect(selected.updatedAt).toBe(250);
+    expect(selected.balancesAt).toBe(400);
     expect(selected.quotedAt).toBe(100);
     expect(inventoryCounts(selected.chains)).toEqual({
       hidden: 3,

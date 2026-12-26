@@ -754,6 +754,100 @@ describe("wallet observation coverage", () => {
     vi.useRealTimers();
   });
 
+  it.each(["failed", "unread"] as const)(
+    "keeps prices and partial value without dating %s balances or leaking reader errors",
+    (coverage) => {
+      const wallet = response.wallets[0]!;
+      const now = wallet.chains[0]!.updated_at;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now * 1000);
+      data = {
+        wallets: [
+          {
+            ...wallet,
+            chains: wallet.chains.map((chain) => ({
+              ...chain,
+              coverage,
+              updated_at: 0,
+              stage: "done",
+              note: "RPC response: invalid type",
+              packages: [
+                {
+                  package: "reader",
+                  name: "Reader",
+                  coverage: "failed",
+                  note: "ABI decode error",
+                },
+              ],
+            })),
+            observation: {
+              revision: "partial",
+              state: "partial",
+              observed_at: now,
+              fresh_until: now + 60,
+            },
+          },
+        ],
+      };
+      api = { wallets: FIXTURE_WALLETS.slice(0, 1) };
+      render(<PortfolioPage />);
+      expect(
+        screen.getByText("Partial wallet data for MetaMask"),
+      ).toBeVisible();
+      expect(screen.getByTestId("portfolio-total")).toHaveTextContent(
+        "$31,710.58",
+      );
+      click("Balance details");
+      fireEvent.click(screen.getByTestId("portfolio-freshness"));
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toHaveTextContent("Oldest price");
+      expect(dialog).not.toHaveTextContent(
+        /Balances just now|successful balance read|RPC response|ABI decode/,
+      );
+      expect(dialog).toHaveTextContent(
+        coverage === "failed" ? "Balances unavailable" : "Balances not read",
+      );
+      expect(dialog).toHaveTextContent("Reader · Position read failed");
+    },
+  );
+
+  it.each([false, true])(
+    "dates only successful scans on a shared chain (balances only %s)",
+    (only) => {
+      const now = 1_800_000_000;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now * 1000);
+      const first = response.wallets[0]!;
+      const chain = first.chains[0]!;
+      data = {
+        wallets: [
+          {
+            ...emptyFixtureWallet(response.wallets[1]!),
+            chains: [
+              {
+                ...chain,
+                coverage: only ? "partial" : "full",
+                balances_only: only,
+                updated_at: now - 300,
+              },
+            ],
+          },
+          {
+            ...first,
+            chains: [{ ...chain, coverage: "failed", updated_at: now - 600 }],
+          },
+        ],
+      };
+      render(<PortfolioPage />);
+      click("Balance details");
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toHaveTextContent(
+        "Oldest successful balance read 5 min ago",
+      );
+      expect(dialog).toHaveTextContent("Ethereum failed");
+    },
+  );
+
   it("retires a confirmed zero when an unchanged snapshot ages", () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_800_000_000_000);
