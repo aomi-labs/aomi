@@ -93,6 +93,9 @@ evidence, to `output/onboarding-eval/<time>/ledger.json`. Only a plan that
 keeps the exact size and whose figures a result holds in the same unit passes.
 A reply without a plan is `unjudged` until a person reads it.
 It never signs in or answers an approval. Name case IDs to run a few.
+A question the case has no words for ends the case, and the runner interrupts
+that turn. It stops when a turn stays open or a guest limit is reached; it does
+not wait or switch guests.
 
 ```bash
 ONBOARDING_PORTAL_URL=<origin> ONBOARDING_JOURNEYS_FILE=<absolute path> \
