@@ -1,0 +1,338 @@
+type Chip = { icon?: string; label?: string; status?: string };
+/** The parts of an agent event this reads. The model writes none of them. */
+export type ToolEvent = {
+  type?: string;
+  tool_name?: string | null;
+  tool_result?: [string, string] | null;
+  result?: unknown;
+  /** When the host recorded the result, in Unix seconds. */
+  occurred_at?: number;
+  display?: {
+    chips?: Chip[];
+    details?: { label?: string; value?: string }[];
+  };
+};
+
+/** One successful tool result. Its arguments are the model's, so they are left out. */
+export type Read = {
+  tool: string;
+  result: unknown;
+  at: number;
+  /** The package the host says answered, by name. Absent for anything else. */
+  source?: string;
+  /** Figures the host itself printed for this result. */
+  printed: string;
+};
+
+export type Card = {
+  topic: string;
+  /** The moment, in the news's own terms. */
+  label: string;
+  /** The question a visitor sends by tapping the card. */
+  prompt: string;
+  /** The live figure, printed here from the source's record. */
+  context: string;
+  source: string;
+  /** The story. The figure's source is named in `source`. */
+  url: string;
+};
+export type Dated = { card: Card; observedAt: number };
+
+export const HOUR = 3_600_000;
+const STORY_AGE = 48 * HOUR;
+/** Clock difference allowed between a source and this Worker. */
+const SKEW = 60_000;
+const LIMITS = { topic: 24, label: 80, prompt: 140, asset: 40 };
+
+type Fields = Record<string, unknown>;
+const isFields = (value: unknown): value is Fields =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export function readOf(event: ToolEvent): Read | null {
+  let result = event.result ?? event.tool_result?.[1];
+  if (typeof result === "string")
+    try {
+      result = JSON.parse(result);
+    } catch {
+      return null;
+    }
+  if (!event.tool_name || !event.occurred_at || !isFields(result)) return null;
+  const { chips = [], details = [] } = event.display ?? {};
+  if (result.error || chips.some(({ status }) => status === "failed"))
+    return null;
+  // `run_code` can return anything the model typed, whatever it called.
+  const from =
+    event.tool_name === "run_code"
+      ? undefined
+      : chips.find(({ icon }) =>
+          details.some(({ label }) => icon === `package:${label?.slice(5)}`),
+        );
+  return {
+    tool: event.tool_name,
+    result,
+    at: event.occurred_at * 1000,
+    source: from?.label,
+    printed: [...chips, ...details]
+      .map((row) => ("value" in row ? row.value : row.label))
+      .join(" "),
+  };
+}
+
+const words = (value: string) =>
+  value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+function mentions(line: string, name: string) {
+  const [all, wanted] = [words(line), words(name)];
+  return (
+    wanted.length > 0 &&
+    all.some((_, i) => wanted.every((word, at) => all[i + at] === word))
+  );
+}
+
+/** Fields that repeat what the caller asked instead of what the source said. */
+const ECHO = /^(query|topic|input|request|search)$/i;
+const OBSERVED =
+  /^(time|timestamp|date|at|as_?of|(updated|fetched|observed|read|quoted)_?at)$/i;
+
+function instant(value: unknown): number {
+  const number = typeof value === "number" ? value : Number(value || NaN);
+  if (Number.isFinite(number)) return number > 1e11 ? number : number * 1000;
+  return typeof value === "string" ? Date.parse(value) : NaN;
+}
+
+type Evidence = { figure: string | null; observedAt: number };
+
+/** What the figure measures, in the source's own words: "change 24h". */
+function measure(metric: string, around: Fields[]): string {
+  const name = metric
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .split(/[_\s]+/)
+    .filter((word) => !/^(usd|pct|percent|price)$/i.test(word))
+    .map((word) => (/^(ap[ry]|tvl)$/i.test(word) ? word.toUpperCase() : word));
+  const period = /change/i.test(metric)
+    ? around
+        .flatMap((fields) => Object.entries(fields))
+        .find(([key]) => /period|span|window/i.test(key))?.[1]
+    : undefined;
+  return [...name, ...(typeof period === "string" ? [period] : [])].join(" ");
+}
+
+/** The figure in one field, with the unit the field or the host gives it. */
+function print(metric: string, raw: unknown, around: Fields[], read: Read) {
+  const value =
+    typeof raw === "number" || (typeof raw === "string" && raw.trim())
+      ? Number(raw)
+      : NaN;
+  if (!Number.isFinite(value)) return null;
+  const signed = /change|premium|funding|return|pnl/i.test(metric);
+  const sign = value < 0 ? "−" : signed && value > 0 ? "+" : "";
+  const size = Math.abs(value);
+  const quoted = around.find((fields) => fields.unit ?? fields.currency);
+  if (
+    /(^|_)usd(_|$)/i.test(metric) ||
+    (/price/i.test(metric) &&
+      /^usd$/i.test(String(quoted?.unit ?? quoted?.currency)))
+  )
+    return `${sign}$${size.toLocaleString(
+      "en-US",
+      size >= 1e6
+        ? { notation: "compact", maximumFractionDigits: 2 }
+        : size >= 1
+          ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+          : { maximumSignificantDigits: 4 },
+    )}`;
+  const percent = (n: number) =>
+    `${sign}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  if (/(^|_)(pct|percent)(_|$)/i.test(metric)) return percent(size);
+  // Sources disagree on whether a bare rate is a fraction. The host's own
+  // print of the same result settles it, and without one there is no figure.
+  if (/ap[ry]|yield|rate/i.test(metric)) {
+    const seen = [...read.printed.matchAll(/(\d[\d,]*(?:\.(\d+))?)\s*%/g)];
+    const fits = [1, 100].filter((scale) =>
+      seen.some(
+        ([, digits, places = ""]) =>
+          size > 0 &&
+          (size * scale).toFixed(places.length) === digits!.replaceAll(",", ""),
+      ),
+    );
+    return fits.length === 1 ? percent(size * fits[0]!) : null;
+  }
+  return null;
+}
+
+/**
+ * The value of `metric` in the one record that names `asset`. The value, unit,
+ * asset and time all come from that record and the objects around it. Two
+ * records that disagree are no evidence.
+ */
+function evidence(
+  read: Read,
+  asset: string,
+  metric: string,
+  now: number,
+): Evidence | null {
+  const found: Evidence[] = [];
+  let unusable = false;
+  const visit = (node: unknown, around: Fields[], path: string[]) => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, around, path);
+      return;
+    }
+    if (!isFields(node)) return;
+    const near = [node, ...around];
+    if (Object.hasOwn(node, metric)) {
+      const names = [
+        ...path,
+        ...near.flatMap((fields) =>
+          Object.entries(fields).flatMap(([key, value]) =>
+            typeof value === "string" && !ECHO.test(key) ? [value] : [],
+          ),
+        ),
+      ];
+      if (names.some((name) => mentions(name, asset))) {
+        const times = near.flatMap((fields) =>
+          Object.entries(fields).flatMap(([key, value]) =>
+            OBSERVED.test(key) && value != null ? [instant(value)] : [],
+          ),
+        );
+        const observedAt = Math.min(read.at, ...times);
+        const figure = print(metric, node[metric], near, read);
+        // A time that cannot be read or lies ahead is not a time.
+        if (times.every((time) => time <= now + SKEW))
+          found.push({
+            figure: figure && `${figure} ${measure(metric, near)}`.trim(),
+            observedAt,
+          });
+        else unusable = true;
+      }
+    }
+    for (const [key, value] of Object.entries(node))
+      visit(value, near, [...path, key]);
+  };
+  visit(read.result, [], []);
+  if (unusable || !found.length) return null;
+  const observedAt = Math.max(...found.map((row) => row.observedAt));
+  const latest = found.filter((row) => row.observedAt === observedAt);
+  return new Set(latest.map(({ figure }) => figure)).size === 1
+    ? latest[0]!
+    : null;
+}
+
+/** Whether a search result says its page is from the last two days. */
+function recent(age: unknown, at: number, now: number): boolean {
+  if (typeof age !== "string") return false;
+  const [, count, unit] =
+    /^(\d+|an?) (minute|hour|day)s? ago$/i.exec(age.trim()) ?? [];
+  const span = { minute: 60_000, hour: HOUR, day: 24 * HOUR };
+  const published = unit
+    ? at - (Number(count) || 1) * span[unit.toLowerCase() as keyof typeof span]
+    : Date.parse(age);
+  return published <= now + SKEW && now - published <= STORY_AGE;
+}
+
+function story(
+  reads: readonly Read[],
+  url: string,
+  asset: string,
+  label: string,
+  now: number,
+): boolean {
+  const claim = new Set(words(label).filter((word) => word.length > 3));
+  return reads.some(({ tool, result, at }) => {
+    const rows = (result as Fields).results;
+    if (tool !== "web_search" || !Array.isArray(rows)) return false;
+    return rows.some((row: Fields) => {
+      if (row?.url !== url || !recent(row.age, at, now)) return false;
+      const said = `${row.title ?? ""} ${row.snippet ?? ""}`;
+      const has = new Set(words(said));
+      const shared = [...claim].filter((word) => has.has(word)).length;
+      return mentions(said, asset) && shared * 2 >= claim.size;
+    });
+  });
+}
+
+function text(value: unknown, limit: number): string | null {
+  if (typeof value !== "string") return null;
+  const line = value.trim();
+  return line && line.length <= limit && !/[\n\r{}<>|`]/.test(line)
+    ? line
+    : null;
+}
+
+function link(value: unknown): string | null {
+  if (typeof value !== "string" || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.protocol === "https:" && !url.username && !url.password
+    ? value
+    : null;
+}
+
+/**
+ * The ideas in the agent's reply that its own reads support. The agent words an
+ * idea and points at a tool, an asset and a field. The figure, unit, source and
+ * time are taken from that record, never from the reply. An idea without a
+ * current record or a recent story about the same asset is dropped.
+ */
+export function cardsFrom(
+  reply: string,
+  reads: readonly Read[],
+  now: number,
+): Dated[] {
+  const body = /^~~~ideas[ \t]*\n([\s\S]*?)\n~~~/m.exec(reply)?.[1];
+  let rows: unknown;
+  try {
+    rows = JSON.parse(body ?? "");
+  } catch {
+    return [];
+  }
+  const taken = new Set<string>();
+  return (Array.isArray(rows) ? rows : []).flatMap((row): Dated[] => {
+    const topic = text(row?.topic, LIMITS.topic);
+    const label = text(row?.label, LIMITS.label);
+    const prompt = text(row?.prompt, LIMITS.prompt);
+    const asset = text(row?.asset, LIMITS.asset);
+    const url = link(row?.url);
+    if (!topic || !label || !prompt || !asset || !url) return [];
+    if (typeof row.metric !== "string" || typeof row.tool !== "string")
+      return [];
+    // News is a question about that asset, and never Aomi's opinion. The one
+    // figure on a card is the one printed below.
+    if (
+      !/[?？]$/.test(prompt) ||
+      !mentions(prompt, asset) ||
+      /[$%¢€£]/.test(label + prompt) ||
+      taken.has(prompt)
+    )
+      return [];
+    const read = reads
+      .filter(
+        ({ tool, source, result }) =>
+          source &&
+          tool === row.tool &&
+          mentions(JSON.stringify(result), asset),
+      )
+      .at(-1);
+    const held = read && evidence(read, asset, row.metric, now);
+    if (
+      !read ||
+      !held?.figure ||
+      now - held.observedAt >= HOUR ||
+      !story(reads, url, asset, label, now)
+    )
+      return [];
+    taken.add(prompt);
+    const time = new Date(held.observedAt).toISOString().slice(11, 16);
+    return [
+      {
+        observedAt: held.observedAt,
+        card: {
+          topic,
+          label,
+          prompt,
+          context: `${asset} ${held.figure}`,
+          source: `${read.source} · ${time} UTC`,
+          url,
+        },
+      },
+    ];
+  });
+}

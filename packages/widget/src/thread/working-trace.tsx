@@ -507,6 +507,7 @@ export const WorkingTrace: FC<{
                       key={segment.key}
                       viewKey={segment.key}
                       items={segment.items}
+                      completed={outcome === "complete" && !waiting && !paused}
                       above={
                         multipleRequests && signature(segment.items[0])
                           ? undefined

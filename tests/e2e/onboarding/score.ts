@@ -1,0 +1,91 @@
+export type Evidence = {
+  tool: string;
+  at: string;
+  input: unknown;
+  result: unknown;
+};
+export type Quantity = { amount: number; places: number; unit: string };
+
+const DOLLARS = new Set(["$", "USD", "USDC", "USDT"]);
+
+/** Every number in a line with the unit written beside it. "$70" is not "$7". */
+export const quantities = (line: string): Quantity[] =>
+  [
+    ...line.matchAll(
+      /(?<![\w.])(\$?)\s*(\d[\d,]*(?:\.(\d+))?)\s*(%|¢|[x×]\b|\p{L}[\p{L}\d]*)?/gu,
+    ),
+  ].map(([, dollar, digits, places = "", after = ""]) => ({
+    amount: Number(digits!.replaceAll(",", "")),
+    places: places.length,
+    unit: dollar || after.toUpperCase(),
+  }));
+
+const value = (row: string) => row.split("|")[1] ?? "";
+
+/** Whether the plan's own rows state exactly this size in dollars. */
+export const keepsSize = (plan: readonly string[], size: string) => {
+  const [wanted] = quantities(size);
+  return plan.some((row) =>
+    quantities(value(row)).some(
+      ({ amount, unit }) => amount === wanted?.amount && DOLLARS.has(unit),
+    ),
+  );
+};
+
+const KEYS: Record<string, RegExp> = {
+  $: /usd|price|value|cost|fee/i,
+  "%": /ap[ry]|pct|percent|rate|yield|change|impact|slippage/i,
+  "¢": /price|bid|ask|odds|prob/i,
+};
+
+/** Whether one field of a tool result holds the quantity in the same unit. */
+function holds(result: unknown, want: Quantity): boolean {
+  const scales = want.unit === "%" || want.unit === "¢" ? [1, 100] : [1];
+  const equal = (number: unknown) =>
+    number !== "" &&
+    scales.some(
+      (scale) =>
+        Math.abs(Math.abs(Number(number) * scale) - want.amount) <=
+        0.5 * 10 ** -want.places + 1e-12,
+    );
+  const visit = (node: unknown, key: string, named: boolean): boolean => {
+    if (Array.isArray(node))
+      return node.some((item) => visit(item, key, named));
+    if (typeof node === "object" && node !== null) {
+      const here =
+        named ||
+        Object.values(node).some(
+          (field) =>
+            typeof field === "string" && field.toUpperCase() === want.unit,
+        );
+      return Object.entries(node).some(([name, field]) =>
+        visit(field, name, here),
+      );
+    }
+    if (typeof node !== "number" && typeof node !== "string") return false;
+    const written = quantities(String(node)).filter(
+      ({ unit }) => unit === want.unit,
+    );
+    if (written.length) return written.some(({ amount }) => equal(amount));
+    return equal(node) && (KEYS[want.unit]?.test(key) ?? named);
+  };
+  return visit(result, "", false);
+}
+
+/** The plan rows with a quantity that has no unit or that no result holds. */
+export const unsupported = (
+  plan: readonly string[],
+  evidence: readonly Evidence[],
+  size: string | null,
+): string[] =>
+  plan.filter((row) =>
+    quantities(value(row)).some((want) => {
+      if (
+        size &&
+        DOLLARS.has(want.unit) &&
+        quantities(size)[0]?.amount === want.amount
+      )
+        return false;
+      return !want.unit || !evidence.some(({ result }) => holds(result, want));
+    }),
+  );

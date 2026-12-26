@@ -355,6 +355,150 @@ test("guests can go past five turns, revisit history and restore the active thre
   expect(agent.starts()).toHaveLength(6);
 });
 
+/** An `ask_user` pause as the backend sends it. */
+function question(
+  id: string,
+  label: string,
+  options: readonly [string, string, string?][],
+) {
+  const request: UserInputActionRequest = {
+    type: "user_input",
+    kind: "form",
+    call_id: id,
+    title: "Your view",
+    fields: [
+      {
+        name: "answer",
+        label,
+        field_type: "select",
+        required: true,
+        options: options.map(([id, label, description]) => ({
+          id,
+          label,
+          ...(description && { description }),
+        })),
+      },
+    ],
+  };
+  return [
+    {
+      type: "message",
+      sender: "agent",
+      content: "",
+      tool_call_id: id,
+      tool_name: "ask_user",
+      tool_arguments: {},
+      tool_result: ["ask_user", JSON.stringify(request)],
+    },
+    {
+      type: "action",
+      id,
+      revision: 1,
+      state: "pending",
+      request,
+      result: null,
+      created_at: Math.floor(Date.now() / 1000),
+      expires_at: null,
+    },
+    { type: "turn_state_changed", state: "awaiting_action" },
+  ] as const;
+}
+
+test("a card leads to a view, help, a size and a plan that sign-in keeps in view", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const card = { ...suggestions[0]!, prompt: "[wallets] Dip or drop?" };
+  await page.unroute("**/api/onboarding*");
+  await page.route("**/api/onboarding*", (route) =>
+    route.fulfill({
+      json: {
+        suggestions: [card],
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      },
+    }),
+  );
+  await page.reload();
+  await widget.ready();
+
+  const views = [
+    ["dip", "A dip", "$2,810 now"],
+    ["drop", "More to fall", "−3.21% today"],
+    ["help", "Help me decide"],
+  ] as const;
+  agent.afterAnswer.set("view", [
+    { type: "message", sender: "agent", content: "Both sides, with sources." },
+    ...question("view-again", "Dip or drop?", [...views] as never),
+  ] as never);
+  agent.afterAnswer.set(
+    "view-again",
+    question("size", "How much?", [
+      ["10", "$10"],
+      ["25", "$25"],
+      ["help", "Help me decide"],
+    ]) as never,
+  );
+  agent.afterAnswer.set("size", [
+    {
+      type: "message",
+      sender: "agent",
+      content:
+        "Here is the plan.\n\n~~~plan\nSell | $17.35 | your size\nEntry | ~$2,810 | read 14:32 UTC\n~~~\n\n{{offer_sign_in:Review my plan}}",
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ] as never);
+
+  // The card sends the words it shows, and nothing the visitor cannot see.
+  await button(page, card.label).click();
+  await expect(widget.stop).toBeVisible();
+  expect(agent.starts().map(({ message }) => message)).toEqual([card.prompt]);
+  const thread = agent.sessions()[0]!.id;
+  agent.appendTurnEvents(
+    thread,
+    question("view", "Dip or drop?", [...views] as never) as never,
+  );
+
+  await button(page, "Help me decide").click();
+  await button(page, "Continue").click();
+  await expect(widget.messageList).toContainText("Both sides, with sources.");
+  await page.getByRole("button", { name: /^More to fall/ }).click();
+  await button(page, "Continue").click();
+  await page
+    .getByPlaceholder("Or write your own answer…")
+    .or(page.getByRole("textbox").last())
+    .first()
+    .fill("$17.35");
+  await button(page, "Continue").click();
+  const plan = page.locator("[data-reply-plan]").last();
+  await expect(plan).toContainText("$17.35");
+  await hold(page);
+  expect(
+    agent
+      .events(thread)
+      .flatMap((event) =>
+        event.type === "action" && event.result ? [event.result] : [],
+      ),
+  ).toEqual([
+    { status: "user_input", value: { answer: "help" } },
+    { status: "user_input", value: { answer: "drop" } },
+    { status: "user_input", value: { answer: { reply: "$17.35" } } },
+  ]);
+
+  // Signing in is offered beside the plan. Opening it sends and prepares nothing.
+  const sent = agent.log.length;
+  await button(page, "Review my plan").click();
+  const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
+  await expect(picker).toContainText("$17.35");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(plan).toContainText("$17.35");
+  expect(agent.requestsSince(sent, "chat.start")).toHaveLength(0);
+  expect(agent.requestsSince(sent, "chat.action")).toHaveLength(0);
+  expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
+  await hold(page);
+});
+
 const invitation = "Sign in to connect a wallet.\n\n{{offer_sign_in}}";
 
 test("guests can close sign-in, decline and keep exploring", async ({

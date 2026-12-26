@@ -66,14 +66,6 @@ import {
 } from "@/composer/capability-composer/clipboard";
 import { AomiMark } from "@/ui/aomi-mark";
 import { AssistantMessageRow } from "./assistant-message-row";
-import {
-  OnboardingSpineProvider,
-  SpineHistory,
-  SpineRows,
-  SpineStage,
-  SpineTail,
-  useOnboardingSpine,
-} from "./onboarding-spine";
 import { ActivitySidebar } from "@/sidebar/activity/activity-sidebar";
 import { ModelSelect } from "@/controls/model-select";
 import {
@@ -178,12 +170,10 @@ const ThreadBody = memo(function ThreadBody({
                 <div className="@[900px]:flex-row relative flex min-h-0 flex-1 flex-col overflow-hidden">
                   <div className="aui-chat-column @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)] flex min-h-0 min-w-0 max-w-full flex-1 flex-col">
                     {onboarding ? (
-                      <OnboardingSpineProvider>
-                        <PagedTranscript
-                          viewportProps={viewportProps}
-                          onboarding={onboarding}
-                        />
-                      </OnboardingSpineProvider>
+                      <PagedTranscript
+                        viewportProps={viewportProps}
+                        onboarding={onboarding}
+                      />
                     ) : (
                       <ThreadPrimitive.Viewport
                         {...viewportProps}
@@ -241,7 +231,6 @@ function PagedTranscript({
 }) {
   const { onAdvance } = onboarding;
   const { navigate: goToPage } = useFrameNavigation();
-  const spine = useOnboardingSpine();
   const runtime = useOptionalAomiRuntime();
   const messages = useThread((state) => state.messages);
   const loading = useThread((state) => state.isLoading);
@@ -315,17 +304,6 @@ function PagedTranscript({
 
   const answer = page.answer && questionReceipt(page.answer);
   const request = page.question?.request;
-  // Messages the spine composed show as the question and answer that made
-  // them. Anything the visitor typed matches no composed text and stays.
-  const standIn = (at: number) => {
-    const message = messages[at]!;
-    if (message.role !== "user" || !spine) return undefined;
-    const text = message.content
-      .map((part) => (part.type === "text" ? part.text : ""))
-      .join("");
-    return spine.stands(text);
-  };
-
   // Addresses Aomi read for this visitor. Watching them gives the forms and
   // the background the same public balances. Watching proves no ownership.
   const portfolio = useOptionalPortfolio();
@@ -421,11 +399,10 @@ function PagedTranscript({
             select(index + (dx > 0 ? -1 : 1));
         }}
       >
-        {index === 0 && (spine?.spine ? <SpineStage /> : <ThreadWelcome />)}
+        {index === 0 && <ThreadWelcome />}
         {index > 0 && (
           <div className="aui-paged">
             <div className="aui-history">
-              {index <= 4 && spine && <SpineHistory rows={spine.log} />}
               {pages
                 .slice(Math.max(1, index - 3), index)
                 .map((earlier, at, all) => (
@@ -439,36 +416,26 @@ function PagedTranscript({
                     {earlier.answer && (
                       <AnswerBubble answer={questionReceipt(earlier.answer)} />
                     )}
-                    {earlier.messages.map((i) => {
-                      const composed = standIn(i);
-                      return composed ? (
-                        <SpineRows key={messages[i]!.id} rows={composed} />
-                      ) : (
-                        <ThreadPrimitive.Unstable_MessageById
-                          key={messages[i]!.id}
-                          messageId={messages[i]!.id}
-                          components={MESSAGE_COMPONENTS}
-                        />
-                      );
-                    })}
+                    {earlier.messages.map((i) => (
+                      <ThreadPrimitive.Unstable_MessageById
+                        key={messages[i]!.id}
+                        messageId={messages[i]!.id}
+                        components={MESSAGE_COMPONENTS}
+                      />
+                    ))}
                   </div>
                 ))}
             </div>
             <div className="aui-exchange" ref={exchange}>
               {answer && <AnswerBubble answer={answer} />}
               <FollowUpGate>
-                {page.messages.map((i) => {
-                  const composed = standIn(i);
-                  return composed ? (
-                    <SpineRows key={messages[i]!.id} rows={composed} />
-                  ) : (
-                    <ThreadPrimitive.Unstable_MessageById
-                      key={messages[i]!.id}
-                      messageId={messages[i]!.id}
-                      components={MESSAGE_COMPONENTS}
-                    />
-                  );
-                })}
+                {page.messages.map((i) => (
+                  <ThreadPrimitive.Unstable_MessageById
+                    key={messages[i]!.id}
+                    messageId={messages[i]!.id}
+                    components={MESSAGE_COMPONENTS}
+                  />
+                ))}
               </FollowUpGate>
               {request && (
                 <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
@@ -477,7 +444,6 @@ function PagedTranscript({
                   </AssistantMessageRow>
                 </div>
               )}
-              {index === latest && <SpineTail />}
             </div>
             <div className="aui-paged-spacer" />
           </div>
@@ -691,7 +657,6 @@ const ThreadSuggestions: FC = () => {
   const { sendDisabled } = useComposerControl();
   const safety = useThreadSafety();
   const onboarding = useOnboarding();
-  const spine = useOnboardingSpine();
   const busy = useThread(
     (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
   );
@@ -700,7 +665,7 @@ const ThreadSuggestions: FC = () => {
       <div className="aui-ideas-deck">
         <div className="aui-ideas-cards">
           {onboarding.suggestions.map(
-            ({ label, prompt, topic, context, source, template }) => (
+            ({ label, prompt, topic, context, source }) => (
               <button
                 type="button"
                 key={prompt}
@@ -712,9 +677,6 @@ const ThreadSuggestions: FC = () => {
                 onClick={async () => {
                   if (safety?.hasHeld() && !(await safety.commitHeld())) return;
                   onboarding.onSuggestion?.();
-                  // A validated template asks its questions first. Without one,
-                  // or once it has expired, the card is an ordinary message.
-                  if (spine?.start(prompt, template)) return;
                   thread.append({
                     role: "user",
                     content: [{ type: "text", text: prompt }],
@@ -739,11 +701,16 @@ const ThreadSuggestions: FC = () => {
             ),
           )}
         </div>
+        {onboarding.loading && (
+          <p role="status" className="type-meta text-aomi-muted mb-6">
+            Reading today’s markets. You can ask anything meanwhile.
+          </p>
+        )}
         <AomiButton
           className="bg-aomi-bg border-aomi-border h-10 px-4"
           variant="ghost"
           onClick={onboarding.refresh}
-          disabled={busy}
+          disabled={busy || onboarding.loading}
         >
           <ArrowsClockwiseIcon /> New ideas
         </AomiButton>

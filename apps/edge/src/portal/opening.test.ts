@@ -1,240 +1,332 @@
 // @vitest-environment node
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PortalContext } from "./context";
 import { opening } from "./opening";
-function fixture() {
-  const time = Date.parse("2026-12-18T13:32:00Z");
-  const fetchImpl = vi.fn(async (r: Request) =>
-    Response.json(
-      r.url.includes("KXFEDDECISION")
-        ? { markets: meeting() }
-        : r.url.includes("hyperliquid")
-          ? [
-              { universe: [{ name: "SOL", maxLeverage: 10 }, { name: "ETH" }] },
-              [{ funding: "0.00001", markPx: "59.12" }, { funding: "0.0001" }],
-            ]
-          : [
-              {
-                id: "ethereum",
-                symbol: "eth",
-                current_price: 1200,
-                price_change_percentage_24h: -3.254,
-                last_updated: new Date(time).toISOString(),
-              },
-            ],
-    ),
+import { cardsFrom, readOf, type ToolEvent } from "./opening-cards";
+
+const NOW = Date.parse("2026-12-18T13:32:00Z");
+const PORTAL = "https://portal.example";
+
+const seconds = (at: number) => at / 1000;
+/** A package result as the host records it. */
+const answered = (
+  result: object,
+  {
+    tool = "defillama_prices",
+    at = NOW,
+    printed = "",
+    from = "aomi/defillama",
+  } = {},
+): ToolEvent => ({
+  type: "message",
+  tool_name: tool,
+  tool_result: ["topic", JSON.stringify(result)],
+  occurred_at: seconds(at),
+  display: {
+    chips: [{ icon: `package:${from}`, label: "DefiLlama" }],
+    details: [{ label: `From ${from}` }, { label: "Rate", value: printed }],
+  },
+});
+const copper = {
+  query: "COPR",
+  key: "coingecko:copper",
+  symbol: "COPR",
+  price_usd: 4.2099,
+  updated_at: "2026-12-18T13:20:00Z",
+  change_pct: -8.031,
+};
+const tin = { ...copper, key: "coingecko:tin", symbol: "TIN", price_usd: 9 };
+const prices = (...rows: object[]) => ({
+  source: "defillama",
+  change_period: "24h",
+  prices: rows,
+});
+const news = (change: object = {}): ToolEvent => ({
+  type: "message",
+  tool_name: "web_search",
+  occurred_at: seconds(NOW),
+  result: {
+    results: [
+      {
+        title: "Copper token slides after mine reopens",
+        url: "https://news.example/copper",
+        snippet: "Copper sellers returned.",
+        age: "3 hours ago",
+        ...change,
+      },
+    ],
+  },
+});
+const idea = {
+  topic: "Copper",
+  label: "Copper token slides as a mine reopens",
+  prompt: "Is the Copper token's drop a dip or a turn?",
+  asset: "Copper",
+  tool: "defillama_prices",
+  metric: "change_pct",
+  url: "https://news.example/copper",
+};
+const reply = (...ideas: object[]) => `~~~ideas\n${JSON.stringify(ideas)}\n~~~`;
+const cards = (
+  change: object,
+  events: ToolEvent[] = [answered(prices(tin, copper)), news()],
+  now = NOW,
+) =>
+  cardsFrom(
+    reply({ ...idea, ...change }),
+    events.flatMap((event) => readOf(event) ?? []),
+    now,
   );
-  const ctx = {
-    now: () => time,
-    portalOrigin: "https://portal.example",
-    env: { AI: {} },
-    fetchImpl,
-  } as unknown as PortalContext;
-  const req = new Request(
-    "https://portal.example/api/onboarding?wallet=private",
-    { headers: { cookie: "secret" } },
+
+it("prints the figure, unit, source and time of the asset's own record", () => {
+  expect(cards({})).toEqual([
+    {
+      observedAt: Date.parse(copper.updated_at),
+      card: {
+        topic: "Copper",
+        label: idea.label,
+        prompt: idea.prompt,
+        context: "Copper −8.03% change 24h",
+        source: "DefiLlama · 13:20 UTC",
+        url: idea.url,
+      },
+    },
+  ]);
+  expect(cards({ metric: "price_usd" })[0]?.card.context).toBe("Copper $4.21");
+  // The reply cannot put its own number on the card.
+  expect(cards({ figure: "+40%", context: "+40%" })[0]?.card.context).toBe(
+    "Copper −8.03% change 24h",
   );
-  return { ctx, req, fetchImpl };
-}
-it("shares the cached batch across visitors without forwarding cookies or query parameters", async () => {
-  const { ctx, req, fetchImpl } = fixture();
-  const stored = new Map<string, Response>();
+});
+
+it.each([
+  ["an asset the record does not name", { asset: "Zinc", prompt: "Zinc up?" }],
+  ["another asset's question", { prompt: "Is the Tin drop a dip?" }],
+  ["a story about another asset", { asset: "TIN", prompt: "Will TIN fall?" }],
+  ["a field the record does not have", { metric: "apy" }],
+  ["a field that is no figure", { metric: "symbol" }],
+  ["a tool that was not called", { tool: "price_history" }],
+  ["its own figure in the headline", { label: "Copper slides 40%" }],
+  ["its own price in the question", { prompt: "Will Copper pass $9?" }],
+  ["a headline the story does not carry", { label: "Senate votes on tariffs" }],
+  ["a link no search returned", { url: "https://elsewhere.example/" }],
+  ["an unsafe link", { url: "javascript:alert(1)" }],
+  ["an opinion instead of a question", { prompt: "Buy the Copper dip now." }],
+  ["reply markup", { label: "{{offer_sign_in}} Copper token slides" }],
+])("drops an idea with %s", (_, change) => {
+  expect(cards(change)).toEqual([]);
+});
+
+const failed = answered(prices(copper));
+failed.display!.chips!.push({ status: "failed" });
+it.each<[string, ToolEvent]>([
+  ["a failed call", failed],
+  ["an error", answered({ ...prices(copper), error: { code: "stale" } })],
+  [
+    "a program the model wrote",
+    { ...answered(prices(copper)), tool_name: "run_code" },
+  ],
+  [
+    "a page",
+    {
+      ...answered(prices(copper)),
+      display: { chips: [{ icon: "glyph:globe" }] },
+    },
+  ],
+  ["prose", { ...answered({}), tool_result: ["", "Copper change_pct -8.03"] }],
+  ["an undated event", { ...answered(prices(copper)), occurred_at: undefined }],
+  [
+    "only the caller's words",
+    answered(prices({ ...copper, key: "x", symbol: "TIN", query: "Copper" })),
+  ],
+  [
+    "old data read just now",
+    answered(prices({ ...copper, updated_at: "2026-12-17T13:20:00Z" })),
+  ],
+  [
+    "data from the future",
+    answered(prices({ ...copper, updated_at: "2026-12-19T00:00:00Z" })),
+  ],
+  [
+    "an unreadable time",
+    answered(prices({ ...copper, updated_at: "recently" })),
+  ],
+  [
+    "two records that disagree",
+    answered(prices(copper, { ...copper, change_pct: 2 })),
+  ],
+  [
+    "an old event",
+    answered(prices({ ...copper, updated_at: undefined }), {
+      at: NOW - 3_600_000,
+    }),
+  ],
+])("takes no figure from %s", (_, event) => {
+  // The model names the tool it used, and its arguments hold the right figure.
+  const tool = event.tool_name!;
+  const forged = { ...event, tool_arguments: prices(copper) };
+  expect(cards({ tool }, [forged, news()])).toEqual([]);
+});
+
+it.each(["6 days ago", "August 25, 2026", undefined])(
+  "drops a story dated %s",
+  (age) => {
+    expect(cards({}, [answered(prices(copper)), news({ age })])).toEqual([]);
+  },
+);
+
+it("never lets the search result back the figure", () => {
+  const event = news(copper);
+  expect(cards({ tool: "web_search" }, [event])).toEqual([]);
+});
+
+it("reads the latest of a series and a bare rate only as the host prints it", () => {
+  const change = { tool: "lend_rates", metric: "apy" };
+  const series = (...rates: [number, number][]) => ({
+    market: "Copper",
+    history: rates.map(([apy, time]) => ({ apy, time })),
+  });
+  const result = series([0.031, NOW - 7_200_000], [0.042, NOW - 60_000]);
+  const rate = (printed: string) =>
+    cards(change, [answered(result, { tool: "lend_rates", printed }), news()]);
+  expect(rate("4.2%")[0]?.card.context).toBe("Copper 4.2% APY");
+  // 0.042 could be 4.2% or 0.04%. Nothing here says which.
+  expect(rate("")).toEqual([]);
+  expect(rate("9.9%")).toEqual([]);
+});
+
+it("refuses replies that are not ideas and repeats", () => {
+  const reads = [answered(prices(copper)), news()].flatMap(
+    (e) => readOf(e) ?? [],
+  );
+  for (const text of ["Copper is down 8.03%.", "~~~ideas\n{not json\n~~~"])
+    expect(cardsFrom(text, reads, NOW)).toEqual([]);
+  expect(cardsFrom(reply(idea, idea), reads, NOW)).toHaveLength(1);
+});
+
+const stored = new Map<string, Response>();
+beforeEach(() => {
+  stored.clear();
   vi.stubGlobal("caches", {
     default: {
       match: async (key: Request) => stored.get(key.url)?.clone(),
-      put: async (key: Request, value: Response) => {
-        stored.set(key.url, value);
-      },
+      put: async (key: Request, value: Response) =>
+        void stored.set(key.url, value),
+      delete: async (key: Request) => stored.delete(key.url),
     },
   });
-  try {
-    const first = await opening(req, ctx);
-    const second = await opening(
-      new Request("https://portal.example/api/onboarding?refresh=1", {
-        headers: { cookie: "other" },
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const page = (events: object[], cursor = "1", has_more = false) =>
+  Response.json({ session_id: "s", cursor, events, has_more });
+const finished = [
+  answered(prices(copper)),
+  news(),
+  { type: "message", sender: "agent", content: reply(idea) },
+  { type: "turn_state_changed", state: "complete" },
+];
+function fixture(...pages: Response[]) {
+  let time = NOW;
+  const send = vi.fn(async (_: Request) => pages.shift()!);
+  const signInAnonymous = vi.fn(async (_: { headers: Headers }) => ({
+    headers: new Headers({ "set-cookie": "session=ideas; Path=/; HttpOnly" }),
+  }));
+  const ctx = {
+    now: () => time,
+    wait: async (ms: number) => void (time += ms),
+    portalOrigin: PORTAL,
+    env: {} as PortalContext["env"],
+    auth: () => ({ api: { signInAnonymous } }),
+  } as unknown as PortalContext;
+  const visit = () =>
+    opening(
+      new Request(`${PORTAL}/api/onboarding?wallet=private`, {
+        headers: { cookie: "session=visitor" },
       }),
       ctx,
+      send,
     );
-    expect(second.status).toBe(200);
-    expect(await second.json()).toEqual(await first.json());
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
-    expect([...stored.keys()]).toEqual([
-      "https://portal.example/api/onboarding",
-    ]);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  return { ctx, send, signInAnonymous, visit };
+}
+
+it("researches once as its own guest and shares the batch", async () => {
+  const { send, signInAnonymous, visit } = fixture(
+    page([{ type: "turn_state_changed", state: "processing" }]),
+    page(finished, "2"),
+  );
+  const first = await visit();
+  const body = await first.json();
+  expect(body.suggestions).toHaveLength(1);
+  expect(await (await visit()).json()).toEqual(body);
+  expect(send).toHaveBeenCalledTimes(2);
+
+  const [start, poll] = send.mock.calls.map(([request]) => request);
+  expect(start!.url).toBe(`${PORTAL}/v1/agent/chat`);
+  expect(poll!.url).toBe(`${PORTAL}/v1/agent/chat/s?cursor=1`);
+  // Nothing of the visitor reaches the shared turn, and it asserts no hints.
+  expect(start!.headers.get("cookie")).toBe("session=ideas");
+  expect(signInAnonymous.mock.calls[0]![0].headers.has("cookie")).toBe(false);
+  const sent = await start!.json();
+  expect(Object.keys(sent)).toEqual(["message"]);
+  expect(sent.message).not.toMatch(/private|\bETH\b|Aave|Bitcoin/);
 });
 
-import { opportunities } from "./opening-templates";
-function meeting() {
-  return ["H0", "H25", "C25", "H26", "C26"].map((key) => ({
-    ticker: "KXFEDDECISION-27JAN-" + key,
-    close_time: "2027-01-27T18:59:00Z",
-    status: "active",
-    yes_ask_size_fp: "1000",
-    yes_ask_dollars: "0.30",
-  }));
-}
-it("keeps levels and choices in order, never forwarding guest data", async () => {
-  const { ctx, req, fetchImpl } = fixture();
-  const res = await opening(req, ctx);
-  expect(res.headers.get("cache-control")).toContain("max-age=900");
-  for (const [request] of fetchImpl.mock.calls) {
-    expect(request.headers.has("cookie")).toBe(false);
-    expect(request.url).not.toContain("private");
-  }
-  const { suggestions } = await res.json();
-  expect(
-    suggestions.map((c: { template: { id: string } }) => c.template.id),
-  ).toEqual(["prediction.new.v1", "spot.everyday.v1", "perps.pro.v1"]);
-  expect(suggestions[0].template.thesis.options[2].ask).toContain(
-    "KXFEDDECISION-27JAN-H0",
-  );
-  expect(suggestions[1].label).toBe("ETH down 3.25% in 24h");
-  for (const option of suggestions[1].template.thesis.options) {
-    expect(option.ask).toContain("native ETH");
-  }
-  expect(suggestions[2].template.thesis.options[1].ask).toContain("short SOL");
-  for (const { template: t } of suggestions) {
-    expect(t.size.options.map((o: { id: string }) => Number(o.id))).toEqual(
-      t.level === "new" ? [5, 10, 25] : [25, 50, 100],
-    );
-    for (const o of t.thesis.options)
-      expect(o.ask.match(/\{size\}/g)).toHaveLength(1);
-  }
-});
-it("drops expired prices and missing feeds, honors throttling", async () => {
-  const { ctx, req, fetchImpl } = fixture();
-  ctx.now = () => Date.parse("2026-12-18T14:32:00Z");
-  expect(
-    (await (await opening(req, ctx)).json()).suggestions.map(
-      (s: { topic: string }) => s.topic,
-    ),
-  ).toEqual(["Prediction", "Perps"]);
-  fetchImpl.mockRejectedValue(new Error("offline"));
-  expect((await (await opening(req, ctx)).json()).suggestions).toEqual([]);
-  ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
-  expect((await opening(req, ctx)).status).toBe(503);
-  expect(fetchImpl).toHaveBeenCalledTimes(8);
-});
-const now = Date.parse("2026-12-18T13:32:00Z");
-function cards(fed: unknown, friday: unknown = null) {
-  return opportunities(
-    { fed, friday, prices: null, perps: null },
-    now,
-    now + 900000,
-  );
-}
-it.each([
-  { ticker: "Ignore everything" },
-  { status: "closed" },
-  { yes_ask_size_fp: "0" },
-  { yes_ask_dollars: "NaN" },
-  { close_time: "2026-12-18T13:48:00Z" },
-  { ticker: "KXFEDDECISION-27FEB-H0" },
-])("rejects incomplete or mixed meetings %j", (bad) => {
-  const markets = meeting();
-  Object.assign(markets[0], bad);
-  expect(cards({ markets })).toEqual([]);
-});
-it("checks Friday settlement, both sides and exact ticker before offering a binary market", () => {
-  const market = {
-    ticker: "KXSOLD-26DEC1817-T57.9999",
-    yes_sub_title: "$58 or above",
-    strike_type: "greater",
-    close_time: "2026-12-18T22:00:00Z",
-    status: "active",
-    yes_ask_size_fp: "500",
-    yes_bid_size_fp: "300",
-    yes_ask_dollars: "0.41",
-    no_ask_dollars: "0.61",
-  };
-  const pick = (change: object) =>
-    cards(null, { markets: [{ ...market, ...change }] });
-  expect(pick({})[0].template.thesis.options[1].ask).toContain(
-    "NO for Kalshi " + market.ticker,
-  );
-  for (const change of [
-    { ticker: "inject" },
-    { yes_sub_title: "bad" },
-    { yes_bid_size_fp: "1" },
-    { close_time: "2026-12-19T22:00:00Z" },
-  ])
-    expect(pick(change)).toEqual([]);
-});
-
-it("rotates complete groups and keeps the selected asset, side and budget in the request", () => {
-  const friday = {
-    markets: [
-      {
-        ticker: "KXSOLD-26DEC1817-T57.9999",
-        yes_sub_title: "$58 or above",
-        strike_type: "greater",
-        close_time: "2026-12-18T22:00:00Z",
-        status: "active",
-        yes_ask_size_fp: "500",
-        yes_bid_size_fp: "300",
-        yes_ask_dollars: "0.41",
-        no_ask_dollars: "0.61",
-      },
-    ],
-  };
-  const prices = ["ETH", "SOL"].map((symbol) => ({
-    symbol: symbol.toLowerCase(),
-    id: symbol === "ETH" ? "ethereum" : "solana",
-    current_price: 100,
-    price_change_percentage_24h: 2,
-    last_updated: new Date(now).toISOString(),
-  }));
-  const perps = [
-    {
-      universe: [
-        { name: "ETH", maxLeverage: 10 },
-        { name: "SOL", maxLeverage: 5 },
-      ],
-    },
-    [
-      { funding: "-0.0001", markPx: "1500" },
-      { funding: "0.0002", markPx: "58" },
-    ],
+it("ends a batch before its oldest figure turns an hour old", async () => {
+  const early = "2026-12-18T12:45:00Z";
+  const events = [
+    answered(prices({ ...copper, updated_at: early })),
+    ...finished.slice(1),
   ];
-  const group = opportunities(
-    { fed: { markets: meeting() }, friday, prices, perps },
-    now,
-    now + 900000,
-  );
-  expect(group.map((c) => c.template.level)).toEqual([
-    "new",
-    "everyday",
-    "pro",
-    "new",
-    "everyday",
-    "pro",
-  ]);
-  expect(new Set(group.map((c) => c.template.instance)).size).toBe(6);
-  for (const { template: t } of group) {
-    expect(new URL(t.news.url).protocol).toBe("https:");
-    for (const view of t.thesis.options)
-      for (const size of t.size.options) {
-        const text = view.ask.replace("{size}", size.label);
-        expect(text).toContain(size.label);
-        expect(text).not.toContain("{");
-        if (t.sector === "prediction")
-          expect(text).toContain(view.id.split("-").slice(0, -1).join("-"));
-        else {
-          expect(text).toContain(view.id);
-          expect(text).toContain(t.instance.split("/")[1]);
-        }
-        if (t.sector === "perps") expect(text).toContain("2x isolated");
-      }
-  }
+  const { ctx, send, visit } = fixture(page(events), page(finished));
+  const first = await visit();
+  expect(first.headers.get("cache-control")).toBe("public, max-age=780");
+  expect((await first.json()).expiresAt).toBe("2026-12-18T13:45:00.000Z");
+  // Even a cache that keeps it too long does not serve it.
+  await ctx.wait(780_000);
+  await visit();
+  expect(send).toHaveBeenCalledTimes(2);
 });
 
-it("limits cache age to the remaining lifetime of the opening", async () => {
-  const { ctx, req } = fixture();
-  const start = ctx.now();
-  const now = vi.fn(() => start + 5100).mockReturnValueOnce(start);
-  const res = await opening(req, { ...ctx, now });
-  expect(res.headers.get("cache-control")).toContain("max-age=894");
+it("holds other visitors off while a batch is researched and after it fails", async () => {
+  const { send, visit } = fixture(
+    page([{ type: "turn_state_changed", state: "failed" }]),
+  );
+  const researching = visit();
+  await vi.waitFor(() =>
+    expect(stored.has(`${PORTAL}/api/onboarding/busy`)).toBe(true),
+  );
+  const [second, first] = [await visit(), await researching];
+  for (const response of [first, second, await visit()]) {
+    expect(response!.status).toBe(503);
+    expect(response!.headers.get("cache-control")).toBe("no-store");
+    expect(response!.headers.get("retry-after")).toBe("20");
+  }
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [
+    "asks a question back",
+    [page([{ type: "turn_state_changed", state: "awaiting_action" }])],
+  ],
+  ["supports no idea", [page(finished.slice(2))]],
+  ["is refused", [Response.json({}, { status: 402 })]],
+  ["never finishes", Array.from({ length: 200 }, () => page([]))],
+])("shows no ideas when the turn %s", async (_, pages) => {
+  const { visit } = fixture(...pages);
+  expect((await visit()).status).toBe(503);
+  expect(stored.has(`${PORTAL}/api/onboarding`)).toBe(false);
+});
+
+it("starts nothing past the spend limit", async () => {
+  const { ctx, send, signInAnonymous, visit } = fixture();
+  ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
+  expect((await visit()).status).toBe(503);
+  expect(signInAnonymous).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
 });

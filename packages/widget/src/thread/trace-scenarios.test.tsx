@@ -533,6 +533,70 @@ describe("review scenarios, rendered", () => {
     chips: [BASE, wallet("rabby", "Rabby")],
   });
 
+  it.each([
+    ["sanctum_execute_swap", 2, "glyph:contract-read"],
+    ["manifold_place_bet", 2, "glyph:contract-read"],
+    ["manifold_create_market", 2, "glyph:contract-read"],
+    ["unknown_get_markets", 2, "glyph:search"],
+    ["unknown_read", 3, "glyph:coins"],
+    ["evm_call", 2, "glyph:contract-read"],
+    ["evm_call", 3, "glyph:stage"],
+    ["write", 1, "glyph:contract-read"],
+    ["save_schedule", 2, "glyph:clock"],
+    ["rename_wallet", 3, "glyph:wallet"],
+    ["place_order", 3, "glyph:tool"],
+    ["run_code", 2, "glyph:search"],
+    ["unknown", 3, "glyph:tool"],
+    ["get_data", 3, "glyph:stage"],
+    ["get_data", 3, "glyph:send"],
+    ["get_data", 3, "glyph:clock"],
+    ["get_data", 3, "glyph:simulate"],
+    ["get_data", 3, "glyph:prepare"],
+    ["get_data", 3, "glyph:approve"],
+  ] as const)(
+    "keeps %s tier %i %s failures during progress and after completion",
+    (toolName, tier, icon) => {
+      const failure = step("Attempted", "operation", {
+        tier,
+        icon,
+        chips: [status("failed", "Failed")],
+        ...problem("Unavailable"),
+      });
+      const items = buildTraceItems(
+        [
+          part("1", failure, { toolName }),
+          part("2", balance, { toolName: "portfolio_read" }),
+        ],
+        [],
+      );
+      const view = render(<WorkingTrace running items={items} />);
+      const expectFailure = () => {
+        const line = view.container.querySelector(".aui-trace-burst > button")!;
+        expect(titleOf(line)).toHaveTextContent("Attempted operation");
+        expect(line.querySelector('[data-chip="status"]')).toHaveTextContent(
+          "Failed",
+        );
+      };
+      expectFailure();
+      view.rerender(
+        <WorkingTrace running={false} outcome="complete" items={items} />,
+      );
+      expectFailure();
+    },
+  );
+
+  it("keeps signing errors visible even when the answer completes", () => {
+    const failure = step("Requested", "signature", {
+      icon: "glyph:sign",
+      chips: [status("failed", "Failed")],
+      ...problem("Wallet unavailable"),
+    });
+    const { container } = renderParts([part("1", failure), part("2", balance)]);
+    expect(
+      container.querySelector(".aui-trace-burst > button"),
+    ).toHaveTextContent("Requested signature");
+  });
+
   it("keeps a failed simulation ahead of later draft cleanup", () => {
     const failure = step("Simulated", "withdrawal", {
       tier: 1,
@@ -562,6 +626,7 @@ describe("review scenarios, rendered", () => {
       "1",
       step("Checked", "portfolio", {
         tier: 3,
+        icon: "glyph:coins",
         chips: [status("failed", "Failed")],
       }),
       input,
@@ -798,7 +863,7 @@ describe("review scenarios, rendered", () => {
     ]);
     fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
     fireEvent.click(firstRow(container).getByText("Checked holdings"));
-    const members = container.querySelector(
+    const members = container.querySelector<HTMLElement>(
       '[data-testid="trace-group-members"]',
     )!;
     expect(members.children[0]).toHaveTextContent("A6 tokens");
@@ -890,33 +955,44 @@ describe("review scenarios, rendered", () => {
     );
   });
 
-  it("G10 D2: a failed read shows its Failed pill and opens to its reason, not its raw result", () => {
-    const failed = step("Checked", "Aave reserve", {
-      icon: "glyph:contract-read",
-      chips: [BASE, status("failed", "Failed")],
-      details: [
-        { label: "Function", value: "getReserveData" },
-        { label: "Reason", value: "eth_call execution failed" },
-      ],
-      ...problem("Failed"),
-    });
-    const { container } = render(
-      <WorkingTrace
-        running={false}
-        outcome="complete"
-        items={buildTraceItems(
-          [part("1", failed, { result: { success: false } })],
-          [],
-        )}
-      />,
-    );
-    expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
-      "Failed",
-    );
-    fireEvent.click(container.querySelector(".aui-working-step-header")!);
-    expect(
-      container.querySelector('[data-testid="trace-details"]'),
-    ).toHaveTextContent("Reasoneth_call execution failed");
-    expect(container.querySelector("pre")).toBeNull();
-  });
+  it.each([
+    [3, "web_fetch", "glyph:globe"],
+    [3, "evm_call", "glyph:contract-read"],
+  ] as const)(
+    "keeps a recovered tier %i read and its reason in details only",
+    (tier, toolName, icon) => {
+      const failed = step("Checked", "Aave reserve", {
+        tier,
+        icon,
+        chips: [BASE, status("failed", "Failed")],
+        details: [
+          { label: "Function", value: "getReserveData" },
+          { label: "Reason", value: "eth_call execution failed" },
+        ],
+        ...problem("Failed"),
+      });
+      const { container } = render(
+        <WorkingTrace
+          running={false}
+          outcome="complete"
+          items={buildTraceItems(
+            [part("1", failed, { toolName, result: { success: false } })],
+            [],
+          )}
+        />,
+      );
+      const line = container.querySelector(".aui-trace-burst > button")!;
+      expect(line).not.toHaveTextContent(/failed/i);
+      expect(line).toHaveTextContent("Research details");
+      fireEvent.click(line);
+      expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
+        "Failed",
+      );
+      fireEvent.click(container.querySelector(".aui-working-step-header")!);
+      expect(
+        container.querySelector('[data-testid="trace-details"]'),
+      ).toHaveTextContent("Reasoneth_call execution failed");
+      expect(container.querySelector("pre")).toBeNull();
+    },
+  );
 });

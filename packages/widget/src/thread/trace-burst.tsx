@@ -186,9 +186,46 @@ function burstView(lead: StepView, steps: readonly Step[]): StepView {
   };
 }
 
+// A completed answer may have used a different source, even in a later
+// burst. Never infer recovery of a transaction step from a text answer.
+function researchFailure(row: TraceRow<Step>) {
+  if (row.kind !== "step") return false;
+  const { item, view } = row.step;
+  if (item.kind !== "tool" || view.outcome !== "failed" || !view.display)
+    return false;
+
+  // Failed package actions can default to contract-read or search. Only
+  // accept known read tools with their expected host display.
+  const { tier, icon } = view.display;
+  switch (item.tool.toolName) {
+    case "evm_call":
+      return tier === 3 && icon === "glyph:contract-read";
+    case "portfolio_read":
+      return (
+        tier === 3 &&
+        ["glyph:coins", "glyph:wallet", "glyph:contract-read"].includes(icon)
+      );
+    case "web_search":
+    case "web_fetch":
+      return tier === 3 && icon === "glyph:globe";
+    case "search_tokens":
+    case "price_history":
+      return tier === 3 && icon === "glyph:search";
+    default:
+      return false;
+  }
+}
+
 /** Reads can give way to later progress. A failed action still leads
  * until its exact retry succeeds, and signing failures always lead. */
-function leadOf(rows: readonly TraceRow<Step>[]) {
+function leadOf(all: readonly TraceRow<Step>[], completed = false) {
+  const relevant = completed ? all.filter((row) => !researchFailure(row)) : all;
+  const rows = relevant.length ? relevant : all;
+  const signingFailure = rows.findLast(
+    (row) =>
+      rowView(row).outcome === "failed" && rowView(row).icon === "glyph:sign",
+  );
+  if (signingFailure) return signingFailure;
   const progress = rows.findLastIndex((row) => {
     const view = rowView(row);
     return view.done && !view.quiet && view.outcome === "success";
@@ -196,15 +233,9 @@ function leadOf(rows: readonly TraceRow<Step>[]) {
   const failure = rows.findLast((row, index) => {
     if (row.kind !== "step" || row.step.view.outcome !== "failed") return false;
     const { item } = row.step;
-    if (item.kind !== "tool" || row.step.view.icon === "glyph:sign")
-      return true;
-    const tier = row.step.view.display?.tier;
-    if (
-      index < progress &&
-      (tier === 2 || tier === 3) &&
-      item.tool.toolName !== "run_code"
-    )
-      return false;
+    if (item.kind !== "tool") return true;
+
+    if (researchFailure(row) && index < progress) return false;
     const { argsText } = item.tool;
     if (
       !argsText ||
@@ -278,15 +309,17 @@ export const TraceBurst: FC<{
   live: boolean;
   /** The turn is still running, so new rows may animate. */
   animate: boolean;
-}> = ({ viewKey, items, above, live, animate }) => {
+  completed?: boolean;
+}> = ({ viewKey, items, above, live, animate, completed }) => {
   const { wallets } = useTraceAttribution();
   const steps = useMemo(() => stepsOf(items, wallets), [items, wallets]);
   const said = useMemo(
     () =>
-      (above ?? []).flatMap(
-        (items) => rowView(leadOf(groupRows(stepsOf(items, wallets)))).chips,
-      ),
-    [above, wallets],
+      (above ?? []).flatMap((items) => {
+        const lead = leadOf(groupRows(stepsOf(items, wallets)), completed);
+        return completed && researchFailure(lead) ? [] : rowView(lead).chips;
+      }),
+    [above, wallets, completed],
   );
   const [open, setOpen] = useChatViewFlag(`${viewKey}:line`, false);
   const [all, setAll] = useChatViewFlag(`${viewKey}:all`, false);
@@ -296,9 +329,10 @@ export const TraceBurst: FC<{
   });
 
   const rows = useMemo(() => groupRows(steps), [steps]);
-  const latest = leadOf(rows);
+  const latest = leadOf(rows, completed);
   const key = rowKey(latest);
   const view = burstView(rowView(latest), steps);
+  const recovered = completed && researchFailure(latest);
   const first = items[0];
   // A program title only describes a burst made entirely of that call.
   // Mixed bursts use the same lead step as a sequence of direct tools.
@@ -319,10 +353,10 @@ export const TraceBurst: FC<{
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
       <TraceLine
         lineId={key}
-        heading={heading}
+        heading={recovered ? "Research details" : heading}
         icon={view.icon}
-        failed={view.outcome === "failed"}
-        chips={chips}
+        failed={!recovered && view.outcome === "failed"}
+        chips={recovered ? [] : chips}
         count={steps.length}
         open={open}
         animate={animate}

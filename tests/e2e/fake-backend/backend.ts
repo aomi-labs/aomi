@@ -86,6 +86,8 @@ export function isAgentPath(pathname: string): boolean {
 export class FakeAgentBackend {
   readonly log: LoggedRequest[] = [];
   readonly replies = new Map<string, string>();
+  /** What the turn does once a question is answered, by action ID. */
+  readonly afterAnswer = new Map<string, readonly EventBody[]>();
   private readonly threads = new Map<string, Thread>();
   private readonly subscribers = new Map<
     string,
@@ -115,6 +117,7 @@ export class FakeAgentBackend {
   reset(): void {
     this.log.length = 0;
     this.replies.clear();
+    this.afterAnswer.clear();
     this.threads.clear();
     this.idempotent.clear();
     this.actionResults.clear();
@@ -472,6 +475,16 @@ export class FakeAgentBackend {
       state: rejected ? "rejected" : "submitted",
       result: (body?.result ?? null) as never,
     } as EventBody);
+    const scripted = this.afterAnswer.get(actionId);
+    if (scripted) {
+      t.events.push(updated);
+      t.activeTurn = turnId;
+      this.appendTurnEvents(sessionId, scripted);
+      this.publish(sessionId, { event: "page", data: this.page(t, before) });
+      const response = json(200, { action: updated });
+      if (key) this.actionResults.set(key, response);
+      return response;
+    }
     t.events.push(
       updated,
       this.envelope(turnId, {

@@ -59,3 +59,53 @@ it("keeps the composer available on an expired opening", async () => {
   expect(hook.result.current?.suggestions).toEqual([]);
   hook.unmount();
 });
+
+it("waits for a batch another visitor started, then shows it", async () => {
+  vi.useFakeTimers();
+  try {
+    const suggestions = [{ label: "News", prompt: "Which way?" }];
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockImplementation(async () =>
+        Response.json({
+          suggestions,
+          expiresAt: new Date(Date.now() + 900_000).toISOString(),
+        }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const hook = renderHook(() => usePortalOnboarding(true, false));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(hook.result.current).toMatchObject({
+      suggestions: [],
+      loading: true,
+    });
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(hook.result.current).toMatchObject({ suggestions, loading: false });
+    // Expired figures leave the page and a fresh batch replaces them.
+    await act(() => vi.advanceTimersByTimeAsync(900_000));
+    expect(fetch).toHaveBeenCalledTimes(3);
+    hook.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("stops asking when no batch arrives and asks again on request", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetch = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetch);
+    const hook = renderHook(() => usePortalOnboarding(true, false));
+    for (let i = 0; i < 15; i++)
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(fetch).toHaveBeenCalledTimes(10);
+    expect(hook.result.current?.loading).toBe(false);
+    act(() => hook.result.current?.refresh());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(fetch).toHaveBeenCalledTimes(11);
+    hook.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});

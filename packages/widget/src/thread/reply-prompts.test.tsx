@@ -15,9 +15,14 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
+import { OnboardingContext } from "@/frame/onboarding";
 
 vi.mock("@/frame/runtime-account", () => ({
   useRuntimeAccount: () => state.account,
+}));
+const openPicker = vi.hoisted(() => vi.fn());
+vi.mock("@/wallet/picker/wallet-picker-context", () => ({
+  useWalletPicker: () => ({ openPicker }),
 }));
 const state = vi.hoisted(() => ({
   account: { kind: "user", id: "u" },
@@ -183,6 +188,41 @@ it("keeps a guest's plan and its action after sign-in", async () => {
       }),
     ),
   );
+});
+
+it("signs a guest in beside the plan without sending or preparing anything", async () => {
+  const source =
+    "Ready.\n\n~~~plan\nYou put in | $17.35 | your size\n~~~\n\n{{offer_sign_in:Review my plan}}";
+  const guided = {
+    suggestions: [],
+    refresh: vi.fn(),
+    onAdvance: vi.fn(),
+    onInvite: vi.fn(),
+  };
+  const at = (guest: boolean) => (
+    <OnboardingContext.Provider value={guest ? guided : undefined}>
+      <Fixture source={source} />
+    </OnboardingContext.Provider>
+  );
+  state.account = { kind: "guest", id: "g" };
+  const { rerender } = render(at(true));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Review my plan" }),
+  );
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith({
+    purpose: {
+      text: "Review my plan",
+      plan: [expect.objectContaining({ value: "$17.35" })],
+    },
+  });
+  expect(screen.getByText("$17.35")).toBeVisible();
+
+  state.account = { kind: "user", id: "u" };
+  rerender(at(false));
+  expect(await screen.findByText("$17.35")).toBeVisible();
+  // The action waits for its own tap. Signing in is not that tap.
+  expect(screen.getByRole("button", { name: "Review my plan" })).toBeVisible();
+  expect(onNew).not.toHaveBeenCalled();
 });
 
 it("shows the full message of an invitation alternative before sending", async () => {

@@ -317,19 +317,24 @@ stay on the same page. Paging projects the existing assistant-ui messages and
 action history. Back and forward never send a message. The composer remains
 available when suggestions fail.
 
-Portal fetches public opportunities from `GET /api/onboarding` without
-credentials. The edge reads Kalshi decision contracts, CoinGecko spot moves
-and Hyperliquid funding. It builds versioned templates with sourced, expiring
-instances, choices for a view, dollar sizes and a review request for each
-side. The prediction template requires two-sided Friday quotes or all five
-outcomes of one Fed decision. It rejects insufficient displayed depth and
-near-close contracts. Spot and perpetual prices give market context only.
-The signed-in review still has to verify account-specific terms.
+Portal fetches public ideas from `GET /api/onboarding` without credentials.
+When no batch is cached, Edge signs in its own guest and sends one ordinary
+turn to `aomi/main` through `/v1/agent/chat`. The agent picks and words the
+stories and points at a tool, an asset and a field. Edge prints the figure
+itself (`apps/edge/src/portal/opening-cards.ts`). It takes the value, unit,
+source and time from the one record that names the asset, in a successful
+result the host attributes to a package. Tool arguments, web pages and
+`run_code` never back a figure. The time is the source's own, or when the host
+recorded the result. The story must be a search result from the last two days
+about the same asset. A card that fails any of this is dropped.
 
-New ideas rotates the 15-minute batch by three. Each complete group includes
-one prediction, one spot and one isolated perpetual opportunity. Missing
-feeds leave cells empty. The card selection establishes neither suitability
-nor permission to transact. Free-form chat remains available.
+A batch lasts up to 30 minutes per location and ends before its oldest figure
+turns an hour old. While one is researched, or for up to five minutes after
+one fails, others get 503 with `retry-after` and the page asks again.
+`OPENING_LIMIT` bounds starts. No idea is shown when none qualifies. New ideas
+rotates the batch by three. A card sends its visible question as a normal
+message. No sector, level or strategy travels with it. The agent reads the
+facts again and asks for the view and the size with `ask_user`.
 
 The frame sets `userState.ext.onboarding` for guest turns. A completed answer
 may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet

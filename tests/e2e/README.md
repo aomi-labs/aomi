@@ -86,6 +86,19 @@ prompt evaluation set instead of the six walkthroughs. Each recording includes
 a manual rubric in the index. Use Playwright's `--repeat-each` to sample
 variation. Browser checks only assess interaction and transport.
 
+`tests/e2e/onboarding/eval.ts` runs the 21 sector and fluency cells and the
+variations in `aomi/bin/backend/fixtures/onboarding-journeys.json` as a guest
+over HTTP. It answers the questions and writes every reply, with its tool
+evidence, to `output/onboarding-eval/<time>/ledger.json`. Only a plan that
+keeps the exact size and whose figures a result holds in the same unit passes.
+A reply without a plan is `unjudged` until a person reads it.
+It never signs in or answers an approval. Name case IDs to run a few.
+
+```bash
+ONBOARDING_PORTAL_URL=<origin> ONBOARDING_JOURNEYS_FILE=<absolute path> \
+  aomi-dev exec --repo frontend -- pnpm exec tsx tests/e2e/onboarding/eval.ts spot-new
+```
+
 Each run writes a dated directory under `output/playwright/onboarding-local`
 or `output/playwright/onboarding-live`. Open `index.html` beside its WebM files
 and `manifest.json`. Inspect the recordings before sharing. Raw local traces

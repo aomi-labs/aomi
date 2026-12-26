@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { keepsSize, unsupported } from "./score";
+
+const result = {
+  pool: { symbol: "USDC", apy: 4.231, tvl_usd: 7_000_000 },
+  quote: { symbol: "WETH", amount_out: "0.00712" },
+};
+const evidence = [{ tool: "rates", at: "", input: { apy: 9.9 }, result }];
+
+test("a size matches by its whole amount and unit", () => {
+  assert(keepsSize(["You put in | $1,234.56 | USDC"], "$1,234.56"));
+  assert(keepsSize(["You put in | 7 USDC |"], "$7"));
+  for (const row of ["In | $70 |", "In | $7.50 |", "In | 7% |", "In | 7 |"])
+    assert(!keepsSize([row], "$7"), row);
+  // The note is not the amount.
+  assert(!keepsSize(["In | $70 | not $7"], "$7"));
+});
+
+test("a plan figure needs a unit and a result that holds it", () => {
+  for (const [row, held] of [
+    ["Rate | 4.23% | now", true],
+    ["Receive | 0.0071 WETH | estimate", true],
+    ["In | $20 | your size", true],
+    ["Rate | 4.23 | no unit", false],
+    ["Rate | $4.23 | wrong unit", false],
+    ["Rate | 9.9% | only the model's argument", false],
+    ["Receive | 0.0071 LINK | wrong asset", false],
+  ] as const)
+    assert.deepEqual(unsupported([row], evidence, "$20"), held ? [] : [row]);
+});

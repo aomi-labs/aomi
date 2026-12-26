@@ -185,8 +185,14 @@ The five-row window follows the newest work while running and opens at the
 first step on replay. “Show all” expands the list in place.
 
 A closed burst shows the most recent unresolved failure. Later successful,
-non-quiet work can take the heading from a failed read. A failed action
-such as staging or simulation keeps the heading until the same tool succeeds
+non-quiet work can take the heading from a failed read. A completed answer
+moves a failed read into the details even without later progress. Both paths
+require an exact known read tool ID and its expected tier and icon. Failed
+package actions can also display tier 2 contract-read or search icons.
+Unknown tools, programs, actions and steps without display data keep their
+failures visible.
+A burst with only recovered errors reads “Research details”. Failed transaction
+preparation, approval or simulation keeps the heading until the same tool succeeds
 with identical recorded, nonempty arguments. Signing failures always remain
 prominent. Otherwise the heading shows the newest non-quiet row, or the last
 row if all are quiet.
