@@ -90,6 +90,9 @@ export function detailAmount(value: number): string {
   });
 }
 
+/** Freshness window for stored portfolio reads and position scenarios. */
+export const FRESH_ENOUGH_MS = 60_000;
+
 /** "just now", "2 min ago", "3 h ago", "2 days ago" from Unix seconds. */
 export function ago(unixSeconds: number, now = Date.now()): string {
   const seconds = Math.max(0, Math.round(now / 1000 - unixSeconds));
@@ -116,6 +119,7 @@ export function formatPrice(usd: number): string {
 
 /** A position with the wallet that holds it. */
 export type PositionRow = {
+  chainRead?: PortfolioChain;
   position: PortfolioPosition;
   wallet: PortfolioWalletInfo;
   address: string;
@@ -153,6 +157,14 @@ const perpMarkets = new Map([
   ["7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "ETH"],
   ["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "BTC"],
 ]);
+
+export function positionSource(source: string) {
+  return source === "api"
+    ? "Protocol API"
+    : source === "chain"
+      ? "Read on chain"
+      : "Unknown source";
+}
 
 export function perpMarket(position: PortfolioPosition) {
   if (position.kind !== "perp") return null;
@@ -807,7 +819,13 @@ export function portfolioView(
         const summary = addPosition(view.breakdown, position);
         view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
         const list = summary.dust ? view.dustPositions : view.positions;
-        list.push({ position, ...row });
+        list.push({
+          position,
+          ...row,
+          chainRead: read.chains.find(
+            (chain) => chain.chain === position.chain,
+          ),
+        });
         if (position.usd === null) {
           view.unpriced += 1;
           if (missingDebtPrice(position)) view.unpricedDebt += 1;
