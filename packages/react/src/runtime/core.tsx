@@ -160,6 +160,12 @@ export function AomiRuntimeCore({
     forgetPersistedThread();
   }, [chatView, forgetPersistedThread]);
 
+  // A trace hidden when its turn ends cannot clear its own start time.
+  const clearWorking = (threadId: string) => {
+    if (chatView.get(threadId)?.working)
+      chatView.patch(threadId, { working: undefined });
+  };
+
   const {
     sessionManager,
     currentSession,
@@ -186,7 +192,9 @@ export function AomiRuntimeCore({
     getActions: () => actionCapabilities,
     getCommits: () => commitCapabilities,
     onGuestExpired: forgetConversations,
-    onTurnEnded: () => {
+    onTurnStart: clearWorking,
+    onTurnEnded: (threadId) => {
+      clearWorking(threadId);
       const cache = displayCacheRef.current;
       if (cache?.scope.account?.kind === "user")
         void cache.client.invalidateQueries({

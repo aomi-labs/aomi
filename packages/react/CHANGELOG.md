@@ -3,6 +3,7 @@
 ## 2.0.15
 
 - Wait for the host to confirm a session before loading saved chats. Hosts that omit session readiness still use wallet connectivity.
+- Clear a chat's Working start time when its turn ends in the background or a new turn begins.
 
 ## 2.0.1
 
