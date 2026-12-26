@@ -1,9 +1,15 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { useChatViewFlag, useUser } from "@aomi-labs/react";
+import { useMessage } from "@assistant-ui/react";
+import {
+  useChatViewFlag,
+  useOptionalAomiRuntime,
+  useUser,
+} from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { useRuntimeAccount } from "./runtime-account";
 import { planRows } from "@/thread/reply-plan";
+import { reviewRequest } from "@/thread/reply-review";
 import {
   ReplyPrompts,
   ReplyPromptsEnabled,
@@ -19,6 +25,8 @@ export type Onboarding = {
     topic?: string;
     context?: string;
     source?: string;
+    /** The story behind the label. */
+    url?: string;
   }[];
   /** Ideas are still being researched. The composer works meanwhile. */
   loading?: boolean;
@@ -33,6 +41,25 @@ export const OnboardingContext = createContext<Onboarding | undefined>(
 );
 export const useOnboarding = () => useContext(OnboardingContext);
 
+/** What tapping an idea sends: everything its card shows and nothing else. */
+export function ideaMessage({
+  label,
+  prompt,
+  context,
+  source,
+  url,
+}: Onboarding["suggestions"][number]) {
+  const story = [label !== prompt && `“${label}”`, url].filter(Boolean);
+  const figure = [context, source].filter(Boolean);
+  return [
+    prompt,
+    story.length && `Story: ${story.join(" ")}`,
+    figure.length && `Figure: ${figure.join(" · ")}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 // The server independently checks guest status. This hint only selects copy.
 export function OnboardingHint() {
   const { addExtValue, removeExtValue } = useUser();
@@ -43,14 +70,13 @@ export function OnboardingHint() {
   return null;
 }
 
-/** The reply's call to action. A guest signs in with the plan attached. The
- * same reply, read after sign-in, sends the action as a normal message. */
+/** The reply's call to action. A guest signs in with the plan attached. Read
+ * after sign-in, a plan the visitor answered questions for can ask for a fresh
+ * quote. The reply never words either button or the message it sends. */
 export function SignInOffer({
-  label,
   others = "",
   plan = "",
 }: {
-  label?: string;
   others?: string;
   plan?: string;
 }) {
@@ -59,32 +85,39 @@ export function SignInOffer({
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
   const send = useReplySend();
+  const events = useOptionalAomiRuntime()?.events ?? [];
+  const turnId = useMessage(
+    ({ metadata }) => metadata?.custom?.aomiTurnId as string | undefined,
+  );
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
-  if (
-    mode
-      ? !enabled || blocked || dismissed
-      : account?.kind !== "user" || !label || !send
-  )
+  if (mode ? !enabled || blocked || dismissed : account?.kind !== "user")
     return null;
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
-  if (!mode)
+  if (!mode) {
+    const request = planRows(plan).length
+      ? reviewRequest(events, turnId)
+      : null;
+    if (!send || !request) return quiet;
     return (
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-col items-start gap-2">
         <AomiButton
           variant="primary"
           className="h-10 px-5"
-          onClick={() => send?.(label!)}
+          onClick={() => send(request)}
         >
-          {label}
+          Get a fresh quote
         </AomiButton>
+        <p className="type-meta text-aomi-muted [overflow-wrap:anywhere] whitespace-pre-line">
+          {request}
+        </p>
         {quiet}
       </div>
     );
+  }
   return (
     <Invite
       onInvite={mode.onInvite}
       onDismiss={() => dismiss(true)}
-      label={label || undefined}
       plan={plan}
     >
       {quiet}
@@ -95,18 +128,17 @@ export function SignInOffer({
 export function Invite({
   onInvite,
   onDismiss,
-  label,
   plan = "",
   children,
 }: {
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
-  label?: string;
   plan?: string;
   /** Other ways forward. */
   children?: ReactNode;
 }) {
   const { openPicker } = useWalletPicker();
+  const rows = planRows(plan);
   const event = onDismiss ? "offered" : "exhausted";
   useEffect(() => {
     onInvite(event);
@@ -119,13 +151,22 @@ export function Invite({
         onClick={() => {
           onInvite("started");
           openPicker(
-            label
-              ? { purpose: { text: label, plan: planRows(plan) } }
+            rows.length
+              ? {
+                  purpose: {
+                    text: "Your plan, a research estimate",
+                    plan: rows,
+                  },
+                }
               : undefined,
           );
         }}
       >
-        {label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
+        {rows.length
+          ? "Sign in to review"
+          : onDismiss
+            ? "Sign in to continue"
+            : "Sign in"}
       </AomiButton>
       {children}
       {onDismiss && (

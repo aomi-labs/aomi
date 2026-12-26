@@ -107,7 +107,11 @@ import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
 import { OnboardingAmbient } from "@/frame/onboarding-ambient";
 import { sceneOf } from "@/frame/onboarding-scene";
-import { useOnboarding, type Onboarding } from "@/frame/onboarding";
+import {
+  ideaMessage,
+  useOnboarding,
+  type Onboarding,
+} from "@/frame/onboarding";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { addressKey } from "@aomi-labs/client/trace";
 import { parseToolResultRecord } from "./tool-result";
@@ -665,10 +669,10 @@ const ThreadSuggestions: FC = () => {
       <div className="aui-ideas-deck">
         <div className="aui-ideas-cards">
           {onboarding.suggestions.map(
-            ({ label, prompt, topic, context, source }) => (
+            ({ label, prompt, topic, context, source, url }) => (
+              <div key={prompt} className="aui-idea-card">
               <button
                 type="button"
-                key={prompt}
                 className="aui-idea"
                 aria-label={label}
                 disabled={
@@ -679,7 +683,18 @@ const ThreadSuggestions: FC = () => {
                   onboarding.onSuggestion?.();
                   thread.append({
                     role: "user",
-                    content: [{ type: "text", text: prompt }],
+                    content: [
+                      {
+                        type: "text",
+                        text: ideaMessage({
+                          label,
+                          prompt,
+                          context,
+                          source,
+                          url,
+                        }),
+                      },
+                    ],
                   });
                 }}
               >
@@ -698,6 +713,18 @@ const ThreadSuggestions: FC = () => {
                   <ArrowRightIcon className="size-5" />
                 </span>
               </button>
+              {url && (
+                <a
+                  className="aui-idea-link"
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  aria-label={`Read the story: ${label}`}
+                >
+                  Story: {new URL(url).hostname.replace(/^www\./, "")}
+                </a>
+              )}
+              </div>
             ),
           )}
         </div>

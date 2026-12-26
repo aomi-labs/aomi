@@ -22,6 +22,14 @@ const suggestions = [
   source: "CoinGecko · 14:32 UTC",
 }));
 
+/** What tapping a card sends: the question, then what the card shows. */
+const sent = (card: (typeof suggestions)[number] & { url?: string }) =>
+  [
+    card.prompt,
+    ...(card.url ? [`Story: “${card.label}” ${card.url}`] : []),
+    `Figure: ${card.context} · ${card.source}`,
+  ].join("\n\n");
+
 const test = base.extend({
   widget: async ({ page, agent: _agent }, use) => {
     const errors: string[] = [];
@@ -131,7 +139,7 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
   expect(agent.starts()).toHaveLength(0);
   await hold(page);
   const label = (await visible())[0]!;
-  const prompt = suggestions.find((s) => s.label === label)!.prompt;
+  const prompt = sent(suggestions.find((s) => s.label === label)!);
   agent.replies.set(
     prompt,
     "Here is an example.\n\n{{prompt:Compare options}}",
@@ -409,7 +417,11 @@ test("a card leads to a view, help, a size and a plan that sign-in keeps in view
   agent,
   page,
 }) => {
-  const card = { ...suggestions[0]!, prompt: "[wallets] Dip or drop?" };
+  const card = {
+    ...suggestions[0]!,
+    prompt: "[wallets] Dip or drop?",
+    url: "https://news.example/eth",
+  };
   await page.unroute("**/api/onboarding*");
   await page.route("**/api/onboarding*", (route) =>
     route.fulfill({
@@ -449,10 +461,15 @@ test("a card leads to a view, help, a size and a plan that sign-in keeps in view
     { type: "turn_state_changed", state: "complete" },
   ] as never);
 
-  // The card sends the words it shows, and nothing the visitor cannot see.
+  const story = page.getByRole("link", {
+    name: `Read the story: ${card.label}`,
+  });
+  await expect(story).toBeVisible();
+  await expect(story).toHaveAttribute("href", card.url);
+  // The card sends what it shows, and nothing the visitor cannot see.
   await button(page, card.label).click();
   await expect(widget.stop).toBeVisible();
-  expect(agent.starts().map(({ message }) => message)).toEqual([card.prompt]);
+  expect(agent.starts().map(({ message }) => message)).toEqual([sent(card)]);
   const thread = agent.sessions()[0]!.id;
   agent.appendTurnEvents(
     thread,
@@ -472,6 +489,7 @@ test("a card leads to a view, help, a size and a plan that sign-in keeps in view
   await button(page, "Continue").click();
   const plan = page.locator("[data-reply-plan]").last();
   await expect(plan).toContainText("$17.35");
+  await expect(widget.messageList).toContainText("Not a quote or an order.");
   await hold(page);
   expect(
     agent
@@ -486,15 +504,16 @@ test("a card leads to a view, help, a size and a plan that sign-in keeps in view
   ]);
 
   // Signing in is offered beside the plan. Opening it sends and prepares nothing.
-  const sent = agent.log.length;
-  await button(page, "Review my plan").click();
+  const before = agent.log.length;
+  await expect(widget.messageList).not.toContainText("Review my plan");
+  await button(page, "Sign in to review").click();
   const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
   await expect(picker).toContainText("$17.35");
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
   await expect(plan).toContainText("$17.35");
-  expect(agent.requestsSince(sent, "chat.start")).toHaveLength(0);
-  expect(agent.requestsSince(sent, "chat.action")).toHaveLength(0);
+  expect(agent.requestsSince(before, "chat.start")).toHaveLength(0);
+  expect(agent.requestsSince(before, "chat.action")).toHaveLength(0);
   expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
   await hold(page);
 });

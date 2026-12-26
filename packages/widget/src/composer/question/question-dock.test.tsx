@@ -118,6 +118,7 @@ vi.mock("@/portfolio/portfolio-context", () => ({
 }));
 import { LazyMotion, domMax } from "motion/react";
 import { QuestionDock } from "./question-dock";
+import { OnboardingContext } from "@/frame/onboarding";
 import { questionStep } from "./model";
 import { splitShares } from "@aomi-labs/client/viem";
 
@@ -779,5 +780,56 @@ describe("Composer questions", () => {
       questionStep(part, "turn-1", [{ ...action, state: "rejected" }])?.display
         ?.title.done,
     ).toBe("Skipped question");
+  });
+});
+
+describe("Help for a guest's choice", () => {
+  const choice = (...ids: string[]) => ({
+    kind: "form" as const,
+    call_id: "view",
+    title: "Which token?",
+    fields: [
+      {
+        name: "token",
+        label: "Which PEPE do you mean?",
+        field_type: "select" as const,
+        required: true,
+        options: ids.map((id) => ({ id, label: id })),
+      },
+    ],
+  });
+  const guided = (request: UserInputRequest) => {
+    runtimeState.pendingActions = [pending(request)];
+    return render(
+      <OnboardingContext.Provider
+        value={{
+          suggestions: [],
+          refresh: vi.fn(),
+          onAdvance: vi.fn(),
+          onInvite: vi.fn(),
+        }}
+      >
+        {panel()}
+      </OnboardingContext.Provider>,
+    );
+  };
+  const help = () => screen.queryAllByRole("button", { name: /Help me decide/ });
+
+  it("adds it when the agent left it out, as a typed reply without a choice", async () => {
+    guided(choice("Pepe", "BasedPepe"));
+    click(/^Pepe/);
+    fireEvent.click(help()[0]!);
+    expect(screen.getByLabelText("Reply")).toHaveValue("Help me decide");
+    expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+    click("Continue");
+    await waitFor(() => reply({ token: { reply: "Help me decide" } }));
+  });
+
+  it("does not repeat the agent's own or show outside guest chat", () => {
+    guided(choice("Pepe", "help"));
+    expect(help()).toHaveLength(0);
+    cleanup();
+    open(choice("Pepe"));
+    expect(help()).toHaveLength(0);
   });
 });

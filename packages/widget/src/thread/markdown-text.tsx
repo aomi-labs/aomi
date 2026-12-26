@@ -154,7 +154,7 @@ const defaultComponents = memoizeMarkdownComponents({
     if (offer !== undefined) {
       const { "data-offer-others": others, "data-offer-plan": plan } =
         props as Record<string, string | undefined>;
-      return <SignInOffer label={offer} others={others} plan={plan} />;
+      return <SignInOffer others={others} plan={plan} />;
     }
     const prompts = (props as Record<string, unknown>)["data-reply-prompts"];
     if (typeof prompts === "string") return <ReplyPrompts source={prompts} />;

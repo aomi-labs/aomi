@@ -33,7 +33,28 @@
   gap: 1rem;
   margin-block: 2rem;
 }
+.aui-idea-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.aui-idea-link {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.25rem;
+  font: 400 0.75rem/1rem var(--font-geist-sans, system-ui, sans-serif);
+  color: var(--aomi-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+.aui-idea-link:is(:hover, :focus-visible) {
+  color: var(--aomi-fg);
+}
 .aui-idea {
+  flex: 1;
+  width: 100%;
   display: flex;
   flex-direction: column;
   text-align: left;

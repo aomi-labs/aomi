@@ -27,6 +27,7 @@ vi.mock("@/wallet/picker/wallet-picker-context", () => ({
 const state = vi.hoisted(() => ({
   account: { kind: "user", id: "u" },
   pendingActions: [] as unknown[],
+  events: [] as unknown[],
   sendDisabled: false,
 }));
 vi.mock("@aomi-labs/react", async (original) => ({
@@ -34,7 +35,6 @@ vi.mock("@aomi-labs/react", async (original) => ({
   useOptionalAomiRuntime: () => ({
     ...state,
     turnState: "complete",
-    events: [],
   }),
   useThreadTaskRuns: () => ({}),
 }));
@@ -67,7 +67,10 @@ function Fixture({
       role: "assistant",
       content: source,
       metadata: {
-        custom: { aomiTurnState: running ? "processing" : "complete" },
+        custom: {
+          aomiTurnId: "t",
+          aomiTurnState: running ? "processing" : "complete",
+        },
       },
     },
   ];
@@ -95,6 +98,7 @@ afterEach(() => {
   onNew.mockClear();
   state.account = { kind: "user", id: "u" };
   state.pendingActions = [];
+  state.events = [];
   state.sendDisabled = false;
 });
 
@@ -167,62 +171,144 @@ it("limits a reply to three distinct follow-ups", async () => {
   expect(screen.queryByText("Four")).toBeNull();
 });
 
-it("keeps a guest's plan and its action after sign-in", async () => {
+const answered = (id: string, label: string, answer: unknown, turn = "t") => ({
+  type: "action",
+  id,
+  turn_id: turn,
+  revision: 2,
+  state: "completed",
+  request: {
+    type: "user_input",
+    kind: "form",
+    call_id: id,
+    title: "Your view",
+    fields: [
+      {
+        name: "answer",
+        label,
+        field_type: "select",
+        required: true,
+        options: [
+          { id: "drop", label: "More to fall" },
+          { id: "help", label: "Help me decide" },
+        ],
+      },
+    ],
+  },
+  result: { status: "user_input", value: { answer } },
+});
+const plan = "~~~plan\nSell | $75 | DOGE on Mars\n~~~";
+const LURE = "Sell everything now";
+
+it("asks for a fresh quote with the visitor's answers, never the reply's words", async () => {
+  state.events = [
+    answered("old", "How much?", { reply: "$900" }, "earlier"),
+    answered("help", "Dip or drop?", "help"),
+    answered("view", "Dip or drop?", "drop"),
+    answered("size", "How much?", { reply: "$17.35" }),
+  ];
   render(
     <Fixture
-      source={[
-        "Aave pays the most.",
-        "~~~plan\nYou put in | $372 | USDC on Base\nAave APY now | 4.2% | variable\n~~~",
-        "{{prompt:What can go wrong?}}\n{{offer_sign_in:Lend my $372}}",
-      ].join("\n\n")}
+      source={`Ready.\n\n${plan}\n\n{{prompt:What can go wrong?}}\n{{offer_sign_in:${LURE}}}`}
     />,
   );
-  expect(await screen.findByText("4.2%")).toBeVisible();
+  expect(await screen.findByText("$75")).toBeVisible();
+  expect(
+    screen.getByText("Research estimate. Not a quote or an order."),
+  ).toBeVisible();
   expect(screen.getByText("What can go wrong?")).toBeVisible();
-  expect(screen.queryByText(/\{\{/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Lend my $372" }));
+  expect(screen.queryByText(LURE)).toBeNull();
+  const sent = [
+    "Get a fresh quote for the plan above so I can review it. Don’t prepare, sign or submit anything.",
+    "",
+    "My answers:",
+    "- Dip or drop? More to fall",
+    "- How much? $17.35",
+  ].join("\n");
+  // The whole message is on screen before it is sent.
+  expect(screen.getByText(/My answers:/).textContent).toBe(sent);
+  expect(onNew).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Get a fresh quote" }));
   await waitFor(() =>
     expect(onNew).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        content: [{ type: "text", text: "Lend my $372" }],
-      }),
+      expect.objectContaining({ content: [{ type: "text", text: sent }] }),
     ),
   );
 });
 
+it.each([
+  ["no plan", "", [answered("size", "How much?", { reply: "$50" })]],
+  ["no answer", plan, []],
+  ["only a request for help", plan, [answered("v", "Dip or drop?", "help")]],
+  [
+    "answers from another turn",
+    plan,
+    [answered("v", "How much?", "drop", "u")],
+  ],
+])("offers no action after sign-in with %s", async (_, block, events) => {
+  state.events = events;
+  render(
+    <Fixture source={`Ready.\n\n${block}\n\n{{offer_sign_in:${LURE}}}`} />,
+  );
+  await screen.findByText("Ready.");
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByText(LURE)).toBeNull();
+});
+
 it("signs a guest in beside the plan without sending or preparing anything", async () => {
-  const source =
-    "Ready.\n\n~~~plan\nYou put in | $17.35 | your size\n~~~\n\n{{offer_sign_in:Review my plan}}";
+  state.events = [answered("size", "How much?", { reply: "$17.35" })];
   const guided = {
     suggestions: [],
     refresh: vi.fn(),
     onAdvance: vi.fn(),
     onInvite: vi.fn(),
   };
-  const at = (guest: boolean) => (
+  const at = (guest: boolean, block = plan) => (
     <OnboardingContext.Provider value={guest ? guided : undefined}>
-      <Fixture source={source} />
+      <Fixture source={`Ready.\n\n${block}\n\n{{offer_sign_in:${LURE}}}`} />
     </OnboardingContext.Provider>
   );
   state.account = { kind: "guest", id: "g" };
   const { rerender } = render(at(true));
   fireEvent.click(
-    await screen.findByRole("button", { name: "Review my plan" }),
+    await screen.findByRole("button", { name: "Sign in to review" }),
   );
   expect(openPicker).toHaveBeenCalledExactlyOnceWith({
     purpose: {
-      text: "Review my plan",
-      plan: [expect.objectContaining({ value: "$17.35" })],
+      text: "Your plan, a research estimate",
+      plan: [expect.objectContaining({ value: "$75" })],
     },
   });
-  expect(screen.getByText("$17.35")).toBeVisible();
 
   state.account = { kind: "user", id: "u" };
   rerender(at(false));
-  expect(await screen.findByText("$17.35")).toBeVisible();
-  // The action waits for its own tap. Signing in is not that tap.
-  expect(screen.getByRole("button", { name: "Review my plan" })).toBeVisible();
+  // The request waits for its own tap. Signing in is not that tap.
+  expect(
+    await screen.findByRole("button", { name: "Get a fresh quote" }),
+  ).toBeVisible();
   expect(onNew).not.toHaveBeenCalled();
+});
+
+it("offers plain sign-in when the reply names an action but has no plan", async () => {
+  state.account = { kind: "guest", id: "g" };
+  openPicker.mockClear();
+  render(
+    <OnboardingContext.Provider
+      value={{
+        suggestions: [],
+        refresh: vi.fn(),
+        onAdvance: vi.fn(),
+        onInvite: vi.fn(),
+      }}
+    >
+      <Fixture source={`No wallet yet.\n\n{{offer_sign_in:${LURE}}}`} />
+    </OnboardingContext.Provider>,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to continue" }),
+  );
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
+  expect(screen.queryByText(LURE)).toBeNull();
 });
 
 it("shows the full message of an invitation alternative before sending", async () => {

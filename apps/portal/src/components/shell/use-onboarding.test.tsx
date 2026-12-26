@@ -63,7 +63,13 @@ it("keeps the composer available on an expired opening", async () => {
 it("waits for a batch another visitor started, then shows it", async () => {
   vi.useFakeTimers();
   try {
-    const suggestions = [{ label: "News", prompt: "Which way?" }];
+    const suggestions = [
+      {
+        label: "News",
+        prompt: "Which way?",
+        url: "https://news.example/story",
+      },
+    ];
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
@@ -97,13 +103,14 @@ it("stops asking when no batch arrives and asks again on request", async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 503 }));
     vi.stubGlobal("fetch", fetch);
     const hook = renderHook(() => usePortalOnboarding(true, false));
-    for (let i = 0; i < 15; i++)
+    for (let i = 0; i < 20; i++)
       await act(() => vi.advanceTimersByTimeAsync(20_000));
-    expect(fetch).toHaveBeenCalledTimes(10);
+    // The last try comes after a failed batch stops holding new ones off.
+    expect(fetch).toHaveBeenCalledTimes(16);
     expect(hook.result.current?.loading).toBe(false);
     act(() => hook.result.current?.refresh());
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(fetch).toHaveBeenCalledTimes(11);
+    expect(fetch).toHaveBeenCalledTimes(17);
     hook.unmount();
   } finally {
     vi.useRealTimers();

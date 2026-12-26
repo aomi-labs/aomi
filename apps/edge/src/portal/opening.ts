@@ -12,6 +12,9 @@ import {
 const TTL_MS = 30 * 60_000;
 const TURN_MS = 240_000;
 const POLL_MS = 1_500;
+/** How long a started or failed batch holds the next one off. A page's retries
+ * (`use-onboarding.ts`) outlast it. */
+const HOLD_S = (TURN_MS / 1000) * 1.2;
 /** One page shows three. "New ideas" rotates to the other three. */
 const IDEAS = 6;
 
@@ -22,9 +25,9 @@ Work quickly: a few web_search calls for today's news, then one read per story w
 
 Reply with only this block, a JSON array with one object per story:
 ~~~ideas
-[{"topic":"","label":"","prompt":"","asset":"","tool":"","metric":"","url":""}]
+[{"prompt":"","asset":"","tool":"","metric":"","url":""}]
 ~~~
-topic: one or two words. label: the news moment in the headline's own words, up to 80 characters. prompt: a short neutral question about how the story turns out, up to 140 characters, naming the asset, ending in a question mark, with no answer, network or trade implied. Put no price or percentage in label or prompt. asset: the asset's name exactly as the tool result writes it, also used in prompt and in the headline or its snippet. tool: the package tool you called. metric: the name of the field in its result that holds the figure the story turns on, such as price_usd, change_pct or apy. The page prints that field itself. url: the web_search result that reports the story, dated within two days. Plain text only.`;
+prompt: a short neutral question about how the story turns out, up to 140 characters, naming the asset, ending in a question mark, with no answer, direction, network or trade implied and no price or percentage. The page shows the story's own headline above it. asset: the asset's name exactly as the tool result writes it, also used in prompt and found in the headline or its snippet. tool: the package tool you called. metric: the name of the field in its result that holds the figure the story turns on, such as price_usd, change_pct or apy, from a result that gives its own time. The page prints that field itself. url: the web_search result that reports the story, dated within two days. Plain text only.`;
 
 type Send = (request: Request) => Promise<Response>;
 type AgentEvent = ToolEvent & {
@@ -149,7 +152,7 @@ export async function opening(
     await cache?.put(
       busy,
       new Response("", {
-        headers: { "cache-control": `max-age=${(TURN_MS / 1000) * 1.2}` },
+        headers: { "cache-control": `max-age=${HOLD_S}` },
       }),
     );
     const body = await generate(ctx, send);

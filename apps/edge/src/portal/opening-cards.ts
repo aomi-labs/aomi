@@ -25,15 +25,14 @@ export type Read = {
 };
 
 export type Card = {
-  topic: string;
-  /** The moment, in the news's own terms. */
+  /** The story's headline, exactly as the search result gives it. */
   label: string;
   /** The question a visitor sends by tapping the card. */
   prompt: string;
   /** The live figure, printed here from the source's record. */
   context: string;
   source: string;
-  /** The story. The figure's source is named in `source`. */
+  /** The story behind the headline. The figure's source is named in `source`. */
   url: string;
 };
 export type Dated = { card: Card; observedAt: number };
@@ -42,7 +41,7 @@ export const HOUR = 3_600_000;
 const STORY_AGE = 48 * HOUR;
 /** Clock difference allowed between a source and this Worker. */
 const SKEW = 60_000;
-const LIMITS = { topic: 24, label: 80, prompt: 140, asset: 40 };
+const LIMITS = { headline: 160, prompt: 140, asset: 40 };
 
 type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields =>
@@ -196,8 +195,9 @@ function evidence(
         );
         const observedAt = Math.min(read.at, ...times);
         const figure = print(metric, node[metric], near, read);
-        // A time that cannot be read or lies ahead is not a time.
-        if (times.every((time) => time <= now + SKEW))
+        // A live figure needs the source's own time. One that is absent, cannot
+        // be read or lies ahead is not a time.
+        if (times.length && times.every((time) => time <= now + SKEW))
           found.push({
             figure: figure && `${figure} ${measure(metric, near)}`.trim(),
             observedAt,
@@ -229,25 +229,33 @@ function recent(age: unknown, at: number, now: number): boolean {
   return published <= now + SKEW && now - published <= STORY_AGE;
 }
 
-function story(
+/** The headline a search gave for this page, when it is recent and names the asset. */
+function headline(
   reads: readonly Read[],
   url: string,
   asset: string,
-  label: string,
   now: number,
-): boolean {
-  const claim = new Set(words(label).filter((word) => word.length > 3));
-  return reads.some(({ tool, result, at }) => {
+): string | null {
+  for (const { tool, result, at } of reads) {
     const rows = (result as Fields).results;
-    if (tool !== "web_search" || !Array.isArray(rows)) return false;
-    return rows.some((row: Fields) => {
-      if (row?.url !== url || !recent(row.age, at, now)) return false;
-      const said = `${row.title ?? ""} ${row.snippet ?? ""}`;
-      const has = new Set(words(said));
-      const shared = [...claim].filter((word) => has.has(word)).length;
-      return mentions(said, asset) && shared * 2 >= claim.size;
-    });
-  });
+    if (tool !== "web_search" || !Array.isArray(rows)) continue;
+    for (const row of rows as Fields[])
+      if (
+        row?.url === url &&
+        recent(row.age, at, now) &&
+        mentions(`${row.title ?? ""} ${row.snippet ?? ""}`, asset)
+      ) {
+        const title = typeof row.title === "string" ? row.title.trim() : "";
+        // Shown and sent as it is, so one that could act as markup is dropped.
+        if (
+          title &&
+          title.length <= LIMITS.headline &&
+          !/[\p{C}{}<>`]|~~~/u.test(title)
+        )
+          return title;
+      }
+  }
+  return null;
 }
 
 function text(value: unknown, limit: number): string | null {
@@ -267,9 +275,10 @@ function link(value: unknown): string | null {
 }
 
 /**
- * The ideas in the agent's reply that its own reads support. The agent words an
- * idea and points at a tool, an asset and a field. The figure, unit, source and
- * time are taken from that record, never from the reply. An idea without a
+ * The ideas in the agent's reply that its own reads support. The agent words the
+ * question and points at a story, a tool, an asset and a field. The headline,
+ * figure, unit, source and time are taken from those records, never from the
+ * reply. An idea without a
  * current record or a recent story about the same asset is dropped.
  */
 export function cardsFrom(
@@ -286,12 +295,10 @@ export function cardsFrom(
   }
   const taken = new Set<string>();
   return (Array.isArray(rows) ? rows : []).flatMap((row): Dated[] => {
-    const topic = text(row?.topic, LIMITS.topic);
-    const label = text(row?.label, LIMITS.label);
     const prompt = text(row?.prompt, LIMITS.prompt);
     const asset = text(row?.asset, LIMITS.asset);
     const url = link(row?.url);
-    if (!topic || !label || !prompt || !asset || !url) return [];
+    if (!prompt || !asset || !url) return [];
     if (typeof row.metric !== "string" || typeof row.tool !== "string")
       return [];
     // News is a question about that asset, and never Aomi's opinion. The one
@@ -299,7 +306,7 @@ export function cardsFrom(
     if (
       !/[?？]$/.test(prompt) ||
       !mentions(prompt, asset) ||
-      /[$%¢€£]/.test(label + prompt) ||
+      /[$%¢€£]/.test(prompt) ||
       taken.has(prompt)
     )
       return [];
@@ -312,24 +319,19 @@ export function cardsFrom(
       )
       .at(-1);
     const held = read && evidence(read, asset, row.metric, now);
-    if (
-      !read ||
-      !held?.figure ||
-      now - held.observedAt >= HOUR ||
-      !story(reads, url, asset, label, now)
-    )
+    const label = headline(reads, url, asset, now);
+    if (!read || !held?.figure || now - held.observedAt >= HOUR || !label)
       return [];
     taken.add(prompt);
-    const time = new Date(held.observedAt).toISOString().slice(11, 16);
+    const time = new Date(held.observedAt).toISOString().replace("T", " ");
     return [
       {
         observedAt: held.observedAt,
         card: {
-          topic,
           label,
           prompt,
           context: `${asset} ${held.figure}`,
-          source: `${read.source} · ${time} UTC`,
+          source: `${read.source} · ${time.slice(0, 16)} UTC`,
           url,
         },
       },

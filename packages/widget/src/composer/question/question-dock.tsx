@@ -20,6 +20,8 @@ import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { answerFor, fieldsFor, initialAnswer } from "@aomi-labs/client/viem";
+import { useOnboarding } from "@/frame/onboarding";
+import { HELP } from "@/thread/reply-review";
 import { useChoices } from "./options";
 import { QuestionField } from "./field";
 
@@ -104,6 +106,13 @@ function Question({
   const ScopeIcon = scope?.WalletIcon ?? WalletIcon;
   const viewport = useScrollEdges<HTMLFieldSetElement>(!collapsed, field.name);
   const written = action.request.kind === "form";
+  const guided = Boolean(useOnboarding());
+  // A guest can always ask for help with a choice. The agent usually offers it.
+  const help =
+    guided &&
+    written &&
+    (field.field_type === "select" || field.field_type === "radio") &&
+    !field.options?.some(({ id, label }) => id === "help" || label === HELP);
   const textField = field.field_type === "text";
   const update = (value: (typeof drafts)[number]) =>
     setDrafts(drafts.map((d, i) => (i === step ? value : d)));
@@ -316,6 +325,19 @@ function Question({
                     "Choose a split"
                   ) : null}
                 </span>
+                {help && (
+                  <AomiButton
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      update(undefined);
+                      setReplies({ ...replies, [step]: HELP });
+                    }}
+                  >
+                    {HELP}
+                  </AomiButton>
+                )}
                 <AomiButton
                   variant="ghost"
                   size="sm"

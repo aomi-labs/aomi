@@ -127,14 +127,14 @@ export function remarkReply({ running = false, notes = false } = {}) {
       return parts;
     }
     const last = tree.children?.at(-1);
-    // The offer may name the action, {{offer_sign_in:Lend my $372}}, and share
-    // its paragraph with the prompt lines above it.
+    // The offer may share its paragraph with the prompt lines above it. A name
+    // in it, {{offer_sign_in:Lend my $372}}, is read and never shown or sent.
     const closing =
       last?.type === "paragraph" && last.position
         ? source.slice(last.position.start.offset, last.position.end.offset)
         : "";
     const offer =
-      /^(?:\{\{prompt:[^{}]*\}\}\s*\n\s*)*\{\{offer_sign_in(?::([^{}|<>\n]{1,40}))?\}\}$/.exec(
+      /^(?:\{\{prompt:[^{}]*\}\}\s*\n\s*)*\{\{offer_sign_in(?::[^{}|<>\n]{1,40})?\}\}$/.exec(
         closing.trim(),
       );
     if (offer) {
@@ -155,9 +155,7 @@ export function remarkReply({ running = false, notes = false } = {}) {
         data: {
           hName: "div",
           hProperties: {
-            "data-offer-sign-in": offer[1]
-              ? (replyPrompts(["{{prompt:" + offer[1] + "}}"])[0] ?? "")
-              : "",
+            "data-offer-sign-in": "",
             "data-offer-others": prompts.slice(0, 2).join("\n"),
             "data-offer-plan": plan ?? "",
           },

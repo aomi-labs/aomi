@@ -319,32 +319,40 @@ available when suggestions fail.
 
 Portal fetches public ideas from `GET /api/onboarding` without credentials.
 When no batch is cached, Edge signs in its own guest and sends one ordinary
-turn to `aomi/main` through `/v1/agent/chat`. The agent picks and words the
-stories and points at a tool, an asset and a field. Edge prints the figure
-itself (`apps/edge/src/portal/opening-cards.ts`). It takes the value, unit,
+turn to `aomi/main` through `/v1/agent/chat`. The agent words a
+question and points at a story, a tool, an asset and a field. Edge prints the
+story's own headline and the figure (`apps/edge/src/portal/opening-cards.ts`). It takes the value, unit,
 source and time from the one record that names the asset, in a successful
 result the host attributes to a package. Tool arguments, web pages and
-`run_code` never back a figure. The time is the source's own, or when the host
-recorded the result. The story must be a search result from the last two days
+`run_code` never back a figure. The time is the source's own. A result without
+one backs no card. The story must be a search result from the last two days
 about the same asset. A card that fails any of this is dropped.
 
 A batch lasts up to 30 minutes per location and ends before its oldest figure
 turns an hour old. While one is researched, or for up to five minutes after
-one fails, others get 503 with `retry-after` and the page asks again.
+one fails, others get 503 with `retry-after`. The page asks again every 20
+seconds for that long.
 `OPENING_LIMIT` bounds starts. No idea is shown when none qualifies. New ideas
-rotates the batch by three. A card sends its visible question as a normal
-message. No sector, level or strategy travels with it. The agent reads the
+rotates the batch by three. A card links to its story. Tapping it
+sends the question, headline, link, figure, source and time it shows as a normal
+message (`ideaMessage`), and nothing else. The agent reads the
 facts again and asks for the view and the size with `ask_user`.
 
 The frame sets `userState.ext.onboarding` for guest turns. A completed answer
 may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
-picker. `{{offer_sign_in:Lend my $372}}` names the button, and up to two prompt
-lines above it become the quiet alternatives. Only the latest actionable reply
+picker. Up to two prompt lines above it become the quiet
+alternatives. A name in the marker is ignored: the frame words the button. Only the latest actionable reply
 can show the invitation. Dismissal is scoped to the current thread. Read after
-sign-in, a named button sends its label as a normal message.
+sign-in, a plan the visitor answered questions for offers "Get a fresh quote".
+It shows, then sends, a review-only request that repeats the visitor's own
+answers from that turn (`thread/reply-review.ts`). Without a plan or an answer
+there is no button.
 
 A reply may carry one `~~~plan` block of up to three `label | figure | note`
-lines. The page draws them as cards, and the sign-in sheet repeats them.
+lines. The page draws them as cards marked as a research estimate, and the
+sign-in sheet repeats them. Nothing binds the asset, side or venue in a plan to a
+tool result, so no action is offered from one. A guest's `select` question gets
+"Help me decide" from the question dock when the agent left it out.
 Neither the hint nor the marker authorizes an action. The service owns the guest allowance. There is no page-count gate.
 
 Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and

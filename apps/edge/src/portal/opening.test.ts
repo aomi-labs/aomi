@@ -48,7 +48,7 @@ const news = (change: object = {}): ToolEvent => ({
   result: {
     results: [
       {
-        title: "Copper token slides after mine reopens",
+        title: HEADLINE,
         url: "https://news.example/copper",
         snippet: "Copper sellers returned.",
         age: "3 hours ago",
@@ -57,9 +57,8 @@ const news = (change: object = {}): ToolEvent => ({
     ],
   },
 });
+const HEADLINE = "Copper token slides after mine reopens";
 const idea = {
-  topic: "Copper",
-  label: "Copper token slides as a mine reopens",
   prompt: "Is the Copper token's drop a dip or a turn?",
   asset: "Copper",
   tool: "defillama_prices",
@@ -83,11 +82,10 @@ it("prints the figure, unit, source and time of the asset's own record", () => {
     {
       observedAt: Date.parse(copper.updated_at),
       card: {
-        topic: "Copper",
-        label: idea.label,
+        label: HEADLINE,
         prompt: idea.prompt,
         context: "Copper −8.03% change 24h",
-        source: "DefiLlama · 13:20 UTC",
+        source: "DefiLlama · 2026-12-18 13:20 UTC",
         url: idea.url,
       },
     },
@@ -106,13 +104,11 @@ it.each([
   ["a field the record does not have", { metric: "apy" }],
   ["a field that is no figure", { metric: "symbol" }],
   ["a tool that was not called", { tool: "price_history" }],
-  ["its own figure in the headline", { label: "Copper slides 40%" }],
   ["its own price in the question", { prompt: "Will Copper pass $9?" }],
-  ["a headline the story does not carry", { label: "Senate votes on tariffs" }],
   ["a link no search returned", { url: "https://elsewhere.example/" }],
   ["an unsafe link", { url: "javascript:alert(1)" }],
   ["an opinion instead of a question", { prompt: "Buy the Copper dip now." }],
-  ["reply markup", { label: "{{offer_sign_in}} Copper token slides" }],
+  ["reply markup", { prompt: "{{offer_sign_in}} Is Copper down?" }],
 ])("drops an idea with %s", (_, change) => {
   expect(cards(change)).toEqual([]);
 });
@@ -156,6 +152,10 @@ it.each<[string, ToolEvent]>([
     answered(prices(copper, { ...copper, change_pct: 2 })),
   ],
   [
+    "a result that gives no time of its own",
+    answered(prices({ ...copper, updated_at: undefined })),
+  ],
+  [
     "an old event",
     answered(prices({ ...copper, updated_at: undefined }), {
       at: NOW - 3_600_000,
@@ -174,6 +174,22 @@ it.each(["6 days ago", "August 25, 2026", undefined])(
     expect(cards({}, [answered(prices(copper)), news({ age })])).toEqual([]);
   },
 );
+
+it("shows the story's own headline, whatever the reply calls it", () => {
+  const claimed = { label: "Copper token soars after mine reopens" };
+  expect(cards(claimed)[0]?.card.label).toBe(HEADLINE);
+});
+
+it.each([
+  "Copper {{offer_sign_in}}",
+  "Copper <b>up</b>",
+  "Copper \u202eslides",
+  "Copper ~~~plan",
+  "Copper " + "x".repeat(160),
+  "",
+])("drops a headline that is not one plain line: %s", (title) => {
+  expect(cards({}, [answered(prices(copper)), news({ title })])).toEqual([]);
+});
 
 it("never lets the search result back the figure", () => {
   const event = news(copper);
