@@ -1,4 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { Button } from "@aomi-labs/widget/host-composition";
+import { useCookieConsent } from "@aomi-labs/app-kit/analytics";
 
 export function PrivacyPolicy() {
   return (
@@ -23,9 +25,9 @@ export function PrivacyPolicy() {
             <h2 className="type-section-page mb-4">The Short Version</h2>
             <p className="text-muted-foreground">
               We collect what we need to run the service (your wallet address,
-              messages, transaction data). We use Google Analytics to understand
-              how people use our site. We don&apos;t sell your data. You can ask
-              us to delete your data anytime.
+              messages, transaction data). If you accept, we use PostHog to
+              understand how people use our site and service. We don&apos;t sell
+              your data. You can ask us to delete your data anytime.
             </p>
           </section>
 
@@ -45,8 +47,14 @@ export function PrivacyPolicy() {
             <p className="mb-3 font-medium">Automatically:</p>
             <ul className="text-muted-foreground list-disc space-y-1 pl-6">
               <li>
-                Basic analytics via Google Analytics (pages visited, device
-                type, general location)
+                If you accept: basic analytics via PostHog (pages visited,
+                device type, the campaign link that brought you here)
+              </li>
+              <li>
+                If you accept: service activity our servers report to PostHog
+                under your account or guest ID: sign-ins, and when a task you
+                ask for on this site starts and finishes and how it went. It
+                never includes your transactions, messages or wallet address
               </li>
               <li>Session information (when you started, last activity)</li>
             </ul>
@@ -72,18 +80,13 @@ export function PrivacyPolicy() {
           <section className="mb-10">
             <h2 className="type-section-page mb-4">Cookies</h2>
             <p className="text-muted-foreground">
-              We use Google Analytics, which sets cookies to track site usage.
-              You can opt out using the{" "}
-              <a
-                href="https://tools.google.com/dlpage/gaoptout"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-foreground underline hover:no-underline"
-              >
-                Google Analytics Opt-out Add-on
-              </a>{" "}
-              or your browser&apos;s privacy settings.
+              Analytics (PostHog) runs only after you accept in this browser. It
+              keeps its state in your browser&apos;s local storage, and one
+              cookie tells our servers that you accepted. Turning it off removes
+              both. A task you started before turning it off may still report
+              how it ended. You can change your choice here at any time.
             </p>
+            <AnalyticsChoice />
           </section>
 
           <section className="mb-10">
@@ -93,8 +96,8 @@ export function PrivacyPolicy() {
             </p>
             <ul className="text-muted-foreground list-disc space-y-1 pl-6">
               <li>
-                <strong className="text-foreground">Google Analytics</strong> —
-                website analytics
+                <strong className="text-foreground">PostHog</strong> — website
+                analytics
               </li>
               <li>
                 <strong className="text-foreground">Vercel</strong> — hosting
@@ -177,6 +180,28 @@ export function PrivacyPolicy() {
           </section>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The visitor's analytics choice, changeable after the banner is gone. */
+function AnalyticsChoice() {
+  const { consent, isLoaded, acceptCookies, declineCookies } =
+    useCookieConsent();
+  const on = consent === "accepted";
+  return (
+    <div className="mt-4 flex items-center gap-3">
+      <span className="text-muted-foreground" role="status">
+        Analytics is {on ? "on" : "off"} in this browser.
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={!isLoaded}
+        onClick={on ? declineCookies : acceptCookies}
+      >
+        {on ? "Turn off analytics" : "Turn on analytics"}
+      </Button>
     </div>
   );
 }
