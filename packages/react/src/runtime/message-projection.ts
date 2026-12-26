@@ -179,13 +179,6 @@ function callbackTurn(commit: CallbackCommit) {
 /** Keep sent history. Hide unsigned work only when its admitting turn was
  * removed, even if the live completion arrived ahead of the stored message. */
 export function conversationCommits<T extends CallbackCommit>(
-=======
-/** Commits made in turns an Edit or Rerun removed leave with those turns,
- * unless they went out: a sent transaction happened and stays in History.
- * Use the durable admission, or a native tool result in older history;
- * commits no chat tool made (Pipeline, scheduled runs) stay. */
-export function conversationCommits<T extends { commit_id: string }>(
->>>>>>> ab7d9c6d (Show service accounts and approvals in the shared wallet and portfolio views)
   commits: readonly T[],
   ledger: readonly Event[],
 ): readonly T[] {
@@ -284,8 +277,7 @@ export function walletContinuationPending(
     if (
       wallet?.commits?.some(
         (commit) =>
-          callbackId ===
-            `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}` &&
+          callbackId === callbackTurn(commit) &&
           (commit.continuation?.state === "exhausted" ||
             commit.continuation?.state === "assistant_recovery_required"),
       )

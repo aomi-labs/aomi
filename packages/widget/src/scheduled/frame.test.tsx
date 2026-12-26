@@ -1018,7 +1018,7 @@ it("opens only actionable runs in Needs you and skips test runs", async () => {
   const queue = within(
     await screen.findByRole("region", { name: "Needs you" }),
   );
-  expect(queue.getByRole("button")).toHaveTextContent("1 transaction");
+  expect(queue.getByRole("button")).toHaveTextContent("1 request");
   fireEvent.click(screen.getByText("Scheduled"));
   fireEvent.click(
     within(screen.getByRole("region", { name: "Needs you" })).getByRole(
@@ -1225,7 +1225,7 @@ it("offers only an active Instant signer for the package in the script and keeps
     inputs: [],
   });
   fireEvent.click(await screen.findByText(workflow.name));
-  fireEvent.click(await screen.findByText("Schedule"));
+  fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
   fireEvent.click(await screen.findByRole("radio", { name: "Automatic" }));
   fireEvent.click(screen.getByRole("button", { name: "Signing wallet" }));
   expect(screen.queryByText("Other · Testnet")).toBeNull();

@@ -57,7 +57,11 @@ import {
 } from "./parts";
 
 const GROUPS: { title: string; roles: string[]; icon: IconComponent }[] = [
-  { title: "Supplied", roles: ["supplied", "collateral"], icon: TrayArrowDownIcon },
+  {
+    title: "Supplied",
+    roles: ["supplied", "collateral"],
+    icon: TrayArrowDownIcon,
+  },
   { title: "Borrowed", roles: ["borrowed"], icon: TrayArrowUpIcon },
   { title: "Ready to claim", roles: ["claimable"], icon: HandCoinsIcon },
   {

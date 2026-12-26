@@ -106,9 +106,11 @@ const answer = (
 
 let ctx: PortfolioContextValue;
 let go: (name: "portfolio" | "chat") => void;
+let page: string;
 function Probe() {
   ctx = usePortfolio();
-  const { navigate } = useFrameNavigation();
+  const { navigate, page: current } = useFrameNavigation();
+  page = current.name;
   go = (name) => navigate({ name });
   return null;
 }
@@ -497,7 +499,7 @@ describe("when the stored answer is enough", () => {
   it("refreshes once per settlement revision even with no signing transition", async () => {
     const view = mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "full"));
     let seq = 0;
     const rerender = (
@@ -523,9 +525,11 @@ describe("when the stored answer is enough", () => {
         ],
       };
       view.rerender(
-        <PortfolioProvider>
-          <Probe />
-        </PortfolioProvider>,
+        <FrameNavigationProvider>
+          <PortfolioProvider>
+            <Probe />
+          </PortfolioProvider>
+        </FrameNavigationProvider>,
       );
     };
     rerender("unrelated_submit");
@@ -558,7 +562,7 @@ describe("when the stored answer is enough", () => {
     };
     const view = mount();
     act(() => ctx.watch(A));
-    act(() => ctx.openPage());
+    act(() => go("portfolio"));
     await settle(calls[0], answer([A], "full"));
     runtime = {
       commits: [
@@ -570,9 +574,11 @@ describe("when the stored answer is enough", () => {
       ],
     };
     view.rerender(
-      <PortfolioProvider>
-        <Probe />
-      </PortfolioProvider>,
+      <FrameNavigationProvider>
+        <PortfolioProvider>
+          <Probe />
+        </PortfolioProvider>
+      </FrameNavigationProvider>,
     );
     expect(calls[1]).toMatchObject({
       stored: false,
@@ -702,7 +708,7 @@ describe("a fresh read landing in stages", () => {
         label: "Example",
       }),
     );
-    expect(ctx.open).toBe(false);
+    expect(page).toBe("chat");
     await settle(calls[0], answer([A], "partial", 120));
     await settle(calls[1], at([A], "first_page", "PARTIAL"));
     expect(ctx.updating).toBe(true);

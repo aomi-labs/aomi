@@ -120,7 +120,7 @@ const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
   >
     {details.map(({ label, value, chip }, index) => (
       <div key={index} className="contents">
-        <dt className="text-aomi-muted min-w-0 max-w-[12rem] break-words">
+        <dt className="text-aomi-muted max-w-[12rem] min-w-0 break-words">
           {label}
         </dt>
         <dd className="flex min-w-0 justify-start">
@@ -252,7 +252,7 @@ export const ToolStepRow: FC<{
               "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
               open
                 ? "rotate-90 opacity-100"
-                : "pointer-coarse:opacity-100 opacity-0 group-hover/step:opacity-100 group-focus-visible/step:opacity-100",
+                : "opacity-0 group-hover/step:opacity-100 group-focus-visible/step:opacity-100 pointer-coarse:opacity-100",
             )}
           />
         )}
@@ -266,7 +266,7 @@ export const ToolStepRow: FC<{
             if (!(event.target as Element).closest("button")) toggle();
           }}
           className={cn(
-            "aui-working-step-chips ml-[26px] mt-2 flex min-w-0 max-w-full flex-wrap items-center gap-1.5",
+            "aui-working-step-chips mt-2 ml-[26px] flex max-w-full min-w-0 flex-wrap items-center gap-1.5",
             hasDetail && "cursor-pointer",
           )}
         >
@@ -285,7 +285,7 @@ export const ToolStepRow: FC<{
       )}
 
       {open && hasDetail && (
-        <div className="aui-working-step-detail ml-[26px] mt-3 flex flex-col gap-1.5">
+        <div className="aui-working-step-detail mt-3 ml-[26px] flex flex-col gap-1.5">
           {members ? (
             <div
               data-testid="trace-group-members"
@@ -362,7 +362,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
             key={index}
             data-member-chip={chip.kind}
             title={chipTitle(chip)}
-            className="min-w-0 max-w-[45%] shrink truncate whitespace-nowrap text-right tabular-nums"
+            className="max-w-[45%] min-w-0 shrink truncate text-right whitespace-nowrap tabular-nums"
           >
             {chipLabel(chip)}
           </span>
@@ -373,7 +373,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
               "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
               open
                 ? "rotate-90 opacity-100"
-                : "pointer-coarse:opacity-100 opacity-0 group-hover/member:opacity-100 group-focus-visible/member:opacity-100",
+                : "opacity-0 group-hover/member:opacity-100 group-focus-visible/member:opacity-100 pointer-coarse:opacity-100",
             )}
           />
         )}
@@ -429,7 +429,7 @@ export const WorkingNote: FC<{
       </span>
       <div
         className={cn(
-          "type-meta min-w-0 flex-1 leading-5 [&_p+p]:mt-2 [&_p]:my-0",
+          "type-meta min-w-0 flex-1 leading-5 [&_p]:my-0 [&_p+p]:mt-2",
           active ? "aui-working-shimmer font-medium" : "text-aomi-muted",
         )}
       >

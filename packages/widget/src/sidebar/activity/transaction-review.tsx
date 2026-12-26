@@ -93,7 +93,7 @@ function SendLabel({ full, short }: { full: string; short: string }) {
   return (
     <>
       <span className="@max-[14.5rem]/review:hidden">{full}</span>
-      <span aria-hidden="true" className="@max-[14.5rem]/review:inline hidden">
+      <span aria-hidden="true" className="hidden @max-[14.5rem]/review:inline">
         {short}
       </span>
     </>
@@ -211,6 +211,15 @@ export function TransactionReview({
     review.request.type === "execute_evm"
       ? review.request.transactions.flatMap((tx) => tx.expires_at ?? [])
       : [];
+  // A message commit: its decoded rows and its check stand in for the
+  // simulation; nothing runs on chain.
+  const message = isMessageReview(review.request) ? review.request : undefined;
+  const messageDeadline = message?.messageReview?.expires_at;
+  if (messageDeadline != null) deadlines.push(messageDeadline);
+  if (message?.expiresAt) {
+    const timestamp = Date.parse(message.expiresAt);
+    if (Number.isFinite(timestamp)) deadlines.push(timestamp / 1000);
+  }
   const expiresAt =
     deadlines.length && !recoveringExistingAttempt
       ? Math.min(...deadlines)
@@ -233,18 +242,10 @@ export function TransactionReview({
   if (request.type === "user_input") return null;
   const simulation = request.type === "sign" ? undefined : request.simulation;
   const eligibility = reviewEligibility(request);
-  // A message commit: its decoded rows and its check stand in for the
-  // simulation; nothing runs on chain.
-  const message = isMessageReview(request) ? request : undefined;
   const serviceAction = verifiedMessageAction(message);
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
-  const expiresAt =
-    message?.expiresAt ??
-    (messageReview?.expires_at != null
-      ? messageReview.expires_at * 1000
-      : undefined);
   const warnings = [
     ...notices,
     ...(serviceAction === null && eligibility?.reason
@@ -303,285 +304,288 @@ export function TransactionReview({
       data-action-id={review.id}
       aria-label="Wallet impact"
       // No frame of its own: the panel or card it sits in is the one outline.
-      className="@container/review text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow mt-4 min-w-0 motion-reduce:animate-none"
+      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow @container/review mt-4 min-w-0 motion-reduce:animate-none"
     >
       <div>
-      {warnings.length > 0 && (
-        <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning-ink rounded-card type-meta mb-3 border p-3">
-          {warnings.map((warning, index) => (
-            <p key={index} className="break-words">
-              {warning}
-            </p>
-          ))}
-        </div>
-      )}
-      <div className="space-y-3">
-        <ImpactPanel
-          key={`${review.id}-${review.revision}`}
-          request={request}
-          balanceChanges={ownChanges}
-          approvals={simulation?.approvals ?? []}
-          details={review.details}
-          chips={review.chips}
-          message={serviceAction === null ? undefined : messageReview}
-          action={serviceAction ?? undefined}
-          supportedChains={supportedChains}
-          showNetwork
-          failed={simulationFailed ?? false}
-        />
-        {request.type === "sign" && !serviceAction ? (
-          <SigningRequestMetadata request={request} />
-        ) : null}
-        <ReviewFacts
-          action={serviceAction ?? undefined}
-          signers={[...new Set(signers)].filter(Boolean) as string[]}
-          wallets={review.chips?.filter(
-            (chip): chip is WalletChip => chip.kind === "wallet",
-          )}
-          check={
-            message && eligibility?.state === "eligible"
-              ? "check"
-              : simulation && !simulationFailed
-                ? simulation.status === "passed"
-                  ? "passed"
-                  : "unavailable"
+        {warnings.length > 0 && (
+          <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning-ink rounded-card type-meta mb-3 border p-3">
+            {warnings.map((warning, index) => (
+              <p key={index} className="break-words">
+                {warning}
+              </p>
+            ))}
+          </div>
+        )}
+        <div className="space-y-3">
+          <ImpactPanel
+            key={`${review.id}-${review.revision}`}
+            request={request}
+            balanceChanges={ownChanges}
+            approvals={simulation?.approvals ?? []}
+            details={review.details}
+            chips={review.chips}
+            message={serviceAction === null ? undefined : messageReview}
+            action={serviceAction ?? undefined}
+            supportedChains={supportedChains}
+            showNetwork
+            failed={simulationFailed ?? false}
+          />
+          {request.type === "sign" && !serviceAction ? (
+            <SigningRequestMetadata request={request} />
+          ) : null}
+          <ReviewFacts
+            action={serviceAction ?? undefined}
+            signers={[...new Set(signers)].filter(Boolean) as string[]}
+            wallets={review.chips?.filter(
+              (chip): chip is WalletChip => chip.kind === "wallet",
+            )}
+            check={
+              message && eligibility?.state === "eligible"
+                ? "check"
+                : simulation && !simulationFailed
+                  ? simulation.status === "passed"
+                    ? "passed"
+                    : "unavailable"
+                  : undefined
+            }
+            coverage={
+              eligibility?.state === "eligible" && eligibility.reason
+                ? eligibility.reason
                 : undefined
-          }
-          coverage={
-            eligibility?.state === "eligible" && eligibility.reason
-              ? eligibility.reason
-              : undefined
-          }
-          guard={
-            serviceAction === null
-              ? "inconclusive"
-              : request.transactionSafety
-                ? request.transactionSafety.assessment.coverage === "supported"
-                  ? "full"
-                  : "limited"
-                : request.type === "sign"
-                  ? undefined
-                  : "none"
-          }
-          networkFee={simulation?.networkFee}
-          networkFeeUsd={simulation?.networkFeeUsd}
-          gas={message ? undefined : simulationCostSummary(simulation)}
-          fee={
-            simulation?.fees.length
-              ? formatFeeSummary(simulation.fees, true)
-              : undefined
-          }
-        />
-      </div>
-      {pro && request.type === "execute_evm" ? (
-        <CallList transactions={request.transactions} />
-      ) : null}
-      {expiresAt !== undefined ? (
-        <QuoteExpiry key={review.id} expiresAt={expiresAt} className="mt-3" />
-      ) : null}
-      {/* The exact signed payload, always: rows summarize it, they never
+            }
+            guard={
+              serviceAction === null
+                ? "inconclusive"
+                : request.transactionSafety
+                  ? request.transactionSafety.assessment.coverage ===
+                    "supported"
+                    ? "full"
+                    : "limited"
+                  : request.type === "sign"
+                    ? undefined
+                    : "none"
+            }
+            networkFee={simulation?.networkFee}
+            networkFeeUsd={simulation?.networkFeeUsd}
+            gas={message ? undefined : simulationCostSummary(simulation)}
+            fee={
+              simulation?.fees.length
+                ? formatFeeSummary(simulation.fees, true)
+                : undefined
+            }
+          />
+        </div>
+        {pro && request.type === "execute_evm" ? (
+          <CallList transactions={request.transactions} />
+        ) : null}
+        {message && expired ? (
+          <p role="status">Request expired. Ask for a fresh one.</p>
+        ) : !message && expiresAt !== undefined ? (
+          <QuoteExpiry key={review.id} expiresAt={expiresAt} className="mt-3" />
+        ) : null}
+        {/* The exact signed payload, always: rows summarize it, they never
           replace it (a long message's text row is cut short). */}
-      {request.type === "sign" && (
-        <details className="type-meta text-aomi-muted mt-3">
-          <summary
-            className={cn(focusRing, "rounded-control w-fit cursor-pointer")}
-          >
-            {noun
-              ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} details`
-              : message
-                ? "Full message"
-                : "Signing request"}
-          </summary>
-          {serviceAction && (
-            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-              <dt>Service</dt>
-              <dd>{serviceName(serviceAction.location)}</dd>
-              {serviceAction.account && (
-                <>
-                  <dt>Account</dt>
-                  <dd className="break-all">{serviceAction.account}</dd>
-                </>
-              )}
-              <dt>Owner</dt>
-              <dd className="type-address break-all">{serviceAction.owner}</dd>
-              {serviceAction.signer === "delegate" && (
-                <>
-                  <dt>Agent key</dt>
-                  <dd className="type-address break-all">{request.signer}</dd>
-                </>
-              )}
-              {expiresAt !== undefined && (
-                <>
-                  <dt>Request expires</dt>
-                  <dd>{new Date(expiresAt).toLocaleString()}</dd>
-                </>
-              )}
-              {request.broadcaster && (
-                <>
-                  <dt>Submitted by</dt>
-                  <dd>{request.broadcaster}</dd>
-                </>
-              )}
-            </dl>
-          )}
-          <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto p-2 break-all whitespace-pre-wrap">
-            {message
-              ? message.payloads
-                  .map((payload) =>
-                    payload.kind === "evm_personal"
-                      ? payload.message
-                      : JSON.stringify(
-                          payload.kind === "evm_typed_data"
-                            ? payload.typed_data
-                            : payload,
-                          null,
-                          2,
-                        ),
-                  )
-                  .join("\n\n")
-              : JSON.stringify(request, null, 2)}
-          </pre>
-        </details>
-      )}
+        {request.type === "sign" && (
+          <details className="type-meta text-aomi-muted mt-3">
+            <summary
+              className={cn(focusRing, "rounded-control w-fit cursor-pointer")}
+            >
+              {noun
+                ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} details`
+                : message
+                  ? "Full message"
+                  : "Signing request"}
+            </summary>
+            {serviceAction && (
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                <dt>Service</dt>
+                <dd>{serviceName(serviceAction.location)}</dd>
+                {serviceAction.account && (
+                  <>
+                    <dt>Account</dt>
+                    <dd className="break-all">{serviceAction.account}</dd>
+                  </>
+                )}
+                <dt>Owner</dt>
+                <dd className="type-address break-all">
+                  {serviceAction.owner}
+                </dd>
+                {serviceAction.signer === "delegate" && (
+                  <>
+                    <dt>Agent key</dt>
+                    <dd className="type-address break-all">{request.signer}</dd>
+                  </>
+                )}
+                {expiresAt !== undefined && (
+                  <>
+                    <dt>Request expires</dt>
+                    <dd>{new Date(expiresAt * 1000).toLocaleString()}</dd>
+                  </>
+                )}
+                {request.broadcaster && (
+                  <>
+                    <dt>Submitted by</dt>
+                    <dd>{request.broadcaster}</dd>
+                  </>
+                )}
+              </dl>
+            )}
+            <pre className="bg-aomi-surface rounded-control mt-2 max-h-48 overflow-auto p-2 break-all whitespace-pre-wrap">
+              {message
+                ? message.payloads
+                    .map((payload) =>
+                      payload.kind === "evm_personal"
+                        ? payload.message
+                        : JSON.stringify(
+                            payload.kind === "evm_typed_data"
+                              ? payload.typed_data
+                              : payload,
+                            null,
+                            2,
+                          ),
+                    )
+                    .join("\n\n")
+                : JSON.stringify(request, null, 2)}
+            </pre>
+          </details>
+        )}
       </div>
       {/* The action bar: what is true now, then the one decision. */}
       <div className="border-aomi-border mt-4 border-t pt-4">
-      {status && (
-        <p
-          role={statusIsError ? "alert" : "status"}
-          className="type-meta text-aomi-fg mb-3"
+        {status && (
+          <p
+            role={statusIsError ? "alert" : "status"}
+            className="type-meta text-aomi-fg mb-3"
+          >
+            {status}
+            {statusAction ? (
+              <>
+                {" "}
+                {"href" in statusAction ? (
+                  <a
+                    href={statusAction.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={statusActionClass}
+                  >
+                    {statusAction.label}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={statusAction.onClick}
+                    className={statusActionClass}
+                  >
+                    {statusAction.label}
+                  </button>
+                )}
+              </>
+            ) : null}
+          </p>
+        )}
+        {note && !failed ? (
+          <p className="type-meta text-aomi-muted mb-3">{note}</p>
+        ) : null}
+        <footer
+          className={
+            failed || approveHidden
+              ? undefined
+              : "grid grid-cols-[auto_minmax(0,1fr)] gap-2"
+          }
         >
-          {status}
-          {statusAction ? (
-            <>
-              {" "}
-              {"href" in statusAction ? (
-                <a
-                  href={statusAction.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={statusActionClass}
-                >
-                  {statusAction.label}
-                </a>
-              ) : (
+          <AomiButton
+            variant={
+              onDismiss
+                ? "secondary"
+                : failed || approveHidden
+                  ? "danger"
+                  : "danger-outline"
+            }
+            className={reviewButtonClass}
+            onClick={onDismiss ?? onReject}
+            disabled={approving || (!onDismiss && rejectDisabled)}
+          >
+            <span>
+              {onDismiss
+                ? "Dismiss"
+                : rejecting
+                  ? "Rejecting…"
+                  : failed
+                    ? "Reject request"
+                    : "Reject"}
+            </span>
+          </AomiButton>
+          {!failed &&
+            !approveHidden &&
+            (connect ? (
+              <AomiButton
+                variant={connect.variant ?? "secondary"}
+                className={reviewButtonClass}
+                onClick={connect.onClick}
+                disabled={approving || connect.disabled}
+              >
+                {connect.label}
+              </AomiButton>
+            ) : split ? (
+              <div className="rounded-pill bg-aomi-action-primary text-aomi-action-ink flex min-w-0 overflow-hidden">
                 <button
                   type="button"
-                  onClick={statusAction.onClick}
-                  className={statusActionClass}
+                  onClick={onApprove}
+                  disabled={approveDisabled || expired}
+                  aria-label={label[0]}
+                  title={label[0]}
+                  className={`${splitSegment} min-w-0 flex-1`}
                 >
-                  {statusAction.label}
+                  <Fit full={label[0]} short={label[1]} />
                 </button>
-              )}
-            </>
-          ) : null}
-        </p>
-      )}
-      {note && !failed ? (
-        <p className="type-meta text-aomi-muted mb-3">{note}</p>
-      ) : null}
-      <footer
-        className={
-          failed || approveHidden
-            ? undefined
-            : "grid grid-cols-[auto_minmax(0,1fr)] gap-2"
-        }
-      >
-        <AomiButton
-          variant={
-            onDismiss
-              ? "secondary"
-              : failed || approveHidden
-                ? "danger"
-                : "danger-outline"
-          }
-          className={reviewButtonClass}
-          onClick={onDismiss ?? onReject}
-          disabled={approving || (!onDismiss && rejectDisabled)}
-        >
-          <span>
-            {onDismiss
-              ? "Dismiss"
-              : rejecting
-                ? "Rejecting…"
-                : failed
-                  ? "Reject request"
-                  : "Reject"}
-          </span>
-        </AomiButton>
-        {!failed &&
-          !approveHidden &&
-          (connect ? (
-            <AomiButton
-              variant={connect.variant ?? "secondary"}
-              className={reviewButtonClass}
-              onClick={connect.onClick}
-              disabled={approving || connect.disabled}
-            >
-              {connect.label}
-            </AomiButton>
-          ) : split ? (
-            <div className="rounded-pill bg-aomi-action-primary text-aomi-action-ink flex min-w-0 overflow-hidden">
-              <button
-                type="button"
+                <span
+                  className="bg-aomi-muted my-2 w-px shrink-0"
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  onClick={onApproveAll}
+                  disabled={approveDisabled || approveAllDisabled || expired}
+                  className={splitSegment}
+                >
+                  Send all
+                </button>
+              </div>
+            ) : approveHref ? (
+              <a
+                href={approveHref}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(
+                  aomiButton({ variant: "primary" }),
+                  reviewButtonClass,
+                )}
+              >
+                <span>{approveLabel ?? "Approve on Aomi"}</span>
+                <ArrowSquareOutIcon />
+              </a>
+            ) : (
+              <AomiButton
+                variant="primary"
+                className={reviewButtonClass}
                 onClick={onApprove}
-                disabled={approveDisabled || expired}
-                aria-label={label[0]}
-                title={label[0]}
-                className={`${splitSegment} min-w-0 flex-1`}
+                disabled={busy || approveDisabled || expired}
+                aria-label={sending ? busyLabel : label[0]}
+                title={sending ? busyLabel : label[0]}
               >
-                <Fit full={label[0]} short={label[1]} />
-              </button>
-              <span
-                className="bg-aomi-muted my-2 w-px shrink-0"
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                onClick={onApproveAll}
-                disabled={approveDisabled || approveAllDisabled || expired}
-                className={splitSegment}
-              >
-                Send all
-              </button>
-            </div>
-          ) : approveHref ? (
-            <a
-              href={approveHref}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(
-                aomiButton({ variant: "primary" }),
-                reviewButtonClass,
-              )}
-            >
-              <span>
-                {approveLabel ?? "Approve on Aomi"}
-              </span>
-              <ArrowSquareOutIcon />
-            </a>
-          ) : (
-            <AomiButton
-              variant="primary"
-              className={reviewButtonClass}
-              onClick={onApprove}
-              disabled={busy || approveDisabled || expired}
-              aria-label={sending ? busyLabel : label[0]}
-              title={sending ? busyLabel : label[0]}
-            >
-              {sending ? (
-                <Motif name="ripple" state="sending" />
-              ) : (
-                <WalletIcon className="@max-[16rem]/review:hidden size-3.5" />
-              )}
-              {sending ? (
-                <span>{busyLabel}</span>
-              ) : (
-                <SendLabel full={label[0]} short={label[1]} />
-              )}
-            </AomiButton>
-          ))}
-      </footer>
+                {sending ? (
+                  <Motif name="ripple" state="sending" />
+                ) : (
+                  <WalletIcon className="size-3.5 @max-[16rem]/review:hidden" />
+                )}
+                {sending ? (
+                  <span>{busyLabel}</span>
+                ) : (
+                  <SendLabel full={label[0]} short={label[1]} />
+                )}
+              </AomiButton>
+            ))}
+        </footer>
       </div>
     </section>
   );
@@ -600,7 +604,9 @@ function CallList({
           <li key={index} className="flex flex-col gap-0.5 py-2">
             <span className="truncate font-medium">{tx.label}</span>
             <span className="type-address text-aomi-muted flex justify-between gap-3">
-              <span title={tx.to}>{shortAddress(tx.to, { head: 6, tail: 4 })}</span>
+              <span title={tx.to}>
+                {shortAddress(tx.to, { head: 6, tail: 4 })}
+              </span>
               <span title="Function selector">{tx.data.slice(0, 10)}</span>
             </span>
           </li>
@@ -871,7 +877,15 @@ function ReviewFacts({
           >
             <Motif
               name="veil"
-              layers={check === "unavailable" ? 0 : shownGuard === "full" || check === "check" ? 3 : shownGuard === "limited" ? 2 : 1}
+              layers={
+                check === "unavailable"
+                  ? 0
+                  : shownGuard === "full" || check === "check"
+                    ? 3
+                    : shownGuard === "limited"
+                      ? 2
+                      : 1
+              }
             />
             <Fit full={checkLabel[0]} short={checkLabel[1]} />
           </span>
@@ -892,9 +906,7 @@ function ReviewFacts({
                   : "text-aomi-muted",
             )}
           >
-            {caution && !check ? (
-              <Motif name="veil" layers={2} />
-            ) : null}
+            {caution && !check ? <Motif name="veil" layers={2} /> : null}
             <Fit full={guardLabel[0]} short={guardLabel[1]} />
           </span>
         ) : null}

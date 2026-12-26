@@ -91,6 +91,15 @@ describe("message commit review", () => {
     expect(screen.getByRole("button", { name: "Sign message" })).toBeEnabled();
   });
 
+  it.each(["request", "review"])("blocks an expired %s deadline", (source) => {
+    const request = actionReview();
+    if (source === "request") request.expiresAt = "2020-01-01T00:00:00Z";
+    else request.messageReview!.expires_at = 1_577_836_800;
+    show(request);
+    expect(screen.getByText(/Request expired/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Sign / })).toBeDisabled();
+  });
+
   it("reads Permit2's never-expiring allowance as no expiry", () => {
     show(
       review({
