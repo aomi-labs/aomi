@@ -21,9 +21,10 @@ import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { answerFor, fieldsFor, initialAnswer } from "@aomi-labs/client/viem";
 import { useOnboarding } from "@/frame/onboarding";
-import { HELP } from "@/thread/reply-review";
 import { useChoices } from "./options";
 import { QuestionField } from "./field";
+
+const HELP = "Help me decide";
 
 export type QuestionReply = {
   value: string;

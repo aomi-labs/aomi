@@ -343,10 +343,10 @@ may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
 picker. Up to two prompt lines above it become the quiet
 alternatives. A name in the marker is ignored: the frame words the button. Only the latest actionable reply
 can show the invitation. Dismissal is scoped to the current thread. Read after
-sign-in, a plan the visitor answered questions for offers "Get a fresh quote".
-It shows, then sends, a review-only request that repeats the visitor's own
-answers from that turn (`thread/reply-review.ts`). Without a plan or an answer
-there is no button.
+sign-in, a reply with a plan offers "Get a fresh quote". It shows, then sends,
+one fixed read-only request (`QUOTE_REQUEST` in `frame/onboarding.tsx`). Nothing
+the agent wrote joins it, and the visitor's answers do not confirm the plan.
+Without a plan there is no button.
 
 A reply may carry one `~~~plan` block of up to three `label | figure | note`
 lines. The page draws them as cards marked as a research estimate, and the

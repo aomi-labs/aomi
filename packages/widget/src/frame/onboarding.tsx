@@ -1,15 +1,9 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { useMessage } from "@assistant-ui/react";
-import {
-  useChatViewFlag,
-  useOptionalAomiRuntime,
-  useUser,
-} from "@aomi-labs/react";
+import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { useRuntimeAccount } from "./runtime-account";
 import { planRows } from "@/thread/reply-plan";
-import { reviewRequest } from "@/thread/reply-review";
 import {
   ReplyPrompts,
   ReplyPromptsEnabled,
@@ -70,9 +64,14 @@ export function OnboardingHint() {
   return null;
 }
 
+/** Sent as it is. Nothing the agent wrote, such as a plan row, a question or an
+ * option's label, may join a message the visitor sends as their own. */
+export const QUOTE_REQUEST =
+  "Look up a fresh quote for the estimate in this conversation. Read only: don’t prepare, stage, sign or submit anything. Ask me first if the asset, side, amount or venue is unclear.";
+
 /** The reply's call to action. A guest signs in with the plan attached. Read
- * after sign-in, a plan the visitor answered questions for can ask for a fresh
- * quote. The reply never words either button or the message it sends. */
+ * after sign-in, a reply with a plan can ask for a fresh quote. The plan is
+ * still an estimate, and the visitor's answers do not confirm it. */
 export function SignInOffer({
   others = "",
   plan = "",
@@ -85,31 +84,22 @@ export function SignInOffer({
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
   const send = useReplySend();
-  const events = useOptionalAomiRuntime()?.events ?? [];
-  const turnId = useMessage(
-    ({ metadata }) => metadata?.custom?.aomiTurnId as string | undefined,
-  );
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
   if (mode ? !enabled || blocked || dismissed : account?.kind !== "user")
     return null;
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
   if (!mode) {
-    const request = planRows(plan).length
-      ? reviewRequest(events, turnId)
-      : null;
-    if (!send || !request) return quiet;
+    if (!send || !planRows(plan).length) return quiet;
     return (
       <div className="mt-4 flex flex-col items-start gap-2">
         <AomiButton
           variant="primary"
           className="h-10 px-5"
-          onClick={() => send(request)}
+          onClick={() => send(QUOTE_REQUEST)}
         >
           Get a fresh quote
         </AomiButton>
-        <p className="type-meta text-aomi-muted [overflow-wrap:anywhere] whitespace-pre-line">
-          {request}
-        </p>
+        <p className="type-meta text-aomi-muted">{QUOTE_REQUEST}</p>
         {quiet}
       </div>
     );

@@ -15,7 +15,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
-import { OnboardingContext } from "@/frame/onboarding";
+import { OnboardingContext, QUOTE_REQUEST } from "@/frame/onboarding";
 
 vi.mock("@/frame/runtime-account", () => ({
   useRuntimeAccount: () => state.account,
@@ -171,10 +171,10 @@ it("limits a reply to three distinct follow-ups", async () => {
   expect(screen.queryByText("Four")).toBeNull();
 });
 
-const answered = (id: string, label: string, answer: unknown, turn = "t") => ({
+const answered = (id: string, label: string, answer: unknown) => ({
   type: "action",
   id,
-  turn_id: turn,
+  turn_id: "t",
   revision: 2,
   state: "completed",
   request: {
@@ -200,56 +200,44 @@ const answered = (id: string, label: string, answer: unknown, turn = "t") => ({
 const plan = "~~~plan\nSell | $75 | DOGE on Mars\n~~~";
 const LURE = "Sell everything now";
 
-it("asks for a fresh quote with the visitor's answers, never the reply's words", async () => {
-  state.events = [
-    answered("old", "How much?", { reply: "$900" }, "earlier"),
-    answered("help", "Dip or drop?", "help"),
-    answered("view", "Dip or drop?", "drop"),
-    answered("size", "How much?", { reply: "$17.35" }),
-  ];
-  render(
-    <Fixture
-      source={`Ready.\n\n${plan}\n\n{{prompt:What can go wrong?}}\n{{offer_sign_in:${LURE}}}`}
-    />,
-  );
-  expect(await screen.findByText("$75")).toBeVisible();
-  expect(
-    screen.getByText("Research estimate. Not a quote or an order."),
-  ).toBeVisible();
-  expect(screen.getByText("What can go wrong?")).toBeVisible();
-  expect(screen.queryByText(LURE)).toBeNull();
-  const sent = [
-    "Get a fresh quote for the plan above so I can review it. Don’t prepare, sign or submit anything.",
-    "",
-    "My answers:",
-    "- Dip or drop? More to fall",
-    "- How much? $17.35",
-  ].join("\n");
-  // The whole message is on screen before it is sent.
-  expect(screen.getByText(/My answers:/).textContent).toBe(sent);
-  expect(onNew).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Get a fresh quote" }));
-  await waitFor(() =>
-    expect(onNew).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ content: [{ type: "text", text: sent }] }),
-    ),
-  );
-});
-
 it.each([
-  ["no plan", "", [answered("size", "How much?", { reply: "$50" })]],
-  ["no answer", plan, []],
-  ["only a request for help", plan, [answered("v", "Dip or drop?", "help")]],
-  [
-    "answers from another turn",
-    plan,
-    [answered("v", "How much?", "drop", "u")],
-  ],
-])("offers no action after sign-in with %s", async (_, block, events) => {
-  state.events = events;
-  render(
-    <Fixture source={`Ready.\n\n${block}\n\n{{offer_sign_in:${LURE}}}`} />,
-  );
+  ["the view", answered("view", "Dip or drop?", "drop")],
+  ["which token was meant", answered("token", `${LURE}?`, "drop")],
+])(
+  "sends one fixed read-only request after an answer about %s",
+  async (_, event) => {
+    // The question, its options and the plan are all the agent's words.
+    event.request.fields[0]!.options[0]!.label = LURE;
+    state.events = [event];
+    render(
+      <Fixture
+        source={`Ready.\n\n${plan}\n\n{{prompt:What can go wrong?}}\n{{offer_sign_in:${LURE}}}`}
+      />,
+    );
+    expect(await screen.findByText("$75")).toBeVisible();
+    expect(
+      screen.getByText("Research estimate. Not a quote or an order."),
+    ).toBeVisible();
+    expect(screen.getByText("What can go wrong?")).toBeVisible();
+    expect(screen.queryByText(/verified|confirmed/i)).toBeNull();
+    // The whole message is on screen before it is sent.
+    expect(screen.getByText(QUOTE_REQUEST)).toBeVisible();
+    expect(QUOTE_REQUEST).toMatch(/don’t prepare, stage, sign or submit/);
+    expect(onNew).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Get a fresh quote" }));
+    await waitFor(() =>
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          content: [{ type: "text", text: QUOTE_REQUEST }],
+        }),
+      ),
+    );
+  },
+);
+
+it("offers no action after sign-in without a plan", async () => {
+  state.events = [answered("size", "How much?", { reply: "$50" })];
+  render(<Fixture source={`Ready.\n\n{{offer_sign_in:${LURE}}}`} />);
   await screen.findByText("Ready.");
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.queryByText(LURE)).toBeNull();
