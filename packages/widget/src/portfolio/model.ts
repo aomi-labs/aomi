@@ -821,6 +821,11 @@ export const groupDeployments = (group: TokenGroup) => [
 ];
 
 export type PortfolioView = {
+  observations: {
+    address: string;
+    wallet: PortfolioWalletInfo;
+    observation: NonNullable<PortfolioWallet["observation"]>;
+  }[];
   /** Valued tokens, one group per asset. */
   tokens: TokenGroup[];
   positions: PositionRow[];
@@ -858,6 +863,7 @@ export function portfolioView(
   filter: PortfolioFilter,
 ): PortfolioView {
   const view: PortfolioView = {
+    observations: [],
     tokens: [],
     positions: [],
     assets: 0,
@@ -888,6 +894,8 @@ export function portfolioView(
     const wallet = walletOf(read.wallet, wallets);
     if (filter.wallet !== "all" && wallet.id !== filter.wallet) continue;
     const row = { wallet, address: read.wallet };
+    if (read.observation)
+      view.observations.push({ ...row, observation: read.observation });
     for (const chain of read.chains) {
       if (!inChain(chain.chain)) continue;
       view.chains.push({ ...chain, wallet });

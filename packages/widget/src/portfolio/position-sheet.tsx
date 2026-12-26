@@ -124,7 +124,10 @@ function Health({ health }: { health: PortfolioHealth }) {
         <>
           <Fact label="Health factor">
             <span className={cn("type-section-page tabular-nums", tone)}>
-              {factor.toFixed(2)}
+              {factor.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 4,
+              })}
             </span>
           </Fact>
           <div aria-hidden="true">

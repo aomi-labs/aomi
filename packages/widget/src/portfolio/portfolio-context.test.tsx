@@ -439,6 +439,25 @@ describe("when the stored answer is enough", () => {
     expect(ctx.status).toBe("ready");
   });
 
+  it.each(["partial", "stale", "fresh"] as const)(
+    "refreshes a %s observation with an expired row despite recent chain reads",
+    async (state) => {
+      mount();
+      act(() => ctx.watch(A));
+      act(() => go("portfolio"));
+      const stored = answer([A], "full", 5);
+      const now = Math.floor(Date.now() / 1000);
+      stored.wallets[0]!.observation = {
+        revision: "retained",
+        state,
+        observed_at: now - 61,
+        fresh_until: now - 1,
+      };
+      await settle(calls[0], stored);
+      expect(calls[1]).toMatchObject({ stored: false, addresses: [A] });
+    },
+  );
+
   it("reads fresh behind a young but partial stored answer", async () => {
     mount();
     act(() => ctx.watch(A));

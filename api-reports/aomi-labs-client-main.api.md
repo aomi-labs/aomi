@@ -4149,6 +4149,12 @@ export type PortfolioUpdate = PortfolioResponse | {
 
 // @public
 export type PortfolioWallet = {
+    observation?: {
+        revision: string;
+        state: "fresh" | "partial" | "stale" | "unsupported" | "confirmed_zero";
+        observed_at: number | null;
+        fresh_until: number | null;
+    };
     wallet: string;
     family: string;
     chains: PortfolioChain[];

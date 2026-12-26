@@ -37,6 +37,10 @@ const freshEnough = (response: PortfolioResponse | null) =>
   !!response?.wallets.length &&
   response.wallets.every(
     (wallet) =>
+      (!wallet.observation ||
+        (["fresh", "confirmed_zero"].includes(wallet.observation.state) &&
+          wallet.observation.fresh_until != null &&
+          Math.floor(Date.now() / 1000) <= wallet.observation.fresh_until)) &&
       (wallet.services ?? []).every(
         (service) =>
           service.coverage === "full" &&

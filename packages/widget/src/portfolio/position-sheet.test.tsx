@@ -479,6 +479,26 @@ describe("position sheet", () => {
     ]);
   });
 
+  // Presentation only. Factors from the Reader expectations at packages
+  // 30f976b, aave-base-debt.json and obligation-sol-usdc.json.
+  it.each([
+    ["Aave", "eip155:8453", 1.6425, "1.64"],
+    ["Kamino", "solana:mainnet-beta", 1.8033, "1.80"],
+  ] as const)(
+    "preserves the %s Reader precision in Health",
+    (name, chain, factor, badge) => {
+      const sheet = openPosition({
+        name,
+        chain,
+        package: "aomi/" + name.toLowerCase(),
+        health: { debt: true, debt_to_supply: null, factor },
+      });
+      fireEvent.click(sheet.getByRole("button", { name: "Health " + badge }));
+      expect(sheet.getByText("Health factor")).toBeVisible();
+      expect(sheet.getByText(String(factor))).toBeVisible();
+    },
+  );
+
   it.each([
     [0.98, "danger"],
     [1.32, "warning-ink"],

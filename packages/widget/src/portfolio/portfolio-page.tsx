@@ -146,6 +146,47 @@ export function PortfolioPage() {
   return <PortfolioContents />;
 }
 
+/** A stored response can age even if the next poll is unchanged. */
+function useObservationWarnings(view: PortfolioView | null) {
+  const [, tick] = useState(0);
+  const now = Math.floor(Date.now() / 1000);
+  let next = Infinity;
+  const warnings = (view?.observations ?? []).flatMap(
+    ({ wallet, address, observation }) => {
+      const { state, fresh_until } = observation;
+      if (
+        (state === "fresh" || state === "confirmed_zero") &&
+        fresh_until != null &&
+        fresh_until >= now
+      ) {
+        next = Math.min(next, fresh_until + 1);
+        return [];
+      }
+      const reason =
+        state === "unsupported"
+          ? "Holdings unavailable"
+          : state === "partial"
+            ? "Partial wallet data"
+            : "Stale wallet data";
+      return [
+        {
+          address,
+          text: reason + " for " + (wallet.name || shortAddress(address)),
+        },
+      ];
+    },
+  );
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(
+      () => tick((n) => n + 1),
+      Math.max(0, next * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [next]);
+  return warnings;
+}
+
 function PortfolioContents() {
   const portfolio = usePortfolio();
   const { data, status, packageNames } = portfolio;
@@ -172,6 +213,7 @@ function PortfolioContents() {
         : all,
     [data, portfolio.wallets, wallet, chain, all],
   );
+  const warnings = useObservationWarnings(view);
   const chains = useMemo(() => {
     const values = portfolio.data
       ? chainValues(portfolio.data, portfolio.wallets, filter.wallet)
@@ -264,6 +306,7 @@ function PortfolioContents() {
     >
       <div className={PAGE_LAYOUT}>
         <PageHeader
+          warnings={warnings}
           view={view}
           hidden={counts}
           wallets={shownWallets}
@@ -317,7 +360,11 @@ function PortfolioContents() {
           />
         ) : !view ? null : !view.tokens.length && !view.positions.length ? (
           view.accounts.length ? null : (
-            <EmptyPortfolio wallets={scopedWallets} view={view} />
+            <EmptyPortfolio
+              incomplete={warnings.length > 0}
+              wallets={scopedWallets}
+              view={view}
+            />
           )
         ) : !tokens.length && !positions.length ? (
           <p className="text-aomi-muted type-meta text-center">
@@ -650,6 +697,7 @@ function AccountBalances({
 }
 
 function PageHeader({
+  warnings,
   view,
   hidden,
   chains,
@@ -660,6 +708,7 @@ function PageHeader({
   onOpenHidden,
 }: {
   view: PortfolioView | null;
+  warnings: ReturnType<typeof useObservationWarnings>;
   hidden: InventoryCounts | null;
   chains: ChainValue[];
   wallets: PortfolioWalletInfo[];
@@ -675,7 +724,8 @@ function PageHeader({
     !!(view && !portfolio.refreshFailed && stillReading(view));
   const incomplete =
     view &&
-    (view.unpriced > 0 ||
+    (warnings.length > 0 ||
+      view.unpriced > 0 ||
       view.failedServices.length > 0 ||
       view.chains.some((chain) => chain.coverage !== "full"));
   const tests = view?.accounts.some(
@@ -737,6 +787,16 @@ function PageHeader({
           </button>
         </div>
         {view && <PortfolioSummary totals={view.breakdown} />}
+        {warnings.map(({ address, text }) => (
+          <p
+            key={address}
+            role="status"
+            title={address}
+            className="type-meta text-aomi-warning-ink"
+          >
+            {text}
+          </p>
+        ))}
         {tests && (
           <p className="type-meta text-aomi-muted">
             Testnet balances are excluded from net worth.
@@ -1555,11 +1615,13 @@ function LoadingSections() {
 }
 
 function EmptyPortfolio({
+  incomplete,
   wallets,
   view,
 }: {
   wallets: PortfolioWalletInfo[];
   view: PortfolioView;
+  incomplete: boolean;
 }) {
   const runtime = useOptionalAomiRuntime();
   const { navigate } = useFrameNavigation();
@@ -1575,6 +1637,7 @@ function EmptyPortfolio({
     );
   }
   if (
+    incomplete ||
     portfolio.refreshFailed ||
     view.chains.some((chain) => chain.coverage !== "full")
   ) {
