@@ -324,8 +324,9 @@ question and points at a story, a tool, an asset and a field. Edge prints the
 story's own headline and the figure (`apps/edge/src/portal/opening-cards.ts`). It takes the value, unit,
 source and time from the one record that names the asset, in a successful
 result the host attributes to a package. Tool arguments, web pages and
-`run_code` never back a figure. The time is the source's own. A result without
-one backs no card. The story must be a search result from the last two days
+`run_code` never back a figure. A bare rate is
+shown as the host printed it, with its sign, precision and period, or not at all.
+The time is the source's own. A result without one backs no card. The story must be a search result from the last two days
 about the same asset. A card that fails any of this is dropped.
 
 A batch lasts up to 30 minutes per location and ends before its oldest figure

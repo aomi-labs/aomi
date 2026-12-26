@@ -20,7 +20,7 @@ export type Read = {
   at: number;
   /** The package the host says answered, by name. Absent for anything else. */
   source?: string;
-  /** Figures the host itself printed for this result. */
+  /** Figures the host itself printed for this result, one per line. */
   printed: string;
 };
 
@@ -73,7 +73,7 @@ export function readOf(event: ToolEvent): Read | null {
     source: from?.label,
     printed: [...chips, ...details]
       .map((row) => ("value" in row ? row.value : row.label))
-      .join(" "),
+      .join("\n"),
   };
 }
 
@@ -106,13 +106,64 @@ function measure(metric: string, around: Fields[]): string {
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .split(/[_\s]+/)
     .filter((word) => !/^(usd|pct|percent|price)$/i.test(word))
-    .map((word) => (/^(ap[ry]|tvl)$/i.test(word) ? word.toUpperCase() : word));
+    .map((word) =>
+      /^(ap[ry]|tvl)$/i.test(word) ? word.toUpperCase() : word.toLowerCase(),
+    );
   const period = /change/i.test(metric)
     ? around
         .flatMap((fields) => Object.entries(fields))
         .find(([key]) => /period|span|window/i.test(key))?.[1]
     : undefined;
   return [...name, ...(typeof period === "string" ? [period] : [])].join(" ");
+}
+
+const PERIODS: Record<string, string> = {
+  h: "hour",
+  hr: "hour",
+  d: "day",
+  w: "week",
+  y: "year",
+  yr: "year",
+};
+/** "/ h" and "per hours" both read "per hour"; "/ 8h" reads "per 8 hours". */
+function per(count = "", unit?: string): string {
+  if (!unit) return "";
+  const word = unit.toLowerCase().replace(/(?<=..)s$/, "");
+  const name = PERIODS[word] ?? word;
+  return Number(count) > 1 ? ` per ${count} ${name}s` : ` per ${name}`;
+}
+
+/**
+ * A bare rate as the host printed it. Sources disagree on whether one is a
+ * fraction, so only a print with the same digits and sign settles it, and its
+ * precision and period are kept. Prints that disagree, a nonzero rate printed
+ * as zero, and funding without a period give no figure.
+ */
+function printedRate(metric: string, value: number, printed: string) {
+  const found = new Set<string>();
+  for (const [
+    ,
+    sign = "",
+    digits,
+    places = "",
+    count,
+    unit,
+  ] of printed.matchAll(
+    /(?<![\d.,])([+\-−]?)(\d[\d,]*(?:\.(\d+))?)[ \t]*%(?:[ \t]*(?:per[ \t]|\/)[ \t]*(\d*)[ \t]*(\p{L}+))?/gu,
+  )) {
+    const plain = digits!.replaceAll(",", "");
+    if (!Number(plain) || value < 0 !== /[-−]/.test(sign)) continue;
+    for (const scale of [1, 100])
+      if ((Math.abs(value) * scale).toFixed(places.length) === plain)
+        found.add(
+          `${scale}|${sign.replace("-", "−")}${digits}%${per(count, unit)}`,
+        );
+  }
+  // The same figure with and without "+" is one figure.
+  const figures = new Set([...found].map((row) => row.replace("|+", "|")));
+  if (figures.size !== 1) return null;
+  const figure = [...found].sort()[0]!.split("|")[1]!;
+  return /funding/i.test(metric) && !/ per /.test(figure) ? null : figure;
 }
 
 /** The figure in one field, with the unit the field or the host gives it. */
@@ -140,21 +191,14 @@ function print(metric: string, raw: unknown, around: Fields[], read: Read) {
           : { maximumSignificantDigits: 4 },
     )}`;
   const percent = (n: number) =>
-    `${sign}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+    `${sign}${n.toLocaleString(
+      "en-US",
+      // A small move is not no move.
+      n < 0.1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 },
+    )}%`;
   if (/(^|_)(pct|percent)(_|$)/i.test(metric)) return percent(size);
-  // Sources disagree on whether a bare rate is a fraction. The host's own
-  // print of the same result settles it, and without one there is no figure.
-  if (/ap[ry]|yield|rate/i.test(metric)) {
-    const seen = [...read.printed.matchAll(/(\d[\d,]*(?:\.(\d+))?)\s*%/g)];
-    const fits = [1, 100].filter((scale) =>
-      seen.some(
-        ([, digits, places = ""]) =>
-          size > 0 &&
-          (size * scale).toFixed(places.length) === digits!.replaceAll(",", ""),
-      ),
-    );
-    return fits.length === 1 ? percent(size * fits[0]!) : null;
-  }
+  if (/ap[ry]|yield|rate/i.test(metric))
+    return printedRate(metric, value, read.printed);
   return null;
 }
 

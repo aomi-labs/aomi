@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PortalContext } from "./context";
 import { opening } from "./opening";
 import { cardsFrom, readOf, type ToolEvent } from "./opening-cards";
@@ -209,6 +209,91 @@ it("reads the latest of a series and a bare rate only as the host prints it", ()
   // 0.042 could be 4.2% or 0.04%. Nothing here says which.
   expect(rate("")).toEqual([]);
   expect(rate("9.9%")).toEqual([]);
+});
+
+/** Hyperliquid's own SOL record of 26 December 2026, cut to a few hours. */
+describe("a funding record", () => {
+  const READ = 1_798_320_009_000;
+  const rows = [
+    ["-0.0000248693", 1_798_261_200_109],
+    ["0.0000004094", 1_798_282_800_053],
+    ["0.0000066839", 1_798_318_800_000],
+  ] as const;
+  const sol = (
+    hours: readonly (readonly [string, number])[],
+    prints: string[],
+  ) => {
+    const event = answered(
+      {
+        funding: hours.map(([fundingRate, time]) => ({
+          coin: "SOL",
+          fundingRate,
+          premium: "-0.0001408458",
+          time,
+        })),
+      },
+      { tool: "hyperliquid_funding", at: READ, from: "aomi/hyperliquid" },
+    );
+    event.display!.details!.push(...prints.map((value) => ({ value })));
+    return cards(
+      {
+        prompt: "How will SOL funding develop?",
+        asset: "SOL",
+        tool: "hyperliquid_funding",
+        metric: "fundingRate",
+      },
+      [
+        event,
+        { ...news({ title: "SOL longs build" }), occurred_at: seconds(READ) },
+      ],
+      READ,
+    )[0]?.card.context;
+  };
+  const HOST = [
+    "+0.0007% per hour",
+    "+0.0003% per hour over 22 hours",
+    "+2.19%",
+  ];
+
+  it("keeps the host's precision, sign and period", () => {
+    expect(sol(rows, HOST)).toBe("SOL +0.0007% per hour funding rate");
+    expect(sol(rows, [...HOST, "+0.0007% / h"])).toBe(
+      "SOL +0.0007% per hour funding rate",
+    );
+    const fallen = [[rows[0][0], rows[2][1]]] as const;
+    expect(sol(fallen, ["-0.0025% per hour"])).toBe(
+      "SOL −0.0025% per hour funding rate",
+    );
+    expect(sol(rows, ["0.0007% / 8h"])).toBe(
+      "SOL 0.0007% per 8 hours funding rate",
+    );
+  });
+
+  it.each([
+    ["the opposite sign", ["-0.0007% per hour"]],
+    ["a nonzero rate as zero", ["+0.00% per hour", "0%"]],
+    ["two periods", ["+0.0007% per hour", "+0.0007% per day"]],
+    ["two precisions", ["+0.0007% per hour", "+0.00067% per hour"]],
+    ["no period", ["+0.0007%"]],
+    ["only another figure", ["+0.0003% per hour"]],
+  ])("prints nothing when the host prints %s", (_, prints) => {
+    expect(sol(rows, prints)).toBeUndefined();
+  });
+
+  it("does not take a negative rate for an unsigned print", () => {
+    expect(
+      sol([[rows[0][0], rows[2][1]]], ["0.0025% per hour"]),
+    ).toBeUndefined();
+  });
+});
+
+it("never rounds a small change to none", () => {
+  const moved = (change_pct: number) =>
+    cards({}, [answered(prices({ ...copper, change_pct })), news()])[0]?.card
+      .context;
+  expect(moved(-0.0032)).toBe("Copper −0.0032% change 24h");
+  expect(moved(0.612)).toBe("Copper +0.61% change 24h");
+  expect(moved(0)).toBe("Copper 0% change 24h");
 });
 
 it("refuses replies that are not ideas and repeats", () => {
