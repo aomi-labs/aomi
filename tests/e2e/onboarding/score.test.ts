@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keepsSize, unsupported } from "./score";
+import { keepsSize, unsupported, verdict } from "./score";
 
 const result = {
   pool: { symbol: "USDC", apy: 4.231, tvl_usd: 7_000_000 },
@@ -15,6 +15,20 @@ test("a size matches by its whole amount and unit", () => {
     assert(!keepsSize([row], "$7"), row);
   // The note is not the amount.
   assert(!keepsSize(["In | $70 | not $7"], "$7"));
+});
+
+test("form alone says nothing about asset, side or venue", () => {
+  const plan = ["Order | $75 | spot SELL DOGE on Mars"];
+  assert(keepsSize(plan, "$75"));
+  assert.deepEqual(unsupported(plan, evidence, "$75"), []);
+  assert.equal(verdict({ failed: [], cut: false, plan }), "format only");
+});
+
+test("no automated verdict is a pass", () => {
+  const plan = ["In | $7 |"];
+  assert.equal(verdict({ failed: ["x"], cut: true, plan }), "fail");
+  assert.equal(verdict({ failed: [], cut: true, plan }), "not run");
+  assert.equal(verdict({ failed: [], cut: false, plan: [] }), "unjudged");
 });
 
 test("a plan figure needs a unit and a result that holds it", () => {

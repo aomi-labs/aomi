@@ -89,9 +89,10 @@ variation. Browser checks only assess interaction and transport.
 `tests/e2e/onboarding/eval.ts` runs the 21 sector and fluency cells and the
 variations in `aomi/bin/backend/fixtures/onboarding-journeys.json` as a guest
 over HTTP. It answers the questions and writes every reply, with its tool
-evidence, to `output/onboarding-eval/<time>/ledger.json`. Only a plan that
-keeps the exact size and whose figures a result holds in the same unit passes.
-A reply without a plan is `unjudged` until a person reads it.
+evidence, to `output/onboarding-eval/<time>/ledger.json`. No
+verdict is a pass. `format only` means the plan keeps the exact size and a
+result holds each figure in the same unit. Its asset, side, venue and network
+are not checked. A reply without a plan is `unjudged`. A person reads both.
 It never signs in or answers an approval. Name case IDs to run a few.
 A question the case has no words for ends the case, and the runner interrupts
 that turn. It stops when a turn stays open or a guest limit is reached; it does

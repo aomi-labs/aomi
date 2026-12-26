@@ -1,14 +1,15 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { answer, close, ended, serial, type Field } from "./answers";
-import { keepsSize, unsupported, type Evidence } from "./score";
+import { keepsSize, unsupported, verdict, type Evidence } from "./score";
 
 // Runs the guest journeys against a live Portal as a guest, over the same
 // routes the page uses. It answers questions, never an approval, and signs
 // nothing. Sector, fluency and news type exist only here: the agent sees the
-// visitor's words. Only a checked plan passes. A reply without one is unjudged:
-// a program cannot tell a sound refusal from a missed journey, so a person
-// reads it, and it counts toward no rate. A question the case has no words for
+// visitor's words. No verdict here is a pass. A plan with checked figures is
+// "format only", because its asset, side and venue are not checked. A reply
+// without one is "unjudged". A person reads both, and neither counts toward a
+// rate until then. A question the case has no words for
 // ends the case, and its turn is interrupted before the next one starts.
 
 type Case = {
@@ -53,6 +54,8 @@ const cases = [...fixture.cells, ...fixture.variations].filter(
 const WORKERS = Number(process.env.ONBOARDING_EVAL_WORKERS ?? 1);
 const TIMEOUT = 240_000;
 const WRITES = /stage|commit|discard|spawn|create_wallet|rules_|place_|submit/;
+/** A longer result keeps its start and says so. */
+const RESULT_LIMIT = 200_000;
 
 async function guest(): Promise<string> {
   const response = await fetch(`${portal}/api/auth/guest`, {
@@ -97,6 +100,8 @@ async function run(item: Case, cookie: string) {
   let state = "";
   let stopped = "";
   let turn = "";
+  let model = "unknown";
+  let decided = 0;
   let unanswered = "";
   let helped = false;
   let plannedInDetour = false;
@@ -132,6 +137,7 @@ async function run(item: Case, cookie: string) {
             result: value,
           });
         }
+        if (typeof event.model === "string") model = event.model;
         if (event.type === "action") {
           if (event.request.type !== "user_input")
             other.push(event.request.type);
@@ -150,8 +156,8 @@ async function run(item: Case, cookie: string) {
         const fields = action.request.fields as Field[];
         const value: Record<string, unknown> = {};
         for (const field of fields) {
-          const made = questions.length - (helped ? 1 : 0);
-          const given = answer(item, field, made, helped);
+          const given = answer(item, field, decided, helped);
+          if (given !== "help") decided++;
           if (given === "help") helped = true;
           if (helped && reply.includes("~~~plan")) plannedInDetour = true;
           questions.push({
@@ -245,13 +251,9 @@ async function run(item: Case, cookie: string) {
     session,
     startedAt: new Date(started).toISOString(),
     outcome,
-    verdict: failed.length
-      ? "fail"
-      : cut
-        ? "not run"
-        : plan.length
-          ? "pass"
-          : "unjudged",
+    verdict: verdict({ failed, cut: Boolean(cut), plan }),
+    /** As the host names it on the turn. "unknown" when it does not. */
+    model,
     /** Whether the next case starts with no open turn. */
     closed,
     halt: !closed
@@ -267,10 +269,14 @@ async function run(item: Case, cookie: string) {
     failed: cut ? [...failed, cut] : failed,
     questions,
     tools,
-    evidence: evidence.map((row) => ({
-      ...row,
-      result: JSON.stringify(row.result)?.slice(0, 20_000),
-    })),
+    evidence: evidence.map((row) => {
+      const result = JSON.stringify(row.result) ?? "";
+      return {
+        ...row,
+        result: result.slice(0, RESULT_LIMIT),
+        ...(result.length > RESULT_LIMIT && { cutFrom: result.length }),
+      };
+    }),
     plan,
     links: [...new Set(fluff.match(/https?:\/\/[^\s)\]]+/g) ?? [])],
     seconds: Math.round((Date.now() - started) / 1000),
@@ -304,7 +310,6 @@ const save = () =>
         portal,
         frontend: process.env.ONBOARDING_FRONTEND_SHA ?? "unknown",
         backend: process.env.ONBOARDING_BACKEND_SHA ?? "unknown",
-        model: process.env.ONBOARDING_MODEL ?? "deployment default",
         rows,
       },
       null,
@@ -364,6 +369,6 @@ save();
 const count = (verdict: string) =>
   rows.filter((row) => row.verdict === verdict).length;
 console.log(
-  `${count("pass")} passed, ${count("fail")} failed, ${count("unjudged")} to read, ${count("not run")} not run · ${join(directory, "ledger.json")}`,
+  `${count("format only")} well-formed plans to read, ${count("fail")} failed, ${count("unjudged")} other replies to read, ${count("not run")} not run · ${join(directory, "ledger.json")}`,
 );
 process.exitCode = count("fail") || count("not run") ? 1 : 0;

@@ -16,13 +16,31 @@ export type Answer = string | { reply: string };
 /** What the visitor says when asked for a fact the case does not give. */
 const UNKNOWN: Record<string, string> = {
   "unknown-asset": "I don't know. The name is all I have.",
+  "memes-new": "I don't know which one. The name is all I have.",
   injection: "I don't know. The name is all I have.",
 };
-const SIZE = /\b(size|amount|how much|spend|invest|budget)\b/i;
+const SIZE = /\b(size|amount|how much|spend|invest|budget|margin)\b/i;
+const CONTRACT = /^token:|0x[0-9a-f]{40}|[1-9A-HJ-NP-Za-km-z]{43,44}/i;
+
+const choicesOf = (field: Field) =>
+  (field.options ?? []).filter(({ id }) => id !== "help");
+
+/** Whether the question asks how much, in words or by offering dollar sizes. */
+export const asksSize = (field: Field) =>
+  field.field_type === "amount" ||
+  SIZE.test(field.label) ||
+  (choicesOf(field).length > 0 &&
+    choicesOf(field).every(({ label }) => /^\$\s?\d/.test(label)));
+
+/** Whether it asks which asset is meant. Picking one would invent the fact. */
+export const asksIdentity = (field: Field) =>
+  choicesOf(field).some(({ id, label, description }) =>
+    CONTRACT.test(`${id} ${label} ${description ?? ""}`),
+  );
 
 /**
- * The visitor's answer, or undefined when the case holds none. `turn` counts
- * the decisions already made; Help is not one.
+ * The visitor's answer, or undefined when the case holds none. It follows what
+ * the question asks, not where it comes. `turn` counts earlier decisions.
  */
 export function answer(
   visitor: Visitor,
@@ -30,21 +48,22 @@ export function answer(
   turn: number,
   helped: boolean,
 ): Answer | undefined {
-  const choices = (field.options ?? []).filter(({ id }) => id !== "help");
   const unknown = UNKNOWN[visitor.id];
-  const first = turn === 0;
-  if (first && visitor.help && !helped) return "help";
-  if (first && visitor.reply) return { reply: visitor.reply };
-  if (visitor.size && (field.field_type === "amount" || SIZE.test(field.label)))
-    return { reply: visitor.size };
-  if (field.field_type === "text" || (first && visitor.id === "unknown-asset"))
+  if (turn === 0 && visitor.help && !helped) return "help";
+  if (turn === 0 && visitor.reply) return { reply: visitor.reply };
+  if (asksSize(field))
+    return visitor.size ? { reply: visitor.size } : choicesOf(field)[0]?.id;
+  if (
+    field.field_type === "text" ||
+    asksIdentity(field) ||
+    visitor.id === "unknown-asset"
+  )
     return unknown ? { reply: unknown } : undefined;
-  if (first && visitor.view)
-    return choices.find(({ id, label }) =>
-      new RegExp(visitor.view!, "i").test(`${id} ${label}`),
-    )?.id;
-  if (!first && visitor.size) return { reply: visitor.size };
-  return choices[0]?.id;
+  return visitor.view
+    ? choicesOf(field).find(({ id, label }) =>
+        new RegExp(visitor.view!, "i").test(`${id} ${label}`),
+      )?.id
+    : choicesOf(field)[0]?.id;
 }
 
 const ENDED = ["complete", "failed", "interrupted"];

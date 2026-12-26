@@ -72,7 +72,12 @@ function holds(result: unknown, want: Quantity): boolean {
   return visit(result, "", false);
 }
 
-/** The plan rows with a quantity that has no unit or that no result holds. */
+/**
+ * These two read a plan's form: its amount is the visitor's, and each number
+ * appears in some result with that unit. They do not read its asset, side,
+ * venue or network, so a well-formed plan can still be wrong.
+ *
+ * The plan rows with a quantity that has no unit or that no result holds. */
 export const unsupported = (
   plan: readonly string[],
   evidence: readonly Evidence[],
@@ -89,3 +94,17 @@ export const unsupported = (
       return !want.unit || !evidence.some(({ result }) => holds(result, want));
     }),
   );
+
+/** What a program can say. A person judges the rest; nothing here passes. */
+export const verdict = (run: {
+  failed: readonly string[];
+  cut: boolean;
+  plan: readonly string[];
+}) =>
+  run.failed.length
+    ? "fail"
+    : run.cut
+      ? "not run"
+      : run.plan.length
+        ? "format only"
+        : "unjudged";

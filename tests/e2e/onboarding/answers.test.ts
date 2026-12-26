@@ -41,10 +41,29 @@ test("listed questions keep their answers", () => {
   assert.equal(answer({ ...visitor, view: "flat" }, view, 0, false), undefined);
   assert.equal(answer({ ...visitor, help: true }, view, 0, false), "help");
   assert.equal(answer({ ...visitor, help: true }, view, 0, true), "down");
-  assert.deepEqual(answer(visitor, select("Pick", "5", "help"), 1, false), {
-    reply: "$7",
-  });
   assert.equal(answer({ id: "x", size: null }, view, 0, false), "up");
+});
+
+test("a size question gets the case's size wherever it comes", () => {
+  const stocks = { id: "stocks_rwa-new", size: "$50" };
+  for (const field of [
+    select("How much to invest?", "5", "10", "help"),
+    select("Pick one", "$5", "$10", "help"),
+    { ...select("Trade", "5"), field_type: "amount" },
+  ])
+    for (const turn of [0, 1])
+      assert.deepEqual(answer(stocks, field, turn, false), { reply: "$50" });
+  // A view asked second is still a view.
+  const spot = { ...stocks, view: "down" };
+  assert.equal(answer(spot, select("View?", "up", "down"), 1, false), "down");
+});
+
+test("no case picks which token was meant", () => {
+  const field = select("Which PEPE?", "token:eip155:8453/0xb4fd", "help");
+  assert.equal(answer({ id: "x", size: "$5" }, field, 0, false), undefined);
+  assert.deepEqual(answer({ id: "memes-new", size: "$500" }, field, 0, false), {
+    reply: "I don't know which one. The name is all I have.",
+  });
 });
 
 const open = { session: "s", turn: "t", cursor: "c" };
