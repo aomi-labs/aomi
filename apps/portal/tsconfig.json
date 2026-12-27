@@ -21,7 +21,6 @@
       "@aomi-labs/deploy/*": ["../../packages/deploy/src/*"],
       "@aomi-labs/react": ["../../packages/react/src/index.ts"],
       "@aomi-labs/react/*": ["../../packages/react/src/*"],
-      "@getpara/react-sdk": ["./node_modules/@getpara/react-sdk"],
       "@tanstack/react-query": ["./node_modules/@tanstack/react-query"],
       "react": ["./node_modules/@types/react/index.d.ts"],
       "react/*": ["./node_modules/@types/react/*"],

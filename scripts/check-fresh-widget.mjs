@@ -96,13 +96,7 @@ const publicConfig = (key) => {
   if (process.env[key]) return process.env[key];
   const directory = process.env.WIDGET_PUBLIC_CONFIG_DIRECTORY;
   if (!directory) return "";
-  assert.ok(
-    [
-      "NEXT_PUBLIC_PRIVY_APP_ID",
-      "NEXT_PUBLIC_PARA_API_KEY",
-      "NEXT_PUBLIC_PARA_ENVIRONMENT",
-    ].includes(key),
-  );
+  assert.equal(key, "NEXT_PUBLIC_PRIVY_APP_ID");
   for (const name of [".env.local", ".env.auth.local"]) {
     const path = join(directory, name);
     if (!existsSync(path)) continue;
@@ -124,7 +118,6 @@ const modes = process.argv.includes("--guest-only")
       ["vite", null],
       ["next", null],
       ["vite", "privy"],
-      ["vite", "para"],
     ];
 try {
   for (const [framework, provider] of modes) {
@@ -147,38 +140,24 @@ try {
     let auth = "";
     let providerImport = "";
     if (provider) {
-      const key =
-        provider === "privy"
-          ? "NEXT_PUBLIC_PRIVY_APP_ID"
-          : "NEXT_PUBLIC_PARA_API_KEY";
+      const key = "NEXT_PUBLIC_PRIVY_APP_ID";
       const credential = publicConfig(key);
       if (!credential)
         throw new Error(
           `Provider variant requires public ${key}; set WIDGET_PUBLIC_CONFIG_DIRECTORY or the public input directly.`,
         );
       providerImport = `import { ${provider}Auth } from '${manifest.name}';`;
-      auth =
-        provider === "privy"
-          ? `auth={privyAuth({appId:${JSON.stringify(credential)}})}`
-          : `auth={paraAuth({apiKey:${JSON.stringify(credential)},environment:${JSON.stringify(publicConfig("NEXT_PUBLIC_PARA_ENVIRONMENT") || "PROD")}})}`;
-      Object.assign(
-        dependencies,
-        provider === "privy"
-          ? {
-              "@privy-io/react-auth": "2.25.0",
-              "@privy-io/wagmi": "1.0.6",
-              "@solana/kit": "^2.3.0",
-              "@solana/spl-token": "^0.4.9",
-              "@solana-program/token": "^0.5.1",
-              "@solana-program/system": "^0.7.0",
-              permissionless: "^0.2.47",
-              "@abstract-foundation/agw-client": "^1.0.0",
-            }
-          : {
-              "@getpara/react-sdk": "2.19.0",
-              "@getpara/wagmi-v2-connector": "2.19.0",
-            },
-      );
+      auth = `auth={privyAuth({appId:${JSON.stringify(credential)}})}`;
+      Object.assign(dependencies, {
+        "@privy-io/react-auth": "2.25.0",
+        "@privy-io/wagmi": "1.0.6",
+        "@solana/kit": "^2.3.0",
+        "@solana/spl-token": "^0.4.9",
+        "@solana-program/token": "^0.5.1",
+        "@solana-program/system": "^0.7.0",
+        permissionless: "^0.2.47",
+        "@abstract-foundation/agw-client": "^1.0.0",
+      });
     }
     writeFileSync(
       join(consumer, "package.json"),
@@ -199,23 +178,14 @@ try {
       ["install", "--ignore-scripts", "--no-audit", "--no-fund"],
       consumer,
     );
-    const installedSdks = ["@privy-io/react-auth", "@getpara/react-sdk"].filter(
-      (sdk) => existsSync(join(consumer, "node_modules", sdk)),
+    const installedSdks = ["@privy-io/react-auth"].filter((sdk) =>
+      existsSync(join(consumer, "node_modules", sdk)),
     );
-    if (provider)
-      assert.ok(
-        installedSdks.includes(
-          provider === "privy" ? "@privy-io/react-auth" : "@getpara/react-sdk",
-        ),
-        "Selected wallet SDK is installed",
-      );
-    if (!provider)
-      for (const sdk of ["@privy-io/react-auth", "@getpara/react-sdk"])
-        assert.equal(
-          existsSync(join(consumer, "node_modules", sdk)),
-          false,
-          "Guest install excludes SDKs",
-        );
+    assert.equal(
+      installedSdks.length,
+      provider ? 1 : 0,
+      "Only the wallet variant installs its SDK",
+    );
     const diskKb = Number(
       execFileSync("du", ["-sk", output], { encoding: "utf8" }).split(/\s/)[0],
     );

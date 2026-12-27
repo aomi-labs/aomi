@@ -11,7 +11,7 @@
 
 @layer base {
   body {
-    @apply bg-aomi-bg text-aomi-fg antialiased;
+    @apply bg-aomi-bg text-aomi-fg;
     font-size: var(--aomi-text-row);
     line-height: var(--aomi-text-row-lh);
   }
@@ -103,18 +103,6 @@
   outline: none;
 }
 
-/* A selectable row in a panel (settings nav, Create with AI rail): the
-   shared nav row, grey on hover and blue when selected. */
-.interactive-item {
-  @apply aomi-nav-row text-aomi-muted rounded-control flex items-center gap-2 px-2.5 py-1.5 type-control duration-fast transition-colors;
-}
-.interactive-item:hover {
-  @apply text-aomi-fg;
-}
-.interactive-item[data-active="true"] {
-  @apply text-aomi-accent-strong font-medium;
-}
-
 .icon-button {
   @apply text-aomi-muted;
 }
@@ -124,14 +112,11 @@
 
 /* Filled pills below the composer: the shared soft-black primary. */
 .action-pill {
-  @apply bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 type-control transition-colors;
-}
-.action-pill span {
-  color: color-mix(in srgb, var(--aomi-action-ink) 72%, transparent);
+  @apply bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover duration-fast type-control inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors;
 }
 
 .context-chip {
-  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control inline-flex items-center gap-1 px-2 py-1 type-control duration-fast transition-colors;
+  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-control duration-fast inline-flex items-center gap-1 px-2 py-1 transition-colors;
 }
 .context-chip:focus-visible {
   @apply text-aomi-fg;

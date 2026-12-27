@@ -11,10 +11,7 @@ import type {
   OperatePartnerPayments,
   OperateTransactionCursor,
 } from "@aomi-labs/deploy";
-import {
-  caipChainId,
-  caipChainLabel,
-} from "@aomi-labs/internal/operate-format";
+import { caipChainId } from "@aomi-labs/internal/operate-format";
 import { z } from "zod";
 
 import { EdgeError } from "../kernel/errors";
@@ -72,7 +69,7 @@ function payoutRow(
     updatedAt: event.occurredAt,
     submittedAt: event.occurredAt,
     family: "evm",
-    chainName: caipChainLabel(event.chain) || null,
+    chainName: null,
     fromLabel: null,
     toLabel: "beneficiary",
     valueUsd: `$${event.usd.toFixed(2)}`,

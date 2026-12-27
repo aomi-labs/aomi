@@ -54,14 +54,13 @@ describe("ConfirmDialog", () => {
       <ConfirmDialog
         open
         busy
-        busyLabel="Deleting…"
         onOpenChange={onOpenChange}
         onConfirm={vi.fn()}
         title="Delete account?"
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
     expect(onOpenChange).not.toHaveBeenCalled();

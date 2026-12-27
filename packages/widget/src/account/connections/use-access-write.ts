@@ -1,31 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import {
-  AomiApiError,
-  RULE_ERROR_CODES,
-  type AomiAccountConnection,
-  type AomiConnectionWalletsUpdate,
-  type AomiAskMode,
+import type {
+  AomiAccountConnection,
+  AomiAskMode,
+  AomiConnectionWalletsUpdate,
 } from "@aomi-labs/client";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { useShellAomi } from "@/account/transport";
-import { approveOwnChange } from "@/account/rules/rule-change-card";
-import { rulesFailure } from "@/account/rules/rules-format";
-import { useAomiWalletKit } from "@/wallet/context";
 import { useRefreshWallets } from "@/account/agent-wallets/use-refresh-wallets";
 
 /**
  * Sets a connection's ask mode on an agent wallet; Instant asks first. While a
  * connection saves, `saving[key]` is the list it will hold, so the picker
  * moves at once and the server catches up behind it. Render `dialog`.
- *
- * Instant on a wallet whose rules admin is a wallet is refused with 403
- * `rules_signature_required`: that wallet then signs it here.
  */
 export function useAccessWrite() {
   const aomi = useShellAomi();
-  const kit = useAomiWalletKit();
   const refresh = useRefreshWallets();
   const { confirm, dialog } = useConfirmDialog();
   const [saving, setSaving] = useState<
@@ -63,22 +54,8 @@ export function useAccessWrite() {
     try {
       await aomi.account.connections.setConnectionWallets(key, { wallets });
       await refresh();
-    } catch (caught) {
-      if (
-        !(caught instanceof AomiApiError) ||
-        caught.code !== RULE_ERROR_CODES.signatureRequired
-      )
-        return setError("Couldn’t save that. Try again.");
-      try {
-        const { status, rules } = await aomi.account.rules.change(wallet.id, {
-          instant: [key],
-        });
-        if (status === "waiting" && rules.pending)
-          await approveOwnChange(aomi, rules.pending, kit);
-        await refresh();
-      } catch (refused) {
-        setError(rulesFailure(refused, "Couldn’t save that. Try again."));
-      }
+    } catch {
+      setError("Couldn’t save that. Try again.");
     } finally {
       setSaving(({ [key]: _, ...rest }) => rest);
     }

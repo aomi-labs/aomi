@@ -1,19 +1,12 @@
 "use client";
 
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatCount } from "@/lib/format";
 import { useMemo, useState } from "react";
 import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
 import { Segmented } from "@/ui/aomi/segmented";
 
-import {
-  DAY,
-  axisDate,
-  formatCount,
-  formatValue,
-  niceTicks,
-  pointDate,
-} from "./format";
+import { DAY, axisDate, formatValue, niceTicks, pointDate } from "./format";
 import type {
   Candle,
   CandleChart,
@@ -214,7 +207,7 @@ export function Trend({
         </span>
       </div>
       <div className="flex items-baseline justify-between gap-3">
-        <b className="type-title-page font-semibold">
+        <b className="type-title-page tabular-nums">
           {formatValue(point.c, metric)}
         </b>
         <span className="text-aomi-muted type-meta text-right">
@@ -305,11 +298,13 @@ export function Trend({
             ) : (
               <g style={{ color: TONE }}>
                 <path
+                  className="aui-draw-fill"
                   d={`${path}L${x(latest)} 100L${x(0)} 100Z`}
                   fill="currentColor"
                   fillOpacity={0.08}
                 />
                 <path
+                  className="aui-draw"
                   d={path}
                   fill="none"
                   stroke="currentColor"

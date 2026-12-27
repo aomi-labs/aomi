@@ -1,6 +1,6 @@
 "use client";
 
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatAmount, formatSmallUsd } from "@/lib/format";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -16,12 +16,8 @@ import {
   ArrowUpIcon,
   ArrowDownIcon,
   BankIcon,
-  CaretDownIcon,
-  CaretUpIcon,
   ChartLineUpIcon,
   ChatCircleIcon,
-  CoinsIcon,
-  CreditCardIcon,
   HandCoinsIcon,
   HourglassMediumIcon,
   LockSimpleIcon,
@@ -30,16 +26,16 @@ import {
   TicketIcon,
   VaultIcon,
   WavesIcon,
+  TrayArrowDownIcon,
+  TrayArrowUpIcon,
   type IconComponent,
 } from "@/icons/ui-icons";
 import { traceIcon } from "@/thread/trace-icons";
 import { BrandMark } from "@/account/account-management/controls";
 import { aomiButton } from "@/ui/aomi/button";
-import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
-  formatAmount,
   kindLabel,
   activeLeg,
   legLabel,
@@ -61,6 +57,8 @@ import {
   plural,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
+import { FoldCaret } from "@/ui/aomi/fold";
+import { toneText } from "@/ui/aomi/status-pill";
 
 /** One Phosphor icon per kind. */
 const KIND_ICONS: Record<string, IconComponent> = {
@@ -85,13 +83,6 @@ export function KindIcon({
   const Icon = KIND_ICONS[kind] ?? StackIcon;
   return <Icon aria-hidden className={className} />;
 }
-
-export const toneText: Record<Tone, string> = {
-  neutral: "text-aomi-muted",
-  success: "text-aomi-success",
-  warning: "text-aomi-warning-ink",
-  danger: "text-aomi-danger",
-};
 
 /** A token's mark: its icon key, else the generic disc with its symbol. */
 export function TokenMark({
@@ -302,7 +293,6 @@ export function ShowMoreButton({
         {open ? (
           <>
             <span className="text-aomi-fg font-medium">Show fewer</span>
-            <CaretUpIcon aria-hidden className="size-3 shrink-0" />
           </>
         ) : (
           <>
@@ -325,9 +315,9 @@ export function ShowMoreButton({
                 <span className="tabular-nums">{formatUsd(usd)}</span>
               </>
             )}
-            <CaretDownIcon aria-hidden className="size-3 shrink-0" />
           </>
         )}
+        <FoldCaret open={open} className="size-3 text-current" />
       </button>
     </div>
   );
@@ -408,8 +398,8 @@ const tileClass =
 
 const summaryIcons = {
   "in pools": WavesIcon,
-  deposited: CoinsIcon,
-  borrowed: CreditCardIcon,
+  deposited: TrayArrowDownIcon,
+  borrowed: TrayArrowUpIcon,
   staked: LockSimpleIcon,
   claimable: HandCoinsIcon,
   pending: HourglassMediumIcon,
@@ -456,8 +446,8 @@ export function PortfolioSummary({ totals }: { totals: PositionBreakdown }) {
 export function PositionSummary({ rows }: { rows: PositionRow[] }) {
   const totals = positionTotals(rows);
   const items = [
-    ["supplied", CoinsIcon],
-    ["borrowed", CreditCardIcon],
+    ["supplied", TrayArrowDownIcon],
+    ["borrowed", TrayArrowUpIcon],
     ["claimable", HandCoinsIcon],
   ] as const;
   const visible = items.filter(([role]) => totals[role] !== 0);
@@ -477,11 +467,7 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
           >
             <Icon aria-hidden className="text-aomi-muted size-3.5 shrink-0" />
             <span className="text-aomi-fg col-span-2 row-start-1 tabular-nums">
-              {usd === null
-                ? "Not priced"
-                : usd > 0 && usd < 0.01
-                  ? "<$0.01"
-                  : formatUsd(usd)}
+              {usd === null ? "Not priced" : formatSmallUsd(usd)}
             </span>
             <span className="text-aomi-muted">{role}</span>
           </span>
@@ -523,12 +509,12 @@ function PositionBalances({ group }: { group: PositionGroup }) {
       {shown.concat(fees).map((leg, index) => {
         const Icon =
           leg.sign < 0
-            ? CreditCardIcon
+            ? TrayArrowUpIcon
             : leg.role === "claimable" ||
                 leg.role === "reward" ||
                 leg.role === "fees"
               ? HandCoinsIcon
-              : CoinsIcon;
+              : TrayArrowDownIcon;
         return (
           <li
             key={index}
@@ -773,24 +759,4 @@ export function tokenAmount(token: PortfolioToken): string {
   const symbol = token.symbol ? ` ${token.symbol}` : "";
   if (token.amount !== null) return `${formatAmount(token.amount)}${symbol}`;
   return "Amount unknown";
-}
-
-/** A skeleton row while a chain is read. */
-export function SkeletonRow() {
-  return (
-    <div
-      aria-hidden
-      className="flex items-center gap-3 [padding:var(--aomi-row-padding)]"
-    >
-      <span className="bg-aomi-surface-2 size-7 shrink-0 animate-pulse rounded-full" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <LoadingLine className="w-40" />
-        <LoadingLine className="w-24" />
-      </span>
-      <span className="flex flex-col items-end gap-1.5">
-        <LoadingLine className="w-16" />
-        <LoadingLine className="w-10" />
-      </span>
-    </div>
-  );
 }

@@ -16,7 +16,9 @@ for (const started of [false, true]) {
       name: "Sign in to Aomi",
     });
     await expect(picker).toBeVisible();
-    await expect(picker.getByText("Wallets", { exact: true })).toBeVisible();
+    await expect(
+      picker.getByRole("button", { name: /^Browser wallet/ }),
+    ).toBeVisible();
     await widget.page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
     await widget.closeSidebar();

@@ -42,18 +42,20 @@ export function portalContext(
   /** The API host serving headless callers: no pages, no trusted origins. */
   headless = false,
   now: () => number = Date.now,
+  surface: "portal" | "build" = "portal",
 ): PortalContext | null {
   const url = new URL(request.url);
-  const { portal } = config(env);
+  const { portal, build } = config(env);
   const dedicated = headless || url.host === env.AGENT_MCP_HOST;
-  if (!dedicated && (!portal.hosts.has(url.host.toLowerCase()) || (!portal.upstream && !env.PORTAL_PAGES))) return null;
+  if (surface === "build" && !build.hosts.has(url.host.toLowerCase())) return null;
+  if (surface !== "build" && !dedicated && (!portal.hosts.has(url.host.toLowerCase()) || (!portal.upstream && !env.PORTAL_PAGES))) return null;
   const issuerOrigin = env.BETTER_AUTH_URL ? new URL(env.BETTER_AUTH_URL).origin : url.origin;
   return {
     env,
     portalOrigin: url.origin,
-    upstreamOrigin: headless ? null : portal.upstream,
-    trustedOrigins: headless ? [] : [...new Set([url.origin, ...portal.trustedOrigins])],
-    auth: () => authServer(env, dedicated ? new URL(issuerOrigin).host : url.host),
+    upstreamOrigin: headless || surface === "build" ? null : portal.upstream,
+    trustedOrigins: headless ? [] : surface === "build" ? [url.origin] : [...new Set([url.origin, ...portal.trustedOrigins])],
+    auth: () => authServer(env, dedicated ? new URL(issuerOrigin).host : url.host, surface === "build" ? url.origin : undefined),
     // Host aliases share the canonical OAuth identity. Keep the request URL
     // unchanged: browser origin checks and DPoP still bind to the transport.
     resources: resourcesFor(issuerOrigin, env.AGENT_MCP_HOST),

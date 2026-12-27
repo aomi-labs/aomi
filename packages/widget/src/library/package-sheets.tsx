@@ -1,41 +1,22 @@
 "use client";
+import { fieldClass, FormField } from "@/ui/aomi/form-field";
+import { cn } from "@/lib/cn";
 import type { AomiPackage } from "@aomi-labs/client";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { KeyIcon, LockIcon } from "@/icons/ui-icons";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import {
+  AomiSheet,
+  SheetHeader,
+  sheetBody,
+  SheetFooter,
+} from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
-import { SheetAlert, SheetHeader } from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
 import { personSlots } from "./model";
 
-// text-base (16px) below md: iOS zooms into smaller fields (allowed literal).
-const INPUT =
-  "bg-aomi-surface placeholder:text-aomi-muted rounded-control h-10 w-full px-3.5 text-base outline-none focus:ring-1 focus:ring-aomi-field-ring md:type-control";
-
-function Field({
-  id,
-  label,
-  hint,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="type-meta font-medium">
-        {label}
-      </label>
-      {children}
-      {hint ? <span className="type-meta text-aomi-muted">{hint}</span> : null}
-    </div>
-  );
-}
-
-/** Header, body and the equal-width Cancel and submit buttons. */
+/** Header, body and the Cancel and submit buttons. */
 function SheetForm({
   title,
   description,
@@ -70,27 +51,27 @@ function SheetForm({
       <SheetHeader
         title={title}
         description={description}
-        leading={leading}
+        mark={leading}
         onClose={onClose}
       />
-      <form onSubmit={(event) => void send(event)}>
-        <div className="flex flex-col gap-3.5 px-5 pb-1 pt-2">
+      <form
+        onSubmit={(event) => void send(event)}
+        className="flex min-h-0 flex-col"
+      >
+        <div className={sheetBody}>
           {children}
-          {error ? <SheetAlert>{error}</SheetAlert> : null}
+          {error ? <Notice>{error}</Notice> : null}
         </div>
-        <div className="flex gap-2 px-5 pb-5 pt-4">
-          <AomiButton className="h-10 flex-1" onClick={onClose}>
-            Cancel
-          </AomiButton>
+        <SheetFooter>
+          <AomiButton onClick={onClose}>Cancel</AomiButton>
           <AomiButton
             type="submit"
             variant="primary"
-            className="h-10 flex-1"
             disabled={!canSubmit || busy}
           >
             {submit}
           </AomiButton>
-        </div>
+        </SheetFooter>
       </form>
     </AomiSheet>
   );
@@ -113,22 +94,14 @@ export function AddWithCodeSheet({
   return (
     <SheetForm
       title="Add a private package"
-      leading={
-        <span className="border-aomi-border bg-aomi-surface-2 text-aomi-fg rounded-control flex size-9 shrink-0 items-center justify-center border">
-          <KeyIcon aria-hidden className="size-5" />
-        </span>
-      }
+      leading={<KeyIcon aria-hidden className="size-5" />}
       submit="Add"
       canSubmit={code.trim() !== ""}
       error={error}
       onSubmit={async () => setError(await onActivate(code.trim()))}
       onClose={onClose}
     >
-      <Field
-        id="package-code"
-        label="Activation code"
-        hint="Codes come from the package’s builder."
-      >
+      <FormField label="Activation code">
         <input
           id="package-code"
           autoComplete="off"
@@ -139,9 +112,9 @@ export function AddWithCodeSheet({
             setCode(event.target.value);
             setError(null);
           }}
-          className={`${INPUT} font-mono`}
+          className={cn(fieldClass, "font-mono")}
         />
-      </Field>
+      </FormField>
     </SheetForm>
   );
 }
@@ -177,8 +150,8 @@ export function ConnectSheet({
   return (
     <SheetForm
       title={`Connect ${row.display_name}`}
-      description="Add your secret once (usually an API key). It works in every chat."
-      leading={<PackageTile iconUrl={packageIconUrl(row)} />}
+      description="Usually an API key."
+      leading={<PackageTile id={row.id} iconUrl={packageIconUrl(row)} />}
       submit={replacing ? "Save" : "Connect"}
       canSubmit={complete && filled.length > 0}
       error={error}
@@ -191,9 +164,8 @@ export function ConnectSheet({
       {slots.map((slot) => {
         const id = `package-key-${row.package_id}-${slot.name}`;
         return (
-          <Field
+          <FormField
             key={slot.name}
-            id={id}
             label={slot.required ? slot.name : `${slot.name} · optional`}
             hint={slot.description || undefined}
           >
@@ -214,18 +186,12 @@ export function ConnectSheet({
                 }));
                 setError(null);
               }}
-              className={INPUT}
+              className={fieldClass}
             />
-          </Field>
+          </FormField>
         );
       })}
-      <div className="rounded-control bg-aomi-surface-2 type-meta text-aomi-muted flex items-start gap-2.5 px-3 py-2.5">
-        <LockIcon aria-hidden className="text-aomi-muted mt-px size-3.5 shrink-0" />
-        <span>
-          Stored encrypted in your Aomi account. The package’s code only
-          receives it during a call.
-        </span>
-      </div>
+      <Notice tone="neutral">Stored encrypted.</Notice>
     </SheetForm>
   );
 }

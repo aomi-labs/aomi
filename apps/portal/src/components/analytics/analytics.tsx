@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Button } from "@aomi-labs/widget/host-composition";
+import { AomiButton } from "@aomi-labs/widget/host-composition";
 import {
   useCookieConsent,
   useProductAnalytics,
@@ -13,8 +13,8 @@ export function CookieConsent() {
   }
 
   return (
-    <div className="z-toast fixed bottom-0 left-0 right-0 p-4 sm:p-6">
-      <div className="border-border bg-background/95 mx-auto max-w-2xl rounded-control border p-4 shadow-popover backdrop-blur-sm sm:p-6">
+    <div className="max-h-[40dvh] shrink-0 overflow-y-auto p-4 pb-[max(1rem,var(--aomi-safe-bottom))] sm:p-6">
+      <div className="border-border bg-background/95 rounded-control shadow-popover mx-auto max-w-2xl border p-4 backdrop-blur-sm sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex-1">
             <p className="text-muted-foreground type-row font-normal">
@@ -29,21 +29,19 @@ export function CookieConsent() {
             </p>
           </div>
           <div className="flex gap-2 sm:flex-shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
+            <AomiButton
               onClick={declineCookies}
               className="flex-1 sm:flex-none"
             >
               Decline
-            </Button>
-            <Button
-              size="sm"
+            </AomiButton>
+            <AomiButton
+              variant="primary"
               onClick={acceptCookies}
               className="flex-1 sm:flex-none"
             >
               Accept
-            </Button>
+            </AomiButton>
           </div>
         </div>
       </div>

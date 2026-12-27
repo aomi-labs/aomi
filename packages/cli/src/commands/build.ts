@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { Aomi, packageChainLabel } from "@aomi-labs/client";
+import { Aomi, isAomiError, packageChainLabel } from "@aomi-labs/client";
 import { buildDescription } from "@aomi-labs/internal/release-format";
 import {
   core,
@@ -21,6 +21,7 @@ import {
   baseUrlOf,
   headerSecret,
   json,
+  libraryChain,
   messageOf,
   out,
   usage,
@@ -445,15 +446,33 @@ export async function addContract(
     return show(flags, core([...args, "--file", resolve(flags.file)]));
   // Registry metadata is public. Do not initialize a signer for this read.
   const aomi = new Aomi({ baseUrl: baseUrlOf(flags) });
-  const { value: result } = evm
-    ? await aomi.call("evm_get_contract", {
-        address,
-        chain_id: chain,
-        mode: "abi",
-        auto_resolve_proxy: true,
-      })
-    : await aomi.call("svm_get_program", { program_id: address, mode: "idl" });
-  if (!result) throw new CliError("Empty contract registry response");
+  const network = libraryChain(String(chain ?? "solana"));
+  const fallback = `Use --file ${evm ? "abi" : "idl"}.json --address ${network}=${address} instead of the positional address and --chain.`;
+  let result: unknown;
+  try {
+    const lookup = evm
+      ? await aomi.call("evm_get_contract", {
+          address,
+          chain_id: chain,
+          mode: "abi",
+          auto_resolve_proxy: true,
+        })
+      : await aomi.call("svm_get_program", {
+          program_id: address,
+          mode: "idl",
+        });
+    result = lookup.value;
+  } catch (error) {
+    const reason = isAomiError(error, "network_error")
+      ? "Could not reach the registry"
+      : messageOf(error);
+    throw new CliError(`Contract lookup failed. ${reason}. ${fallback}`);
+  }
+  if (
+    !result ||
+    (typeof result === "object" && "found" in result && result.found === false)
+  )
+    throw new CliError(`No matching contract in the registry. ${fallback}`);
   const dir = mkdtempSync(join(tmpdir(), "aomi-lookup-"));
   try {
     const lookup = join(dir, "lookup.json");

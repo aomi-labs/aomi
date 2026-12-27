@@ -65,8 +65,8 @@ export function TokenIcon({
   symbol?: string;
   className?: string;
 }) {
-  const url = useIcon(iconUrl);
-  const badge = useIcon(badgeUrl);
+  const { url, loading } = useIcon(iconUrl);
+  const { url: badge } = useIcon(badgeUrl);
   if (!url) return <GenericMark symbol={symbol} className={className} />;
   const main = maskStyle(url);
   return (
@@ -74,6 +74,7 @@ export function TokenIcon({
       aria-hidden="true"
       data-token-mark={url}
       data-token-badge={badge ?? undefined}
+      data-mark-loading={loading}
       className={cn("relative inline-block shrink-0", className)}
     >
       <span
@@ -91,7 +92,7 @@ export function TokenIcon({
       />
       {badge ? (
         <span
-          className="absolute bottom-0 right-0 bg-current"
+          className="absolute right-0 bottom-0 bg-current"
           style={{ ...maskStyle(badge), width: BADGE, height: BADGE }}
         />
       ) : null}

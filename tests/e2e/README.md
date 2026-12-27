@@ -53,3 +53,77 @@ ANTHROPIC_API_KEY=... pnpm ai-qa --flows sidebar   # --list shows the flows
 `AOMI_AI_QA_MAX_STEPS` (30 turns per flow) and `AOMI_AI_QA_MAX_INPUT_TOKENS`
 (6M for the run) bound the spend. product-mono's `ChatRC AI QA` workflow runs
 it with the rc environment's key.
+
+## Onboarding recordings
+
+The `onboarding.spec.ts` journeys use the Portal and mobile projects with
+controlled opening suggestions and agent replies. They use real Portal guest
+sessions and a disposable wallet for SIWE. In the disposable database
+environment above, run from the frontend checkout:
+
+```bash
+aomi-dev exec --repo frontend -- pnpm exec playwright test -c tests/e2e/onboarding/local.config.ts
+```
+
+When `JOURNEY_PORTAL_URL` points to an existing build, set `ONBOARDING_FRONTEND_SHA` to its revision. Otherwise the recording reports an unknown revision.
+
+Set `ONBOARDING_CAPTURE=1` for reading pauses between interactions during local capture.
+
+For hosted evidence, set `AOMI_HOSTED_E2E_PORTAL_URL` to the staging or RC
+Portal origin and `ONBOARDING_FRONTEND_SHA` and `ONBOARDING_BACKEND_SHA` to the
+deployed revisions. The public portfolio story uses `ONBOARDING_PUBLIC_ADDRESS`
+(a public Ethereum demo address with several assets). The mobile SIWE story
+uses `AOMI_HOSTED_E2E_EVM_PRIVATE_KEY` (an empty, disposable test wallet). Each
+of those stories skips if its input is missing. Hosted runs consume inference.
+
+```bash
+aomi-dev exec --repo frontend -- pnpm exec playwright test -c tests/e2e/onboarding/live.config.ts
+```
+
+Set `ONBOARDING_EVAL_FILE` to the absolute path of
+`aomi/bin/backend/fixtures/onboarding.json` in product-mono to record the
+prompt evaluation set instead of the six walkthroughs. Each recording includes
+a manual rubric in the index. Use Playwright's `--repeat-each` to sample
+variation. Browser checks only assess interaction and transport.
+
+Each run writes a dated directory under `output/playwright/onboarding-local`
+or `output/playwright/onboarding-live`. Open `index.html` beside its WebM files
+and `manifest.json`. Inspect the recordings before sharing. Raw local traces
+stay in the test results and can include session credentials.
+
+## Replaying a synthetic working trace
+
+Use a fresh output directory and a local development Portal. The test only
+accepts a single complete history page. It intercepts the session and account
+APIs, blocks non-GET traffic, web sockets and other origins, and leaves
+pending questions unanswered. The local Portal still serves static resources,
+catalog data and icons. Use synthetic data in a disposable local workspace.
+
+The input JSON contains `session`, `tag`, `which`, `case: {id, prompts}`,
+`wallets: [{id, address, family, label}]` and `restored: [page]`. Wallet IDs
+come from the account fixture that produced the page. A stored event cursor
+may be the public string or the corresponding internal event position.
+
+```bash
+mkdir -m 700 "$output"
+AOMI_TRACE_PLAYWRIGHT_PORT="$local_port" \
+AOMI_TRACE_PLAYWRIGHT_INPUT="$capture" \
+AOMI_TRACE_PLAYWRIGHT_OUTPUT="$output" \
+AOMI_TRACE_PLAYWRIGHT_REVISION="$(git rev-parse HEAD)" \
+pnpm exec playwright test --config tests/e2e/playwright.trace.config.ts
+```
+
+For each viewport, check the saved screenshots and state JSON. A click over a
+visible chip SVG should expand the heading immediately. The test records the
+first attempt and falls back to the title for evidence collection. It fails on
+missed clicks, missing marks, unresolved references or unexpected requests.
+Use the revision of the Portal actually running at the specified port.
+
+For a faster check without Portal, set `AOMI_TRACE_REPLAY_INPUT` and
+`AOMI_TRACE_REPLAY_OUTPUT` to separate existing directories. Run
+`pnpm --filter @aomi-labs/widget test:unit src/thread/trace-replay.test.tsx`.
+Each input JSON supplies `events` and optionally `restoredEvents` for chat,
+or `run` and optionally `liveRuns` for a workflow. This compares the widget
+rendered from captured event prefixes with a fresh mount. Independent
+history is needed to check persistence. The browser test checks actual
+layout and image delivery.

@@ -1,10 +1,5 @@
 import { createRoot } from "react-dom/client";
-import {
-  AomiWidget,
-  paraAuth,
-  privyAuth,
-  type AomiWidgetAuth,
-} from "@aomi-labs/widget";
+import { AomiWidget, privyAuth, type AomiWidgetAuth } from "@aomi-labs/widget";
 import "@aomi-labs/widget/styles.css";
 import "./styles.css";
 
@@ -13,32 +8,21 @@ const baseUrl =
 const params = new URLSearchParams(window.location.search);
 const configuredAgent = import.meta.env.VITE_AOMI_AGENT?.trim();
 const agent = params.get("agent")?.trim() || configuredAgent || "aomi/main";
-const providerParam = params.get("provider");
-const provider =
-  providerParam === "para" || providerParam === "privy"
-    ? providerParam
-    : "browser";
+const provider = params.get("provider") === "privy" ? "privy" : "browser";
 const initialThreadId =
   agent === configuredAgent
     ? import.meta.env.VITE_AOMI_THREAD_ID?.trim()
     : undefined;
-const paraApiKey = import.meta.env.VITE_PARA_API_KEY?.trim();
 const privyAppId = import.meta.env.VITE_PRIVY_APP_ID?.trim();
 // A provider fixture without its public key shows setup help instead.
 const auth: AomiWidgetAuth | undefined =
-  provider === "para" && paraApiKey
-    ? paraAuth({
-        apiKey: paraApiKey,
-        environment:
-          import.meta.env.VITE_PARA_ENVIRONMENT === "BETA" ? "BETA" : "PROD",
-      })
-    : provider === "privy" && privyAppId
+  provider === "browser"
+    ? { type: "browser_wallet" }
+    : privyAppId
       ? privyAuth({ appId: privyAppId })
-      : provider === "browser"
-        ? { type: "browser_wallet" }
-        : undefined;
+      : undefined;
 
-function providerHref(nextProvider: "browser" | "para" | "privy") {
+function providerHref(nextProvider: "browser" | "privy") {
   const next = new URLSearchParams(params);
   next.set("provider", nextProvider);
   return `?${next.toString()}`;
@@ -49,11 +33,7 @@ function Agent() {
     return (
       <main className="setup">
         <h1>Aomi widget consumer</h1>
-        <p>
-          Copy .env.example to .env.local and set
-          {provider === "para" ? " VITE_PARA_API_KEY" : ""}
-          {provider === "privy" ? " and VITE_PRIVY_APP_ID" : ""}.
-        </p>
+        <p>Copy .env.example to .env.local and set VITE_PRIVY_APP_ID.</p>
       </main>
     );
   }
@@ -74,12 +54,6 @@ function Agent() {
             href={providerHref("browser")}
           >
             Browser wallets
-          </a>
-          <a
-            className={provider === "para" ? "active" : undefined}
-            href={providerHref("para")}
-          >
-            Para embedded
           </a>
           <a
             className={provider === "privy" ? "active" : undefined}

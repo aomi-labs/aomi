@@ -1,18 +1,16 @@
-// Shared thread-mode control: the shared Segmented switch plus the `?` whose
-// tooltip carries the explanation. Used on each channel card (channels-view) and in
-// the "How Telegram bots work" explainer. Lives here rather than in
+// How many chats each person has with a bot (`threadMode`): a labelled Segmented
+// switch plus the `?` that explains it. Used on each channel card. Lives here rather than in
 // features/operate because channels-view already imports from
 // features/integrations — the other direction would be a cycle.
 
-import { Segmented } from "@aomi-labs/widget/controls";
-import { HelpBadge } from "@/components/help-badge";
+import { Segmented, HelpHint } from "@aomi-labs/widget/controls";
 
 const MODES = [
-  { value: "single", label: "Single thread" },
-  { value: "multi", label: "Multiple threads" },
+  { value: "single", label: "One" },
+  { value: "multi", label: "Several" },
 ] as const;
 
-/** The shared 2-option switch: the selected mode is the segment chip. */
+/** The 2-option switch: the selected mode is the segment chip. */
 export function ThreadModeToggle({
   value,
   onChange,
@@ -24,7 +22,7 @@ export function ThreadModeToggle({
 }) {
   return (
     <Segmented
-      label="Thread mode"
+      label="Chats per person"
       value={value === "multi" ? "multi" : "single"}
       onChange={onChange}
       disabled={disabled}
@@ -47,12 +45,18 @@ export function ThreadModeControl({
   tooltip?: string;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-aomi-muted type-meta mr-auto">
+        Chats per person
+      </span>
       <ThreadModeToggle value={value} onChange={onChange} disabled={disabled} />
-      <HelpBadge label="About thread mode">
-        {tooltip ??
-          "Single thread gives each person one default conversation. Choose Multiple threads for separate conversations. In either mode, /new starts a fresh conversation."}
-      </HelpBadge>
+      <HelpHint
+        label="chats per person"
+        text={
+          tooltip ??
+          "Each person has one chat or many. /new starts a fresh one."
+        }
+      />
     </div>
   );
 }

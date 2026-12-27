@@ -11,12 +11,15 @@ import {
 
 import { operateFetch } from "./client";
 
+type ChannelDetail = { username: string | null; chats: string | null };
+
 /**
- * Each channel's username (`hyperlabai_bot`) by its bot id, read from the
- * Channels page's own query, so a page that lists channels by id can name
- * them as people know them. Empty until loaded, or outside a session.
+ * Each channel's username (`hyperlabai_bot`) and how people chat in it, by its
+ * bot id, read from the Channels page's own query, so a page that lists
+ * channels by id can name them as people know them. Empty until loaded, or
+ * outside a session.
  */
-export function useChannelUsernames(): Map<string, string> {
+export function useChannelDetails(): Map<string, ChannelDetail> {
   const session = useOptionalGitHubSession();
   const accountKey = githubAccountKey(session?.account.githubLogin ?? null);
   const query = useQuery({
@@ -28,11 +31,17 @@ export function useChannelUsernames(): Map<string, string> {
   return useMemo(
     () =>
       new Map(
-        (query.data?.channels ?? []).flatMap((channel) =>
-          channel.platformUsername?.trim()
-            ? [[channel.externalBotId, channel.platformUsername.trim()] as const]
-            : [],
-        ),
+        (query.data?.channels ?? []).map((channel) => [
+          channel.externalBotId,
+          {
+            username: channel.platformUsername?.trim() || null,
+            chats: channel.threadMode
+              ? channel.threadMode === "multi"
+                ? "many chats per person"
+                : "one chat per person"
+              : null,
+          },
+        ]),
       ),
     [query.data],
   );

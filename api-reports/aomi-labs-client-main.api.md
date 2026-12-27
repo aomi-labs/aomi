@@ -265,7 +265,7 @@ export type AccountGraphWallet = {
     providerWalletId?: string;
     chainScope?: string;
     chainId?: number;
-    linkedVia: "siwe" | "siws" | "para" | "privy" | "challenge" | "import" | "observed" | "migration" | (string & {});
+    linkedVia: "siwe" | "siws" | "privy" | "challenge" | "import" | "observed" | "migration" | (string & {});
     label?: string | null;
     walletApp?: string;
     verifiedAt?: number;
@@ -1179,7 +1179,7 @@ export class AomiClient {
     getPriceHistory(query: PriceHistoryQuery, options?: {
         signal?: AbortSignal;
     }): Promise<PriceHistoryResponse>;
-    getPublicCatalog<T = unknown>(kind: "models" | "packages", options?: {
+    getPublicCatalog<T = unknown>(kind: "models" | "packages" | "onboarding", options?: {
         signal?: AbortSignal;
     }): Promise<T>;
     guestIdentity(): string | null;
@@ -2572,6 +2572,7 @@ export class CommitHandle {
     canSign(signer?: CommitSigner): boolean;
     // (undocumented)
     close(): void;
+    get groupPlan(): GroupPlan;
     get groupView(): CommitRefView;
     get kind(): CommitKind;
     get members(): CommitHandle[];
@@ -2805,6 +2806,7 @@ export function createPaymentClient(wallet: Wallets & {
 export function createProviderCredentialAdapter(input: {
     provider: string;
     environment: string;
+    instanceId: string;
     getCredential(): Promise<ProviderCredential | null>;
     getSubject(): string | null;
     signOut?: () => Promise<void>;
@@ -3809,7 +3811,6 @@ export type ProviderCredential = {
     provider: string;
     tokenKind?: string;
     providerToken: string;
-    keyId?: string;
 };
 
 // @public (undocumented)
@@ -4197,7 +4198,7 @@ export type SessionSnapshot = Readonly<{
 }>;
 
 // @public
-export function shortAddress(value: string, visible?: {
+export function shortAddress(given: string, visible?: {
     head?: number;
     tail?: number;
 }): string;
@@ -4408,11 +4409,11 @@ export const SUPPORTED_CHAINS: readonly [{
     readonly ticker: "SEP";
 }, {
     readonly id: 59144;
-    readonly name: "Linea Mainnet";
+    readonly name: "Linea";
     readonly ticker: "LINEA";
 }, {
     readonly id: 59141;
-    readonly name: "Linea Sepolia Testnet";
+    readonly name: "Linea Sepolia";
     readonly ticker: "LINEA";
 }, {
     readonly id: 143;

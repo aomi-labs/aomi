@@ -23,13 +23,10 @@ import { CheckLine, Fit } from "@/sidebar/activity/check-line";
 import { PhaseBar } from "@/sidebar/activity/phase-bar";
 import { ChangeRow } from "@/sidebar/activity/wallet-impact";
 import { AomiButton } from "@/ui/aomi/button";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { listGroupClass } from "@/ui/aomi/list-group";
-import {
-  SheetAlert,
-  SheetHeader,
-  WaitingButton,
-} from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
+import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import { useAomiWalletKit } from "@/wallet/context";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { utf8ToBase64 } from "@/wallet/account/encoding";
@@ -342,26 +339,25 @@ export function RuleChangeCard({
         </p>
       ) : null}
       {failure && !stale ? (
-        <SheetAlert>
-          {rulesFailure(failure, "Couldn’t do that. Try again.")}
-        </SheetAlert>
+        <Notice>{rulesFailure(failure, "Couldn’t do that. Try again.")}</Notice>
       ) : null}
       {stale ? (
-        <div
-          role="alert"
-          className="rounded-control bg-aomi-warning-tint type-meta flex items-center justify-between gap-3 px-3 py-2"
+        <Notice
+          tone="warning"
+          action={
+            <AomiButton
+              variant="primary"
+              size="sm"
+              onClick={() =>
+                void signOutAndDisconnect(kit).catch(() => undefined)
+              }
+            >
+              Sign in again
+            </AomiButton>
+          }
         >
-          <span>For a rule change, sign in again.</span>
-          <AomiButton
-            variant="primary"
-            size="sm"
-            onClick={() =>
-              void signOutAndDisconnect(kit).catch(() => undefined)
-            }
-          >
-            Sign in again
-          </AomiButton>
-        </div>
+          For a rule change, sign in again.
+        </Notice>
       ) : null}
       <footer
         className={cn(
@@ -371,7 +367,8 @@ export function RuleChangeCard({
       >
         <AomiButton
           variant="danger"
-          className="rounded-control h-10 min-w-0"
+          size="lg"
+          className="min-w-0"
           disabled={busy !== null || !left}
           onClick={() =>
             void run("decline", () =>
@@ -385,7 +382,8 @@ export function RuleChangeCard({
         </AomiButton>
         <AomiButton
           variant="primary"
-          className="rounded-control h-10 min-w-0"
+          size="lg"
+          className="min-w-0"
           aria-label={label[0]}
           title={label[0]}
           disabled={busy !== null || Boolean(problem) || !left}
@@ -538,7 +536,8 @@ export function RuleChangePanel({
     header = { title: state.title, description: state.detail };
     body = (
       <AomiButton
-        className="h-10 w-full"
+        size="lg"
+        className="w-full"
         onClick={() => {
           setState({ step: "loading" });
           setReload((count) => count + 1);
@@ -599,7 +598,7 @@ export function RuleChangePanel({
         data-rule-change-panel={
           state.step === "ready" ? state.change.state : state.step
         }
-        className="flex min-h-0 flex-col items-center gap-4 overflow-y-auto px-5 pb-5"
+        className={cn(sheetBody, "items-center")}
       >
         {body}
       </section>

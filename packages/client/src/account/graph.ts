@@ -37,7 +37,6 @@ export type AccountGraphWallet = {
   linkedVia:
     | "siwe"
     | "siws"
-    | "para"
     | "privy"
     | "challenge"
     | "import"

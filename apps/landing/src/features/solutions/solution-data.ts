@@ -593,7 +593,7 @@ export const walletsSolution: SolutionConfig = {
       name: "Client adapters",
       badge: "TYPESCRIPT",
       title: "Bind the signer once",
-      body: "Connect wagmi, Para, Privy, Safe, or Turnkey through one execution boundary.",
+      body: "Connect wagmi, Privy, Safe, or Turnkey through one execution boundary.",
       href: "/products/rest-apis",
     },
   ],

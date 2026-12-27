@@ -1,43 +1,38 @@
 "use client";
 
-// Trace rows use a coordinated 200/340/420ms sequence.
-import {
-  type FC,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { CaretDownIcon } from "@/icons/ui-icons";
+import {
+  DURATION,
+  EASE,
+  still,
+  useIsomorphicLayoutEffect,
+} from "@/ui/aomi/motion";
 
-const EASE = "cubic-bezier(.22,.8,.26,1)";
-
-export const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
-const still = (): boolean =>
-  typeof window === "undefined" ||
-  typeof window.matchMedia !== "function" ||
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-  typeof Element.prototype.animate !== "function";
-
+/** One gesture. With its delay it is over within 250 ms. */
 export const move = (
   el: Element,
   frames: Keyframe[] | PropertyIndexedKeyframes,
-  duration: number,
   options: KeyframeAnimationOptions = {},
 ): Animation | null =>
-  still() ? null : el.animate(frames, { duration, easing: EASE, ...options });
+  still()
+    ? null
+    : el.animate(frames, {
+        duration: DURATION.slow,
+        easing: EASE,
+        ...options,
+      });
 
-/** Old content fades out in place while the new content fades in. */
+/** The old line rolls up and out while the new one rolls in under it. */
 export const Swap: FC<{
   id: string;
+  /** What it says, when that can change on the same line. */
+  words?: string;
   className?: string;
   children: ReactNode;
-}> = ({ id, className, children }) => {
+}> = ({ id, words, className, children }) => {
   const box = useRef<HTMLSpanElement>(null);
   const body = useRef<HTMLSpanElement>(null);
   const last = useRef<{ id: string; html: string } | null>(null);
@@ -49,7 +44,7 @@ export const Swap: FC<{
     if (before && before.id !== id && box.current && !reduced) {
       const ghost = document.createElement("span");
       ghost.className =
-        "pointer-events-none absolute left-0 top-0 max-w-full truncate";
+        "pointer-events-none absolute left-0 top-0 whitespace-nowrap";
       ghost.setAttribute("aria-hidden", "true");
       ghost.innerHTML = before.html;
       box.current.append(ghost);
@@ -57,27 +52,25 @@ export const Swap: FC<{
         ghost,
         [
           { opacity: 1, translate: "0 0" },
-          { opacity: 0, translate: "0 -5px" },
+          { opacity: 0.6, offset: 0.7 },
+          { opacity: 0, translate: "0 -110%" },
         ],
-        170,
         { fill: "forwards" },
       );
       if (out) out.onfinish = () => ghost.remove();
       else ghost.remove();
-      move(
-        el,
-        [
-          { opacity: 0, translate: "0 6px" },
-          { opacity: 1, translate: "0 0" },
-        ],
-        300,
-        { delay: 70, fill: "backwards" },
-      );
+      move(el, [{ translate: "0 100%" }, { translate: "0 0" }]);
     }
     last.current = { id, html: reduced ? "" : el.innerHTML };
-  }, [id]);
+  }, [id, words]);
   return (
-    <span ref={box} className={cn("relative block min-w-0", className)}>
+    <span
+      ref={box}
+      className={cn(
+        "relative block min-w-0 overflow-x-visible overflow-y-clip",
+        className,
+      )}
+    >
       <span ref={body} className="block truncate">
         {children}
       </span>
@@ -125,20 +118,59 @@ export function useFlip<T extends HTMLElement>() {
         const before = lefts.current.get(key);
         placed.set(key, el.offsetLeft);
         if (before !== undefined && Math.abs(before - el.offsetLeft) > 0.5)
-          move(
-            el,
-            [
-              { translate: `${before - el.offsetLeft}px 0` },
-              { translate: "0 0" },
-            ],
-            320,
-          );
+          move(el, [
+            { translate: `${before - el.offsetLeft}px 0` },
+            { translate: "0 0" },
+          ]);
         else if (before === undefined && lefts.current.size > 0 && left >= 0)
-          move(el, [{ opacity: 0 }, { opacity: 1 }], 280);
+          move(el, [{ opacity: 0 }, { opacity: 1 }]);
       });
       lefts.current = placed;
     });
   });
+  return ref;
+}
+
+/** Was live a moment ago and has finished since, as this same step. */
+export function useJustDone(id: string, live: boolean): boolean {
+  const seen = useRef<string>(undefined);
+  if (live) seen.current = id;
+  return !live && seen.current === id;
+}
+
+/**
+ * What a list opens to comes in line after line. With `peel` it leaves the
+ * same way, from the bottom up.
+ */
+export function useCascade<T extends HTMLElement>(
+  open: boolean,
+  { peel = false, live = false }: { peel?: boolean; live?: boolean } = {},
+) {
+  const ref = useRef<T>(null);
+  const was = useRef(open);
+  const running = useRef<(Animation | null)[]>([]);
+  useIsomorphicLayoutEffect(() => {
+    const box = ref.current;
+    if (!box || was.current === open) return;
+    was.current = open;
+    running.current.forEach((animation) => animation?.cancel());
+    running.current = [];
+    if (!open && !peel) return;
+    const lines = [...box.children];
+    // A live list opens at its end.
+    const first = live ? Math.max(0, lines.length - 5) : 0;
+    running.current = lines.map((line, index) =>
+      open
+        ? move(line, [{ opacity: 0, translate: "0 -8px" }, {}], {
+            delay: Math.min(8, Math.max(0, index - first)) * 12,
+            fill: "backwards",
+          })
+        : move(line, [{}, { opacity: 0, translate: "0 -6px" }], {
+            delay: Math.min(6, lines.length - 1 - index) * 10,
+            fill: "forwards",
+          }),
+    );
+  }, [open]);
   return ref;
 }
 
@@ -155,15 +187,15 @@ export const Grow: FC<{ animate: boolean; children: ReactNode }> = ({
     first.current = false;
     const height = `${el.offsetHeight}px`;
     el.style.overflow = "hidden";
-    const anim = move(
-      el,
-      [
-        { height: "0px", opacity: 0 },
-        { height, opacity: 0, offset: 0.45 },
-        { height, opacity: 1 },
-      ],
-      420,
-    );
+    const anim = move(el, [
+      { height: "0px", opacity: 0 },
+      { height, opacity: 1 },
+    ]);
+    if (el.firstElementChild)
+      move(el.firstElementChild, [
+        { translate: "0 100%" },
+        { translate: "0 0" },
+      ]);
     const done = () => {
       el.style.overflow = "";
     };
@@ -187,14 +219,10 @@ export const Arrive: FC<{
   const first = useRef(animate);
   useIsomorphicLayoutEffect(() => {
     if (ref.current && first.current)
-      move(
-        ref.current,
-        [
-          { opacity: 0, translate: "0 6px" },
-          { opacity: 1, translate: "0 0" },
-        ],
-        360,
-      );
+      move(ref.current, [
+        { opacity: 0, translate: "0 6px" },
+        { opacity: 1, translate: "0 0" },
+      ]);
     first.current = false;
   }, []);
   return (
@@ -203,30 +231,6 @@ export const Arrive: FC<{
     </div>
   );
 };
-
-/** Grid-row fold: closed rows take no space and cannot be focused. */
-export const Fold: FC<{
-  open: boolean;
-  className?: string;
-  children: ReactNode;
-}> = ({ open, className, children }) => (
-  <div
-    aria-hidden={!open}
-    inert={!open}
-    className={cn(
-      "grid w-full transition-[grid-template-rows,opacity] duration-[200ms] motion-reduce:transition-none",
-      open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-      className,
-    )}
-    style={{ transitionTimingFunction: EASE }}
-  >
-    {/* The clip box reaches 8px past each side so the rows' focus outlines and
-        optically nudged icons are not cut; content keeps its position. */}
-    <div className="relative -mx-2 min-h-0 overflow-hidden px-2">
-      {children}
-    </div>
-  </div>
-);
 
 /**
  * An opened list scrolls under soft edges. Workflow sheets use one flat list.
@@ -253,7 +257,7 @@ export const StepWindow: FC<{
   children,
 }) => {
   const viewport = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
+  const body = useCascade<HTMLDivElement>(open, { live });
   const top = useRef<HTMLSpanElement>(null);
   const bottom = useRef<HTMLSpanElement>(null);
   const follow = useRef(live);
@@ -275,7 +279,7 @@ export const StepWindow: FC<{
       if (!el || !follow.current) return;
       const left = el.scrollHeight - el.clientHeight - el.scrollTop;
       if (left <= 0) return edges();
-      el.scrollTop += still() ? left : Math.max(1, left * 0.16);
+      el.scrollTop += still() ? left : Math.max(1, left * 0.3);
       edges();
       frame.current = requestAnimationFrame(step);
     };
@@ -298,7 +302,7 @@ export const StepWindow: FC<{
       ];
       const heights = rows.map((row) => row.scrollHeight);
       const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-      const limit = flat ? 4 : 5;
+      const limit = 4;
       const next =
         Math.round(Math.min(flat ? 276 : 320, sum(heights.slice(-limit)))) + 14;
       setCap(
@@ -330,14 +334,10 @@ export const StepWindow: FC<{
     if (!el || was.current === expanded || cap === null) return;
     was.current = expanded;
     const full = `${el.scrollHeight}px`;
-    move(
-      el,
-      [
-        { maxHeight: expanded ? `${cap}px` : full },
-        { maxHeight: expanded ? full : `${cap}px` },
-      ],
-      380,
-    );
+    move(el, [
+      { maxHeight: expanded ? `${cap}px` : full },
+      { maxHeight: expanded ? full : `${cap}px` },
+    ]);
     edges();
   }, [expanded, cap]);
 
@@ -354,7 +354,7 @@ export const StepWindow: FC<{
           role={capped ? "group" : undefined}
           aria-label={capped ? "Steps" : undefined}
           className={cn(
-            "aui-working-trace-scroll rounded-control",
+            "aui-working-trace-scroll rounded-control -mr-1.5 pr-1.5",
             capped ? "overflow-y-auto" : "overflow-hidden",
           )}
           style={{ maxHeight: capped ? cap : undefined }}
@@ -363,8 +363,7 @@ export const StepWindow: FC<{
             ref={body}
             className={cn(
               "py-1",
-              !flat &&
-                "border-aomi-border ml-[7px] border-l-[1.5px] pl-[17.5px]",
+              !flat && "border-aomi-border ml-[7.5px] border-l pl-[17.5px]",
             )}
           >
             {children}

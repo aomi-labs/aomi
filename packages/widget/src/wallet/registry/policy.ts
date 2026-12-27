@@ -168,7 +168,6 @@ function expectedIsHealEligible(
   return (
     state.heal.suppressionReason === "provider-social-login" ||
     state.heal.suppressionReason === "provider-auth-modal" ||
-    state.heal.suppressionReason === "provider-evm-connect-fallback" ||
     state.heal.suppressionReason === "provider-account-modal"
   );
 }
@@ -285,16 +284,10 @@ export function planDisconnect(
     if (families.includes("svm")) {
       commands.push({ kind: "svm/disconnect" });
     }
-    if (event.family === "all") commands.push({ kind: "provider/logout" });
     return commands;
   }
 
-  const commands: RegistryCommand[] = event.uids.map((uid) => ({
-    kind: "wagmi/disconnect",
-    uid,
-  }));
-  if (event.isProviderOwnedAccount && !event.othersRemain) {
-    commands.push({ kind: "provider/logout" });
-  }
-  return commands;
+  return event.uids
+    .filter((uid) => uid !== state.embeddedSession.uid)
+    .map((uid) => ({ kind: "wagmi/disconnect", uid }));
 }

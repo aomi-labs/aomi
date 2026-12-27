@@ -4,15 +4,14 @@ import {
 } from "@/wallet/account/types";
 import { type WalletRow } from "@/wallet/composer/wallet-state";
 import { type AomiSessionIdentity } from "@/wallet/types";
+import { plural } from "@/lib/format";
 
 export function walletConnectionSummary(wallets: readonly WalletRow[]): string {
   const linked = wallets.filter((wallet) => wallet.linked);
   const linkedOffline = linked.filter((wallet) => !wallet.connected).length;
 
   if (linked.length > 0) {
-    const linkedLabel = `${linked.length} linked ${
-      linked.length === 1 ? "wallet" : "wallets"
-    }`;
+    const linkedLabel = plural(linked.length, "wallet");
     if (linkedOffline > 0) {
       return `${linkedLabel} · ${linkedOffline} not connected on this device`;
     }
@@ -21,9 +20,9 @@ export function walletConnectionSummary(wallets: readonly WalletRow[]): string {
 
   const connected = wallets.filter((wallet) => wallet.connected).length;
   if (connected > 0) {
-    return `${connected} ${connected === 1 ? "wallet" : "wallets"} connected on this device`;
+    return `${plural(connected, "wallet")} connected on this device`;
   }
-  return "No wallets linked yet";
+  return "No wallets yet";
 }
 
 export function visibleSignInMethods(
@@ -49,7 +48,7 @@ export function providerEmailDisplayHint(
   const label = identity.primaryLabel?.trim();
   if (
     identity.status !== "connected" ||
-    (provider !== "privy" && provider !== "para") ||
+    provider !== "privy" ||
     !subject ||
     !label ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(label)
@@ -68,7 +67,7 @@ export function accountDisplayName(
   user: AomiUserRef | undefined,
   displayEmailHint?: string,
 ): string {
-  const generatedProviderName = /^(privy|para) user$/i.test(
+  const generatedProviderName = /^privy user$/i.test(
     user?.displayName?.trim() ?? "",
   );
   const email =

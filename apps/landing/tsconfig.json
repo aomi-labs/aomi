@@ -58,12 +58,6 @@
       "@assistant-ui/react-markdown/*": [
         "./node_modules/@assistant-ui/react-markdown/*"
       ],
-      "@getpara/react-sdk": [
-        "./node_modules/@getpara/react-sdk"
-      ],
-      "@getpara/react-sdk/*": [
-        "./node_modules/@getpara/react-sdk/*"
-      ],
       "@tanstack/react-query": [
         "./node_modules/@tanstack/react-query"
       ],

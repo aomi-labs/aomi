@@ -18,6 +18,8 @@ sources_of_truth:
 
 ## Main Surface
 
+- `Aomi.tx` accepts hexadecimal calldata and sends it as `data.raw` with an empty signature and argument list to `evm_stage_tx`. The client sends revision 1 TypeScript to `/v1/run` and simulates the staged steps.
+
 - `AomiClient` wraps the backend HTTP and SSE APIs behind a single class.
 - The client normalizes API URL construction, session headers, API-key headers, and common fetch error handling.
 - Shared types for chat, state, threads, system events, simulation, and wallet results live in `packages/client/src/types.ts`.
@@ -57,3 +59,7 @@ A Build is simulated and committed as the agent its `origin.agent` seals.
 
 - [client-runtime/facts/react-runtime.md](../../client-runtime/facts/react-runtime.md)
 - [client-runtime/facts/cli.md](../../client-runtime/facts/cli.md)
+
+Portal calls `Aomi.raw.getPublicCatalog("onboarding")` on its own origin to
+request public opening questions. The transport omits credentials and thread
+headers and supports aborting the read when the account changes.

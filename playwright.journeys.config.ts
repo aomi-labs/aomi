@@ -62,7 +62,6 @@ function localHosts() {
       env: {
         VITE_AOMI_API_URL: portal,
         VITE_AOMI_AGENT: "aomi/main",
-        VITE_PARA_API_KEY: "ci-fixture-not-a-secret",
       },
       timeout: 120_000,
       reuseExistingServer: !process.env.CI,
@@ -73,7 +72,8 @@ function localHosts() {
 const desktop = { width: 1440, height: 1000 };
 // Embeds take their agent from props, not from the page URL, and carry no
 // analytics.
-const portalOnly = /(?:url-agent-context|analytics-consent)\.spec\.ts$/;
+const portalOnly =
+  /(?:url-agent-context|onboarding|analytics-consent)\.spec\.ts$/;
 
 export default defineConfig<JourneyOptions>({
   testDir: "tests/e2e",

@@ -24,6 +24,22 @@ describe("public catalog transport", () => {
     expect(init.signal).toBe(signal);
   });
 
+  it("loads public guest suggestions without an account or thread", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(Response.json({ suggestions: [] }));
+    const client = new AomiClient({
+      baseUrl: "https://portal.example",
+      fetch: fetcher,
+    });
+    await client.getPublicCatalog("onboarding");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0][0])).toBe(
+      "https://portal.example/api/onboarding",
+    );
+    expect(fetcher.mock.calls[0][1].credentials).toBe("omit");
+  });
+
   it("reads skills from the packages feed", async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ packages: [] }));
     const client = new AomiClient({

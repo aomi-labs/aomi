@@ -17,8 +17,8 @@ export const dataTable = {
   frame:
     "border-aomi-border bg-aomi-raised rounded-card overflow-x-auto border",
   table: "w-full border-collapse text-left type-meta",
-  /** The header band: plain grey, muted 12px labels. */
-  head: "bg-aomi-surface text-aomi-muted type-meta font-medium",
+  /** The header band: plain grey, labels one step darker than muted. */
+  head: "bg-aomi-surface text-aomi-muted-strong type-meta font-medium",
   /** A header cell (or a grid header row's horizontal padding). */
   th: "h-9 whitespace-nowrap px-4 text-left align-middle font-medium",
   /** A grid header row: `head` + this. */
@@ -30,5 +30,5 @@ export const dataTable = {
   rowInteractive: "hover:bg-aomi-hover cursor-pointer transition-colors",
   td: "aomi-row-padding align-middle",
   /** A day or group label between rows. */
-  group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 type-meta font-medium",
+  group: "bg-aomi-surface text-aomi-muted-strong px-4 py-1.5 type-meta font-medium",
 } as const;

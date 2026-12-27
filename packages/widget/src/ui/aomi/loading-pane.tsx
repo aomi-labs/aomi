@@ -1,10 +1,15 @@
 import { cn } from "@/lib/cn";
 import { CircleNotchIcon } from "@/icons/ui-icons";
+import { listGroupClass } from "./list-group";
+import { FadeNext } from "./motion";
+
+/** A fast load is over before its placeholder shows. */
+export const loadingIn =
+  "animate-in-fade [animation-delay:var(--aomi-stagger)]";
 
 /**
- * The one loading state for a pane or section: a quiet spinner centered on
- * both axes of whatever space its flex parent gives it. The label is for
- * screen readers only.
+ * A quiet spinner in the middle of a popup or a small box. A page or a list
+ * loads as `LoadingRows`. The label is for screen readers only.
  */
 export function LoadingPane({
   label,
@@ -19,6 +24,7 @@ export function LoadingPane({
       aria-label={label}
       className={cn(
         "flex min-h-32 w-full flex-1 items-center justify-center",
+        loadingIn,
         className,
       )}
     >
@@ -26,6 +32,7 @@ export function LoadingPane({
         aria-hidden="true"
         className="text-aomi-muted size-5 animate-spin motion-reduce:animate-none"
       />
+      <FadeNext />
     </div>
   );
 }
@@ -68,6 +75,58 @@ export function SkeletonRow({
         <LoadingLine className="w-16" />
         <LoadingLine className="w-10" />
       </span>
+    </div>
+  );
+}
+
+/**
+ * A list, a section or (with `header`) a page before its data: grey rows
+ * where the real ones land, which then fade in.
+ */
+export function LoadingRows({
+  label,
+  rows = 3,
+  header = false,
+  flat = false,
+  mark,
+  className,
+}: {
+  label: string;
+  rows?: number;
+  /** A title and a line under it come first. */
+  header?: boolean;
+  /** Rows straight on the page, not in a card. */
+  flat?: boolean;
+  mark?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      className={cn("flex w-full flex-col gap-6", loadingIn, className)}
+    >
+      {header ? (
+        <div className="flex flex-col gap-2">
+          <LoadingLine className="h-6 w-40" />
+          <LoadingLine className="w-2/3 max-w-md" />
+        </div>
+      ) : null}
+      <div
+        className={cn(
+          "divide-aomi-border-soft divide-y",
+          !flat && listGroupClass,
+        )}
+      >
+        {Array.from({ length: rows }, (_, row) => (
+          <SkeletonRow
+            key={row}
+            mark={mark}
+            className={flat ? "px-0 py-3.5" : undefined}
+          />
+        ))}
+      </div>
+      <FadeNext />
     </div>
   );
 }

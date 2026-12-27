@@ -97,11 +97,11 @@ describe("createAccountSessionProvider", () => {
     const adapter = createProviderCredentialAdapter({
       provider: "fake-provider",
       environment: "TEST",
+      instanceId: "test-app",
       getSubject: () => "subject-1",
       getCredential: async () => ({
         provider: "fake-provider",
         providerToken: "signed-token",
-        keyId: "key-1",
       }),
     });
     const provider = createAccountSessionProvider({
@@ -121,48 +121,76 @@ describe("createAccountSessionProvider", () => {
           provider: "fake-provider",
           environment: "TEST",
           provider_token: "signed-token",
-          key_id: "key-1",
+          expected_subject: "subject-1",
+          instance_id: "test-app",
         }),
       }),
     );
   });
 
-  it("stages a JWT credential when the provider SDK has not exposed its subject", async () => {
-    const providerToken = [
-      "header",
-      Buffer.from(JSON.stringify({ sub: "delayed-subject" })).toString(
-        "base64url",
-      ),
-      "signature",
-    ].join(".");
-    const getCredential = vi.fn().mockResolvedValue({
-      provider: "para",
-      providerToken,
-      keyId: "key-1",
+  it("requires a stable subject and isolates sessions by app and environment", async () => {
+    let subject: string | null = null;
+    const getCredential = vi.fn(async () => {
+      subject = "changed";
+      return { provider: "privy", providerToken: "unused" };
     });
-    const fetchImpl = vi.fn(async () =>
-      Response.json({
-        access_token: "provider-wst",
-        expires_at: 2_000_000_000,
-      }),
-    );
-    const adapter = createProviderCredentialAdapter({
-      provider: "para",
-      environment: "BETA",
-      getSubject: () => null,
-      getCredential,
-    });
+    const adapter = (instanceId: string, environment = "prod") =>
+      createProviderCredentialAdapter({
+        instanceId,
+        environment,
+        provider: "privy",
+        getSubject: () => subject,
+        getCredential,
+      });
+    const auth = adapter("first");
+    const fetchImpl = vi.fn();
     const provider = createAccountSessionProvider({
       baseUrl: "https://portal.example",
-      adapter,
+      adapter: auth,
       fetch: fetchImpl,
-      now: () => 1_900_000_000_000,
     });
+    await expect(provider()).rejects.toThrow("identity is unavailable");
+    expect(getCredential).not.toHaveBeenCalled();
+    subject = "same";
+    expect(auth.getFingerprint()).not.toEqual(
+      adapter("other").getFingerprint(),
+    );
+    expect(auth.getFingerprint()).not.toEqual(
+      adapter("first", "test").getFingerprint(),
+    );
+    await expect(provider()).rejects.toThrow("credential is unavailable");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
 
-    await expect(provider()).resolves.toBe("provider-wst");
-    await expect(provider()).resolves.toBe("provider-wst");
-    expect(getCredential).toHaveBeenCalledOnce();
-    expect(fetchImpl).toHaveBeenCalledOnce();
+  it("revokes a late provider exchange when the SDK subject has changed", async () => {
+    let subject = "first";
+    const fetchImpl = vi.fn(async () => {
+      subject = "second";
+      return Response.json({
+        access_token: "stale",
+        expires_at: 2_000_000_000,
+      });
+    });
+    const adapter = createProviderCredentialAdapter({
+      provider: "privy",
+      instanceId: "test-app",
+      environment: "prod",
+      getSubject: () => subject,
+      getCredential: async () => ({
+        provider: "privy",
+        providerToken: "fixture",
+      }),
+    });
+    await expect(
+      adapter.exchange({ baseUrl: "https://portal.example", fetch: fetchImpl }),
+    ).rejects.toThrow("superseded");
+    expect(fetchImpl).toHaveBeenLastCalledWith(
+      "https://portal.example/api/auth/widget/session",
+      expect.objectContaining({
+        method: "DELETE",
+        headers: { Authorization: "Bearer stale" },
+      }),
+    );
   });
 
   it("deduplicates concurrent exchange and refreshes before expiry", async () => {
@@ -461,6 +489,7 @@ describe("createAccountSessionProvider", () => {
     const adapter = createProviderCredentialAdapter({
       provider: "fake-provider",
       environment: "TEST",
+      instanceId: "test-app",
       getSubject: () => "subject-1",
       getCredential: async () => ({
         provider: "fake-provider",

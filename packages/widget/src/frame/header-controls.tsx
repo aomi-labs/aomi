@@ -8,10 +8,11 @@ import {
   MoonIcon,
   SunIcon,
 } from "@/icons/ui-icons";
+import { cn } from "@/lib/cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { NetworkSelect } from "@/controls/network-select";
 import { useActivityPanel } from "@/sidebar/activity/activity-panel-context";
-import { useShellTransport } from "@/account/transport";
+import { useDark } from "@/account/use-dark";
 import { useSettings } from "@/account/use-settings";
 
 /**
@@ -24,15 +25,25 @@ const headerButtonClass =
 /** Names each icon on hover; the span keeps the tip working on a disabled button. */
 function HeaderTip({
   label,
+  chat = false,
   children,
 }: {
   label: string;
+  /** Leaves a phone's header on a page, where the title needs the room. */
+  chat?: boolean;
   children: ReactNode;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="inline-flex">{children}</span>
+        <span
+          className={cn(
+            "inline-flex",
+            chat && "group-data-page/header:max-md:hidden",
+          )}
+        >
+          {children}
+        </span>
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
@@ -61,25 +72,17 @@ export function HeaderControls({
   showActivity?: boolean;
   showNetwork?: boolean;
 }) {
-  const { settings, updateSetting } = useSettings();
-  const { themeRoot } = useShellTransport();
+  const { updateSetting } = useSettings();
   const activity = useActivityPanel();
 
-  // Resolve "auto" against the applied class so the toggle flips what you see.
-  const isDark =
-    settings.colorMode === "dark" ||
-    (settings.colorMode === "auto" &&
-      typeof document !== "undefined" &&
-      (themeRoot ?? document.documentElement).classList.contains("dark"));
+  const isDark = useDark();
 
   return (
     // On phones the network pill drops its label so every control fits.
     <div className="flex min-w-0 items-center gap-1 md:gap-2.5">
       {showNetwork ? (
         <>
-          <NetworkSelect
-            className="bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover hover:text-aomi-fg data-[state=open]:bg-aomi-fill-hover h-8 rounded-full border border-transparent pl-2 pr-2.5 type-meta font-medium focus-visible:ring-0 max-md:mr-1 max-md:h-9 max-md:[&>span.truncate]:sr-only"
-          />
+          <NetworkSelect className="bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover hover:text-aomi-fg data-[state=open]:bg-aomi-fill-hover type-meta h-8 rounded-full border border-transparent pr-2.5 pl-2 font-medium focus-visible:ring-0 max-md:mr-1 max-md:h-9 max-md:[&>span.truncate]:sr-only" />
           {showLibrary || showSettings || showTheme || showActivity ? (
             <span
               aria-hidden="true"
@@ -94,7 +97,7 @@ export function HeaderControls({
             type="button"
             onClick={onOpenPackages}
             className={headerButtonClass}
-            aria-label="Open capability library"
+            aria-label="Open Library"
           >
             <BooksIcon size={20} />
           </button>
@@ -113,7 +116,7 @@ export function HeaderControls({
         </HeaderTip>
       ) : null}
       {showTheme ? (
-        <HeaderTip label={isDark ? "Light mode" : "Dark mode"}>
+        <HeaderTip chat label={isDark ? "Light mode" : "Dark mode"}>
           <ThemeSwitch
             dark={isDark}
             onToggle={() =>
@@ -124,6 +127,7 @@ export function HeaderControls({
       ) : null}
       {showActivity ? (
         <HeaderTip
+          chat
           label={
             !activity.worthShowing
               ? "No activity yet"
@@ -155,7 +159,7 @@ export function HeaderControls({
               <span
                 aria-hidden="true"
                 data-testid="activity-review-dot"
-                className="bg-aomi-accent ring-aomi-bg absolute right-1 top-1 size-2 rounded-full ring-2"
+                className="bg-aomi-fg ring-aomi-bg absolute top-1 right-1 size-2 rounded-full ring-2"
               />
             ) : null}
           </button>

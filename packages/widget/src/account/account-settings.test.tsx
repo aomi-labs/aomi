@@ -34,9 +34,9 @@ function readyWallets(): WalletRow[] {
       family: "evm",
       address: CONNECTED_EVM.toLowerCase(),
       kind: "external",
-      walletName: "Para",
-      provider: "para",
-      connectionId: "para-evm",
+      walletName: "Privy",
+      provider: "privy",
+      connectionId: "privy-evm",
       linkedWalletId: "linked-evm",
       state: "ready",
       connected: true,
@@ -117,23 +117,19 @@ describe("AccountSettings", () => {
       render(<AccountSettings />, { wrapper: AccountOverviewFixture }),
     );
     expect(screen.getByRole("status", { name: "Loading your account" }));
-    expect(screen.queryByText("Wallets & access")).toBeNull();
+    expect(screen.queryByText("Agent wallets")).toBeNull();
 
     await answer("/v1/account/agent-wallets", {
       pause_all: true,
       version: 2,
       wallets: [],
     });
-    expect(await screen.findByText("Wallets & access")).toBeInTheDocument();
+    expect(await screen.findByText("Agent wallets")).toBeInTheDocument();
     expect(
       screen.queryByRole("status", { name: "Loading your account" }),
     ).toBeNull();
-    expect(
-      screen.getByText("Hosted by Aomi · all paused, nothing signs"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("None yet. Create one with Add a wallet."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("All paused, nothing signs")).toBeInTheDocument();
+    expect(screen.getByText("None yet")).toBeInTheDocument();
     expect(
       vi
         .mocked(fetch)
@@ -144,7 +140,7 @@ describe("AccountSettings", () => {
     ).toEqual([["GET", "/v1/account/agent-wallets"]]);
   });
 
-  it("closes account settings before signing out and drops its errors", async () => {
+  it("keeps account settings open on a failed sign-out", async () => {
     const order: string[] = [];
     const onClose = vi.fn(() => order.push("close"));
     walletKit.signOutAccount.mockImplementationOnce(async () => {
@@ -159,9 +155,9 @@ describe("AccountSettings", () => {
 
     await click(await screen.findByRole("button", { name: "Sign out" }));
 
-    expect(order).toEqual(["close", "sign-out"]);
+    expect(order).toEqual(["sign-out"]);
     expect(walletKit.disconnect).toHaveBeenCalledWith({ family: "all" });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Unauthorized")).toBeVisible();
   });
 
   it("closes after deleting the account but stays open if deletion fails", async () => {

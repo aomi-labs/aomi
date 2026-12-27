@@ -116,7 +116,7 @@ describe("WalletReview", () => {
         review_digest: "review-1",
       },
       review: {
-        version: 1,
+        version: 3,
         revision: 1,
         digest: "review-1",
         request,
@@ -181,11 +181,23 @@ describe("WalletReview", () => {
     const { rerender } = render(<ActivitySidebar />);
 
     expect(screen.getAllByTestId("activity-transaction")).toHaveLength(2);
-    expect(screen.getAllByTestId("asset-effect")[0]).toHaveTextContent("−100");
-    expect(screen.getAllByTestId("asset-effect")[1]).toHaveTextContent("+100");
+    const [active, queued] = screen.getAllByTestId("activity-transaction");
+    expect(within(active!).getByText("Commit")).toBeInTheDocument();
+    expect(within(queued!).getByText("Queued")).toBeInTheDocument();
     expect(
-      screen.getAllByTestId("asset-effect")[1]!.querySelector("button[title]"),
-    ).toHaveAttribute("title", "100.000118");
+      within(queued!).getByTitle("Waiting for previous transaction"),
+    ).toBeInTheDocument();
+    expect(queued!.querySelector("[data-active-phase]")).toBeNull();
+    expect(queued!).not.toHaveAttribute("aria-description");
+    expect(
+      within(queued!).getByRole("list", {
+        name: /signing: not signed.*Waiting for previous transaction/,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId("asset-effect")[0]).toHaveTextContent("−100");
+    expect(screen.getAllByTestId("asset-effect")[1]).toHaveTextContent(
+      "+100.0001",
+    );
     expect(screen.getAllByTestId(testIds.txReview)).toHaveLength(1);
     fireEvent.click(
       screen.getByRole("button", { name: "Send 2 transactions" }),
@@ -622,7 +634,7 @@ describe("WalletReview", () => {
     runtime.commits = [commit];
     render(<ActivitySidebar />);
 
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(screen.queryByText(/Confirmed on chain/)).toBeNull();
     expect(screen.queryByTitle(/Confirmed on chain/)).toBeNull();
     // The row agrees: signed, still in To sign, not a confirmed History line.
@@ -787,7 +799,7 @@ describe("WalletReview", () => {
       "Estimated gas · 21,000 units",
     );
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
-      "−<0.00000001 ETH",
+      "−0.000000000000000001 ETH",
     );
     expect(
       screen
@@ -945,7 +957,9 @@ describe("WalletReview", () => {
     expect(cards[0]).toHaveTextContent("Approve USDC for swap");
     expect(cards[0]).not.toHaveTextContent("Spender LI.FI Diamond");
     expect(
-      within(cards[0]!).getByText("Approve USDC for swap"),
+      within(cards[0]!)
+        .getByText("Approve USDC for swap")
+        .closest("[data-card-title]"),
     ).toHaveAttribute("title", "Approve USDC for swap\nSpender LI.FI Diamond");
     expect(cards[1]).toHaveTextContent("Swap USDC to ETH");
   });
@@ -1016,7 +1030,7 @@ describe("WalletReview", () => {
     const [exact, unlimited, revoked, ...rest] =
       screen.getAllByTestId("approval-effect");
     expect(exact).toHaveTextContent(/^USDC.*0\.0075$/);
-    expect(unlimited).toHaveTextContent(/^WETH.*Unlimited$/);
+    expect(unlimited).toHaveTextContent(/^WETH.*No limit$/);
     expect(revoked).toHaveTextContent(/^DAI.*Revoked$/);
     expect(rest).toHaveLength(0);
   });
@@ -1079,12 +1093,12 @@ describe("WalletReview", () => {
 
     render(<ActivitySidebar />);
 
-    expect(screen.getByText("NFT minted")).toBeInTheDocument();
+    expect(screen.getByText("Expected NFT mint")).toBeInTheDocument();
     expect(screen.getByText("Aomi Founders #42")).toBeInTheDocument();
-    expect(screen.getByText("Collectible minted")).toBeInTheDocument();
+    expect(screen.getByText("Expected collectible mint")).toBeInTheDocument();
     expect(screen.getByText("+3 × Aomi Pass #7")).toBeInTheDocument();
     expect(screen.getByTestId("approval-effect")).toHaveTextContent(
-      /^Aomi Pass\s*Entire collection · to .* · .*Allowed$/,
+      /^Aomi Pass.* can move the whole collection.*Allowed$/,
     );
   });
 
@@ -1192,7 +1206,7 @@ describe("ordered batch submission", () => {
       review_digest: "digest-1",
     },
     review: {
-      version: 1,
+      version: 3,
       revision: 1,
       digest: "digest-1",
       request,
@@ -1269,7 +1283,7 @@ describe("ordered batch submission", () => {
     expect(
       screen.getByRole("button", { name: "Send 2 transactions" }),
     ).toBeDisabled();
-    expect(screen.queryByText("Sending…")).toBeNull();
+    expect(screen.queryByText("Signing…")).toBeNull();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled(),
     );
@@ -1294,7 +1308,7 @@ describe("ordered batch submission", () => {
     rerender(<WalletReview />);
     expect(execute).toHaveBeenCalledTimes(1);
     // One button, one label while the group is in flight.
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Submit/ })).toBeNull();
 
     runtime.commits = [
@@ -1339,7 +1353,7 @@ describe("ordered batch submission", () => {
       otherChain,
     ];
     rerender(<WalletReview />);
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(execute).toHaveBeenCalledTimes(1);
 
     runtime.commits = [commit(0, "confirmed"), commit(1), otherChain];
@@ -1372,6 +1386,46 @@ describe("ordered batch submission", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([1, 2])(
+    "can reject an unavailable v%i review before an unrelated request",
+    async (version) => {
+      const execute = vi.fn();
+      controller(execute);
+      const next = commit(1);
+      runtime.commits = [
+        { ...commit(0), state: "submitted" },
+        { ...next, action: null, review: { ...next.review!, version } },
+        lone("later", "42161", "other-digest"),
+      ];
+      const { rerender } = render(<WalletReview />);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Review unavailable",
+      );
+      expect(screen.queryByRole("button", { name: /Waiting…/ })).toBeNull();
+      for (const send of screen.getAllByRole("button", { name: /Send/ })) {
+        expect(send).toBeDisabled();
+        fireEvent.click(send);
+      }
+      fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+      await waitFor(() =>
+        expect(runtime.commitController?.reject).toHaveBeenCalledWith(
+          next.commit_id,
+        ),
+      );
+      expect(execute).not.toHaveBeenCalled();
+      runtime.commits = runtime.commits.map((view) =>
+        view.commit_id === next.commit_id
+          ? { ...view, state: "rejected" }
+          : view,
+      );
+      rerender(<WalletReview />);
+      expect(screen.queryByText(/Review unavailable/)).toBeNull();
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: /Send/ })).toBeEnabled(),
+      );
+    },
+  );
+
   it("shows no transient wallet prompt line while the wallet is open", () => {
     controller(vi.fn());
     runtime.commitController = {
@@ -1379,7 +1433,7 @@ describe("ordered batch submission", () => {
       submissionPhase: () => "awaiting_wallet",
     } as unknown as CommitController;
     render(<WalletReview />);
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(
       screen.queryByText("Approve in your wallet"),
     ).not.toBeInTheDocument();

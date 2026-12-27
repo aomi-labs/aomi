@@ -476,3 +476,33 @@ export function identifyAccount(next: AnalyticsAccount) {
   account = next;
   if (client) client.then(applyIdentity, () => {});
 }
+
+/** Only fixed funnel events. No prompt, address or message content. */
+export function trackOnboarding(
+  event:
+    | "viewed"
+    | "suggestion"
+    | "advance"
+    | "refresh"
+    | "offered"
+    | "dismissed"
+    | "started"
+    | "exhausted"
+    | "signed_in"
+    | "unavailable",
+) {
+  const active = client;
+  if (active && readConsent() === "accepted")
+    void active.then(
+      (posthog) => {
+        if (
+          active === client &&
+          posthog === running &&
+          readConsent() === "accepted" &&
+          !posthog.has_opted_out_capturing()
+        )
+          posthog.capture("onboarding_" + event);
+      },
+      () => {},
+    );
+}

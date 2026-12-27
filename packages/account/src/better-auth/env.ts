@@ -15,12 +15,6 @@ export interface AccountAuthEnv {
   privyAppSecret?: string;
   privyAccessTokenVerificationKey?: string;
   privyIdentityTokenVerificationKey?: string;
-  paraAudience?: string;
-  paraJwksUrl?: string;
-  /** Server-only Para REST API key (`X-API-Key`). Used to list wallets attested
-   *  for a user via `GET /v1/wallets`. Distinct from `paraAudience` (the public
-   *  app id used as the JWT `aud`). Never expose client-side. */
-  paraApiKey?: string;
   /** The one request header the edge's host overwrites with the client IP. */
   clientIpHeader: string;
 }
@@ -63,10 +57,6 @@ export function readAccountAuthEnv(
     privyIdentityTokenVerificationKey: nonEmpty(
       env.PRIVY_IDENTITY_JWT_VERIFICATION_KEY,
     ),
-    // Para's JWT `aud` is its own id, never the public API key.
-    paraAudience: nonEmpty(env.PARA_JWT_AUDIENCE),
-    paraJwksUrl: nonEmpty(env.PARA_JWKS_URL),
-    paraApiKey: nonEmpty(env.PARA_API_SECRET_KEY),
     // Cloudflare sets CF-Connecting-IP at ingress; nothing upstream can forge it.
     clientIpHeader:
       nonEmpty(env.AOMI_CLIENT_IP_HEADER)?.toLowerCase() ?? "cf-connecting-ip",

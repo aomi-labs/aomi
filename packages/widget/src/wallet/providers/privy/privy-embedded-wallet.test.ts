@@ -30,6 +30,16 @@ describe("pickPrivyEmbeddedEvmWallet", () => {
     expect(picked?.address).toBe("0xCCCC");
   });
 
+  it("requires the selected owner when multiple embedded wallets are connected", () => {
+    const wallets = [
+      wallet({ address: "0xAAAA" }),
+      wallet({ address: "0xBBBB" }),
+    ];
+    expect(pickPrivyEmbeddedEvmWallet(wallets)).toBeUndefined();
+    expect(pickPrivyEmbeddedEvmWallet(wallets, "0xbbbb")).toBe(wallets[1]);
+    expect(pickPrivyEmbeddedEvmWallet(wallets, "0xcccc")).toBeUndefined();
+  });
+
   it("recognizes the privy-v2 embedded client type", () => {
     const picked = pickPrivyEmbeddedEvmWallet([
       wallet({ address: "0xBBBB", walletClientType: "privy-v2" }),

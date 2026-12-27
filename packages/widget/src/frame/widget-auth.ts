@@ -13,31 +13,13 @@ export type PrivyAuthOptions = {
   methods?: readonly AuthMethodId[];
 };
 
-export type ParaAuthOptions = {
-  /** Para public project key. */
-  apiKey: string;
-  /** Para environment of the key. Defaults to PROD. */
-  environment?: "PROD" | "BETA";
-  methods?: readonly AuthMethodId[];
-  appName?: string;
-  appDescription?: string;
-  appUrl?: string;
-  disableWorkers?: boolean;
-};
-
 export type AomiWidgetAuth =
   | { type: "browser_wallet" }
-  | ({ type: "privy" } & PrivyAuthOptions)
-  | ({ type: "para" } & ParaAuthOptions);
+  | ({ type: "privy" } & PrivyAuthOptions);
 
 /** Sign in with Privy. The widget loads the Privy SDK only when this is used. */
 export function privyAuth(options: PrivyAuthOptions): AomiWidgetAuth {
   return { type: "privy", ...options };
-}
-
-/** Sign in with Para. The widget loads the Para SDK only when this is used. */
-export function paraAuth(options: ParaAuthOptions): AomiWidgetAuth {
-  return { type: "para", ...options };
 }
 
 export type ResolvedWidgetAuth = {
@@ -71,29 +53,7 @@ export function resolveWidgetAuth(
       widgetAuth: { mode: "provider", provider: "privy", environment: "PROD" },
     };
   }
-  if (auth.type === "para") {
-    if (!auth.apiKey?.trim())
-      return {
-        error:
-          'auth type "para" needs apiKey: pass your public Para project key, e.g. paraAuth({ apiKey: "…" }).',
-      };
-    const environment = auth.environment === "BETA" ? "BETA" : "PROD";
-    return {
-      auth: { provider: "para", methods: auth.methods },
-      providers: {
-        para: {
-          apiKey: auth.apiKey,
-          environment,
-          appName: auth.appName,
-          appDescription: auth.appDescription,
-          appUrl: auth.appUrl,
-          disableWorkers: auth.disableWorkers,
-        },
-      },
-      widgetAuth: { mode: "provider", provider: "para", environment },
-    };
-  }
   return {
-    error: `Unknown auth type "${(auth as { type?: unknown }).type}". Use "browser_wallet", privyAuth(…) or paraAuth(…).`,
+    error: `Unknown auth type "${(auth as { type?: unknown }).type}". Use "browser_wallet" or privyAuth(…).`,
   };
 }

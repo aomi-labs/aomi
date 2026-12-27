@@ -29,9 +29,7 @@ export type AomiWidgetAuth = {
     type: "browser_wallet";
 } | ({
     type: "privy";
-} & PrivyAuthOptions) | ({
-    type: "para";
-} & ParaAuthOptions);
+} & PrivyAuthOptions);
 
 // @public
 export type AomiWidgetFeatures = {
@@ -74,20 +72,6 @@ export type AomiWidgetTheme = "light" | "dark" | "system";
 
 // @public
 export function cn(...inputs: ClassValue[]): string;
-
-// @public
-export function paraAuth(options: ParaAuthOptions): AomiWidgetAuth;
-
-// @public (undocumented)
-export type ParaAuthOptions = {
-    apiKey: string;
-    environment?: "PROD" | "BETA";
-    methods?: readonly AuthMethodId[];
-    appName?: string;
-    appDescription?: string;
-    appUrl?: string;
-    disableWorkers?: boolean;
-};
 
 // @public
 export function preloadWalletProvider(id: string): Promise<void>;

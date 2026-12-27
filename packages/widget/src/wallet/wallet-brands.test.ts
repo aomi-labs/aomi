@@ -10,7 +10,6 @@ describe("resolveWalletBrandKey", () => {
 
   it("recognizes provider wallets and ignores unknown transport names", () => {
     expect(resolveWalletBrandKey("Privy embedded wallet")).toBe("privy");
-    expect(resolveWalletBrandKey("Para")).toBe("para");
     expect(resolveWalletBrandKey("siwe")).toBeNull();
   });
 });

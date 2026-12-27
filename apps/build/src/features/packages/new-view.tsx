@@ -1,13 +1,24 @@
+import {
+  PageBar,
+  SectionTabs,
+  Check,
+  fieldClass,
+  CopyButton,
+  Notice,
+  LoadingRows,
+} from "@aomi-labs/widget/controls";
 import { BrowserBuild } from "./browser-build";
-import { useState } from "react";
-import { NavigationTab } from "@aomi-labs/widget/controls";
+import { useEffect, useState } from "react";
 import { cn } from "@aomi-labs/widget";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
-import { GithubLogoIcon, SparkleIcon } from "@aomi-labs/widget/icons";
+import {
+  ArrowSquareOutIcon,
+  GithubLogoIcon,
+  PenNibIcon,
+} from "@aomi-labs/widget/icons";
 import { UrlLink as Link } from "@/components/url-link";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import { usePublisher } from "./hooks";
-import { INPUT } from "./ui";
 import { publishCommand, shellWord } from "./commands";
 
 const paths = {
@@ -23,44 +34,50 @@ const paths = {
     "Check an existing repository from the folder containing its root aomi.yaml.",
 };
 type Path = keyof typeof paths;
-const modes = {
-  Starter: "Start from example",
-  Package: "Package",
-  Agent: "Agent",
-  CLI: "New with CLI",
-};
+const modes = [
+  "Start from example",
+  "Package",
+  "Agent",
+  "New with CLI",
+] as const;
+type Mode = (typeof modes)[number];
+const tabKey = "aomi:build:new-tab";
 const example = "https://github.com/aomi-labs/example";
 
 function Command({ value }: { value: string }) {
-  const [message, setMessage] = useState("");
   return (
-    <div className="bg-aomi-surface-2 rounded-control flex flex-wrap items-center gap-3 p-3">
-      <pre className="w-full min-w-0 type-control break-all whitespace-pre-wrap sm:w-auto sm:flex-1">
+    <div className="bg-aomi-surface-2 rounded-control flex items-center gap-3 p-3">
+      <pre className="type-control min-w-0 flex-1 break-all whitespace-pre-wrap">
         <code>{value}</code>
       </pre>
-      <button
-        aria-label={`Copy ${value}`}
-        className={aomiButton({ size: "sm" })}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setMessage("Copied");
-          } catch {
-            setMessage("Select the command to copy manually");
-          }
-        }}
-      >
-        Copy
-      </button>
-      <span role="status" className="type-meta basis-full empty:hidden">
-        {message}
-      </span>
+      <CopyButton value={value} label={`Copy ${value}`} />
     </div>
   );
 }
 
-export function NewView() {
-  const [mode, setMode] = useState<keyof typeof modes>("Starter");
+/** `start` opens the page on what a "New package" or "New agent" button asks for. */
+export function NewView({ start }: { start?: "package" | "agent" }) {
+  const [mode, setMode] = useState<Mode>(
+    start ? (start === "agent" ? "Agent" : "Package") : modes[0],
+  );
+  useEffect(() => {
+    if (start) return;
+    try {
+      const saved = sessionStorage.getItem(tabKey);
+      const tab = modes.find((item) => item === saved);
+      if (tab) setMode(tab);
+    } catch {
+      // The page still works when browser storage is disabled.
+    }
+  }, [start]);
+  function selectTab(tab: Mode) {
+    setMode(tab);
+    try {
+      sessionStorage.setItem(tabKey, tab);
+    } catch {
+      // Keep the selection in memory.
+    }
+  }
   const [showSetup, setShowSetup] = useState(false);
   const [fork, setFork] = useState("");
   const repo = fork
@@ -89,7 +106,7 @@ export function NewView() {
   const kind = path === "Agent" ? "agent" : named ? "package" : undefined;
   const publish =
     typeof window === "undefined" ? "" : publishCommand(kind, name);
-  const step = "type-section-page";
+  const step = "type-section";
   const keyNote = (
     <p>
       Set AOMI_BUILDER_KEY in your terminal using a{" "}
@@ -101,35 +118,27 @@ export function NewView() {
   );
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title="New"
-        description={<p>Start from a working example or build your own.</p>}
-        actions={
+      <PageBar
+        tabs={
+          <SectionTabs
+            label="Create with"
+            items={modes}
+            value={mode}
+            onChange={selectTab}
+          />
+        }
+        end={
           <Link href="/create" className={aomiButton()}>
-            <SparkleIcon />
-            Create with AI
+            <PenNibIcon />
+            <span className="@max-xl:sr-only">Create with AI</span>
           </Link>
         }
       />
-      <nav
-        aria-label="Create with"
-        className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap"
-      >
-        {(Object.keys(modes) as (keyof typeof modes)[]).map((item) => (
-          <NavigationTab
-            key={item}
-            active={mode === item}
-            onClick={() => setMode(item)}
-          >
-            {modes[item]}
-          </NavigationTab>
-        ))}
-      </nav>
-      {mode === "Starter" && (
+      {mode === modes[0] && (
         <div className="max-w-3xl space-y-6">
           <section className="bg-aomi-surface-2 rounded-control space-y-3 p-5">
             <div>
-              <h2 className="type-section-page">Savings Vault</h2>
+              <h2 className="type-section">Savings Vault</h2>
               <p className="type-meta text-aomi-muted">
                 Package and agent · aomi-labs/example/extend
               </p>
@@ -147,7 +156,8 @@ export function NewView() {
                 rel="noreferrer"
               >
                 <GithubLogoIcon />
-                Fork on GitHub ↗
+                Fork on GitHub
+                <ArrowSquareOutIcon />
               </a>
               <a
                 className={aomiButton()}
@@ -155,7 +165,8 @@ export function NewView() {
                 target="_blank"
                 rel="noreferrer"
               >
-                View source ↗
+                View source
+                <ArrowSquareOutIcon />
               </a>
             </div>
           </section>
@@ -177,7 +188,7 @@ export function NewView() {
                 Paste the HTTPS URL from Code on your GitHub fork
                 <input
                   type="url"
-                  className={cn(INPUT, "w-full flex-none")}
+                  className={fieldClass}
                   placeholder="https://github.com/your-name/example.git"
                   value={fork}
                   onChange={(e) => setFork(e.target.value)}
@@ -255,48 +266,40 @@ export function NewView() {
             />
           </div>
         ))
-      ) : mode === "CLI" || mode === "Starter" ? null : publisher.isPending ? (
-        <p role="status">Loading publisher…</p>
+      ) : mode === "New with CLI" ||
+        mode === modes[0] ? null : publisher.isPending ? (
+        <LoadingRows label="Loading publisher" />
       ) : (
-        <p role="alert">
-          Publisher unavailable.{" "}
-          <button
-            className="underline"
-            onClick={() => void publisher.refetch()}
-          >
-            Retry
-          </button>
-        </p>
+        <Notice onRetry={() => void publisher.refetch()}>
+          Publisher unavailable.
+        </Notice>
       )}
-      {mode === "CLI" && (
+      {mode === "New with CLI" && (
         <>
           <section className="max-w-3xl space-y-3">
-            <h2 className="type-section-page">Install the Aomi CLI</h2>
+            <h2 className="type-section">Install the Aomi CLI</h2>
             <Command value="npm install -g @aomi-labs/cli@latest" />
             <p className="type-row text-aomi-muted">
               New to Aomi?{" "}
               <button
                 type="button"
                 className="underline"
-                onClick={() => setMode("Starter")}
+                onClick={() => setMode(modes[0])}
               >
                 Start from the Savings Vault example
               </button>
             </p>
           </section>
           <fieldset className="flex flex-wrap gap-x-5 gap-y-3">
-            <legend className="type-section-page mb-3">Choose a task</legend>
+            <legend className="type-section mb-3">Choose a task</legend>
             {(Object.keys(paths) as Path[]).map((item) => (
-              <label
-                className="type-row flex cursor-pointer items-center gap-2"
+              <Check
+                type="radio"
                 key={item}
+                name="workflow"
+                checked={item === path}
+                onChange={() => choose(item)}
               >
-                <input
-                  type="radio"
-                  name="workflow"
-                  checked={item === path}
-                  onChange={() => choose(item)}
-                />
                 {
                   {
                     Start: "Start a project",
@@ -306,7 +309,7 @@ export function NewView() {
                     Publish: "Publish",
                   }[item]
                 }
-              </label>
+              </Check>
             ))}
           </fieldset>
           <div className="max-w-3xl space-y-5" key={path}>
@@ -315,7 +318,7 @@ export function NewView() {
               <label className="flex flex-col gap-2">
                 {path === "Agent" ? "Agent" : "Package"} name
                 <input
-                  className={cn(INPUT, "w-full max-w-md flex-none")}
+                  className={cn(fieldClass, "max-w-md")}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="market-data"

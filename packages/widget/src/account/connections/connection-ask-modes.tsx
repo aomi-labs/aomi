@@ -1,15 +1,18 @@
 "use client";
 
 import { useContext } from "react";
-import { ArrowRightIcon } from "@/icons/ui-icons";
+import { CaretRightIcon } from "@/icons/ui-icons";
 import type { AomiAccountConnection, AomiAskMode } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
-import { SheetAlert } from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery, connectionsQuery } from "@/account/account-queries";
-import { SettingsNavContext } from "@/account/settings-events";
+import {
+  requestSettingsOpen,
+  SettingsNavContext,
+} from "@/account/settings-events";
 import { ConnectionMark } from "./connection-mark";
 import { connectionTitle, KIND_LABEL } from "./connections-settings";
 import { useAccessWrite } from "./use-access-write";
@@ -32,22 +35,19 @@ const connectionLine = (connection: AomiAccountConnection) => {
 
 /**
  * A wallet's "Who can use it": every connection, three a page, each with its
- * ask mode on an agent wallet (`agentWallet`), or the fixed "Sign in <brand>"
- * for a wallet Aomi has no key for. Ask mode changes save at once.
+ * ask mode on an agent wallet (`agentWallet`), or the fixed "Sign in" for a
+ * wallet Aomi has no key for. Ask mode changes save at once.
  */
 export function ConnectionAskModes({
   agentWallet,
-  brand,
   disabled = false,
   onClose,
 }: {
   /** The agent wallet whose ask modes this sets; omitted, the ask modes are fixed. */
   agentWallet?: { id: string; name: string };
-  /** The wallet app a fixed ask mode signs in. */
-  brand?: string;
   disabled?: boolean;
-  /** Close the sheet before "Manage in Connections" moves the page. */
-  onClose?: () => void;
+  /** Close the sheet before "Connections" moves the page. */
+  onClose: () => void;
 }) {
   const aomi = useShellAomi();
   const connections = useDisplayQuery(connectionsQuery(aomi));
@@ -71,32 +71,30 @@ export function ConnectionAskModes({
     <section className="flex flex-col gap-2">
       <SectionHeader
         title="Who can use it"
-        size="page"
-        count={<span className="normal-nums">{rows.length}</span>}
+        count={rows.length}
         action={
-          rows.length > PAGE_SIZE ? (
+          <>
             <Pager
               page={page}
               pageSize={PAGE_SIZE}
               total={rows.length}
               onPage={setPage}
             />
-          ) : goTo && onClose ? (
             <button
               type="button"
               onClick={() => {
                 onClose();
-                goTo("connections");
+                (goTo ?? requestSettingsOpen)("connections");
               }}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-chip inline-flex items-center gap-1 px-1 py-0.5 font-medium outline-none focus-visible:ring-2"
+              className="type-control text-aomi-muted hover:text-aomi-fg rounded-chip flex items-center gap-1 outline-none focus-visible:ring-2"
             >
-              Manage in Connections
-              <ArrowRightIcon className="size-3.5" />
+              Connections
+              <CaretRightIcon className="size-3" />
             </button>
-          ) : undefined
+          </>
         }
       />
-      {error ? <SheetAlert>{error}</SheetAlert> : null}
+      {error ? <Notice>{error}</Notice> : null}
       {shown.length ? (
         <ListGroup>
           {shown.map((connection) => {
@@ -126,7 +124,7 @@ export function ConnectionAskModes({
                       }
                     />
                   ) : (
-                    <FixedAskMode brand={brand ?? "the wallet"} />
+                    <FixedAskMode />
                   )
                 }
               />

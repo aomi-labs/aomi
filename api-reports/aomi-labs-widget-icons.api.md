@@ -26,6 +26,7 @@ import { BookOpenIcon } from '@phosphor-icons/react/dist/icons/BookOpen';
 import { BooksIcon } from '@phosphor-icons/react/dist/icons/Books';
 import { BoxArrowUpIcon } from '@phosphor-icons/react/dist/icons/BoxArrowUp';
 import { BracketsCurlyIcon } from '@phosphor-icons/react/dist/icons/BracketsCurly';
+import { BroadcastIcon } from '@phosphor-icons/react/dist/icons/Broadcast';
 import { CalendarBlankIcon } from '@phosphor-icons/react/dist/icons/CalendarBlank';
 import { CalendarDotIcon } from '@phosphor-icons/react/dist/icons/CalendarDot';
 import { CalendarDotsIcon } from '@phosphor-icons/react/dist/icons/CalendarDots';
@@ -35,6 +36,7 @@ import { CaretLeftIcon } from '@phosphor-icons/react/dist/icons/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/icons/CaretRight';
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/icons/CaretUpDown';
 import { CaretUpIcon } from '@phosphor-icons/react/dist/icons/CaretUp';
+import { ChartBarIcon } from '@phosphor-icons/react/dist/icons/ChartBar';
 import { ChartLineUpIcon } from '@phosphor-icons/react/dist/icons/ChartLineUp';
 import { ChartPieSliceIcon } from '@phosphor-icons/react/dist/icons/ChartPieSlice';
 import { ChatCircleIcon } from '@phosphor-icons/react/dist/icons/ChatCircle';
@@ -49,6 +51,7 @@ import { CoinIcon } from '@phosphor-icons/react/dist/icons/Coin';
 import { CoinsIcon } from '@phosphor-icons/react/dist/icons/Coins';
 import { CompassIcon } from '@phosphor-icons/react/dist/icons/Compass';
 import { CopyIcon } from '@phosphor-icons/react/dist/icons/Copy';
+import { CpuIcon } from '@phosphor-icons/react/dist/icons/Cpu';
 import { CreditCardIcon } from '@phosphor-icons/react/dist/icons/CreditCard';
 import { CubeIcon } from '@phosphor-icons/react/dist/icons/Cube';
 import { CurrencyCircleDollarIcon } from '@phosphor-icons/react/dist/icons/CurrencyCircleDollar';
@@ -65,8 +68,8 @@ import { FilesIcon } from '@phosphor-icons/react/dist/icons/Files';
 import { FileTextIcon } from '@phosphor-icons/react/dist/icons/FileText';
 import { FlameIcon } from '@phosphor-icons/react/dist/icons/Flame';
 import { FlaskIcon } from '@phosphor-icons/react/dist/icons/Flask';
-import { FlowArrowIcon } from '@phosphor-icons/react/dist/icons/FlowArrow';
 import { FolderIcon } from '@phosphor-icons/react/dist/icons/Folder';
+import { ForwardRefExoticComponent } from 'react';
 import { FunnelSimpleIcon } from '@phosphor-icons/react/dist/icons/FunnelSimple';
 import { GasPumpIcon } from '@phosphor-icons/react/dist/icons/GasPump';
 import { GaugeIcon } from '@phosphor-icons/react/dist/icons/Gauge';
@@ -79,9 +82,11 @@ import { HammerIcon } from '@phosphor-icons/react/dist/icons/Hammer';
 import { HandCoinsIcon } from '@phosphor-icons/react/dist/icons/HandCoins';
 import { HandIcon } from '@phosphor-icons/react/dist/icons/Hand';
 import { HashIcon } from '@phosphor-icons/react/dist/icons/Hash';
+import { HeartbeatIcon } from '@phosphor-icons/react/dist/icons/Heartbeat';
 import { HourglassMediumIcon } from '@phosphor-icons/react/dist/icons/HourglassMedium';
 import { HouseIcon } from '@phosphor-icons/react/dist/icons/House';
 import { Icon as IconComponent } from '@phosphor-icons/react';
+import type { IconProps } from '@phosphor-icons/react';
 import { ImageIcon } from '@phosphor-icons/react/dist/icons/Image';
 import { InfinityIcon } from '@phosphor-icons/react/dist/icons/Infinity';
 import { InfoIcon } from '@phosphor-icons/react/dist/icons/Info';
@@ -92,6 +97,7 @@ import { LightningIcon } from '@phosphor-icons/react/dist/icons/Lightning';
 import { LinkBreakIcon } from '@phosphor-icons/react/dist/icons/LinkBreak';
 import { ListBulletsIcon } from '@phosphor-icons/react/dist/icons/ListBullets';
 import { ListChecksIcon } from '@phosphor-icons/react/dist/icons/ListChecks';
+import { ListDashesIcon } from '@phosphor-icons/react/dist/icons/ListDashes';
 import { ListIcon } from '@phosphor-icons/react/dist/icons/List';
 import { ListNumbersIcon } from '@phosphor-icons/react/dist/icons/ListNumbers';
 import { LockIcon } from '@phosphor-icons/react/dist/icons/Lock';
@@ -108,7 +114,9 @@ import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/icons/PaperPlaneT
 import { PauseIcon } from '@phosphor-icons/react/dist/icons/Pause';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/icons/PencilSimple';
 import { PencilSimpleLineIcon } from '@phosphor-icons/react/dist/icons/PencilSimpleLine';
+import { PenNibIcon } from '@phosphor-icons/react/dist/icons/PenNib';
 import { PercentIcon } from '@phosphor-icons/react/dist/icons/Percent';
+import { PlanetIcon } from '@phosphor-icons/react/dist/icons/Planet';
 import { PlantIcon } from '@phosphor-icons/react/dist/icons/Plant';
 import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
 import { PlugIcon } from '@phosphor-icons/react/dist/icons/Plug';
@@ -120,6 +128,7 @@ import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/icons/PuzzlePiece';
 import { QrCodeIcon } from '@phosphor-icons/react/dist/icons/QrCode';
 import { QuestionIcon } from '@phosphor-icons/react/dist/icons/Question';
 import { ReceiptIcon } from '@phosphor-icons/react/dist/icons/Receipt';
+import { RefAttributes } from 'react';
 import { RobotIcon } from '@phosphor-icons/react/dist/icons/Robot';
 import { RocketIcon } from '@phosphor-icons/react/dist/icons/Rocket';
 import { ScissorsIcon } from '@phosphor-icons/react/dist/icons/Scissors';
@@ -147,6 +156,8 @@ import { TextTIcon } from '@phosphor-icons/react/dist/icons/TextT';
 import { TicketIcon } from '@phosphor-icons/react/dist/icons/Ticket';
 import { ToggleRightIcon } from '@phosphor-icons/react/dist/icons/ToggleRight';
 import { TrashIcon } from '@phosphor-icons/react/dist/icons/Trash';
+import { TrayArrowDownIcon } from '@phosphor-icons/react/dist/icons/TrayArrowDown';
+import { TrayArrowUpIcon } from '@phosphor-icons/react/dist/icons/TrayArrowUp';
 import { TrendUpIcon } from '@phosphor-icons/react/dist/icons/TrendUp';
 import { UserCheckIcon } from '@phosphor-icons/react/dist/icons/UserCheck';
 import { UserCircleIcon } from '@phosphor-icons/react/dist/icons/UserCircle';
@@ -205,6 +216,8 @@ export { BoxArrowUpIcon }
 
 export { BracketsCurlyIcon }
 
+export { BroadcastIcon }
+
 export { CalendarBlankIcon }
 
 export { CalendarDotIcon }
@@ -222,6 +235,8 @@ export { CaretRightIcon }
 export { CaretUpDownIcon }
 
 export { CaretUpIcon }
+
+export { ChartBarIcon }
 
 export { ChartLineUpIcon }
 
@@ -250,6 +265,8 @@ export { CoinsIcon }
 export { CompassIcon }
 
 export { CopyIcon }
+
+export { CpuIcon }
 
 export { CreditCardIcon }
 
@@ -283,7 +300,8 @@ export { FlameIcon }
 
 export { FlaskIcon }
 
-export { FlowArrowIcon }
+// @public
+export const FlowArrowIcon: ForwardRefExoticComponent<Omit<IconProps, "ref"> & RefAttributes<SVGSVGElement>>;
 
 export { FolderIcon }
 
@@ -311,6 +329,8 @@ export { HandIcon }
 
 export { HashIcon }
 
+export { HeartbeatIcon }
+
 export { HourglassMediumIcon }
 
 export { HouseIcon }
@@ -336,6 +356,8 @@ export { LinkBreakIcon }
 export { ListBulletsIcon }
 
 export { ListChecksIcon }
+
+export { ListDashesIcon }
 
 export { ListIcon }
 
@@ -369,7 +391,11 @@ export { PencilSimpleIcon }
 
 export { PencilSimpleLineIcon }
 
+export { PenNibIcon }
+
 export { PercentIcon }
+
+export { PlanetIcon }
 
 export { PlantIcon }
 
@@ -446,6 +472,10 @@ export { TicketIcon }
 export { ToggleRightIcon }
 
 export { TrashIcon }
+
+export { TrayArrowDownIcon }
+
+export { TrayArrowUpIcon }
 
 export { TrendUpIcon }
 

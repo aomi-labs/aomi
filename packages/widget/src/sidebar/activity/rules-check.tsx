@@ -4,27 +4,24 @@ import type {
   AomiRuleLimitUse,
   AomiRulePer,
 } from "@aomi-labs/client";
-import { ShieldCheckIcon, ShieldWarningIcon } from "@/icons/ui-icons";
-import type { CheckPart } from "./check-line";
+import type { CheckPart, Checks } from "./check-line";
 
 /** How the wallet's rules judged the request: `Checks passed · Within rules`,
  * or what they ask first (`Above your rule · 70 USDC over`). */
-export function rulesParts({ asks: [ask] }: AomiCommitRules): CheckPart[] {
-  if (!ask)
-    return [
-      {
-        label: "Checks passed",
-        short: "Passed",
-        tone: "success",
-        Icon: ShieldCheckIcon,
-      },
-      { label: "Within rules" },
-    ];
-  const [title = ask.title, ...rest] = ask.title.split(" · ");
-  return [
-    { label: title, tone: "warning", Icon: ShieldWarningIcon },
-    ...rest.map((label) => ({ label })),
-  ];
+export function ruleChecks(
+  { asks: [ask] }: AomiCommitRules,
+  unsimulated: boolean,
+): Checks {
+  const parts: CheckPart[] = ask
+    ? ask.title.split(" · ").map((label) => [label])
+    : [["Within rules"]];
+  if (unsimulated) parts.unshift(["Simulation unavailable", "Unavailable"]);
+  else if (!ask) parts.unshift(["Checks passed", "Passed"]);
+  return {
+    parts,
+    tone: ask ? "warning" : unsimulated ? "muted" : "success",
+    layers: unsimulated ? 0 : ask ? 2 : 3,
+  };
 }
 
 /** Adds decimal strings without float noise for the usual token decimals. */
@@ -52,7 +49,7 @@ export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
       {why?.detail ? <p>{why.detail}</p> : null}
       {others.map((ask) => (
         <p key={ask.title + ask.detail}>
-          <span className="text-aomi-warning">{ask.title}</span>
+          <span className="text-aomi-warning-ink">{ask.title}</span>
           {ask.detail ? ` · ${ask.detail}` : null}
         </p>
       ))}
@@ -99,7 +96,7 @@ function LimitBar({
           {line.label}
         </span>
         <span
-          className={cn("shrink-0 tabular-nums", over && "text-aomi-warning")}
+          className={cn("shrink-0 tabular-nums", over && "text-aomi-warning-ink")}
         >
           {sum(line.used, line.adds)} / {line.limit}
         </span>

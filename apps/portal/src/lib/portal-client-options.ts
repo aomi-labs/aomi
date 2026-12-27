@@ -8,31 +8,30 @@
  */
 
 import { type AomiClientOptions } from "@aomi-labs/client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useLocation } from "@tanstack/react-router";
 import {
   createWidgetX402Client,
   useAomiWalletKit,
 } from "@aomi-labs/widget/host-composition";
 
-export type RequestedAgentConfig = { agent: string | null; locked: boolean };
+export type RequestedAgentConfig = {
+  agent: string | null;
+  locked: boolean;
+};
 
 export function getRequestedAgentConfig(search: string): RequestedAgentConfig {
   const params = new URLSearchParams(search);
+  const agent = params.get("agent")?.trim() || null;
   return {
-    agent: params.get("agent")?.trim() || null,
+    agent,
     locked: params.get("lock_agent") === "1",
   };
 }
 
 export function useRequestedAgentConfig(): RequestedAgentConfig {
-  const [config, setConfig] = useState<RequestedAgentConfig>({
-    agent: null,
-    locked: false,
-  });
-  useEffect(() => {
-    setConfig(getRequestedAgentConfig(window.location.search));
-  }, []);
-  return config;
+  const search = useLocation({ select: (location) => location.searchStr });
+  return useMemo(() => getRequestedAgentConfig(search), [search]);
 }
 
 export function withDebugLogging(

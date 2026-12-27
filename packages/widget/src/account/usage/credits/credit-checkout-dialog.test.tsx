@@ -79,9 +79,7 @@ describe("credit checkout test funding", () => {
     });
 
     expect(
-      await screen.findByText(
-        /On Production, those credits can be spent on live Aomi services/,
-      ),
+      await screen.findByText(/^Test payments add real credits\./),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 

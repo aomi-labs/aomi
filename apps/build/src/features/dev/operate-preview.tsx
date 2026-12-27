@@ -173,7 +173,7 @@ function logWire(log: LogRecord, index: number) {
 }
 
 const OBSERVABILITY = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   scope: "owned_agents",
   monitoring: {
     provider: "grafana_prometheus",
@@ -235,7 +235,7 @@ const OBSERVABILITY = {
 };
 
 const TRANSACTIONS = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   transactions: [
     {
       id: `partner-payout:${SOMM_RECEIPT}`,
@@ -289,7 +289,7 @@ const TRANSACTIONS = {
 };
 
 const LOGS = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   logs: [
     {
       occurredAt: 1_785_119_866,
@@ -450,12 +450,14 @@ export default function DevOperatePreview() {
         onClickCapture={(event) => {
           if (kind !== "observability") return;
           const card = (event.target as HTMLElement).closest(
-            "div.rounded-control.border",
+            ".rounded-card.border",
           );
           const name = AGENT_NAMES.find((agentName) =>
             card?.textContent?.includes(agentName),
           );
-          if (name) setDetailAgent(name);
+          if (!name) return;
+          event.preventDefault();
+          setDetailAgent(name);
         }}
       >
         <Suspense fallback={null}>

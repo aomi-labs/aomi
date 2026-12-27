@@ -217,7 +217,7 @@ describe("NetworkSelect", () => {
     expect(list).toHaveTextContent("Base");
     expect(list).toHaveTextContent("Robinhood Chain");
     expect(list).toHaveTextContent("Solana");
-    expect(screen.getByText("Every network, no switching")).toBeTruthy();
+    expect(screen.getByText("No need to switch networks.")).toBeTruthy();
     expect(screen.queryByRole("option")).toBeNull();
 
     fireEvent.click(screen.getByText("Robinhood Chain"));
@@ -232,7 +232,10 @@ describe("NetworkSelect", () => {
       "BNB Smart Chain · L1 · BNB",
       "HyperEVM · L1 · HYPE",
     ]) {
-      expect(screen.getByTitle(title).querySelector("svg path")).not.toBeNull();
+      const row = screen.getByText(title.split(" · ")[0]!).closest("li")!;
+      expect(row).toHaveTextContent(title);
+      expect(row).not.toHaveAttribute("title");
+      expect(row.querySelector("svg path")).not.toBeNull();
     }
   });
 

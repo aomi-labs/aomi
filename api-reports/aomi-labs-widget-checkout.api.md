@@ -27,6 +27,11 @@ export function CreditCheckoutDialog(input: {
     open: boolean;
     onClose: () => void;
     onSuccess: () => Promise<void>;
+}): JSX.Element | null;
+
+// @public
+export function UsdcMark(input: {
+    size?: number;
 }): JSX.Element;
 
 // (No @packageDocumentation comment for this package)

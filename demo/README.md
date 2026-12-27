@@ -63,24 +63,19 @@ says 5 ETH became 5.0 stETH, that happened on a real Lido contract.
 **A double in every take: the wallet provider.** The recording wallet is the
 portal's E2E executor — `viem`'s `privateKeyToAccount` (EVM),
 `@solana/web3.js` + `tweetnacl` (SVM), and an HMAC session cookie. It contains
-**no Para code at all**: the repo's eight `@getpara/*` packages and the
-`providers/para/` adapter (auth, embedded wallet, message signing) are not on
-the recording path.
+**no wallet provider code at all**: the Privy SDK and the `providers/privy/`
+adapter are not on the recording path.
 
 So a take does **not** prove the production wallet stack works. If asked "is
 this your real wallet integration?", the honest answer is: everything from the
 agent down to the chain is real; the wallet layer is a test double.
 
-### The "Para" badge in the account chip is not earned
+### The "Privy" badge in the account chip is not earned
 
-The E2E identity object hardcodes `walletProvider: "para"` (plus
-`authValue: "e2e@aomi.dev"`) so the UI renders the same chrome as a real
-session — which means **the account chip in current recordings reads
-"0x3C44…93BC · Para" for a wallet with no Para in it.** Harmless internally;
-not something to put in front of a partner, least of all Para. Either relabel
-the stub (`walletProvider: "e2e"`, one line — the chip loses its brand) or wire
-the real Para provider into the demo portal so the badge is earned. Until one
-of those happens, keep the chip out of frame or out of the claim.
+The E2E identity object hardcodes `sessionProvider: "privy"` so the UI renders
+the same chrome as a real session. The account chip in a recording can name
+Privy for a wallet with no Privy in it. Keep the chip out of frame or out of the
+claim in anything a partner will see.
 
 ### Why no wallet popup appears
 
@@ -102,7 +97,7 @@ Note what the browser does and does not hold: it carries only the HMAC session
 cookie (an address and a cluster). The key is a server-only env var and the
 signing code sits behind `import "server-only"`, so it cannot reach the client
 bundle. In production `client_auto`, the edge signer often genuinely _is_ the
-browser (Para MPC/passkey); the studio moves it server-side so no key material
+browser (an embedded wallet); the studio moves it server-side so no key material
 is ever near a screen recording.
 
 **Caption guidance:** say "pre-authorized agent wallet", never "no approval

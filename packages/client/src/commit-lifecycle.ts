@@ -261,7 +261,23 @@ export function projectCommitLifecycle(
   // Approved: Aomi signs with the agent wallet; nothing for the browser to do.
   if (view.approval?.state === "approved" && view.state === "needs_signature")
     return { phase: "signing", label: "Signing…" };
-  if (!view.action && view.batch?.predecessor_commit_id)
+  // The service only admits reviews carrying the guard scope (v3+).
+  // Older reviews cannot unlock after a predecessor confirms.
+  if (
+    !view.action &&
+    view.state === "needs_signature" &&
+    view.signing_mode !== "auto" &&
+    (!view.review || view.review.version < 3)
+  )
+    return { phase: "unavailable", label: "Review unavailable" };
+  if (
+    !view.action &&
+    view.state === "needs_signature" &&
+    view.signing_mode !== "auto" &&
+    !view.atomic &&
+    !view.transaction_id &&
+    view.batch?.predecessor_commit_id
+  )
     return {
       phase: "waiting_predecessor",
       label: "Waiting for previous transaction",

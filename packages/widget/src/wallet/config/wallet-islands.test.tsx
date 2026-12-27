@@ -27,8 +27,11 @@ import { WalletSignInOptionsContext } from "@/wallet/picker/wallet-picker-contex
 
 // Keep these tests about instance/lifecycle behavior; provider signing adapters
 // have independent SDK-facing tests.
+const browserComposer = vi.hoisted(() =>
+  vi.fn(({ children }: { children: ReactNode }) => children),
+);
 vi.mock("@/wallet/composer/aomi-wallet-kit-composer", () => ({
-  AomiWalletKitComposer: ({ children }: { children: ReactNode }) => children,
+  AomiWalletKitComposer: browserComposer,
 }));
 vi.mock("@/wallet/runtime/evm/wallet-runtime", () => ({
   useEvmWalletRuntime: () => ({}),
@@ -222,6 +225,30 @@ it.each([
     message: /Missing sign-in, run npm install missing-sdk/,
   },
   {
+    name: "a mismatched SDK registration",
+    setup: () =>
+      registerWalletProvider({
+        id: "mismatched",
+        load: async () => ({
+          id: "other",
+          renderComposer: () => <Adapter provider="other" />,
+        }),
+      }),
+    provider: "mismatched",
+    message: /Couldn’t load mismatched/,
+  },
+  {
+    name: "a disabled provider",
+    setup: () =>
+      registerWalletProvider({
+        id: "disabled",
+        isAvailable: () => false,
+        renderComposer: () => <Adapter provider="disabled" />,
+      }),
+    provider: "disabled",
+    message: /Wallet provider "disabled" is unavailable/,
+  },
+  {
     name: "an unknown provider id",
     setup: () => undefined,
     provider: "not-a-provider",
@@ -242,6 +269,7 @@ it.each([
 ])(
   "keeps the host page and reports $name inside the wallet kit",
   async ({ setup, provider, message }) => {
+    browserComposer.mockClear();
     setup();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     render(
@@ -252,15 +280,45 @@ it.each([
     );
     expect(screen.getByText("chat")).toBeTruthy();
     await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
+    expect(browserComposer).not.toHaveBeenCalled();
   },
 );
 
-it.each(["privy", "para"])(
-  "resolves auth provider %s without importing its provider entry",
-  (provider) => {
-    expect(getWalletProvider(provider)?.load).toBeTypeOf("function");
-  },
-);
+it("discards the previous app and rejects late publications from its runtime", () => {
+  let publishOld!: NonNullable<ReturnType<typeof useWalletAuthPublisher>>;
+  function OldApp() {
+    publishOld = useWalletAuthPublisher()!;
+    return <Adapter provider="tenant" />;
+  }
+  registerWalletProvider({
+    id: "tenant",
+    instanceId: (providers) => String(providers?.tenant),
+    renderComposer: ({ providers }) =>
+      providers?.tenant === "first" ? <OldApp /> : null,
+  });
+  function Status() {
+    return <span>{useAomiWalletKit().isReady ? "connected" : "loading"}</span>;
+  }
+  const host = (tenant: string) => (
+    <AomiWalletKitProvider
+      auth={{ provider: "tenant" }}
+      providers={{ tenant }}
+      wallets={wallets}
+    >
+      <Status />
+    </AomiWalletKitProvider>
+  );
+  const view = render(host("first"));
+  expect(screen.getByText("connected")).toBeTruthy();
+  view.rerender(host("second"));
+  expect(screen.getByText("loading")).toBeTruthy();
+  act(() => publishOld({ ...AOMI_BOOTING_WALLET_KIT, isReady: true }));
+  expect(screen.getByText("loading")).toBeTruthy();
+});
+
+it("resolves auth provider Privy without importing its provider entry", () => {
+  expect(getWalletProvider("privy")?.load).toBeTypeOf("function");
+});
 
 it("keeps a warmed provider SDK mounted and opens login through the active runtime", async () => {
   const sdkMounts: Record<string, number> = {};

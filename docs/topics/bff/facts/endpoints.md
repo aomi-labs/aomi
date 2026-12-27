@@ -82,7 +82,7 @@ URL. The client starts OAuth and exchanges the returned code. Portal enables
 Allow only after Better Auth verifies the signed request and returns matching
 client metadata. Deny stays available during lookup and retry. A general
 authorization leaves wallet settings alone. The signing service defaults new
-OAuth clients to Ask on Aomi and keeps existing modes, including Instant.
+OAuth clients to Ask and keeps existing modes, including Instant.
 For execution access, expanding Review wallet approvals reads current agent
 wallet modes without saving changes or blocking the decision.
 Agent-specific and Ask-only requests wait for wallet settings to load and save

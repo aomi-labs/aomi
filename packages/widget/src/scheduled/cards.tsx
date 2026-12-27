@@ -8,6 +8,8 @@ import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { ScheduledContext, useOpenWorkflows } from "./frame";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
+import { STATES } from "@/ui/aomi/states";
+import { State } from "./ledger";
 
 export function ScheduledCard({
   result,
@@ -50,13 +52,16 @@ export function ReportCard({
   return (
     <ListGroup>
       <ListRow
-        title={report.completed ? "Report ready" : "Run failed"}
+        title="Report"
         trailing={
-          scheduled && (
-            <AomiButton onClick={() => open("runs", report.child_thread_id)}>
-              Open report
-            </AomiButton>
-          )
+          <span className="flex items-center gap-3">
+            <State {...(report.completed ? STATES.done : STATES.failed)} />
+            {scheduled && (
+              <AomiButton onClick={() => open("runs", report.child_thread_id)}>
+                Open report
+              </AomiButton>
+            )}
+          </span>
         }
       />
       {report.final_text && (

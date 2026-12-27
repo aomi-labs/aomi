@@ -7,16 +7,17 @@ import {
   buildQueryStaleTime,
   githubAccountKey,
 } from "@/lib/query-keys";
-import {
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
 import { AgentHealthView } from "./agent-health-view";
 import { operateAgentDetailFetch, type ObservabilityWindow } from "./client";
 import {
   liveAgentDetailView,
   type LiveAgentDetailPayload,
 } from "./live-agent-detail";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import {
+  LoadingPage,
+  PageHeader,
+  pageFrame,
+} from "@/components/control-plane/page";
 import { aomiButton } from "@aomi-labs/widget/controls";
 
 function operateHref(
@@ -53,7 +54,7 @@ export function AgentDetailPage({ agentId }: { agentId: number }) {
     : null;
 
   if (account.loading) {
-    return <LoadingPanel label="Checking GitHub session..." />;
+    return <LoadingPage label="Checking GitHub session" />;
   }
 
   if (error) {
@@ -88,9 +89,7 @@ export function AgentDetailPage({ agentId }: { agentId: number }) {
   }
 
   if (!payload) {
-    return (
-      <LoadingPanel label="Loading live observability…" />
-    );
+    return <LoadingPage label="Loading live observability" />;
   }
 
   const view = liveAgentDetailView(payload);

@@ -14,7 +14,8 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { AomiButton } from "./button";
-import { SheetCardContext } from "./aomi-sheet";
+import { dimIn, liftIn, LiftOut } from "./motion";
+import { SheetCardContext, SheetFooter } from "./aomi-sheet";
 
 export type ConfirmDialogOptions = {
   title: ReactNode;
@@ -34,8 +35,6 @@ export type ConfirmDialogProps = ConfirmDialogOptions & {
   onConfirm: () => void;
   /** Disables both buttons and blocks dismissal while work runs. */
   busy?: boolean;
-  /** Label shown on the confirm button while `busy`. */
-  busyLabel?: string;
   /** Disables only the confirm button; say why in the description. */
   confirmDisabled?: boolean;
   /** Close as soon as confirm is pressed (default). Turn off to drive `busy`. */
@@ -61,7 +60,6 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   tone = "default",
   busy = false,
-  busyLabel,
   confirmDisabled = false,
   closeOnConfirm = true,
   container,
@@ -78,20 +76,19 @@ export function ConfirmDialog({
         <>
           {cancelLabel !== null && (
             <Dialog.Close asChild>
-              <AomiButton variant="ghost" disabled={busy}>
-                {cancelLabel}
-              </AomiButton>
+              <AomiButton disabled={busy}>{cancelLabel}</AomiButton>
             </Dialog.Close>
           )}
           <AomiButton
             variant={tone === "danger" ? "danger-fill" : "primary"}
-            disabled={busy || confirmDisabled}
+            busy={busy}
+            disabled={confirmDisabled}
             onClick={() => {
               onConfirm();
               if (closeOnConfirm) onOpenChange(false);
             }}
           >
-            {busy && busyLabel ? busyLabel : confirmLabel}
+            {confirmLabel}
           </AomiButton>
         </>
       }
@@ -103,7 +100,7 @@ export function ConfirmDialog({
 
 /**
  * The small modal every Aomi dialog shares: title, optional description,
- * a body, and a right-aligned footer (Cancel first, the committing button
+ * a body, and the `SheetFooter` (Cancel first, the committing button
  * last). `busy` blocks dismissal while work runs. Opened from a sheet, it is
  * the bottom of that sheet's card.
  */
@@ -133,9 +130,14 @@ export function DialogFrame({
 }) {
   const widgetContainer = useWidgetOverlay();
   const card = useContext(SheetCardContext);
+  // Opened from state, not a Radix trigger, so the opener is remembered here
+  // and gets focus back on close.
+  const opener = useRef<Element | null>(null);
+  // Closed, it is gone at once, title and all: `LiftOut` plays the exit.
+  if (!open) return null;
   return (
     <Dialog.Root
-      open={open}
+      open
       onOpenChange={(next) => {
         if (!next && busy) return;
         onOpenChange(next);
@@ -143,31 +145,54 @@ export function DialogFrame({
     >
       <Dialog.Portal container={card ?? widgetContainer ?? container}>
         <Dialog.Overlay
+          data-slot="modal-backdrop"
           className={cn(
             "z-modal bg-aomi-backdrop inset-0",
             card ? "absolute" : "backdrop-blur-aomi fixed",
+            dimIn,
           )}
-        />
+        >
+          <LiftOut />
+        </Dialog.Overlay>
         <Dialog.Content
+          data-lift=""
           role={role}
           // Radix wires aria-describedby to Description; opt out without one.
           {...(description ? {} : { "aria-describedby": undefined })}
-          onOpenAutoFocus={onOpenAutoFocus}
+          onOpenAutoFocus={(event) => {
+            opener.current = document.activeElement;
+            onOpenAutoFocus?.(event);
+          }}
+          onCloseAutoFocus={(event) => {
+            if (
+              !(opener.current instanceof HTMLElement) ||
+              !opener.current.isConnected
+            )
+              return;
+            event.preventDefault();
+            opener.current.focus({ preventScroll: true });
+          }}
           className={cn(
-            "border-aomi-border bg-aomi-raised text-aomi-fg z-modal overflow-y-auto p-5 focus:outline-none",
+            "border-aomi-border bg-aomi-raised text-aomi-fg z-modal flex flex-col focus:outline-none",
+            liftIn,
             card
-              ? "animate-in slide-in-from-bottom-4 fade-in-0 ease-aomi absolute inset-x-0 bottom-0 max-h-full border-t duration-(--aomi-duration-base) motion-reduce:animate-none"
+              ? "absolute inset-x-0 bottom-0 max-h-full border-t"
               : "rounded-shell shadow-modal fixed top-1/2 left-1/2 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 border",
           )}
         >
-          <Dialog.Title className="type-title">{title}</Dialog.Title>
-          {description ? (
-            <Dialog.Description className="type-control text-aomi-muted mt-1.5">
-              {description}
-            </Dialog.Description>
-          ) : null}
-          {children ? <div className="mt-4">{children}</div> : null}
-          <div className="mt-5 flex justify-end gap-2">{footer}</div>
+          <div className="min-h-0 overflow-y-auto p-5">
+            <Dialog.Title className="type-title leading-7 text-balance [overflow-wrap:anywhere]">
+              {title}
+            </Dialog.Title>
+            {description ? (
+              <Dialog.Description className="type-control text-aomi-muted mt-1">
+                {description}
+              </Dialog.Description>
+            ) : null}
+            {children ? <div className="mt-4">{children}</div> : null}
+          </div>
+          <SheetFooter>{footer}</SheetFooter>
+          <LiftOut />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

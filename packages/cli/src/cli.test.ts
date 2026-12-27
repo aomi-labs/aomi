@@ -94,8 +94,16 @@ const turn = {
   has_more: false,
   started_turn_id: "turn-1",
   events: [
+    // Neither the plain nor the JSON trace should expose a rejected draft.
     tool(
       1,
+      "run_code",
+      {},
+      { error: { code: "invalid_program", phase: "draft" } },
+      display("glyph:code", "Code failed", []),
+    ),
+    tool(
+      2,
       "evm_stage_tx",
       { chain_id: 8453, kind: "native_transfer" },
       { pending_tx_id: 1, chain_id: 8453, current_lifecycle: "queued" },
@@ -110,11 +118,11 @@ const turn = {
       ]),
     ),
     // No display: the step shows its tool name, and claims no success.
-    tool(2, "evm_simulate", { tx_ids: [1] }, { success: true }),
+    tool(3, "evm_simulate", { tx_ids: [1] }, { success: true }),
     // No display and an error result: a failure, not a success.
-    tool(3, "evm_get_block", {}, { error: "unavailable" }),
+    tool(4, "evm_get_block", {}, { error: "unavailable" }),
     tool(
-      4,
+      5,
       "evm_commit_txs",
       { tx_ids: [1] },
       { status: "pending_approval" },
@@ -128,12 +136,12 @@ const turn = {
         },
       ]),
     ),
-    event(5, {
+    event(6, {
       type: "message",
       sender: "agent",
       content: "Transfer is ready.",
     }),
-    event(6, { type: "turn_state_changed", state: "complete" }),
+    event(7, { type: "turn_state_changed", state: "complete" }),
   ],
   commits: [view("7f3c", "awaiting_approval")],
 };
@@ -555,12 +563,7 @@ describe("sign-in", () => {
           accessToken: "device-token",
           expiresAt: Date.now() + 3_600_000,
           resource: `${BASE}/v1`,
-          scopes: [
-            "aomi:read",
-            "aomi:act",
-            "aomi:act",
-            "offline_access",
-          ],
+          scopes: ["aomi:read", "aomi:act", "aomi:act", "offline_access"],
         },
       ]),
     );
@@ -574,7 +577,10 @@ describe("sign-in", () => {
     const listed = await cli("threads", "list", "--json");
     expect(listed.code).toBe(0);
     const lines = listed.stdout.trim().split("\n");
-    expect(lines.map((line) => JSON.parse(line).id)).toEqual(["thread-1", "thread-2"]);
+    expect(lines.map((line) => JSON.parse(line).id)).toEqual([
+      "thread-1",
+      "thread-2",
+    ]);
   });
 });
 
@@ -826,7 +832,15 @@ describe("aomi pipeline", () => {
       });
     const stage = (amount: string, ...flags: string[]) => {
       routes["POST /v1/pipeline/evm/build"] = [challenge(amount), build];
-      return cli("pipeline", "stage", "stage_quote", "{}", "--package", "acme/feeds", ...flags);
+      return cli(
+        "pipeline",
+        "stage",
+        "stage_quote",
+        "{}",
+        "--package",
+        "acme/feeds",
+        ...flags,
+      );
     };
     const builds = () =>
       requests.filter((r) => r.key === "POST /v1/pipeline/evm/build").length;
@@ -844,7 +858,9 @@ describe("aomi pipeline", () => {
     const paid = await stage("20000", "--max-pay", "0.02");
     expect(paid.code, paid.stderr).toBe(0);
     expect(builds()).toBe(2);
-    expect((await cli("pipeline", "ops", "--max-pay", "1.0000001")).code).toBe(2);
+    expect((await cli("pipeline", "ops", "--max-pay", "1.0000001")).code).toBe(
+      2,
+    );
   });
 
   it("uses the main agent when none is named", async () => {
@@ -1387,8 +1403,8 @@ it("names a wallet signed in by message, not its protocol", () => {
     signsWith({ kind: "connected", label: "w", provider: "siwe" } as never),
   ).toBe("you sign in your wallet");
   expect(
-    signsWith({ kind: "connected", label: "w", provider: "para" } as never),
-  ).toBe("you sign in Para");
+    signsWith({ kind: "connected", label: "w", provider: "privy" } as never),
+  ).toBe("you sign in Privy");
 });
 
 describe("aomi library", () => {

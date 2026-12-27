@@ -4,7 +4,7 @@ import { Fragment, type ReactNode, useMemo, useRef } from "react";
 
 import { cn } from "@/lib/cn";
 
-import { useIsomorphicLayoutEffect } from "../trace-motion";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { StaticLabel } from "../reference-preview/card";
 import { layoutFlow } from "./layout";
 import type { Flow, FlowEdge, FlowNode } from "@aomi-labs/client/trace";
@@ -259,8 +259,8 @@ function NodeBox({
     <div
       data-flow-node={node.name}
       className={cn(
-        "rounded-card border-aomi-border bg-aomi-bg type-row relative z-10 grid min-w-[6.5rem] max-w-[10rem] content-center justify-center justify-items-center gap-1.5 border px-3 py-3 text-center [overflow-wrap:anywhere]",
-        "group-data-[vertical]/flow:min-w-0 group-data-[vertical]/flow:max-w-[13.5rem] group-data-[vertical]/flow:flex-1",
+        "rounded-card border-aomi-border bg-aomi-bg type-row relative z-10 grid max-w-[10rem] min-w-[6.5rem] content-center justify-center justify-items-center gap-1.5 border px-3 py-3 text-center [overflow-wrap:anywhere]",
+        "group-data-[vertical]/flow:max-w-[13.5rem] group-data-[vertical]/flow:min-w-0 group-data-[vertical]/flow:flex-1",
         peers >= 3 && !stop && "group-data-[vertical]/flow:px-1",
         beside &&
           "group-data-[vertical]/flow:grid-cols-[auto_auto] group-data-[vertical]/flow:items-center group-data-[vertical]/flow:gap-x-3",
@@ -271,7 +271,7 @@ function NodeBox({
         <span
           title={stop.amount}
           aria-label={stop.amount}
-          className="type-title group-data-[vertical]/flow:type-section-page whitespace-nowrap font-medium tabular-nums"
+          className="type-section-page type-figure font-medium whitespace-nowrap"
         >
           {grouped(stop.amount)}
         </span>

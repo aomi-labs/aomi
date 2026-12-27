@@ -48,38 +48,18 @@ describe("readAccountAuthEnv", () => {
     ]);
   });
 
-  it("reads the Para JWT audience from PARA_JWT_AUDIENCE alone", () => {
-    const env = readAccountAuthEnv({
-      BETTER_AUTH_URL: "http://localhost:3001",
-      NODE_ENV: "test",
-      PARA_JWT_AUDIENCE: "para-audience-uuid",
-      NEXT_PUBLIC_PARA_API_KEY: "beta_public_api_key",
-    });
-
-    expect(env.paraAudience).toBe("para-audience-uuid");
-    expect(
-      readAccountAuthEnv({
-        BETTER_AUTH_URL: "http://localhost:3001",
-        NODE_ENV: "test",
-        NEXT_PUBLIC_PARA_API_KEY: "beta_public_api_key",
-      }).paraAudience,
-    ).toBeUndefined();
-  });
-
   it("treats blank provider env values as unset", () => {
     // A var added with an empty value (easy in the Vercel dashboard/CLI) must
     // read as unset, not as a configured empty string.
     const env = readAccountAuthEnv({
       BETTER_AUTH_URL: "http://localhost:3001",
       NODE_ENV: "test",
-      PARA_JWT_AUDIENCE: "  ",
-      PARA_JWKS_URL: "",
+      PRIVY_APP_ID: "  ",
       PRIVY_IDENTITY_JWT_VERIFICATION_KEY: "",
       PRIVY_JWT_VERIFICATION_KEY: "privy-verification-key",
     });
 
-    expect(env.paraAudience).toBeUndefined();
-    expect(env.paraJwksUrl).toBeUndefined();
+    expect(env.privyAppId).toBeUndefined();
     expect(env.privyIdentityTokenVerificationKey).toBeUndefined();
     expect(env.privyAccessTokenVerificationKey).toBe("privy-verification-key");
   });

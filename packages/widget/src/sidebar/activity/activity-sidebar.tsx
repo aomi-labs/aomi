@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { DURATION } from "@/ui/aomi/motion";
 import {
   AnimatePresence,
   LazyMotion,
@@ -22,7 +23,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { CaretDownIcon, CircleNotchIcon, XIcon } from "@/icons/ui-icons";
+import { CircleNotchIcon, XIcon } from "@/icons/ui-icons";
 import { useAomiRuntime, type TaskRunState } from "@aomi-labs/react";
 import {
   projectCommitLifecycle,
@@ -38,6 +39,7 @@ import { ToolChipView } from "@/thread/tool-chip";
 import { traceIcon } from "@/thread/trace-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
+import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import {
   selectActivity,
   selectRuleChangeIds,
@@ -45,7 +47,7 @@ import {
   type ActivityTransaction,
 } from "./model";
 import { WaitingRuleChange, useRuleChanges } from "./rule-changes";
-import { focusRing } from "./presentation";
+import { focusRing, SaidNetwork } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
   HistoryRow,
@@ -55,11 +57,14 @@ import {
   ToSignWell,
   TransactionCard,
   isToSign,
+  sharedNetwork,
   transactionProgress,
+  waitingForPrevious,
 } from "./transactions";
-import { ReviewPageSize } from "./wallet-impact";
 import { WalletReview } from "./wallet-review";
 import { PHONE_QUERY, useActivityPanel } from "./activity-panel-context";
+import { FoldCaret } from "@/ui/aomi/fold";
+import { STATES } from "@/ui/aomi/states";
 
 const ScheduledApproval = lazy(() =>
   import("@/commit/approval").then((module) => ({
@@ -81,6 +86,7 @@ function ActivitySidebarContent() {
     commitController,
     currentThreadId,
     getThreadMetadata,
+    isRunning,
   } = useAomiRuntime();
   // Refs a scheduled run of this chat parked on its own hidden thread.
   const scheduled = (
@@ -220,32 +226,48 @@ function ActivitySidebarContent() {
     const commit = tx.commit && commitController?.groupView?.(tx.commit);
     return commit && commit !== tx.commit ? { ...tx, commit } : tx;
   };
-  const card = (tx: ActivityTransaction) => (
-    <TransactionCard
-      key={tx.id}
-      transaction={tx}
-      reviewing={reviewing(tx)}
-      current={(tx.sequence ?? -Infinity) > turnStart}
-      executing={
-        Boolean(
-          tx.action &&
-          ["executing", "responding"].includes(
-            actionAttempts.get(tx.action.id)?.state ?? "",
-          ),
-        ) ||
-        Boolean(
-          tx.commit &&
-          ["preparing", "switching_chain", "awaiting_wallet"].includes(
-            projectCommitLifecycle(
-              tx.commit,
-              commitController?.submissionPhase?.(tx.commit.commit_id),
-              commitController?.recoveryRecord?.(tx.commit.commit_id),
-            ).phase,
-          ),
-        )
-      }
-    />
-  );
+  const card = (tx: ActivityTransaction) => {
+    const commit = tx.commit;
+    const lifecycle =
+      commit &&
+      projectCommitLifecycle(
+        commit,
+        commitController?.submissionPhase?.(commit.commit_id),
+        commitController?.recoveryRecord?.(commit.commit_id),
+      );
+    const waitingFor =
+      commit && lifecycle
+        ? waitingForPrevious(
+            commit,
+            lifecycle,
+            commitController?.plan?.(commit),
+          )
+        : undefined;
+    return (
+      <TransactionCard
+        key={tx.id}
+        transaction={tx}
+        reviewing={reviewing(tx)}
+        current={(tx.sequence ?? -Infinity) > turnStart}
+        ended={!isRunning && !tx.commit && !tx.action}
+        waitingFor={waitingFor}
+        executing={
+          Boolean(
+            tx.action &&
+            ["executing", "responding"].includes(
+              actionAttempts.get(tx.action.id)?.state ?? "",
+            ),
+          ) ||
+          Boolean(
+            lifecycle &&
+            ["preparing", "switching_chain", "awaiting_wallet"].includes(
+              lifecycle.phase,
+            ),
+          )
+        }
+      />
+    );
+  };
   const hasActivity = Boolean(
     activity.agents.length ||
     activity.workflows.length ||
@@ -258,7 +280,10 @@ function ActivitySidebarContent() {
     ruleChanges.changes.length,
   );
   const waiting = Boolean(
-    pending || pendingCommit || scheduled.length || ruleChanges.changes.length,
+    pending ||
+    pendingCommit ||
+    scheduled.length ||
+    ruleChanges.changes.length,
   );
   useEffect(() => {
     setWorthShowing(hasActivity, waiting);
@@ -283,29 +308,44 @@ function ActivitySidebarContent() {
       .filter((tx) => isToSign(tx, isCurrent(tx)))
       .map((tx) => batchKey(tx) ?? tx.id),
   );
-  const toSign = transactions.filter((tx) =>
+  const live = transactions.filter((tx) =>
     liveBatches.has(batchKey(tx) ?? tx.id),
   );
+  // Prepared ones stand in the order they will be signed in, so nothing swaps
+  // places when they become a request.
+  const toSign = [
+    ...live.filter(batchKey),
+    ...live
+      .filter((tx) => !batchKey(tx))
+      .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)),
+  ];
   const history = transactions.filter((tx) => !toSign.includes(tx));
-  const fit = usePanelFit(railRef, showRail && !sheet, toSign.length);
+  const maxRows = usePanelFit(railRef, showRail && !sheet, toSign.length);
   const hasToSign = Boolean(toSign.length || waiting || queue.length);
-  const transactionTitle =
-    signing || ruleChanges.changes.length
-      ? "To sign"
-      : waiting
-        ? "Needs review"
-        : toSign.some((tx) => tx.commit || tx.action)
-          ? "In progress"
-          : "Prepared";
+  const transactionTitle = (
+    signing || waiting
+      ? STATES.toSign
+      : toSign.some((tx) => tx.commit || tx.action)
+        ? STATES.confirming
+        : toSign.length && !isRunning
+          ? STATES.notSent
+          : STATES.working
+  ).label;
   // A new wallet request reopens a folded To sign.
   const [signOpen, setSignOpen] = useState(true);
   useEffect(() => {
     if (reviewKey) setSignOpen(true);
   }, [reviewKey]);
   const transactionContent = (
-    <>
+    <SaidNetwork.Provider value={sharedNetwork(toSign)}>
       {toSign.length > 0 && (
-        <ToSignWell max={fit.sign}>
+        <ToSignWell
+          max={maxRows}
+          at={toSign.findIndex((tx) => {
+            const { signed, terminal } = transactionProgress(tx);
+            return !signed && !terminal;
+          })}
+        >
           {toSign.map((tx) => card(progress(tx)))}
         </ToSignWell>
       )}
@@ -336,7 +376,7 @@ function ActivitySidebarContent() {
           onStale={ruleChanges.reload}
         />
       ))}
-    </>
+    </SaidNetwork.Provider>
   );
   const failedHistory = history.filter((tx) => {
     const state = transactionProgress(tx);
@@ -344,6 +384,7 @@ function ActivitySidebarContent() {
   }).length;
   const groups = (
     <>
+      {/* Packages stay on top, so a card to sign never pushes them away. */}
       {activity.packages.length > 0 && (
         <Group
           title="Packages"
@@ -353,9 +394,7 @@ function ActivitySidebarContent() {
           <ActivePackages ids={activity.packages} />
         </Group>
       )}
-      <RunGroup title="Workflows" runs={activity.workflows} />
-      <RunGroup title="Subagents" runs={activity.agents} />
-      <SectionPresence show={hasToSign} id="to-sign">
+      <SectionPresence show={hasToSign && !(sheet && signing)} id="to-sign">
         <Group
           title={transactionTitle}
           count={toSign.length + ruleChanges.changes.length || undefined}
@@ -363,47 +402,45 @@ function ActivitySidebarContent() {
           onOpenChange={setSignOpen}
           summary={
             waiting ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="bg-aomi-warning size-1.5 rounded-full"
-                />
-                waiting for you
-              </span>
+              <span
+                aria-hidden="true"
+                className="bg-aomi-warning block size-1.5 rounded-full"
+              />
             ) : undefined
           }
         >
           {transactionContent}
         </Group>
       </SectionPresence>
+      <RunGroup title="Workflows" runs={activity.workflows} />
+      <RunGroup title="Subagents" runs={activity.agents} />
       <SectionPresence show={history.length > 0} id="history">
         <Group
           title="History"
           count={history.length}
           summary={failedHistory ? `${failedHistory} failed` : undefined}
         >
-          <ShowSome
-            noun="transactions"
-            limit={3}
-            items={history.map((tx) => (
-              <m.div
-                key={tx.id}
-                layout="position"
-                initial={reduceMotion ? false : { opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
-                transition={{
-                  duration: reduceMotion ? 0 : 0.28,
-                  ease: [0.22, 1, 0.36, 1],
-                  // Arrive just after the card leaves To sign.
-                  delay: reduceMotion ? 0 : 0.12,
-                }}
-                className="overflow-hidden"
-              >
-                <HistoryRow transaction={tx} />
-              </m.div>
-            ))}
-          />
+          <ScrollRows rows={4} label="History">
+            <AnimatePresence initial={false}>
+              {history.map((tx) => (
+                <m.div
+                  key={tx.id}
+                  initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
+                  transition={{
+                    duration: reduceMotion ? 0 : DURATION.slow / 1000,
+                    ease: [0.22, 1, 0.36, 1],
+                    // Arrive just after the card leaves To sign.
+                    delay: reduceMotion ? 0 : 0.06,
+                  }}
+                  className="overflow-hidden"
+                >
+                  <HistoryRow transaction={tx} />
+                </m.div>
+              ))}
+            </AnimatePresence>
+          </ScrollRows>
         </Group>
       </SectionPresence>
     </>
@@ -444,13 +481,12 @@ function ActivitySidebarContent() {
               title={signing ? "Review transaction" : "Activity"}
               onClose={() => setPanelOpen(false)}
             >
-              {signing ? (
-                <div className="pt-1 pb-4">{transactionContent}</div>
-              ) : (
-                <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
-                  {groups}
-                </div>
-              )}
+              <div className="divide-aomi-border divide-y [&>section:first-child]:pt-2">
+                {signing && (
+                  <div className="pt-1 pb-4">{transactionContent}</div>
+                )}
+                {groups}
+              </div>
             </ActivitySheet>
           )}
         </AnimatePresence>
@@ -479,7 +515,7 @@ function ActivitySidebarContent() {
             animate={{ width: 352, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{
-              duration: reduceMotion ? 0 : 0.32,
+              duration: reduceMotion ? 0 : DURATION.slow / 1000,
               ease: [0.22, 1, 0.36, 1],
             }}
             aria-label="Chat activity"
@@ -496,9 +532,7 @@ function ActivitySidebarContent() {
           >
             <div className="w-[352px] max-w-[100cqw] py-4 pr-6 pl-3">
               <div className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-shell divide-y border px-4">
-                <ReviewPageSize.Provider value={fit.changes}>
-                  {groups}
-                </ReviewPageSize.Provider>
+                {groups}
               </div>
             </div>
           </m.aside>
@@ -530,7 +564,7 @@ function ActivitySheet({
   const occluded = useOccludedBottom(frameRef);
   useModalFocus(frameRef, sheetRef, onClose);
   const transition = {
-    duration: reduceMotion ? 0 : 0.32,
+    duration: reduceMotion ? 0 : DURATION.slow / 1000,
     ease: [0.22, 1, 0.36, 1] as const,
   };
   // Own the drag and transform features: standalone consumers may not mount
@@ -582,7 +616,7 @@ function ActivitySheet({
               className="bg-aomi-border mx-auto mb-2 h-1 w-9 rounded-full"
             />
             <div className="flex items-center justify-between gap-3">
-              <h2 id={titleId} className="type-title">
+              <h2 id={titleId} className="type-title min-w-0 flex-1 truncate">
                 {title}
               </h2>
               <button
@@ -715,25 +749,17 @@ function useOccludedBottom(ref: RefObject<HTMLElement | null>) {
   return occluded;
 }
 
-/**
- * A panel section that folds to one line. Closed, `summary` stands in for
- * the content on the right of the title (logos, "2 working", a dot).
- */
-const FULL = { sign: 3, changes: 4 };
+/** How many To sign rows (1–3) the rail shows so that it fits its height
+ * without a scroll. What else it holds, the review's page of changes with it,
+ * keeps its measured height: a review never repaginates under the reader. */
+const MAX_SIGN_ROWS = 3;
 
-/**
- * How many To sign rows (1–3) and Wallet changes rows a page (1–4) the rail
- * shows so that it fits its height without a scroll, measured: what else it
- * holds (the Packages row, the headings, the review's facts and buttons)
- * keeps its height. Wallet changes gives way first, down to two rows; then
- * To sign, down to one; then Wallet changes, down to one.
- */
 function usePanelFit(
   railRef: RefObject<HTMLElement | null>,
   enabled: boolean,
   toSign: number,
 ) {
-  const [fit, setFit] = useState(FULL);
+  const [fit, setFit] = useState(MAX_SIGN_ROWS);
   useEffect(() => {
     const rail = railRef.current;
     const room = rail?.parentElement;
@@ -744,31 +770,17 @@ function usePanelFit(
       if (!room.clientHeight) return;
       const content = rail.firstElementChild as HTMLElement | null;
       const well = rail.querySelector<HTMLElement>("[data-sign-well]");
-      const rows = rail.querySelector<HTMLElement>("[data-impact-rows]");
-      const entries = Number(rows?.dataset.impactRows ?? 0);
-      const row = rows?.firstElementChild?.getBoundingClientRect().height || 56;
-      // The content's height, not the rail's: the rail stretches to the
-      // room, so its own height is the room's whatever it holds.
       const spare =
         room.clientHeight -
-        ((content?.offsetHeight ?? 0) -
-          (well?.offsetHeight ?? 0) -
-          (rows?.offsetHeight ?? 0));
-      const height = (sign: number, changes: number) =>
-        (well
-          ? toSign > sign
-            ? sign * ROW_HEIGHT + ROW_PEEK + MORE_LINE
-            : toSign * ROW_HEIGHT
-          : 0) +
-        Math.min(changes, entries) * row;
-      let { sign, changes } = FULL;
-      while (height(sign, changes) > spare && (sign > 1 || changes > 1)) {
-        if (changes > 2 || sign === 1) changes--;
-        else sign--;
-      }
-      setFit((now) =>
-        now.sign === sign && now.changes === changes ? now : { sign, changes },
-      );
+        (content?.offsetHeight ?? 0) +
+        (well?.offsetHeight ?? 0);
+      const height = (sign: number) =>
+        toSign > sign
+          ? sign * ROW_HEIGHT + ROW_PEEK + MORE_LINE
+          : toSign * ROW_HEIGHT;
+      let sign = MAX_SIGN_ROWS;
+      while (well && sign > 1 && height(sign) > spare) sign--;
+      setFit(sign);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -776,7 +788,7 @@ function usePanelFit(
     if (rail.firstElementChild) observer.observe(rail.firstElementChild);
     return () => observer.disconnect();
   }, [railRef, enabled, toSign]);
-  return enabled ? fit : FULL;
+  return enabled ? fit : MAX_SIGN_ROWS;
 }
 
 function RunGroup({
@@ -804,18 +816,11 @@ function RunGroup({
         ) : undefined
       }
     >
-      <ShowSome
-        noun={title.toLowerCase()}
-        limit={2}
-        items={[...runs]
-          .sort(
-            (a, b) =>
-              Number(b.status === "running") - Number(a.status === "running"),
-          )
-          .map((agent) => (
-            <SubagentRow key={agent.agentId} agent={agent} />
-          ))}
-      />
+      <ScrollRows rows={4} label={title}>
+        {runs.map((agent) => (
+          <SubagentRow key={agent.agentId} agent={agent} />
+        ))}
+      </ScrollRows>
     </Group>
   );
 }
@@ -915,12 +920,7 @@ function GroupHeader({
                 "text-aomi-muted group-hover/header:text-aomi-fg rounded-control flex size-7 items-center justify-center transition-colors after:absolute after:inset-0 after:content-['']",
               )}
             >
-              <CaretDownIcon
-                className={cn(
-                  "duration-base ease-aomi size-3.5 transition-transform motion-reduce:transition-none",
-                  open && "rotate-180",
-                )}
-              />
+              <FoldCaret open={!!open} className="text-current" />
             </button>
           </>
         ) : undefined
@@ -950,7 +950,7 @@ function SectionPresence({
           animate={{ height: "auto", opacity: 1 }}
           exit={reduceMotion ? undefined : { height: 0, opacity: 0 }}
           transition={{
-            duration: reduceMotion ? 0 : 0.3,
+            duration: reduceMotion ? 0 : DURATION.slow / 1000,
             ease: [0.22, 1, 0.36, 1],
           }}
           className="overflow-hidden"
@@ -959,41 +959,6 @@ function SectionPresence({
         </m.div>
       )}
     </AnimatePresence>
-  );
-}
-
-/** The first `limit` rows, then "Show all N" to open the rest. */
-function ShowSome({
-  items,
-  limit,
-  noun,
-}: {
-  items: ReactNode[];
-  limit: number;
-  noun: string;
-}) {
-  const [all, setAll] = useState(false);
-  const more = items.length > limit;
-  return (
-    <div className="flex flex-col">
-      <AnimatePresence initial={false}>
-        {all || !more ? items : items.slice(0, limit)}
-      </AnimatePresence>
-      {more ? (
-        <button
-          type="button"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-          className={cn(
-            focusRing,
-            "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-1 flex w-fit items-center gap-2 py-1 transition-colors motion-reduce:transition-none",
-          )}
-        >
-          <span aria-hidden="true">⋯</span>
-          {all ? `Show fewer ${noun}` : `Show all ${items.length} ${noun}`}
-        </button>
-      ) : null}
-    </div>
   );
 }
 
@@ -1040,10 +1005,10 @@ function PackageLogos({ ids }: { ids: string[] }) {
 function ActivePackages({ ids }: { ids: string[] }) {
   const attribution = useTraceAttribution();
   return (
-    <div className="flex flex-wrap gap-2">
+    <ScrollRows rows={3} label="Packages" bodyClassName="flex flex-wrap gap-2">
       {ids.map((id) => (
         <ToolChipView key={id} chip={packageChip(id, attribution)} />
       ))}
-    </div>
+    </ScrollRows>
   );
 }

@@ -57,7 +57,10 @@ React chat widget and for first-party host composition.
   Both keep the chat mounted so a draft survives navigation. Workflows
   stays visible while the account loads and when signed out. Only signed-in
   users fetch schedules, run history, and reports. Guests can sign in from the page.
-- The bell in the Workflows header turns on browser notifications for
+- Workflows has its title over its content, with the bell and New workflow
+  beside it. The top bar names only Portfolio and chats. Before anything is
+  saved, scheduled or run, the page is one line and the templates, without tabs.
+- The bell beside the Workflows title turns on browser notifications for
   scheduled runs, per viewer and browser (`scheduled/notifications.tsx`). They
   come from the schedule list the frame already polls, which then also polls
   while the tab is hidden. A tab must stay open. Only the latest run per
@@ -69,18 +72,17 @@ React chat widget and for first-party host composition.
 - Saved workflows, schedules and runs use Portfolio’s tab and Ledger row
   styles. Workflow details, editing, launch and review keep one backdrop.
   Wallet connection and app connection steps use the same transitions.
-- Workflows keeps its tabs visible while scrolling. Needs you shows up to
+- Workflows keeps its tabs visible while scrolling. To sign shows up to
   three recent runs waiting for a signature, approval or review on Saved
   and Scheduled. Runs lists waiting items first, then groups the rest by
-  day. Scheduled groups active, paused and finished schedules. Sorting by
+  day. Scheduled groups active, paused and done schedules. Sorting by
   status removes the grouping. Saved shows the latest non-test result in
   the recent run history. The row shortcut opens the usual launch form.
 - Portfolio filters can search individual positions, protocols, wallets,
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
 - Rows and popups carry the logo of the workflow's first package, else of its
-  main token, else an icon per kind. Templates follow saved workflows
-  or appear first when the list is empty. New workflow offers chat or writing by hand.
+  main token, else an icon per kind. Templates follow saved workflows. New workflow offers chat or writing by hand.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the
@@ -263,6 +265,11 @@ React chat widget and for first-party host composition.
 animate separately so the shared container stays opaque. Reduced motion
 disables both transitions.
 
+Motion has three lengths, 90, 120 and 150 ms, in `design-tokens.css`.
+`DURATION` in `ui/aomi/motion.tsx` repeats them for animations started from
+script. The marker of a tab, segment or nav list travels by transform alone.
+The card tabs of the portfolio keep both lists mounted and hide one.
+
 When the reader scrolls up, automatic trace folds leave the thread scroll position under the reader’s control.
 
 - The default layout shows the thread list sidebar unless `showSidebar={false}` is passed.
@@ -295,3 +302,63 @@ The sign page links broadcast transaction hashes to supported explorers while co
 When a parked commit is over the wallet's rules, its card shows what it asks and offers **Approve once**; an ask's `allow` adds a button that saves the rule, approves the change and then the commit ([rules](../../development/facts/rules.md)).
 
 The Portal's `/sign/:ref` page reads the commit and loads the review sheet's code, Approve step included (`preloadCommitSignPanel`), while the session restores, so the review renders when the commit arrives.
+
+## Guest conversation layout
+
+Visitors and confirmed guests see the guided layout at Portal home. New chat
+uses `?onboarding=0`. A saved guided conversation carries `?onboarding=1` on
+its thread link. Unmarked threads, agent links and signed-in accounts use
+the ordinary vertical transcript. The flag selects presentation only.
+
+Portal slides two rows of prompts across the signed-in welcome screen with `aui-suggestions-marquee`, which embeds can use too. They pause under the pointer and wrap in place for keyboard focus and reduced motion.
+
+Tabs announce session changes without credentials and re-read their cookie
+on activation. A confirmed sign-out replaces the URL with home. Guest and
+user identifiers belong to separate namespaces. On sign-in the runtime closes
+guest sessions and checks the signed-in thread list before reopening a linked
+guest conversation. It never submits a message on the user's behalf.
+
+The opening is page zero. Each user message and settled user-input decision
+adds a page. Incomplete form fields, assistant streaming and tool revisions
+stay on the same page. Paging projects the existing assistant-ui messages and
+action history. Back and forward never send a message. The composer remains
+available when suggestions fail.
+
+Portal fetches public opportunities from `GET /api/onboarding` without
+credentials. The edge reads Kalshi decision contracts, CoinGecko spot moves
+and Hyperliquid funding. It builds versioned templates with sourced, expiring
+instances, choices for a view, dollar sizes and a review request for each
+side. The prediction template requires two-sided Friday quotes or all five
+outcomes of one Fed decision. It rejects insufficient displayed depth and
+near-close contracts. Spot and perpetual prices give market context only.
+The signed-in review still has to verify account-specific terms.
+
+New ideas rotates the 15-minute batch by three. Each complete group includes
+one prediction, one spot and one isolated perpetual opportunity. Missing
+feeds leave cells empty. The card selection establishes neither suitability
+nor permission to transact. Free-form chat remains available.
+
+The frame sets `userState.ext.onboarding` for guest turns. A completed answer
+may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
+picker. `{{offer_sign_in:Lend my $372}}` names the button, and up to two prompt
+lines above it become the quiet alternatives. Only the latest actionable reply
+can show the invitation. Dismissal is scoped to the current thread. Read after
+sign-in, a named button sends its label as a normal message.
+
+A reply may carry one `~~~plan` block of up to three `label | figure | note`
+lines. The page draws them as cards, and the sign-in sheet repeats them.
+Neither the hint nor the marker authorizes an action. The service owns the guest allowance. There is no page-count gate.
+
+Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
+composer stay in place as the foreground moves. Up to three earlier exchanges
+stay above the current one. There are no stage labels, page totals or final
+scene. A horizontal swipe or the left and right arrow keys step through history
+outside text entry and interactive controls.
+The background names the asset, then adds the visitor's figure and a chart from
+the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). A bet
+draws its two endings to scale, a leveraged trade its entry and any stated
+liquidation price, and a transfer the two networks it joins. It stays abstract
+until a figure exists, and fades behind the reading column.
+A wallet that `portfolio_read` read for a guest is watched in memory, so forms
+and the background show its public balances. The activity panel is not mounted.
+Reduced motion disables the ambient transitions and page slides.

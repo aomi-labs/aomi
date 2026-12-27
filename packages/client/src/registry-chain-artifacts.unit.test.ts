@@ -10,12 +10,19 @@ function readRegistryArtifact(path: string): string {
 }
 
 describe("registry chain artifacts", () => {
+  it("ships only the active embedded provider in installable wallet components", () => {
+    const source = ["aomi-wallet-kit", "aomi-privy-provider", "control-bar"]
+      .map((name) => readRegistryArtifact(`apps/landing/public/r/${name}.json`))
+      .join("\n");
+    expect(source).not.toMatch(
+      /\bpara\b|@getpara|paraDetached|ParaWalletIcon|ParaIcon/i,
+    );
+    expect(source).toContain("instanceId: auth.instanceId");
+  });
+
   it("publishes Monad, Robinhood, MegaETH, and Arc in the installable wallet kit", () => {
     const kitSource = readRegistryArtifact(
       "apps/landing/public/r/aomi-wallet-kit.json",
-    );
-    const providerSource = readRegistryArtifact(
-      "apps/landing/public/r/aomi-para-provider.json",
     );
     const privyProviderSource = readRegistryArtifact(
       "apps/landing/public/r/aomi-privy-provider.json",
@@ -30,6 +37,5 @@ describe("registry chain artifacts", () => {
     expect(privyProviderSource).toContain("megaeth");
     expect(privyProviderSource).toContain("arcTestnet");
     expect(privyProviderSource).toContain("arc,");
-    expect(providerSource).toContain("supportedChains={supportedChains}");
   });
 });

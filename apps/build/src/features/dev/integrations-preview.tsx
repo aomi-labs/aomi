@@ -1,6 +1,6 @@
-// Visual harness for the REAL Integrations page (same pattern as
+// Visual harness for the REAL Channels page (same pattern as
 // /dev/operate-preview): window.fetch is stubbed to serve the operate/channels
-// Build API wire shape from in-memory fixtures, so the actual IntegrationsView —
+// Build API wire shape from in-memory fixtures, so the actual ChannelsView —
 // including add/edit/remove flows — is fully interactive without a GitHub
 // session or backend. Design iteration happened here before the port; this
 // file now only carries fixtures + the theme switch.
@@ -10,7 +10,7 @@ import { MoonIcon, SunIcon } from "@aomi-labs/widget/icons";
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GitHubSessionProvider } from "@/components/control-plane/github-session-context";
-import { IntegrationsView } from "@/features/integrations/integrations-view";
+import { ChannelsView } from "@/features/operate/channels-view";
 import {
   readColorTheme,
   saveColorTheme,
@@ -222,7 +222,7 @@ export default function IntegrationsPreview() {
           <div className="mx-auto flex w-full max-w-6xl justify-end px-4 pt-4 sm:px-6 lg:px-8">
             <ThemeSwitch />
           </div>
-          <IntegrationsView />
+          <ChannelsView />
         </main>
       </GitHubSessionProvider>
     </QueryClientProvider>

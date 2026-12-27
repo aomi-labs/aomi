@@ -1,4 +1,5 @@
 "use client";
+import { Notice } from "@/ui/aomi/notice";
 import { useEffect, useReducer, useState } from "react";
 import {
   isMessageCommit,
@@ -107,10 +108,7 @@ function Batch({
   }, [syncing, handle]);
   if (error || state === "invalid") {
     return (
-      <div role="alert" className="flex items-center justify-between gap-2">
-        Couldn’t verify this transaction request.
-        <AomiButton onClick={retry}>Reload</AomiButton>
-      </div>
+      <Notice onRetry={retry}>Couldn’t verify this transaction request.</Notice>
     );
   }
   if (!handle) return <ReviewLoading />;

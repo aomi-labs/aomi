@@ -25,7 +25,7 @@ const integrationChoices = [
   },
   {
     title: "Embedded wallets",
-    body: "Register Para or Privy only when you want their authentication session and embedded-wallet experience.",
+    body: "Register Privy only when you want its authentication session and embedded-wallet experience.",
   },
   {
     title: "Agent policy",
@@ -152,8 +152,8 @@ export function WidgetProductPageContent({
                 </a>
               </div>
               <p className={pageStyles.heroNote}>
-                Web widget · Telegram · Portal · EVM + Solana · browser, Para,
-                or Privy authentication
+                Web widget · Telegram · Portal · EVM + Solana · browser, or
+                Privy authentication
               </p>
               <p className={pageStyles.heroProof}>
                 <span>IN PRODUCTION</span> Sommelier ships its liquidity

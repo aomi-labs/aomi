@@ -43,7 +43,6 @@ export {
 export {
   exchangeProviderForExistingSession,
   createDefaultProviderCredentialVerifiers,
-  isVerifiedProviderTokenCredential,
   linkVerifiedProviderCredentialForUser,
   linkVerifiedProviderIdentityForUser,
   providerSessionUserSeed,
@@ -63,7 +62,6 @@ export type {
   ProviderCredentialVerifierRegistry,
   ProviderTokenCredential,
   VerifiedProviderTokenCredential,
-  VerifiedProviderCredential,
   VerifiedProviderToken,
   VerifyProviderCredentialOptions,
 } from "./providers/account-credentials";
@@ -89,7 +87,6 @@ export {
 export type {
   AttestedWallet,
   AttestedWalletProvider,
-  ProviderLoginIdentifier,
   WalletAttestationLogger,
   WalletAttester,
   WalletAttesterRegistry,

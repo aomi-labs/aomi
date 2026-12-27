@@ -19,6 +19,11 @@ import {
 } from "@aomi-labs/react";
 import { DisplayPrefetch } from "../account/display-prefetch";
 import { WidgetStorageProvider } from "../lib/widget-storage";
+import {
+  OnboardingContext,
+  OnboardingHint,
+  type Onboarding,
+} from "./onboarding";
 import { WidgetScope } from "../ui/widget-scope";
 import { WalletPickerProvider } from "@/wallet/picker/wallet-picker-context";
 import { WalletPicker } from "@/wallet/picker/wallet-picker";
@@ -50,6 +55,7 @@ import {
 } from "./navigation";
 import { PortfolioProvider } from "@/portfolio/portfolio-context";
 import { PortfolioPage } from "@/portfolio/portfolio-page";
+import { usePageFade } from "@/ui/aomi/motion";
 
 // =============================================================================
 // Composer Control Context - signals Thread to show inline controls
@@ -73,6 +79,7 @@ export const useComposerControl = () => useContext(ComposerControlContext);
 // =============================================================================
 
 type RootProps = {
+  onboarding?: Onboarding;
   /** What the runtime saves across reloads. Defaults to the public catalogs. */
   displayPersistence?: DisplayPersistence;
   children?: ReactNode;
@@ -106,7 +113,7 @@ type RootProps = {
   /** Optional runtime client overrides. */
   clientOptions?: Omit<AomiClientOptions, "baseUrl">;
   /** Explicit inference funding lane for Agent turns. */
-  /** Whether an account session can load thread history without a wallet. */
+  /** Explicit session readiness. Omit to use wallet connectivity. */
   accountSessionAvailable?: boolean;
   /** Persist the active materialized thread in localStorage. Defaults to true. */
   persistThread?: boolean;
@@ -172,6 +179,7 @@ function storagePartition(account: RuntimeAccount | null | undefined) {
  * Root component - provides all context and layout container
  */
 const Root: FC<RootProps> = ({
+  onboarding,
   children,
   width = "100%",
   height = "80vh",
@@ -237,54 +245,57 @@ const Root: FC<RootProps> = ({
         initialThreadId={initialThreadId}
         {...{ threadId, onThreadChange }}
       >
-        <WidgetScope className={className}>
-          <CurrentThreadStatus />
-          <WalletPickerProvider>
-            <DisplayPrefetch />
-            <ActivityPanelProvider>
-              <FrameNavigationProvider {...{ page, onPageChange }}>
-                <OptionalPortfolio source={portfolio}>
-                  <SidebarProvider
-                    defaultOpen={defaultSidebarOpen}
-                    className="h-full min-h-0!"
-                  >
-                    <div
-                      data-testid={testIds.frame}
-                      className={cn(
-                        "rounded-shell bg-aomi-bg shadow-modal flex h-full w-full overflow-hidden",
-                        className,
-                      )}
-                      style={frameStyle}
+        <OnboardingContext.Provider value={onboarding}>
+          {onboarding && <OnboardingHint />}
+          <WidgetScope className={className}>
+            <CurrentThreadStatus />
+            <WalletPickerProvider>
+              <DisplayPrefetch />
+              <ActivityPanelProvider>
+                <FrameNavigationProvider {...{ page, onPageChange }}>
+                  <OptionalPortfolio source={portfolio}>
+                    <SidebarProvider
+                      defaultOpen={defaultSidebarOpen}
+                      className="h-full min-h-0!"
                     >
-                      <ScheduledProvider
-                        viewer={
-                          account?.kind === "user" ? account.id : undefined
-                        }
-                        restoring={account === undefined}
-                      >
-                        {showSidebar && (
-                          <ThreadListSidebar
-                            walletPosition={walletPosition}
-                            walletFamilies={walletFamilies}
-                            walletConnectLabel={walletConnectLabel}
-                            walletAccountMenu={walletAccountMenu}
-                            products={products}
-                            currentProductId={currentProductId}
-                          />
+                      <div
+                        data-testid={testIds.frame}
+                        className={cn(
+                          "rounded-shell bg-aomi-bg shadow-modal flex h-full w-full overflow-hidden",
+                          className,
                         )}
-                        <SidebarInset className="@container relative flex min-h-0 min-w-0 flex-col">
-                          {children}
-                        </SidebarInset>
-                      </ScheduledProvider>
-                    </div>
-                  </SidebarProvider>
-                </OptionalPortfolio>
-              </FrameNavigationProvider>
-              <NotificationToaster />
-            </ActivityPanelProvider>
-            <WalletPicker />
-          </WalletPickerProvider>
-        </WidgetScope>
+                        style={frameStyle}
+                      >
+                        <ScheduledProvider
+                          viewer={
+                            account?.kind === "user" ? account.id : undefined
+                          }
+                          restoring={account === undefined}
+                        >
+                          {showSidebar && (
+                            <ThreadListSidebar
+                              walletPosition={walletPosition}
+                              walletFamilies={walletFamilies}
+                              walletConnectLabel={walletConnectLabel}
+                              walletAccountMenu={walletAccountMenu}
+                              products={products}
+                              currentProductId={currentProductId}
+                            />
+                          )}
+                          <SidebarInset className="@container relative flex min-h-0 min-w-0 flex-col">
+                            {children}
+                          </SidebarInset>
+                        </ScheduledProvider>
+                      </div>
+                    </SidebarProvider>
+                  </OptionalPortfolio>
+                </FrameNavigationProvider>
+                <NotificationToaster />
+              </ActivityPanelProvider>
+              <WalletPicker />
+            </WalletPickerProvider>
+          </WidgetScope>
+        </OnboardingContext.Provider>
       </AomiRuntimeProvider>
     </WidgetStorageProvider>
   );
@@ -314,19 +325,19 @@ const Header: FC<HeaderProps> = ({
   const marked = useAgentIncludesUnverified();
   const meta = getThreadMetadata(currentThreadId);
   const { page } = useFrameNavigation();
-  const currentTitle =
-    page.name === "workflows"
-      ? "Workflows"
-      : page.name === "portfolio"
-        ? "Portfolio"
-        : meta?.title && meta.title !== "New Chat"
-          ? meta.title
-          : null;
+  // Portfolio is named here and Workflows over its content; a chat shows its
+  // own title.
+  const onPage = page.name !== "chat";
+  const chatTitle =
+    !onPage && meta?.title && meta.title.toLowerCase() !== "new chat"
+      ? meta.title
+      : null;
 
   return (
     <header
+      data-page={onPage ? "" : undefined}
       className={cn(
-        "border-aomi-border bg-aomi-bg text-aomi-fg flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4",
+        "group/header border-aomi-border bg-aomi-bg text-aomi-fg flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4",
         className,
       )}
     >
@@ -336,11 +347,11 @@ const Header: FC<HeaderProps> = ({
           className="shrink-0 max-md:size-9 max-md:[&_svg]:size-5"
         />
       )}
-      {currentTitle && (
-        <span className="type-row hidden truncate md:block">
-          {currentTitle}
-        </span>
-      )}
+      {page.name === "portfolio" ? (
+        <h1 className="type-title truncate">Portfolio</h1>
+      ) : chatTitle ? (
+        <span className="type-row hidden truncate md:block">{chatTitle}</span>
+      ) : null}
       {marked && <UnverifiedAgentMark />}
       <div className="ml-auto flex min-w-0 items-center gap-2.5">
         {withControl && <ControlBar {...controlBarProps} />}
@@ -373,6 +384,7 @@ const Composer: FC<ComposerProps> = ({
 }) => {
   const stableControlBarProps = useShallowStable(controlBarProps);
   const { page } = useFrameNavigation();
+  const content = usePageFade<HTMLDivElement>(page.name);
   // Every thread part reads this context: a new value per host render would
   // re-render the whole transcript on each runtime update.
   const control = useMemo(
@@ -387,22 +399,24 @@ const Composer: FC<ComposerProps> = ({
   );
   return (
     <ComposerControlContext.Provider value={control}>
-      {page.name === "workflows" ? (
-        <ScheduledView tab={page.tab} id={page.id} />
-      ) : page.name === "portfolio" ? (
-        <PortfolioPage />
-      ) : null}
-      {/* The chat stays mounted under the page, so its draft and scroll
+      <div ref={content} className="flex min-h-0 flex-1 flex-col">
+        {page.name === "workflows" ? (
+          <ScheduledView tab={page.tab} id={page.id} />
+        ) : page.name === "portfolio" ? (
+          <PortfolioPage />
+        ) : null}
+        {/* The chat stays mounted under the page, so its draft and scroll
           survive a visit to either page. */}
-      <div
-        className={cn(
-          "flex flex-1 flex-col overflow-hidden",
-          page.name !== "chat" && "hidden",
-          className,
-        )}
-      >
-        {CHAT}
-        {children}
+        <div
+          className={cn(
+            "flex flex-1 flex-col overflow-hidden",
+            page.name !== "chat" && "hidden",
+            className,
+          )}
+        >
+          {CHAT}
+          {children}
+        </div>
       </div>
     </ComposerControlContext.Provider>
   );

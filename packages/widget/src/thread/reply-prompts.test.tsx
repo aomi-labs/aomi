@@ -16,7 +16,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 
+vi.mock("@/frame/runtime-account", () => ({
+  useRuntimeAccount: () => state.account,
+}));
 const state = vi.hoisted(() => ({
+  account: { kind: "user", id: "u" },
   pendingActions: [] as unknown[],
   sendDisabled: false,
 }));
@@ -84,6 +88,7 @@ function Fixture({
 afterEach(() => {
   cleanup();
   onNew.mockClear();
+  state.account = { kind: "user", id: "u" };
   state.pendingActions = [];
   state.sendDisabled = false;
 });
@@ -110,6 +115,22 @@ it.each(["Compare yields", "Review USDC allowance for Permit2 on Base"])(
     ).toBeNull();
   },
 );
+
+it("shows the full message only when it says more than its label", async () => {
+  render(
+    <Fixture
+      source={
+        "Done.\n\n{{prompt:Retry withdrawal|Retry the Aave USDC withdrawal on Arbitrum}}\n{{prompt:Preview Kamino|Preview lending 300 USDC in the Kamino vault}}"
+      }
+    />,
+  );
+  expect(
+    await screen.findByRole("button", { name: "Retry withdrawal" }),
+  ).toHaveAttribute("title", "Retry the Aave USDC withdrawal on Arbitrum");
+  expect(
+    screen.getByText("Preview lending 300 USDC in the Kamino vault"),
+  ).toBeVisible();
+});
 
 it.each(["old", "busy", "review", "disabled"])(
   "suppresses suggestions while %s",
@@ -155,4 +176,60 @@ it("limits a reply to three distinct follow-ups", async () => {
   expect(screen.getByText("Two")).toBeVisible();
   expect(screen.getByText("Three")).toBeVisible();
   expect(screen.queryByText("Four")).toBeNull();
+});
+
+it("keeps a guest's plan and its action after sign-in", async () => {
+  render(
+    <Fixture
+      source={[
+        "Aave pays the most.",
+        "~~~plan\nYou put in | $372 | USDC on Base\nAave APY now | 4.2% | variable\n~~~",
+        "{{prompt:What can go wrong?}}\n{{offer_sign_in:Lend my $372}}",
+      ].join("\n\n")}
+    />,
+  );
+  expect(await screen.findByText("4.2%")).toBeVisible();
+  expect(screen.getByText("What can go wrong?")).toBeVisible();
+  expect(screen.queryByText(/\{\{/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Lend my $372" }));
+  await waitFor(() =>
+    expect(onNew).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: [{ type: "text", text: "Lend my $372" }],
+      }),
+    ),
+  );
+});
+
+it("shows the full message of an invitation alternative before sending", async () => {
+  render(
+    <Fixture
+      source={
+        "{{prompt:Details|Explain the estimates}}\n{{offer_sign_in:Review plan}}"
+      }
+    />,
+  );
+  const button = await screen.findByRole("button", {
+    name: /Details Explain the estimates/,
+  });
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(onNew).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: [{ type: "text", text: "Explain the estimates" }],
+      }),
+    ),
+  );
+});
+it("never treats an unflagged guest as signed in", async () => {
+  state.account = { kind: "guest", id: "g" };
+  render(<Fixture source={"Done.\n\n{{offer_sign_in:Review plan}}"} />);
+  await screen.findByText("Done.");
+  expect(screen.queryByRole("button", { name: "Review plan" })).toBeNull();
+});
+
+it("rejects a hidden direction change in a named sign-in action", async () => {
+  render(<Fixture source={"Done.\n\n{{offer_sign_in:Review\u202eplan}}"} />);
+  await screen.findByText("Done.");
+  expect(screen.queryByRole("button", { name: /Review/ })).toBeNull();
 });

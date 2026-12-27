@@ -41,19 +41,17 @@ npm install @privy-io/react-auth@2.25.0 @privy-io/wagmi@1.0.6 \
 These dependencies are only needed when choosing Privy. Its SDK imports the
 feature peers during bundling even when the host uses only basic wallets.
 
-Para requires `@getpara/react-sdk` and `@getpara/wagmi-v2-connector` and uses
-`paraAuth({ apiKey, environment })`; `environment` defaults to `"PROD"`. A
-missing provider package or an invalid prop shows a message inside the widget
+A missing provider package or an invalid prop shows a message inside the widget
 instead of failing the host page.
 Credentials and RPC configuration are explicit host inputs. The package does
 not read Next.js environment variables. SDK loading, provider retries and
 provider changes preserve the mounted chat, composer draft and thread state.
-`preloadWalletProvider("privy" | "para")` can warm the selected SDK on focus or
+`preloadWalletProvider("privy")` can warm the selected SDK on focus or
 hover without changing account state.
 
 Use `baseUrl` and the `type`-based auth helpers shown above. The package exposes
 only the curated entrypoints: root widget, `/frame`, `/host-composition`,
-`/control-bar`, `/browser-auth`, `/providers/para`, `/providers/privy`,
+`/control-bar`, `/browser-auth`, `/providers/privy`,
 `/checkout` and `/styles.css`. Compose `AomiFrame` from `/frame` and import
 shared host UI from `/host-composition`. Retired props, re-exports and deep
 source paths have no compatibility aliases.

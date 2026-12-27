@@ -77,7 +77,7 @@ export function PackageSummary({
   return (
     <span className="flex min-w-0 flex-1 items-center gap-3">
       <span className={cn("flex", dimmed && "opacity-45 grayscale")}>
-        <PackageTile iconUrl={packageIconUrl(row)} />
+        <PackageTile id={row.id} iconUrl={packageIconUrl(row)} />
       </span>
       <span className="block min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">

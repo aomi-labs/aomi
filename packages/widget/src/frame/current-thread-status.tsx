@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
+import { STATES } from "@/ui/aomi/states";
 
 /** One accessible live status also drives the current row's CSS indicator. */
 export function CurrentThreadStatus() {
@@ -25,13 +26,11 @@ export function CurrentThreadStatus() {
         : "idle";
   return (
     <span role="status" className="sr-only" data-current-thread-status={status}>
-      {approving
-        ? "Waiting for your approval"
-        : status === "sign"
-          ? "Waiting for your signature"
-          : status === "run"
-            ? "Working"
-            : ""}
+      {status === "sign"
+        ? STATES.toSign.label
+        : status === "run"
+          ? STATES.working.label
+          : ""}
     </span>
   );
 }

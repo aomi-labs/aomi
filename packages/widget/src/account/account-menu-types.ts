@@ -2,7 +2,7 @@
 export type WalletAccountMenuOptions = {
   /** When true, the chip represents an authenticated account and opens AccountMenu. */
   enabled?: boolean;
-  /** Primary account label shown on the chip and at the top of the menu. */
+  /** Primary account label shown on the chip. */
   primaryLine?: string;
   /** Second line on the chip (e.g. monthly allowance). Omit to show network detail. */
   secondaryLine?: string;
@@ -18,7 +18,7 @@ export type WalletAccountMenuOptions = {
    * it wrapped instead of clipping it mid-sentence.
    */
   noticeLine?: string;
-  /** Menu header wallet label (e.g. MetaMask, Para). */
+  /** Menu header wallet label (e.g. MetaMask, Privy). */
   walletLabel?: string;
   /** Shown on the Theme row trailing label. */
   themeLabel?: string;
@@ -26,6 +26,7 @@ export type WalletAccountMenuOptions = {
   /** Open the host's canonical account-and-wallet management surface. */
   onManageAccount?: () => void;
   onOpenSettings?: () => void;
+  onOpenBilling?: () => void;
   /** Finish Aomi account sign-in (wallet connected, session missing). */
   onSignIn?: () => void;
   /** End the Aomi account session. Wallet chrome also disconnects live wallets. */

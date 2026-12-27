@@ -150,9 +150,10 @@ export async function prepareFreshNextConsumer({
       ["install", "--ignore-scripts", "--no-audit", "--no-fund"],
       consumerDirectory,
     );
-    for (const sdk of ["@privy-io/react-auth", "@getpara/react-sdk"])
-      if (existsSync(join(consumerDirectory, "node_modules", sdk)))
-        throw new Error(`Default consumer unexpectedly installed ${sdk}`);
+    if (
+      existsSync(join(consumerDirectory, "node_modules/@privy-io/react-auth"))
+    )
+      throw new Error("Default consumer unexpectedly installed the Privy SDK");
     if (build) run("npm", ["run", "build"], consumerDirectory);
     return {
       nextConsumerDirectory: consumerDirectory,

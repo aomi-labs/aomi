@@ -22,6 +22,9 @@ function githubErrorMessage(code: string | null): string | null {
 
 /** What a signed-out visitor sees in place of the console. */
 export function SignInScreen() {
+  const creating = useLocation({
+    select: (location) => location.pathname === "/create",
+  });
   const error = githubErrorMessage(
     useLocation({
       select: (location) =>
@@ -35,14 +38,14 @@ export function SignInScreen() {
       </div>
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6">
         <AomiMark className="size-11" />
-        <h1 className="type-display text-center">
-          What will you build?
-        </h1>
+        <h1 className="type-display text-center">What will you build?</h1>
         <div className="border-aomi-border bg-aomi-raised rounded-shell shadow-modal w-full max-w-[400px] border">
-          <div className="flex flex-col gap-1 px-5 pb-3 pt-5">
+          <div className="flex flex-col gap-1 px-5 pt-5 pb-3">
             <h2 className="type-title">Sign in to Aomi Build</h2>
             <p className="type-meta text-aomi-muted">
-              Publish packages and agents from your GitHub repositories.
+              {creating
+                ? "Sign in with GitHub to publish."
+                : "Publish packages and agents from your GitHub repositories."}
             </p>
           </div>
           <div className="flex flex-col gap-3 px-5 pb-5">
@@ -53,7 +56,7 @@ export function SignInScreen() {
             )}
             <a
               href={launch.githubSigninUrl}
-              className={`${aomiButton({ variant: "primary" })} h-10 gap-2`}
+              className={`${aomiButton({ variant: "primary", size: "lg" })} gap-2`}
             >
               <GithubLogoIcon className="size-4" aria-hidden />
               Continue with GitHub
@@ -89,13 +92,13 @@ export function GitHubSignInPanel() {
       </div>
       <div>
         <div className="type-title">Sign in with GitHub</div>
-        <div className="text-aomi-muted mt-1 max-w-md type-row font-normal">
+        <div className="text-aomi-muted type-row mt-1 max-w-md font-normal">
           Publish packages and agents from your GitHub repositories.
         </div>
       </div>
       <a
         href={launch.githubSigninUrl}
-        className={`${aomiButton({ variant: "primary" })} h-10 gap-2 px-4`}
+        className={`${aomiButton({ variant: "primary", size: "lg" })} gap-2 px-4`}
       >
         <GithubLogoIcon className="size-4" aria-hidden />
         Continue with GitHub

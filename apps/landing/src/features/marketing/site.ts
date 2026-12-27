@@ -462,7 +462,7 @@ export const solutions = [
     audience:
       "Self-custody wallets, embedded-wallet providers, smart accounts, and retail investing products.",
     proof:
-      "Browser wallets, Para, Privy, and backend-owned account abstraction can share the same high-level workflow without sharing credentials or signing implementations.",
+      "Browser wallets, Privy, and backend-owned account abstraction can share the same high-level workflow without sharing credentials or signing implementations.",
     capabilities: [
       {
         title: "Wallet-agnostic contract",

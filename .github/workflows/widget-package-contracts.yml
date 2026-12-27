@@ -38,9 +38,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: aomi-labs/docs
-          # Reviewed companion docs (aomi-labs/docs#65); main targets the previous contract.
+          # Privy-only widget examples (aomi-labs/docs#81).
           # Update this pin alongside future coordinated docs/package contract changes.
-          ref: ${{ vars.AOMI_WIDGET_DOCS_REF || '00c493ba8f989504b7eb3b2ee1f099d702aecc68' }}
+          ref: ${{ vars.AOMI_WIDGET_DOCS_REF || '4b482076fe17731b1716cd79c69e2b63b9198a84' }}
           path: output/canonical-widget-docs
           # aomi-labs/docs is public: no token is needed.
           persist-credentials: false
@@ -49,8 +49,6 @@ jobs:
         env:
           AOMI_DOCS_DIRECTORY: ${{ github.workspace }}/output/canonical-widget-docs
           NEXT_PUBLIC_PRIVY_APP_ID: ${{ vars.AOMI_WIDGET_TEST_PRIVY_APP_ID }}
-          NEXT_PUBLIC_PARA_API_KEY: ${{ vars.AOMI_WIDGET_TEST_PARA_API_KEY }}
-          NEXT_PUBLIC_PARA_ENVIRONMENT: PROD
         # Pack the widget already built and checked in this checkout.
         run: pnpm run check:fresh-widget --use-built-widget
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

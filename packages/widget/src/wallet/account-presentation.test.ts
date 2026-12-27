@@ -6,7 +6,7 @@ import {
 } from "@/wallet/account-presentation";
 
 describe("wallet management classification", () => {
-  it("summarizes linked wallets that are offline on this device", () => {
+  it("summarizes wallets that are offline on this device", () => {
     expect(
       walletConnectionSummary([
         {
@@ -33,7 +33,7 @@ describe("wallet management classification", () => {
           actions: [],
         },
       ]),
-    ).toBe("2 linked wallets · 1 not connected on this device");
+    ).toBe("2 wallets · 1 not connected on this device");
   });
 
   it("hides protected transport and email identities but keeps independent sign-ins", () => {

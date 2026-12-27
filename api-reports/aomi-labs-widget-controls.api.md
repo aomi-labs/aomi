@@ -5,38 +5,81 @@
 ```ts
 
 import { ClassProp } from 'class-variance-authority/types';
-import type { ComponentProps } from 'react';
+import { ComponentProps } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
 import type { ComponentPropsWithRef } from 'react';
+import { formatUsd } from '@aomi-labs/client/trace';
 import { JSX } from 'react/jsx-runtime';
+import { plural } from '@aomi-labs/client/trace';
+import { ReactElement } from 'react';
 import { ReactNode } from 'react';
+import { Ref } from 'react';
+import { RefObject } from 'react';
+import { shortAddress } from '@aomi-labs/client';
+import { tokenChainLabel } from '@aomi-labs/client';
 import { VariantProps } from 'class-variance-authority';
 
 // @public
-export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:bg-aomi-hover rounded-account border p-2 transition-colors";
+export const accountCardClass = "aomi-sidebar-row aria-expanded:bg-[var(--aomi-sidebar-hover)] text-aomi-fg rounded-chip p-2 transition-colors";
+
+// @public
+export function ago(unixSeconds: number, now?: number): string;
 
 // @public (undocumented)
 export function AomiButton(input: AomiButtonProps): JSX.Element;
 
 // @public
 export const aomiButton: (props?: ({
-    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-fill" | null | undefined;
-    size?: "icon" | "md" | "sm" | "icon-sm" | null | undefined;
+    variant?: "ghost" | "secondary" | "primary" | "on-band" | "danger" | "danger-outline" | "danger-fill" | null | undefined;
+    size?: "icon" | "lg" | "md" | "sm" | "icon-sm" | null | undefined;
 } & ClassProp) | undefined) => string;
+
+// @public
+export function Check(input: Omit<ComponentProps<"input">, "type" | "checked"> & {
+    type?: "checkbox" | "radio";
+    checked: boolean;
+    children?: ReactNode;
+}): JSX.Element;
+
+// @public
+export function Chip(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
+    icon?: ReactNode;
+    round?: boolean;
+    children: ReactNode;
+}): JSX.Element;
+
+// @public
+export function ConfirmDialog(input: ConfirmDialogProps): JSX.Element;
+
+// @public
+export function CopyButton(input: {
+    value: string;
+    label: string;
+    className?: string;
+}): JSX.Element;
 
 // @public
 export const dataTable: {
     readonly frame: "border-aomi-border bg-aomi-raised rounded-card overflow-x-auto border";
     readonly table: "w-full border-collapse text-left type-meta";
-    readonly head: "bg-aomi-surface text-aomi-muted type-meta font-medium";
+    readonly head: "bg-aomi-surface text-aomi-muted-strong type-meta font-medium";
     readonly th: "h-9 whitespace-nowrap px-4 text-left align-middle font-medium";
     readonly headRow: "flex h-9 items-center gap-4 px-4";
     readonly body: "divide-aomi-border border-aomi-border divide-y border-t";
     readonly row: "transition-colors";
     readonly rowInteractive: "hover:bg-aomi-hover cursor-pointer transition-colors";
     readonly td: "aomi-row-padding align-middle";
-    readonly group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 type-meta font-medium";
+    readonly group: "bg-aomi-surface text-aomi-muted-strong px-4 py-1.5 type-meta font-medium";
 };
+
+// @public
+export function Disclosure(input: {
+    title: ReactNode;
+    defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    className?: string;
+    children: ReactNode;
+}): JSX.Element;
 
 // @public
 export function EmptyState(input: {
@@ -49,6 +92,180 @@ export function EmptyState(input: {
 }): JSX.Element;
 
 // @public
+export const fieldClass = "bg-aomi-surface-2 type-row max-md:text-base font-normal rounded-control text-aomi-fg placeholder:text-aomi-muted focus-visible:ring-aomi-ring aria-invalid:ring-aomi-danger w-full min-w-0 px-3 py-2.5 outline-none focus-visible:ring-2 aria-invalid:ring-1 disabled:opacity-50";
+
+// @public
+export const fieldLabel = "type-meta text-aomi-muted";
+
+// @public
+export function Fold(input: {
+    open: boolean;
+    keep?: boolean;
+    className?: string;
+    clip?: string;
+    children: ReactNode;
+}): JSX.Element | null;
+
+// @public
+export const FoldCaret: (input: {
+    open: boolean;
+    className?: string;
+}) => JSX.Element;
+
+// @public
+export function formatAmount(amount: number): string;
+
+// @public
+export function formatChange(delta: number, unit?: "%" | " pp"): string;
+
+// @public
+export function formatCount(count: Value): string;
+
+// @public
+export const formatCredits: (credits: Value) => string;
+
+// @public
+export function formatDate(at: At): string;
+
+// @public
+export const formatDateTime: (at: At) => string;
+
+// @public
+export function formatDuration(seconds: Value): string;
+
+// @public
+export const formatMonth: (at: At) => string;
+
+// @public (undocumented)
+export const formatMs: (ms: Value) => string;
+
+// @public
+export function formatPercent(ratio: Value): string;
+
+// @public
+export function formatPrice(usd: number): string;
+
+// @public
+export function formatSmallUsd(usd: number): string;
+
+// @public
+export const formatTime: (at: At, seconds?: boolean) => string;
+
+export { formatUsd }
+
+// @public
+export const formatWorth: (usd: number) => string;
+
+// @public (undocumented)
+export function FormField(input: {
+    label: string;
+    children: ReactNode;
+    hint?: ReactNode;
+    error?: string;
+}): JSX.Element;
+
+// @public
+export function HelpHint(input: {
+    label: string;
+    text: string;
+}): JSX.Element;
+
+// @public
+export function LiveRows(input: {
+    children: ReactNode;
+}): JSX.Element | JSX.Element[];
+
+// @public
+export function LoadingLine(input: {
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function LoadingPane(input: {
+    label: string;
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function LoadingRows(input: {
+    label: string;
+    rows?: number;
+    header?: boolean;
+    flat?: boolean;
+    mark?: string;
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function MarkerGroup(input: {
+    children: ReactNode;
+}): JSX.Element;
+
+// @public (undocumented)
+export function Menu(input: MenuProps): JSX.Element;
+
+// @public
+export const MenuCaret: (input: {
+    className?: string;
+}) => JSX.Element;
+
+// @public
+export const MenuDivider: () => JSX.Element;
+
+// @public (undocumented)
+export type MenuGroup = {
+    label?: string;
+    options: readonly MenuOption[];
+};
+
+// @public (undocumented)
+export const MenuLabel: (input: {
+    children: ReactNode;
+}) => JSX.Element;
+
+// @public
+export type MenuOption = {
+    id: string;
+    label: string;
+    detail?: ReactNode;
+    leading?: ReactNode;
+    trailing?: ReactNode;
+    action?: ReactNode;
+    keywords?: string;
+    branches?: readonly MenuOption[];
+    danger?: boolean;
+    disabled?: boolean;
+    onSelect?: () => unknown;
+};
+
+// @public (undocumented)
+export type MenuProps = ListProps & {
+    label?: string;
+    look?: MenuLook;
+    trigger?: ReactNode;
+    placeholder?: ReactNode;
+    prefix?: string;
+    footer?: (close: () => void) => ReactNode;
+    align?: "start" | "end";
+    disabled?: boolean;
+    className?: string;
+    contentClassName?: string;
+    onOpenChange?: (open: boolean) => void;
+    children?: ReactElement;
+};
+
+// @public (undocumented)
+export function MenuRow(input: RowContent & {
+    danger?: boolean;
+} & Omit<ComponentProps<"button">, "children">): JSX.Element;
+
+// @public (undocumented)
+export function MenuRowBody(input: RowContent): JSX.Element;
+
+// @public
+export const menuRowClass = "aomi-menu-row text-aomi-fg flex min-h-9 w-full min-w-0 items-center gap-2.5 px-2.5 py-1.5 text-left outline-none disabled:cursor-not-allowed disabled:opacity-40 max-md:min-h-11";
+
+// @public
 export function NavigationTab(input: ComponentPropsWithRef<"button"> & {
     active: boolean;
 }): JSX.Element;
@@ -57,26 +274,67 @@ export function NavigationTab(input: ComponentPropsWithRef<"button"> & {
 export const navigationTabClass = "aomi-nav-row text-aomi-control-ink focus-visible:ring-aomi-ring rounded-control type-control inline-flex shrink-0 items-center gap-[7px] whitespace-nowrap px-[11px] py-[7px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset";
 
 // @public
-export function PillDropdown(input: {
-    label?: string;
-    prefix?: string;
-    align?: "start" | "end";
-    optionIcon?: ReactNode;
-    searchLabel?: string;
-    value: string;
-    options: PillDropdownOption[];
-    onChange: (id: string) => void;
-    trigger?: ReactNode;
+export function Notice(input: {
+    tone?: keyof typeof TONE;
+    onRetry?: () => void;
+    action?: ReactNode;
+    className?: string;
+    children: ReactNode;
+}): JSX.Element;
+
+// @public
+export function PageBar(input: {
+    tabs?: ReactNode;
+    end?: ReactNode;
+    toolsRef?: Ref<HTMLDivElement>;
+    children?: ReactNode;
+}): JSX.Element;
+
+// @public
+export function PageTools(input: {
+    search?: {
+        label: string;
+        query: string;
+        onChange: (query: string) => void;
+    };
+    children?: ReactNode;
+    onClear?: () => void;
+    view?: ReactNode;
+}): JSX.Element;
+
+export { plural }
+
+// @public
+export function RollingNumber(input: {
+    value: string | number;
     className?: string;
 }): JSX.Element;
 
-// @public (undocumented)
-export type PillDropdownOption = {
-    id: string;
+// @public
+export const RowCaret: (input: {
+    className?: string;
+}) => JSX.Element;
+
+// @public
+export function SearchField(input: {
+    query: string;
+    onQueryChange: (query: string) => void;
+    searchRef?: RefObject<HTMLInputElement | null>;
+    label?: string;
+    placeholder?: string;
+    shortcut?: string | null;
+    clearOnEscape?: boolean;
+}): JSX.Element;
+
+// @public
+export function SectionTabs<T extends string>(input: {
     label: string;
-    count?: number | string;
-    leading?: ReactNode;
-};
+    items: readonly T[];
+    value: T;
+    onChange: (item: T) => void;
+    counts?: Partial<Record<T, number>>;
+    waiting?: Partial<Record<T, number>>;
+}): JSX.Element;
 
 // @public
 export function Segmented<T extends string>(input: {
@@ -98,20 +356,92 @@ export type SegmentedOption<T extends string> = {
     disabled?: boolean;
 };
 
-// @public
-export const sidebarFooterClass = "shrink-0 px-5 pb-6 pt-3";
+export { shortAddress }
 
 // @public
-export const sidebarGroupLabelClass = "text-aomi-muted px-4 pb-2 type-meta font-medium";
+export const shortDigest: (digest: string | null | undefined) => string;
 
 // @public
-export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
+export const sidebarFooterClass = "border-aomi-border mx-3 shrink-0 border-t pb-4 pt-2";
 
 // @public
-export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
+export const sidebarGroupLabelClass = "text-aomi-muted px-3 pb-1 type-meta font-medium";
 
 // @public
-export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:-outline-offset-2";
+export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-5 pr-2 pt-6";
+
+// @public
+export const SidebarMarker: () => JSX.Element;
+
+// @public
+export const sidebarNewClass = "aomi-sidebar-row rounded-chip text-aomi-fg relative flex items-center justify-start gap-2 px-3 text-start type-row transition-colors max-md:py-[9px] md:h-8";
+
+// @public
+export const sidebarRowClass = "aomi-sidebar-row rounded-chip relative transition-colors focus-visible:-outline-offset-2";
+
+// @public
+export function SkeletonRow(input: {
+    className?: string;
+    mark?: string;
+}): JSX.Element;
+
+// @public
+export function Spark(input: {
+    label: string;
+    values: readonly (number | null)[];
+    at: (index: number) => string;
+    format?: (value: number) => string;
+    height?: number;
+    className?: string;
+}): JSX.Element;
+
+// @public (undocumented)
+export type StateLabel = {
+    label: string;
+    tone?: StatusTone;
+};
+
+// @public
+export const STATES: {
+    working: {
+        label: string;
+    };
+    toSign: {
+        label: string;
+        tone: "warning";
+    };
+    signing: {
+        label: string;
+    };
+    confirming: {
+        label: string;
+    };
+    confirmed: {
+        label: string;
+        tone: "success";
+    };
+    done: {
+        label: string;
+        tone: "success";
+    };
+    failed: {
+        label: string;
+        tone: "danger";
+    };
+    rejected: {
+        label: string;
+    };
+    notSent: {
+        label: string;
+    };
+    expired: {
+        label: string;
+    };
+    unknown: {
+        label: string;
+        tone: "warning";
+    };
+};
 
 // @public
 export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
@@ -124,12 +454,24 @@ export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "childr
 export type StatusTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 // @public
-export function statusTone(status: unknown): StatusTone;
+export function Switch(input: Omit<ComponentProps<"button">, "onChange"> & {
+    checked: boolean;
+    onCheckedChange: (checked: boolean) => void;
+}): JSX.Element;
+
+export { tokenChainLabel }
 
 // @public
-export function Tag(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
-    children: ReactNode;
-}): JSX.Element;
+export function transactionState(status: string): StateLabel;
+
+// @public
+export function useConfirmDialog(): {
+    confirm: (options: ConfirmDialogOptions) => Promise<boolean>;
+    dialog: ReactNode;
+};
+
+// @public
+export function usePageFade<T extends HTMLElement>(page: string): RefObject<T | null>;
 
 // (No @packageDocumentation comment for this package)
 

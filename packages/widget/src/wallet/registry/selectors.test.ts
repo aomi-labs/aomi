@@ -71,11 +71,11 @@ describe("WalletRegistry selectors", () => {
     const current = state({
       connections: [
         evm({
-          key: "evm:para-session",
-          uid: "para-session",
-          stableId: "para",
+          key: "evm:privy-session",
+          uid: "privy-session",
+          stableId: "privy",
           kind: "embedded-session",
-          walletName: "Para",
+          walletName: "Privy",
           chainId: undefined,
         }),
       ],
@@ -83,8 +83,8 @@ describe("WalletRegistry selectors", () => {
         evm: {
           family: "evm",
           address: "0xaaa",
-          uid: "para-session",
-          stableId: "para",
+          uid: "privy-session",
+          stableId: "privy",
         },
       },
     });
@@ -92,15 +92,15 @@ describe("WalletRegistry selectors", () => {
     expect(selectEvmIdentity(current, 100, 8453)).toEqual({
       address: "0xaaa",
       chainId: 8453,
-      connectorId: "para-session",
-      walletName: "Para",
+      connectorId: "privy-session",
+      walletName: "Privy",
       walletSource: "embedded",
     });
     expect(selectAccounts(current, "evm", 100, 8453)[0]).toMatchObject({
-      id: "para-session#0xaaa",
+      id: "privy-session#0xaaa",
       family: "evm",
       chainId: 8453,
-      walletName: "Para",
+      walletName: "Privy",
     });
   });
 
@@ -206,14 +206,14 @@ describe("WalletRegistry selectors", () => {
     const current = state({
       connections: [
         {
-          key: "solana:para-solana-session",
+          key: "solana:privy-solana-session",
           family: "svm",
-          uid: "para-solana-session",
-          stableId: "para",
+          uid: "privy-solana-session",
+          stableId: "privy",
           kind: "embedded-session",
-          address: "ParaPubkey",
-          addresses: ["ParaPubkey"],
-          walletName: "Para Solana",
+          address: "PrivyPubkey",
+          addresses: ["PrivyPubkey"],
+          walletName: "Privy Solana",
         },
         {
           key: "solana:Phantom",
@@ -229,9 +229,9 @@ describe("WalletRegistry selectors", () => {
       activeByFamily: {
         svm: {
           family: "svm",
-          address: "ParaPubkey",
-          uid: "para-solana-session",
-          stableId: "para",
+          address: "PrivyPubkey",
+          uid: "privy-solana-session",
+          stableId: "privy",
         },
       },
     });
@@ -241,9 +241,9 @@ describe("WalletRegistry selectors", () => {
     expect(accounts).toEqual([
       expect.objectContaining({
         family: "svm",
-        id: "para-solana-session",
-        address: "ParaPubkey",
-        walletName: "Para Solana",
+        id: "privy-solana-session",
+        address: "PrivyPubkey",
+        walletName: "Privy Solana",
         active: true,
       }),
       expect.objectContaining({

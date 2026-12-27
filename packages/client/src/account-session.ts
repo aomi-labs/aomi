@@ -157,7 +157,7 @@ export function createAccountBearerProvider({
       return cached.access_token;
     }
     // The account bearer is optional/additive. When the wallet provider can't
-    // mint a credential yet (e.g. Para before biometric/external-wallet
+    // mint a credential yet (e.g. before biometric/external-wallet
     // verification 403s on issueJwt) or the exchange fails, resolve to no token
     // so the caller's request proceeds unauthenticated instead of erroring.
     // A short cooldown prevents every backend poll from re-triggering a failing

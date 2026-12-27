@@ -655,7 +655,7 @@ describe("buildEvmExecutionRuntime", () => {
     const address = "0x2222222222222222222222222222222222222222";
     const signTypedDataAsync = vi.fn().mockResolvedValue("0xsignature");
     const evm = {
-      activeConnector: { id: "para" },
+      activeConnector: { id: "privy" },
       activeEvmConnection: { address },
       signTypedDataAsync,
       chainsById: {},
@@ -717,7 +717,7 @@ describe("buildEvmExecutionRuntime", () => {
     const signMessageForAccount = vi.fn().mockResolvedValue("0xsignature");
     const signMessageAsync = vi.fn();
     const evm = {
-      activeAccount: { id: "para-account" },
+      activeAccount: { id: "privy-account" },
       activeEvmConnection: { chainId: 1 },
       chainsById: {},
       getWalletClientFor: vi.fn(),
@@ -740,7 +740,7 @@ describe("buildEvmExecutionRuntime", () => {
     ).resolves.toEqual({ signature: "0xsignature" });
 
     expect(signMessageForAccount).toHaveBeenCalledWith({
-      accountId: "para-account",
+      accountId: "privy-account",
       message: "AOMI_E2E_SAFE_SIGN",
       chainId: 1,
     });

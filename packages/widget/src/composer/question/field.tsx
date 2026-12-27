@@ -1,7 +1,9 @@
+import { CheckMark } from "@/ui/aomi/check";
+import { fieldClass } from "@/ui/aomi/form-field";
 import { tokenChainLabel } from "@aomi-labs/client";
 import { formatUnits, parseUnits } from "viem";
 import { traceIcon } from "@/thread/trace-icons";
-import { formatUsd, groupedExact, shownAmount } from "@aomi-labs/client/trace";
+import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";
@@ -13,6 +15,7 @@ import {
   type Answer,
   type Field,
 } from "@aomi-labs/client/viem";
+import { formatWorth } from "@/lib/format";
 
 type Props = {
   choices: ReturnType<typeof useChoices>;
@@ -83,7 +86,7 @@ function Slider({
         className="bg-aomi-surface-2 relative h-1.5 w-full rounded-full peer-focus-visible:[&>b]:outline-2 peer-focus-visible:[&>b]:outline-offset-2"
       >
         <span
-          className="bg-aomi-accent absolute inset-y-0 rounded-full"
+          className="bg-aomi-accent-strong absolute inset-y-0 rounded-full"
           style={{ width: progress + "%" }}
         />
         {(
@@ -142,8 +145,11 @@ function QuantityField({ field, draft, change, choices }: Props) {
                 {i ? 100 - percent : percent}%
               </div>
               {shares && (
-                <div className="type-meta text-aomi-muted break-all">
-                  {shares[i]} {symbol}
+                <div
+                  className="type-meta text-aomi-muted break-all"
+                  title={shares[i] + " " + symbol}
+                >
+                  {shownAmount(shares[i])} {symbol}
                 </div>
               )}
             </div>
@@ -155,11 +161,14 @@ function QuantityField({ field, draft, change, choices }: Props) {
           stops={quarters}
           change={change}
         />
-        <div className="flex justify-between">
+        {/* Inset like the slider, so each choice sits under its dot. */}
+        <div className="relative mx-2 h-7">
           {quarters.map((n) => (
             <AomiButton
               key={n}
               size="sm"
+              className="absolute -translate-x-1/2"
+              style={{ left: n + "%" }}
               variant={draft === n ? "secondary" : "ghost"}
               onClick={() => change(n)}
             >
@@ -261,7 +270,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
             </span>
           ) : usd != null && Number.isFinite(usd) && usd > 0 ? (
             <span className="type-body text-aomi-muted max-w-full truncate tabular-nums">
-              {usd < 0.01 ? "<$0.01" : "≈ " + formatUsd(usd)}
+              {formatWorth(usd)}
             </span>
           ) : null}
         </div>
@@ -336,7 +345,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
     <div
       className={cn(
         "grid grid-cols-1 gap-0.5",
-        grid && "gap-2 @min-[22rem]:grid-cols-2",
+        grid ? "gap-2 @min-[22rem]:grid-cols-2" : "-mx-2.5",
       )}
     >
       {choices.map(
@@ -424,29 +433,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
                   )}
                 </span>
               )}
-              <span
-                aria-hidden
-                className={cn(
-                  "duration-fast ease-aomi grid size-4 shrink-0 place-items-center border transition-colors motion-reduce:transition-none",
-                  multi ? "rounded-check" : "rounded-full",
-                  active
-                    ? "border-aomi-accent-strong bg-aomi-accent-strong text-aomi-bg"
-                    : "border-aomi-muted-soft",
-                )}
-              >
-                <span
-                  className={cn(
-                    "duration-fast ease-aomi transition-[scale,opacity] motion-reduce:transition-none",
-                    !active && "scale-50 opacity-0",
-                  )}
-                >
-                  {multi ? (
-                    <CheckIcon weight="bold" className="size-3" />
-                  ) : (
-                    <span className="bg-aomi-bg block size-1.5 rounded-full" />
-                  )}
-                </span>
-              </span>
+              <CheckMark checked={active} round={!multi} />
             </button>
           );
         },
@@ -455,7 +442,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
   );
 }
 
-function Suggestions({ choices, draft, change }: Props) {
+function Suggestions({ choices, change }: Props) {
   return (
     <div className="flex flex-wrap gap-1">
       {choices.map(({ id, label, Icon }) => (
@@ -463,7 +450,7 @@ function Suggestions({ choices, draft, change }: Props) {
           key={id}
           size="sm"
           className="h-auto py-1 whitespace-normal"
-          onClick={() => change([draft, label].filter(Boolean).join(" "))}
+          onClick={() => change(label)}
         >
           {Icon && <Icon className="size-4 shrink-0" />}
           {label}
@@ -476,8 +463,6 @@ function Suggestions({ choices, draft, change }: Props) {
 export function QuestionField(props: Props) {
   const { field, change, draft } = props;
   const text = String(draft ?? "");
-  const input =
-    "type-control w-full resize-none rounded-control border border-aomi-border p-3 bg-transparent focus:border-aomi-field-ring outline-none";
   switch (field.field_type) {
     case "amount":
     case "split":
@@ -486,7 +471,7 @@ export function QuestionField(props: Props) {
       return (
         <>
           <input
-            className={input}
+            className={fieldClass}
             aria-label={field.label}
             type="number"
             step="any"
@@ -503,7 +488,17 @@ export function QuestionField(props: Props) {
               max={field.max}
               step="any"
               value={text ? Number(text) : field.min}
-              change={(n) => change(String(n))}
+              change={(n) => {
+                // Three digits of the range, without the slider's float digits.
+                const places = Math.max(
+                  0,
+                  3 - Math.ceil(Math.log10(field.max! - field.min!)),
+                );
+                const nearest = Number(n.toFixed(places));
+                change(
+                  String(Math.min(field.max!, Math.max(field.min!, nearest))),
+                );
+              }}
             />
           )}
         </>

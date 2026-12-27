@@ -1,8 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWidgetStorage } from "@/lib/widget-storage";
 import type { AuthRuntime } from "../composer/types";
-import { AccountGraphApiError, type AomiAccount } from "@aomi-labs/client";
+import {
+  AccountGraphApiError,
+  withBrowserSessionTransition,
+  type AomiAccount,
+} from "@aomi-labs/client";
 import {
   mergeOfferFrom,
   type AccountConflict,
@@ -12,37 +17,46 @@ import {
 
 const FAILED_EXCHANGE_RETRY_MS = 30_000;
 const LINK_INTENT_MS = 5 * 60_000;
-const LINK_INTENT_KEY = "aomi:provider-link-intent";
 
-type LinkIntent = { accountId: string; provider: string; expiresAt: number };
+type LinkIntent = {
+  accountId: string;
+  provider: string;
+  instanceId?: string;
+  expiresAt: number;
+};
 
 // Session storage keeps the intent across a login that leaves the page
 // (an OAuth redirect) and returns.
-function readLinkIntent(): LinkIntent | null {
+function readLinkIntent(key: string): LinkIntent | null {
   try {
-    const raw = sessionStorage.getItem(LINK_INTENT_KEY);
+    const raw = sessionStorage.getItem(key);
     return raw ? (JSON.parse(raw) as LinkIntent) : null;
   } catch {
     return null;
   }
 }
 
-function writeLinkIntent(intent: LinkIntent | null) {
+function writeLinkIntent(key: string, intent: LinkIntent | null) {
   try {
-    if (intent) sessionStorage.setItem(LINK_INTENT_KEY, JSON.stringify(intent));
-    else sessionStorage.removeItem(LINK_INTENT_KEY);
+    if (intent) sessionStorage.setItem(key, JSON.stringify(intent));
+    else sessionStorage.removeItem(key);
   } catch {
     // Storage can be unavailable; the click still works within this page.
   }
 }
 
-const credentialKey = (credential: unknown) =>
-  (JSON.stringify(credential) ?? "").slice(0, 96);
-const signedInAs = (auth: Pick<AuthRuntime, "provider" | "subject">) =>
-  `${auth.provider}:${auth.subject ?? "unknown"}`;
+const signedInAs = (
+  auth: Pick<AuthRuntime, "provider" | "instanceId" | "subject">,
+) => JSON.stringify([auth.provider, auth.instanceId, auth.subject]);
+
+const attemptFor = (
+  account: AomiBackendAccountResponse | null,
+  auth: AuthRuntime,
+) =>
+  `${account?.user && !account.guest ? "link" : "session"}:${account?.user?.id ?? "new"}:${signedInAs(auth)}`;
 
 /**
- * Turn a host sign-in (Privy, Para) into an Aomi account session: link the
+ * Turn a host sign-in (Privy) into an Aomi account session: link the
  * provider to the current account after an explicit login, or create one.
  * Restored SDK sessions never add a login to an existing account. Each
  * login is tried once; a failure waits 30 seconds before it is tried again,
@@ -60,7 +74,9 @@ export function useProviderCredentialExchange(input: {
   const { enabled, auth, status, account, accountClient } = input;
   const [error, setError] = useState<string>();
   const [conflict, setConflict] = useState<AccountConflict>();
-  const signedOutCredential = useRef<string | null>(null);
+  const signedOutSubject = useRef<string | null>(null);
+  const previousUser = useRef(false);
+  const [resume, setResume] = useState(0);
   const inFlight = useRef<string | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
   const exchanged = useRef<string | null>(null);
@@ -69,12 +85,19 @@ export function useProviderCredentialExchange(input: {
     at: number;
     staleTokenTail?: string;
   } | null>(null);
+  const linkKey = useWidgetStorage()
+    .withPrincipal(JSON.stringify([auth.provider, auth.instanceId]))
+    .key("providerLinkIntent");
   const pendingLink = useRef<LinkIntent | null | undefined>(undefined);
-  if (pendingLink.current === undefined) pendingLink.current = readLinkIntent();
-  const setPendingLink = useCallback((intent: LinkIntent | null) => {
-    pendingLink.current = intent;
-    writeLinkIntent(intent);
-  }, []);
+  if (pendingLink.current === undefined)
+    pendingLink.current = readLinkIntent(linkKey);
+  const setPendingLink = useCallback(
+    (intent: LinkIntent | null) => {
+      pendingLink.current = intent;
+      writeLinkIntent(linkKey, intent);
+    },
+    [linkKey],
+  );
   const latest = useRef(input);
   latest.current = input;
 
@@ -100,12 +123,25 @@ export function useProviderCredentialExchange(input: {
           ? {
               accountId: target.user.id,
               provider: current.auth.provider,
+              instanceId: current.auth.instanceId,
               expiresAt: Date.now() + LINK_INTENT_MS,
             }
           : null;
+      const resumeSession =
+        !intent &&
+        current.auth.status === "authenticated" &&
+        (signedOutSubject.current === signedInAs(current.auth) ||
+          failed.current?.attempt === attemptFor(target, current.auth));
+      signedOutSubject.current = null;
       setPendingLink(intent);
       exchanged.current = null;
       failed.current = null;
+      // Privy is already signed in after another tab dropped only the cookie.
+      // Its login modal is a no-op, so explicitly resume the exchange.
+      if (resumeSession) {
+        setResume((value) => value + 1);
+        return;
+      }
       try {
         if (step === undefined) await current.auth.login(reason);
         else await current.auth.login(reason, step);
@@ -127,32 +163,54 @@ export function useProviderCredentialExchange(input: {
 
   useEffect(() => {
     if (auth.status === "authenticated") return;
-    signedOutCredential.current = null;
+    if (auth.status === "unauthenticated") signedOutSubject.current = null;
     reset();
   }, [auth.status, auth.subject, reset]);
 
   useEffect(() => {
+    // A cookie logout in another tab must survive provider token rotation.
+    if (enabled && status === "ready") {
+      const signedIn = Boolean(account?.user && !account.guest);
+      if (
+        previousUser.current &&
+        !signedIn &&
+        auth.status === "authenticated"
+      ) {
+        signedOutSubject.current = signedInAs(auth);
+        reset();
+      }
+      previousUser.current = signedIn;
+    }
     // Wait for the account: while it loads, a signed-in browser looks signed
     // out and the exchange would replace its session.
     if (!enabled || status !== "ready" || auth.status !== "authenticated")
       return;
     if (!auth.getCredential || sessionBusy) return;
-    if (auth.provider === "privy" && !auth.subject) return;
+    if (!auth.subject) return;
     let cancelled = false;
     void (async () => {
-      const credential = await auth.getCredential?.().catch(() => null);
-      if (!credential || cancelled) return;
-      const key = credentialKey(credential);
+      // Privy can report a subject before its token is readable, without
+      // another render. Only retry that read, never the exchange request.
+      const hasAccount = Boolean(account?.user) && account?.guest !== true;
+      let credential = await auth.getCredential?.().catch(() => null);
+      for (const delay of [250, 500, 1000, 2000, 4000]) {
+        if (credential || cancelled || hasAccount || auth.provider !== "privy")
+          break;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (cancelled || signedOutSubject.current === signedInAs(auth)) return;
+        credential = await auth.getCredential?.().catch(() => null);
+      }
+      if (!credential || credential.provider !== auth.provider || cancelled)
+        return;
       if (
-        !account?.user &&
-        signedOutCredential.current === `${signedInAs(auth)}:${key}`
+        (!account?.user || account.guest) &&
+        signedOutSubject.current === signedInAs(auth)
       )
         return;
-      const hasAccount = Boolean(account?.user) && account?.guest !== true;
       // One attempt per login, not per token: Privy hands over an access
       // token and then an identity token for the same login, and a second
       // exchange would mint a second merge offer for the same account.
-      const attempt = `${hasAccount ? "link" : "session"}:${account?.user?.id ?? "new"}:${signedInAs(auth)}`;
+      const attempt = attemptFor(account, auth);
 
       if (
         inFlight.current === attempt ||
@@ -169,6 +227,7 @@ export function useProviderCredentialExchange(input: {
         intent &&
         intent.accountId === account?.user?.id &&
         intent.provider === auth.provider &&
+        intent.instanceId === auth.instanceId &&
         intent.expiresAt > Date.now(),
       );
       if (!explicitLink) setPendingLink(null);
@@ -206,20 +265,24 @@ export function useProviderCredentialExchange(input: {
       try {
         setError(undefined);
         setConflict(undefined);
-        const result = await accountClient.exchangeProviderCredential(
-          !hasAccount && auth.provider === "privy"
-            ? { ...credential, expectedSubject: auth.subject }
-            : credential,
-          { newSession: !hasAccount },
-        );
-        if (!current()) return;
+        const exchange = () =>
+          accountClient.exchangeProviderCredential(
+            { ...credential, expectedSubject: auth.subject },
+            { newSession: !hasAccount },
+          );
+        const result = hasAccount
+          ? await exchange()
+          : await withBrowserSessionTransition(() =>
+              current() ? exchange() : Promise.resolve(undefined),
+            );
+        if (!current() || !result) return;
         if (result.status !== "linked" || !result.account?.user)
           throw new Error("Invalid provider session");
         const verified = await accountClient.getAccount();
         if (!current()) return;
         if (
           verified.guest ||
-          (auth.provider === "privy" && !linked(verified)) ||
+          !linked(verified) ||
           verified.user?.id !== result.account.user.id ||
           (hasAccount && verified.user.id !== account?.user?.id)
         )
@@ -298,17 +361,16 @@ export function useProviderCredentialExchange(input: {
     auth,
     enabled,
     sessionBusy,
+    resume,
+    reset,
     status,
   ]);
 
   /** Forget exchange state; the current host credential is not used again. */
   const forgetCredential = useCallback(async () => {
     setPendingLink(null);
-    if (auth.status === "authenticated" && auth.getCredential) {
-      const credential = await auth.getCredential().catch(() => null);
-      if (credential)
-        signedOutCredential.current = `${signedInAs(auth)}:${credentialKey(credential)}`;
-    }
+    if (auth.status === "authenticated")
+      signedOutSubject.current = signedInAs(auth);
     reset();
   }, [auth, reset]);
 

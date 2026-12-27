@@ -450,7 +450,7 @@ describe("Composer questions", () => {
       reply({
         route: field_type === "select" ? "fastest" : ["best_price", "fastest"],
       });
-      expect(screen.getByText("Sending…").closest("button")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     },
   );
   it("keeps a legacy selection while folded and resets it on a thread change", () => {
@@ -503,6 +503,7 @@ describe("Composer questions", () => {
     click("Next");
     click("Next");
     click("Urgent");
+    click("Urgent");
     const textarea = screen.getByRole("textbox");
     expect(textarea).toHaveValue("Urgent");
     fireEvent.change(textarea, { target: { value: "Urgent today" } });
@@ -514,7 +515,9 @@ describe("Composer questions", () => {
       ...formRequest,
       fields: [{ ...formRequest.fields[1], min: 0, max: 100 }],
     });
-    fireEvent.change(screen.getByRole("slider"), { target: { value: "42.5" } });
+    fireEvent.change(screen.getByRole("slider"), {
+      target: { value: "42.5371286" },
+    });
     expect(screen.getByRole("spinbutton")).toHaveValue(42.5);
     fireEvent.change(screen.getByRole("spinbutton"), {
       target: { value: "101" },
@@ -594,7 +597,7 @@ describe("Composer questions", () => {
       expect(submit).toBeDisabled();
     }
     type("0.000001");
-    await waitFor(() => expect(screen.getByText("<$0.01")).toBeVisible());
+    await waitFor(() => expect(screen.getByText("<$0.0001")).toBeVisible());
     type("0.0000001");
     expect(input).toHaveAccessibleDescription("Up to 6 decimals");
     expect(submit).toBeDisabled();

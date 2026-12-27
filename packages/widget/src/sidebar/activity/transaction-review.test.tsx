@@ -64,6 +64,51 @@ function show(
 describe("TransactionReview labels", () => {
   afterEach(cleanup);
 
+  it("keeps the outline while connecting, checking or sending", () => {
+    for (const props of [
+      { connect: { label: "Connect wallet", onClick: vi.fn() } },
+      { approving: true, pendingLabel: "Checking…" },
+      { submitting: true },
+    ]) {
+      const { container } = show(transactions(1), props);
+      expect(screen.getByRole("button", { name: "Reject" })).toHaveClass(
+        "border-aomi-action-danger-line",
+      );
+      expect(container.querySelectorAll("footer button")).toHaveLength(2);
+      cleanup();
+    }
+  });
+
+  it("offers only solid Reject request when policy refuses approval", () => {
+    const { container } = show(transactions(1), { approveHidden: true });
+    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
+      "bg-aomi-action-danger-bg",
+    );
+    expect(container.querySelectorAll("footer button")).toHaveLength(1);
+  });
+
+  it("explains an expired quote once and leaves only solid Reject request", () => {
+    const request = transactions(2);
+    if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
+    const { container } = show(
+      {
+        ...request,
+        transactions: request.transactions.map((leg, index) =>
+          index === 0 ? { ...leg, expires_at: 1 } : leg,
+        ),
+      },
+      {
+        status: "This quote expired. Ask for a fresh one.",
+        onApproveAll: vi.fn(),
+      },
+    );
+    expect(screen.getAllByText(/quote expired/i)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
+      "bg-aomi-action-danger-bg",
+    );
+    expect(container.querySelectorAll("footer button")).toHaveLength(1);
+  });
+
   it("names what the group does, singular and plural", () => {
     show(transactions(1));
     expect(
@@ -71,9 +116,14 @@ describe("TransactionReview labels", () => {
     ).toBeEnabled();
     cleanup();
     show(transactions(3));
-    expect(
-      screen.getByRole("button", { name: "Send 3 transactions" }),
-    ).toBeEnabled();
+    const send = screen.getByRole("button", { name: "Send 3 transactions" });
+    expect(send).toBeEnabled();
+    expect(within(send).getByText("Send 3")).toHaveClass(
+      "@max-[14.5rem]/review:inline",
+    );
+    expect(within(send).getByText("Send 3 transactions")).toHaveClass(
+      "@max-[14.5rem]/review:hidden",
+    );
     cleanup();
     show(message, { approving: true });
     expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
@@ -97,7 +147,7 @@ describe("TransactionReview labels", () => {
         {...queued}
       />,
     );
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Working/ })).toBeNull();
   });
@@ -177,6 +227,110 @@ describe("TransactionReview labels", () => {
     );
   });
 
+  it("keeps Send when the server allows a request whose simulation failed", () => {
+    const request = transactions(1);
+    if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
+    const failed = {
+      ...request,
+      simulation: { ...simulation(), status: "failed" as const },
+    };
+    show(failed);
+    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    cleanup();
+    show({
+      ...failed,
+      transactionSafety: {
+        assessment: {
+          version: 1,
+          candidateDigest: "candidate",
+          assessmentDigest: "assessment",
+          registryVersion: "1",
+          state: "complete",
+          coverage: "generic",
+          supportedOperationCount: 0,
+          totalOperationCount: 1,
+          checks: [],
+          findings: [],
+          limitations: [],
+        },
+        decision: {
+          mode: "yolo",
+          policyRevision: 1,
+          assessmentDigest: "assessment",
+          eligibility: "eligible",
+          reasonCode: "critical_warning_allowed",
+          bypassedFindingIds: [],
+          bypassedRequirements: ["simulation_passed"],
+        },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+        simulationStatus: "failed",
+      },
+    });
+    expect(
+      screen.getByRole("button", { name: "Send transaction" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+  });
+
+  it("says a safety finding and the same simulation warning once, and waits for the check", () => {
+    const request = transactions(1);
+    if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
+    const finding = {
+      id: "f1",
+      severity: "warning",
+      message: "This contract is new.",
+    };
+    const { container } = show(
+      {
+        ...request,
+        transactionSafety: {
+          assessment: { coverage: "generic", findings: [finding] },
+          decision: { eligibility: "waiting", reasonCode: "pending" },
+          authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+        },
+      } as unknown as WalletActionRequest,
+      { notices: ["This contract is new."], approveHref: "https://aomi.dev" },
+    );
+    expect(screen.getAllByText("This contract is new.")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Checking…" })).toBeDisabled();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(container.querySelectorAll("footer button")).toHaveLength(2);
+  });
+
+  it("leaves a limited approval to the card and still warns about the rest", () => {
+    const request = transactions(1);
+    show({
+      ...request,
+      transactionSafety: {
+        assessment: {
+          coverage: "generic",
+          findings: [
+            {
+              id: "f1",
+              code: "bounded_approval_exposure",
+              severity: "warning",
+              message: "Approval leaves a nonzero spending allowance",
+            },
+            {
+              id: "f2",
+              code: "unknown_contract",
+              severity: "warning",
+              message: "This contract is new.",
+            },
+          ],
+          limitations: [],
+        },
+        decision: {
+          eligibility: "eligible",
+          reasonCode: "no_critical_findings",
+        },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+      },
+    } as unknown as WalletActionRequest);
+    expect(screen.queryByText(/nonzero spending allowance/)).toBeNull();
+    expect(screen.getByText("This contract is new.")).toBeVisible();
+  });
+
   it("limited_coverage_reason_shown_beside_approve", () => {
     const request = transactions(1);
     show({
@@ -214,7 +368,7 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("Simulation passed")).toBeInTheDocument();
     // Simulation and coverage share one line; the reason opens on a click.
     const checks = screen.getByRole("button", {
-      name: /Simulation passed.*Limited coverage/,
+      name: /Simulation passed.*Partial coverage/,
     });
     expect(checks).toHaveAttribute("aria-expanded", "false");
     expect(
@@ -233,13 +387,13 @@ describe("TransactionReview labels", () => {
     ).toBeEnabled();
     cleanup();
     show(request);
-    expect(screen.queryByText(/Limited coverage/)).toBeNull();
+    expect(screen.queryByText(/Partial coverage/)).toBeNull();
   });
 });
 
 // jsdom has no layout, so this pins what keeps every label on one line
 // (checked in a browser at 352 to 270 px rails, FX-U): the short forms a
-// narrow card switches to, nowrap 40 px buttons, and ellipsis as last resort.
+// narrow card switches to, nowrap 36 px buttons, and no ellipsis on Send.
 describe("TransactionReview labels stay on one line", () => {
   afterEach(cleanup);
 
@@ -247,19 +401,19 @@ describe("TransactionReview labels stay on one line", () => {
     const { container } = show(transactions(3));
     const send = screen.getByRole("button", { name: "Send 3 transactions" });
     expect(send).toHaveTextContent("Send 3 transactionsSend 3");
-    expect(send.className).toMatch(/(^|\s)h-10(\s|$)/);
+    expect(send.className).toMatch(/(^|\s)h-9(\s|$)/);
     expect(send.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(send.className).not.toMatch(/\bwhitespace-normal\b/);
     expect(
       container.querySelector("[data-testid] footer")?.className,
-    ).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]");
+    ).toContain("grid-cols-[auto_minmax(0,1fr)]");
     // The review is the container the short forms answer to.
     expect(screen.getByTestId("aomi-tx-review").className).toContain(
       "@container/review",
     );
     const short = within(send).getByText("Send 3");
     expect(short).toHaveAttribute("aria-hidden", "true");
-    expect(short.className).toContain("@max-[17.5rem]/review:inline");
+    expect(short.className).toContain("@max-[14.5rem]/review:inline");
     // The meta line: the address short (6…4), then truncated.
     const signer = screen.getByLabelText(`Signing wallet ${SIGNER}`);
     expect(signer).toHaveTextContent("0x1111…1111");
@@ -269,9 +423,9 @@ describe("TransactionReview labels stay on one line", () => {
     expect(screen.queryByText(/signatures/)).toBeNull();
   });
 
-  it("says Sending… while a send is out, whatever the caller calls it", () => {
+  it("says Signing… while a send is out, whatever the caller calls it", () => {
     show(transactions(1), { approving: true });
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
   });
 
   it("splits into Send 1 of 3 | Send all, short form 1 of 3", () => {
@@ -290,12 +444,9 @@ describe("TransactionReview labels stay on one line", () => {
   it("names the checks in full and shows the short form when narrow", () => {
     show(transactions(1));
     const checks = screen.getByRole("button", {
-      name: "Simulation passed · No guard coverage",
+      name: "Simulation passed · No coverage",
     });
-    expect(checks).toHaveAttribute(
-      "title",
-      "Simulation passed · No guard coverage",
-    );
+    expect(checks).toHaveAttribute("title", "Simulation passed · No coverage");
     expect(checks.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(within(checks).getByText("Passed")).toHaveAttribute(
       "aria-hidden",

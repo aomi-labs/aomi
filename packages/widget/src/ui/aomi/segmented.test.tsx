@@ -98,4 +98,29 @@ describe("Segmented", () => {
     expect(onChange).toHaveBeenCalledWith("auto");
     expect(screen.getByRole("radio", { name: "Light" })).toBeDisabled();
   });
+
+  it("moves the marker by transform, with its corners kept round", () => {
+    const animate = vi.fn();
+    Element.prototype.animate = animate;
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    let left = 0;
+    const box = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(() =>
+        left ? new DOMRect(left, 0, 80, 20) : new DOMRect(0, 0, 40, 20),
+      );
+    render(<Harness />);
+    // The old marker is measured first, then the one that takes over.
+    box.mockImplementationOnce(() => new DOMRect(0, 0, 40, 20));
+    left = 100;
+    fireEvent.click(screen.getByRole("radio", { name: "Light" }));
+    const [frames, options] = animate.mock.calls[0]!;
+    expect(frames[0].transform).toBe("translate(-100px, 0px) scale(0.5, 1)");
+    expect(frames[1].transform).toBe("none");
+    expect(Object.keys(frames[0])).toEqual(["transform", "borderRadius"]);
+    expect(options.duration).toBe(140);
+    box.mockRestore();
+    vi.unstubAllGlobals();
+    delete (Element.prototype as { animate?: unknown }).animate;
+  });
 });

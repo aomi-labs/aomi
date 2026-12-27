@@ -138,7 +138,8 @@ export function questionReceipt(action: UserInputAction): Display {
     return v == null ? [] : [{ label: f.label, value: receipt(f, v) }];
   });
   return {
-    icon: "glyph:agent",
+    // Drawn by the clients alone; the host has no question step.
+    icon: "glyph:question" as Display["icon"],
     title: { running: title, done: title, source: "host" },
     tier: 3,
     details,

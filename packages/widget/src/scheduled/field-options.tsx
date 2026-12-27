@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { WorkflowInput } from "@aomi-labs/client";
-import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { Menu } from "@/ui/aomi/menu";
 import { fieldClass } from "@/ui/aomi/form-field";
 import { AomiButton } from "@/ui/aomi/button";
 import { cn } from "@/lib/cn";
@@ -9,8 +9,6 @@ import { inputLabel } from "./inputs";
 import { useNetworkOptions } from "@/controls/network-options";
 import { TokenField, type ChosenToken } from "./assets";
 import { AmountAsset } from "./quantity";
-
-const selectClass = cn(fieldClass, "justify-between");
 
 /** Under the name, in line with its text. */
 const below = "col-span-2 col-start-1";
@@ -58,8 +56,8 @@ function AmountOptions({ field, fields, change }: Props) {
   const wallets = choices(fields, "wallet");
   return (
     <>
-      <PillDropdown
-        className={selectClass}
+      <Menu
+        look="field"
         label="Amount unit"
         value={
           typeof field.asset === "object"
@@ -87,8 +85,9 @@ function AmountOptions({ field, fields, change }: Props) {
         }
       />
       {field.asset && wallets.length > 0 && (
-        <PillDropdown
-          className={cn(selectClass, below, "ml-9 w-auto")}
+        <Menu
+          look="field"
+          className={cn(below, "ml-9 w-auto")}
           label="Amount limit"
           value={field.max ? "field:" + field.max.balanceOf.input : "none"}
           options={[
@@ -148,8 +147,8 @@ export function FieldOptions(props: Props) {
   if (field.type === "amount") return <AmountOptions {...props} />;
   if (field.type === "wallet")
     return (
-      <PillDropdown
-        className={selectClass}
+      <Menu
+        look="field"
         label="Wallet role"
         value={field.role ?? "read"}
         options={[
@@ -165,9 +164,9 @@ export function FieldOptions(props: Props) {
   return (
     <>
       {hasSetting(field, fields) && (
-        <PillDropdown
+        <Menu
           label="Split total"
-          className={selectClass}
+          look="field"
           value={field.total ? "field:" + field.total.input : "none"}
           onChange={(v) =>
             change({

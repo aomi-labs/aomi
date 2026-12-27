@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import {
   useCallback,
   useEffect,
@@ -32,26 +33,25 @@ import { useNetworkOptions } from "@/controls/network-options";
 import {
   GlobeIcon,
   HandIcon,
-  MagnifyingGlassIcon,
   PencilSimpleIcon,
   PlusIcon,
-  SlidersHorizontalIcon,
   SquaresFourIcon,
   TrashIcon,
-  type IconComponent,
+  UserCircleIcon,
+  WalletIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { dataTable } from "@/ui/aomi/data-table";
-import { EntityOptions } from "@/ui/aomi/entity-picker";
+import { DetailRow } from "@/ui/aomi/detail-row";
+import { listGroupClass } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
-import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { Menu } from "@/ui/aomi/menu";
 import { SearchField } from "@/ui/aomi/search-field";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
-import { StatusPill } from "@/ui/aomi/status-pill";
+import { StatusPill, Chip } from "@/ui/aomi/status-pill";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { useAomiWalletKit } from "@/wallet/context";
-import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { approveOwnChange } from "./rule-change-card";
 import { RuleForm } from "./rule-form";
 import { ChainStack, PlaceMark, RuleChains, RuleTokenMark } from "./rule-marks";
@@ -200,7 +200,7 @@ export function RulesSettings({
     );
   if (!wallet)
     return (
-      <p className="type-meta text-aomi-muted px-0.5">
+      <p className="type-meta text-aomi-muted">
         No agent wallets yet. Rules appear here once you have one.
       </p>
     );
@@ -287,7 +287,7 @@ export function RulesSettings({
   return (
     <div data-rules className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <PillDropdown
+        <Menu
           label="Wallet"
           value={wallet.id}
           trigger={
@@ -307,10 +307,10 @@ export function RulesSettings({
             setError(null);
           }}
         />
-        <PillDropdown
+        <Menu
           label="Chains"
           value={chain}
-          searchLabel="chains"
+          search="chains"
           trigger={
             chain ? (
               <RuleChains chains={[chain]} />
@@ -331,29 +331,36 @@ export function RulesSettings({
           ]}
           onChange={setChain}
         />
+        <Menu
+          label="Filter by app"
+          search="apps"
+          value={apps.has(app) ? app : ""}
+          options={[
+            { id: "", label: "All apps", leading: <SquaresFourIcon /> },
+            ...[...apps].map(([id, label]) => ({
+              id,
+              label,
+              leading: <PlaceMark place={{ kind: "app", id }} />,
+            })),
+          ]}
+          onChange={setApp}
+        />
         <span className="flex-1" />
         {notice ? (
           <span role="status" className="type-meta text-aomi-muted">
             {notice}
           </span>
         ) : null}
-        <ListTool
-          label="Search rules"
-          Icon={MagnifyingGlassIcon}
-          active={Boolean(wanted)}
-        >
-          {() => (
-            <SearchField
-              compact
-              label="Search rules"
-              placeholder="Search rules"
-              query={query}
-              onQueryChange={setQuery}
-              shortcut={null}
-              clearOnEscape
-            />
-          )}
-        </ListTool>
+        <div className="w-40 max-sm:order-last max-sm:w-full">
+          <SearchField
+            label="Search rules"
+            placeholder="Search rules"
+            query={query}
+            onQueryChange={setQuery}
+            shortcut={null}
+            clearOnEscape
+          />
+        </div>
         <AomiButton
           variant="primary"
           aria-label="Add rule"
@@ -374,13 +381,9 @@ export function RulesSettings({
           Stopped by the agent until 00:00 UTC
         </p>
       ) : null}
-      {error && !form ? (
-        <p role="alert" className="type-meta text-aomi-danger">
-          {error}
-        </p>
-      ) : null}
+      {error && !form ? <Notice>{error}</Notice> : null}
 
-      <div className="border-aomi-border flex items-center justify-between gap-1 border-b">
+      <div className="border-aomi-border border-b">
         <SectionTabs
           label="Rules"
           items={RULE_TABS}
@@ -388,48 +391,11 @@ export function RulesSettings({
           onChange={setTab}
           counts={counts}
         />
-        <ListTool
-          label="Filter by app"
-          Icon={SlidersHorizontalIcon}
-          active={apps.has(app)}
-        >
-          {(close) => (
-            <EntityOptions
-              label="apps"
-              value={apps.has(app) ? app : ""}
-              options={[
-                {
-                  id: "",
-                  label: "All rules",
-                  leading: <SquaresFourIcon className="size-4" />,
-                },
-                ...[...apps].map(([id, label]) => ({
-                  id,
-                  label,
-                  leading: <PlaceMark place={{ kind: "app", id }} />,
-                })),
-              ]}
-              onChange={(id) => {
-                setApp(id);
-                close();
-              }}
-            />
-          )}
-        </ListTool>
       </div>
 
       {!rules ? (
         held.failed ? (
-          <p className="type-meta text-aomi-muted flex items-center gap-2">
-            Couldn’t load the rules.
-            <button
-              type="button"
-              onClick={held.reload}
-              className="hover:text-aomi-fg underline underline-offset-2"
-            >
-              Try again
-            </button>
-          </p>
+          <Notice onRetry={held.reload}>Couldn’t load the rules.</Notice>
         ) : (
           <LoadingPane label="Loading rules" />
         )
@@ -446,7 +412,7 @@ export function RulesSettings({
                 </th>
                 <th className={cn(dataTable.th, "max-md:hidden")}>Chains</th>
                 <th className={cn(dataTable.th, "max-md:hidden")}>Used</th>
-                <th className={cn(dataTable.th, "w-14")}>
+                <th className={cn(dataTable.th, "w-14 max-md:w-9 max-md:px-0")}>
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -501,9 +467,6 @@ export function RulesSettings({
   );
 }
 
-const chipClass =
-  "bg-aomi-surface-2 rounded-chip type-control inline-flex h-6 items-center gap-1.5 px-2 font-medium whitespace-nowrap";
-
 function RuleRow({
   view,
   catalog,
@@ -534,7 +497,7 @@ function RuleRow({
       data-rule={rule.id}
       title={view.sentence}
     >
-      <td className={cellClass}>
+      <td className={cn(cellClass, "max-md:pr-0!")}>
         <span className="flex items-center gap-2">
           <PlaceMark place={rule.place} className="size-5" />
           <span className="flex min-w-0 flex-col">
@@ -548,16 +511,14 @@ function RuleRow({
       </td>
       <td className={cellClass}>
         <span className="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
-          <span className={chipClass}>
+          <Chip>
             {rule.token ? (
               <RuleTokenMark rule={rule} catalog={catalog} />
             ) : null}
             {rule.limit ? `${rule.limit.amount} ` : null}
             {tokenLabel(rule)}
-          </span>
-          <span className={chipClass}>
-            {rule.limit ? perWords(rule.limit.per) : "No limit"}
-          </span>
+          </Chip>
+          <Chip>{rule.limit ? perWords(rule.limit.per) : "No limit"}</Chip>
         </span>
         {ruleUse(view) === null ? null : (
           <span className="mt-1.5 block md:hidden">{usage}</span>
@@ -567,7 +528,7 @@ function RuleRow({
         <RuleChains chains={rule.chains} />
       </td>
       <td className={cn(cellClass, "max-md:hidden")}>{usage}</td>
-      <td className={cn(cellClass, "text-right")}>
+      <td className={cn(cellClass, "text-right max-md:pr-2! max-md:pl-0!")}>
         <ActionsMenu
           label={`Actions for ${name}`}
           disabled={busy}
@@ -611,39 +572,6 @@ function RuleUsage({ view }: { view: AomiRuleView }) {
         ) : null}
       </span>
     </span>
-  );
-}
-
-/** An icon beside the list that opens a small panel to narrow it. */
-function ListTool({
-  label,
-  Icon,
-  active,
-  children,
-}: {
-  label: string;
-  Icon: IconComponent;
-  /** It is narrowing the list now. */
-  active: boolean;
-  children: (close: () => void) => ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        aria-label={label}
-        title={label}
-        className={cn(
-          "aomi-icon-trigger size-8 shrink-0",
-          active ? "text-aomi-accent-strong" : "text-aomi-muted",
-        )}
-      >
-        <Icon className="size-[18px]" />
-      </PopoverTrigger>
-      <PopoverContent align="end" aria-label={label} className="w-64 p-0">
-        {children(() => setOpen(false))}
-      </PopoverContent>
-    </Popover>
   );
 }
 
@@ -710,7 +638,10 @@ function RuleHistory({ lines }: { lines: AomiRuleHistoryLine[] | null }) {
 const adminKey = (admin: AomiRuleAdmin) =>
   admin.kind === "wallet" ? `${admin.family}:${admin.address}` : "aomi";
 
-/** Who approves a change that gives the agent more: you on Aomi, or one wallet's signature. */
+/**
+ * Who approves a change that gives the agent more: you on Aomi, or one linked
+ * wallet's signature. Nothing to choose without a linked wallet.
+ */
 function AdminControl({
   rules,
   busy,
@@ -726,24 +657,39 @@ function AdminControl({
   ];
   if (!options.some((one) => adminKey(one) === adminKey(rules.admin)))
     options.push(rules.admin);
+  if (options.length < 2) return null;
   return (
-    <p className="type-meta text-aomi-muted flex flex-wrap items-center gap-1">
-      Changes that give the agent more are approved by
-      <PillDropdown
-        label="Who approves rule changes"
-        value={adminKey(rules.admin)}
-        options={options.map((admin) => ({
-          id: adminKey(admin),
-          label:
+    <div className={listGroupClass}>
+      <DetailRow
+        label="Who can loosen rules"
+        hint="Stricter rules never need approval."
+      >
+        <Menu
+          label="Who can loosen rules"
+          align="end"
+          value={adminKey(rules.admin)}
+          disabled={busy}
+          options={options.map((admin) =>
             admin.kind === "wallet"
-              ? `wallet ${shortAddress(admin.address)}`
-              : "you, on Aomi",
-        }))}
-        onChange={(id) => {
-          const admin = options.find((one) => adminKey(one) === id);
-          if (admin && !busy && id !== adminKey(rules.admin)) onChange(admin);
-        }}
-      />
-    </p>
+              ? {
+                  id: adminKey(admin),
+                  label: shortAddress(admin.address),
+                  detail: "This wallet must sign",
+                  leading: <WalletIcon className="size-4" />,
+                }
+              : {
+                  id: adminKey(admin),
+                  label: "You",
+                  detail: "Signed in to Aomi",
+                  leading: <UserCircleIcon className="size-4" />,
+                },
+          )}
+          onChange={(id) => {
+            const admin = options.find((one) => adminKey(one) === id);
+            if (admin && id !== adminKey(rules.admin)) onChange(admin);
+          }}
+        />
+      </DetailRow>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   registerWalletProvider,
   type WalletProviderAdapter,
 } from "@/wallet/providers/provider-registry";
+import { privyConfig } from "./privy-config";
 import { AomiPrivyAdapterProvider } from "./privy-adapter-provider";
 import { buildPrivyClientConfig, toPrivyLoginMethods } from "./privy-auth";
 import { privySdk } from "./privy-sdk";
@@ -35,7 +36,7 @@ function PrivyAuthLayer({
 }) {
   const enabled = isPrivyAuth(auth);
   const privy = providers?.privy === false ? undefined : providers?.privy;
-  const appId = privy?.appId;
+  const appId = privyConfig.instanceId(providers);
   // Depend on the methods, not the auth object, so a warm SDK keeps its config.
   const methods = enabled ? auth.methods : undefined;
   // Privy's embedded wallet switches only to chains in its config; without
@@ -69,12 +70,10 @@ function PrivyAuthLayer({
 }
 
 export const privyAdapter: WalletProviderAdapter = {
-  id: "privy",
-  authMode: "additive",
+  ...privyConfig,
   isAvailable: ({ auth, providers }) => {
     const enabled = isPrivyAuth(auth);
-    const privy = providers?.privy === false ? undefined : providers?.privy;
-    return Boolean(enabled && privy?.appId);
+    return Boolean(enabled && privyConfig.instanceId(providers));
   },
   wrap: (props) => <PrivyAuthLayer {...props} />,
   renderComposer: ({
@@ -83,10 +82,12 @@ export const privyAdapter: WalletProviderAdapter = {
     children,
     execution,
     externalSvmWallet,
+    providers,
     solanaRuntimeConfig,
     supportedChains,
   }) => (
     <AomiPrivyAdapterProvider
+      appId={privyConfig.instanceId(providers)}
       supportedChains={supportedChains}
       loginMethods={
         isPrivyAuth(auth) ? toPrivyLoginMethods(auth.methods) : undefined
@@ -99,25 +100,6 @@ export const privyAdapter: WalletProviderAdapter = {
       {children}
     </AomiPrivyAdapterProvider>
   ),
-  detectSugar: (input) => {
-    if (
-      input.auth !== false &&
-      input.auth?.provider === "privy" &&
-      "appId" in input.auth
-    ) {
-      return {
-        children: input.children,
-        providers: {
-          privy: {
-            appId: input.auth.appId,
-            appName: input.auth.appName,
-          },
-        },
-        auth: { provider: "privy", methods: input.auth.methods },
-      };
-    }
-    return null;
-  },
 };
 
 export function registerAomiPrivyWalletProvider(): void {

@@ -29,6 +29,7 @@ vi.mock("remark-gfm", async (importOriginal) => {
     },
   };
 });
+import { wallet } from "@/test/trace-fixtures";
 import { MarkdownText } from "./markdown-text";
 
 const address = "0x1111111111111111111111111111111111111111";
@@ -50,13 +51,35 @@ function Fixture({
   text = displayedText,
   display,
   prompt = "",
+  earlier,
 }: {
   result: unknown;
   text?: string;
   display?: unknown;
   prompt?: string;
+  /** The display of a step in an answer above. */
+  earlier?: unknown;
 }) {
   const messages: ThreadMessageLike[] = [
+    ...(earlier
+      ? [
+          {
+            id: "earlier",
+            role: "assistant" as const,
+            content: [
+              { type: "text" as const, text: "" },
+              {
+                type: "tool-call" as const,
+                toolCallId: "before",
+                toolName: "commit",
+                args: {},
+                result: {},
+                display: earlier,
+              },
+            ],
+          },
+        ]
+      : []),
     { id: "question", role: "user", content: prompt },
     {
       id: "message",
@@ -117,6 +140,29 @@ describe("Markdown display publication", () => {
     await waitFor(() =>
       expect(view.container.querySelector("pre")).toBeTruthy(),
     );
+  });
+  it("names a token by a label from an earlier answer", async () => {
+    render(
+      <Fixture
+        result={{}}
+        text="Deposited 5 {{out:t9/x0}} and {{out:t9/x1}}"
+        earlier={{
+          references: {
+            "out:t9/x0": {
+              chip: {
+                kind: "token",
+                icon: "token:usdc",
+                label: "USDC",
+                chain: "eip155:42161",
+                address,
+              },
+            },
+          },
+        }}
+      />,
+    );
+    expect(await screen.findByText("USDC")).toBeInTheDocument();
+    expect(screen.getAllByText("Reference unavailable")).toHaveLength(1);
   });
   it("draws styled Mermaid examples using Aomi boxes and arrows only", async () => {
     const source = `~~~mermaid
@@ -221,6 +267,40 @@ flowchart LR
     expect(await screen.findByLabelText("Quoted route")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
   });
+  it("resolves display references in a delegated note without a reply scope", () => {
+    const { container } = render(
+      <TextMessagePartProvider text="**{{asset:LsETH}}** and `{{asset:STETH}}` on {{chain:eip155:8453}}">
+        <MarkdownText />
+      </TextMessagePartProvider>,
+    );
+    expect(container).toHaveTextContent("LSETH and STETH on Base");
+    expect(container.textContent).not.toContain("{{");
+  });
+
+  it("renders the yield and portfolio table labels without exposing template syntax", async () => {
+    const chip = wallet("rabby", "Savings", address);
+    const { container } = render(
+      <Fixture
+        result={{}}
+        display={{ references: { "out:t1/owner": { chip } } }}
+        text={[
+          "**{{asset:LSETH}}** and `{{asset:STETH}}`",
+          "",
+          "Asset | Chain | Wallet",
+          "--- | --- | ---",
+          "[{{asset:LsETH}}](https://example.com) | {{CHAIN:EIP155:8453}} | {{out:t1/owner}}",
+        ].join("\n")}
+      />,
+    );
+    expect(await screen.findByText("Savings")).toBeVisible();
+    expect(screen.getByText("Base")).toBeVisible();
+    expect(screen.getByRole("link", { name: "LSETH" })).toHaveAttribute(
+      "href",
+      "https://example.com",
+    );
+    expect(container.textContent).not.toContain("{{");
+  });
+
   it("uses the same marks in tables and charts and leaves code alone", async () => {
     render(
       <Fixture
@@ -230,7 +310,7 @@ flowchart LR
           "--- | ---",
           "{{chain:eip155:8453}} | {{pnl:+2.4%}}",
           "",
-          "`{{chain:base}}`",
+          "`const example = {{chain:base}}`",
           "",
           "~~~chart bar usd",
           "chain:base | 123",
@@ -243,7 +323,9 @@ flowchart LR
       2,
     );
     expect(screen.getByText("+2.4%")).toHaveClass("text-aomi-success");
-    expect(screen.getByText("{{chain:base}}").tagName).toBe("CODE");
+    expect(screen.getByText("const example = {{chain:base}}").tagName).toBe(
+      "CODE",
+    );
     expect(screen.getByText("Ethereum")).toBeInTheDocument();
   });
   it("does not turn a tool's arbitrary result into a verified chart", async () => {

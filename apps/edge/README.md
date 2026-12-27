@@ -188,7 +188,7 @@ new host is a release change plus a deploy, with no change here.
 ### Secrets
 
 The Worker's secrets are `EDGE_SERVICE_PRIVATE_KEY`, `BETTER_AUTH_SECRET`,
-`BUILD_SESSION_SECRET`, `BUILD_GITHUB_TOKEN` and the Privy and Para keys the
+`BUILD_SESSION_SECRET`, `BUILD_GITHUB_TOKEN` and the Privy keys the
 account surface verifies with. Each one is stored in exactly one place, the
 matching `aomi-labs/release` GitHub Environment (`staging`, `rc`, `production`),
 copied from 1Password. Its deploy pushes them to the Worker on every deploy.

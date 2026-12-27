@@ -16,16 +16,12 @@ import { getWalletIcon, getWalletIconBrand } from "@/icons/wallet-map";
 const DEFAULT_SLOT = 36;
 const BRAND_RATIO = 24 / 36;
 const PHANTOM_RATIO = 27.6 / 36;
-// Para's mark reads heavier than the others at the shared ratio, so render it
-// 15% smaller to sit visually level with the rest.
-const PARA_RATIO = (24 * 0.85) / 36;
 const FALLBACK_RATIO = 16 / 36;
 
 const BRAND_COLORS: Record<string, string> = {
   base: "#0052ff",
   coinbase: "#0052ff",
   metamask: "#f6851b",
-  para: "#ff4e1b",
   phantom: "#ab9ff2",
   privy: "#ff775f",
   rabby: "#8697ff",
@@ -54,12 +50,10 @@ export function WalletIconSlot({
   const brand = getWalletIconBrand(brandKey) ?? getWalletIconBrand(key);
   const lowerKey = key.toLowerCase();
   const isPhantom = lowerKey.includes("phantom");
-  const isPara = lowerKey.includes("para");
   const slotStyle: CSSProperties = { width: size, height: size };
 
   if (BrandIcon) {
-    const mark =
-      size * (isPhantom ? PHANTOM_RATIO : isPara ? PARA_RATIO : BRAND_RATIO);
+    const mark = size * (isPhantom ? PHANTOM_RATIO : BRAND_RATIO);
     return (
       <span
         className={cn(

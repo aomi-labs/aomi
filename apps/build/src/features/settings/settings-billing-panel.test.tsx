@@ -2,7 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const state = vi.hoisted(() => ({ get: vi.fn(), ledger: vi.fn() }));
-vi.mock("@aomi-labs/client", () => ({
+vi.mock("@aomi-labs/client", async (original) => ({
+  ...(await original<typeof import("@aomi-labs/client")>()),
   Aomi: class {
     builder = { credits: { get: state.get, ledger: state.ledger } };
   },
@@ -54,7 +55,7 @@ it("uses builder ownership and refreshes debt after shared checkout succeeds", a
     debt_microusd: 0,
     entries: [],
   });
-  fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add funds" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm test funding" }));
   expect(await screen.findByText("$0.00")).toBeInTheDocument();
   expect(screen.queryByText(/Pay \$10.00 to restore/)).not.toBeInTheDocument();

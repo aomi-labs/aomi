@@ -123,7 +123,6 @@ for (const directory of packages) {
       ".": 480 * 1024,
       "./frame": 440 * 1024,
       "./host-composition": 350 * 1024,
-      "./providers/para": 65 * 1024,
       "./providers/privy": 65 * 1024,
     };
     const importPath = (entry) =>
@@ -145,7 +144,7 @@ for (const directory of packages) {
         gzipBytes += gzipSync(source).length;
         for (const match of source
           .toString()
-          .matchAll(/(?:from\s+|import\s*)["']([^"']+)["']/g)) {
+          .matchAll(/(?:from|import)\s*["']([^"']+)["']/g)) {
           if (match[1].startsWith(".")) visit(resolve(dirname(file), match[1]));
           else externals.add(match[1]);
         }
@@ -157,7 +156,7 @@ for (const directory of packages) {
       );
       if ([".", "./frame", "./host-composition"].includes(entry)) {
         assert.equal(
-          [...externals].some((name) => /^@(privy-io|getpara)\//.test(name)),
+          [...externals].some((name) => /^@privy-io\//.test(name)),
           false,
           `Default ${entry} statically imports an optional wallet SDK`,
         );

@@ -36,7 +36,7 @@ Use these when the user wants to add an Aomi chat widget to their own agent.
 - [Headless: hooks](https://aomi.dev/docs/guides/headless/hooks.md): React hooks for chat, tools, sessions, control state.
 - [Headless: build custom UI](https://aomi.dev/docs/guides/headless/build-custom-ui.md): Patterns for composers, message lists, tool views.
 - [Widget installation](https://aomi.dev/docs/guides/widget-installation.md): The bundled chat component — install, props, compound API, and theming.
-- [Wallet integration](https://aomi.dev/docs/concepts/non-custodial-wallets.md): Para and wagmi setup; how the widget gets a signer.
+- [Wallet integration](https://aomi.dev/docs/concepts/non-custodial-wallets.md): Privy and wagmi setup; how the widget gets a signer.
 
 ## For agents extending Aomi with new tools
 

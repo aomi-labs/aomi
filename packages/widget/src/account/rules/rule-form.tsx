@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useState, type ReactNode } from "react";
 import {
   tokenChainLabel,
@@ -7,19 +8,18 @@ import {
   type AomiRuleCatalog,
 } from "@aomi-labs/client";
 import { useNetworkOptions } from "@/controls/network-options";
-import {
-  CaretRightIcon,
-  CoinsIcon,
-  GlobeIcon,
-  SquaresFourIcon,
-} from "@/icons/ui-icons";
+import { CaretRightIcon, CoinsIcon, GlobeIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
-import { EntityPicker, type EntityOption } from "@/ui/aomi/entity-picker";
-import { fieldClass, FormField } from "@/ui/aomi/form-field";
+import {
+  AomiSheet,
+  SheetHeader,
+  sheetBody,
+  SheetFooter,
+} from "@/ui/aomi/aomi-sheet";
+import { Menu, type MenuOption } from "@/ui/aomi/menu";
+import { fieldClass, fieldLabel, FormField } from "@/ui/aomi/form-field";
 import { Segmented } from "@/ui/aomi/segmented";
-import { SheetHeader } from "@/wallet/picker/sheet-parts";
 import { PERIODS, PlaceMark, RuleChains, RuleTokenMark } from "./rule-marks";
 import {
   actionsAt,
@@ -50,17 +50,15 @@ const placeOption = (
   id: string,
   label: string,
   keywords?: string,
-): EntityOption => ({
+): MenuOption => ({
   id,
   label,
   keywords,
-  leading: <PlaceMark place={placeOf(id)} className="size-[18px]" />,
+  leading: <PlaceMark place={placeOf(id)} />,
 });
 
 const day = (seconds: number) =>
   new Date(seconds * 1000).toISOString().slice(0, 10);
-
-const labelClass = "type-meta text-aomi-muted";
 
 /**
  * New rule, or a rule being edited: where, on which chains, what the agent
@@ -121,29 +119,21 @@ export function RuleForm({
           (one) => onChains([one.chain]) && (!app || one.place.app === app.id),
         )
       : [];
-  const tokens: EntityOption[] = [
-    ...(per
-      ? []
-      : [{ id: "", label: "Any token", leading: <CoinsIcon size={18} /> }]),
+  const tokens: MenuOption[] = [
+    ...(per ? [] : [{ id: "", label: "Any token", leading: <CoinsIcon /> }]),
     ...(catalog?.tokens ?? [])
       .filter((token) => onChains(token.chains))
       .map((token) => ({
         id: token.id,
         label: token.symbol,
         detail: token.name === token.symbol ? undefined : token.name,
-        leading: (
-          <RuleTokenMark
-            rule={{ token: token.id }}
-            catalog={catalog}
-            className="size-5"
-          />
-        ),
+        leading: <RuleTokenMark rule={{ token: token.id }} catalog={catalog} />,
       })),
     ...held.map((one) => ({
       id: `position:${one.place.id}`,
       label: one.place.label,
       detail: `Position · ${tokenChainLabel(one.chain)}`,
-      leading: <PlaceMark place={one.place} className="size-[18px]" />,
+      leading: <PlaceMark place={one.place} />,
     })),
   ];
   // A position is only a place to take out from: leaving it is its app again.
@@ -176,29 +166,18 @@ export function RuleForm({
     <AomiSheet onClose={saving ? undefined : onClose} className="max-w-[440px]">
       <SheetHeader
         onClose={onClose}
-        leading={
-          <span className="self-center">
-            <PlaceMark place={place} className="size-7" />
-          </span>
-        }
-        title={
-          <span className="type-title block leading-tight">
-            {draft.id ? "Edit rule" : "New rule"}
-          </span>
-        }
+        mark={<PlaceMark place={place} className="size-5" />}
+        title={draft.id ? "Edit rule" : "New rule"}
         description={`${walletName} · Settings`}
       />
-      <div
-        data-rule-form
-        className="flex min-h-0 flex-col gap-5 overflow-y-auto px-5 pt-2.5 pb-5"
-      >
+      <div data-rule-form className={sheetBody}>
         <div className="grid grid-cols-2 gap-3">
           <div className="flex min-w-0 flex-col gap-2">
-            <span className={labelClass}>Where</span>
-            <EntityPicker
-              name="Where"
-              label="apps"
-              icon={<SquaresFourIcon size={16} />}
+            <span className={fieldLabel}>Where</span>
+            <Menu
+              look="field"
+              label="Where"
+              search="apps"
               placeholder="Choose an app"
               value={placeId(draft)}
               options={places}
@@ -206,12 +185,11 @@ export function RuleForm({
             />
           </div>
           <div className="flex min-w-0 flex-col gap-2">
-            <span className={labelClass}>Chains</span>
-            <EntityPicker
-              name="Chains"
-              label="chains"
-              icon={<GlobeIcon size={16} />}
-              placeholder="All chains"
+            <span className={fieldLabel}>Chains</span>
+            <Menu
+              look="field"
+              label="Chains"
+              search="chains"
               align="end"
               value={chains.length ? chains : [""]}
               options={[
@@ -222,7 +200,7 @@ export function RuleForm({
                 },
                 ...chainOptions,
               ]}
-              selected={<RuleChains chains={chains} />}
+              trigger={<RuleChains chains={chains} />}
               onChange={(id) =>
                 set({
                   chains: !id
@@ -252,7 +230,7 @@ export function RuleForm({
 
         {actions.length > 1 ? (
           <div className="flex flex-col gap-2">
-            <span className={labelClass}>The agent may</span>
+            <span className={fieldLabel}>The agent may</span>
             <Segmented
               label="The agent may"
               fullWidth
@@ -273,7 +251,7 @@ export function RuleForm({
 
         <div className="flex flex-col">
           <div className="mb-2 flex items-center justify-between">
-            <span className={labelClass}>Limit</span>
+            <span className={fieldLabel}>Limit</span>
             <button
               type="button"
               onClick={() =>
@@ -306,11 +284,16 @@ export function RuleForm({
             ) : (
               <span className="type-title-page">No limit</span>
             )}
-            <EntityPicker
-              name="Token or position"
-              label="tokens"
-              icon={<CoinsIcon size={16} />}
-              placeholder="Token"
+            <Menu
+              look="raised"
+              label="Token or position"
+              search="tokens"
+              placeholder={
+                <>
+                  <CoinsIcon size={16} />
+                  Token
+                </>
+              }
               align="end"
               value={
                 place.kind === "position"
@@ -319,25 +302,21 @@ export function RuleForm({
               }
               options={tokens}
               // Also a token or position the lists don't hold (any more).
-              selected={
+              trigger={
                 place.kind === "position" ? (
                   <>
-                    <PlaceMark place={place} className="size-[18px]" />
+                    <PlaceMark place={place} />
                     <span className="truncate">{place.label}</span>
                   </>
                 ) : draft.token ? (
                   <>
-                    <RuleTokenMark
-                      rule={draft}
-                      catalog={catalog}
-                      className="size-5"
-                    />
+                    <RuleTokenMark rule={draft} catalog={catalog} />
                     <span className="truncate">{tokenLabel(draft)}</span>
                   </>
                 ) : undefined
               }
               onChange={pickToken}
-              className="bg-aomi-raised shadow-lift type-control h-8 w-auto max-w-[60%] shrink-0 gap-1.5 rounded-full px-3 py-0 font-medium"
+              className="max-w-[60%]"
             />
           </div>
           {per ? (
@@ -411,13 +390,9 @@ export function RuleForm({
           ) : null}
         </div>
 
-        {error ? (
-          <p role="alert" className="type-meta text-aomi-danger">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Notice>{error}</Notice> : null}
       </div>
-      <footer className="border-aomi-border flex shrink-0 items-center justify-between border-t px-5 py-4">
+      <SheetFooter>
         <AomiButton disabled={saving} onClick={onClose}>
           Cancel
         </AomiButton>
@@ -428,7 +403,7 @@ export function RuleForm({
         >
           {saving ? "Saving…" : "Save rule"}
         </AomiButton>
-      </footer>
+      </SheetFooter>
     </AomiSheet>
   );
 }

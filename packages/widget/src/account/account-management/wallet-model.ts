@@ -2,7 +2,7 @@ import type { LinkedAuthAccount } from "@/wallet/account/types";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 
-type LoginProvider = "para" | "privy";
+type LoginProvider = "privy";
 
 export type LoginGroup = {
   key: string;
@@ -12,12 +12,11 @@ export type LoginGroup = {
 };
 
 export function loginProvider(value?: string): LoginProvider | undefined {
-  const provider = value?.toLowerCase();
-  return provider === "para" || provider === "privy" ? provider : undefined;
+  return value?.toLowerCase() === "privy" ? "privy" : undefined;
 }
 
 export const providerName = (provider: LoginProvider) =>
-  provider === "para" ? "Para" : "Privy";
+  ({ privy: "Privy" })[provider];
 
 export const familyTag = (family: WalletFamily) =>
   family === "evm" ? "EVM" : "SVM";
@@ -57,17 +56,6 @@ export const rowEmail = (row: WalletRow) =>
     ? row.loginEmail
     : undefined;
 
-/** `1 wallet`, `2 wallets`; `words` when the plural is not just an s. */
-export const plural = (count: number, word: string, words = `${word}s`) =>
-  `${count} ${count === 1 ? word : words}`;
-
-/** `EVM/SVM`, `EVM` or `SVM`: the families a set of addresses covers. */
-export const familyList = (families: readonly WalletFamily[]) =>
-  (["evm", "svm"] as const)
-    .filter((family) => families.includes(family))
-    .map(familyTag)
-    .join("/");
-
 /** What clicking a row that needs a step will do, shown on hover. */
 export function pendingHint(row: WalletRow): string | null {
   if (row.pendingStep === "switch") return `Switch in ${walletName(row)}`;
@@ -96,8 +84,8 @@ export function familySlots(rows: readonly WalletRow[]) {
 }
 
 /**
- * Wallets (linked external addresses, then the one waiting to be verified), then one
- * group per Para or Privy login with its addresses. The account graph does
+ * Wallet apps (then an address waiting to be verified), then one
+ * group per Privy login with its addresses. The account graph does
  * not say which login owns an embedded address, so a provider's addresses
  * sit under its first login.
  */
@@ -105,7 +93,7 @@ export function walletSections(
   rows: readonly WalletRow[],
   unlinked: WalletRow | undefined,
   signInMethods: readonly LinkedAuthAccount[],
-): { wallets: WalletRow[]; logins: LoginGroup[] } {
+): { wallets: WalletRow[][]; logins: LoginGroup[] } {
   const byProvider = new Map<LoginProvider, WalletRow[]>();
   const wallets: WalletRow[] = [];
   for (const row of rows) {
@@ -119,7 +107,6 @@ export function walletSections(
     if (row.linked)
       byProvider.set(provider, [...(byProvider.get(provider) ?? []), row]);
   }
-  if (unlinked) wallets.push(unlinked);
   const familyFirst = (list: WalletRow[] = []) =>
     [...list].sort(
       (a, b) => Number(a.family === "svm") - Number(b.family === "svm"),
@@ -143,20 +130,20 @@ export function walletSections(
       rows: familyFirst(list),
     });
   }
-  return { wallets, logins };
-}
-
-export function addressSummary(rows: readonly WalletRow[]): string {
-  const linked = rows.filter((row) => row.linked);
-  const here = linked.filter((row) => row.connected).length;
-  return `${plural(linked.length, "address", "addresses")} · ${here} on this device`;
+  return {
+    wallets: [
+      ...walletGroups(wallets).map((group) => group.rows),
+      ...(unlinked ? [[unlinked]] : []),
+    ],
+    logins,
+  };
 }
 
 /** One wallet as the account list shows it: its addresses, EVM first. */
 export type WalletGroup = { title: string; rows: WalletRow[] };
 
 /**
- * Rows grouped by wallet, the way the account list groups them: a Para or
+ * Rows grouped by wallet, the way the account list groups them: a
  * Privy login's addresses together, an agent wallet's addresses (they share
  * its name) together, and a wallet app's addresses of one name together.
  * A wallet holds one address per family, so a second address of the same

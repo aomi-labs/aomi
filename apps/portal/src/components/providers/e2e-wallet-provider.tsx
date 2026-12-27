@@ -223,7 +223,7 @@ export function E2EWalletProvider({
             canSignAndSendTransaction: true,
           }
         : undefined,
-      sessionProvider: "para",
+      sessionProvider: "privy",
       walletProviderSubject: `e2e:${(
         seed.address ??
         seed.svmAddress ??

@@ -223,15 +223,18 @@ describe("high-level Aomi Agent", () => {
   });
 
   it("is awaitable and exposes canonical Action and completion events", async () => {
-    const completeAction = evmAction();
+    const completeAction = evmAction({ sequence: 3 });
     const input = {
       ...completeAction,
       id: "input",
       event_id: "input-1",
-      sequence: 0,
+      sequence: 1,
       request: {
-        type: "user_input", kind: "options", call_id: "picker",
-        prompt: "Network?", options: [{ id: "base", label: "Base" }],
+        type: "user_input",
+        kind: "options",
+        call_id: "picker",
+        prompt: "Network?",
+        options: [{ id: "base", label: "Base" }],
       },
       result: { status: "user_input", value: { selected: "base" } },
     } satisfies UserInputAction;
@@ -242,7 +245,7 @@ describe("high-level Aomi Agent", () => {
           {
             type: "message",
             event_id: "event-message-1",
-            sequence: 1,
+            sequence: 2,
             turn_id: "turn-1",
             occurred_at: occurredAt,
             sender: "agent",
@@ -253,7 +256,7 @@ describe("high-level Aomi Agent", () => {
           {
             type: "title_changed",
             event_id: "event-title-1",
-            sequence: 3,
+            sequence: 4,
             turn_id: "turn-1",
             occurred_at: occurredAt,
             title: "Aave supply",
@@ -261,7 +264,7 @@ describe("high-level Aomi Agent", () => {
           {
             type: "turn_state_changed",
             event_id: "event-turn-1",
-            sequence: 4,
+            sequence: 5,
             turn_id: "turn-1",
             occurred_at: occurredAt,
             state: "complete",

@@ -39,6 +39,7 @@ vi.mock("./wagmi-hooks", () => ({
 }));
 vi.mock("./brands", () => ({
   useInstalledWalletFlags: () => ({}),
+  walletOptionIsDetected: () => true,
   dedupeWalletOptions: (options: unknown[]) => options,
 }));
 vi.mock("./registry-source", () => ({

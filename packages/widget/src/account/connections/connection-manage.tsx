@@ -2,11 +2,11 @@
 
 import { LinkBreakIcon, LockIcon, PencilSimpleIcon } from "@/icons/ui-icons";
 import type { AomiAccountConnection } from "@aomi-labs/client";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { ActionRow } from "@/ui/aomi/action-row";
-import { SheetAlert, SheetHeader } from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import { useShellAomi } from "@/account/transport";
 import { useAccessWrite } from "./use-access-write";
 import { ConnectionMark } from "./connection-mark";
@@ -49,16 +49,14 @@ export function ConnectionManage({
   return (
     <AomiSheet onClose={onClose}>
       <SheetHeader
-        leading={
-          <ConnectionMark kind={connection.kind} name={connection.name} />
-        }
+        mark={<ConnectionMark kind={connection.kind} name={connection.name} />}
         title={title}
         description={description}
         onClose={onClose}
       />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+      <div className={sheetBody}>
         <div className="flex flex-col gap-2">
-          {error ? <SheetAlert>{error}</SheetAlert> : null}
+          {error ? <Notice>{error}</Notice> : null}
           {isPending || !rows ? (
             <LoadingPane label="Loading wallets" />
           ) : (
@@ -78,14 +76,18 @@ export function ConnectionManage({
           {connection.ask_only ? (
             <p className="type-meta text-aomi-muted flex items-start gap-1.5">
               <LockIcon className="mt-px size-3.5 shrink-0" />
-              This connection asks before every trade. That was set when it
-              connected.
+              Asks before every trade.
             </p>
           ) : null}
         </div>
         {onRename ? (
           <ListGroup>
-            <ActionRow icon={PencilSimpleIcon} label="Rename" step onClick={onRename} />
+            <ActionRow
+              icon={PencilSimpleIcon}
+              label="Rename"
+              step
+              onClick={onRename}
+            />
           </ListGroup>
         ) : null}
         {onRemove ? (

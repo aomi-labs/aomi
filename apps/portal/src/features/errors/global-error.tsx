@@ -58,10 +58,10 @@ export function GlobalError({ error }: { error: Error }) {
           type="button"
           onClick={() => window.location.reload()}
           style={{
-            background: "#171717",
+            background: "var(--aomi-action-primary, #38333a)",
             border: 0,
             borderRadius: "999px",
-            color: "white",
+            color: "var(--aomi-action-ink, #fdfcfa)",
             cursor: "pointer",
             fontSize: "15px",
             fontWeight: 600,

@@ -25,7 +25,6 @@ export function useWalletRegistry(opts: {
           wagmiConnect: (stableId) =>
             executorsRef.current.wagmiConnect(stableId),
           wagmiDisconnect: (uid) => executorsRef.current.wagmiDisconnect(uid),
-          providerLogout: () => executorsRef.current.providerLogout(),
         },
         storageKey: opts.storageKey,
         initialNow: Date.now(),

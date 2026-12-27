@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PackageMark, PackageTile } from "./package-mark";
-import { PackageIcon } from "@/icons/ui-icons";
+import { FlowArrowIcon, PackageIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { WidgetStorageProvider } from "@/lib/widget-storage";
 
@@ -13,9 +13,29 @@ describe("PackageMark", () => {
     const { container } = render(<PackageMark iconUrl={URL} />);
     const mark = container.querySelector<HTMLElement>("[data-package-icon]")!;
     expect(mark.dataset.packageIcon).toBe(URL);
-    expect(mark).toHaveClass("bg-current");
+    // A mask has no size of its own: without one it is invisible.
+    expect(mark).toHaveClass("bg-current", "size-4");
     expect(mark.getAttribute("style")).toContain(`url("${URL}")`);
     expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("uses the sidebar glyph even when Workflows has a hosted icon", () => {
+    const props = {
+      id: "aomi/workflows",
+      iconUrl: "/api/packages/aomi%2Fworkflows/icon",
+    };
+    const { container } = render(
+      <>
+        <FlowArrowIcon />
+        <PackageMark {...props} />
+        <PackageTile {...props} />
+      </>,
+    );
+    const icons = container.querySelectorAll("svg");
+    expect(icons).toHaveLength(3);
+    expect(icons[1]!.innerHTML).toBe(icons[0]!.innerHTML);
+    expect(icons[2]!.innerHTML).toBe(icons[0]!.innerHTML);
+    expect(container.querySelector("[data-package-icon]")).toBeNull();
   });
 
   it("shows the generic package icon without an icon_url", () => {

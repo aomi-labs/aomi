@@ -30,6 +30,7 @@
   "durable_objects": { "bindings": [{ "name": "RC_OIDC_REPLAY", "class_name": "RcReplayStore" }] },
   "migrations": [{ "tag": "rc-replay-1", "new_sqlite_classes": ["RcReplayStore"] }],
   "ratelimits": [
+    { "name": "OPENING_LIMIT", "namespace_id": "1103", "simple": { "limit": 2, "period": 60 } },
     { "name": "RUN_LIMIT_ANONYMOUS", "namespace_id": "1101", "simple": { "limit": 10, "period": 60 } },
     { "name": "RUN_LIMIT_SIGNED_IN", "namespace_id": "1102", "simple": { "limit": 20, "period": 60 } }
   ],

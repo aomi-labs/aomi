@@ -24,8 +24,8 @@ describe("canonicalWalletKey", () => {
   });
 
   it("lets a provider register its own brand key", () => {
-    registerWalletBrand({ key: "para", matchers: ["para"] });
-    expect(canonicalWalletKey("para-session Embedded Wallet")).toBe("para");
+    registerWalletBrand({ key: "acme", matchers: ["acme"] });
+    expect(canonicalWalletKey("acme-session Embedded Wallet")).toBe("acme");
   });
 });
 

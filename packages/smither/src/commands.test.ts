@@ -74,6 +74,9 @@ describe("SDK 8 commands", () => {
   });
 
   it("returns a failed check before running fixtures", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "smither-validation-"));
+    const dir = path.join(root, "packages", "text-only");
+    await mkdir(dir, { recursive: true });
     const calls: string[][] = [];
     const failure = {
       stdout: '{"error":{"code":"manifest_invalid"}}',
@@ -81,7 +84,7 @@ describe("SDK 8 commands", () => {
       exitCode: 1,
     };
     const result = await validatePackage(
-      "/project",
+      root,
       "text-only",
       "core",
       async (file, args) => {
@@ -90,6 +93,14 @@ describe("SDK 8 commands", () => {
       },
     );
     expect(result).toBe(failure);
-    expect(calls).toEqual([["core", "check", "/project/packages/text-only"]]);
+    expect(calls).toEqual([["core", "check", dir]]);
+  });
+
+  it("says when no package was written", async () => {
+    const result = await validatePackage("/project", "demo", "core", () => {
+      throw new Error("nothing to run");
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("No package was written");
   });
 });

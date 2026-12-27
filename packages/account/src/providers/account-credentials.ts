@@ -3,11 +3,9 @@ import type {
   AomiAccountCredential,
   AccountCredentialProvider,
 } from "../types";
-import { paraIssuerEnvironmentForJwksUrl, verifyParaJwt } from "./para";
 import { verifyPrivyToken } from "./privy";
 import {
   privyTokenWalletAttestations,
-  validWalletAddress,
   type AttestedWallet,
   type AttestedWalletProvider,
 } from "./wallet-attestation";
@@ -31,17 +29,10 @@ export type VerifiedProviderTokenCredential = {
   walletAttestationProvider: AttestedWalletProvider;
 };
 
-export type VerifiedProviderCredential = VerifiedProviderTokenCredential;
-
-type NormalizedProviderCredential = {
-  kind: "provider";
-} & ProviderTokenCredential;
-
 export type ProviderTokenCredential = {
   provider: AccountCredentialProvider;
   tokenKind?: string;
   providerToken: string;
-  keyId?: string;
 };
 
 export type ProviderCredentialVerifier = (
@@ -61,7 +52,7 @@ export type VerifyProviderCredentialOptions = {
 export async function verifyProviderCredential(
   credential: AomiAccountCredential,
   optionsOrEnv: VerifyProviderCredentialOptions | AccountAuthEnv = {},
-): Promise<VerifiedProviderCredential> {
+): Promise<VerifiedProviderTokenCredential> {
   const options = normalizeVerifyOptions(optionsOrEnv);
   const parsed = normalizeCredential(credential);
 
@@ -76,18 +67,7 @@ export async function verifyProviderCredential(
       `Unsupported account credential provider: ${parsed.provider}`,
     );
   }
-  return verifier({
-    provider: parsed.provider,
-    tokenKind: parsed.tokenKind,
-    providerToken: parsed.providerToken,
-    ...(parsed.keyId ? { keyId: parsed.keyId } : {}),
-  });
-}
-
-export function isVerifiedProviderTokenCredential(
-  verified: VerifiedProviderCredential,
-): verified is VerifiedProviderTokenCredential {
-  return "token" in verified;
+  return verifier(parsed);
 }
 
 export function toVerifiedProviderIdentity(
@@ -115,7 +95,6 @@ export function createDefaultProviderCredentialVerifiers(
 ): ProviderCredentialVerifierRegistry {
   return {
     privy: createPrivyCredentialVerifier(env),
-    para: createParaCredentialVerifier(env),
   };
 }
 
@@ -159,95 +138,6 @@ function createPrivyCredentialVerifier(
   };
 }
 
-function createParaCredentialVerifier(
-  env: AccountAuthEnv,
-): ProviderCredentialVerifier {
-  return async (credential) => {
-    // The Para session JWT is the only Para token shape accepted today; keep
-    // the verifier branch local so future Para variants do not affect callers.
-    if (!env.paraAudience || !env.paraJwksUrl) {
-      throw new Error("Para JWKS verification is not configured");
-    }
-    const token = await verifyParaJwt({
-      token: credential.providerToken,
-      expectedAudience: env.paraAudience,
-      jwksUrl: env.paraJwksUrl,
-      keyId: credential.keyId,
-    });
-    return {
-      provider: "para",
-      issuerEnvironment: paraIssuerEnvironmentForJwksUrl(env.paraJwksUrl),
-      tenantId: token.audience,
-      walletAttestationProvider: "para",
-      token: {
-        subject: token.subject,
-        expiresAt: token.expiresAt,
-        email: token.email,
-        emailVerified: token.emailVerified,
-        displayLabel: token.displayLabel,
-        providerMetadata: {
-          expiresAt: token.expiresAt,
-          displayLabel: token.displayLabel,
-          wallets: token.wallets,
-          connectedWallets: token.connectedWallets,
-        },
-        walletAttestations: paraTokenWalletAttestations([
-          ...(token.wallets ?? []),
-          ...(token.connectedWallets ?? []),
-        ]),
-      },
-    };
-  };
-}
-
-export function paraTokenWalletAttestations(
-  rows: readonly unknown[],
-): AttestedWallet[] {
-  const wallets: AttestedWallet[] = [];
-  const seen = new Set<string>();
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-    const record = row as Record<string, unknown>;
-    const family = paraTokenWalletFamily(record.type);
-    const address = stringValue(record.address);
-    const providerWalletId = stringValue(record.id);
-    if (!family || !address || !providerWalletId) continue;
-    if (!validWalletAddress(family, address)) continue;
-    const key = `${family}:${family === "evm" ? address.toLowerCase() : address}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    wallets.push({
-      provider: "para",
-      providerWalletId,
-      family,
-      address,
-      chainScope: null,
-    });
-  }
-  return wallets;
-}
-
-function paraTokenWalletFamily(
-  value: unknown,
-): AttestedWallet["family"] | null {
-  switch (String(value ?? "").toUpperCase()) {
-    case "EVM":
-    case "ETHEREUM":
-      return "evm";
-    case "SOLANA":
-    case "SVM":
-      return "svm";
-    default:
-      return null;
-  }
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0
-    ? value.trim()
-    : undefined;
-}
-
 export function providerSessionUserSeed(
   verified: VerifiedProviderTokenCredential,
 ): { email: string; emailVerified: boolean; name: string; label?: string } {
@@ -289,18 +179,16 @@ function resolvePrivyTokenKind(
 
 function normalizeCredential(
   credential: AomiAccountCredential,
-): NormalizedProviderCredential {
+): ProviderTokenCredential {
   const provider = credential.provider.trim().toLowerCase();
   if (!provider) throw new Error("Account credential provider is required");
   if (!credential.providerToken) {
     throw new Error("Account provider credential is required");
   }
   return {
-    kind: "provider",
     provider,
     tokenKind: credential.tokenKind,
     providerToken: credential.providerToken,
-    keyId: credential.keyId,
   };
 }
 

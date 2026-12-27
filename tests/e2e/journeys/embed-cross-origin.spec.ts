@@ -98,6 +98,8 @@ test("an agent refusing the site shows its reason and keeps the unsent draft", a
     }),
   );
 
+  // A leaving notice fades out, which the fake clock below would hold up.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await widget.ready();
   await page.clock.install();
@@ -123,5 +125,5 @@ test("an agent refusing the site shows its reason and keeps the unsent draft", a
   await refused;
   await expect(widget.input).toHaveText(draft);
   await notices.getByRole("button", { name: "Close notification" }).click();
-  await expect(notices).toBeHidden();
+  await expect(notices.getByRole("button")).toHaveCount(0);
 });

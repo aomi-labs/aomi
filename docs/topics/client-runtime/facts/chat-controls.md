@@ -63,7 +63,16 @@ Reopening a turn waiting for user input resumes its stream so that expiry
 and answers from other tabs reach the composer. The session displays only
 the latest action revision and remembers every observed event ID. Replaying
 earlier revisions during Stop or cursor recovery cannot reopen the question.
-Unknown events still have to arrive in sequence.
+Unknown events still have to arrive in sequence. The session checks a whole
+page before it updates the cursor or the view. Older conversations can start
+with messages from before the event ledger. The transport preserves their
+positive database IDs and wire positions. Session copies use stable negative
+positions for this prefix, so those IDs cannot collide with ledger sequences.
+
+An action result can carry the new revision without a ledger position.
+The session immediately shows the result at the pending action's position
+and keeps the stream cursor. The matching ledger event then supplies the
+durable position and timestamp. An invalid reply leaves the action retryable.
 
 An interrupted outcome freezes partial text and restores the composer. If
 completion or failure wins the race with Stop, its answer and terminal status
@@ -101,8 +110,9 @@ or flow. The composer owns questions and the commit flow owns approval.
 
 The latest completed answer can end with up to two optional follow-ups.
 After a blank line, use one plain `{{prompt:Compare USDC yields}}` or
-`{{prompt:Compare yields|Compare USDC yields on Base}}` per line.
-The button shows the exact message it sends. Clicking appends that text as
+`{{prompt:Compare yields|Compare USDC yields on Base}}` per line. The full
+message shows under the label when it brings an amount or the label uses other
+words; otherwise it is in the tooltip. Clicking appends the full message as
 a new user message in the current thread. Suggestions stay out of Working,
 earlier answers and pending reviews. They have no wallet privileges.
 
@@ -136,7 +146,10 @@ source through the same Markdown renderer.
 
 While the answer streams, incomplete chart and Mermaid fences show a
 drawing indicator. Other code blocks keep their normal rendering. Inline
-names share the sentence baseline. Hover, focus or tap a reference to see
+names share the sentence baseline. Asset tickers and chain labels also resolve
+in delegated notes, link captions, standalone inline references and visual fallbacks. Captions
+stay plain so they do not nest controls inside links. Code samples and link
+targets keep their source. Hover, focus or tap a reference to see
 its details. Explorer links retain their destination. Known token links
 use the registry name and mark. Signed changes stay plain numbers.
 A wallet preview covers its linked address. Token balances include only

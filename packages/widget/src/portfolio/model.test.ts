@@ -2,14 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { PortfolioResponse } from "@aomi-labs/client";
 import { holdings as response } from "@/test/holdings";
 import {
-  ago,
   chainValues,
   chainProgress,
   chainReading,
   addPosition,
   coverageSummary,
   coverageDetails,
-  formatAmount,
   FIRST_SHOWN,
   inventoryCounts,
   keepKnown,
@@ -33,6 +31,7 @@ import {
 } from "./model";
 import { formatUsd, walletOf, walletTitle } from "@aomi-labs/client/trace";
 import { FIXTURE_WALLETS, shiftTimes } from "@/test/portfolio";
+import { ago, formatAmount } from "@/lib/format";
 
 const all = { wallet: "all", chain: "all" };
 const view = portfolioView(response, FIXTURE_WALLETS, all);
@@ -140,6 +139,17 @@ describe("positions", () => {
     ]);
   });
 
+  it("titles a share nothing names by its vault, never by an address", () => {
+    const row = byTitle("steakUSDC").position;
+    const unnamed = {
+      ...row,
+      legs: row.legs.map((leg) =>
+        leg.role === "held" ? { ...leg, symbol: null } : leg,
+      ),
+    } as typeof row;
+    expect(positionTitle(unnamed)).toBe("Morpho USDC vault");
+  });
+
   it("states debt, never a health number without debt", () => {
     const aave = {
       ...byTitle("Aave").position,
@@ -183,7 +193,7 @@ describe("positions", () => {
     ).toEqual(["Aave", "WETH / USDT #1419047"]);
   });
 
-  it("finds a vault by its full ID when the picker title is shortened", () => {
+  it("finds a vault by its full ID when its title does not hold it", () => {
     const vault = byTitle("steakUSDC");
     const position = {
       ...vault.position,
@@ -191,7 +201,7 @@ describe("positions", () => {
       id: "abcdefghijklmnop",
       legs: vault.position.legs.filter((leg) => leg.role !== "held"),
     };
-    expect(positionTitle(position)).toBe("abcdef…mnop");
+    expect(positionTitle(position)).toBe("Morpho USDC vault");
     expect(pickerPositions([{ ...vault, position }], position.id)).toHaveLength(
       1,
     );
@@ -226,7 +236,7 @@ describe("freshness and coverage", () => {
         label: "Balances only",
         affected: 8,
         total: 8,
-        notes: ["Position readers unavailable"],
+        notes: ["Not supported here"],
       },
       {
         id: "eip155:5042",
@@ -288,7 +298,7 @@ describe("freshness and coverage", () => {
     expect(readingText(chainProgress(done))).toBeNull();
     expect(coverageSummary(done).text).toBe("Polygon failed");
     const twoFailed = ids.map((id, i) => at(id, i < 2 ? "failed" : "full"));
-    expect(coverageSummary(twoFailed).text).toBe("2 chains failed");
+    expect(coverageSummary(twoFailed).text).toBe("2 networks failed");
   });
 
   it("shifts the fixture so its newest read is as old as asked", () => {
@@ -709,7 +719,7 @@ describe("wallet names", () => {
       FIXTURE_WALLETS,
     );
     expect(watched.name).toBeUndefined();
-    expect(walletTitle(watched)).toBe("0xd6d4…a820");
+    expect(walletTitle(watched)).toBe("0xd6D4…a820");
   });
 });
 

@@ -4,17 +4,13 @@ import { useSyncExternalStore } from "react";
 import {
   readColorTheme,
   saveColorTheme,
+  subscribeColorTheme,
   type ColorTheme,
 } from "@/lib/color-theme";
 
-function subscribe(listener: () => void) {
-  window.addEventListener("aomi-build-theme", listener);
-  return () => window.removeEventListener("aomi-build-theme", listener);
-}
-
-export function useColorTheme() {
+function useColorTheme() {
   return useSyncExternalStore<ColorTheme | null>(
-    subscribe,
+    subscribeColorTheme,
     readColorTheme,
     () => null,
   );

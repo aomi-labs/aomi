@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { dimIn } from "@/ui/aomi/motion";
 import type { ButtonHTMLAttributes } from "react";
 
 export function ModalBackdrop({
@@ -10,7 +11,8 @@ export function ModalBackdrop({
       type="button"
       data-slot="modal-backdrop"
       className={cn(
-        "absolute inset-0 cursor-default bg-aomi-backdrop backdrop-blur-aomi",
+        "bg-aomi-backdrop backdrop-blur-aomi absolute inset-0 cursor-default",
+        dimIn,
         className,
       )}
       {...props}

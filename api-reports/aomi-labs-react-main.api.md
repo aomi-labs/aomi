@@ -217,6 +217,7 @@ export { EMPTY_TASK_RUNS }
 // @public
 export function ExtUserProvider(input: {
     children: ReactNode;
+    includeDeviceTimeZone?: boolean;
 }): react_jsx_runtime.JSX.Element;
 
 // @public
@@ -239,6 +240,7 @@ type Notification_2 = {
     id: string;
     type: NotificationType;
     kind?: "payment_required";
+    guestAllowanceExhausted?: boolean;
     agentKeyTarget?: {
         agent?: string;
     };

@@ -1,6 +1,10 @@
 import { cn } from "@/lib/cn";
-import { CaretDownIcon, type IconComponent } from "@/icons/ui-icons";
+import { FoldCaret } from "@/ui/aomi/fold";
+import { Motif } from "@/ui/aomi/motif";
 import { focusRing } from "./presentation";
+
+/** The icon column of a review's rows: 24 px, on the heading's left edge. */
+export const factIcon = "flex size-6 shrink-0 items-center justify-center";
 
 /** A label in its full form, or its short form when the card is narrow
  * (the review is the `review` container). One line either way. The
@@ -23,30 +27,38 @@ export function Fit({ full, short }: { full: string; short?: string }) {
   );
 }
 
-export type CheckPart = {
-  label: string;
-  /** For a narrow card. */
-  short?: string;
-  /** Left out: muted. */
-  tone?: "success" | "warning";
-  Icon?: IconComponent;
+/** `[full, short]`: the short form is for a narrow card. */
+export type CheckPart = [full: string, short?: string];
+
+const TONE = {
+  success: "text-aomi-success",
+  warning: "text-aomi-warning-ink",
+  plain: "text-aomi-fg",
+  muted: "text-aomi-muted",
+} as const;
+
+export type Checks = {
+  parts: readonly CheckPart[];
+  tone: keyof typeof TONE;
+  /** How much was checked: 0 nothing, 3 all of it. */
+  layers: 0 | 1 | 2 | 3;
 };
 
 /** `Checks passed · Within rules ⌄`: what was checked in one line, which opens
  * its details. */
 export function CheckLine({
-  parts,
+  checks: { parts, tone, layers },
   open,
   onToggle,
   controls,
 }: {
-  parts: readonly CheckPart[];
+  checks: Checks;
   open: boolean;
   onToggle: () => void;
   controls: string;
 }) {
-  const shown = parts.length ? parts : [{ label: "Details" }];
-  const name = shown.map(({ label }) => label).join(" · ");
+  const shown: readonly CheckPart[] = parts.length ? parts : [["Details"]];
+  const name = shown.map(([full]) => full).join(" · ");
   return (
     <button
       type="button"
@@ -57,37 +69,25 @@ export function CheckLine({
       onClick={onToggle}
       className={cn(
         focusRing,
-        "type-meta rounded-control group/facts -mx-1 flex w-fit max-w-[calc(100%_+_0.5rem)] min-w-0 items-center gap-1.5 px-1 text-left whitespace-nowrap",
+        "rounded-control group/facts flex h-7 w-full min-w-0 items-center gap-1.5 text-left whitespace-nowrap",
       )}
     >
-      {shown.map(({ label, short, tone, Icon }: CheckPart, index) => (
-        <span key={label} className="contents">
-          {index > 0 ? (
-            <span className="text-aomi-muted shrink-0" aria-hidden="true">
-              ·
-            </span>
-          ) : null}
-          <span
-            className={cn(
-              "inline-flex min-w-0 items-center gap-1.5",
-              tone === "success"
-                ? "text-aomi-success"
-                : tone === "warning"
-                  ? "text-aomi-warning"
-                  : "text-aomi-muted",
-            )}
-          >
-            {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
-            <Fit full={label} short={short} />
-          </span>
+      <span className={cn("flex min-w-0 items-center gap-3", TONE[tone])}>
+        <span className={factIcon}>
+          <Motif name="veil" layers={layers} />
         </span>
-      ))}
-      <CaretDownIcon
-        aria-hidden="true"
-        className={cn(
-          "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
-          open && "rotate-180",
-        )}
+        <span className="flex min-w-0 items-center gap-1">
+          {shown.map(([full, short], index) => (
+            <span key={full} className="contents">
+              {index > 0 ? <span aria-hidden="true">·</span> : null}
+              <Fit full={full} short={short} />
+            </span>
+          ))}
+        </span>
+      </span>
+      <FoldCaret
+        open={open}
+        className="group-hover/facts:text-aomi-fg ml-auto size-3"
       />
     </button>
   );

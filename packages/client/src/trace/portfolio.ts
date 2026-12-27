@@ -29,8 +29,9 @@ export function packageName(
 export const addressKey = (address: string) =>
   /^0x[0-9a-f]{40}$/i.test(address) ? address.toLowerCase() : address;
 
-export const plural = (count: number, word: string) =>
-  `${count} ${word}${count === 1 ? "" : "s"}`;
+/** `1 wallet`, `2 wallets`; `words` when the plural is not just an s. */
+export const plural = (count: number, word: string, words = `${word}s`) =>
+  `${count.toLocaleString("en-US")} ${count === 1 ? word : words}`;
 
 /** A wallet as one line names it: its name, else its short address. */
 export const walletTitle = (wallet: PortfolioWalletInfo) =>

@@ -57,8 +57,10 @@ beforeEach(() => {
     scrollTo: {
       configurable: true,
       value(this: HTMLElement, options: ScrollToOptions) {
+        const top = this.scrollTop;
         this.scrollTop = Math.min(height - 300, Number(options.top));
-        fireEvent.scroll(this);
+        // Browsers emit no scroll event if all content already fits.
+        if (this.scrollTop !== top) fireEvent.scroll(this);
       },
     },
   });
@@ -227,6 +229,25 @@ describe("saved scroll with the native assistant viewport", () => {
     view.rerender(<Fixture store={store} running sent />);
     await act(() => vi.advanceTimersByTimeAsync(1500));
     expect(viewport.scrollTop).toBe(2200);
+  });
+
+  it("does not jump over the start of a note when a short chat grows", async () => {
+    height = 300;
+    const view = render(<Fixture store={createChatViewStore()} />);
+    await frames();
+    const node = view.getByTestId("viewport");
+    const message = document.createElement("div");
+    message.dataset.role = "assistant";
+    const note = document.createElement("div");
+    note.className = "aui-working-note";
+    note.getBoundingClientRect = () =>
+      new DOMRect(0, 170 - node.scrollTop, 390, 600);
+    message.append(note);
+    node.firstElementChild!.append(message);
+    height = 950;
+    resize();
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(note.getBoundingClientRect().top).toBeCloseTo(56, 0);
   });
 
   it("restores bottom after cached native messages arrive late", async () => {

@@ -1,5 +1,6 @@
 import type { AgentRole, BuildPlan } from "./plan";
 import { buildPlanSchema, projectRoot } from "./plan";
+import type { CodegenRow } from "./schemas";
 
 /** Brief and human decisions available to an agent phase. */
 export type PromptContext = {
@@ -9,6 +10,8 @@ export type PromptContext = {
     selected: string;
     notes?: string | null;
   }>;
+  /** How the codegen step ended, once it has run. */
+  codegen?: CodegenRow["outcome"];
 };
 
 function contextLines(context?: PromptContext): string {
@@ -29,6 +32,11 @@ export function curatePrompt(plan: BuildPlan, context?: PromptContext): string {
     [
       `Curate ${plan.packageName} into user-centric Aomi tools.`,
       `Keep edits scoped to ${packagePath} and required ext/ files.`,
+      ...(context?.codegen === "skipped"
+        ? [
+            `No OpenAPI spec was found, so ${packagePath} has no generated sources. Identify the API from the user story, read its official docs, and write the whole package (aomi.yaml, Cargo.toml, src/ and fixtures/) on the model of the packages in ../examples and the HTTP client in ../sdk/README.md. Never guess an endpoint the docs do not describe.`,
+          ]
+        : []),
       "Use SDK 8 names for authored tools: Outcome::stage for staged actions, .then for a follow-up, the evm Cargo feature, and ToolAudience for tool visibility.",
       `Primary user story: ${plan.userStory}`,
     ].join(" ") + contextLines(context)

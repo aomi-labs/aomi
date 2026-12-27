@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BuildView } from "@/features/build/build-view";
+import { CreateView } from "@/features/create/create-view";
 
 export const Route = createFileRoute("/_control/create")({
   component: BuildPage,
 });
 
 function BuildPage() {
-  return <BuildView />;
+  return <CreateView />;
 }

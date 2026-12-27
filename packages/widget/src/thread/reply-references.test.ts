@@ -60,6 +60,58 @@ describe("answer references", () => {
   });
 });
 
+it("limits delegated notes to passive labels", () => {
+  const title =
+    "57.19 {{asset:USDC}} per {{asset:SOL}} {{out:abc/x0}} {{run:job-1}} {{pnl:+5%}}";
+  const sample = "{{asset:ETH}}";
+  const prompt = "{{prompt:Move it}}";
+  const value = "~~~chart\nETH | 1\n~~~\n\n" + prompt;
+  const bounds = (start: number, end: number) => ({
+    start: { offset: start },
+    end: { offset: end },
+  });
+  const code = {
+    type: "code",
+    lang: "chart",
+    value: "ETH | 1",
+    position: bounds(0, value.indexOf("\n\n")),
+  };
+  const paragraph = {
+    type: "paragraph",
+    children: [{ type: "text", value: prompt }],
+    position: bounds(value.indexOf(prompt), value.length),
+  };
+  const tree = {
+    type: "root",
+    children: [
+      { type: "text", value: title },
+      { type: "link", children: [{ type: "text", value: sample }] },
+      { type: "inlineCode", value: sample },
+      code,
+      paragraph,
+    ],
+  };
+  remarkReply({ labelsOnly: true })(tree, { value });
+  expect(
+    tree.children.filter((node) => node.type === "replyLabel"),
+  ).toHaveLength(1);
+  expect(
+    tree.children.find((node) => node.type === "replyLabel"),
+  ).toMatchObject({
+    data: { hProperties: { "data-reply-id": "out:abc/x0" } },
+  });
+  const text = tree.children
+    .map((node) => (node.type === "text" && "value" in node ? node.value : ""))
+    .join("");
+  expect(text).toBe("57.19 USDC per SOL  job-1 +5%");
+  expect(tree.children.at(-1)).toBe(code);
+  // A label wrapped in code marks still reads as its name.
+  expect(tree.children.at(-2)).toEqual({ type: "inlineCode", value: "ETH" });
+  expect(tree.children.some((node) => node.type === "replyPrompts")).toBe(
+    false,
+  );
+});
+
 it("recognizes pinned private workflows, schedules and run receipts", () => {
   const value = "{{workflow:wf_01@2}} {{schedule:job-1@1}} {{run:job-1}}";
   const tree = { type: "root", children: [{ type: "text", value }] };
@@ -69,4 +121,12 @@ it("recognizes pinned private workflows, schedules and run receipts", () => {
   ).toHaveLength(3);
   expect(parseAomiReference("workflow:wf_01")).toBeUndefined();
   expect(parseAomiReference("run:../../other")).toBeUndefined();
+});
+
+it("falls back to plain display labels after 64 rich references", () => {
+  const value =
+    "{{asset:ETH}} ".repeat(64) + "{{asset:LsETH}} on {{chain:eip155:8453}}";
+  const tree = { type: "root", children: [{ type: "text", value }] };
+  remarkReply()(tree, { value });
+  expect(tree.children.at(-1)?.value).toBe(" LSETH on Base");
 });

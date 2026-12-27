@@ -6,7 +6,6 @@ import type {
   AuthProviderId,
   SessionProvider,
 } from "./types";
-import { shortAddress } from "@aomi-labs/client";
 
 export const AOMI_SESSION_DISCONNECTED_IDENTITY: AomiSessionIdentity = {
   status: "disconnected",
@@ -34,18 +33,12 @@ export const AOMI_SESSION_BOOTING_IDENTITY: AomiSessionIdentity = {
   authVerifiedAt: undefined,
 };
 
-export function formatWalletAddress(address?: string): string | undefined {
-  if (!address) return undefined;
-  return shortAddress(address, { head: 5, tail: 2 });
-}
-
 export function formatWalletProvider(
   provider?: SessionProvider | AuthProviderId,
 ): string | undefined {
   if (!provider) return undefined;
   const labelMap: Record<string, string> = {
     none: "Wallet",
-    para: "Para",
     privy: "Privy",
     baseAccount: "Base Account",
   };

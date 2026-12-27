@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect } from "react";
 import type { WalletRegistryStore } from "@/wallet/registry/store";
 import type { SafeSvmWalletState } from "./wallet-runtime";
 
@@ -8,24 +8,18 @@ export function useSvmRegistrySource(
   store: WalletRegistryStore,
   opts: { svmWallet: SafeSvmWalletState },
 ): void {
-  const snapshotKey = useMemo(
-    () =>
-      `${opts.svmWallet.publicKey ?? ""}:${opts.svmWallet.walletName ?? ""}`,
-    [opts.svmWallet.publicKey, opts.svmWallet.walletName],
-  );
-  const previousKeyRef = useRef<string | null>(null);
-
+  const { publicKey, walletName, providerId, transport } = opts.svmWallet;
   useEffect(() => {
-    if (previousKeyRef.current === snapshotKey) return;
-    previousKeyRef.current = snapshotKey;
     store.dispatch({
       type: "svm/changed",
-      publicKey: opts.svmWallet.publicKey ?? null,
-      kind: opts.svmWallet.transport === "embedded" ? "embedded-session" : "svm",
-      providerId: opts.svmWallet.providerId,
-      walletName: opts.svmWallet.walletName ?? null,
+      // This hook publishes exactly one merged source. Losing it also removes
+      // the previous embedded row, even if the new snapshot has no public key.
+      stableId: "selected-svm",
+      publicKey: publicKey ?? null,
+      kind: transport === "embedded" ? "embedded-session" : "svm",
+      providerId,
+      walletName: walletName ?? null,
       now: Date.now(),
     });
-  }, [opts.svmWallet.publicKey, opts.svmWallet.walletName, snapshotKey, store]);
-
+  }, [publicKey, walletName, providerId, transport, store]);
 }

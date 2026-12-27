@@ -10,7 +10,7 @@ const walletKitState = vi.hoisted(() => ({
       status: "connected",
       isConnected: true,
       chainId: 1,
-      sessionProvider: undefined as "privy" | "para" | undefined,
+      sessionProvider: undefined as "privy" | undefined,
       walletProviderSubject: undefined as string | undefined,
       primaryLabel: undefined as string | undefined,
     },
@@ -20,7 +20,7 @@ const walletKitState = vi.hoisted(() => ({
       subject: string;
     }[],
     accountGuest: false,
-    accounts: [{ id: "para", walletName: "Para", active: true }],
+    accounts: [{ id: "privy", walletName: "Privy", active: true }],
     accountUser: undefined as
       | { id: string; displayName?: string; email?: string }
       | undefined,
@@ -151,14 +151,14 @@ describe("usePortalWalletAccountMenu account wiring", () => {
   it("prefers the canonical email over a matching session display hint", () => {
     walletKitState.current.accountUser = {
       id: "acct-a",
-      displayName: "Para user",
+      displayName: "Privy user",
       email: "verified@example.com",
     };
-    walletKitState.current.identity.sessionProvider = "para";
-    walletKitState.current.identity.walletProviderSubject = "para-subject";
+    walletKitState.current.identity.sessionProvider = "privy";
+    walletKitState.current.identity.walletProviderSubject = "privy-subject";
     walletKitState.current.identity.primaryLabel = "hint@example.com";
     walletKitState.current.accountLinkedAccounts = [
-      { id: "identity-a", provider: "para", subject: "para-subject" },
+      { id: "identity-a", provider: "privy", subject: "privy-subject" },
     ];
 
     expect(readMenu()?.primaryLine).toBe("verified@example.com");

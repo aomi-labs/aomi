@@ -30,6 +30,8 @@ export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
  * Constants live in code.
  */
 export interface EdgeEnv {
+  AI?: { run(model: string, input: { messages: { role: string; content: string }[]; max_tokens: number }): Promise<{response: string}> };
+  OPENING_LIMIT?: RateLimiter;
   /** Comma-separated backend fleet, in rollout order. */
   BACKEND_ORIGINS?: string;
   /** The API Server origin; only its admitted public routes are exposed. */
@@ -102,6 +104,8 @@ export interface EdgeEnv {
 
   // Build surface: the edge is routed on these hosts' /api/* and /v1/* paths.
   /** Comma-separated public Build hosts (for example build.aomi.dev). */
+  AOMI_TRUSTED_ORIGINS?: string;
+  BUILD_COMPILE_SECRET?: string;
   BUILD_RUNNER?: { fetch(request: Request): Promise<Response> };
   BUILD_PAGES?: { fetch(request: Request): Promise<Response> };
   BUILD_HOSTS?: string;

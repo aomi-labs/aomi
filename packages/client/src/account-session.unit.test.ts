@@ -211,9 +211,9 @@ describe("createAccountBearerProvider", () => {
       json: async () => ({}),
     }));
     const getProviderCredential = vi.fn(async () => ({
-      provider: "para" as const,
+      provider: "privy" as const,
       tokenKind: "session_jwt",
-      providerToken: "para-jwt",
+      providerToken: "privy-jwt",
     }));
 
     const provider = createAccountBearerProvider({
@@ -250,8 +250,8 @@ describe("createAccountBearerProvider", () => {
     const provider = createAccountBearerProvider({
       baseUrl: BASE_URL,
       getProviderCredential: async () => ({
-        provider: "para",
-        providerToken: "para-jwt",
+        provider: "privy",
+        providerToken: "privy-jwt",
       }),
       fetch: fetchImpl as unknown as typeof fetch,
       now,
@@ -307,7 +307,7 @@ describe("createAccountBearerProvider", () => {
     const provider = createAccountBearerProvider({
       baseUrl: BASE_URL,
       getProviderCredential: async () => ({
-        provider: "para",
+        provider: "privy",
         providerToken: "jwt",
       }),
       fetch: fetchImpl as unknown as typeof fetch,
@@ -354,18 +354,14 @@ describe("createAccountBearerProvider", () => {
     provider.dispose();
   });
 
-  it("degrades to no token when the wallet cannot mint a credential (Para 403)", async () => {
-    // Mirrors Para issueJwtAsync() rejecting with 403 "user must verify
-    // biometrics or external wallets" before verification is complete.
+  it("degrades to no token when the wallet cannot mint a credential (403)", async () => {
     const fetchImpl = vi.fn(async () => ({
       ok: false,
       status: 401,
       json: async () => ({}),
     }));
     const getProviderCredential = vi.fn(async () => {
-      throw new Error(
-        "ParaApiError: user must verify biometrics or external wallets",
-      );
+      throw new Error("user must verify first");
     });
     const provider = createAccountBearerProvider({
       baseUrl: BASE_URL,
@@ -415,7 +411,7 @@ describe("createAccountBearerProvider", () => {
       if (attempt === 1) {
         throw new AccountCredentialUnavailableError();
       }
-      return { provider: "para" as const, providerToken: "ready-now" };
+      return { provider: "privy" as const, providerToken: "ready-now" };
     });
     const fetchImpl = vi
       .fn()
@@ -505,7 +501,7 @@ describe("createAccountBearerProvider", () => {
     const getProviderCredential = vi.fn(async () => {
       attempt += 1;
       if (attempt === 1) throw new Error("403");
-      return { provider: "para" as const, providerToken: "now-verified" };
+      return { provider: "privy" as const, providerToken: "now-verified" };
     });
     const fetchImpl = vi
       .fn()
@@ -543,7 +539,7 @@ describe("createAccountBearerProvider", () => {
     const getProviderCredential = vi.fn(async () => {
       attempt += 1;
       if (attempt === 1) throw new Error("403");
-      return { provider: "para" as const, providerToken: "now-verified" };
+      return { provider: "privy" as const, providerToken: "now-verified" };
     });
     const fetchImpl = vi
       .fn()
@@ -597,7 +593,7 @@ describe("createAccountBearerProvider", () => {
     const provider = createAccountBearerProvider({
       baseUrl: BASE_URL,
       getProviderCredential: async () => ({
-        provider: "para",
+        provider: "privy",
         providerToken: "jwt",
       }),
       fetch: fetchImpl as unknown as typeof fetch,

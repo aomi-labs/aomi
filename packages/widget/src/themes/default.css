@@ -1,6 +1,8 @@
 /* Palette and scales (the only literals): packages/widget/design-tokens.css. */
 @import "../../design-tokens.css";
 @import "@assistant-ui/react-markdown/styles/dot.css";
+@import "../frame/onboarding.css";
+@import "../frame/onboarding-ambient.css";
 
 /* Internal Tailwind source. Consumers import the compiled, scoped
    @aomi-labs/widget/styles.css entry. */
@@ -15,40 +17,32 @@
    Each widget sets its own variables, including portaled mobile rows, so one
    embedded widget cannot animate another widget's active chat. */
 .aomi-widget {
+  --aui-thread-status-display: none;
   --aui-thread-status-color: transparent;
-  --animate-aui-thread-status: none;
 }
 
 .aomi-widget:has(> [data-current-thread-status="run"]) {
-  --aui-thread-status-color: var(--aomi-accent-strong);
-  --animate-aui-thread-status: auiThreadStatusPulse var(--aomi-loop-pulse)
-    cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --aui-thread-status-display: block;
+  --aui-thread-status-color: var(--aomi-fg);
 }
 
 .aomi-widget:has(> [data-current-thread-status="sign"]) {
+  --aui-thread-status-display: block;
   --aui-thread-status-color: var(--aomi-warning);
 }
 
+.aui-thread-status {
+  display: none;
+}
+
 .aui-thread-list-item[data-active] .aui-thread-status {
+  display: var(--aui-thread-status-display);
   background-color: var(--aui-thread-status-color);
-  animation: var(--animate-aui-thread-status);
 }
 
 .aui-thread-list-item[data-awaiting-approval] .aui-thread-status {
-  opacity: 1;
+  display: block;
   background-color: var(--aomi-warning);
-}
-
-@keyframes auiThreadStatusPulse {
-  50% {
-    opacity: 0.5;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .aui-thread-list-item[data-active] .aui-thread-status {
-    animation: none;
-  }
 }
 
 @theme inline {
@@ -124,6 +118,7 @@
   --color-aomi-control-ink: var(--aomi-control-ink);
   --color-aomi-muted: var(--aomi-muted);
   --color-aomi-muted-soft: var(--aomi-muted-soft);
+  --color-aomi-muted-strong: var(--aomi-muted-strong);
   --color-aomi-accent: var(--aomi-accent);
   --color-aomi-accent-strong: var(--aomi-accent-strong);
   --color-aomi-accent-subtle: var(--aomi-accent-subtle);
@@ -158,6 +153,8 @@
   --color-aomi-action-danger-bg: var(--aomi-action-danger-bg);
   --color-aomi-action-danger-fg: var(--aomi-action-danger-fg);
   --color-aomi-action-danger-hover: var(--aomi-action-danger-hover);
+  --color-aomi-action-danger-ink: var(--aomi-action-danger-ink);
+  --color-aomi-action-danger-line: var(--aomi-action-danger-line);
   /* Controls: tags, the selected segment, white-on-band, tooltips. */
   --color-aomi-tag: var(--aomi-tag);
   --color-aomi-tag-ink: var(--aomi-tag-ink);
@@ -188,12 +185,31 @@
   --shadow-popover: var(--aomi-shadow-popover);
   --shadow-modal: var(--aomi-shadow-modal);
   --ease-aomi: var(--aomi-ease-out);
+  --default-transition-duration: var(--aomi-duration-fast);
+  --default-transition-timing-function: var(--aomi-ease-out);
   --blur-aomi: var(--aomi-backdrop-blur);
 }
 
 @utility z-window {
   z-index: var(--aomi-z-window);
 }
+/* One dim for stacked popups: over an open window or sheet the next one adds no
+   second backdrop, and its shadow lifts it off the one below. An `inert` one is
+   only leaving. */
+:root:has(.z-window:not([inert]) > [data-slot="modal-backdrop"]) .z-modal,
+.z-modal:not([inert]):has(> [data-slot="modal-backdrop"]) ~ .z-modal {
+  > [data-slot="modal-backdrop"],
+  &.fixed[data-slot="modal-backdrop"] {
+    background-color: transparent;
+    backdrop-filter: none;
+  }
+
+  > [data-lift],
+  &.fixed[data-lift] {
+    box-shadow: var(--aomi-shadow-stacked);
+  }
+}
+
 @utility z-modal {
   z-index: var(--aomi-z-modal);
 }
@@ -203,13 +219,22 @@
 @utility z-toast {
   z-index: var(--aomi-z-toast);
 }
+/* `animate-in` and `animate-out` read --tw-duration. It must not reach an
+   element's children. */
+@property --tw-duration {
+  syntax: "*";
+  inherits: false;
+}
 @utility duration-fast {
+  --tw-duration: var(--aomi-duration-fast);
   transition-duration: var(--aomi-duration-fast);
 }
 @utility duration-base {
+  --tw-duration: var(--aomi-duration-base);
   transition-duration: var(--aomi-duration-base);
 }
 @utility duration-slow {
+  --tw-duration: var(--aomi-duration-slow);
   transition-duration: var(--aomi-duration-slow);
 }
 
@@ -217,11 +242,20 @@
    Shared recipes (from Cecilia's design layer)
    ============================================ */
 
-/* Navigation uses blue for the active destination. React may render a
+/* The active destination is a gray fill with ink text: the more often a thing
+   is touched, the less color it gets. React may render a
    false data-active prop as the string "false". */
+/* A row of Chat's or Build's sidebar: warm grey, deeper than a page's rows
+   because the sidebar is grey itself. */
+@utility aomi-sidebar-row {
+  &:is(:hover, :focus-visible):not(:has(> [data-marker])) {
+    background-color: var(--aomi-sidebar-hover);
+  }
+}
+
 @utility aomi-nav-row {
-  &:hover,
-  &:focus-visible {
+  /* The current row's fill may be a `Marker` that slides from row to row. */
+  &:is(:hover, :focus-visible):not(:has(> [data-marker])) {
     background-color: var(--aomi-hover);
   }
 
@@ -229,7 +263,10 @@
   &[aria-pressed="true"],
   &[aria-checked="true"] {
     color: var(--aomi-accent-strong);
-    background-color: var(--aomi-accent-subtle);
+
+    &:not(:has(> [data-marker])) {
+      background-color: var(--aomi-accent-subtle);
+    }
   }
 }
 
@@ -297,9 +334,10 @@
    come from design-tokens.css.
 
    Titles and sections, one rule:
-   - Full pages (every Build page through `PageHeader`, the Settings page)
-     use `type-title-page` 24 for the page title and `type-section-page` 18
-     for a heading over a page section (`SectionHeader size="page"`).
+   - A page is named once. The top bar carries it in `type-title` 20 (Chat's
+     pages, Build's pages in the sidebar); one package, agent or run, and a
+     Settings page, use `type-title-page` 24. No heading repeats it.
+   - Every heading over a section is `type-section` 15 (`SectionHeader`).
    - Inside a Chat panel, modal, sheet, dialog or the activity panel, use
      `type-title` 20 and `type-section` 15 (the `SectionHeader` default).
 
@@ -319,26 +357,37 @@
   letter-spacing: -0.02em;
 }
 
+/* Figures: amounts, rates, counts, addresses and hashes. It adds only the data
+   face, so it sits beside a size role: `type-row type-figure`. */
+@utility type-figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
 @utility type-amount {
+  font-family: var(--font-sans);
   font-size: var(--aomi-text-amount);
   line-height: var(--aomi-text-amount-lh);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 
 @utility type-title-page {
+  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
   font-size: var(--aomi-text-title-page);
   line-height: var(--aomi-text-title-page-lh);
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 @utility type-title {
+  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
   font-size: var(--aomi-text-title);
   line-height: var(--aomi-text-title-lh);
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 @utility type-section-page {
@@ -450,32 +499,32 @@
    ============================================ */
 
 .dark {
-  --background: oklch(0.141 0.005 285.823);
+  --background: oklch(0.141 0.003 106.5);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
+  --card: oklch(0.21 0.003 106.5);
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
+  --popover: oklch(0.21 0.003 106.5);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.92 0.004 286.32);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.274 0.006 286.033);
+  --primary: oklch(0.92 0.003 106.5);
+  --primary-foreground: oklch(0.21 0.003 106.5);
+  --secondary: oklch(0.274 0.003 106.5);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
+  --muted: oklch(0.274 0.003 106.5);
+  --muted-foreground: oklch(0.705 0.003 106.5);
+  --accent: oklch(0.274 0.003 106.5);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(0.6 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
-  --sidebar: oklch(0.21 0.006 285.885);
+  --ring: oklch(0.552 0.003 106.5);
+  --sidebar: oklch(0.21 0.003 106.5);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
+  --sidebar-accent: oklch(0.274 0.003 106.5);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+  --sidebar-ring: oklch(0.552 0.003 106.5);
 }
 
 /* ============================================
@@ -510,14 +559,26 @@
   --aomi-fg: var(--aomi-ink);
   --aomi-control-ink: var(--aomi-fg);
   --aomi-muted: var(--aomi-g3);
+  /* secondary text on a gray fill (table heads, tags): one step darker, so it
+     reads as clearly as muted text does on white */
+  --aomi-muted-strong: color-mix(
+    in srgb,
+    var(--aomi-muted) 65%,
+    var(--aomi-fg)
+  );
   /* placeholders, disabled marks, zero values, separators in a line */
   --aomi-muted-soft: color-mix(in srgb, var(--aomi-muted) 60%, transparent);
 
-  /* accent: sky is the interactive accent; brand blue marks what is active */
+  /* accent: sky is for charts and progress. What is chosen (a row, a tab, a
+     radio, a switch) is ink, never blue */
   --aomi-accent: var(--aomi-sky);
-  --aomi-accent-strong: var(--aomi-sky-strong);
+  --aomi-accent-strong: var(--aomi-fg);
   --aomi-accent-subtle: var(--aomi-b2);
-  --aomi-accent-tint: color-mix(in srgb, var(--aomi-accent) 10%, transparent);
+  --aomi-accent-tint: color-mix(
+    in srgb,
+    var(--aomi-accent-strong) 5%,
+    transparent
+  );
   --aomi-accent-outline: color-mix(
     in srgb,
     var(--aomi-accent-strong) 24%,
@@ -528,16 +589,24 @@
   /* the hover fill on rows and icon buttons: one step below the g1 fill,
      so g1 tiles inside a hovered row stay visible */
   --aomi-hover: var(--aomi-g1-soft);
-  --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
-  --aomi-ring: var(--aomi-accent-strong);
-  --aomi-field-ring: color-mix(in srgb, var(--aomi-ring) 78%, var(--aomi-border));
+  --aomi-fill-hover: var(
+    --aomi-g2
+  ); /* the hover on something already filled g1 */
+  --aomi-ring: var(
+    --aomi-sky-strong
+  ); /* keyboard focus, the one blue control color */
+  --aomi-field-ring: color-mix(in srgb, var(--aomi-fg) 62%, var(--aomi-border));
 
   /* status (success, warning, danger, danger-strong and pink are palette
      names used as they are) */
   --aomi-on-danger: var(--aomi-white);
   /* Amber is a fill colour: as small text on its own tint it falls under AA.
      Pulled toward the ink it darkens on light and lifts on dark. */
-  --aomi-warning-ink: color-mix(in srgb, var(--aomi-warning) 62%, var(--aomi-fg));
+  --aomi-warning-ink: color-mix(
+    in srgb,
+    var(--aomi-warning) 62%,
+    var(--aomi-fg)
+  );
   --aomi-success-tint: color-mix(in srgb, var(--aomi-success) 12%, transparent);
   --aomi-warning-tint: color-mix(in srgb, var(--aomi-warning) 15%, transparent);
   --aomi-danger-tint: color-mix(in srgb, var(--aomi-danger) 10%, transparent);
@@ -548,11 +617,10 @@
   /* A whisper of green behind the active row (the wallet in use). */
   --aomi-success-wash: color-mix(in srgb, var(--aomi-success) 5%, transparent);
 
-  /* actions, all neutral: primary is near-black with white ink (flips to
-     near-white with black ink in dark); tonal is the g1 fill with ink text
-     (add, open, manage); ghost uses the row hover fill; then the
-     pale-pink Reject with red text. Blue is left for state: focus, switches,
-     progress. */
+  /* actions: primary is warm charcoal with paper ink (pearl with dark ink in
+     dark); tonal is the g1 fill with ink text (add, open, manage); ghost uses
+     the row hover fill; removing is solid wine, or wine text with a thin
+     outline where it sits beside a primary button. */
   --aomi-action-primary: var(--aomi-g4);
   --aomi-action-primary-hover: var(--aomi-g4-hover);
   --aomi-action-ink: var(--aomi-paper);
@@ -560,14 +628,26 @@
   --aomi-action-tonal-hover: var(--aomi-g2);
   --aomi-action-tonal-ink: var(--aomi-fg);
   --aomi-action-ghost-hover: var(--aomi-hover);
-  --aomi-action-danger-bg: var(--aomi-r1);
-  --aomi-action-danger-fg: var(--aomi-r3);
-  --aomi-action-danger-hover: var(--aomi-r2);
+  --aomi-action-danger-bg: var(--aomi-danger-strong);
+  --aomi-action-danger-fg: var(--aomi-on-danger);
+  --aomi-action-danger-hover: color-mix(
+    in srgb,
+    var(--aomi-danger-strong) 90%,
+    var(--aomi-black)
+  );
+  --aomi-action-danger-ink: var(--aomi-r3);
+  --aomi-action-danger-line: color-mix(
+    in srgb,
+    var(--aomi-r3) 45%,
+    transparent
+  );
 
   /* controls */
   --aomi-tag: var(--aomi-g1); /* borderless tags */
-  --aomi-tag-ink: var(--aomi-g3);
-  --aomi-segment: var(--aomi-segment-fill); /* the selected segment on its track */
+  --aomi-tag-ink: var(--aomi-muted-strong);
+  --aomi-segment: var(
+    --aomi-segment-fill
+  ); /* the selected segment on its track */
   --aomi-on-segment: var(--aomi-fg);
   --aomi-on-band: var(--aomi-white); /* white on a blue band */
   --aomi-on-band-ink: var(--aomi-black);
@@ -703,8 +783,8 @@
   }
 }
 
-/* Optional two-lane suggestion marquee. Consumers opt in by applying
-   `aui-suggestions-marquee` to the AomiFrame root. */
+/* Two sliding rows of suggestions. Hosts opt in with
+   `aui-suggestions-marquee` on the AomiFrame root. */
 .aui-suggestions-marquee .aui-thread-welcome-suggestions {
   order: 1;
   display: flex;
@@ -828,6 +908,255 @@
   transform-origin: center;
 }
 
+/* A title that holds a figure keeps its size and speaks in the data face. */
+.type-title.tabular-nums,
+.type-title-page.tabular-nums {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+
+/* A link inside a sentence is ink with an underline, never a color. */
+.aui-md-a {
+  text-decoration: underline;
+  text-decoration-color: var(--aomi-muted-soft);
+  text-underline-offset: 3px;
+}
+.aui-md-a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Motifs. What is still happening loops slowly; what has ended plays once and
+   rests. The resting drawing is the element's own shape, so with reduced
+   motion the state still reads. */
+.aui-motif {
+  --motif-once: calc(var(--aomi-duration-slow) * 2);
+}
+.aui-motif [data-motion] {
+  transform-origin: 8px 8px;
+}
+.aui-motif [data-motion="shine"] {
+  animation: aui-motif-turn var(--aomi-loop-working) linear infinite;
+}
+.aui-motif [data-motion="breathe"] {
+  clip-path: inset(50% 0 0 0);
+  animation: aui-motif-breathe var(--aomi-loop-working) ease-in-out infinite;
+}
+.aui-motif [data-motion="fill"] {
+  animation: aui-motif-fill var(--motif-once) var(--aomi-ease-out);
+}
+.aui-motif [data-motion="drift"] {
+  animation: aui-motif-drift var(--aomi-loop-pulse) linear infinite;
+}
+.aui-motif [data-motion="pull"] {
+  transform-origin: 8px 5px;
+  animation: aui-motif-pull var(--motif-once) ease-out;
+}
+.aui-motif [data-motion="check"] {
+  animation: aui-motif-check var(--aomi-loop-pulse) ease-in-out infinite;
+  animation-delay: calc(var(--motif-step) * var(--aomi-stagger));
+}
+.aui-motif [data-motion="close"] {
+  transform-origin: 8px 12px;
+  animation: aui-motif-close calc(var(--motif-once) * 0.7) ease-out backwards;
+  animation-delay: calc(var(--motif-step) * 60ms);
+}
+.aui-motif [data-motion="ripple"],
+.aui-motif [data-motion="ripple-late"] {
+  animation: aui-motif-ripple var(--aomi-loop-pulse) ease-out infinite;
+}
+.aui-motif [data-motion="ripple-late"] {
+  animation-delay: calc(var(--aomi-loop-pulse) / -2);
+}
+.aui-motif [data-motion="land"] {
+  animation: aui-motif-land var(--motif-once) var(--aomi-ease-out);
+}
+.aui-motif [data-motion="break"] {
+  animation: aui-motif-break var(--motif-once) ease-out;
+}
+.aui-motif [data-motion="shimmer"] {
+  animation: aui-motif-shimmer var(--aomi-loop-pulse) ease-in-out infinite
+    alternate;
+}
+.aui-motif [data-motion="still"] {
+  animation: aui-motif-still var(--motif-once) ease-out;
+}
+@keyframes aui-motif-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes aui-motif-breathe {
+  0%,
+  100% {
+    clip-path: inset(82% 0 0 0);
+  }
+  50% {
+    clip-path: inset(14% 0 0 0);
+  }
+}
+@keyframes aui-motif-fill {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes aui-motif-drift {
+  to {
+    stroke-dashoffset: -9.6;
+  }
+}
+@keyframes aui-motif-pull {
+  from {
+    transform: scaleY(1.3);
+  }
+  45% {
+    transform: scaleY(0.68);
+  }
+  72% {
+    transform: scaleY(1.12);
+  }
+}
+@keyframes aui-motif-check {
+  0%,
+  70%,
+  100% {
+    opacity: 0.28;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes aui-motif-close {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+@keyframes aui-motif-ripple {
+  from {
+    transform: scale(0.45);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+@keyframes aui-motif-land {
+  from {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+}
+@keyframes aui-motif-break {
+  from {
+    stroke-dasharray: 43 0;
+    transform: scale(0.85) rotate(-28deg);
+  }
+  35% {
+    stroke-dasharray: 43 0;
+    transform: scale(1.08) rotate(-28deg);
+  }
+}
+@keyframes aui-motif-shimmer {
+  from {
+    transform: translateX(-1.5px) scaleX(0.7);
+  }
+  to {
+    transform: translateX(1.5px) scaleX(1.05);
+  }
+}
+@keyframes aui-motif-still {
+  from {
+    transform: scaleX(0.6);
+  }
+  55% {
+    transform: scaleX(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aui-motif [data-motion] {
+    animation: none;
+  }
+}
+
+/* The living mark (ui/living-mark.tsx) changes shape by script. These are the
+   whole-ring gestures around it: it arrives, asks for you twice, or shakes. */
+.aui-living-mark {
+  overflow: visible;
+}
+.aui-living-mark [data-mark] {
+  transform-box: view-box;
+}
+.aui-living-mark [data-mark="big"] {
+  transform-origin: 181px 181px;
+}
+.aui-living-mark [data-mark="ring"] {
+  transform-origin: 267.765px 94.235px;
+}
+.aui-living-mark[data-arriving] [data-mark="big"] {
+  animation: aui-mark-hello-big 0.5s var(--aomi-ease-out);
+}
+.aui-living-mark[data-arriving] [data-mark="ring"] {
+  animation: aui-mark-hello 0.7s var(--aomi-ease-out);
+}
+.aui-living-mark:is([data-state="wait"], [data-state="ask"])
+  [data-mark="ring"] {
+  animation: aui-mark-ask 1.1s cubic-bezier(0.3, 0, 0.3, 1) 2;
+}
+.aui-living-mark[data-state="fail"] {
+  animation: aui-mark-shake 0.36s ease-out;
+}
+@keyframes aui-mark-hello-big {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+@keyframes aui-mark-hello {
+  0%,
+  25% {
+    scale: 0;
+  }
+  70% {
+    scale: 1.14;
+  }
+}
+@keyframes aui-mark-ask {
+  0%,
+  55%,
+  100% {
+    scale: 1;
+  }
+  25% {
+    scale: 1.14;
+  }
+}
+@keyframes aui-mark-shake {
+  20% {
+    translate: -1.5px;
+  }
+  50% {
+    translate: 1.5px;
+  }
+  80% {
+    translate: -0.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aui-living-mark,
+  .aui-living-mark * {
+    animation: none !important;
+  }
+}
+
 .aui-working-cog {
   animation: aui-working-turn 3s linear infinite;
   transform-origin: center;
@@ -870,12 +1199,70 @@
     cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
+/* A finished step: the dark runs through the words from left to right. The
+   words stay painted the same way afterwards, so their weight never snaps. */
+.aui-working-ink {
+  background-image: linear-gradient(
+    90deg,
+    var(--aomi-fg, var(--foreground)) 40%,
+    var(--aomi-muted, var(--muted-foreground)) 60%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: aui-working-ink 240ms cubic-bezier(0.4, 0, 0.3, 1) forwards;
+}
+
+@keyframes aui-working-ink {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* A tag comes in as its round logo, then opens to the right over its name. It
+   starts once the logo can be drawn. */
+.aui-chip-in {
+  animation: aui-chip-in 220ms cubic-bezier(0.3, 0, 0.1, 1) both;
+}
+.aui-chip-in:has([data-mark-loading]) {
+  animation-play-state: paused;
+}
+
+@keyframes aui-chip-in {
+  from {
+    clip-path: inset(0 calc(100% - 30px) 0 4px round 99px);
+    opacity: 0;
+  }
+  35% {
+    clip-path: inset(0 calc(100% - 30px) 0 4px round 99px);
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 99px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .aui-working-ink {
+    animation: none;
+    background: none;
+    color: var(--aomi-fg, var(--foreground));
+  }
+
+  .aui-chip-in {
+    animation: none;
+  }
+
   .aui-working-shimmer {
     animation: none;
     background-image: none;
-    color: var(--muted-foreground);
-    -webkit-text-fill-color: var(--muted-foreground);
+    color: var(--aomi-muted, var(--muted-foreground));
+    -webkit-text-fill-color: var(--aomi-muted, var(--muted-foreground));
   }
 
   .aui-thinking-bulb,
@@ -890,6 +1277,19 @@
    Firefox uses the standard property, old Edge/IE use the MS override, and
    Chromium/Safari use the WebKit pseudo-element. Wheel, touch, and keyboard
    scrolling continue to work in each case. */
+/* A capped list dissolves into whatever it stands on, only at an edge with
+   more behind it. */
+.aui-scroll-rows {
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--fade-top, 0px),
+    black calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+}
+
 .aui-working-trace-scroll {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -899,6 +1299,12 @@
   display: none;
   width: 0;
   height: 0;
+}
+
+/* Never fade the exact amount or focus ring a keyboard user just selected. */
+.aui-working-trace-scroll:has(:focus-visible)
+  ~ :is(.aui-working-trace-edge-fade-top, .aui-working-trace-edge-fade-bottom) {
+  visibility: hidden;
 }
 
 /* Smoothly dissolve clipped rows into the theme background at both edges. These
@@ -932,8 +1338,8 @@
 }
 
 /* ============================================
-   Motion: three speeds (--aomi-duration-fast / -base / -slow: 120 / 180 /
-   240ms), one ease-out curve (--aomi-ease-out), all in design-tokens.css.
+   Motion: three speeds (--aomi-duration-fast / -base / -slow: 90 / 120 /
+   150ms), one ease-out curve (--aomi-ease-out), all in design-tokens.css.
    Menus grow from their trigger, panels slide a short way, content that
    replaces a skeleton fades in place. Nothing bounces.
    ============================================ */
@@ -941,7 +1347,7 @@
 @keyframes aui-pop {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.97);
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
@@ -969,9 +1375,34 @@
   animation: aui-fade var(--aomi-duration-base) linear both;
 }
 
+/* A chart draws itself from left to right when it opens. A new period only
+   changes the shape. `-fill` is the wash under the line. */
+.aui-draw {
+  animation: aui-draw var(--aomi-draw) cubic-bezier(0.5, 0, 0.2, 1) backwards;
+}
+.aui-draw-fill {
+  animation: aui-fade var(--aomi-draw) calc(var(--aomi-draw) / 3) linear
+    backwards;
+}
+@keyframes aui-draw {
+  from {
+    clip-path: inset(-20% 100% -20% -20%);
+  }
+  to {
+    clip-path: inset(-20%);
+  }
+}
+
+/* Every overlay sits inside its own .aomi-widget, so a host page keeps its
+   motion. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-in-pop,
-  .animate-in-fade {
-    animation: none;
+  .aomi-widget {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

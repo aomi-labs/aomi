@@ -133,18 +133,11 @@ export function appConfig(options: AppConfigOptions): UserConfig {
                 "@farcaster/miniapp-sdk",
                 "@farcaster/mini-app-solana",
                 "@farcaster/miniapp-wagmi-connector",
-                "@getpara/ethers-v6-integration",
                 "pino-pretty",
               ].map((find) => ({
                 find,
                 replacement: shim("empty-module.js"),
               })),
-              // Para's optional smart-account add-ons, not installed; without
-              // this, Vite's dependency scan fails on them now and then.
-              {
-                find: /^@getpara\/aa-[a-z-]+$/,
-                replacement: shim("missing-module.js"),
-              },
             ]
           : []),
       ],

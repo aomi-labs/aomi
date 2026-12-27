@@ -225,9 +225,10 @@ export async function sendPrompt(
     ).toBeVisible({ timeout: 30_000 });
   }
   if (options.expectComposerReady !== false) {
+    // Send takes Stop's place once the turn is over; it stays off while empty.
     await expect(
       page.getByRole("button", { name: "Send message" }),
-    ).toBeEnabled({ timeout: 30_000 });
+    ).toBeVisible({ timeout: 30_000 });
   }
   return response;
 }
@@ -262,9 +263,8 @@ export async function portalAccount(page: Page): Promise<AccountSnapshot> {
 
 export async function signOutThroughUi(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Open account menu" }).click();
-  await page.getByRole("button", { name: "Session & wallet" }).click();
   await page.getByRole("button", { name: /^Sign out/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Sign out of Aomi?" });
+  const dialog = page.getByRole("alertdialog", { name: "Sign out of Aomi?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(

@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
 import {
   lazy,
@@ -18,13 +19,14 @@ import {
 } from "@/icons/ui-icons";
 import { useAomiWalletKit } from "@/wallet/context";
 import { AomiButton } from "@/ui/aomi/button";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import {
   ModalHeader,
   ModalNav,
   ModalNavItem,
   ModalShell,
   ModalSidebar,
+  ModalToolsContext,
 } from "@/ui/aomi/modal-shell";
 import { GeneralSettings } from "./general-settings";
 import { BillingSettings } from "@/account/usage/billing-settings";
@@ -87,6 +89,10 @@ const NAV: {
   },
 ];
 
+/** A phone page turning in, from the side it lives on. */
+const turnIn =
+  "max-md:animate-in max-md:fade-in-0 duration-base ease-aomi motion-reduce:animate-none";
+
 function GateAction({
   children,
   onClick,
@@ -120,26 +126,19 @@ function GateNotice({
         <>
           <span className="type-row text-aomi-fg">Finish signing in</span>
           <span className="type-meta text-aomi-muted max-w-sm">
-            Your wallet is connected, but your account session isn’t set up yet.
-            Sign in to view and manage your settings.
+            Sign in to see your settings.
           </span>
-          {detail && (
-            <span className="type-meta text-aomi-danger max-w-sm">
-              {detail}
-            </span>
-          )}
+          {detail && <Notice className="max-w-sm text-left">{detail}</Notice>}
           <GateAction onClick={onRetry}>Sign in</GateAction>
         </>
       )}
       {status === "anonymous" && !walletConnected && (
         <>
-          <span className="type-row text-aomi-fg">Connect your account</span>
+          <span className="type-row text-aomi-fg">Sign in</span>
           <span className="type-meta text-aomi-muted max-w-sm">
-            Settings are tied to your account. Connect to view and manage them.
+            Sign in to see your settings.
           </span>
-          {onConnect && (
-            <GateAction onClick={onConnect}>Connect account</GateAction>
-          )}
+          {onConnect && <GateAction onClick={onConnect}>Sign in</GateAction>}
         </>
       )}
       {status === "error" && (
@@ -198,11 +197,29 @@ export function SettingsModal({
     if (status === "ready") hadSession.current = true;
     else if (status === "anonymous" && hadSession.current) onClose();
   }, [status, onClose]);
+  // Phones show the sections or one of them, never both. A link to a section
+  // opens on it.
+  const [phone, setPhone] = useState({
+    list: !accountOnly && tab === "general",
+    moved: false,
+  });
+  const turnTo = (list: boolean) => setPhone({ list, moved: true });
+  const pages = useRef<HTMLDivElement>(null);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
+  // What was pressed is gone: focus goes to its counterpart, if it shows.
+  useEffect(() => {
+    if (phone.moved)
+      pages.current
+        ?.querySelector<HTMLElement>(
+          phone.list ? "nav [aria-pressed=true]" : "[data-back]",
+        )
+        ?.focus({ preventScroll: true });
+  }, [phone]);
   const activeNav = NAV.find((item) => item.id === tab) ?? NAV[0];
 
   const renderContent = () => {
     if (status === "establishing" && !hadSession.current) {
-      return <LoadingPane label="Connecting your account" />;
+      return <LoadingRows label="Connecting your account" rows={4} />;
     }
     if (status === "anonymous" || (status === "error" && !hadSession.current)) {
       return (
@@ -228,9 +245,7 @@ export function SettingsModal({
       >
         {status === "error" && (
           <div className="border-aomi-border bg-aomi-surface-2 text-aomi-muted type-meta rounded-control mb-5 flex items-center justify-between gap-3 border px-3.5 py-2.5">
-            <span>
-              Couldn’t refresh your account — some live data may be unavailable.
-            </span>
+            <span>Couldn’t refresh. Some data may be old.</span>
             <AomiButton variant="ghost" size="sm" onClick={retry}>
               Retry
             </AomiButton>
@@ -251,15 +266,21 @@ export function SettingsModal({
                 onViewBilling={() => selectTab("usage")}
               />
             ) : id === "account" ? (
-              <Suspense fallback={<LoadingPane label="Loading your account" />}>
+              <Suspense
+                fallback={<LoadingRows label="Loading your account" rows={4} />}
+              >
                 <AccountSettings onClose={onClose} />
               </Suspense>
             ) : id === "connections" ? (
-              <Suspense fallback={<LoadingPane label="Loading connections" />}>
-                <ConnectionsSettings />
+              <Suspense
+                fallback={<LoadingRows label="Loading connections" rows={4} />}
+              >
+                <ConnectionsSettings active={tab === "connections"} />
               </Suspense>
             ) : id === "rules" ? (
-              <Suspense fallback={<LoadingPane label="Loading rules" />}>
+              <Suspense
+                fallback={<LoadingRows label="Loading rules" rows={4} />}
+              >
                 <RulesSettings active={tab === "rules"} focus={ruleFocus} />
               </Suspense>
             ) : (
@@ -278,30 +299,60 @@ export function SettingsModal({
       closeLabel="Close settings"
       onClose={onClose}
     >
-      <ModalSidebar title="Settings" titleId="settings-title">
-        <ModalNav label="Settings sections" className="mt-2 md:mt-[17px]">
-          {NAV.filter((item) => !accountOnly || item.id === "account").map(
-            ({ id, label, Icon }) => (
-              <ModalNavItem
-                key={id}
-                label={label}
-                icon={Icon}
-                active={id === tab}
-                onClick={() => selectTab(id)}
-              />
-            ),
-          )}
-        </ModalNav>
-      </ModalSidebar>
+      <div ref={pages} className="contents">
+        <ModalSidebar
+          title="Settings"
+          titleId="settings-title"
+          className={
+            phone.list
+              ? cn(
+                  "max-md:row-span-2 max-md:border-b-0",
+                  phone.moved && "max-md:slide-in-from-left-4",
+                  phone.moved && turnIn,
+                )
+              : "max-md:hidden"
+          }
+        >
+          <ModalNav opens label="Settings sections" className="mt-1">
+            {NAV.filter((item) => !accountOnly || item.id === "account").map(
+              ({ id, label, Icon }) => (
+                <ModalNavItem
+                  key={id}
+                  label={label}
+                  icon={Icon}
+                  active={id === tab}
+                  onClick={() => {
+                    selectTab(id);
+                    if (phone.list) turnTo(false);
+                  }}
+                />
+              ),
+            )}
+          </ModalNav>
+        </ModalSidebar>
 
-      <section className="flex min-h-0 min-w-0 flex-col">
-        <ModalHeader title={activeNav.label} />
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
-            {renderContent()}
-          </SettingsNavContext.Provider>
-        </div>
-      </section>
+        <section
+          className={cn(
+            "flex min-h-0 min-w-0 flex-col max-md:row-span-2",
+            phone.list && "max-md:hidden",
+            phone.moved && !phone.list && "max-md:slide-in-from-right-4",
+            phone.moved && !phone.list && turnIn,
+          )}
+        >
+          <ModalHeader
+            title={activeNav.label}
+            toolsRef={setTools}
+            onBack={accountOnly ? undefined : () => turnTo(true)}
+          />
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
+              <ModalToolsContext.Provider value={tools}>
+                {renderContent()}
+              </ModalToolsContext.Provider>
+            </SettingsNavContext.Provider>
+          </div>
+        </section>
+      </div>
     </ModalShell>
   );
 }

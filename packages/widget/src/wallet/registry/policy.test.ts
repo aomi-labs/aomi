@@ -190,10 +190,10 @@ describe("WalletRegistry policy", () => {
         connections: [],
         embeddedSession: {
           up: true,
-          providerId: "para",
-          uid: "para-session",
-          stableId: "para",
-          walletName: "Para",
+          providerId: "privy",
+          uid: "privy-session",
+          stableId: "privy",
+          walletName: "Privy",
           embeddedEvmAddress: "0xbbb",
           chainId: null,
         },
@@ -201,7 +201,7 @@ describe("WalletRegistry policy", () => {
         heal: {
           expected: [
             { stableId: "metaMaskSDK", address: "0xaaa" },
-            { stableId: "para", address: "0xbbb" },
+            { stableId: "privy", address: "0xbbb" },
             { stableId: "walletConnect", address: "0xccc" },
             { stableId: "rabby", address: "0xddd" },
           ],
@@ -256,26 +256,26 @@ describe("WalletRegistry policy", () => {
     });
   });
 
-  it("emits disconnect commands and logs the embedded provider out for all-family disconnect", () => {
+  it("leaves provider logout to the selected auth runtime on all-family disconnect", () => {
     const current = state({
       embeddedSession: {
         up: true,
-        providerId: "para",
-        uid: "para-session",
-        stableId: "para",
-        walletName: "Para",
+        providerId: "privy",
+        uid: "privy-session",
+        stableId: "privy",
+        walletName: "Privy",
         embeddedEvmAddress: "0xaaa",
         chainId: null,
       },
       connections: [
         conn({
-          uid: "para-1",
-          stableId: "para",
+          uid: "privy-1",
+          stableId: "privy",
           kind: "embedded-session",
         }),
         conn({
-          uid: "para-session",
-          stableId: "para",
+          uid: "privy-session",
+          stableId: "privy",
           kind: "embedded-session",
         }),
         conn({ uid: "mm-1", stableId: "metaMaskSDK" }),
@@ -288,10 +288,9 @@ describe("WalletRegistry policy", () => {
     });
 
     expect(commands).toEqual([
-      { kind: "wagmi/disconnect", uid: "para-1" },
+      { kind: "wagmi/disconnect", uid: "privy-1" },
       { kind: "wagmi/disconnect", uid: "mm-1" },
       { kind: "svm/disconnect" },
-      { kind: "provider/logout" },
     ]);
   });
 

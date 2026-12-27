@@ -1,5 +1,12 @@
 "use client";
 
+import { Segmented } from "@/ui/aomi/segmented";
+import {
+  AomiSheet,
+  SheetFooter,
+  SheetHeader,
+  sheetBody,
+} from "@/ui/aomi/aomi-sheet";
 import {
   lazy,
   Suspense,
@@ -9,21 +16,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
 import {
-  CaretLeftIcon,
   CheckCircleIcon,
   CheckIcon,
   CreditCardIcon,
   LockIcon,
 } from "@/icons/ui-icons";
-import {
-  createPublicClient,
-  erc20Abi,
-  getAddress,
-  http,
-  type Address,
-} from "viem";
+import { createPublicClient, erc20Abi, http, type Address } from "viem";
 import { arbitrum, base, baseSepolia, mainnet, optimism } from "viem/chains";
 import { useShellTransport } from "@/account/transport";
 import type { AomiWalletKit } from "@/wallet/types";
@@ -36,7 +35,6 @@ import {
   type AomiCreditMethods,
   type AomiFundingEvent,
 } from "@aomi-labs/client";
-import { useWidgetOverlay } from "@/ui/widget-scope";
 import { createWidgetX402Client } from "@/wallet/payment-client";
 import { useAomiWalletKit } from "@/wallet/context";
 import { cn } from "@/lib/cn";
@@ -45,12 +43,8 @@ import { ListGroup } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { getChainIcon } from "@/icons/chain-map";
-import {
-  ChoiceRow,
-  SheetAlert,
-  SheetFootnote,
-  SheetHeader,
-} from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
+import { ChoiceRow, SheetFootnote } from "@/wallet/picker/sheet-parts";
 import { BrandMark } from "@/account/account-management/controls";
 import {
   walletName,
@@ -58,7 +52,9 @@ import {
 } from "@/account/account-management/wallet-model";
 import { PendingMark } from "@/ui/aomi/status-pill";
 import { useAccountCredits } from "@/account/use-account-credits";
-import { billingFromPosition, formatDollars } from "./format";
+import { billingFromPosition } from "./format";
+import { formatAmount, formatUsd } from "@/lib/format";
+import { STATES } from "@/ui/aomi/states";
 
 const CardForm = lazy(() => import("./card-form"));
 const chains = [mainnet, arbitrum, base, optimism, baseSepolia];
@@ -90,7 +86,6 @@ export function CreditCheckoutDialog({
   onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
-  const overlay = useWidgetOverlay();
   const transport = useShellTransport();
   const creditsApi = suppliedCredits ?? transport.aomi.account.credits;
   const connectedWallet = useAomiWalletKit();
@@ -111,6 +106,8 @@ export function CreditCheckoutDialog({
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Stripe's Pay needs its form's context, so the form puts it in here.
+  const [cardFooter, setCardFooter] = useState<HTMLElement | null>(null);
   const owner = useRef(creditsApi);
   const key = useRef<string>(crypto.randomUUID());
   const notified = useRef<string | null>(null);
@@ -149,7 +146,7 @@ export function CreditCheckoutDialog({
   const balanceKey = (addr: string) => `${network}:${addr.toLowerCase()}`;
   const balance = address ? balances[balanceKey(address)] : undefined;
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
-  const usd = formatDollars(amount / 1_000_000);
+  const usd = formatUsd(amount / 1_000_000);
   const usdc = `${(amount / 1_000_000).toFixed(2)} USDC`;
 
   const accept = useCallback((next: AomiFundingResult) => {
@@ -390,22 +387,27 @@ export function CreditCheckoutDialog({
 
   const locked = busy || fundingEvent !== null;
   const back =
-    step !== "amount" && !locked ? (
-      <button
-        type="button"
-        aria-label="Back"
-        onClick={() => {
+    step !== "amount" && !locked
+      ? () => {
           setError(null);
           setStep(step === "method" || !bothRails ? "amount" : "method");
-        }}
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
-      >
-        <CaretLeftIcon className="size-4" />
-      </button>
-    ) : undefined;
+        }
+      : undefined;
 
-  let header: { title: string; description: string };
+  let header: { title: string; description?: string };
   let body: ReactNode;
+  /** The popup's buttons; a step you leave by picking a row has none. */
+  let actions: ReactNode;
+  // Payment decides: card funding cancels its PaymentIntent; a wallet funding
+  // cancels only while no authorization is signed.
+  const leave =
+    fundingEvent?.status === "awaiting_action" ? (
+      <AomiButton disabled={busy} onClick={() => void cancel()}>
+        Cancel payment
+      </AomiButton>
+    ) : (
+      <AomiButton onClick={close}>Cancel</AomiButton>
+    );
   if (!methods && !error) {
     header = { title: "Add funds", description: "Loading payment options…" };
     body = <LoadingPane label="Loading payment options" className="min-h-40" />;
@@ -418,13 +420,14 @@ export function CreditCheckoutDialog({
         </span>
         <p className="type-row mt-1">Adding funds isn’t available yet</p>
         <p className="type-meta text-aomi-muted mb-2 max-w-[300px]">
-          Card and crypto payments aren’t turned on here. Your monthly allowance
-          still refills each month.
+          Your monthly allowance still refills.
         </p>
-        <AomiButton className="h-10 w-full" onClick={close}>
-          Close
-        </AomiButton>
       </div>
+    );
+    actions = (
+      <AomiButton variant="primary" onClick={close}>
+        Close
+      </AomiButton>
     );
   } else if (fundingEvent?.status === "credited") {
     header = {
@@ -435,19 +438,17 @@ export function CreditCheckoutDialog({
       <div className="flex flex-col items-center gap-3 py-2 text-center">
         <CheckCircleIcon className="text-aomi-success size-9" />
         <p className="type-title tabular-nums">
-          {formatDollars(fundingEvent.amount_microusd / 1_000_000)} added
+          {formatUsd(fundingEvent.amount_microusd / 1_000_000)} added
         </p>
-        <AomiButton variant="primary" className="h-10 w-full" onClick={close}>
+      </div>
+    );
+    actions = (
+      <>
+        <AomiButton onClick={reset}>Add more</AomiButton>
+        <AomiButton variant="primary" onClick={close}>
           Done
         </AomiButton>
-        <button
-          type="button"
-          className="type-meta text-aomi-muted hover:text-aomi-fg"
-          onClick={reset}
-        >
-          Add more
-        </button>
-      </div>
+      </>
     );
   } else if (
     fundingEvent &&
@@ -460,19 +461,27 @@ export function CreditCheckoutDialog({
           ? "This payment was canceled."
           : "This payment could not be completed.",
     };
-    body = (
-      <AomiButton variant="primary" className="h-10 w-full" onClick={reset}>
-        Try again
-      </AomiButton>
+    actions = (
+      <>
+        <AomiButton onClick={close}>Close</AomiButton>
+        <AomiButton variant="primary" onClick={reset}>
+          Try again
+        </AomiButton>
+      </>
     );
   } else if (waiting) {
     header = { title: `Paying ${usd}`, description: "Confirming your payment" };
     body = (
       <p role="status" className="type-meta text-aomi-muted py-4 text-center">
-        This can take a few seconds. You can close this window; we’ll keep
-        checking.
+        You can close this window.
       </p>
     );
+    actions =
+      fundingEvent?.status === "awaiting_action" ? (
+        leave
+      ) : (
+        <AomiButton onClick={close}>Close</AomiButton>
+      );
   } else if (step === "amount") {
     header = {
       title: "Add funds",
@@ -480,11 +489,9 @@ export function CreditCheckoutDialog({
     };
     body = (
       <>
-        <div className="border-aomi-border rounded-card flex flex-col items-center gap-3.5 border px-4 pb-4 pt-5">
+        <div className="border-aomi-border has-[input:focus-visible]:border-aomi-field-ring rounded-card flex flex-col items-center gap-3.5 border px-4 pt-5 pb-4">
           <label className="flex items-baseline gap-0.5">
-            <span className="text-aomi-muted type-amount font-medium">
-              $
-            </span>
+            <span className="text-aomi-muted type-amount font-medium">$</span>
             <input
               aria-label="Amount in dollars"
               inputMode="decimal"
@@ -497,63 +504,49 @@ export function CreditCheckoutDialog({
             />
           </label>
           <div className="flex flex-wrap justify-center gap-1.5">
-            {PRESETS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={Number(dollars) === value}
-                onClick={() => setDollars(String(value))}
-                className={cn(
-                  "rounded-control h-8 border px-3 type-meta font-medium transition-colors",
-                  Number(dollars) === value
-                    ? "border-aomi-accent-outline bg-aomi-accent-tint"
-                    : "border-aomi-border hover:bg-aomi-hover",
-                )}
-              >
-                ${value}
-              </button>
-            ))}
+            <Segmented
+              label="Amount presets"
+              value={dollars}
+              onChange={setDollars}
+              options={PRESETS.map((value) => ({
+                value: String(value),
+                label: `$${value}`,
+              }))}
+            />
           </div>
         </div>
         {balanceUsd !== undefined && valid ? (
-          <div className="flex items-center justify-between px-0.5">
+          <div className="flex items-center justify-between">
             <span className="type-meta text-aomi-muted">
               Added balance after
             </span>
             <span className="type-meta tabular-nums">
-              <span className="text-aomi-muted">
-                {formatDollars(balanceUsd)} →
-              </span>{" "}
+              <span className="text-aomi-muted">{formatUsd(balanceUsd)} →</span>{" "}
               <span className="font-semibold">
-                {formatDollars(balanceUsd + amount / 1_000_000)}
+                {formatUsd(balanceUsd + amount / 1_000_000)}
               </span>
             </span>
           </div>
         ) : null}
         {!valid && dollars ? (
-          <SheetAlert>
+          <Notice>
             Choose ${(Math.min(cardMin, walletMin) / 1_000_000).toFixed(0)} to
             $1,000.
-          </SheetAlert>
+          </Notice>
         ) : null}
-        <AomiButton
-          variant="primary"
-          className="h-10 w-full"
-          disabled={!valid}
-          onClick={next}
-        >
+        <SheetFootnote>Never expires.</SheetFootnote>
+      </>
+    );
+    actions = (
+      <>
+        {leave}
+        <AomiButton variant="primary" disabled={!valid} onClick={next}>
           Continue
         </AomiButton>
-        <SheetFootnote>
-          Never expires. Used once your monthly allowance runs out.
-        </SheetFootnote>
       </>
     );
   } else if (step === "method") {
-    header = {
-      title: `Pay ${usd}`,
-      description: "Choose how you want to pay.",
-    };
+    header = { title: `Pay ${usd}` };
     body = (
       <>
         <ListGroup>
@@ -568,8 +561,8 @@ export function CreditCheckoutDialog({
               }
               description={
                 option.environment === "test"
-                  ? "Test cards · no real card charge · adds account credits"
-                  : `Processed by Stripe · ${formatDollars(option.min_microusd / 1_000_000)} minimum`
+                  ? "Test cards"
+                  : `Processed by Stripe · ${formatUsd(option.min_microusd / 1_000_000)} minimum`
               }
               disabled={amount < option.min_microusd}
               onClick={() => {
@@ -629,30 +622,30 @@ export function CreditCheckoutDialog({
               begin={begin}
               completed={() => setWaiting(true)}
               failed={setError}
+              footer={cardFooter}
             />
           </Suspense>
           <SheetFootnote className="flex items-center justify-center gap-1.5">
             <LockIcon className="size-3" />
             {selectedCard.environment === "test"
-              ? "Stripe sandbox. Test payments add account credits."
+              ? "Stripe sandbox"
               : "Secured by Stripe. Aomi never sees your card."}
           </SheetFootnote>
         </>
       ) : null;
+    actions = leave;
   } else {
     const short = balance !== undefined && balance < BigInt(amount);
     header = {
       title: `Pay ${usd}`,
-      description: "USDC from your wallet, settled over x402",
+      description: "USDC from your wallet",
     };
     body = (
       <>
-        <div className="border-aomi-border rounded-card flex items-center gap-3 border px-3.5 py-3">
+        <div className="border-aomi-border rounded-card flex items-center gap-3 border px-4 py-3">
           <UsdcMark size={36} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="type-section-page tabular-nums">
-              {usdc}
-            </span>
+            <span className="type-section-page tabular-nums">{usdc}</span>
             {selected ? (
               <span className="type-meta text-aomi-muted flex min-w-0 items-center gap-1.5">
                 <ChainIcon network={selected.network} size={12} />
@@ -661,40 +654,29 @@ export function CreditCheckoutDialog({
             ) : null}
           </div>
           <div className="flex shrink-0 flex-col items-end gap-0.5">
-            <span className="type-section tabular-nums">
-              +{usd}
-            </span>
+            <span className="type-section tabular-nums">+{usd}</span>
             <span className="type-meta text-aomi-muted">to your balance</span>
           </div>
         </div>
         {networks.length > 1 ? (
           <section className="flex flex-col gap-2">
             <SectionHeader title="Network" detail="Native USDC" />
-            <div
-              role="radiogroup"
-              aria-label="Network"
-              className="flex flex-wrap gap-1.5"
-            >
-              {networks.map((option) => (
-                <button
-                  key={option.network}
-                  type="button"
-                  role="radio"
-                  aria-checked={option.network === network}
-                  disabled={locked}
-                  onClick={() => setNetwork(option.network)}
-                  className={cn(
-                    "rounded-control flex h-8 items-center gap-1.5 border px-2.5 type-meta transition-colors disabled:opacity-50",
-                    option.network === network
-                      ? "border-aomi-accent-outline bg-aomi-accent-tint font-medium"
-                      : "border-aomi-border hover:bg-aomi-hover",
-                  )}
-                >
-                  <ChainIcon network={option.network} size={14} />
-                  {option.name}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Network"
+              className="flex-wrap self-start"
+              value={network ?? ""}
+              disabled={locked}
+              onChange={setNetwork}
+              options={networks.map((option) => ({
+                value: option.network,
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <ChainIcon network={option.network} size={14} />
+                    {option.name}
+                  </span>
+                ),
+              }))}
+            />
           </section>
         ) : null}
         <section className="flex flex-col gap-2">
@@ -716,7 +698,7 @@ export function CreditCheckoutDialog({
                     disabled={locked || Boolean(switchingTo) || row.active}
                     onClick={() => void payWith(row.key)}
                     className={cn(
-                      "focus-visible:ring-aomi-ring flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset",
+                      "focus-visible:ring-aomi-ring flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
                       row.active
                         ? "bg-aomi-accent-subtle"
                         : "hover:bg-aomi-hover disabled:opacity-60",
@@ -731,7 +713,7 @@ export function CreditCheckoutDialog({
                         {rowTitle(row).title}
                       </span>
                       <span className="type-address text-aomi-muted truncate">
-                        {shortAddress(checksum(row.address))}
+                        {shortAddress(row.address)}
                       </span>
                     </span>
                     <span
@@ -742,7 +724,9 @@ export function CreditCheckoutDialog({
                           : "text-aomi-fg",
                       )}
                     >
-                      {held === undefined ? "—" : `${formatUsdc(held)} USDC`}
+                      {held === undefined
+                        ? "–"
+                        : `${formatAmount(Number(held) / 1_000_000)} USDC`}
                     </span>
                     <span className="flex w-4 shrink-0 justify-end">
                       {pending ? (
@@ -767,16 +751,25 @@ export function CreditCheckoutDialog({
           )}
         </section>
         {connected && short && selected ? (
-          <SheetAlert>
-            This wallet has {formatUsdc(balance!)} USDC on {selected.name}. Pick
-            another wallet or add USDC to it.
-          </SheetAlert>
+          <Notice>
+            This wallet has {formatAmount(Number(balance!) / 1_000_000)} USDC on{" "}
+            {selected.name}. Pick another wallet or add USDC to it.
+          </Notice>
         ) : null}
+        <SheetFootnote>
+          {wrongNetwork
+            ? `Your wallet switches to ${selected?.name}, then asks for one signature. No gas.`
+            : "One signature, no gas. Credited once it settles."}
+        </SheetFootnote>
+      </>
+    );
+    actions = (
+      <>
+        {leave}
         <AomiButton
           variant="primary"
-          className="h-10 w-full"
+          busy={busy}
           disabled={
-            busy ||
             !walletOk ||
             !selected ||
             Boolean(switchingTo) ||
@@ -785,73 +778,37 @@ export function CreditCheckoutDialog({
           onClick={() => void payWallet()}
         >
           {busy
-            ? "Confirm in your wallet…"
+            ? STATES.signing.label
             : !connected
               ? "Connect wallet"
               : `Pay ${usdc}`}
         </AomiButton>
-        <SheetFootnote>
-          {wrongNetwork
-            ? `Your wallet switches to ${selected?.name}, then asks for one signature. No gas.`
-            : "One signature, no gas. Credited once it settles."}
-        </SheetFootnote>
       </>
     );
   }
 
+  if (!open) return null;
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(value) => {
-        if (!value) close();
-      }}
-    >
-      <Dialog.Portal container={overlay}>
-        <Dialog.Overlay className="z-modal fixed inset-0 bg-aomi-backdrop backdrop-blur-aomi" />
-        <Dialog.Content
-          onOpenAutoFocus={(event) => {
-            // Focus the sheet, not its ×: a ring there reads as a hover.
-            event.preventDefault();
-            (event.currentTarget as HTMLElement).focus();
-          }}
-          className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal z-modal fixed left-1/2 top-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border outline-none"
-        >
-          <SheetHeader
-            title={header.title}
-            description={header.description}
-            leading={back}
-            onClose={close}
-          />
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
-            {error ? <SheetAlert>{error}</SheetAlert> : null}
-            {testFundingAvailable && !unavailable ? (
-              <div
-                role="note"
-                className="text-aomi-fg rounded-control border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 type-meta leading-5"
-              >
-                Test payments add credits to this account balance. On
-                Production, those credits can be spent on live Aomi services.
-                Stripe sandbox cards are not charged; Base Sepolia USDC has no
-                mainnet value.
-              </div>
-            ) : null}
-            {body}
-            {fundingEvent?.status === "awaiting_action" ? (
-              // Payment decides: card funding cancels its PaymentIntent; a
-              // wallet funding cancels only while no authorization is signed.
-              <button
-                type="button"
-                disabled={busy}
-                className="type-meta text-aomi-muted hover:text-aomi-fg"
-                onClick={() => void cancel()}
-              >
-                Cancel this payment
-              </button>
-            ) : null}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <AomiSheet onClose={close}>
+      <SheetHeader
+        title={header.title}
+        description={header.description}
+        onBack={back}
+        onClose={close}
+      />
+      <div className={sheetBody}>
+        {error ? <Notice>{error}</Notice> : null}
+        {testFundingAvailable && !unavailable ? (
+          <Notice tone="warning">
+            Test payments add real credits. No money is charged.
+          </Notice>
+        ) : null}
+        {body}
+      </div>
+      {actions ? (
+        <SheetFooter ref={setCardFooter}>{actions}</SheetFooter>
+      ) : null}
+    </AomiSheet>
   );
 }
 
@@ -860,7 +817,7 @@ function StripeMark({ size = 32 }: { size?: number }) {
   return (
     <span
       aria-hidden
-      className="flex shrink-0 items-center justify-center rounded-chip bg-[#635bff]"
+      className="rounded-chip flex shrink-0 items-center justify-center bg-[#635bff]"
       style={{ width: size, height: size }}
     >
       <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24">
@@ -874,7 +831,7 @@ function StripeMark({ size = 32 }: { size?: number }) {
 }
 
 /** Circle's USDC mark. */
-function UsdcMark({ size = 32 }: { size?: number }) {
+export function UsdcMark({ size = 32 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 2000 2000" aria-hidden>
       <circle cx="1000" cy="1000" r="1000" fill="#2775ca" />
@@ -888,16 +845,6 @@ function UsdcMark({ size = 32 }: { size?: number }) {
       />
     </svg>
   );
-}
-
-const formatUsdc = (value: bigint) => (Number(value) / 1_000_000).toFixed(2);
-
-function checksum(address: string): string {
-  try {
-    return getAddress(address);
-  } catch {
-    return address;
-  }
 }
 
 function ChainIcon({ network, size }: { network: string; size: number }) {

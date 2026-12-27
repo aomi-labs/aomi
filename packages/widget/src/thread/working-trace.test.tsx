@@ -125,6 +125,40 @@ const run = (steps: TaskRunState["steps"]): TaskRunState => ({
   steps,
 });
 
+describe("the mark", () => {
+  const items = buildTraceItems(
+    [
+      {
+        type: "tool-call",
+        toolCallId: "a",
+        toolName: "quote",
+        args: {},
+        argsText: "{}",
+        result: { ok: true },
+      } as never,
+    ],
+    [],
+  ) as never;
+  const show = (props: Partial<Parameters<typeof WorkingTrace>[0]>) => {
+    const { container, unmount } = render(
+      <WorkingTrace running={false} items={items} {...props} />,
+    );
+    const state = container.querySelector("svg[data-state]")!;
+    const shown = state.getAttribute("data-state");
+    unmount();
+    return shown;
+  };
+  it("tells what the turn is doing, and keeps the end on the newest reply", () => {
+    expect(show({ running: true })).toBe("work");
+    expect(show({ waiting: true })).toBe("wait");
+    expect(show({ waiting: true, asking: true })).toBe("ask");
+    expect(show({})).toBe("done");
+    expect(show({ outcome: "failed" })).toBe("fail");
+    expect(show({ latest: false })).toBe("idle");
+    expect(show({ outcome: "interrupted" })).toBe("idle");
+  });
+});
+
 describe("WorkingTrace", () => {
   it("renders the same holdings row for chat, a clipped subagent, and instruction and script runs", () => {
     const display = step("Checked", "holdings", {
@@ -311,7 +345,44 @@ describe("WorkingTrace", () => {
       expect(
         view.getByRole("button", { name: /Worked for 7s/ }),
       ).toBeInTheDocument();
-      expect(view.getByText("1 step")).toBeInTheDocument();
+      expect(view.getByText(/· 1 step$/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the wait when the pending row remounts with a server turn", () => {
+    vi.useFakeTimers();
+    try {
+      const chat = { threadId: "chat", store: createChatViewStore() };
+      const row = (events: Event[]) => (
+        <ChatViewContext.Provider value={chat}>
+          <WorkingTrace
+            key={events.length}
+            running
+            items={[]}
+            phaseEvents={events}
+            phaseTurnIds={events.length ? ["turn"] : []}
+          />
+        </ChatViewContext.Provider>
+      );
+      const view = render(row([]));
+      act(() => vi.advanceTimersByTime(4_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^4s$/);
+      view.rerender(
+        row([
+          {
+            event_id: "started",
+            sequence: 1,
+            type: "turn_state_changed",
+            turn_id: "turn",
+            state: "processing",
+            occurred_at: Date.now() / 1000,
+          },
+        ]),
+      );
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^5s$/);
     } finally {
       vi.useRealTimers();
     }
@@ -349,7 +420,7 @@ describe("WorkingTrace", () => {
         />,
       );
       act(() => vi.advanceTimersByTime(3_000));
-      expect(view.getByLabelText("Working time")).toHaveTextContent(/^3s$/);
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^3s/);
     } finally {
       vi.useRealTimers();
     }
@@ -428,7 +499,7 @@ describe("WorkingTrace", () => {
         container.querySelector(".aui-working-step-chips")!.children,
         (chip) => chip.textContent,
       ),
-    ).toEqual(["Arc", "1 transaction", "Awaiting signature", "Rabby"]);
+    ).toEqual(["Arc", "1 transaction", "To sign", "Rabby"]);
   });
 
   it("wraps whole pills at narrow widths; only a name may ellipsize, never a quantity", () => {
@@ -537,6 +608,24 @@ describe("WorkingTrace", () => {
     expect(container.querySelector("pre")).toBeNull();
   });
 
+  it("keeps a short coverage warning in the header and the full result in the step", () => {
+    const full = "No matches · data incomplete";
+    const warning = text("glyph:warning", full);
+    const { getByText, rerender } = render(
+      <ToolChipView chip={warning} inControl />,
+    );
+    expect(getByText("Incomplete data").closest("[data-chip]")).toHaveAttribute(
+      "title",
+      full,
+    );
+    rerender(<ToolChipView chip={warning} />);
+    expect(getByText(full)).toBeInTheDocument();
+    rerender(
+      <ToolChipView chip={text("glyph:warning", "Fee unknown")} inControl />,
+    );
+    expect(getByText("Fee unknown")).toBeInTheDocument();
+  });
+
   it("shows a cut chip amount exact and grouped on tap, hover-only in a header (G9 D2-9)", () => {
     const usdc = amount(BASE, "16,857,679", "USDC", {
       whole: "16857679.464198",
@@ -581,22 +670,22 @@ describe("WorkingTrace", () => {
     const base = text("glyph:network", "Base");
     const success = text("glyph:success", "Success");
     const { getByText, rerender } = render(row([pending], false));
-    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Pending").parentElement).not.toHaveClass("aui-chip-in");
 
     rerender(row([base, pending]));
-    expect(getByText("Base").parentElement).toHaveClass("animate-in");
-    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Base").parentElement).toHaveClass("aui-chip-in");
+    expect(getByText("Pending").parentElement).not.toHaveClass("aui-chip-in");
 
     rerender(row([base, success]));
-    expect(getByText("Success").parentElement).toHaveClass("animate-in");
+    expect(getByText("Success").parentElement).toHaveClass("aui-chip-in");
 
     // A later render keeps the arrival class (the pop isn't cut short); the
     // badge the row mounted with never gets it.
     rerender(row([base, success]));
-    expect(getByText("Base").parentElement).toHaveClass("animate-in");
-    expect(getByText("Success").parentElement).toHaveClass("animate-in");
+    expect(getByText("Base").parentElement).toHaveClass("aui-chip-in");
+    expect(getByText("Success").parentElement).toHaveClass("aui-chip-in");
     rerender(row([pending]));
-    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Pending").parentElement).not.toHaveClass("aui-chip-in");
   });
 
   it("shows Working and its timer before the first step arrives", () => {
@@ -718,13 +807,13 @@ describe("WorkingTrace", () => {
     const { container, queryByText, rerender } = render(
       <WorkingTrace running waiting items={[]} />,
     );
-    expect(queryByText("Waiting for your signature")).not.toBeNull();
-    expect(queryByText(/Worked/)).toBeNull();
+    expect(queryByText("To sign")).not.toBeNull();
+    expect(queryByText(/Worked|Finished/)).toBeNull();
     expect(
       container.querySelector("[aria-label='Working time']"),
     ).not.toBeNull();
     rerender(<WorkingTrace running items={[]} />);
-    expect(queryByText("Waiting for your signature")).toBeNull();
+    expect(queryByText("To sign")).toBeNull();
     expect(queryByText("Working")).not.toBeNull();
   });
 
@@ -874,14 +963,14 @@ describe("WorkingTrace", () => {
         </ChatViewContext.Provider>
       );
       const first = render(completedTrace);
-      const header = first.getByRole("button", { name: /Worked/ });
+      const header = first.getByRole("button", { name: /Finished/ });
       expect(header).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(header);
       expect(header).toHaveAttribute("aria-expanded", "true");
       first.unmount();
       const revisited = render(completedTrace);
       act(() => vi.advanceTimersByTime(1_000));
-      const reopened = revisited.getByRole("button", { name: /Worked/ });
+      const reopened = revisited.getByRole("button", { name: /Finished/ });
       expect(reopened).toHaveAttribute("aria-expanded", "true");
       expect(fold(reopened)).toHaveAttribute("aria-hidden", "false");
     } finally {
@@ -1063,7 +1152,9 @@ describe("step window", () => {
   const rowHeight = (row: Element) => {
     rowReads += 1;
     return (
-      rowPx * (1 + row.querySelectorAll(".aui-working-agent-rail > *").length)
+      rowPx *
+      (1 +
+        row.querySelectorAll(".aui-working-agent-rail .aui-trace-row").length)
     );
   };
   const isWindow = (el: Element) =>
@@ -1073,7 +1164,9 @@ describe("step window", () => {
       (sum, row) =>
         sum +
         rowPx *
-          (1 + row.querySelectorAll(".aui-working-agent-rail > *").length),
+          (1 +
+            row.querySelectorAll(".aui-working-agent-rail .aui-trace-row")
+              .length),
       8,
     );
 
@@ -1331,11 +1424,11 @@ describe("step window", () => {
   });
 
   it("leaves a trace within the overflow tolerance uncapped", () => {
-    // Six rows that are only slightly taller than five rows' window: a cap
+    // Five rows that are only slightly taller than four rows' window: a cap
     // there would show a Show all and fades for a few pixels of scrolling.
     rowPx = 20;
     const { viewport, body, container } = openBurst(
-      <WorkingTrace running={false} items={buildTraceItems(tools(6), [])} />,
+      <WorkingTrace running={false} items={buildTraceItems(tools(5), [])} />,
     );
     publishLayout(body);
     expect(viewport.style.maxHeight).toBe("");
@@ -1344,8 +1437,8 @@ describe("step window", () => {
 
     rowPx = 28;
     publishLayout(body);
-    expect(viewport.style.maxHeight).toBe(`${5 * 28 + 14}px`);
-    expect(container).toHaveTextContent("Show all 6 steps");
+    expect(viewport.style.maxHeight).toBe(`${4 * 28 + 14}px`);
+    expect(container).toHaveTextContent("Show all 5 steps");
   });
 
   it("pins the window to its newest step once the cap lands", () => {
@@ -1353,7 +1446,7 @@ describe("step window", () => {
     // window, not the uncapped one before it.
     rowPx = 20;
     const { viewport, body } = openBurst(
-      <WorkingTrace running items={buildTraceItems(tools(6), [])} />,
+      <WorkingTrace running items={buildTraceItems(tools(5), [])} />,
     );
     frames();
     expect(viewport.style.maxHeight).toBe("");
@@ -1363,7 +1456,7 @@ describe("step window", () => {
     publishLayout(body);
     frames();
 
-    const cap = `${5 * 28 + 14}px`;
+    const cap = `${4 * 28 + 14}px`;
     expect(viewport.style.maxHeight).toBe(cap);
     expect(scrollWrites).toContainEqual({
       top: bottom(viewport),
@@ -1427,7 +1520,7 @@ describe("context steps", () => {
   });
 
   it("read as plain steps with their sizes", () => {
-    const { container, queryByText } = render(
+    const { container, getByText, queryByText } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
@@ -1435,8 +1528,8 @@ describe("context steps", () => {
       />,
     );
     expect(queryByText("Trimmed evm_commit_txs output")).toBeNull();
+    expect(getByText("Summarized earlier conversation")).toBeTruthy();
     const row = within(stepRow(container));
-    expect(row.getByText("Summarized earlier conversation")).toBeTruthy();
     expect(row.getByText("151k to 38k tokens")).toBeTruthy();
   });
 });
@@ -1495,15 +1588,14 @@ describe("reading a shortened output", () => {
     });
     const items = buildTraceItems([trimmed, ...reads.map(shown)], []);
     expect(items.map((item) => item.kind)).toEqual(["read"]);
-    const { container } = render(
+    const { container, getByText } = render(
       <WorkingTrace running={false} outcome="complete" items={items} />,
     );
     const row = within(
       container.querySelector<HTMLElement>(".aui-working-step")!,
     );
-    expect(row.getByText("Read saved result")).toBeTruthy();
+    expect(getByText("Read saved result")).toBeTruthy();
     expect(row.getByText("earlier step")).toBeTruthy();
-    fireEvent.click(row.getByText("Read saved result"));
     expect(container.querySelector("pre")?.textContent).toBe(
       JSON.stringify(JSON.parse(output), null, 2),
     );
@@ -1517,7 +1609,7 @@ describe("reading a shortened output", () => {
         items={buildTraceItems([trimmed, reads[0]], [])}
       />,
     );
-    expect(container.querySelector(".aui-working-step")).toHaveTextContent(
+    expect(container.querySelector(".aui-trace-burst")).toHaveTextContent(
       "read_tool_output",
     );
   });
@@ -1532,10 +1624,15 @@ it("retires the cursor during a gap in live narration and restores it on new tex
     act(() => vi.advanceTimersByTime(700));
     expect(status()).toBe("complete");
     view.rerender(<RenderedText text="Checking. More." streaming />);
-    act(() => vi.advanceTimersByTime(48));
+    act(() => vi.advanceTimersByTime(200));
     expect(status()).toBe("running");
+    // What is left when it ends is there within a moment.
     view.rerender(<RenderedText text="Checking. More." />);
     expect(status()).toBe("complete");
+    act(() => vi.advanceTimersByTime(400));
+    expect(view.getByTestId("rendered-text")).toHaveTextContent(
+      "Checking. More.",
+    );
   } finally {
     vi.useRealTimers();
   }

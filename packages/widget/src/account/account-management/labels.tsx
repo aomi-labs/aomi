@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { resolveAgentIdentity } from "@aomi-labs/client";
 import { PauseIcon, SquaresFourIcon } from "@/icons/ui-icons";
-import type { WalletFamily } from "@/wallet/types";
 import { getAgentIcon } from "@/icons/agent-map";
-import { familyList, plural } from "./wallet-model";
 
 /**
  * The labels every wallet and connection row shares (Settings, sheets and
@@ -14,26 +12,6 @@ import { familyList, plural } from "./wallet-model";
 /** `EVM`, `EVM/SVM`, an address: always the mono face. */
 export function Mono({ children }: { children: ReactNode }) {
   return <span className="type-address">{children}</span>;
-}
-
-/** `2 addresses · EVM/SVM` under a parent row's name. */
-export function AddressSummary({
-  families,
-}: {
-  families: readonly WalletFamily[];
-}) {
-  const list = familyList(families);
-  return (
-    <>
-      {plural(families.length, "address", "addresses")}
-      {list ? (
-        <>
-          {" · "}
-          <Mono>{list}</Mono>
-        </>
-      ) : null}
-    </>
-  );
 }
 
 /**

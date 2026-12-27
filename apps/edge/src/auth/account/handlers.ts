@@ -277,12 +277,10 @@ export async function linkProvider({
   >(request);
   if (!credential) return error(400, "invalid_json");
   if (current.kind === "widget") {
-    const { descriptor, identity } =
-      await verifyWidgetProviderCredential(credential);
+    const { identity } = await verifyWidgetProviderCredential(credential);
     const result = await linkVerifiedProviderIdentityForUser({
       userId: current.accountId,
       identity,
-      policy: descriptor.policy,
     });
     if (result.status === "conflict") return linkConflict(current, result);
     return Response.json({

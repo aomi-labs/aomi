@@ -3,7 +3,9 @@
 import { cn } from "@/lib/cn";
 import {
   type FC,
+  type RefObject,
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -12,10 +14,14 @@ import {
 } from "react";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { CaretRightIcon } from "@/icons/ui-icons";
+import { LivingMark, type MarkState } from "@/ui/living-mark";
+import { useRowMark } from "./assistant-message-row";
+import { traceSucceeded } from "./trace-outcome";
 
 import {
   useChatViewFlag,
   useChatView,
+  useOptionalAomiRuntime,
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event } from "@aomi-labs/client";
@@ -29,6 +35,8 @@ import {
   type TraceSegment,
   type TraceItem as TraceRow,
 } from "@aomi-labs/client/trace";
+import { closeFrame } from "@aomi-labs/client/trace";
+import { ReplyLabel, ReplyScope } from "./reply";
 import { useStreamingReply } from "./streaming-reply";
 import { MarkdownText } from "./markdown-text";
 import { testIds } from "@/test-ids";
@@ -37,19 +45,14 @@ import {
   type BurstItem,
   type DisplayToolPart,
 } from "./trace-burst";
-import { Fold, Swap, useFlip } from "./trace-motion";
+import { Swap, useCascade, useFlip } from "./trace-motion";
+import { Fold } from "@/ui/aomi/fold";
 import { holdStill } from "./use-follow";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
+import { formatDuration, plural } from "@/lib/format";
+import { STATES } from "@/ui/aomi/states";
 
 /** Interstitial prose and tool progress share one chronological trace. */
-
-export const formatDuration = (seconds: number): string => {
-  const totalSeconds = Math.max(1, Math.round(seconds));
-  if (totalSeconds < 60) return `${totalSeconds}s`;
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${m}m ${s}s`;
-};
 
 export { activeWorkDurationMs };
 /** One rendered row of the trace, over this transcript's parts and runs. */
@@ -104,12 +107,10 @@ function traceLines(items: readonly TraceItem[]): Segment[] {
   return lines;
 }
 
-/** For each segment, the calls of every burst before it. */
-const burstsBefore = (segments: readonly Segment[]) =>
-  segments.map((_, index) =>
-    segments
-      .slice(0, index)
-      .flatMap((segment) => (segment.kind === "burst" ? [segment.items] : [])),
+/** The calls of every burst in a stretch of the trace. */
+const burstsIn = (segments: readonly Segment[]) =>
+  segments.flatMap((segment) =>
+    segment.kind === "burst" ? [segment.items] : [],
   );
 
 export type WorkingTraceOutcome =
@@ -138,12 +139,16 @@ export const WorkingTrace: FC<{
   paused?: boolean;
   /** The turn paused for the reader's signature or input; the work is not over. */
   waiting?: boolean;
-  /** Label shown while waiting (defaults to "Waiting for your signature"). */
-  waitingLabel?: string;
+  /** What it waits for is an answer, not a signature. */
+  asking?: boolean;
+  /** The chat's newest reply, whose mark keeps showing how it ended. */
+  latest?: boolean;
   /** The message is still on its way; nothing counts yet. */
   sending?: boolean;
   /** A reply without any steps: the row closes and the answer moves up. */
   leaving?: boolean;
+  /** How far the reply has come: what the answer goes on from. */
+  reply?: RefObject<string | undefined>;
 }> = ({
   viewKey = "trace",
   running,
@@ -156,9 +161,11 @@ export const WorkingTrace: FC<{
   phaseBounds,
   paused = false,
   waiting = false,
-  waitingLabel = "Waiting for your signature",
+  asking = false,
+  latest = true,
   sending = false,
   leaving = false,
+  reply,
 }) => {
   const [open, setOpen] = useChatViewFlag(
     `${viewKey}:open`,
@@ -174,7 +181,25 @@ export const WorkingTrace: FC<{
   const observedLiveWork = useRef(false);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const wasRunning = useRef(running);
-  const startedAt = useRef<number>(startedAtMs ?? Date.now());
+  // The pending row remounts when its server turn ID arrives. Carry only
+  // this chat's live browser timestamp across that handoff.
+  const view = useChatView();
+  const turnId = phaseTurnIds?.[0];
+  const chatTrace = !!phaseTurnIds;
+  const saved = view?.store.get(view.threadId)?.working;
+  const observedAt = useRef(
+    running && saved && (!saved.turnId || saved.turnId === turnId)
+      ? saved.at
+      : Date.now(),
+  ).current;
+  useLayoutEffect(() => {
+    if (!view || !chatTrace) return;
+    if (running)
+      view.store.patch(view.threadId, { working: { turnId, at: observedAt } });
+    else if (wasRunning.current)
+      view.store.patch(view.threadId, { working: undefined });
+  }, [view, chatTrace, running, turnId, observedAt]);
+  const startedAt = useRef(Math.min(startedAtMs ?? observedAt, observedAt));
   const [clockMs, setClockMs] = useState(Date.now);
   // An earlier anchor can arrive after mount (e.g. the first task_started
   // event lands a beat later); only ever move the start backwards.
@@ -201,7 +226,7 @@ export const WorkingTrace: FC<{
     const skew = Date.now() - latestEventMs;
     return latestEventMs > 0 && Math.abs(skew) > 60_000 ? skew : 0;
   }, [latestEventMs]);
-  const persistedActiveMs =
+  const phaseDuration =
     phaseEvents && phaseTurnIds
       ? activeWorkDurationMs(
           phaseEvents,
@@ -210,13 +235,35 @@ export const WorkingTrace: FC<{
           phaseBounds,
         )
       : null;
+  // Count only the local wait before processing, never later approval pauses.
+  const firstPhase =
+    phaseDuration === null || phaseBounds?.start
+      ? undefined
+      : phaseEvents?.find(
+          (event) =>
+            event.type === "turn_state_changed" &&
+            event.turn_id === turnId &&
+            event.state === "processing",
+        );
+  const started = phaseTimeMs(firstPhase?.occurred_at);
+  const initialWait =
+    started > 0 ? Math.max(0, started + clockSkewMs - observedAt) : 0;
+  const persistedActiveMs =
+    phaseDuration === null ? null : phaseDuration + initialWait;
   const runningSeconds = Math.max(
     0,
     Math.floor((persistedActiveMs ?? clockMs - startedAt.current) / 1_000),
   );
 
   const segments = useMemo(() => traceLines(items), [items]);
-  const before = useMemo(() => burstsBefore(segments), [segments]);
+  const around = useMemo(
+    () =>
+      segments.map((_, index) => ({
+        above: burstsIn(segments.slice(0, index)),
+        later: burstsIn(segments.slice(index + 1)),
+      })),
+    [segments],
+  );
   // Repeat network and wallet on each request when more than one is present.
   const multipleRequests = items.filter(signature).length > 1;
 
@@ -283,7 +330,7 @@ export const WorkingTrace: FC<{
     )
       return;
     observedLiveWork.current = false;
-    holdStill(header.current, 260);
+    holdStill(header.current, 420);
     setOpen(false);
   }, [
     collapseReady,
@@ -299,10 +346,12 @@ export const WorkingTrace: FC<{
   const completedSeconds =
     persistedActiveMs === null ? elapsed : persistedActiveMs / 1_000;
   const duration =
-    completedSeconds != null ? formatDuration(completedSeconds) : undefined;
+    completedSeconds != null
+      ? formatDuration(Math.max(1, Math.round(completedSeconds)))
+      : undefined;
   const doneLabel =
     outcome === "failed"
-      ? "Failed"
+      ? STATES.failed.label
       : outcome === "interrupted"
         ? paused
           ? "Paused"
@@ -316,6 +365,41 @@ export const WorkingTrace: FC<{
     0,
   );
   const foldable = segments.length > 0;
+  /** A row in view is at work, and says so itself. */
+  const stepping =
+    open &&
+    items.some((item) =>
+      item.kind === "agent"
+        ? item.run?.status === "running"
+        : item.kind === "tool"
+          ? !isFinished(item.tool)
+          : item.kind === "read" && !item.parts.every(isFinished),
+    );
+  const working = running || waiting;
+  const body = useCascade<HTMLDivElement>(open, {
+    peel: !working,
+    live: running,
+  });
+
+  const commits = useOptionalAomiRuntime()?.commits;
+  const mark = ((): MarkState => {
+    if (sending) return "hello";
+    if (waiting && !leaving) return asking ? "ask" : "wait";
+    if (running) return "work";
+    // A plain reply set out to do nothing, so it has nothing to show for it.
+    if (!latest || leaving || paused) return "idle";
+    if (outcome === "failed") return "fail";
+    return outcome === "complete" &&
+      traceSucceeded({
+        items,
+        commits,
+        events: phaseEvents,
+        turnIds: phaseTurnIds,
+      })
+      ? "done"
+      : "idle";
+  })();
+  useRowMark(mark, stepCount);
 
   return (
     <div
@@ -329,7 +413,7 @@ export const WorkingTrace: FC<{
       )}
       style={{
         transition:
-          "grid-template-rows 200ms cubic-bezier(.22,.8,.26,1), opacity 160ms ease",
+          "grid-template-rows var(--aomi-duration-slow) var(--aomi-ease-out), opacity var(--aomi-duration-slow) ease",
       }}
     >
       <div className={cn("min-h-0", leaving && "overflow-hidden")}>
@@ -344,7 +428,7 @@ export const WorkingTrace: FC<{
             }}
             aria-expanded={foldable ? open : undefined}
             className={cn(
-              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg type-row relative flex min-h-7 items-center gap-2.5 text-left font-normal duration-500 motion-reduce:animate-none",
+              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg type-row duration-slow relative flex min-h-7 items-center gap-2.5 text-left font-normal motion-reduce:animate-none",
               running || leaving
                 ? // The padding covers steps scrolling under it; the text stays where
                   // the finished header has it.
@@ -352,25 +436,18 @@ export const WorkingTrace: FC<{
                 : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
-            {(running || leaving) && (
-              // Sending: a dot where the word will be. Both stay mounted, so one
-              // becomes the other without anything moving.
-              <span
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute left-0 flex size-2.5 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none",
-                  sending ? "scale-100 opacity-100" : "scale-[.3] opacity-0",
-                )}
-              >
-                <span className="bg-aomi-fg size-2.5 animate-pulse rounded-full motion-reduce:animate-none" />
-              </span>
-            )}
+            <LivingMark
+              state={mark}
+              step={stepCount}
+              size={18}
+              className="md:hidden"
+            />
             <span
               className={cn(
-                "block min-w-0 shrink-0 transition-[opacity,translate] duration-[420ms] ease-[cubic-bezier(.22,.8,.26,1)] motion-reduce:transition-none",
+                "duration-slow ease-aomi block min-w-0 shrink-0 transition-[opacity,translate] motion-reduce:transition-none",
                 sending
                   ? "-translate-x-1 opacity-0"
-                  : "translate-x-0 opacity-100 delay-100",
+                  : "translate-x-0 opacity-100 delay-75",
               )}
             >
               <Swap
@@ -380,21 +457,22 @@ export const WorkingTrace: FC<{
                 {waiting && !leaving ? (
                   <span
                     role="status"
-                    className="aui-working-waiting text-aomi-fg inline-flex items-center gap-2 font-medium"
+                    className="aui-working-waiting text-aomi-fg font-medium"
                   >
-                    <span
-                      aria-hidden
-                      className="bg-aomi-warning size-1.5 animate-pulse rounded-full motion-reduce:animate-none"
-                    />
-                    {waitingLabel}
+                    {asking ? "Waiting for your input" : STATES.toSign.label}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="aui-working-shimmer font-medium">
-                    Working
+                  <span
+                    // One thing moves: the running step, or this.
+                    className={
+                      stepping ? "text-aomi-muted" : "aui-working-shimmer"
+                    }
+                  >
+                    {STATES.working.label}
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">
-                    {doneLabel ?? (duration ? "Worked for" : "Worked it out")}
+                    {doneLabel ?? (duration ? "Worked for" : "Finished")}
                     {duration && (
                       <>
                         {doneLabel ? " after " : " "}
@@ -403,6 +481,7 @@ export const WorkingTrace: FC<{
                         </span>
                       </>
                     )}
+                    {stepCount > 0 && ` · ${plural(stepCount, "step")}`}
                   </span>
                 )}
               </Swap>
@@ -411,7 +490,8 @@ export const WorkingTrace: FC<{
               <span
                 data-flip="time"
                 aria-label="Working time"
-                className="text-aomi-muted type-meta tabular-nums"
+                // In with the word beside it.
+                className="text-aomi-muted type-meta duration-slow tabular-nums transition-opacity delay-75 motion-reduce:transition-none starting:opacity-0"
               >
                 {runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)}
               </span>
@@ -421,19 +501,11 @@ export const WorkingTrace: FC<{
                 taking a bit longer
               </span>
             )}
-            {!running && !leaving && stepCount > 0 && (
-              <span
-                data-flip="steps"
-                className="text-aomi-muted type-meta tabular-nums"
-              >
-                {stepCount} {stepCount === 1 ? "step" : "steps"}
-              </span>
-            )}
             {foldable && !sending && (
               <span data-flip="arrow">
                 <CaretRightIcon
                   className={cn(
-                    "text-aomi-muted group-hover/head:text-aomi-fg size-3 opacity-75 transition-[rotate,opacity,color] duration-300 group-hover/head:opacity-100",
+                    "text-aomi-muted group-hover/head:text-aomi-fg duration-slow size-3 opacity-75 transition-[rotate,opacity,color] group-hover/head:opacity-100",
                     open && "rotate-90",
                   )}
                 />
@@ -442,8 +514,13 @@ export const WorkingTrace: FC<{
           </button>
 
           {foldable && (
-            <Fold open={open}>
+            <Fold
+              keep
+              open={open}
+              className={cn(!open && !working && "delay-75")}
+            >
               <div
+                ref={body}
                 onPointerEnter={(event) => {
                   if (event.pointerType !== "touch") setPointerInside(true);
                 }}
@@ -464,6 +541,7 @@ export const WorkingTrace: FC<{
                     <div key={segment.key} className="aui-working-note">
                       <RenderedText
                         text={segment.text}
+                        shared={reply}
                         streaming={
                           running && !waiting && index === segments.length - 1
                         }
@@ -488,10 +566,11 @@ export const WorkingTrace: FC<{
                       above={
                         multipleRequests && signature(segment.items[0])
                           ? undefined
-                          : before[index]
+                          : around[index]!.above
                       }
                       live={running && index === segments.length - 1}
                       animate={running}
+                      later={around[index]!.later}
                     />
                   ),
                 )}
@@ -504,14 +583,58 @@ export const WorkingTrace: FC<{
   );
 };
 
+/** The references in a text, one a line; replies the reader can send are not
+ * drawn in it. */
+const referencesIn = (text: string) =>
+  [
+    ...new Set(
+      Array.from(text.matchAll(/\{\{(?!prompt:)([^{}\s]+)\}\}/g), (m) => m[1]),
+    ),
+  ].join("\n");
+
+/** The references a reply is about to say, drawn out of sight: their names and
+ * marks load while the words before them are still coming in. */
+const Upcoming = memo(function Upcoming({
+  ids,
+  box,
+}: {
+  ids: string;
+  box: RefObject<HTMLSpanElement | null>;
+}) {
+  if (!ids) return null;
+  return (
+    <span ref={box} hidden aria-hidden>
+      <ReplyScope>
+        {ids.split("\n").map((id) => (
+          <span key={id} data-reference={id}>
+            <ReplyLabel id={id} />
+          </span>
+        ))}
+      </ReplyScope>
+    </span>
+  );
+});
+
 export const RenderedText = memo(function RenderedText({
   text: source,
   streaming = false,
+  shared,
 }: {
   text: string;
   streaming?: boolean;
+  /** How far the turn's reply has come, from its trace to its answer. */
+  shared?: RefObject<string | undefined>;
 }) {
-  const text = useStreamingReply(source, streaming);
+  const upcoming = useRef<HTMLSpanElement>(null);
+  const ready = useCallback(
+    (id: string) =>
+      !upcoming.current?.querySelector(
+        `[data-reference="${CSS.escape(id)}"] [data-mark-loading]`,
+      ),
+    [],
+  );
+  const text = useStreamingReply(source, streaming, shared, ready);
+  const partial = streaming || text !== source;
   // A turn stays live across tool calls and idle gaps. The cursor follows
   // visible text changes. Buffered Markdown alone does not restart it.
   const [idleText, setIdleText] = useState<string>();
@@ -532,11 +655,19 @@ export const RenderedText = memo(function RenderedText({
     }
   }, [text, threadId]);
   return (
-    <TextMessagePartProvider
-      text={text}
-      isRunning={streaming && !!text && idleText !== text}
-    >
-      <MarkdownText reply />
-    </TextMessagePartProvider>
+    <>
+      <TextMessagePartProvider
+        text={partial ? closeFrame(text) : text}
+        isRunning={streaming && !!text && idleText !== text}
+      >
+        <MarkdownText reply partial={partial} />
+      </TextMessagePartProvider>
+      {partial && (
+        <Upcoming
+          ids={referencesIn(source.slice(text.length))}
+          box={upcoming}
+        />
+      )}
+    </>
   );
 });

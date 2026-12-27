@@ -12,7 +12,7 @@ export const Route = createFileRoute("/link/telegram")({
   }),
   head: () => ({
     meta: [
-      { title: "Link Telegram — Aomi" },
+      { title: "Connect Telegram — Aomi" },
       // The code is in the URL; never send it on to another site.
       { name: "referrer", content: "no-referrer" },
     ],

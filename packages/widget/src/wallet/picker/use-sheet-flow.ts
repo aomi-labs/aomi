@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -58,7 +59,7 @@ const MERGE_ERRORS: Record<string, string> = {
   account_merge_commits_in_flight:
     "The other account has a trade in progress. Try again in a minute.",
   account_merge_in_progress:
-    "One of these accounts is being linked right now. Try again in a minute.",
+    "One of these accounts is being connected right now. Try again in a minute.",
   merge_switch_unavailable:
     "Switching isn’t available here. Merge, or sign in to that account directly.",
 };
@@ -322,7 +323,7 @@ export function useSheetFlow(
     [connectAndSign],
   );
 
-  /** Privy or Para: their own modal takes over, so the sheet steps aside. */
+  /** Privy: its own modal takes over, so the sheet steps aside. */
   const pickSocial = useCallback(
     async (connect: () => Promise<void>) => {
       const live = start();
@@ -375,7 +376,7 @@ export function useSheetFlow(
     if (previous && !accountId) close();
   }, [accountId, close]);
 
-  // Adding Privy or Para links it after their own modal closes; when that
+  // Adding Privy links it after its own modal closes; when that
   // login opens another account, offer the merge here, once per offer.
   const providerOffer = kit.accountConflict?.mergeOffer;
   const providerOfferFor = kit.accountConflict?.provider;
@@ -491,7 +492,7 @@ export function useSheetFlow(
         flowToken.current++;
         dispatch({ type: "back" });
       },
-      newAgentWallet: () => dispatch({ type: "agent" }),
+      newAgentWallet: () => startTransition(() => dispatch({ type: "agent" })),
       pick,
       pickChain,
       pickSocial,

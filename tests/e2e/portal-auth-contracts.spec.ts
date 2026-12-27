@@ -21,14 +21,12 @@ const keys = fixtureKeys;
 /** The element painted at the dialog card's centre belongs to that card. */
 const isOnTop = (dialog: Locator) =>
   dialog.evaluate((node) => {
-    // AomiSheet's dialog fills the viewport; its card is the last child.
-    const card = (node.lastElementChild as HTMLElement | null) ?? node;
-    const box = card.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
     const hit = document.elementFromPoint(
       box.left + box.width / 2,
       box.top + box.height / 2,
     );
-    return Boolean(hit && card.contains(hit));
+    return Boolean(hit && node.contains(hit));
   });
 
 test.beforeEach(async () => resetContractState());
@@ -334,7 +332,13 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     pageOrigin: portalOrigin,
     evmPrivateKeys: [keys.evm[0]!],
   });
+  // The page preloads the commit while restoring the session. Edge rejects a
+  // missing session, or the backend hides the owner's commit from a guest.
+  const commitPath = `/v1/commits/${ref}`;
+  const earlyRead = signedOut.waitForResponse(`${portalOrigin}${commitPath}`);
   await signedOut.goto(`${portalOrigin}/sign/${ref}`);
+  const earlyStatus = (await earlyRead).status();
+  expect([401, 404]).toContain(earlyStatus);
   const picker = signedOut.getByRole("dialog", { name: "Sign in to Aomi" });
   await expect(picker.getByText("To review a trade")).toBeVisible({
     timeout: 30_000,
@@ -354,7 +358,7 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     name: "Transaction request",
   });
   await expect(request).toBeVisible({ timeout: 30_000 });
-  await expect(signedOut.getByText("From CLI · 2 minutes ago")).toBeVisible();
+  await expect(signedOut.getByText("From CLI · 2 min ago")).toBeVisible();
   await expect(
     request.getByRole("region", { name: "Wallet impact", exact: true }),
   ).toBeVisible();
@@ -366,12 +370,25 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     request.getByRole("button", { name: "Reject", exact: true }),
   ).toBeVisible();
   await expect(request.getByRole("button", { name: /Approve/ })).toHaveCount(0);
-  // The page also reads before sign-in, as a guest when one is signed in.
-  const read = (await upstreamRecords()).findLast(
-    (record) => record.path === `/v1/commits/${ref}`,
+  const reads = (await upstreamRecords()).filter(
+    (record) => record.path === commitPath,
   );
-  expect(read?.principal?.sub).toBe(owner);
-  expect(read?.headers["x-thread-id"]).toBeUndefined();
+  for (const read of reads) {
+    expect(read.headers["x-thread-id"]).toBeUndefined();
+  }
+  if (earlyStatus === 404) {
+    const guest = reads.shift();
+    expect(guest?.principal?.principal_class).toBe("guest");
+    expect(guest?.principal?.sub).not.toBe(owner);
+  }
+  expect(reads.length).toBeGreaterThan(0);
+  for (const read of reads) {
+    expect(read.principal).toMatchObject({
+      sub: owner,
+      auth_source: "session",
+      principal_class: "user",
+    });
+  }
   // The side panel's review: its To sign well, no explorer link.
   await expect(
     request.getByRole("region", {
@@ -404,9 +421,7 @@ test("a sign link is login-only and returns to its review after sign-in", async 
   await expect(
     signedOut.getByRole("heading", { name: "Transaction sent" }),
   ).toBeVisible({ timeout: 30_000 });
-  await expect(signedOut.getByRole("status")).toHaveText(
-    "Sent, waiting for confirmation",
-  );
+  await expect(signedOut.getByRole("status")).toHaveText("Confirming");
   await expect(signedOut.getByLabel(/signing: signed/)).toBeVisible();
   await expect(signedOut.getByRole("button", { name: "Reject" })).toHaveCount(
     0,
@@ -498,11 +513,11 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
     .getByRole("button", { name: "Send transaction", exact: true })
     .click();
   // Approve spins in place while Aomi signs; there is no "Signing…" screen.
-  await expect(request.getByRole("button", { name: /Sending…/ })).toBeVisible({
+  await expect(request.getByRole("button", { name: /Signing…/ })).toBeVisible({
     timeout: 30_000,
   });
 
-  // "Sending…" shows as the request leaves; wait for the upstream to see it.
+  // "Signing…" shows as the request leaves; wait for the upstream to see it.
   const approve = async () =>
     (await upstreamRecords()).find(
       (record) =>

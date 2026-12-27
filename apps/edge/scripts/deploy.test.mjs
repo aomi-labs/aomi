@@ -15,6 +15,24 @@ const staging = {
 };
 
 describe("edge deploy script", () => {
+  it("tags a released Worker with the exact source revision", () => {
+    const sha = "ab".repeat(20);
+    const args = deployArgs({ ...staging, EDGE_SOURCE_SHA: sha });
+    expect(args.slice(args.indexOf("--tag"), args.indexOf("--tag") + 2)).toEqual(["--tag", sha]);
+    expect(deployArgs(staging)).not.toContain("--tag");
+    for (const invalid of ["", "main", sha.toUpperCase(), sha.slice(1)])
+      expect(() => deployArgs({ ...staging, EDGE_SOURCE_SHA: invalid })).toThrow(/EDGE_SOURCE_SHA/);
+  });
+
+  it("binds AI for HTTP Portal hosts without binding a Pages service", () => {
+    const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+    const bound = deployConfig(source, "", "", "", "", "", "portal.example");
+    const config = ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config;
+    expect(config.ai).toEqual({ binding: "AI" });
+    expect(config.services).toBeUndefined();
+    expect(deployConfig(source, "")).not.toContain('"ai":');
+  });
+
   it("binds the private Build, Portal and Landing Workers together", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const bound = deployConfig(source, "", "aomi-portal-staging", "aomi-build-staging", "", "aomi-landing-staging");
@@ -30,6 +48,8 @@ describe("edge deploy script", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const id = "9b2f30980123456789abcdef01234567";
     const bound = deployConfig(source, id, "aomi-portal-staging");
+    expect(ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config.ai).toEqual({binding:"AI"});
+    expect(ts.parseConfigFileTextToJson("wrangler.jsonc", source).config.ai).toBeUndefined();
     expect(ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config.services).toEqual([
       { binding: "PORTAL_PAGES", service: "aomi-portal-staging" },
     ]);
@@ -42,9 +62,6 @@ describe("edge deploy script", () => {
   it("passes provider settings to the deployed Worker", () => {
     const providers = {
       PRIVY_APP_ID: "privy-fixture",
-      PARA_JWT_AUDIENCE: "para-fixture",
-      PARA_JWKS_URL: "https://para.example/.well-known/jwks.json",
-      PARA_API_BASE_URL: "https://para.example",
     };
     const args = deployArgs({ ...staging, ...providers });
     for (const [name, value] of Object.entries(providers)) {

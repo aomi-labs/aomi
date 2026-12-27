@@ -75,7 +75,7 @@ narrow widths whole chips wrap onto a second line; amounts and counts never
 ellipsize, a name only when its chip alone is wider than the row); a
 holdings count draws a pile of up to three token marks, and a count draws
 the glyph the host sends (`glyph:receipt` on transactions); a passed simulation's
-moved result (`−54.79 USDT`, `+54.51 USDC`, side by side) shows on the row it
+moved result (`−54.79 USDT` to `+54.51 USDC`, one pill) shows on the row it
 folds into;
 opened rows show the host's decoded `details`. Identical consecutive reads fold
 from two into one row under the steps' own title (no count) that opens to

@@ -1,3 +1,4 @@
+import { scriptDisplay } from "@aomi-labs/client/trace";
 import type { CommitHandle } from "@aomi-labs/client";
 import {
   CliError,
@@ -54,7 +55,12 @@ export async function ask(flags: ChatFlags, text: string): Promise<void> {
   const color = Boolean(process.stderr.isTTY);
   let steps = 0;
   try {
-    for await (const step of turn.steps()) {
+    for await (let step of turn.steps()) {
+      if (step.name === "run_code") {
+        const display = scriptDisplay(step.result, step.display);
+        if (!display) continue;
+        step = { ...step, display };
+      }
       steps += 1;
       if (flags.json)
         json({

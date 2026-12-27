@@ -19,6 +19,7 @@ import {
   MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE,
 } from "@aomi-labs/client";
 import { useAomiWalletKit } from "@/wallet/context";
+import { DURATION } from "@/ui/aomi/motion";
 import { selectLegacyReviewAction, selectReviewQueue } from "./model";
 import { useSignHref } from "@/commit/sign-href";
 import { olderReviewLink, TransactionReview } from "./transaction-review";
@@ -113,6 +114,7 @@ function walletMismatchMessage(failureCode: string | null | undefined): string {
 // Progress phases (wallet prompt, network switch, waiting on a predecessor)
 // already show in the Submit button and the transaction card's progress bar.
 const NOTICE_PHASES = new Set([
+  "unavailable",
   "checking_submission",
   "rejected",
   "failed",
@@ -422,6 +424,19 @@ export function WalletReview({
     review.request,
   );
   const walletMismatch = walletAttemptState === "mismatched";
+  // The review itself says so, with the simulation's own words.
+  const wouldFail =
+    "simulation" in review.request &&
+    review.request.simulation.status === "failed";
+  // An old, unsigned manual review will never become ready. Rejection
+  // releases the queue without resubmitting or abandoning an in-flight send.
+  const canRejectUnavailable =
+    lifecycle?.phase === "unavailable" &&
+    liveCommit?.state === "needs_signature" &&
+    liveCommit.signing_mode !== "auto" &&
+    !liveCommit.action &&
+    !recoveringExistingAttempt &&
+    !liveCommit.transaction_id;
   const status = signatureAdmissionUnavailable
     ? MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE
     : walletMismatch
@@ -429,12 +444,16 @@ export function WalletReview({
           liveCommit?.wallet_attempt?.failure_code ?? liveCommit?.failure_code,
         )
       : eligibilityBlocksNewAttempt && eligibility?.state === "blocked"
-        ? `Execution blocked: ${eligibility.reason ?? "review failed"}`
+        ? wouldFail
+          ? undefined
+          : `Execution blocked: ${eligibility.reason ?? "review failed"}`
         : eligibilityBlocksNewAttempt && eligibility?.state === "unresolved"
           ? eligibility.reason
-          : lifecycle && NOTICE_PHASES.has(lifecycle.phase)
-            ? lifecycle.label
-            : refused?.reason;
+          : canRejectUnavailable
+            ? "Review unavailable. Reject this request and ask for a new review."
+            : lifecycle && NOTICE_PHASES.has(lifecycle.phase)
+              ? lifecycle.label
+              : refused?.reason;
   const statusIsRefusal = Boolean(refused) && status === refused?.reason;
   // While a send runs, progress counts the groups pinned at the click.
   const groups = batchSubmission?.batches ?? queuedBatches;
@@ -478,7 +497,10 @@ export function WalletReview({
         connect={signerSwitch.connect}
         note={signerSwitch.note}
         rejectDisabled={Boolean(
-          liveCommit && !liveCommit.action && !unanswered,
+          liveCommit &&
+            !liveCommit.action &&
+            !canRejectUnavailable &&
+            !unanswered,
         )}
         onDismiss={
           checkingSubmission && !unanswered && liveCommit && onDismiss
@@ -546,7 +568,7 @@ function ReviewPresence({ children }: { children?: ReactNode }) {
           initial={false}
           exit={{ height: 0, opacity: 0, y: -4 }}
           transition={{
-            duration: reduceMotion ? 0 : 0.24,
+            duration: reduceMotion ? 0 : DURATION.slow / 1000,
             ease: [0.22, 1, 0.36, 1],
           }}
           className="overflow-hidden"

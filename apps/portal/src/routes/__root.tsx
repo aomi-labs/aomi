@@ -4,8 +4,14 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
-import { CookieConsent, ProductAnalytics } from "@/components/analytics/analytics";
-import { SettingsInitializer } from "@/components/providers/settings-initializer";
+import {
+  CookieConsent,
+  ProductAnalytics,
+} from "@/components/analytics/analytics";
+import {
+  SettingsInitializer,
+  THEME_SCRIPT,
+} from "@/components/providers/settings-initializer";
 import { WalletProviders } from "@/components/providers/wallet-providers";
 import { GlobalError } from "@/features/errors/global-error";
 import { reportRenderError } from "@/lib/report-render-error";
@@ -34,7 +40,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "What should happen onchain? Keep your wallet, act on any protocols across chains.",
+          "What should happen onchain? Keep your wallet, act on any protocols across networks.",
       },
     ],
     links: [
@@ -82,24 +88,25 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <>
+    <div className="flex h-dvh flex-col">
       <ProductAnalytics />
       <WalletProviders>
         <SettingsInitializer>
-          <div className="portal-viewport relative h-dvh w-full overflow-hidden">
+          <div className="portal-viewport relative min-h-0 w-full flex-1 overflow-hidden">
             <Outlet />
           </div>
         </SettingsInitializer>
       </WalletProviders>
       <CookieConsent />
-    </>
+    </div>
   );
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <HeadContent />
         {/* First paint follows the system; SettingsInitializer then tracks the
             theme the app shows. Written here because route `meta` keeps one
@@ -115,7 +122,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           content="#09090b"
         />
       </head>
-      <body className="aomi-fonts font-sans antialiased">
+      <body className="aomi-fonts font-sans">
         {children}
         <Scripts />
       </body>

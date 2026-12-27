@@ -607,7 +607,6 @@ export default function RestApiProductPage({
                 <span>
                   <WalletCards aria-hidden /> wagmi
                 </span>
-                <span>Para</span>
                 <span>Privy</span>
                 <span>Safe</span>
                 <span>Turnkey</span>

@@ -13,7 +13,6 @@ const queryMocks = vi.hoisted(() => ({
   deleteBetterAuthSiwsWallet: vi.fn(),
   findAuthIdentityById: vi.fn(),
   findAomiUserById: vi.fn(),
-  findProviderSubjectOwners: vi.fn(),
   findSignalOwner: vi.fn(),
   findWalletById: vi.fn(),
   listBetterAuthSiweWallets: vi.fn(),
@@ -54,7 +53,6 @@ function primeResolutionMocks() {
   queryMocks.listBetterAuthSiweWallets.mockResolvedValue([]);
   queryMocks.listBetterAuthSiwsWallets.mockResolvedValue([]);
   queryMocks.findSignalOwner.mockResolvedValue(null);
-  queryMocks.findProviderSubjectOwners.mockResolvedValue([]);
   queryMocks.createAomiUser.mockResolvedValue({ id: "new-user" });
   queryMocks.upsertAuthIdentity.mockResolvedValue({ id: "ba-identity" });
 }
@@ -219,7 +217,7 @@ describe("deactivateAomiAccount last-factor handling", () => {
       id: "solo-user",
       betterAuthUserId: null,
     });
-    // A Para-only / SIWE-only user has exactly one login factor.
+    // A single-factor user has exactly one login factor.
     queryMocks.countLoginFactors.mockResolvedValue(1);
     queryMocks.revokeAllAuthIdentitiesForUser.mockResolvedValue(1);
     queryMocks.revokeAllWalletsForUser.mockResolvedValue(0);
@@ -249,19 +247,19 @@ describe("unlinkAuthIdentity last-factor handling", () => {
     queryMocks.withTransaction.mockImplementation(async (fn) => fn(tx));
     queryMocks.lockIdentityResolutionKeys.mockResolvedValue(undefined);
     queryMocks.findAuthIdentityById.mockResolvedValue({
-      id: "para-row",
+      id: "privy-row",
       userId: "user-a",
-      provider: "para",
-      issuerEnvironment: "para:beta",
+      provider: "privy",
+      issuerEnvironment: "privy:prod",
       tenantId: "project-a",
-      subject: "para-user",
+      subject: "privy-user",
     });
     queryMocks.countLoginFactors.mockResolvedValue(1);
 
     const { unlinkAuthIdentity } = await import("../service/account-service");
 
     await expect(
-      unlinkAuthIdentity({ userId: "user-a", identityId: "para-row" }),
+      unlinkAuthIdentity({ userId: "user-a", identityId: "privy-row" }),
     ).resolves.toBe("last_factor");
     expect(queryMocks.revokeAuthIdentity).not.toHaveBeenCalled();
     expect(queryMocks.lockIdentityResolutionKeys).toHaveBeenCalledWith(
@@ -274,12 +272,12 @@ describe("unlinkAuthIdentity last-factor handling", () => {
     queryMocks.withTransaction.mockImplementation(async (fn) => fn(tx));
     queryMocks.lockIdentityResolutionKeys.mockResolvedValue(undefined);
     queryMocks.findAuthIdentityById.mockResolvedValue({
-      id: "para-row",
+      id: "privy-row",
       userId: "user-a",
-      provider: "para",
-      issuerEnvironment: "para:beta",
+      provider: "privy",
+      issuerEnvironment: "privy:prod",
       tenantId: "project-a",
-      subject: "para-user",
+      subject: "privy-user",
     });
     queryMocks.countLoginFactors.mockResolvedValue(2);
     queryMocks.revokeAuthIdentity.mockResolvedValue(true);
@@ -287,7 +285,7 @@ describe("unlinkAuthIdentity last-factor handling", () => {
     const { unlinkAuthIdentity } = await import("../service/account-service");
 
     await expect(
-      unlinkAuthIdentity({ userId: "user-a", identityId: "para-row" }),
+      unlinkAuthIdentity({ userId: "user-a", identityId: "privy-row" }),
     ).resolves.toBe("revoked");
     expect(queryMocks.countLoginFactors).toHaveBeenCalledWith("user-a", tx);
     expect(queryMocks.revokeAuthIdentity).toHaveBeenCalledWith(

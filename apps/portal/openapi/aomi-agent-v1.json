@@ -11252,7 +11252,7 @@
                   "confirmed",
                   "done"
                 ],
-                "description": "Sent only when it informs: failed, not sent, refused, awaiting a signature or approval, in flight (`pending`, `signed`)."
+                "description": "Shows failure, refusal, a signature or approval request, a pending step (including an ordered wait), or a signed transaction."
               },
               "icon": {
                 "type": "string",
@@ -11918,7 +11918,7 @@
           },
           "label": {
             "type": "string",
-            "description": "An agent wallet's name; else the user's label or a default: the wallet app, 'Privy' or 'Para'."
+            "description": "An agent wallet's name; else the user's label or a default: the wallet app or 'Privy'."
           },
           "custom_label": {
             "type": ["string", "null"]

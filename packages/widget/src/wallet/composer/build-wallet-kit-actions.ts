@@ -90,7 +90,8 @@ export function buildWalletKitActions({
     },
     connectEvmWallet: evm.connect,
     connectSocial: async (id: string) => {
-      if (!auth.login) throw new Error("Wallet provider sign-in is not ready.");
+      if (!auth.login || id !== auth.provider)
+        throw new Error("Wallet provider sign-in is not ready.");
       await auth.login(`social-login:${id}`);
     },
     connectSolanaWallet: svm
@@ -112,6 +113,17 @@ export function buildWalletKitActions({
     disconnect: async (options) => {
       if (options?.accountId) {
         const target = accounts.find((a) => a.id === options.accountId);
+        if (
+          options.providerSignOut &&
+          (!target ||
+            target.provider !== auth.provider ||
+            (target.walletKind !== "embedded" &&
+              target.walletKind !== "smart_account"))
+        ) {
+          throw new Error(
+            "The selected account does not belong to this provider.",
+          );
+        }
         if (target?.family === "evm") {
           await evm.disconnect(target.id);
         }

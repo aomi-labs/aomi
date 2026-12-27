@@ -1,47 +1,73 @@
+import type { ReactNode } from "react";
 import {
   aomiButton,
   ListGroup,
   PackageTile,
   StatusPill,
-  UnverifiedAgentMark,
+  TelegramMark,
   VerificationMark,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
-import type { ReactNode } from "react";
 import {
-  CaretRightIcon,
+  ArrowSquareOutIcon,
   CodeIcon,
   GlobeIcon,
-  PaperPlaneTiltIcon,
   PlusIcon,
   TerminalIcon,
 } from "@aomi-labs/widget/icons";
+import {
+  Chip,
+  EmptyState,
+  formatCount,
+  Notice,
+  RowCaret,
+} from "@aomi-labs/widget/controls";
 
 import { UrlLink as Link } from "@/components/url-link";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
-
 import { ListPanel } from "@/components/control-plane/list-panel";
-import { useChannelUsernames } from "@/features/operate/channel-names";
+import {
+  LoadingPage,
+  pageFrame,
+} from "@/components/control-plane/page";
+import { useActivity } from "@/features/operate/activity";
+import { useChannelDetails } from "@/features/operate/channel-names";
 
-import { agentPackageRows, PackageItem } from "./agent-packages";
+import { HourlyChart } from "./activity-chart";
+import {
+  agentPackageRows,
+  usedPackages,
+  type AgentPackageRow,
+} from "./agent-packages";
 import { Chains } from "./chains";
-import { agentPackageIds, agentsUsingPackage, shortName, type Agent, type Publisher } from "./client";
-import { useAgents, usePackageCatalog, usePackages, usePublisher } from "./hooks";
+import {
+  agentPackageIds,
+  agentsUsingPackage,
+  shortName,
+  type Agent,
+  type AgentName,
+  type Publisher,
+} from "./client";
+import {
+  useAgents,
+  useCodes,
+  usePackageCatalog,
+  usePackages,
+  usePublisher,
+} from "./hooks";
+import { OwnedPackages } from "./owned-packages";
 import {
   AgentMark,
-  NameChip,
+  AgentMarks,
   Card,
   Cell,
-  EmptyRow,
+  Dim,
   ListHeader,
   Mono,
+  More,
+  PackageMarks,
   Row,
-  packageKind,
-  plural,
+  ROW_LINK,
+  Tile,
 } from "./ui";
 
 const AGENT_STATUS: Record<
@@ -60,344 +86,326 @@ export function agentStatus({ status, ready }: Agent["agent"]) {
   return AGENT_STATUS[status];
 }
 
-/** A package's state in its publisher's list. */
-export function packageStatus(pkg: Publisher["packages"][number]): {
-  label: string;
-  tone: StatusTone;
-} {
-  if (!pkg.active) return { label: "Off", tone: "warning" };
-  if (pkg.live_release == null) return { label: "No release live", tone: "neutral" };
-  return { label: "Live", tone: "success" };
-}
-
-const CHANNELS: Record<string, string> = {
-  telegram: "Telegram",
-  widget: "Widget",
-  page: "Page",
-  sdk: "SDK and API",
-  api: "SDK and API",
-  discord: "Discord",
+const CHANNELS: Record<string, { label: string; icon: ReactNode }> = {
+  telegram: { label: "Telegram", icon: <TelegramMark className="size-3.5" /> },
+  widget: { label: "Widget", icon: <CodeIcon aria-hidden /> },
+  page: { label: "Page", icon: <GlobeIcon aria-hidden /> },
+  sdk: { label: "SDK and API", icon: <TerminalIcon aria-hidden /> },
+  api: { label: "SDK and API", icon: <TerminalIcon aria-hidden /> },
+  discord: { label: "Discord", icon: <GlobeIcon aria-hidden /> },
 };
 
 /** A channel kind as the UI names it. */
-export const channelLabel = (kind: string) => CHANNELS[kind] ?? kind;
+export const channelLabel = (kind: string) => CHANNELS[kind]?.label ?? kind;
 
-/** The row title's link covers the whole row. */
-const ROW_LINK =
-  "after:absolute after:inset-0 after:content-[''] hover:underline";
-
-const CHANNEL_ICON: Record<string, ReactNode> = {
-  telegram: <PaperPlaneTiltIcon aria-hidden />,
-  widget: <CodeIcon aria-hidden />,
-  page: <GlobeIcon aria-hidden />,
-  sdk: <TerminalIcon aria-hidden />,
-  api: <TerminalIcon aria-hidden />,
-};
-
-/** A channel's mark: its kind's glyph on a grey tile, as a row's leading mark. */
-export function ChannelMark({ kind }: { kind: string }) {
-  return (
-    <span
-      aria-hidden
-      className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-8 shrink-0 items-center justify-center [&_svg]:size-4"
-    >
-      {CHANNEL_ICON[kind] ?? <GlobeIcon aria-hidden />}
-    </span>
+/** A channel's mark, as a row's leading mark. */
+export const ChannelMark = ({ kind }: { kind: string }) =>
+  kind === "telegram" ? (
+    <TelegramMark size={32} />
+  ) : (
+    <Tile>{CHANNELS[kind]?.icon ?? <GlobeIcon />}</Tile>
   );
-}
 
-const RowChevron = () => (
-  <CaretRightIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
-);
-
-/** A muted cell text, for empty states inside a column. */
-const Quiet = ({ children }: { children: ReactNode }) => (
-  <span className="text-aomi-muted truncate type-meta">{children}</span>
-);
-
-/** The kinds of an agent's channels, each with its icon. */
-function ChannelKinds({ channels }: { channels: Agent["channels"] }) {
-  const kinds = [...new Set(channels.map((channel) => channel.kind))];
+/** The kinds of an agent's channels, each a tag with its mark. */
+export function ChannelTags({ channels }: { channels: Agent["channels"] }) {
+  const labels = [
+    ...new Map(
+      channels.map(({ kind }) => [channelLabel(kind), kind]),
+    ).entries(),
+  ];
+  if (labels.length === 0) return <Dim>No channels yet</Dim>;
   return (
-    <span className="text-aomi-fg flex min-w-0 items-center gap-1.5 type-meta [&_svg]:text-aomi-muted [&_svg]:size-3.5 [&_svg]:shrink-0">
-      {kinds.map((kind, index) => (
-        <span key={kind} className="flex min-w-0 items-center gap-1.5">
-          {index > 0 ? <span className="text-aomi-muted">+</span> : null}
-          {CHANNEL_ICON[kind] ?? <GlobeIcon aria-hidden />}
-          <span className="truncate">{channelLabel(kind)}</span>
-        </span>
+    <span className="flex min-w-0 flex-wrap gap-1.5">
+      {labels.map(([label, kind]) => (
+        <Chip key={kind} round icon={CHANNELS[kind]?.icon ?? <GlobeIcon />}>
+          {label}
+        </Chip>
       ))}
     </span>
   );
 }
 
-const AGENT_COLUMNS = [
-  { label: "Channels", width: 150 },
-  { label: "Packages", width: 100 },
-  { label: "Chains", width: 96 },
-  { label: "Status", width: 120 },
-];
+/** What names an agent's channel, the line under it, and its bot id when that
+ * is not already the name. */
+export function channelText(
+  channel: Agent["channels"][number],
+  details: ReturnType<typeof useChannelDetails>,
+) {
+  const known = details.get(channel.external_bot_id);
+  return {
+    title: known?.username ? `@${known.username}` : channel.external_bot_id,
+    description: [channelLabel(channel.kind), known?.chats]
+      .filter(Boolean)
+      .join(" · "),
+    botId: known?.username ? channel.external_bot_id : null,
+  };
+}
+
+/** Whether people can reach an agent through a channel. */
+export const ChannelState = ({ live }: { live: boolean }) => (
+  <StatusPill tone={live ? "success" : "neutral"} dot={live}>
+    {live ? "Connected" : "Off"}
+  </StatusPill>
+);
+
+/** Every channel of every agent, each a way to where it is managed. */
+function Channels({ agents }: { agents: (Agent | undefined)[] }) {
+  const details = useChannelDetails();
+  const channels = agents.flatMap((agent) =>
+    (agent?.channels ?? []).map((channel) => ({ channel, agent: agent!.agent })),
+  );
+  return (
+    <Card
+      title="Where people reach them"
+      count={channels.length || undefined}
+      action={<More href="/channels">Channels</More>}
+      className={
+        channels.length
+          ? "grid gap-3 divide-y-0 rounded-none border-0 bg-transparent @xl:grid-cols-2"
+          : undefined
+      }
+    >
+      {channels.length === 0 ? (
+        <EmptyState compact title="No channels yet" />
+      ) : (
+        channels.map(({ channel, agent }) => {
+          const { title, description } = channelText(channel, details);
+          return (
+            <article
+              key={channel.id}
+              className="border-aomi-border bg-aomi-raised rounded-card hover:border-aomi-muted-soft relative flex min-h-[66px] min-w-0 items-center gap-3 border px-4 py-2.5 transition-colors"
+            >
+              <ChannelMark kind={channel.kind} />
+              <div className="min-w-0 flex-1">
+                <h3 className="type-row truncate">
+                  <Link href="/channels" className={ROW_LINK}>
+                    {title}
+                  </Link>
+                </h3>
+                <p className="type-meta text-aomi-muted flex min-w-0 items-start gap-1.5">
+                  <AgentMark id={agent.id} size={16} />
+                  <span className="min-w-0">
+                    {agent.display_name} · {description}
+                  </span>
+                </p>
+              </div>
+              <ChannelState live={channel.live} />
+            </article>
+          );
+        })
+      )}
+    </Card>
+  );
+}
+
+const New = ({ kind }: { kind: "agent" | "package" }) => (
+  <Link
+    href={`/new?start=${kind}`}
+    className={aomiButton({ variant: "primary" })}
+  >
+    <PlusIcon />
+    New {kind}
+  </Link>
+);
 
 function AgentList({ publisher }: { publisher: Publisher }) {
   const details = useAgents(publisher.agents.map((agent) => agent.id));
-  const usernames = useChannelUsernames();
-  const rows = publisher.agents.map((agent, index) => ({
-    agent,
-    detail: details[index],
-  }));
-  const channels = details.flatMap((agent) =>
-    (agent?.channels ?? []).map((channel) => ({
-      channel,
-      agent: agent!.agent.display_name,
-    })),
-  );
+  const catalog = usePackageCatalog();
+  const activity = useActivity();
   return (
     <>
-      <section className="flex flex-col gap-2">
-        <ListGroup>
-          <ListPanel
-            items={rows}
-            itemKey={({ agent }) => agent.id}
-            noun="agent"
-            label="Agents"
-            header={<ListHeader title="Agent" columns={AGENT_COLUMNS} chevron />}
-            searchText={({ agent }) => [agent.id, agent.display_name]}
-            empty={<EmptyRow>No agents yet</EmptyRow>}
-            renderItem={({ agent, detail }) => {
-              const config = detail?.live?.manifest;
-              const status = agentStatus(agent);
-              return (
-                <Row
-                  leading={<AgentMark />}
-                  label={
-                    <Link
-                      href={`/agents/${shortName(agent.id)}`}
-                      className={ROW_LINK}
-                    >
-                      {agent.display_name}
-                    </Link>
-                  }
-                  hint={
-                    <>
-                      <Mono>{agent.id}</Mono>{" "}
-                      {agent.includes_unverified && <UnverifiedAgentMark />}
-                    </>
-                  }
-                >
-                  <Cell width={150}>
-                    {!detail ? null : detail.channels.length ? (
-                      <ChannelKinds channels={detail.channels} />
-                    ) : (
-                      <Quiet>No channels yet</Quiet>
-                    )}
-                  </Cell>
-                  <Cell width={100}>
-                    {config ? (
-                      <span className="type-meta">
-                        {agentPackageIds(config).length}
-                      </span>
-                    ) : null}
-                  </Cell>
-                  <Cell width={96}>
-                    {config ? <Chains chains={config.chains} compact /> : null}
-                  </Cell>
-                  <Cell width={120}>
-                    <StatusPill
-                      tone={status.tone}
-                      dot={status.tone === "success"}
-                    >
-                      {status.label}
-                    </StatusPill>
-                  </Cell>
-                  <RowChevron />
-                </Row>
-              );
-            }}
-          />
-        </ListGroup>
-        <p className="type-meta text-aomi-muted px-0.5">
-          Choose Agent in <Link href="/new" className="underline">New</Link> or publish an entry from <Mono>aomi.yaml</Mono> with the CLI. Build holds
-          channel tokens and tracks the live release.{" "}
-          <a
-            href="https://aomi.dev/docs"
-            target="_blank"
-            rel="noreferrer"
-            className="text-aomi-fg font-medium hover:underline"
-          >
-            How agents are configured
-          </a>
-        </p>
-      </section>
-      <Card
-        title="Channels"
-        count={channels.length || undefined}
-        action={
-          <Link
-            href="/channels"
-            className="type-meta text-aomi-muted hover:text-aomi-fg"
-          >
-            Manage channels
-          </Link>
-        }
-      >
+      <ListGroup>
         <ListPanel
-          items={channels}
-          itemKey={({ channel }) => channel.id}
-          noun="channel"
-          label="Channels"
-          searchText={({ channel, agent }) => [
-            channel.external_bot_id,
-            usernames.get(channel.external_bot_id),
-            channelLabel(channel.kind),
+          items={publisher.agents.map((agent, index) => ({
             agent,
+            detail: details[index],
+          }))}
+          itemKey={({ agent }) => agent.id}
+          noun="agent"
+          label="Agents"
+          searchFrom={2}
+          searchText={({ agent }) => [agent.id, agent.display_name]}
+          filters={[
+            { value: "all", label: "All", match: () => true },
+            { value: "live", label: "Live", match: ({ agent }) => agent.ready },
+            {
+              value: "not-live",
+              label: "Not live",
+              match: ({ agent }) => !agent.ready,
+            },
           ]}
-          searchFrom={9}
-          empty={<EmptyRow>No channels yet</EmptyRow>}
-          renderItem={({ channel, agent }) => {
-            const username = usernames.get(channel.external_bot_id);
+          header={
+            <ListHeader
+              title="Agent"
+              columns={[
+                { label: "Channels", width: 184 },
+                { label: "Packages", width: 84 },
+                { label: "Networks", width: 80 },
+                { label: "Chats, 24 hours", width: 124 },
+                { label: "Status", width: 118 },
+              ]}
+              chevron
+            />
+          }
+          action={<New kind="agent" />}
+          empty={
+            <EmptyState
+              compact
+              title="No agents yet"
+              action={<New kind="agent" />}
+            />
+          }
+          renderItem={({ agent, detail }) => {
+            const config = detail?.live?.manifest;
+            const packages = usedPackages(
+              detail,
+              publisher.packages,
+              catalog.data,
+            );
+            const day = activity.agents.get(agent.id)?.metrics;
+            const status = agentStatus(agent);
             return (
               <Row
-                leading={<ChannelMark kind={channel.kind} />}
-                label={username ? `@${username}` : channel.external_bot_id}
-                hint={
-                  <>
-                    {channelLabel(channel.kind)}
-                    {username ? (
-                      <>
-                        {" · "}
-                        <Mono>{channel.external_bot_id}</Mono>
-                      </>
-                    ) : null}
-                  </>
-                }
-              >
-                <Cell width={144}>
-                  <AgentChip name={agent} />
-                </Cell>
-                <Cell width={132}>
-                  <StatusPill
-                    tone={channel.live ? "success" : "neutral"}
-                    dot={channel.live}
+                leading={<AgentMark id={agent.id} />}
+                label={
+                  <Link
+                    href={`/agents/${shortName(agent.id)}`}
+                    className={ROW_LINK}
                   >
-                    {channel.live ? "Connected" : "Off"}
+                    {agent.display_name}
+                  </Link>
+                }
+                hint={<Mono>{agent.id}</Mono>}
+              >
+                <Cell width={184}>
+                  {detail ? <ChannelTags channels={detail.channels} /> : null}
+                </Cell>
+                <Cell width={84}>
+                  {config ? (
+                    <span className="flex items-center gap-2">
+                      <PackageMarks packages={packages} />
+                      <Dim>{packages.length}</Dim>
+                    </span>
+                  ) : detail ? (
+                    <Dim>–</Dim>
+                  ) : null}
+                </Cell>
+                <Cell width={80}>
+                  {config?.chains.length ? (
+                    <Chains chains={config.chains} compact />
+                  ) : detail ? (
+                    <Dim>–</Dim>
+                  ) : null}
+                </Cell>
+                <Cell width={124}>
+                  <span className="flex items-end gap-2.5">
+                    <HourlyChart
+                      values={day?.chatsHourly}
+                      noun="chat"
+                      height={22}
+                      // Above the row's link, so its bars can be pointed at.
+                      className="z-10 w-20"
+                    />
+                    <span className="type-control tabular-nums">
+                      {formatCount(day?.chats24h)}
+                    </span>
+                  </span>
+                </Cell>
+                <Cell width={118}>
+                  <StatusPill
+                    tone={status.tone}
+                    dot={status.tone === "success"}
+                  >
+                    {status.label}
                   </StatusPill>
                 </Cell>
-                <Cell width={96} end>
-                  <Link
-                    href="/channels"
-                    className={aomiButton({ size: "sm" })}
-                  >
-                    Manage
-                  </Link>
-                </Cell>
+                <RowCaret />
               </Row>
             );
           }}
         />
-      </Card>
+      </ListGroup>
+      <Channels agents={details} />
+      <a
+        href="https://aomi.dev/docs"
+        target="_blank"
+        rel="noreferrer"
+        className="type-control text-aomi-muted hover:text-aomi-fg flex items-center gap-1 self-start"
+      >
+        How agents are configured
+        <ArrowSquareOutIcon className="size-3" aria-hidden />
+      </a>
     </>
   );
 }
 
-/** An agent's name in a chip, after its 16px mark. */
-function AgentChip({ name }: { name: string }) {
-  return (
-    <NameChip leading={<AgentMark size={16} />}>{name}</NameChip>
-  );
+/** The agents that use a package: one by name, more as marks. */
+function UsedBy({ agents }: { agents: AgentName[] }) {
+  if (agents.length === 0) return <Dim>No agent yet</Dim>;
+  if (agents.length === 1)
+    return (
+      <Chip round icon={<AgentMark id={agents[0].id} size={16} />}>
+        <span className="truncate">{agents[0].display_name}</span>
+      </Chip>
+    );
+  return <AgentMarks agents={agents} />;
 }
 
-/** The agents that use a package: one as a chip, more as a count. */
-function UsedBy({ names }: { names: string[] }) {
-  if (names.length === 0) return <Quiet>No agent yet</Quiet>;
-  if (names.length === 1) return <AgentChip name={names[0]} />;
-  return <span className="type-meta">{plural(names.length, "agent")}</span>;
-}
-
-const PACKAGE_COLUMNS = [
-  { label: "Runs as", width: 112 },
-  { label: "Contents", width: 120 },
-  { label: "Used by", width: 140 },
-  { label: "Status", width: 120 },
-];
-
-/** A package id with its publisher muted, and Aomi's mark. */
-function PackageName({ id, verified }: { id: string; verified: boolean }) {
-  return (
-    <>
-      <span className="text-aomi-muted font-normal">
-        {id.slice(0, id.indexOf("/") + 1)}
-      </span>
-      {shortName(id)} <VerificationMark verified={verified} />
-    </>
-  );
-}
-
-type OwnedPackage = {
-  pkg: Publisher["packages"][number];
-  chains: string[];
-  detail: ReturnType<typeof usePackages>[number];
-};
-
-const isLive = (pkg: Publisher["packages"][number]) =>
-  packageStatus(pkg).tone === "success";
-
-function OwnedPackageRow({
-  item: { pkg, detail, chains },
+/** Packages of other publishers that this publisher's agents use. */
+function OthersPackages({
+  rows,
   usedBy,
 }: {
-  item: OwnedPackage;
-  usedBy: string[];
+  rows: AgentPackageRow[];
+  usedBy: (id: string) => ReactNode;
 }) {
-  const status = packageStatus(pkg);
-  const live = detail?.live;
+  if (rows.length === 0) return null;
   return (
-    <Row
-      leading={<PackageTile iconUrl={pkg.icon_url} />}
-      label={
-        <Link href={`/packages/${shortName(pkg.id)}`} className={ROW_LINK}>
-          <PackageName id={pkg.id} verified={pkg.verified} />
-        </Link>
-      }
-      hint={
-        <>
-          {pkg.listing === "delisted" ? "Removed by Aomi" : detail?.package.description}
-          {chains.length > 0 && <Chains chains={chains} compact />}
-        </>
-      }
-    >
-      <Cell width={112}>
-        {live ? (
-          <span className="type-meta">{packageKind(live.tools.length)}</span>
-        ) : null}
-      </Cell>
-      <Cell width={120}>
-        {live ? (
-          <span className="type-meta truncate">
-            {live.tools.length
-              ? `${plural(live.skills.length, "skill")} · ${plural(live.tools.length, "tool")}`
-              : plural(live.skills.length, "skill")}
-          </span>
-        ) : null}
-      </Cell>
-      <Cell width={140}>
-        <UsedBy names={usedBy} />
-      </Cell>
-      <Cell width={120}>
-        <StatusPill tone={status.tone} dot={status.tone === "success"}>
-          {status.label}
-        </StatusPill>
-      </Cell>
-      <RowChevron />
-    </Row>
+    <Card title="From other publishers" count={rows.length}>
+      <ListPanel
+        items={rows}
+        itemKey={(row) => row.id}
+        noun="package"
+        label="Packages from other publishers"
+        searchText={(row) => [
+          row.display_name,
+          row.id,
+          row.description,
+          ...row.tags,
+        ]}
+        header={
+          <ListHeader
+            title="Package"
+            columns={[
+              { label: "Networks", width: 80 },
+              { label: "Used by", width: 120 },
+            ]}
+          />
+        }
+        empty={null}
+        renderItem={(row) => (
+          <Row
+            leading={<PackageTile id={row.id} iconUrl={row.icon_url} />}
+            label={
+              <>
+                {row.display_name} <VerificationMark verified={row.verified} />
+              </>
+            }
+            hint={
+              row.description === row.id
+                ? `by ${row.id.split("/")[0]}`
+                : `by ${row.id.split("/")[0]} · ${row.description}`
+            }
+          >
+            <Cell width={80}>
+              {row.chains.length ? <Chains chains={row.chains} compact /> : null}
+            </Cell>
+            <Cell width={120}>{usedBy(row.id)}</Cell>
+          </Row>
+        )}
+      />
+    </Card>
   );
-}
-
-/** The same agents use every row: say it once in the header, not per row. */
-function sameUsers(lists: string[][]): string[] | null {
-  const first = lists[0];
-  if (!first) return null;
-  const key = (names: string[]) => [...names].sort().join("\n");
-  return lists.every((names) => key(names) === key(first)) ? first : null;
 }
 
 function PackageList({ publisher }: { publisher: Publisher }) {
@@ -405,137 +413,57 @@ function PackageList({ publisher }: { publisher: Publisher }) {
   const catalog = usePackageCatalog();
   const details = usePackages(packages.map((pkg) => pkg.id));
   const agents = useAgents(publisher.agents.map((agent) => agent.id));
-  const usedBy = (id: string) => agentsUsingPackage(agents, id);
-  const owned: OwnedPackage[] = packages.map((pkg, index) => ({
-    pkg,
-    detail: details[index],
-    chains: details[index]?.live?.chains ?? catalog.data?.get(pkg.id)?.chains ?? [],
-  }));
-  // Packages of other publishers that this publisher's agents use. Their
-  // display metadata comes from the same public catalog as the agent page.
-  const foreignIds = [
+  const secret = packages.filter((pkg) => !pkg.listed);
+  const codes = useCodes(secret.map((pkg) => pkg.id));
+  const usedBy = (id: string) => (
+    <UsedBy agents={agentsUsingPackage(agents, id)} />
+  );
+  // The agent configs say which of them are in use; their display metadata
+  // comes from the same public catalog as the agent page.
+  const others = [
     ...new Set(
       agents.flatMap((agent) => agentPackageIds(agent?.live?.manifest)),
     ),
   ].filter((id) => !packages.some((pkg) => pkg.id === id));
-  const foreign = agentPackageRows(foreignIds, [], [], catalog.data);
-  const shared = sameUsers(foreignIds.map(usedBy));
-
   return (
     <>
-      <Card title="Your packages" count={packages.length}>
-        <ListPanel
-          items={owned}
-          itemKey={({ pkg }) => pkg.id}
-          noun="package"
-          label="Your packages"
-          header={
-            <ListHeader title="Package" columns={PACKAGE_COLUMNS} chevron />
-          }
-          searchText={({ pkg, detail }) => [
-            pkg.id,
-            pkg.display_name,
-            detail?.package.description,
-          ]}
-          filters={[
-            { value: "all", label: "All", match: () => true },
-            { value: "live", label: "Live", match: ({ pkg }) => isLive(pkg) },
-            {
-              value: "not-live",
-              label: "Not live",
-              match: ({ pkg }) => !isLive(pkg),
-            },
-          ]}
-          empty={
-            <EmptyRow description="Packages you list appear in the Library in Aomi Chat once they are live.">
-              No packages yet
-            </EmptyRow>
-          }
-          renderItem={(item) => (
-            <OwnedPackageRow item={item} usedBy={usedBy(item.pkg.id)} />
-          )}
+      <Card title="Yours" count={packages.length} action={<New kind="package" />}>
+        <OwnedPackages
+          items={packages.map((pkg, index) => ({
+            pkg,
+            detail: details[index],
+            codes: codes[secret.indexOf(pkg)]?.filter(
+              (code) => !code.revoked_at,
+            ).length,
+            chains:
+              details[index]?.live?.chains ??
+              catalog.data?.get(pkg.id)?.chains ??
+              [],
+          }))}
+          usedBy={usedBy}
         />
       </Card>
-      {foreign.length ? (
-        <Card
-          title="From other publishers"
-          count={foreign.length}
-          help="Packages other publishers made that your agents use. Their pages are in the Library in Aomi Chat."
-          action={
-            shared?.length ? (
-              <span className="type-meta text-aomi-muted flex items-center gap-1.5 max-sm:hidden">
-                Used by <UsedBy names={shared} />
-              </span>
-            ) : null
-          }
-          // A phone has no room beside the title: the line moves under the list.
-          footer={
-            shared?.length ? (
-              <span className="flex items-center gap-1.5 sm:hidden">
-                Used by <UsedBy names={shared} />
-              </span>
-            ) : null
-          }
-        >
-          <ListPanel
-            items={foreign}
-            itemKey={(row) => row.id}
-            noun="package"
-            label="Packages from other publishers"
-            layout="rows"
-            searchText={(row) => [
-              row.display_name,
-              row.id,
-              row.id.split("/")[0],
-              row.description,
-              ...row.tags,
-            ]}
-            empty={null}
-            renderItem={(row) => (
-              <PackageItem
-                row={row}
-                trailing={shared ? null : <UsedBy names={usedBy(row.id)} />}
-              />
-            )}
-          />
-        </Card>
-      ) : null}
-      {packages.length ? (
-        <p className="type-meta text-aomi-muted text-center">
-          Packages you list appear in the Library in Aomi Chat once they are
-          live.
-        </p>
-      ) : null}
+      <OthersPackages
+        rows={agentPackageRows(others, [], [], catalog.data)}
+        usedBy={usedBy}
+      />
     </>
   );
 }
 
 /** One of the publisher's two lists: its agents, or its packages. */
 export function InventoryView({ only }: { only: "agents" | "packages" }) {
-  const { data, error, isPending } = usePublisher();
+  const { data, error, isPending, refetch } = usePublisher();
   if (isPending)
-    return <LoadingPanel label="Loading your agents and packages…" />;
-  if (error) return <ErrorPanel message={error.message} />;
+    return <LoadingPage label="Loading your agents and packages" />;
+  if (error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void refetch()}>{error.message}</Notice>
+      </div>
+    );
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title={only === "agents" ? "Agents" : "Packages"}
-        description={
-          <p>
-            {only === "agents"
-              ? "An agent is Aomi set up for your users: a voice, the packages it may use, wallet rules and the channels people reach it through. It holds no code."
-              : "A package bundles skills, tools and guards. People turn it on in chat, and agents use it."}
-          </p>
-        }
-        actions={
-          only === "packages" ? (
-            <Link href="/new" className={aomiButton({ variant: "primary" })}>
-              <PlusIcon />
-              New package
-            </Link>
-          ) : null
-        }
-      />
       {only === "agents" ? (
         <AgentList publisher={data} />
       ) : (

@@ -16,6 +16,7 @@ import type {
 import { API_PATHS } from "@/lib/api-paths";
 import { HttpRequestError, readJsonResponse } from "@/lib/request-retry";
 import { buildFetch } from "@/lib/session-expiry";
+import { shortDigest } from "@aomi-labs/widget/controls";
 
 export type {
   ActivationCode,
@@ -72,26 +73,23 @@ export function agentPackageIds(config?: NonNullable<Agent["live"]>["manifest"])
   return [...new Set([...(config?.packages ?? []), ...(config?.defaults ?? [])])];
 }
 
-export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): string[] {
+export type AgentName = Pick<Agent["agent"], "id" | "display_name">;
+
+export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): AgentName[] {
   return agents.flatMap((agent) => {
     const config = agent?.live?.manifest;
     return agent && (config?.packages.includes(id) || config?.defaults?.includes(id))
-      ? [agent.agent.display_name]
+      ? [agent.agent]
       : [];
   });
 }
 
-/** A release digest's first six hex digits; "—" when there is none (an agent
- * config migrated in without a file). */
-export const digestLabel = (digest: string | null | undefined) =>
-  digest ? digest.replace(/^sha256:/, "").slice(0, 6) : "—";
-
-/** `#14 · a3f9c1`: a release number and its digest label; just `#1` without a digest. */
+/** `#14 · a3f9c12`: a release number and its digest label; just `#1` without a digest. */
 export function releaseLabel(release: {
   number: number;
   digest: string | null | undefined;
 }): string {
-  return release.digest ? `#${release.number} · ${digestLabel(release.digest)}` : `#${release.number}`;
+  return release.digest ? `#${release.number} · ${shortDigest(release.digest)}` : `#${release.number}`;
 }
 
 export const fetchPublisher = () =>
@@ -252,7 +250,7 @@ export async function buildBundle(input: {
   return { bundle: await response.blob(), tests: Number(response.headers.get("x-aomi-tests")), digest: response.headers.get("x-aomi-digest") };
 }
 
-type PublishedRelease = {release: { number: number }; warnings?: string[]};
+type PublishedRelease = {release: { number: number; digest?: string }; warnings?: string[]};
 export const publishBundle = (id:string, bundle:Blob) =>
   json<PublishedRelease>(paths.packageReleases(id),"Publish package",{method:"POST",body:bundle});
 
