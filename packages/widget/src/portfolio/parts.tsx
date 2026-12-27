@@ -146,7 +146,7 @@ export function PositionHeading({
 }: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
   const market = perpMarket(position);
   if (!market || !position.perp) return positionTitle(position, names);
-  const long = market.side === "long";
+  const long = market.leg.role === "long";
   const Arrow = long ? ArrowUpIcon : ArrowDownIcon;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -197,10 +197,6 @@ export function PerpPnl({
   );
 }
 
-export function networkIcon(network: string) {
-  return traceIcon("chain:" + network);
-}
-
 export const placeMark = ({
   location,
   chain,
@@ -218,7 +214,7 @@ export const placeName = ({
   location ? serviceName(location) : tokenChainLabel(chain);
 
 export function ChainLabel({ chain }: { chain: string }) {
-  const Mark = networkIcon(chain);
+  const Mark = traceIcon("chain:" + chain);
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
       <Mark aria-hidden className="size-3 shrink-0" />
@@ -264,7 +260,7 @@ export function WalletLabel({
 }
 
 export const chainMark = (chain: string) => {
-  const Mark = networkIcon(chain);
+  const Mark = traceIcon("chain:" + chain);
   return <Mark aria-hidden className="size-3" />;
 };
 

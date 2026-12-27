@@ -505,7 +505,7 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
       expect(selected.unpriced).toBe(0);
       expect(perpMarket(trade)).toMatchObject({
         symbol: "ETH",
-        side: "short",
+        leg: { role: "short" },
         amount: 2.5,
         leverage: 10,
       });

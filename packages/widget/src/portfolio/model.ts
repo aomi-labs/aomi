@@ -24,6 +24,7 @@ import {
   type PortfolioWallet,
   tokenChainLabel,
 } from "@aomi-labs/client";
+import { networkName } from "@/icons/service-mark";
 
 /**
  * The Portfolio page's view of `GET /v1/portfolio`: every wallet's tokens and
@@ -181,12 +182,9 @@ export function positionNetwork(position: PortfolioPosition) {
     : (position.chain ?? "");
 }
 
-export const networkLabel = (network: string) =>
-  network.charAt(0).toUpperCase() + network.slice(1);
-
 export const positionPlace = (position: PortfolioPosition) =>
   position.location
-    ? networkLabel(position.location.network)
+    ? networkName(position.location.network)
     : tokenChainLabel(position.chain ?? "");
 
 export function perpMarket(position: PortfolioPosition) {
@@ -205,7 +203,6 @@ export function perpMarket(position: PortfolioPosition) {
     symbol: position.location
       ? legSymbol(leg)
       : (perpMarkets.get(leg.asset) ?? legSymbol(leg)),
-    side: leg.role,
     amount: leg.amount,
     location: position.location,
     leverage,
@@ -247,7 +244,7 @@ export function positionTitle(
 ): string {
   const market = perpMarket(position);
   if (market && (position.perp || !position.name))
-    return `${market.symbol} ${market.side}`;
+    return `${market.symbol} ${market.leg.role}`;
   if (position.name) return position.name;
   const assets = distinctSymbols(
     position.legs.filter((leg) =>
@@ -829,7 +826,6 @@ export type PortfolioView = {
   net: number;
   accounts: ServiceAccountRow[];
   failedServices: AomiServiceLocation[];
-  serviceTotal: number;
   hasPricedToken: boolean;
   hasPricedPosition: boolean;
   tokensTotal: number;
@@ -866,7 +862,6 @@ export function portfolioView(
     net: 0,
     accounts: [],
     failedServices: [],
-    serviceTotal: 0,
     hasPricedToken: false,
     hasPricedPosition: false,
     tokensTotal: 0,
@@ -930,7 +925,7 @@ export function portfolioView(
       for (const account of service.accounts) {
         view.accounts.push({ ...row, account, location, coverage });
         if (location.network === "mainnet") {
-          view.serviceTotal += account.usd ?? 0;
+          view.net += account.usd ?? 0;
           view.assets += Math.max(account.usd ?? 0, 0);
           view.debt += Math.max(-(account.usd ?? 0), 0);
           view.unpriced += Math.max(
@@ -1004,7 +999,7 @@ export function portfolioView(
     byValue(positionValue(a.position), positionValue(b.position)),
   );
   view.assets += view.tokensTotal;
-  view.net = view.tokensTotal + view.positionsTotal + view.serviceTotal;
+  view.net += view.tokensTotal + view.positionsTotal;
   return view;
 }
 
@@ -1091,12 +1086,7 @@ export function chainValues(
       inventory.add(key);
       add(
         key,
-        service.location.network === "mainnet"
-          ? service.accounts.reduce(
-              (sum, account) => sum + (account.usd ?? 0),
-              0,
-            )
-          : 0,
+        service.accounts.reduce((sum, account) => sum + (account.usd ?? 0), 0),
       );
     }
     for (const group of read.packages)
