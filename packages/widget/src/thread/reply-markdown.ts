@@ -20,7 +20,7 @@ const skip = new Set([
   "imageReference",
   "definition",
 ]);
-const visuals = ["chart", "mermaid", "plan"];
+const visuals = ["chart", "mermaid"];
 const literal = (value: string): Node => ({ type: "text", value });
 
 // Notes, link captions and overflow text cannot host interactive reply labels.
@@ -137,10 +137,6 @@ export function remarkReply({ running = false, notes = false } = {}) {
     const prompts = takeReplyPrompts(tree, source);
     visit(tree);
     resolvePlainLabels(tree);
-    // Attach only a plan that passed the same fence and size checks as the cards.
-    const plan = tree.children?.findLast(
-      (node) => node.data?.hProperties["data-reply-block"] === "plan",
-    )?.data?.hProperties["data-reply-body"];
     if (offer && !running)
       tree.children!.push({
         type: "offerSignIn",
@@ -149,7 +145,6 @@ export function remarkReply({ running = false, notes = false } = {}) {
           hProperties: {
             "data-offer-sign-in": "",
             "data-offer-others": prompts.slice(0, 2).join("\n"),
-            "data-offer-plan": plan ?? "",
           },
         },
       });

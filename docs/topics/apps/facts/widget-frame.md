@@ -342,26 +342,21 @@ for the visitor's view first. If this would exceed 140 characters, Edge keeps th
 original question without hints. The pairs travel outside the visitor's words, in
 `userState.ext.candidateActions` on the card tap alone. Legacy cards omit them.
 These are possibilities for research. Only the visitor chooses a direction and
-amount. Each venue still requires a fresh read before a plan. The agent reads the
-facts again and asks for the view and the size with `ask_user`.
+amount. The agent asks for missing details as needed. Quoting a trade still
+requires a fresh read from its venue.
 
-The frame sets `userState.ext.onboarding` for guest turns. A completed answer
-may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
-picker. Up to two prompt lines above it become the quiet
-alternatives. A name in the marker is ignored: the frame words the button. Only the latest actionable reply
-can show the invitation. Dismissal is scoped to the current thread. Read after
-sign-in, a reply with a plan offers "Get a fresh quote". It shows, then sends,
-one fixed read-only request (`QUOTE_REQUEST` in `frame/onboarding.tsx`). Nothing
-the agent wrote joins it, and the visitor's answers do not confirm the plan.
-Without a plan there is no button.
+The frame sets `userState.ext.onboarding` for guest turns. If an account adds
+a useful next step, a completed answer may end with a separate
+`{{offer_sign_in}}` paragraph. “Sign in to continue” opens the wallet picker
+even when the conversation contains no amount or quote. Up to two prompt lines
+above the marker offer alternatives. The frame ignores any label in the marker.
+Only the latest actionable reply can show the invitation. “Keep exploring”
+dismisses it for the current thread.
 
-A reply may carry one `~~~plan` block of up to three `label | figure | note`
-lines. The page draws them in one card marked as a research estimate, and the
-sign-in sheet repeats them. An `{{out:…}}` token in a row takes the name the same
-answer's tool gave it. A figure marked `~` may lose digits to fit its card. An
-exact one never does. `planRows` in `client/trace` reads the block for the page
-and the eval. Nothing binds the asset, side or venue in a plan to a
-tool result, so no action is offered from one. A guest's `select` question gets
+Signing in sends nothing. The same reply can then show “Continue” alongside
+the full text of a fixed read-only request (`CONTINUE_REQUEST` in
+`frame/onboarding.tsx`). A click sends that request without adding agent text.
+A guest's `select` question gets
 "Help me decide" from the question dock when the agent left it out.
 A later choice replaces the dock’s Help request. A typed answer replaces
 the agent’s Help option and preserves any ordinary choice as context.
@@ -372,11 +367,10 @@ composer stay in place as the foreground moves. Up to three earlier exchanges
 stay above the current one. There are no stage labels, page totals or final
 scene. A horizontal swipe or the left and right arrow keys step through history
 outside text entry and interactive controls.
-The background adds the visitor's figure and a chart from
-the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). A bet
-draws its two endings to scale, a leveraged trade its entry and any stated
-liquidation price, and a transfer the two networks it joins. It stays abstract
-until a figure exists, and fades behind the reading column.
+The background can show a visitor's price level over price history, a
+leveraged trade's entry and stated liquidation price, or the two networks
+in a transfer (`frame/onboarding-scene.ts`). It stays abstract until the
+conversation supplies the relevant details.
 A wallet that `portfolio_read` read for a guest is watched in memory, so forms
 and the background show its public balances. The activity panel is not mounted.
 Reduced motion disables the ambient transitions and page slides.

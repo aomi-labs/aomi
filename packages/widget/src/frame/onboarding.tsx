@@ -3,8 +3,6 @@ import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { useRuntimeAccount } from "./runtime-account";
-import { planRows, type PlanRow } from "@aomi-labs/client/trace";
-import { Reply } from "@/thread/reference-preview/labels";
 import {
   ReplyPrompts,
   ReplyPromptsEnabled,
@@ -66,53 +64,38 @@ export function OnboardingHint() {
   return null;
 }
 
-/** Sent as it is. Nothing the agent wrote, such as a plan row, a question or an
- * option's label, may join a message the visitor sends as their own. */
-export const QUOTE_REQUEST =
-  "Look up a fresh quote for the estimate in this conversation. Read only: don’t prepare, stage, sign or submit anything. Ask me first if the asset, side, amount or venue is unclear.";
+/** Only sent on an explicit click. Never interpolate agent-provided text. */
+export const CONTINUE_REQUEST =
+  "Continue from my last question. Read only: check relevant balances or fresh quotes if needed. Ask if anything is unclear. Don’t prepare, stage, sign or submit anything.";
 
-/** The reply's call to action. A guest signs in with the plan attached. Read
- * after sign-in, a reply with a plan can ask for a fresh quote. The plan is
- * still an estimate, and the visitor's answers do not confirm it. */
-export function SignInOffer({
-  others = "",
-  plan = "",
-}: {
-  others?: string;
-  plan?: string;
-}) {
+export function SignInOffer({ others = "" }: { others?: string }) {
   const mode = useOnboarding();
   const account = useRuntimeAccount();
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
   const send = useReplySend();
-  const rows = planRows(plan, useContext(Reply)?.facts);
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
-  if (mode ? !enabled || blocked || dismissed : account?.kind !== "user")
+  if (!enabled || blocked || dismissed || (!mode && account?.kind !== "user"))
     return null;
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
   if (!mode) {
-    if (!send || !rows.length) return quiet;
+    if (!send) return null;
     return (
       <div className="mt-4 flex flex-col items-start gap-2">
         <AomiButton
           variant="primary"
           className="h-10 px-5"
-          onClick={() => send(QUOTE_REQUEST)}
+          onClick={() => send(CONTINUE_REQUEST)}
         >
-          Get a fresh quote
+          Continue
         </AomiButton>
-        <p className="type-meta text-aomi-muted">{QUOTE_REQUEST}</p>
+        <p className="type-meta text-aomi-muted">{CONTINUE_REQUEST}</p>
         {quiet}
       </div>
     );
   }
   return (
-    <Invite
-      onInvite={mode.onInvite}
-      onDismiss={() => dismiss(true)}
-      rows={rows}
-    >
+    <Invite onInvite={mode.onInvite} onDismiss={() => dismiss(true)}>
       {quiet}
     </Invite>
   );
@@ -121,12 +104,10 @@ export function SignInOffer({
 export function Invite({
   onInvite,
   onDismiss,
-  rows = [],
   children,
 }: {
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
-  rows?: PlanRow[];
   /** Other ways forward. */
   children?: ReactNode;
 }) {
@@ -142,23 +123,10 @@ export function Invite({
         className="h-10 px-5"
         onClick={() => {
           onInvite("started");
-          openPicker(
-            rows.length
-              ? {
-                  purpose: {
-                    text: "Your plan, a research estimate",
-                    plan: rows,
-                  },
-                }
-              : undefined,
-          );
+          openPicker(undefined);
         }}
       >
-        {rows.length
-          ? "Sign in to review"
-          : onDismiss
-            ? "Sign in to continue"
-            : "Sign in"}
+        {onDismiss ? "Sign in to continue" : "Sign in"}
       </AomiButton>
       {children}
       {onDismiss && (

@@ -1,31 +1,17 @@
 import { expect, it } from "vitest";
 import { sceneOf } from "./onboarding-scene";
 
-const plan = `Aave pays the most today.
-
-~~~plan
-You put in | $372 | your USDC on Base
-Aave APY now | 4.2% | variable
-After a year | +$15.62 | before gas
-~~~
-
-{{offer_sign_in:Lend my $372}}`;
-
 it("builds the picture only from figures the conversation has", () => {
   const said = ["Earn on my idle USDC"];
   const topic = sceneOf({ said, reply: "", held: () => undefined });
-  expect(topic).toMatchObject({ plan: false });
-  expect(topic.level ?? topic.growth).toBeUndefined();
+  expect(topic.level).toBeUndefined();
 
   const read = sceneOf({ said, reply: "", held: () => 371.6 });
   expect(read.level).toEqual({ value: 371.6, label: "Your USDC · $372" });
-  expect(read.growth).toBeUndefined();
-
-  expect(sceneOf({ said, reply: plan, held: () => 5000 })).toMatchObject({
-    plan: true,
-    level: { value: 372 },
-    growth: { from: 372, apy: 4.2 },
-  });
+  expect(
+    sceneOf({ said: [...said, "$372"], reply: "", held: () => 5000 }).level
+      ?.value,
+  ).toBe(372);
 });
 
 it("draws a price and the visitor's line for a market view", () => {
@@ -51,29 +37,6 @@ it("never draws a budget as a price line", () => {
     ).toBeUndefined();
 });
 
-it("splits a bet into the two endings its plan states", () => {
-  const said = ["Preview up to $10 including fees on YES for Kalshi (Hold)."];
-  const held = () => undefined;
-  expect(sceneOf({ said, reply: "", held }).outcome).toBeUndefined();
-  for (const [win, lose] of [
-    ["Net gain if YES", "Loss if NO"],
-    ["Net gain", "Downside"],
-  ])
-    expect(
-      sceneOf({
-        said,
-        reply: `The YES ask is 16¢.
-
-~~~plan
-Total cost | $10.00 | with fees
-${win} | +$49.00 | $59 payout less cost
-${lose} | -$10.00 | entire cost
-~~~`,
-        held,
-      }),
-    ).toMatchObject({ outcome: { win: 49, lose: 10, side: "YES" } });
-});
-
 it("marks a leveraged trade's entry, and liquidation only when stated", () => {
   const read = (reply: string, side = "long") =>
     sceneOf({
@@ -90,14 +53,6 @@ it("marks a leveraged trade's entry, and liquidation only when stated", () => {
     level: { value: 57.549, label: "Entry · $57.549" },
     liquidation: 29.51,
   });
-  expect(
-    read(`A $57.728 bid and $57.729 ask.
-
-~~~plan
-Isolated margin | $49.94 | plus fee
-Liquidation | ~$29.60 | mark price
-~~~`).liquidation,
-  ).toBe(29.6);
   const vague = read(
     "The best ask was $57.642. Liquidation could consume the isolated $50 margin.",
   );
@@ -118,15 +73,12 @@ it("draws a route once both networks are named", () => {
   });
 });
 
-it("follows the priced asset in a swap, up to the price the plan states", () => {
+it("follows the priced asset in a swap", () => {
   expect(
     sceneOf({
       said: ["Swap 50 USDC for ETH"],
-      reply: `~~~plan
-You spend | 50 USDC
-ETH price | $1,477.58 | DefiLlama
-~~~`,
+      reply: "",
       held: () => undefined,
     }),
-  ).toMatchObject({ asset: "eip155:1/native", now: 1477.58 });
+  ).toMatchObject({ asset: "eip155:1/native" });
 });

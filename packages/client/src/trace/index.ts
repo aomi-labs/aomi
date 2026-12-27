@@ -59,12 +59,7 @@ export {
   type Row as ChartRow,
   type Resolve as ChartResolve,
 } from "./chart";
-export {
-  plainReplyLabels,
-  planRows,
-  type PlanRow,
-  type ReplyFacts,
-} from "./plan";
+export { plainReplyLabels, type ReplyFacts } from "./labels";
 export { replyFrame } from "./frame";
 export { traceSegments, isSignatureStep, type TraceSegment } from "./segments";
 export {

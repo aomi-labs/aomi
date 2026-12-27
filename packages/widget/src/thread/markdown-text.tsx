@@ -152,9 +152,11 @@ const defaultComponents = memoizeMarkdownComponents({
       "data-offer-sign-in"
     ];
     if (offer !== undefined) {
-      const { "data-offer-others": others, "data-offer-plan": plan } =
-        props as Record<string, string | undefined>;
-      return <SignInOffer others={others} plan={plan} />;
+      const { "data-offer-others": others } = props as Record<
+        string,
+        string | undefined
+      >;
+      return <SignInOffer others={others} />;
     }
     const prompts = (props as Record<string, unknown>)["data-reply-prompts"];
     if (typeof prompts === "string") return <ReplyPrompts source={prompts} />;
@@ -177,11 +179,7 @@ const defaultComponents = memoizeMarkdownComponents({
               />
             ))}
           </span>
-          {pending === "chart"
-            ? "Drawing chart…"
-            : pending === "plan"
-              ? "Adding it up…"
-              : "Drawing diagram…"}
+          {pending === "chart" ? "Drawing chart…" : "Drawing diagram…"}
         </div>
       );
     const language = (props as Record<string, unknown>)["data-reply-block"];
