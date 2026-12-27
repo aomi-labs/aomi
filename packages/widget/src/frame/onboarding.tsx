@@ -3,7 +3,8 @@ import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { useRuntimeAccount } from "./runtime-account";
-import { planRows } from "@/thread/reply-plan";
+import { planRows, type PlanRow } from "@aomi-labs/client/trace";
+import { Reply } from "@/thread/reference-preview/labels";
 import {
   ReplyPrompts,
   ReplyPromptsEnabled,
@@ -84,12 +85,13 @@ export function SignInOffer({
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
   const send = useReplySend();
+  const rows = planRows(plan, useContext(Reply)?.facts);
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
   if (mode ? !enabled || blocked || dismissed : account?.kind !== "user")
     return null;
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
   if (!mode) {
-    if (!send || !planRows(plan).length) return quiet;
+    if (!send || !rows.length) return quiet;
     return (
       <div className="mt-4 flex flex-col items-start gap-2">
         <AomiButton
@@ -108,7 +110,7 @@ export function SignInOffer({
     <Invite
       onInvite={mode.onInvite}
       onDismiss={() => dismiss(true)}
-      plan={plan}
+      rows={rows}
     >
       {quiet}
     </Invite>
@@ -118,17 +120,16 @@ export function SignInOffer({
 export function Invite({
   onInvite,
   onDismiss,
-  plan = "",
+  rows = [],
   children,
 }: {
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
-  plan?: string;
+  rows?: PlanRow[];
   /** Other ways forward. */
   children?: ReactNode;
 }) {
   const { openPicker } = useWalletPicker();
-  const rows = planRows(plan);
   const event = onDismiss ? "offered" : "exhausted";
   useEffect(() => {
     onInvite(event);

@@ -1,36 +1,5 @@
-import { plainReplyLabels } from "./reply-markdown";
+import type { PlanRow } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
-
-export type PlanRow = { label: string; value: string; note?: string };
-
-/** Cuts a token amount to what a card can show. Never rounds it up. */
-const short = (value: string) =>
-  value.replace(
-    /^(~?)([1-9][\d,]*)\.(\d+)(?= [A-Za-z])/,
-    (_, about: string, whole: string, cents: string) =>
-      `${about}${whole}.${cents.slice(0, whole.length > 2 ? 2 : 4)}`,
-  );
-
-/** Up to three "label | value | note" lines. A malformed plan draws nothing. */
-export function planRows(body: string): PlanRow[] {
-  const lines = plainReplyLabels(body)
-    .split("\n")
-    .filter((line) => line.trim());
-  const rows = lines.map((line) => {
-    const [label = "", value = "", note, ...rest] = line
-      .split("|")
-      .map((part) => part.trim());
-    return !rest.length &&
-      label.length <= 40 &&
-      value.length <= 16 &&
-      label &&
-      value &&
-      !/[<>{}]/.test(line)
-      ? { label, value: short(value), note: note || undefined }
-      : null;
-  });
-  return rows.length <= 3 && rows.every((row) => row !== null) ? rows : [];
-}
 
 /** "USDC" after an amount, set smaller so the figure keeps its line. */
 const UNIT = /(?<=\d) [A-Za-z]{2,6}$/;

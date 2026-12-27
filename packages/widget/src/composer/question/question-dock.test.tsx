@@ -825,6 +825,25 @@ describe("Help for a guest's choice", () => {
     await waitFor(() => reply({ token: { reply: "Help me decide" } }));
   });
 
+  it("sends only the choice when it follows the request for help", async () => {
+    guided(choice("Pepe", "BasedPepe"));
+    fireEvent.click(help()[0]!);
+    click(/^Pepe/);
+    expect(screen.getByLabelText("Reply")).toHaveValue("");
+    click("Continue");
+    await waitFor(() => reply({ token: "Pepe" }));
+  });
+
+  it("sends only the typed answer when it follows the agent's help option", async () => {
+    guided(choice("Pepe", "help"));
+    click(/^help/);
+    fireEvent.change(screen.getByLabelText("Reply"), {
+      target: { value: "The one on Base" },
+    });
+    click("Continue");
+    await waitFor(() => reply({ token: { reply: "The one on Base" } }));
+  });
+
   it("does not repeat the agent's own or show outside guest chat", () => {
     guided(choice("Pepe", "help"));
     expect(help()).toHaveLength(0);

@@ -46,7 +46,10 @@ import { ToolFallback } from "./tool-fallback";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 import { ReportCard } from "@/scheduled/cards";
-import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
+import {
+  replyFacts,
+  type SpawnedThreadCompletedEvent,
+} from "@aomi-labs/client";
 import { workLimitNotice } from "./notice-codes";
 import { expandPositions } from "@/composer/capability-composer/positions";
 import { QuestionDock } from "@/composer/question/question-dock";
@@ -344,6 +347,9 @@ function PagedTranscript({
         .filter((at) => messages[at]!.role === "assistant")
         .map(text)
         .join("\n"),
+      facts: replyFacts(
+        page.messages.flatMap<unknown>((at) => messages[at]!.content),
+      ),
       held: (symbol) => tokens?.find((token) => token.symbol === symbol)?.usd,
     });
   }, [index, messages, page, pages, tokens]);

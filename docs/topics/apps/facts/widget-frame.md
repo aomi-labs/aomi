@@ -351,9 +351,14 @@ Without a plan there is no button.
 
 A reply may carry one `~~~plan` block of up to three `label | figure | note`
 lines. The page draws them as cards marked as a research estimate, and the
-sign-in sheet repeats them. Nothing binds the asset, side or venue in a plan to a
+sign-in sheet repeats them. An `{{out:…}}` token in a row takes the name the same
+answer's tool gave it. A figure marked `~` may lose digits to fit its card. An
+exact one never does. `planRows` in `client/trace` reads the block for the page
+and the eval. Nothing binds the asset, side or venue in a plan to a
 tool result, so no action is offered from one. A guest's `select` question gets
 "Help me decide" from the question dock when the agent left it out.
+A later choice replaces the dock’s Help request. A typed answer replaces
+the agent’s Help option and preserves any ordinary choice as context.
 Neither the hint nor the marker authorizes an action. The service owns the guest allowance. There is no page-count gate.
 
 Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and

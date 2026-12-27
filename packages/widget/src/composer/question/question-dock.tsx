@@ -123,9 +123,11 @@ function Question({
     const reply = (text ? String(selection ?? "") : replies[i])?.trim();
     const refs = i === step ? references : tags[i];
     if (!reply || (text && !refs?.length)) return selection;
+    // Typed words replace a request for help.
+    const chosen = guided && selection === "help" ? undefined : selection;
     return {
       reply,
-      ...(!text && selection !== undefined && { selection }),
+      ...(!text && chosen !== undefined && { selection: chosen }),
       ...(refs?.length && { references: refs }),
     };
   });
@@ -297,7 +299,12 @@ function Question({
                     choices={choices}
                     sharedWallet={Boolean(scope)}
                     draft={drafts[step]}
-                    change={update}
+                    change={(value) => {
+                      update(value);
+                      // A choice replaces the request for help.
+                      if (help && replies[step] === HELP)
+                        setReplies({ ...replies, [step]: "" });
+                    }}
                   />
                 </div>
               </m.fieldset>

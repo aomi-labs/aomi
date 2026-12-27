@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { answer, close, ended, serial, type Field } from "./answers";
 import {
   brokenCharts,
+  infeasible,
   keepsSize,
+  readPlan,
   unsupported,
   verdict,
   type Evidence,
@@ -143,6 +145,8 @@ async function run(item: Case, cookie: string) {
             at: new Date((event.occurred_at ?? 0) * 1000).toISOString(),
             input: event.tool_arguments,
             result: value,
+            call: event.tool_call_id ?? event.call_id ?? undefined,
+            display: event.display,
           });
         }
         if (typeof event.model === "string") model = event.model;
@@ -202,8 +206,7 @@ async function run(item: Case, cookie: string) {
   const closed =
     ended(state) || (await close(call, { session, turn, cursor: page.cursor }));
 
-  const body = /^~~~plan[ \t]*\n([\s\S]*?)\n~~~/m.exec(reply)?.[1];
-  const plan = body?.split("\n").filter((line) => line.trim()) ?? [];
+  const { lines: plan, drawn } = readPlan(reply, evidence);
   const fluff = reply.replace(/~~~[\s\S]*?\n~~~/g, "");
   const failed: string[] = [];
   const check = (name: string, pass: boolean) => {
@@ -234,6 +237,9 @@ async function run(item: Case, cookie: string) {
     check("help makes no plan", !plannedInDetour);
   }
   if (plan.length) {
+    check("the plan draws", drawn);
+    const blocked = infeasible(plan);
+    check(`the size is possible: ${blocked.join(" / ")}`, !blocked.length);
     const missing = unsupported(plan, evidence, item.size);
     check(
       `plan figures have a source: ${missing.join(" / ")}`,

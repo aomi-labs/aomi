@@ -55,17 +55,32 @@ function Fixture({
   source = text,
   running = false,
   stale = false,
+  display,
 }: {
   source?: string;
   running?: boolean;
   stale?: boolean;
+  /** What a tool of this answer lets it name. */
+  display?: object;
 }) {
   const messages: ThreadMessageLike[] = [
     { id: "q", role: "user", content: "My pools" },
     {
       id: "a",
       role: "assistant",
-      content: source,
+      content: display
+        ? [
+            {
+              type: "tool-call",
+              toolCallId: "c",
+              toolName: "swap_quote",
+              args: {},
+              result: "{}",
+              ...{ display },
+            },
+            { type: "text", text: source },
+          ]
+        : source,
       metadata: {
         custom: {
           aomiTurnId: "t",
@@ -330,4 +345,53 @@ it("rejects a hidden direction change in a named sign-in action", async () => {
   render(<Fixture source={"Done.\n\n{{offer_sign_in:Review\u202eplan}}"} />);
   await screen.findByText("Done.");
   expect(screen.queryByRole("button", { name: /Review/ })).toBeNull();
+});
+
+it("carries tokens named by tool reference into the cards and the sign-in sheet", async () => {
+  const token = (label: string) => ({
+    chip: {
+      kind: "token",
+      chain: "solana:mainnet-beta",
+      icon: "token:x",
+      label,
+    },
+  });
+  state.account = { kind: "guest", id: "g" };
+  render(
+    <OnboardingContext.Provider
+      value={{
+        suggestions: [],
+        refresh: vi.fn(),
+        onAdvance: vi.fn(),
+        onInvite: vi.fn(),
+      }}
+    >
+      <Fixture
+        display={{
+          icon: "glyph:swap",
+          title: { running: "Quoting", done: "Quoted" },
+          chips: [],
+          references: {
+            "out:t1/x0": token("USDC"),
+            "out:t1/x1": token("NVDAx"),
+          },
+        }}
+        source={
+          "Ready.\n\n~~~plan\nBuy | 50 {{out:t1/x0}} | Market swap\nReceive | ~0.35289496 {{out:t1/x1}} | Estimate\n~~~\n\n{{offer_sign_in}}"
+        }
+      />
+    </OnboardingContext.Provider>,
+  );
+  expect(await screen.findByText("~0.3528")).toBeVisible();
+  openPicker.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to review" }));
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith({
+    purpose: {
+      text: "Your plan, a research estimate",
+      plan: [
+        { label: "Buy", value: "50 USDC", note: "Market swap" },
+        { label: "Receive", value: "~0.3528 NVDAx", note: "Estimate" },
+      ],
+    },
+  });
 });

@@ -1,5 +1,5 @@
-import { replyPrompts } from "@aomi-labs/client/trace";
-import { parseAomiReference, tokenChainLabel } from "@aomi-labs/client";
+import { plainReplyLabels, replyPrompts } from "@aomi-labs/client/trace";
+import { parseAomiReference } from "@aomi-labs/client";
 
 type Node = {
   type: string;
@@ -22,14 +22,6 @@ const skip = new Set([
 ]);
 const visuals = ["chart", "mermaid", "plan"];
 const literal = (value: string): Node => ({ type: "text", value });
-
-export function plainReplyLabels(text: string) {
-  return text.replace(/\{\{((?:asset|chain):[a-z0-9._:-]+)\}\}/gi, (tag, id: string) => {
-    const ref = parseAomiReference(id.toLowerCase());
-    if (ref?.kind === "asset") return ref.value.toUpperCase();
-    return ref?.kind === "chain" ? tokenChainLabel(ref.value) : tag;
-  });
-}
 
 // Notes, link captions and overflow text cannot host interactive reply labels.
 function resolvePlainLabels(node: Node) {

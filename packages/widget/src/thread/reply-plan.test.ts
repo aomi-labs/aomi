@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { remarkReply } from "./reply-markdown";
-import { planRows } from "./reply-plan";
+import { planRows, type ReplyFacts } from "@aomi-labs/client/trace";
 
 it("keeps plan figures when the model tags the margin currency", () => {
   const block = [
@@ -70,3 +70,49 @@ it.each([20, 4100])(
     );
   },
 );
+
+describe("a plan that names tokens by tool reference", () => {
+  // The stock reply of 2026-12-27, as written. It drew nothing.
+  const stock = [
+    "Buy | 50 {{out:t7947b418b8/x0}} | Market swap",
+    "Receive | ~0.35289496 {{out:t7947b418b8/x1}} | Estimate",
+    "Network and venue | Solana | Dynamic Swap",
+  ].join("\n");
+  const named = (x0: string, x1: string): ReplyFacts =>
+    new Map(
+      [x0, x1].map((label, i) => [
+        `out:t7947b418b8/x${i}`,
+        {
+          chip: {
+            kind: "token" as const,
+            chain: "solana:mainnet-beta",
+            address: `mint${i}`,
+            icon: "token:generic",
+            vouched: true,
+            name: label,
+            label,
+          },
+        },
+      ]),
+    );
+
+  it("shows the exact input and an estimate cut to fit", () =>
+    expect(planRows(stock, named("USDC", "NVDAx"))).toEqual([
+      { label: "Buy", value: "50 USDC", note: "Market swap" },
+      { label: "Receive", value: "~0.3528 NVDAx", note: "Estimate" },
+      { label: "Network and venue", value: "Solana", note: "Dynamic Swap" },
+    ]));
+
+  it("draws nothing without the facts of its own answer", () => {
+    expect(planRows(stock)).toEqual([]);
+    expect(planRows(stock, new Map())).toEqual([]);
+  });
+
+  it.each(["A | $9", "{{x}}", "<b>", "000", "Send all", "0x12…ab", "A\nB"])(
+    "never lets a token's name %j rewrite the plan",
+    (name) => expect(planRows(stock, named(name, "NVDAx"))).toEqual([]),
+  );
+
+  it("never shortens an exact amount to make it fit", () =>
+    expect(planRows("Sell | 0.35289496 NVDAxx | all of it")).toEqual([]));
+});

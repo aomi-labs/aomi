@@ -1,4 +1,8 @@
-import { planRows, type PlanRow } from "@/thread/reply-plan";
+import {
+  planRows,
+  type PlanRow,
+  type ReplyFacts,
+} from "@aomi-labs/client/trace";
 
 /** What the guest page can draw from what was said and what Aomi read. */
 export type Scene = {
@@ -76,19 +80,22 @@ function outcomeIn(text: string, rows: PlanRow[]): Scene["outcome"] {
 export function sceneOf({
   said,
   reply,
+  facts,
   held,
 }: {
   /** The visitor's messages and answers so far, oldest first. */
   said: readonly string[];
   /** Aomi's reply on this page. */
   reply: string;
+  /** What that reply's tools named. */
+  facts?: ReplyFacts;
   /** The dollar value read for a token, when a wallet was read. */
   held: (symbol: string) => number | null | undefined;
 }): Scene {
   const text = said.join("\n");
   const token = /\b(USDC|USDT|DAI|ETH|BTC|SOL)\b/.exec(text)?.[1];
   const body = /^~~~plan[ \t]*\n([\s\S]*?)\n~~~/m.exec(reply)?.[1];
-  const rows = body ? planRows(body) : [];
+  const rows = body ? planRows(body, facts) : [];
   const plan = rows.length > 0;
   const figure = [...text.matchAll(/\$[\d,]+(?:\.\d+)?/g)]
     .map(([match]) => usd(match.replace(/,$/, "")))

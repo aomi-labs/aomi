@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { brokenCharts, keepsSize, unsupported, verdict } from "./score";
+import {
+  brokenCharts,
+  infeasible,
+  keepsSize,
+  readPlan,
+  unsupported,
+  verdict,
+} from "./score";
 
 const result = {
   pool: { symbol: "USDC", apy: 4.231, tvl_usd: 7_000_000 },
@@ -56,4 +63,56 @@ test("a chart the page cannot draw is reported", () => {
   assert.deepEqual(brokenCharts(chart("Before | 1500", "Now | 1589.87")), []);
   assert.deepEqual(brokenCharts(chart("asset:ETH | out:r1/price")), []);
   assert.deepEqual(brokenCharts("~~~plan\nBudget | $73.41\n~~~"), []);
+});
+
+test("a plan is read with the tool references the page resolves", () => {
+  // The stock run of 2026-12-27 named both tokens by reference and drew nothing.
+  const reply = [
+    "Tokenized NVIDIA.",
+    "",
+    "~~~plan",
+    "Buy | 50 {{out:t7947b418b8/x0}} | Market swap",
+    "Receive | ~0.35289496 {{out:t7947b418b8/x1}} | Estimate",
+    "Network and venue | Solana | Dynamic Swap",
+    "~~~",
+  ].join("\n");
+  const token = (label: string) => ({ chip: { kind: "token", label } });
+  const display = {
+    references: {
+      "out:t7947b418b8/x0": token("USDC"),
+      "out:t7947b418b8/x1": token("NVDAx"),
+    },
+  };
+  const quote = {
+    tool: "swap_quote",
+    at: "",
+    call: "c1",
+    input: {},
+    result: { expected_output: { display: "0.35289496 NVDAx" } },
+    display,
+  };
+  // An update and its completion are one call, not two claims to a name.
+  const { lines, drawn } = readPlan(reply, [quote, quote]);
+  assert(drawn);
+  assert.equal(lines[1], "Receive | ~0.35289496 NVDAx | Estimate");
+  assert(keepsSize(lines, "$50"));
+  assert.deepEqual(unsupported(lines, [quote], "$50"), []);
+
+  const unnamed = readPlan(reply, [{ ...quote, display: undefined }]);
+  assert(!unnamed.drawn);
+  assert.equal(unnamed.lines.length, 3);
+  assert(!readPlan(reply, [quote, { ...quote, call: "c2" }]).drawn);
+  assert.deepEqual(readPlan("No plan.", [quote]), { lines: [], drawn: false });
+});
+
+test("a size the plan itself calls too small is not a plan", () => {
+  // The perps run of 2026-12-27 showed this row beside a sign-in offer.
+  const row = "Size | $10 | Below achievable minimum";
+  assert.deepEqual(infeasible(["Market | SOL long | market order", row]), [
+    row,
+  ]);
+  assert.deepEqual(
+    infeasible(["Size | $25 | above the $10.27 minimum", "Fee | $0.01 | est."]),
+    [],
+  );
 });

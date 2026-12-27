@@ -1,10 +1,19 @@
+import { replyFacts } from "../../../packages/client/src/references";
 import { parseChart } from "../../../packages/client/src/trace/chart";
+import {
+  plainReplyLabels,
+  planRows,
+} from "../../../packages/client/src/trace/plan";
 
 export type Evidence = {
   tool: string;
   at: string;
   input: unknown;
   result: unknown;
+  /** Its updates share one call. The last is the one the page keeps. */
+  call?: string;
+  /** What the host lets the reply name from this result. */
+  display?: unknown;
 };
 export type Quantity = { amount: number; places: number; unit: string };
 
@@ -109,6 +118,36 @@ export const brokenCharts = (reply: string): string[] =>
         !parseChart(language!, body!, () => undefined),
     )
     .map(([, , language]) => language!);
+
+/**
+ * The reply's plan as the page reads it: tool references named, then the
+ * page's own parser. `drawn` is false when the page would show no cards. The
+ * lines keep every digit, so figures are checked against results before a card
+ * shortens them.
+ */
+export const readPlan = (reply: string, evidence: readonly Evidence[]) => {
+  const body = /^~~~plan[ \t]*\n([\s\S]*?)\n~~~/m.exec(reply)?.[1] ?? "";
+  const calls = new Map<unknown, unknown>();
+  for (const row of evidence)
+    if (row.display) calls.set(row.call ?? row, row.display);
+  const facts = replyFacts(
+    [...calls.values()].map((display) => ({ type: "tool-call", display })),
+  );
+  return {
+    lines: plainReplyLabels(body, facts)
+      .split("\n")
+      .filter((line) => line.trim()),
+    drawn: planRows(body, facts).length > 0,
+  };
+};
+
+/** Rows that call their own size too small. That is a reason, not a plan. */
+export const infeasible = (plan: readonly string[]): string[] =>
+  plan.filter((row) =>
+    /\b(?:below|under|less than|short of)\b[^|]*\bminimum\b|\btoo small\b|\bnot (?:currently )?(?:possible|achievable|tradable)\b/i.test(
+      row,
+    ),
+  );
 
 /** What a program can say. A person judges the rest; nothing here passes. */
 export const verdict = (run: {
