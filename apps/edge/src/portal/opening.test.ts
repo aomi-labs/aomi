@@ -77,6 +77,63 @@ const cards = (
     now,
   );
 
+const bullish = { intent: "bullish", action: "buy" };
+const bearish = { intent: "bearish", action: "reduce" };
+const uncertain = { intent: "uncertain", action: "observe" };
+const income = { intent: "income", action: "lend" };
+const outcome = { intent: "event_yes", action: "predict_yes" };
+
+it("keeps the agent's alternatives only on a card with a current matching read", () => {
+  const candidateActions = [bearish, bullish, uncertain];
+  expect(cards({ candidateActions })[0]?.card).toEqual({
+    ...cards({})[0]!.card,
+    candidateActions,
+  });
+  expect(cards({ candidateActions }, [answered(prices(tin)), news()])).toEqual(
+    [],
+  );
+  expect(
+    cards(
+      { candidateActions },
+      [answered(prices(copper)), news()],
+      NOW + 3_600_000,
+    ),
+  ).toEqual([]);
+});
+
+it.each([
+  { hints: [bullish] },
+  { hints: [bullish, bearish, uncertain, income, outcome] },
+  { hints: [bullish, bullish] },
+  { hints: [bearish, { intent: "bearish", action: "sell" }] },
+  { hints: [bullish, { intent: "uncertain", action: "buy" }] },
+  { hints: [bullish, { intent: "__proto__", action: "observe" }] },
+  { hints: [bullish, { ...bearish, asset: "TIN" }] },
+  { hints: [bullish, { ...bearish, action: "sell $500" }] },
+  { hints: [bullish, null] },
+  { hints: "Buy now" },
+  { hints: [uncertain, income] },
+  { hints: [uncertain, outcome] },
+])(
+  "drops malformed or unsupported hints without losing the card: $hints",
+  ({ hints }) => {
+    expect(cards({ candidateActions: hints })).toEqual(cards({}));
+  },
+);
+
+it.each([
+  { tool: "lend_rates", hint: income },
+  { tool: "outcome_prices", hint: outcome },
+])("accepts alternatives grounded in $tool", ({ tool, hint }) => {
+  const candidateActions = [hint, uncertain];
+  expect(
+    cards({ candidateActions, tool }, [
+      answered(prices(copper), { tool }),
+      news(),
+    ])[0]?.card.candidateActions,
+  ).toEqual(candidateActions);
+});
+
 it("prints the figure, unit, source and time of the asset's own record", () => {
   expect(cards({})).toEqual([
     {
@@ -355,6 +412,30 @@ function fixture(...pages: Response[]) {
   return { ctx, send, signInAnonymous, visit };
 }
 
+it("shares the validated alternatives with their story through the cache", async () => {
+  const candidateActions = [
+    bullish,
+    bearish,
+    { intent: "hedge", action: "hedge" },
+    uncertain,
+  ];
+  const { visit, send } = fixture(
+    page([
+      ...finished.slice(0, 2),
+      {
+        type: "message",
+        sender: "agent",
+        content: reply({ ...idea, candidateActions }),
+      },
+      ...finished.slice(3),
+    ]),
+  );
+  const first = await (await visit()).json();
+  expect(first.suggestions[0].candidateActions).toEqual(candidateActions);
+  expect(await (await visit()).json()).toEqual(first);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
 it("researches once as its own guest and shares the batch", async () => {
   const { send, signInAnonymous, visit } = fixture(
     page([{ type: "turn_state_changed", state: "processing" }]),
@@ -374,6 +455,7 @@ it("researches once as its own guest and shares the batch", async () => {
   expect(signInAnonymous.mock.calls[0]![0].headers.has("cookie")).toBe(false);
   const sent = await start!.json();
   expect(Object.keys(sent)).toEqual(["message"]);
+  expect(sent.message).toContain("candidateActions");
   expect(sent.message).not.toMatch(/private|\bETH\b|Aave|Bitcoin/);
 });
 

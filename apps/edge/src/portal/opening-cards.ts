@@ -24,7 +24,22 @@ export type Read = {
   printed: string;
 };
 
+/** Alternatives a guest might explore. No pair establishes trading support. */
+export const ACTIONS = {
+  bullish: ["buy"],
+  bearish: ["sell", "reduce", "hedge"],
+  hedge: ["reduce", "hedge"],
+  income: ["lend", "compare"],
+  uncertain: ["compare", "observe"],
+  event_yes: ["predict_yes"],
+  event_no: ["predict_no"],
+} as const;
+
+type Intent = keyof typeof ACTIONS;
+type Candidate = { intent: Intent; action: (typeof ACTIONS)[Intent][number] };
+
 export type Card = {
+  candidateActions?: Candidate[];
   /** The story's headline, exactly as the search result gives it. */
   label: string;
   /** The question a visitor sends by tapping the card. */
@@ -310,6 +325,33 @@ function text(value: unknown, limit: number): string | null {
     : null;
 }
 
+/** Only the card's verified asset and read supply context. Ignore malformed
+ * sets as a whole so filtering can't turn a choice into a single suggestion. */
+function candidates(value: unknown, tool: string, metric: string) {
+  if (!Array.isArray(value) || value.length < 2 || value.length > 4) return;
+  const seen = new Set<string>();
+  const result: Candidate[] = [];
+  const evidence = `${tool} ${metric}`;
+  for (const pair of value) {
+    if (!isFields(pair) || Object.keys(pair).length !== 2) return;
+    const { intent, action } = pair;
+    if (typeof intent !== "string" || !Object.hasOwn(ACTIONS, intent)) return;
+    const allowed = ACTIONS[intent as Intent];
+    const choice = allowed.find((name) => name === action);
+    if (!choice || seen.has(intent)) return;
+    if (intent === "income" && !/ap[ry]|yield|lend|supply_rate/i.test(evidence))
+      return;
+    if (
+      intent.startsWith("event_") &&
+      !/predict|outcome|probability|event_|odds/i.test(evidence)
+    )
+      return;
+    seen.add(intent);
+    result.push({ intent: intent as Intent, action: choice });
+  }
+  return result;
+}
+
 function link(value: unknown): string | null {
   if (typeof value !== "string" || !URL.canParse(value)) return null;
   const url = new URL(value);
@@ -366,6 +408,11 @@ export function cardsFrom(
     const label = headline(reads, url, asset, now);
     if (!read || !held?.figure || now - held.observedAt >= HOUR || !label)
       return [];
+    const candidateActions = candidates(
+      row.candidateActions,
+      read.tool,
+      row.metric,
+    );
     taken.add(prompt);
     const time = new Date(held.observedAt).toISOString().replace("T", " ");
     return [
@@ -374,6 +421,7 @@ export function cardsFrom(
         card: {
           label,
           prompt,
+          ...(candidateActions && { candidateActions }),
           context: `${asset} ${held.figure}`,
           source: `${read.source} · ${time.slice(0, 16)} UTC`,
           url,
