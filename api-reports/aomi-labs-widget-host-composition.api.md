@@ -595,6 +595,9 @@ export function NotificationToaster(): ReactPortal | null;
 // @public (undocumented)
 export function OpenAIIcon(props: SVGProps<SVGSVGElement>): JSX.Element;
 
+// @public
+export type OpenSettings = (tab: SettingsTab, focus?: RuleFocus) => void;
+
 // @public (undocumented)
 export function OutcomeTable(input: {
     pairs: {
@@ -655,7 +658,7 @@ export function ProductSwitcher(input: {
 export const RemovedMark: () => JSX.Element;
 
 // @public
-export function requestSettingsOpen(tab: SettingsTab): void;
+export const requestSettingsOpen: OpenSettings;
 
 // @public
 export function requestWalletPickerOpen(): void;
@@ -748,7 +751,7 @@ export function SettingsModal(input: {
     onClose: () => void;
     initialTab?: SettingsTab;
     tab?: SettingsTab;
-    onTabChange?: (tab: SettingsTab) => void;
+    onTabChange?: OpenSettings;
     ruleFocus?: RuleFocus;
     accountOnly?: boolean;
     initialTopUp?: boolean;
@@ -1004,7 +1007,7 @@ export function useSettings(): {
 };
 
 // @public
-export function useSettingsOpenRequest(onOpen: (tab: SettingsTab) => void): void;
+export function useSettingsOpenRequest(onOpen: OpenSettings): void;
 
 // @public (undocumented)
 export function useSvmWalletBinding(): {

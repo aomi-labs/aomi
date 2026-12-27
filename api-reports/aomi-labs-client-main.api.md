@@ -314,6 +314,7 @@ export type AccountNonce = {
 // @public
 export class AccountRulesTransport {
     constructor(requestResponse: RequestResponse$2);
+    allow(agentWalletId: string, allow: AomiRule, limits: readonly AomiRuleLimitUse[]): Promise<AomiRulesChangeResult>;
     approveChange(changeId: string): Promise<AomiWalletRules>;
     catalog(options?: {
         signal?: AbortSignal;
@@ -332,9 +333,8 @@ export class AccountRulesTransport {
         signal?: AbortSignal;
     }): Promise<AomiRuleHistoryLine[]>;
     propose(agentWalletId: string, proposal: AomiRulesProposal): Promise<AomiRulesChangeResult>;
-    remove(agentWalletId: string, id: string): Promise<AomiRulesChangeResult>;
-    revise(agentWalletId: string, build: (held: AomiWalletRules) => AomiRulesChangeRequest): Promise<AomiRulesChangeResult>;
-    save(agentWalletId: string, rule: AomiRule): Promise<AomiRulesChangeResult>;
+    remove(held: AomiWalletRules, id: string): Promise<AomiRulesChangeResult>;
+    save(held: AomiWalletRules, rule: AomiRule): Promise<AomiRulesChangeResult>;
 }
 
 // @public (undocumented)
@@ -1968,7 +1968,7 @@ export type AomiWalletRules = {
     rules: AomiRuleView[];
     stopped_until: number | null;
     pending: AomiRuleChange | null;
-    ask_mode: AomiAskMode;
+    ask_mode?: AomiAskMode;
 };
 
 // @public
