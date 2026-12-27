@@ -626,8 +626,7 @@ describe("PortalAomiFrame account bootstrap", () => {
       "aria-busy",
       "false",
     );
-    expect(frame).toHaveClass("aui-suggestions-grid");
-    expect(frame).not.toHaveClass("aui-suggestions-marquee");
+    expect(frame).toHaveClass("aui-suggestions-marquee");
     expect(frame).toHaveAttribute("data-account-session-available", "true");
     expect(frame).toHaveAttribute("data-persist-thread", "false");
     expect(frame).toHaveAttribute("data-display-persistence", "account");
