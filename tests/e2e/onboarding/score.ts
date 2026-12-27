@@ -12,9 +12,77 @@ export type Evidence = {
   result: unknown;
   /** Its updates share one call. The last is the one the page keeps. */
   call?: string;
+  /** A child read is scoped to one invocation in this guest session. */
+  task?: { call: string; agent: string; truncated: boolean };
   /** What the host lets the reply name from this result. */
   display?: unknown;
 };
+
+/** Public activity pages may split a tool read from its task completion.
+ * Never use child prose, arguments, or model-authored display titles. */
+export function taskEvidence(
+  events: readonly Record<string, unknown>[],
+): Evidence[] {
+  const reads: Evidence[] = [];
+  for (const event of events) {
+    const {
+      call_id: call,
+      agent_id: agent,
+      tool_name: tool,
+      result_preview: preview,
+    } = event;
+    if (
+      event.type !== "task_activity" ||
+      event.kind !== "tool_call" ||
+      typeof call !== "string" ||
+      !call ||
+      typeof agent !== "string" ||
+      !agent ||
+      typeof tool !== "string" ||
+      typeof preview !== "string" ||
+      !events.some(
+        (end) =>
+          end.type === "task_completed" &&
+          end.call_id === call &&
+          end.agent_id === agent &&
+          end.status === "completed",
+      )
+    )
+      continue;
+    // The host cuts pretty JSON at 2 KiB. Discard the entire last field
+    // including any partial number. Only accept a parseable object prefix.
+    const truncated = preview.endsWith("…");
+    const boundary = preview.lastIndexOf(',\n  "');
+    if (truncated && boundary < 0) continue;
+    let result: unknown;
+    try {
+      result = JSON.parse(
+        truncated ? preview.slice(0, boundary) + "}" : preview,
+      );
+    } catch {
+      continue;
+    }
+    if (
+      !result ||
+      typeof result !== "object" ||
+      ("error" in result && result.error) ||
+      ("success" in result && result.success === false) ||
+      ("status" in result && result.status === "failed")
+    )
+      continue;
+    reads.push({
+      tool,
+      task: { call, agent, truncated },
+      at: new Date(Number(event.occurred_at ?? 0) * 1000).toISOString(),
+      input: undefined,
+      result,
+      call:
+        typeof event.tool_call_id === "string" ? event.tool_call_id : undefined,
+    });
+  }
+  return reads;
+}
+
 export type Quantity = { amount: number; places: number; unit: string };
 
 const DOLLARS = new Set(["$", "USD", "USDC", "USDT"]);
@@ -70,7 +138,13 @@ function holds(result: unknown, want: Quantity): boolean {
             typeof field === "string" && field.toUpperCase() === want.unit,
         );
       return Object.entries(node).some(([name, field]) =>
-        visit(field, name, here),
+        visit(
+          field,
+          /^(apy|apr)$/i.test(key) && /^(current|net)$/i.test(name)
+            ? key
+            : name,
+          here,
+        ),
       );
     }
     if (typeof node !== "number" && typeof node !== "string") return false;

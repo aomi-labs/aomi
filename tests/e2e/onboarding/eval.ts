@@ -6,6 +6,7 @@ import {
   infeasible,
   keepsSize,
   readPlan,
+  taskEvidence,
   unsupported,
   verdict,
   type Evidence,
@@ -104,6 +105,7 @@ async function run(item: Case, cookie: string) {
   const tools: string[] = [];
   const questions: { label: string; options: string[]; answer: unknown }[] = [];
   const evidence: Evidence[] = [];
+  const tasks: Event[] = [];
   const answered = new Set<string>();
   const other: string[] = [];
   let reply = "";
@@ -130,6 +132,11 @@ async function run(item: Case, cookie: string) {
           event.content
         )
           reply = event.content;
+        if (
+          event.type === "task_completed" ||
+          (event.type === "task_activity" && event.kind === "tool_call")
+        )
+          tasks.push(event);
         const result = event.result ?? event.tool_result?.[1];
         if (event.type !== "action" && event.tool_name && result != null) {
           tools.push(event.tool_name);
@@ -206,6 +213,7 @@ async function run(item: Case, cookie: string) {
   const closed =
     ended(state) || (await close(call, { session, turn, cursor: page.cursor }));
 
+  evidence.push(...taskEvidence(tasks));
   const { lines: plan, drawn } = readPlan(reply, evidence);
   const fluff = reply.replace(/~~~[\s\S]*?\n~~~/g, "");
   const failed: string[] = [];

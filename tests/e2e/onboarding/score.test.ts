@@ -5,6 +5,7 @@ import {
   infeasible,
   keepsSize,
   readPlan,
+  taskEvidence,
   unsupported,
   verdict,
 } from "./score";
@@ -115,4 +116,56 @@ test("a size the plan itself calls too small is not a plan", () => {
     infeasible(["Size | $25 | above the $10.27 minimum", "Fee | $0.01 | est."]),
     [],
   );
+});
+
+test("only complete fields from the matching finished child support a plan", () => {
+  const row = "Rate | ~4.37% APY | Variable";
+  const activity = {
+    type: "task_activity",
+    kind: "tool_call",
+    call_id: "batch:2",
+    agent_id: "child",
+    tool_name: "vault_overview",
+    args: { apy: 4.37 },
+    result_preview:
+      '{\n  "apy": {\n    "current": 0.04371891807213223\n  },\n  "tvl_usd": 2397…',
+  };
+  const end = {
+    type: "task_completed",
+    call_id: "batch:2",
+    agent_id: "child",
+    status: "completed",
+  };
+  const reads = taskEvidence([activity, end]);
+  assert.deepEqual(unsupported([row], reads, "$437"), []);
+  assert.deepEqual(reads[0]?.result, { apy: { current: 0.04371891807213223 } });
+  assert.equal(reads[0]?.task?.truncated, true);
+  assert.deepEqual(
+    unsupported(
+      [row],
+      taskEvidence([
+        { ...activity, result_preview: '{"apy":{"net":0.04372}}' },
+        end,
+      ]),
+      null,
+    ),
+    [],
+  );
+  for (const events of [
+    [activity],
+    [activity, { ...end, status: "failed" }],
+    [activity, { ...end, call_id: "batch:1" }],
+    [activity, { ...end, agent_id: "other" }],
+    [{ ...activity, kind: "note" }, end],
+    [
+      {
+        ...activity,
+        result_preview: '{"apy":{"count":4.37},"assets":{"current":4.37}}',
+      },
+      end,
+    ],
+    [{ ...activity, result_preview: '{\n  "tvl": 3,\n  "apy": 4.37…' }, end],
+    [{ ...activity, result_preview: '{"error":{"apy":4.37}}' }, end],
+  ])
+    assert.deepEqual(unsupported([row], taskEvidence(events), null), [row]);
 });
