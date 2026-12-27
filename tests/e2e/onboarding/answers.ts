@@ -10,6 +10,7 @@ export type Visitor = {
   view?: string;
   help?: boolean;
   target?: { direction: string };
+  network?: string;
   reply?: string;
 };
 export type Answer = string | { reply: string };
@@ -53,6 +54,17 @@ export function answer(
   // A scripted view must not silently become the first choice on a
   // follow-up, especially when an undecided guest declined to size.
   if (visitor.target) {
+    // A chain selection clarifies an existing holding. Never infer the
+    // network from its position, a quoted venue or a token's address.
+    const options = choicesOf(field);
+    if (options.some(({ id }) => id.startsWith("chain:"))) {
+      const network = visitor.network;
+      return network &&
+        !replies.has(network) &&
+        options.filter(({ id }) => id === network).length === 1
+        ? network
+        : undefined;
+    }
     const reply = asksSize(field) ? visitor.size : visitor.reply;
     return reply && !replies.has(reply) ? { reply } : undefined;
   }

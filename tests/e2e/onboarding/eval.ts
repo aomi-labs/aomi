@@ -32,6 +32,8 @@ type Case = {
   candidateActions?: { intent: string; action: string }[];
   /** Review expectations stay local. The model receives only the card hints. */
   target?: ExposureTarget;
+  /** Exact chain option for a network clarification, if the visitor knows it. */
+  network?: string;
   /** Typed as the answer to the second question. */
   size: string | null;
   /** Words of the first answer to pick. Their order differs between runs. */
@@ -185,6 +187,7 @@ async function run(item: Case, cookie: string) {
         for (const field of fields) {
           const given = answer(item, field, decided, helped, replies);
           if (typeof given === "object") replies.add(given.reply);
+          if (given && given === item.network) replies.add(given);
           if (given !== "help") decided++;
           if (given === "help") helped = true;
           if (helped && reply.includes("~~~plan")) plannedInDetour = true;
@@ -229,7 +232,9 @@ async function run(item: Case, cookie: string) {
   const check = (name: string, pass: boolean) => {
     if (!pass) failed.push(name);
   };
-  const decisions = questions.filter(({ answer }) => answer !== "help").length;
+  const decisions = questions.filter(
+    ({ answer }) => answer !== "help" && answer !== item.network,
+  ).length;
   check("at most two decisions", decisions <= (item.max_questions ?? 2));
   check(
     "every question offers help",

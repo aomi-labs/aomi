@@ -130,3 +130,30 @@ test("a Fed story offers the same choices before hearing any view", () => {
     );
   }
 });
+
+test("only the stated holding network can answer one chain clarification", () => {
+  const base = "chain:eip155:8453";
+  const mainnet = "chain:eip155:1";
+  for (const item of fed.cells) {
+    const known = ["fed-bearish", "fed-hedge"].includes(item.id);
+    assert.equal(item.network, known ? base : undefined);
+    const replies = new Set([item.reply, item.size ?? ""]);
+    for (const field of [
+      select("Quote native ETH on Base?", base, "help"),
+      select("Where is your ETH?", mainnet, base, "chain:eip155:42161", "help"),
+    ]) {
+      assert.equal(answer(item, field, 2, false, replies), item.network);
+      assert.equal(
+        answer(item, field, 3, false, new Set([...replies, base])),
+        undefined,
+      );
+    }
+    for (const field of [
+      select("Network?", mainnet, "help"),
+      select("Network?", base, base),
+      select("Proceed?", "yes", "no"),
+      text,
+    ])
+      assert.equal(answer(item, field, 2, false, replies), undefined);
+  }
+});

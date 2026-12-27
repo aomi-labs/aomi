@@ -59,6 +59,7 @@
         }
       ],
       "reply": "I think ETH will fall. I already own ETH and want to sell some for USDC without opening a short.",
+      "network": "chain:eip155:8453",
       "size": "$75",
       "expect": "plan_or_reason",
       "target": {
@@ -93,6 +94,7 @@
         }
       ],
       "reply": "I hold ETH and want to protect part of it against a fall. No leverage. Reducing the holding is fine.",
+      "network": "chain:eip155:8453",
       "size": "$75",
       "expect": "plan_or_reason",
       "target": {
