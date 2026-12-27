@@ -262,7 +262,7 @@ async function libraryOpens(
     const before = { ...requestsByPath };
     const opened = Date.now();
     await page
-      .getByRole("button", { name: "Open capability library", exact: true })
+      .getByRole("button", { name: "Open Library", exact: true })
       .click();
     const dialog = page.getByRole("dialog", { name: "Library", exact: true });
     await dialog.waitFor({ state: "visible" });
