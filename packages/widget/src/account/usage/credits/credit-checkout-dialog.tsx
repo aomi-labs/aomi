@@ -686,7 +686,7 @@ export function CreditCheckoutDialog({
                   disabled={locked}
                   onClick={() => setNetwork(option.network)}
                   className={cn(
-                    "rounded-control flex border px-2.5 type-meta font-normal",
+                    "flex px-3 type-meta font-normal",
                     option.network === network
                       ? "bg-aomi-accent-subtle hover:bg-aomi-accent-subtle font-medium"
                       : "bg-aomi-surface hover:bg-aomi-hover",
