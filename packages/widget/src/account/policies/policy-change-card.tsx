@@ -13,9 +13,7 @@ import {
 import { AomiButton } from "@/ui/aomi/button";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { listGroupClass } from "@/ui/aomi/list-group";
-import {
-  WaitingButton,
-} from "@/wallet/picker/sheet-parts";
+import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import { SheetHeader } from "@/ui/aomi/aomi-sheet";
 import { Notice } from "@/ui/aomi/notice";
 import { useAomiWalletKit } from "@/wallet/context";

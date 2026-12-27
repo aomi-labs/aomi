@@ -1,5 +1,12 @@
 # @aomi-labs/widget
 
+## 6.0.58
+
+- Use one set of controls, menus, popups, tables and motion across Chat, Portfolio, Workflows, Library and Settings.
+- Say each title once: page titles are 24px and no heading repeats them.
+- Show work as short steps grouped by helper, with "Finished" at the end, and lead with failed signatures, failed saves and sent transactions that failed.
+- Open signing on the transaction, name the network of each transaction and leave a limited approval to its own row instead of a warning box.
+
 ## 6.0.57
 
 - Match the Design Atlas registry. Every button uses one round, borderless shape and hover only changes the fill. Pills lose their borders. Page and panel titles are larger and tighter, and text no longer uses `antialiased`.

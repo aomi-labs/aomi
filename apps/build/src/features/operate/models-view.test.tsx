@@ -58,7 +58,9 @@ const show = () =>
 const body = (call: number) =>
   JSON.parse(String((request.mock.calls[call][1] as RequestInit).body));
 const pick = async (name: string) => {
-  fireEvent.click(await screen.findByRole("button", { name: "More for Sample" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "More for Sample" }),
+  );
   fireEvent.click(await screen.findByRole("menuitem", { name }));
 };
 

@@ -433,9 +433,7 @@ export function DraftReview({
           {`Publish ${publisher ?? "…"}/${draft.draft.name} revision ${draft.revision}`}
         </AomiButton>
       )}
-      <p className="text-aomi-muted type-meta">
-        Promote it to go live.
-      </p>
+      <p className="text-aomi-muted type-meta">Promote it to go live.</p>
       {onResume && (
         <AomiButton
           size="sm"

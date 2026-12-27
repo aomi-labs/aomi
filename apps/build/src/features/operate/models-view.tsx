@@ -121,8 +121,7 @@ function keyDisplayName(key: ModelKey): string {
   return key.label?.trim() || `${key.keyPrefix}…`;
 }
 
-const costCell = (usd?: number) =>
-  usd === undefined ? "–" : formatUsd(usd);
+const costCell = (usd?: number) => (usd === undefined ? "–" : formatUsd(usd));
 
 function sumUsage(
   options: OperableAgent[],
@@ -166,10 +165,12 @@ function KeyUsage({
           : null}
       </p>
       <div className="overflow-x-auto">
-        <table className={cn(
+        <table
+          className={cn(
             dataTable.table,
             "@max-3xl:[&_:is(td,th):not(:first-child)]:pl-0",
-          )}>
+          )}
+        >
           <thead className={dataTable.head}>
             <tr>
               <th className={cn(dataTable.th, "pl-5")}>Agent</th>
@@ -230,8 +231,8 @@ function KeyCheck({ row, agents }: { row: ModelKey; agents: OperableAgent[] }) {
   );
   const selected = eligible.find((agent) => String(agent.id) === target);
   const routes =
-    row.grants?.find((grant) => grant.agentId === selected?.id)
-      ?.modelIds ?? "*";
+    row.grants?.find((grant) => grant.agentId === selected?.id)?.modelIds ??
+    "*";
   const validModel =
     routes === "*"
       ? model.startsWith(row.provider + ":") && !!model.split(":")[1]?.trim()
@@ -260,9 +261,7 @@ function KeyCheck({ row, agents }: { row: ModelKey; agents: OperableAgent[] }) {
       if (!data.verified || (funded && !data.funded))
         throw new Error("The provider didn’t accept the test.");
       setResult(
-        funded
-          ? "The agent answered with this key."
-          : "The key works.",
+        funded ? "The agent answered with this key." : "The key works.",
       );
     } catch (error) {
       setResult(
@@ -767,7 +766,13 @@ function ProviderCard({
         </Fold>
       </div>
       {keys.map((key) => (
-        <KeyRow key={key.id} row={key} agents={agents} payers={payers} {...save} />
+        <KeyRow
+          key={key.id}
+          row={key}
+          agents={agents}
+          payers={payers}
+          {...save}
+        />
       ))}
     </ListGroup>
   );

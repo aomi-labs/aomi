@@ -1,8 +1,4 @@
-import {
-  AomiButton,
-  CopyButton,
-  StatusPill,
-} from "@aomi-labs/widget/controls";
+import { AomiButton, CopyButton, StatusPill } from "@aomi-labs/widget/controls";
 import { Cell } from "@/features/packages/ui";
 
 /** A key or code right after it was made: the only time it can be read. */

@@ -92,7 +92,8 @@ export const useCodes = (ids: string[]) =>
 export const useCredits = () =>
   useQuery({
     queryKey: keys.credits,
-    queryFn: () => new Aomi({ baseUrl: "", guest: false }).builder.credits.get(),
+    queryFn: () =>
+      new Aomi({ baseUrl: "", guest: false }).builder.credits.get(),
     retry: false,
   });
 
