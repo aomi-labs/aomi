@@ -60,6 +60,12 @@ stored list omits it.
 
 ### Account Sign-In
 
+Portal waits for a confirmed account session before reading saved chats.
+An explicit `accountSessionAvailable={false}` holds history reads even when
+a wallet connects. Hosts that omit this prop retain wallet-based loading.
+When Privy reports a subject before its token is ready, the widget retries
+the credential read with bounded backoff. Logout cancels this recovery.
+
 Better Auth owns browser/device sessions. SIWE sign-in verifies an ERC-4361 message through the Better Auth SIWE package. Privy token sign-in goes through the Aomi provider package, which verifies the provider token server-side, creates or finds a Better Auth user, links the provider identity in the `aomi_*` graph, syncs attested provider wallets, and sets the Better Auth session cookie.
 
 Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`

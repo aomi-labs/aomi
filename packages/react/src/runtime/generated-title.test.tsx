@@ -9,6 +9,7 @@ const fake = vi.hoisted(() => ({
   snapshot: {} as Record<string, unknown>,
   listeners: new Set<() => void>(),
   send: vi.fn(),
+  steer: vi.fn(),
   hydrate: vi.fn(),
 }));
 vi.mock("@aomi-labs/client", async (importOriginal) => {
@@ -19,7 +20,7 @@ vi.mock("@aomi-labs/client", async (importOriginal) => {
       syncRuntimeOptions() {}
       sendAsync = fake.send;
       // No running turn takes the follow-up; it is sent as a new message.
-      steer = async () => false;
+      steer = fake.steer;
       fetchCurrentState = fake.hydrate;
       subscribe = (listener: () => void) => {
         fake.listeners.add(listener);
@@ -39,6 +40,7 @@ function update(patch: Record<string, unknown>) {
 function renderOrchestrator(options: Record<string, unknown> = {}) {
   fake.listeners.clear();
   fake.send.mockReset().mockResolvedValue(undefined);
+  fake.steer.mockReset().mockResolvedValue(false);
   fake.hydrate.mockReset().mockResolvedValue(undefined);
   fake.snapshot = {
     events: [],
@@ -222,7 +224,11 @@ describe("credits after a live reply", () => {
   });
   it("still reports the running turn when a second send is rejected", async () => {
     const ended = vi.fn();
-    const view = renderOrchestrator({ onTurnEnded: ended });
+    const started = vi.fn();
+    const view = renderOrchestrator({
+      onTurnEnded: ended,
+      onTurnStart: started,
+    });
     fake.send
       .mockImplementationOnce(async () => {
         update({ turnId: "admitted", turnState: "processing", title: "Saved" });
@@ -232,6 +238,10 @@ describe("credits after a live reply", () => {
     await expect(
       view.result.current.sendMessage("rejected message", "a"),
     ).rejects.toThrow("Wait for the current generation");
+    fake.steer.mockResolvedValue(true);
+    await act(() => view.result.current.sendMessage("follow-up", "a"));
+    expect(fake.send).toHaveBeenCalledTimes(2);
+    expect(started).toHaveBeenCalledOnce();
     update({ turnState: "complete" });
     expect(ended).toHaveBeenCalledOnce();
   });

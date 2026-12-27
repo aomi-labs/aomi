@@ -27,10 +27,38 @@ const skip = new Set([
 const visuals = ["chart", "mermaid", "plan"];
 const literal = (value: string): Node => ({ type: "text", value });
 
+export function plainReplyLabels(text: string) {
+  return text.replace(
+    /\{\{((?:asset|chain):[a-z0-9._:-]+)\}\}/gi,
+    (tag, id: string) => {
+      const ref = parseAomiReference(id.toLowerCase());
+      if (ref?.kind === "asset") return ref.value.toUpperCase();
+      return ref?.kind === "chain" ? tokenChainLabel(ref.value) : tag;
+    },
+  );
+}
+
+// Notes, link captions and overflow text cannot host interactive reply labels.
+function resolvePlainLabels(node: Node) {
+  if (
+    node.value &&
+    (node.type === "text" ||
+      (node.type === "code" && visuals.includes(node.lang ?? "")) ||
+      (node.type === "inlineCode" && /^\{\{[^{}]+\}\}$/.test(node.value)))
+  )
+    node.value = plainReplyLabels(node.value);
+  node.children?.forEach(resolvePlainLabels);
+}
+
 /** Parse only text leaves and completed, bounded fences. No raw HTML pass,
  * no SVG from the model, no rewriting inside URLs or code samples. */
-export function remarkReply({ running = false, labelsOnly = false } = {}) {
+export function remarkReply({
+  running = false,
+  labelsOnly = false,
+  notes = false,
+} = {}) {
   return (tree: Node, file: { value: unknown }) => {
+    if (notes) return resolvePlainLabels(tree);
     const source = String(file.value);
     let remaining = 64;
     let blocks = 4;
@@ -108,7 +136,9 @@ export function remarkReply({ running = false, labelsOnly = false } = {}) {
               ? tokenChainLabel(ref.chain) + " " + shortAddress(ref.address)
               : ref.kind === "chain"
                 ? tokenChainLabel(ref.value)
-                : ref.value;
+                : ref.kind === "asset"
+                  ? ref.value.toUpperCase()
+                  : ref.value;
           parts.push(literal(label));
         } else {
           parts.push({
@@ -141,6 +171,7 @@ export function remarkReply({ running = false, labelsOnly = false } = {}) {
     }
     const prompts = takeReplyPrompts(tree, source);
     visit(tree);
+    resolvePlainLabels(tree);
     // Attach only a plan that passed the same fence and size checks as the cards.
     const plan = tree.children?.findLast(
       (node) => node.data?.hProperties["data-reply-block"] === "plan",

@@ -118,7 +118,7 @@ export function AomiRuntimeCore({
   agentTarget,
   actions: actionCapabilities,
   commits: commitCapabilities,
-  accountSessionAvailable = false,
+  accountSessionAvailable,
   restoredThreadId,
   threadPersistenceKey,
 }: Readonly<AomiRuntimeCoreProps>) {
@@ -160,6 +160,12 @@ export function AomiRuntimeCore({
     forgetPersistedThread();
   }, [chatView, forgetPersistedThread]);
 
+  // A trace hidden when its turn ends cannot clear its own start time.
+  const clearWorking = (threadId: string) => {
+    if (chatView.get(threadId)?.working)
+      chatView.patch(threadId, { working: undefined });
+  };
+
   const {
     sessionManager,
     currentSession,
@@ -186,7 +192,9 @@ export function AomiRuntimeCore({
     getActions: () => actionCapabilities,
     getCommits: () => commitCapabilities,
     onGuestExpired: forgetConversations,
-    onTurnEnded: () => {
+    onTurnStart: clearWorking,
+    onTurnEnded: (threadId) => {
+      clearWorking(threadId);
       const cache = displayCacheRef.current;
       if (cache?.scope.account?.kind === "user")
         void cache.client.invalidateQueries({
@@ -418,11 +426,12 @@ export function AomiRuntimeCore({
       isThreadListRevalidating &&
       !isLoaded(currentThreadId);
   useEffect(() => {
-    if (!remoteThreadIdsRef.current.has(currentThreadId)) return;
+    if (!canLoadThreads || !remoteThreadIdsRef.current.has(currentThreadId))
+      return;
     ensureInitialState(currentThreadId).catch((error) =>
       console.debug("Failed to load chat:", currentThreadId, error),
     );
-  }, [ensureInitialState, currentThreadId]);
+  }, [canLoadThreads, ensureInitialState, currentThreadId]);
   useEffect(() => {
     const threadId = currentThreadId;
     if (!loadFailed || autoRetry.current.has(threadId)) return;
@@ -462,8 +471,16 @@ export function AomiRuntimeCore({
   // re-rendering. Each chat gets a fresh sharer.
   const shareMessages = useMemo(createMessageSharer, [currentThreadId]);
   const {
-    events: ledger, stoppedTurnId, terminalTurns, turnId, turnState, isSubmitting,
-    pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers,
+    events: ledger,
+    stoppedTurnId,
+    terminalTurns,
+    turnId,
+    turnState,
+    isSubmitting,
+    pendingUserMessage,
+    liveMessages,
+    pendingReplacesMessageKey,
+    pendingSteers,
   } = snapshot;
   // Token frames change the overlay, not the durable history or running state.
   const durable = useMemo(
@@ -471,19 +488,56 @@ export function AomiRuntimeCore({
     [ledger, stoppedTurnId, terminalTurns],
   );
   const messages = useMemo(
-    () => shareMessages(projectLiveRuntimeMessages(
-      durable, pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers,
-    )),
-    [shareMessages, durable, pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers],
+    () =>
+      shareMessages(
+        projectLiveRuntimeMessages(
+          durable,
+          pendingUserMessage,
+          liveMessages,
+          pendingReplacesMessageKey,
+          pendingSteers,
+        ),
+      ),
+    [
+      shareMessages,
+      durable,
+      pendingUserMessage,
+      liveMessages,
+      pendingReplacesMessageKey,
+      pendingSteers,
+    ],
   );
   const sending = isSending(snapshot);
   const stopped = isTurnStopped(snapshot);
   const isRunning = useMemo(
-    () => sending || (!stopped && !terminalTurns?.some(turn => turn.turnId === turnId) &&
-      logicalTurnRunning(events, durable.messages, turnState, isSubmitting, pendingUserMessage, {
-        commits, commitController: currentSession?.commits,
-      })),
-    [sending, stopped, terminalTurns, turnId, events, durable, turnState, isSubmitting, pendingUserMessage, commits, currentSession],
+    () =>
+      sending ||
+      (!stopped &&
+        !terminalTurns?.some((turn) => turn.turnId === turnId) &&
+        logicalTurnRunning(
+          events,
+          durable.messages,
+          turnState,
+          isSubmitting,
+          pendingUserMessage,
+          {
+            commits,
+            commitController: currentSession?.commits,
+          },
+        )),
+    [
+      sending,
+      stopped,
+      terminalTurns,
+      turnId,
+      events,
+      durable,
+      turnState,
+      isSubmitting,
+      pendingUserMessage,
+      commits,
+      currentSession,
+    ],
   );
 
   useEffect(() => {

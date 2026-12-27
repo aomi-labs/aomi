@@ -1385,7 +1385,10 @@ describe("review scenarios, rendered", () => {
       });
     const { container } = renderParts([
       part("a", holdings("A", count(6, "tokens"))),
-      part("b", holdings("B", count(2, "tokens"))),
+      part(
+        "b",
+        holdings("Coinbase Wrapped Staked ETH", text("glyph:chart", "2.45%")),
+      ),
       part("c", holdings("C", amount(BASE, "5", "USDC"), false)),
     ]);
     openTurn(container);
@@ -1396,6 +1399,10 @@ describe("review scenarios, rendered", () => {
     )!;
     const list = members.querySelector(".grid")!;
     expect(list.children[0]).toHaveTextContent("A6 tokens");
+    // A long name gives way first; the figure beside it stays whole.
+    expect(list.children[1]!.querySelector("button")).toHaveAccessibleName(
+      "Coinbase Wrapped Staked ETH, 2.45%",
+    );
     // The unnamed member keeps its own title, with the amount only once.
     expect(list.children[2]!.querySelector("button")).toHaveAccessibleName(
       "Checked holdings, 5 USDC",

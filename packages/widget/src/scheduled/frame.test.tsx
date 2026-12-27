@@ -1112,6 +1112,7 @@ it.each([
 );
 
 it("resolves a chat job id to the right receipt without switching threads", async () => {
+  runtime.walletRows = [tradingWallet];
   runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
   runtime.account.listWorkflows.mockResolvedValue({
     workflows: [],
@@ -1123,7 +1124,8 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
         name: "Job from chat",
         test: true,
         test_result: { outcome: "completed_without_staging" },
-        summary: "Checked {{wallet:w_100}}",
+        summary:
+          "Checked {{wallet:w_100}} and {{holding:w_5/eip155:8453/native}}",
         inputs: { wallet: "w_100" },
         permission: "read",
         steps: [
@@ -1156,6 +1158,7 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
   ).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: /Worked for/ }));
   expect(await screen.findByText("Read health factor")).toBeVisible();
+  expect(screen.getByText("Trading")).toBeVisible();
   expect(screen.getByText("Reference unavailable")).toBeTruthy();
   fireEvent.click(screen.getByText("Details"));
   expect(screen.getByText("Wallet")).toBeVisible();

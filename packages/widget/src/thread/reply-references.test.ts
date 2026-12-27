@@ -60,7 +60,7 @@ describe("answer references", () => {
   });
 });
 
-it("limits delegated notes to passive labels outside links and code", () => {
+it("limits delegated notes to passive labels", () => {
   const title =
     "57.19 {{asset:USDC}} per {{asset:SOL}} {{out:abc/x0}} {{run:job-1}} {{pnl:+5%}}";
   const sample = "{{asset:ETH}}";
@@ -105,7 +105,8 @@ it("limits delegated notes to passive labels outside links and code", () => {
     .join("");
   expect(text).toBe("57.19 USDC per SOL  job-1 +5%");
   expect(tree.children.at(-1)).toBe(code);
-  expect(tree.children.at(-2)).toEqual({ type: "inlineCode", value: sample });
+  // A label wrapped in code marks still reads as its name.
+  expect(tree.children.at(-2)).toEqual({ type: "inlineCode", value: "ETH" });
   expect(tree.children.some((node) => node.type === "replyPrompts")).toBe(
     false,
   );
@@ -120,4 +121,12 @@ it("recognizes pinned private workflows, schedules and run receipts", () => {
   ).toHaveLength(3);
   expect(parseAomiReference("workflow:wf_01")).toBeUndefined();
   expect(parseAomiReference("run:../../other")).toBeUndefined();
+});
+
+it("falls back to plain display labels after 64 rich references", () => {
+  const value =
+    "{{asset:ETH}} ".repeat(64) + "{{asset:LsETH}} on {{chain:eip155:8453}}";
+  const tree = { type: "root", children: [{ type: "text", value }] };
+  remarkReply()(tree, { value });
+  expect(tree.children.at(-1)?.value).toBe(" LSETH on Base");
 });

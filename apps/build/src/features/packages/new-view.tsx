@@ -8,7 +8,7 @@ import {
   LoadingRows,
 } from "@aomi-labs/widget/controls";
 import { BrowserBuild } from "./browser-build";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@aomi-labs/widget";
 import { aomiButton } from "@aomi-labs/widget/host-composition";
 import {
@@ -40,6 +40,8 @@ const modes = [
   "Agent",
   "New with CLI",
 ] as const;
+type Mode = (typeof modes)[number];
+const tabKey = "aomi:build:new-tab";
 const example = "https://github.com/aomi-labs/example";
 
 function Command({ value }: { value: string }) {
@@ -55,9 +57,27 @@ function Command({ value }: { value: string }) {
 
 /** `start` opens the page on what a "New package" or "New agent" button asks for. */
 export function NewView({ start }: { start?: "package" | "agent" }) {
-  const [mode, setMode] = useState<(typeof modes)[number]>(
+  const [mode, setMode] = useState<Mode>(
     start ? (start === "agent" ? "Agent" : "Package") : modes[0],
   );
+  useEffect(() => {
+    if (start) return;
+    try {
+      const saved = sessionStorage.getItem(tabKey);
+      const tab = modes.find((item) => item === saved);
+      if (tab) setMode(tab);
+    } catch {
+      // The page still works when browser storage is disabled.
+    }
+  }, [start]);
+  function selectTab(tab: Mode) {
+    setMode(tab);
+    try {
+      sessionStorage.setItem(tabKey, tab);
+    } catch {
+      // Keep the selection in memory.
+    }
+  }
   const [showSetup, setShowSetup] = useState(false);
   const [fork, setFork] = useState("");
   const repo = fork
@@ -104,7 +124,7 @@ export function NewView({ start }: { start?: "package" | "agent" }) {
             label="Create with"
             items={modes}
             value={mode}
-            onChange={setMode}
+            onChange={selectTab}
           />
         }
         end={

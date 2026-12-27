@@ -486,76 +486,82 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(signMessageAsync).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("Privy guest login, stale: %s", async (stale) => {
-    const credential: AomiAccountCredential = {
-      provider: "privy",
-      tokenKind: "access_token",
-      providerToken: "provider-session",
-    };
-    const client = mockState.accountClient!;
-    const owner = {
-      user: { id: "real-user" },
-      linkedAccounts: [
-        { id: "privy-identity", provider: "privy", subject: "privy-user" },
-      ],
-      wallets: [],
-      session: null,
-    };
-    client.getAccount.mockResolvedValue({
-      guest: true,
-      user: { id: "temporary-guest" },
-      linkedAccounts: [],
-      wallets: [],
-      session: null,
-    });
-    client.exchangeProviderCredential.mockImplementation(async () => {
-      client.getAccount.mockResolvedValue(owner);
-      return { status: "linked", account: owner };
-    });
-    let authenticated = false;
-    const getCredential = vi.fn().mockResolvedValue(credential);
-    if (stale) {
-      getCredential.mockResolvedValueOnce({
-        ...credential,
-        providerToken: "previous",
+  it.each(["ready", "delayed", "stale"])(
+    "Privy guest login, token %s",
+    async (token) => {
+      const credential: AomiAccountCredential = {
+        provider: "privy",
+        tokenKind: "access_token",
+        providerToken: "provider-session",
+      };
+      const client = mockState.accountClient!;
+      const owner = {
+        user: { id: "real-user" },
+        linkedAccounts: [
+          { id: "privy-identity", provider: "privy", subject: "privy-user" },
+        ],
+        wallets: [],
+        session: null,
+      };
+      client.getAccount.mockResolvedValue({
+        guest: true,
+        user: { id: "temporary-guest" },
+        linkedAccounts: [],
+        wallets: [],
+        session: null,
       });
-      client.exchangeProviderCredential.mockRejectedValueOnce(
-        new AccountGraphApiError(
-          409,
-          { message: "provider_session_changed" },
-          "",
+      client.exchangeProviderCredential.mockImplementation(async () => {
+        client.getAccount.mockResolvedValue(owner);
+        return { status: "linked", account: owner };
+      });
+      let authenticated = false;
+      const getCredential = vi.fn().mockResolvedValue(credential);
+      if (token === "delayed") getCredential.mockResolvedValueOnce(null);
+      if (token === "stale") {
+        getCredential.mockResolvedValueOnce({
+          ...credential,
+          providerToken: "previous",
+        });
+        client.exchangeProviderCredential.mockRejectedValueOnce(
+          new AccountGraphApiError(
+            409,
+            { message: "provider_session_changed" },
+            "",
+          ),
+        );
+      }
+      const { result, rerender } = renderHook(() =>
+        useAomiBackendAccountRuntime({
+          enabled: true,
+          baseUrl: "http://localhost:3000",
+          auth: {
+            status: authenticated ? "authenticated" : "unauthenticated",
+            provider: "privy",
+            subject: authenticated ? "privy-user" : undefined,
+            getCredential,
+          } as never,
+          evm: { accounts: () => [] } as never,
+        }),
+      );
+
+      await waitFor(() => expect(result.current.guest).toBe(true));
+      authenticated = true;
+      rerender();
+
+      await waitFor(() =>
+        expect(
+          mockState.accountClient?.exchangeProviderCredential,
+        ).toHaveBeenCalledWith(
+          { ...credential, expectedSubject: "privy-user" },
+          { newSession: true },
         ),
       );
-    }
-    const { result, rerender } = renderHook(() =>
-      useAomiBackendAccountRuntime({
-        enabled: true,
-        baseUrl: "http://localhost:3000",
-        auth: {
-          status: authenticated ? "authenticated" : "unauthenticated",
-          provider: "privy",
-          subject: authenticated ? "privy-user" : undefined,
-          getCredential,
-        } as never,
-        evm: { accounts: () => [] } as never,
-      }),
-    );
-
-    await waitFor(() => expect(result.current.guest).toBe(true));
-    authenticated = true;
-    rerender();
-
-    await waitFor(() =>
-      expect(
-        mockState.accountClient?.exchangeProviderCredential,
-      ).toHaveBeenCalledWith(
-        { ...credential, expectedSubject: "privy-user" },
-        { newSession: true },
-      ),
-    );
-    expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
-    await waitFor(() => expect(result.current.user?.id).toBe("real-user"));
-  });
+      expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
+      await waitFor(() => expect(result.current.user?.id).toBe("real-user"));
+      if (token === "delayed")
+        expect(client.exchangeProviderCredential).toHaveBeenCalledOnce();
+    },
+  );
 
   it("restores a matching Privy subject without exchanging or signing out", async () => {
     const provider = "privy" as const;
