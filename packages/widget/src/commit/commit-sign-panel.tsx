@@ -379,7 +379,7 @@ export function CommitSignPanel({
               disabled={busy || syncing}
               onClick={() => void run(() => leg.reject(), "reject")}
             >
-              {pending === "reject" ? "Rejecting…" : "Reject"}
+              {pending === "reject" ? "Rejecting…" : "Reject request"}
             </AomiButton>
           </div>
         ) : null}

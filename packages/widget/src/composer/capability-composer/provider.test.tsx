@@ -462,9 +462,9 @@ it("tags a package from the Packages group and sends its id", async () => {
   await act(async () => {
     fireEvent.click(screen.getByText("Open picker"));
   });
-  const packages = screen.getByRole("region", { name: "Packages" });
+  const packages = screen.getByRole("group", { name: "Packages" });
   expect(packages).toHaveTextContent("DefiLlama");
-  expect(screen.queryByRole("region", { name: "Skills" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Skills" })).toBeNull();
   const option = screen.getByRole("option", { name: /DefiLlama.*Package/ });
   expect(screen.getByText("Package")).toHaveClass("sr-only");
   expect(
@@ -538,7 +538,7 @@ it("tags a wallet from the picker with its w_N id and name", async () => {
   await act(async () => {
     fireEvent.click(screen.getByText("Open picker"));
   });
-  expect(screen.getByRole("region", { name: "Wallets" })).toHaveTextContent(
+  expect(screen.getByRole("group", { name: "Wallets" })).toHaveTextContent(
     "0x1234…5678 · Agent wallet",
   );
   await act(async () => {

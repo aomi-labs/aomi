@@ -543,7 +543,7 @@ describe("AssistantTurnParts lifecycle", () => {
 
     const view = render(<AssistantTurnParts />);
 
-    expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Finished/ })).toBeTruthy();
     expect(view.queryByText(/failed before it could finish/i)).toBeNull();
   });
 
@@ -603,7 +603,7 @@ describe("AssistantTurnParts lifecycle", () => {
     ];
     state.turnState = "complete";
     view.rerender(<AssistantTurnParts />);
-    expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Worked|Finished/ })).toBeTruthy();
     expect(view.container.querySelector(".aui-working-trace")).toBe(trace);
     expect(
       view.getByText(state.answerText).closest(".aui-working-answer"),
@@ -611,7 +611,7 @@ describe("AssistantTurnParts lifecycle", () => {
 
     // Completion remains settled when the durable projection rerenders.
     view.rerender(<AssistantTurnParts />);
-    expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Worked|Finished/ })).toBeTruthy();
   });
 
   it("does not reanimate a completed turn for a later turn's processing", () => {
@@ -621,7 +621,7 @@ describe("AssistantTurnParts lifecycle", () => {
       { type: "turn_state_changed", turn_id: "turn-2", state: "processing" },
     ];
     const view = render(<AssistantTurnParts />);
-    expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Worked|Finished/ })).toBeTruthy();
   });
 
   it("keeps an older commit trace live while a later user turn runs", () => {

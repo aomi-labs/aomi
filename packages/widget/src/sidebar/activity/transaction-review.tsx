@@ -51,6 +51,11 @@ import { STATES } from "@/ui/aomi/states";
  * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
  * is the last resort. */
 const reviewButtonClass = cn(focusRing, "h-9 min-w-0");
+/** The label already says what it waits for, so a short wait keeps the fill. */
+const pendingButtonClass = cn(
+  reviewButtonClass,
+  "disabled:bg-aomi-action-primary disabled:text-aomi-action-ink",
+);
 // One half of the "Send 1 of 3 | Send all" split button. No size variant:
 // the shared container owns the radius, so the halves stay square.
 const splitSegment = cn(
@@ -218,21 +223,32 @@ export function TransactionReview({
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
+  // A safety finding and a simulation warning can name the same risk.
   const warnings = [
-    ...notices,
-    ...(messageReview
-      ? messageReview.warning
-        ? [messageReview.warning]
-        : []
-      : visibleSimulationWarnings(simulation)),
+    ...new Set([
+      ...(request.transactionSafety?.assessment.findings ?? []).flatMap(
+        (finding) => (finding.severity === "warning" ? finding.message : []),
+      ),
+      ...notices,
+      ...(messageReview
+        ? messageReview.warning
+          ? [messageReview.warning]
+          : []
+        : visibleSimulationWarnings(simulation)),
+    ]),
   ];
   const simulationFailed =
     simulation?.status === "failed" ||
     simulation?.guards.some((guard) => guard.status === "failed");
-  const failed =
+  // The server's answer wins: it may allow a request whose simulation failed.
+  const blocked =
     !recoveringExistingAttempt &&
-    (eligibility ? eligibility.state !== "eligible" : simulationFailed);
-  const wouldFail = failed && Boolean(simulationFailed);
+    (eligibility ? eligibility.state === "blocked" : simulationFailed);
+  // Nothing can be sent before the check answers, which it can still do here.
+  const checking =
+    !recoveringExistingAttempt && eligibility?.state === "unresolved";
+  const cannotSend = blocked || expired || approveHidden;
+  const wouldFail = blocked && Boolean(simulationFailed);
   // A signed Solana transaction is still sent; any other sign is a message.
   const signs =
     request.type === "sign" && request.executionKind !== "transaction";
@@ -396,7 +412,7 @@ export function TransactionReview({
       </div>
       {/* The action bar: what is true now, then the one decision. */}
       <div className="border-aomi-border mt-3 border-t pt-3">
-        {status && (
+        {status && !(expired && /quote expired/i.test(status)) && (
           <p
             role={statusIsError ? "alert" : "status"}
             className="type-meta text-aomi-fg mb-3"
@@ -428,33 +444,44 @@ export function TransactionReview({
             ) : null}
           </p>
         )}
-        {note && !failed ? (
+        {note && !cannotSend ? (
           <p className="type-meta text-aomi-muted mb-3">{note}</p>
         ) : null}
         <footer
           className={
-            failed || approveHidden
-              ? undefined
-              : "grid grid-cols-[auto_minmax(0,1fr)] gap-2"
+            cannotSend ? undefined : "grid grid-cols-[auto_minmax(0,1fr)] gap-2"
           }
         >
           <AomiButton
-            variant={onDismiss ? "secondary" : "danger"}
+            variant={
+              onDismiss ? "secondary" : cannotSend ? "danger" : "danger-outline"
+            }
             size="lg"
-            className={cn(
-              reviewButtonClass,
-              (failed || approveHidden) && "w-full",
-            )}
+            className={cn(reviewButtonClass, cannotSend && "w-full")}
             onClick={onDismiss ?? onReject}
             disabled={approving || (!onDismiss && rejectDisabled)}
           >
             <span>
-              {onDismiss ? "Dismiss" : rejecting ? "Rejecting…" : "Reject"}
+              {onDismiss
+                ? "Dismiss"
+                : rejecting
+                  ? "Rejecting…"
+                  : cannotSend
+                    ? "Reject request"
+                    : "Reject"}
             </span>
           </AomiButton>
-          {!failed &&
-            !approveHidden &&
-            (connect ? (
+          {!cannotSend &&
+            (checking ? (
+              <AomiButton
+                variant="primary"
+                size="lg"
+                className={pendingButtonClass}
+                disabled
+              >
+                Checking…
+              </AomiButton>
+            ) : connect ? (
               <AomiButton
                 variant={connect.variant ?? "secondary"}
                 size="lg"
@@ -469,7 +496,7 @@ export function TransactionReview({
                 <button
                   type="button"
                   onClick={onApprove}
-                  disabled={approveDisabled || expired}
+                  disabled={approveDisabled}
                   aria-label={label[0]}
                   title={label[0]}
                   className={`${splitSegment} min-w-0 flex-1`}
@@ -483,7 +510,7 @@ export function TransactionReview({
                 <button
                   type="button"
                   onClick={onApproveAll}
-                  disabled={approveDisabled || approveAllDisabled || expired}
+                  disabled={approveDisabled || approveAllDisabled}
                   className={splitSegment}
                 >
                   Send all
@@ -506,9 +533,9 @@ export function TransactionReview({
               <AomiButton
                 variant="primary"
                 size="lg"
-                className={reviewButtonClass}
+                className={sending ? pendingButtonClass : reviewButtonClass}
                 onClick={onApprove}
-                disabled={busy || approveDisabled || expired}
+                disabled={busy || approveDisabled}
                 aria-label={sending ? busyLabel : label[0]}
                 title={sending ? busyLabel : label[0]}
               >

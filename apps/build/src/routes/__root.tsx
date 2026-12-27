@@ -71,10 +71,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: COLOR_THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
-      <body
-        className="min-h-full font-sans antialiased"
-        suppressHydrationWarning
-      >
+      <body className="min-h-full font-sans" suppressHydrationWarning>
         {children}
         <Scripts />
       </body>

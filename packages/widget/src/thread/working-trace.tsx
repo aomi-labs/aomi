@@ -458,7 +458,7 @@ export const WorkingTrace: FC<{
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">
-                    {doneLabel ?? (duration ? "Worked for" : "Worked it out")}
+                    {doneLabel ?? (duration ? "Worked for" : "Finished")}
                     {duration && (
                       <>
                         {doneLabel ? " after " : " "}

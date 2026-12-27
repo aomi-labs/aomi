@@ -774,7 +774,7 @@ describe("WorkingTrace", () => {
       <WorkingTrace running waiting items={[]} />,
     );
     expect(queryByText("To sign")).not.toBeNull();
-    expect(queryByText(/Worked/)).toBeNull();
+    expect(queryByText(/Worked|Finished/)).toBeNull();
     expect(
       container.querySelector("[aria-label='Working time']"),
     ).not.toBeNull();
@@ -929,14 +929,14 @@ describe("WorkingTrace", () => {
         </ChatViewContext.Provider>
       );
       const first = render(completedTrace);
-      const header = first.getByRole("button", { name: /Worked/ });
+      const header = first.getByRole("button", { name: /Finished/ });
       expect(header).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(header);
       expect(header).toHaveAttribute("aria-expanded", "true");
       first.unmount();
       const revisited = render(completedTrace);
       act(() => vi.advanceTimersByTime(1_000));
-      const reopened = revisited.getByRole("button", { name: /Worked/ });
+      const reopened = revisited.getByRole("button", { name: /Finished/ });
       expect(reopened).toHaveAttribute("aria-expanded", "true");
       expect(fold(reopened)).toHaveAttribute("aria-hidden", "false");
     } finally {

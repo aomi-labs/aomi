@@ -87,7 +87,7 @@ const StatusMark: FC<{ view: StepView }> = ({ view }) => {
   return (
     <>
       {view.note ? (
-        <span className="type-label text-aomi-muted-soft shrink-0 font-normal">
+        <span className="type-label text-aomi-muted shrink-0 font-normal">
           {view.note}
         </span>
       ) : (

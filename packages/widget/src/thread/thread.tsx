@@ -300,7 +300,7 @@ function PagedTranscript({
         !(target instanceof HTMLElement) ||
         target.isContentEditable ||
         target.closest(
-          'input, textarea, select, [role="slider"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="menu"]',
+          'input, textarea, select, [role="slider"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="menu"], [role="dialog"]',
         ) ||
         document.querySelector('[aria-modal="true"], dialog[open]')
       )
@@ -381,8 +381,8 @@ function PagedTranscript({
           </AomiButton>
         </ThreadListPrimitive.New>
         <AomiButton
-          variant="ghost"
-          className="bg-aomi-bg border-aomi-border col-start-3 h-10 justify-self-end px-4"
+          size="lg"
+          className="col-start-3 justify-self-end px-4"
           onClick={() => {
             onboarding.onInvite("started");
             requestWalletPickerOpen();
@@ -603,9 +603,14 @@ const ThreadWelcome: FC = () => {
     return (
       <section className="aui-ideas" aria-labelledby="aui-ideas-title">
         {onboarding.suggestions.length > 0 && (
-          <p className="aui-ideas-kicker">Ideas from today’s markets</p>
+          <p className="type-eyebrow text-aomi-muted mb-3">
+            Ideas from today’s markets
+          </p>
         )}
-        <h1 id="aui-ideas-title">
+        <h1
+          id="aui-ideas-title"
+          className="type-display text-balance [overflow-wrap:anywhere]"
+        >
           {onboarding.headline ?? "What do you want to do today?"}
         </h1>
         <ThreadSuggestions />
@@ -691,7 +696,7 @@ const ThreadSuggestions: FC = () => {
               <button
                 type="button"
                 key={prompt}
-                className="aui-idea"
+                className="aui-idea rounded-card focus-visible:outline-aomi-ring focus-visible:outline-2"
                 aria-label={label}
                 disabled={
                   busy || sendDisabled || safety?.busy || Boolean(hostError)
@@ -709,16 +714,22 @@ const ThreadSuggestions: FC = () => {
                 }}
               >
                 {(topic || context) && (
-                  <span className="aui-idea-info">
-                    {topic && <span className="aui-idea-topic">{topic}</span>}
+                  <span className="aui-idea-info type-address text-aomi-muted">
+                    {topic && (
+                      <span className="type-eyebrow text-aomi-accent-strong">
+                        {topic}
+                      </span>
+                    )}
                     <span>{context}</span>
                   </span>
                 )}
-                <span className="aui-idea-title">{label}</span>
+                <span className="type-section-page text-balance [overflow-wrap:anywhere]">
+                  {label}
+                </span>
                 {prompt !== label && (
                   <span className="type-meta text-aomi-muted">{prompt}</span>
                 )}
-                <span className="aui-idea-info">
+                <span className="aui-idea-info type-address text-aomi-muted">
                   <span>{source}</span>
                   <ArrowRightIcon className="size-5" />
                 </span>
@@ -727,8 +738,7 @@ const ThreadSuggestions: FC = () => {
           )}
         </div>
         <AomiButton
-          className="bg-aomi-bg border-aomi-border h-10 px-4"
-          variant="ghost"
+          className="h-10 px-4"
           onClick={onboarding.refresh}
           disabled={busy}
         >
@@ -742,9 +752,9 @@ const ThreadSuggestions: FC = () => {
           <div className="aui-intent-track">
             {[0, 1].map((copy) =>
               INTENT_RAIL.map(([text, level]) => (
-                <button
-                  type="button"
+                <AomiButton
                   key={`${copy}-${text}`}
+                  size="lg"
                   className="aui-intent"
                   data-level={level}
                   tabIndex={copy ? -1 : undefined}
@@ -752,7 +762,7 @@ const ThreadSuggestions: FC = () => {
                   onClick={() => composerRuntime.setText(text)}
                 >
                   {text}
-                </button>
+                </AomiButton>
               )),
             )}
           </div>

@@ -122,6 +122,36 @@ describe("OAuthConsentClient", () => {
     vi.useRealTimers();
   });
 
+  it.each(["header", "footer"])(
+    "denies an expired request from the %s Close",
+    async (control) => {
+      render(
+        <ConsentSheet {...verified} verification="expired" name="Codex" />,
+      );
+      expect(screen.getByText(/This link expired/)).toBeVisible();
+      expect(screen.queryByText("Allow")).toBeNull();
+      expect(screen.queryByText("Deny")).toBeNull();
+      const [header, footer] = screen.getAllByRole("button", { name: "Close" });
+      fireEvent.click(control === "header" ? header! : footer!);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/auth/oauth2/consent",
+        expect.objectContaining({
+          body: expect.stringContaining('"accept":false'),
+        }),
+      );
+      await screen.findByText("Couldn’t confirm your decision");
+    },
+  );
+
+  it.each([0, 1])("leaves a link with no client from Close %i", (index) => {
+    mocks.search = "scope=aomi%3Aread";
+    render(<ConsentSheet {...verified} verification="expired" name="Codex" />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[index]!);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Close window" })).toBeVisible();
+  });
+
   it("explains zero-wallet access without provisioning or promising signing", () => {
     mocks.search = SEARCH.replace("+aomi%3Aexecute", "");
     render(<ConsentSheet {...verified} name="Claude" />);
@@ -252,9 +282,7 @@ describe("OAuthConsentClient", () => {
     expect(
       (await screen.findByText("Trading")).parentElement,
     ).toHaveTextContent("Instant");
-    expect(screen.getByText("Savings").parentElement).toHaveTextContent(
-      "Ask",
-    );
+    expect(screen.getByText("Savings").parentElement).toHaveTextContent("Ask");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
   });

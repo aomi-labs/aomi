@@ -987,7 +987,7 @@ describe("unified live transaction review", () => {
       "aria-expanded",
       "true",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reject request" }));
     await waitFor(() =>
       expect(runtime.rejectAction).toHaveBeenCalledWith(
         "failed",

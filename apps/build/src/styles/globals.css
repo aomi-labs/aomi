@@ -11,7 +11,7 @@
 
 @layer base {
   body {
-    @apply bg-aomi-bg text-aomi-fg antialiased;
+    @apply bg-aomi-bg text-aomi-fg;
     font-size: var(--aomi-text-row);
     line-height: var(--aomi-text-row-lh);
   }
@@ -112,11 +112,11 @@
 
 /* Filled pills below the composer: the shared soft-black primary. */
 .action-pill {
-  @apply bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover duration-fast inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 type-control transition-colors;
+  @apply bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover duration-fast type-control inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors;
 }
 
 .context-chip {
-  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control inline-flex items-center gap-1 px-2 py-1 type-control duration-fast transition-colors;
+  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-control duration-fast inline-flex items-center gap-1 px-2 py-1 transition-colors;
 }
 .context-chip:focus-visible {
   @apply text-aomi-fg;

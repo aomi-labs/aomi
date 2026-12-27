@@ -1129,7 +1129,9 @@ describe("WalletReview", () => {
     expect(
       screen.queryByRole("button", { name: /Send/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Reject request" }),
+    ).toBeEnabled();
     expect(screen.getByText("Execution reverted")).toBeInTheDocument();
     expect(screen.queryByText("Transaction details")).not.toBeInTheDocument();
     expect(screen.queryByText("Simulation details")).not.toBeInTheDocument();

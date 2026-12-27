@@ -261,7 +261,7 @@ describe("CommitSignPanel", () => {
       expect(
         screen.queryByRole("button", { name: /Sign|Send|Approve/ }),
       ).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reject request" }));
       await waitFor(() => expect(writes).toHaveLength(1));
       expect(writes[0]).toEqual({
         path: `/v1/commits/${ref}/reject`,
@@ -965,7 +965,7 @@ describe("CommitSignPanel · approvals", () => {
     expect(
       screen.queryByRole("button", { name: "Approve transaction" }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reject request" })).toBeTruthy();
   });
 
   it("asks a session that cannot approve to sign in on Aomi", async () => {
