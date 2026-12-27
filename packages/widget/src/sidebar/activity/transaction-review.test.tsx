@@ -297,6 +297,40 @@ describe("TransactionReview labels", () => {
     expect(container.querySelectorAll("footer button")).toHaveLength(2);
   });
 
+  it("leaves a limited approval to the card and still warns about the rest", () => {
+    const request = transactions(1);
+    show({
+      ...request,
+      transactionSafety: {
+        assessment: {
+          coverage: "generic",
+          findings: [
+            {
+              id: "f1",
+              code: "bounded_approval_exposure",
+              severity: "warning",
+              message: "Approval leaves a nonzero spending allowance",
+            },
+            {
+              id: "f2",
+              code: "unknown_contract",
+              severity: "warning",
+              message: "This contract is new.",
+            },
+          ],
+          limitations: [],
+        },
+        decision: {
+          eligibility: "eligible",
+          reasonCode: "no_critical_findings",
+        },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+      },
+    } as unknown as WalletActionRequest);
+    expect(screen.queryByText(/nonzero spending allowance/)).toBeNull();
+    expect(screen.getByText("This contract is new.")).toBeVisible();
+  });
+
   it("limited_coverage_reason_shown_beside_approve", () => {
     const request = transactions(1);
     show({

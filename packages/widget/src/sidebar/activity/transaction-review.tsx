@@ -227,7 +227,12 @@ export function TransactionReview({
   const warnings = [
     ...new Set([
       ...(request.transactionSafety?.assessment.findings ?? []).flatMap(
-        (finding) => (finding.severity === "warning" ? finding.message : []),
+        // The card already names a limited approval and its amount.
+        (finding) =>
+          finding.severity === "warning" &&
+          finding.code !== "bounded_approval_exposure"
+            ? finding.message
+            : [],
       ),
       ...notices,
       ...(messageReview
