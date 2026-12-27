@@ -65,7 +65,7 @@ function OwnedLink({
   return (
     <button
       type="button"
-      className="border-aomi-border hover:bg-aomi-fill-hover text-aomi-fg rounded-control type-control inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 align-middle"
+      className="bg-aomi-surface hover:bg-aomi-fill-hover text-aomi-fg rounded-pill type-control inline-flex max-w-full items-center gap-2 px-2.5 py-1.5 align-middle"
       onClick={() => {
         if (task) open("schedules", task.id);
         if (wf) open("saved", value);

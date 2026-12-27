@@ -294,6 +294,7 @@ describe("WorkingTrace", () => {
         <WorkingTrace running items={items} startedAtMs={startedAtMs} />,
       );
       expect(view.getByText("Working")).toBeInTheDocument();
+      expect(view.container.querySelectorAll("[data-eclipse]")).toHaveLength(1);
       expect(view.getByLabelText("Working time")).toHaveTextContent("5s");
       // No step count while the work runs.
       expect(view.queryByText(/\d+ steps?$/)).toBeNull();
@@ -308,10 +309,34 @@ describe("WorkingTrace", () => {
       );
       act(() => vi.advanceTimersByTime(2_000));
       expect(view.queryByLabelText("Working time")).toBeNull();
-      expect(
-        view.getByRole("button", { name: /Worked for 7s/ }),
-      ).toBeInTheDocument();
-      expect(view.getByText("1 step")).toBeInTheDocument();
+      const finished = view.getByRole("button", { name: /Worked it out/ });
+      expect(finished).toHaveAccessibleDescription("Worked for 7s");
+      expect(finished).toHaveTextContent("· 1 step");
+      expect(finished.querySelector("[data-found]")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the wait when the pending row remounts with a server turn", () => {
+    vi.useFakeTimers();
+    try {
+      const chat = { threadId: "chat", store: createChatViewStore() };
+      const row = (events: Event[]) => (
+        <ChatViewContext.Provider value={chat}>
+          <WorkingTrace key={events.length} running items={[]} phaseEvents={events}
+            phaseTurnIds={events.length ? ["turn"] : []} />
+        </ChatViewContext.Provider>
+      );
+      const view = render(row([]));
+      act(() => vi.advanceTimersByTime(4_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^4s$/);
+      view.rerender(row([{
+        event_id: "started", sequence: 1, type: "turn_state_changed",
+        turn_id: "turn", state: "processing", occurred_at: Date.now() / 1000,
+      }]));
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^5s$/);
     } finally {
       vi.useRealTimers();
     }
@@ -638,12 +663,40 @@ describe("WorkingTrace", () => {
         <WorkingTrace running={false} items={[]} startedAtMs={now - 6400} />,
       );
 
-      expect(getByRole("button", { name: /Worked for/ })).toHaveTextContent(
+      expect(getByRole("button", { name: /Worked it out/ })).toHaveAccessibleDescription(
         "Worked for 6s",
       );
     } finally {
       nowSpy.mockRestore();
     }
+  });
+
+  it("does not claim success above a failed read or child", () => {
+    const read = (result: unknown) => ({
+      type: "tool-call" as const,
+      toolCallId: "read-1",
+      toolName: "read_tool_output",
+      args: {},
+      argsText: "{}",
+      result,
+    });
+    const mark = (items: ReturnType<typeof buildTraceItems>) => {
+      const { container, unmount } = render(
+        <WorkingTrace running={false} items={items as never} />,
+      );
+      const header = container.querySelector(".aui-working-trace-header")!;
+      const found = !!header.querySelector('[data-motif="orbit"]');
+      expect(header.textContent).toContain(
+        found ? "Worked it out" : "Finished",
+      );
+      if (!found) expect(header.textContent).not.toContain("Worked it out");
+      unmount();
+      return found;
+    };
+    expect(mark(buildTraceItems([read({ content: "ok" })], []))).toBe(true);
+    expect(mark(buildTraceItems([read({ error: "expired" })], []))).toBe(false);
+    expect(mark(buildTraceItems([], [{ ...run([]), status: "completed" }]))).toBe(true);
+    expect(mark(buildTraceItems([], [{ ...run([]), status: "failed" }]))).toBe(false);
   });
 
   it("reports a delegated span when it mounts after the run finished", () => {
@@ -666,7 +719,7 @@ describe("WorkingTrace", () => {
         />,
       );
 
-      expect(getByRole("button", { name: /Worked for/ })).toHaveTextContent(
+      expect(getByRole("button", { name: /Worked it out/ })).toHaveAccessibleDescription(
         "Worked for 9s",
       );
     } finally {

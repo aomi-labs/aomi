@@ -75,7 +75,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <main className="p-8">
       <meta name="robots" content="noindex" />
-      <h1>Page not found</h1>
+      <h1 className="type-title-page">Page not found</h1>
     </main>
   ),
 });
@@ -115,7 +115,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           content="#09090b"
         />
       </head>
-      <body className="aomi-fonts font-sans antialiased">
+      <body className="aomi-fonts font-sans">
         {children}
         <Scripts />
       </body>

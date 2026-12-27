@@ -346,7 +346,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
         aria-expanded={hasDetail ? open : undefined}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "type-label group/member flex min-h-[30px] w-full min-w-0 items-center gap-2 text-left disabled:cursor-default",
+          "type-label group/member flex min-h-[30px] w-full min-w-0 flex-wrap items-center gap-2 text-left disabled:cursor-default",
           amount && isEmptyAmount(amount) ? "text-aomi-muted" : "text-aomi-fg",
         )}
       >
@@ -362,7 +362,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
             key={index}
             data-member-chip={chip.kind}
             title={chipTitle(chip)}
-            className="max-w-[45%] min-w-0 shrink truncate text-right whitespace-nowrap tabular-nums"
+            className="max-w-[45%] shrink-0 text-right [overflow-wrap:anywhere] tabular-nums"
           >
             {chipLabel(chip)}
           </span>

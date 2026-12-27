@@ -394,7 +394,7 @@ export const StepWindow: FC<{
           type="button"
           onClick={() => onExpandedChange(!expanded)}
           className={cn(
-            "aui-working-trace-more text-aomi-muted hover:text-aomi-fg rounded-control type-control flex min-h-7 items-center gap-2.5 transition-colors",
+            "aui-working-trace-more text-aomi-fg bg-aomi-action-tonal hover:bg-aomi-action-tonal-hover rounded-pill px-3 type-control flex min-h-7 items-center gap-2.5 transition-colors",
             !flat && "ml-[26px]",
           )}
         >

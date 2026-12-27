@@ -19,16 +19,19 @@
 .aomi-widget {
   --aui-thread-status-color: transparent;
   --animate-aui-thread-status: none;
+  --aui-thread-origin-opacity: 1;
 }
 
 .aomi-widget:has(> [data-current-thread-status="run"]) {
-  --aui-thread-status-color: var(--aomi-accent-strong);
+  --aui-thread-status-color: var(--aomi-fg);
   --animate-aui-thread-status: auiThreadStatusPulse var(--aomi-loop-pulse)
     cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --aui-thread-origin-opacity: 0;
 }
 
 .aomi-widget:has(> [data-current-thread-status="sign"]) {
   --aui-thread-status-color: var(--aomi-warning);
+  --aui-thread-origin-opacity: 0;
 }
 
 .aui-thread-list-item[data-active] .aui-thread-status {
@@ -39,6 +42,14 @@
 .aui-thread-list-item[data-awaiting-approval] .aui-thread-status {
   opacity: 1;
   background-color: var(--aomi-warning);
+}
+
+.aui-thread-list-item[data-active] .aui-thread-origin {
+  opacity: var(--aui-thread-origin-opacity);
+}
+
+.aui-thread-list-item[data-awaiting-approval] .aui-thread-origin {
+  opacity: 0;
 }
 
 @keyframes auiThreadStatusPulse {
@@ -162,6 +173,7 @@
   --color-aomi-action-danger-fg: var(--aomi-action-danger-fg);
   --color-aomi-action-danger-hover: var(--aomi-action-danger-hover);
   --color-aomi-action-danger-ink: var(--aomi-action-danger-ink);
+  --color-aomi-reject-hover: var(--aomi-reject-hover);
   --color-aomi-action-danger-line: var(--aomi-action-danger-line);
   /* Controls: tags, the selected segment, white-on-band, tooltips. */
   --color-aomi-tag: var(--aomi-tag);
@@ -239,6 +251,13 @@
   }
 }
 
+@utility aomi-sidebar-row {
+  &:hover, &:focus-visible { background-color: var(--aomi-sidebar-hover); }
+  &[data-active]:not([data-active="false"]) {
+    background-color: var(--aomi-sidebar-selected);
+  }
+}
+
 /* A dropdown or menu surface, and a row inside it. */
 @utility aomi-menu-panel {
   @apply rounded-card border-aomi-border bg-aomi-raised text-aomi-fg shadow-popover border;
@@ -304,10 +323,10 @@
 
    Titles and sections, one rule:
    - Full pages (every Build page through `PageHeader`, the Settings page)
-     use `type-title-page` 24 for the page title and `type-section-page` 18
+     use `type-title-page` 28 for the page title and `type-section-page` 18
      for a heading over a page section (`SectionHeader size="page"`).
    - Inside a Chat panel, modal, sheet, dialog or the activity panel, use
-     `type-title` 20 and `type-section` 15 (the `SectionHeader` default).
+     `type-title` 22 and `type-section` 15 (the `SectionHeader` default).
 
    The rest: `type-display` 30 serif (the welcome title only), `type-amount`
    32 (hero amounts), `type-body` 15/23 (chat messages, prose), `type-row`
@@ -347,7 +366,7 @@
   font-size: var(--aomi-text-title-page);
   line-height: var(--aomi-text-title-page-lh);
   font-weight: 400;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.03em;
 }
 
 @utility type-title {
@@ -355,14 +374,14 @@
   font-size: var(--aomi-text-title);
   line-height: var(--aomi-text-title-lh);
   font-weight: 400;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
 }
 
 @utility type-section-page {
   font-size: var(--aomi-text-section-page);
   line-height: var(--aomi-text-section-page-lh);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 @utility type-section {
@@ -583,8 +602,9 @@
   --aomi-action-danger-bg: var(--aomi-danger-strong);
   --aomi-action-danger-fg: var(--aomi-on-danger);
   --aomi-action-danger-hover: color-mix(in srgb, var(--aomi-danger-strong) 90%, var(--aomi-black));
-  --aomi-action-danger-ink: var(--aomi-r3);
-  --aomi-action-danger-line: color-mix(in srgb, var(--aomi-r3) 45%, transparent);
+  --aomi-action-danger-ink: var(--aomi-danger-strong);
+  --aomi-action-danger-line: var(--aomi-danger-strong);
+  --aomi-reject-hover: color-mix(in srgb, var(--aomi-white) 90%, var(--aomi-danger-strong));
 
   /* controls */
   --aomi-tag: var(--aomi-g1); /* borderless tags */
@@ -725,9 +745,9 @@
   }
 }
 
-/* Optional two-lane suggestion marquee. Consumers opt in by applying
-   `aui-suggestions-marquee` to the AomiFrame root. */
-.aui-suggestions-marquee .aui-thread-welcome-suggestions {
+/* Portal keeps both rows stationary. Embeds can opt into the marquee. */
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestions {
   order: 1;
   display: flex;
   flex-direction: column;
@@ -735,21 +755,25 @@
   padding-bottom: 0;
 }
 
-.aui-suggestions-marquee .aui-thread-welcome-suggestions-track-secondary {
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestions-track-secondary {
   display: flex;
 }
 
-.aui-suggestions-marquee .aui-thread-welcome-suggestion-display {
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestion-display {
   display: block;
 }
 
-.aui-suggestions-marquee .aui-thread-welcome-suggestion {
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestion {
   padding: 0.4375rem 0.75rem;
   font-size: var(--aomi-text-meta);
   line-height: var(--aomi-text-meta-lh);
 }
 
-.aui-suggestions-marquee .aui-thread-welcome-suggestion svg {
+:is(.aui-suggestions-grid, .aui-suggestions-marquee)
+  .aui-thread-welcome-suggestion svg {
   width: 0.875rem;
   height: 0.875rem;
 }
@@ -850,7 +874,13 @@
   transform-origin: center;
 }
 
-/* A title that holds a figure keeps its size and speaks in the data face. */
+/* Figures retain the previous data scale when editorial titles grow. */
+.type-title.tabular-nums {
+  font-size: 1.25rem;
+}
+.type-title-page.tabular-nums {
+  font-size: 1.5rem;
+}
 .type-title.tabular-nums,
 .type-title-page.tabular-nums {
   font-family: var(--font-mono);
@@ -894,17 +924,25 @@
   transform-origin: 8px 5px;
   animation: aui-motif-pull var(--motif-once) ease-out;
 }
-.aui-motif [data-motion="orbit"],
-.aui-motif [data-motion="settle"] {
-  offset-path: path("M13.96 4.83A6.75 3 -28 1 1 2.04 11.17 6.75 3 -28 1 1 13.96 4.83");
+.aui-motif[data-motif="orbit"] { overflow: visible; }
+.aui-motif [data-motion="orbit"] {
+  offset-path: path("M14.8 6.4A7 2.6 -14 0 0 1.2 9.6A7 2.6 -14 0 0 14.8 6.4");
   offset-rotate: 0deg;
-  transform-origin: 0 0; /* the dot itself rides the ring */
-  cx: 0;
-  cy: 0;
-  animation: aui-motif-orbit var(--aomi-loop-working) linear infinite;
+  offset-anchor: 0 0;
+  transform-origin: 0 0;
+  animation: aui-motif-orbit var(--aomi-loop-working) linear infinite,
+    aui-motif-depth var(--aomi-loop-working) steps(1, end) infinite;
 }
-.aui-motif [data-motion="settle"] {
-  animation: aui-motif-settle var(--motif-once) cubic-bezier(0.1, 0.7, 0.2, 1);
+.aui-motif [data-behind] {
+  animation-delay: 0s, calc(var(--aomi-loop-working) / -2);
+}
+.aui-motif .aui-found-live [data-motion="star"] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aui-found-pop 480ms cubic-bezier(.2,.8,.2,1);
+}
+.aui-motif .aui-found-live [data-motion="rise"] {
+  animation: aui-found-rise 480ms cubic-bezier(.2,.8,.2,1);
 }
 .aui-motif [data-motion="check"] {
   animation: aui-motif-check var(--aomi-loop-pulse) ease-in-out infinite;
@@ -977,13 +1015,15 @@
     offset-distance: 100%;
   }
 }
-@keyframes aui-motif-settle {
-  from {
-    offset-distance: 35%;
-  }
-  to {
-    offset-distance: 100%;
-  }
+@keyframes aui-motif-depth {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+@keyframes aui-found-pop {
+  from { transform: rotate(-90deg) scale(.35); }
+}
+@keyframes aui-found-rise {
+  from { transform: translate(1.4px, 3.2px); }
 }
 @keyframes aui-motif-check {
   0%,
@@ -1051,12 +1091,12 @@
   .aui-motif [data-motion] {
     animation: none;
   }
-  .aui-motif [data-motion="orbit"],
-  .aui-motif [data-motion="settle"] {
+  .aui-motif [data-motion="orbit"] {
     offset-path: none;
-    cx: 13.6px;
-    cy: 4.4px;
+    transform: translate(13.4px, 3.2px);
   }
+  .aui-motif [data-behind] { opacity: 0; }
+  .aui-motif .aui-found-live [data-motion] { animation: none; }
 }
 
 .aui-working-cog {

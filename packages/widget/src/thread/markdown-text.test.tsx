@@ -29,6 +29,7 @@ vi.mock("remark-gfm", async (importOriginal) => {
     },
   };
 });
+import { wallet } from "@/test/trace-fixtures";
 import { MarkdownText } from "./markdown-text";
 
 const address = "0x1111111111111111111111111111111111111111";
@@ -221,6 +222,41 @@ flowchart LR
     expect(await screen.findByLabelText("Quoted route")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
   });
+  it("resolves display references in a delegated note without a reply scope", () => {
+    const { container } = render(
+      <TextMessagePartProvider
+        text="**{{asset:LsETH}}** and `{{asset:STETH}}` on {{chain:eip155:8453}}"
+      >
+        <MarkdownText />
+      </TextMessagePartProvider>,
+    );
+    expect(container).toHaveTextContent("LSETH and STETH on Base");
+    expect(container.textContent).not.toContain("{{");
+  });
+
+  it("renders the yield and portfolio table labels without exposing template syntax", async () => {
+    const chip = wallet("rabby", "Savings", address);
+    const { container } = render(
+      <Fixture
+        result={{}}
+        display={{ references: { "out:t1/owner": { chip } } }}
+        text={[
+          "**{{asset:LSETH}}** and `{{asset:STETH}}`",
+          "",
+          "Asset | Chain | Wallet",
+          "--- | --- | ---",
+          "[{{asset:LsETH}}](https://example.com) | {{CHAIN:EIP155:8453}} | {{out:t1/owner}}",
+        ].join("\n")}
+      />,
+    );
+    expect(await screen.findByText("Savings")).toBeVisible();
+    expect(screen.getByText("Base")).toBeVisible();
+    expect(screen.getByRole("link", { name: "LSETH" })).toHaveAttribute(
+      "href", "https://example.com",
+    );
+    expect(container.textContent).not.toContain("{{");
+  });
+
   it("uses the same marks in tables and charts and leaves code alone", async () => {
     render(
       <Fixture
@@ -230,7 +266,7 @@ flowchart LR
           "--- | ---",
           "{{chain:eip155:8453}} | {{pnl:+2.4%}}",
           "",
-          "`{{chain:base}}`",
+          "`const example = {{chain:base}}`",
           "",
           "~~~chart bar usd",
           "chain:base | 123",
@@ -243,7 +279,9 @@ flowchart LR
       2,
     );
     expect(screen.getByText("+2.4%")).toHaveClass("text-aomi-success");
-    expect(screen.getByText("{{chain:base}}").tagName).toBe("CODE");
+    expect(screen.getByText("const example = {{chain:base}}").tagName).toBe(
+      "CODE",
+    );
     expect(screen.getByText("Ethereum")).toBeInTheDocument();
   });
   it("does not turn a tool's arbitrary result into a verified chart", async () => {

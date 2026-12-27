@@ -167,16 +167,15 @@ export function Invite({
       </AomiButton>
       {children}
       {onDismiss && (
-        <button
-          type="button"
-          className="type-control text-aomi-muted hover:underline"
+        <AomiButton
+          variant="ghost"
           onClick={() => {
             onInvite("dismissed");
             onDismiss();
           }}
         >
           Keep exploring
-        </button>
+        </AomiButton>
       )}
     </div>
   );

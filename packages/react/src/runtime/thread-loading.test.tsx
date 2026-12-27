@@ -5,6 +5,9 @@ import { AomiRuntimeProvider } from "./aomi-runtime";
 import { ChatBoundaryContext } from "./assistant-runtime-boundary";
 import { useAomiDisplayCache, type DisplayCache } from "../query/display-cache";
 import { useAomiRuntime, type AomiRuntimeApi } from "../interface";
+import { AomiChatBoundary } from "./assistant-runtime-boundary";
+import { useChatView } from "../state/use-chat-view";
+import type { ChatViewStore } from "../state/chat-view-store";
 
 describe("opening a saved chat", () => {
   it("shows loading from the first render of the switch, not an empty chat", async () => {
@@ -198,4 +201,63 @@ describe("opening a saved chat", () => {
     );
     expect(loading).toBe(true);
   });
+});
+
+it("drops a hidden turn's start time when it ends and before the next send", async () => {
+  let runtime!: AomiRuntimeApi;
+  let store!: ChatViewStore;
+  function Capture() {
+    runtime = useAomiRuntime();
+    store = useChatView()!.store;
+    return null;
+  }
+  let reply!: (response: Response) => void;
+  const fetch = vi.fn(async (_input: unknown, init?: RequestInit) =>
+    init?.method === "POST"
+      ? new Promise<Response>((resolve) => (reply = resolve))
+      : Response.json([]),
+  );
+  render(
+    <AomiRuntimeProvider
+      backendUrl="https://backend.example"
+      clientOptions={{ fetch, guest: false }}
+      initialThreadId="first"
+      persistThread={false}
+      displayPersistence="none"
+    >
+      <AomiChatBoundary>
+        <Capture />
+      </AomiChatBoundary>
+    </AomiRuntimeProvider>,
+  );
+  const send = () => {
+    const sent = runtime.sendMessage("hello").catch(() => undefined);
+    return waitFor(() => expect(reply).toBeDefined()).then(() => ({ sent }));
+  };
+  let turn!: { sent: Promise<unknown> };
+  await act(async () => void (turn = await send()));
+  store.patch("first", { working: { at: 1 } });
+  await act(() => runtime.createThread());
+  expect(store.get("first")?.working).toEqual({ at: 1 });
+  await act(async () => {
+    const turnState = { type: "turn_state_changed", state: "complete" };
+    const ids = { event_id: "e1", sequence: 1, turn_id: "t1", occurred_at: 1 };
+    reply(
+      Response.json({
+        session_id: "first",
+        cursor: "1",
+        has_more: false,
+        started_turn_id: "t1",
+        events: [{ ...turnState, ...ids }],
+      }),
+    );
+    await turn.sent;
+  });
+  expect(store.get("first")?.working).toBeUndefined();
+
+  // A failed send never reports an end; the next one still starts afresh.
+  act(() => runtime.selectThread("first"));
+  store.patch("first", { working: { at: 1 } });
+  await act(async () => void (await send()));
+  expect(store.get("first")?.working).toBeUndefined();
 });

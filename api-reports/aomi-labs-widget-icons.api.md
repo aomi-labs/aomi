@@ -66,8 +66,8 @@ import { FilesIcon } from '@phosphor-icons/react/dist/icons/Files';
 import { FileTextIcon } from '@phosphor-icons/react/dist/icons/FileText';
 import { FlameIcon } from '@phosphor-icons/react/dist/icons/Flame';
 import { FlaskIcon } from '@phosphor-icons/react/dist/icons/Flask';
-import { FlowArrowIcon } from '@phosphor-icons/react/dist/icons/FlowArrow';
 import { FolderIcon } from '@phosphor-icons/react/dist/icons/Folder';
+import { ForwardRefExoticComponent } from 'react';
 import { FunnelSimpleIcon } from '@phosphor-icons/react/dist/icons/FunnelSimple';
 import { GasPumpIcon } from '@phosphor-icons/react/dist/icons/GasPump';
 import { GaugeIcon } from '@phosphor-icons/react/dist/icons/Gauge';
@@ -84,6 +84,7 @@ import { HeartbeatIcon } from '@phosphor-icons/react/dist/icons/Heartbeat';
 import { HourglassMediumIcon } from '@phosphor-icons/react/dist/icons/HourglassMedium';
 import { HouseIcon } from '@phosphor-icons/react/dist/icons/House';
 import { Icon as IconComponent } from '@phosphor-icons/react';
+import type { IconProps } from '@phosphor-icons/react';
 import { ImageIcon } from '@phosphor-icons/react/dist/icons/Image';
 import { InfinityIcon } from '@phosphor-icons/react/dist/icons/Infinity';
 import { InfoIcon } from '@phosphor-icons/react/dist/icons/Info';
@@ -125,6 +126,7 @@ import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/icons/PuzzlePiece';
 import { QrCodeIcon } from '@phosphor-icons/react/dist/icons/QrCode';
 import { QuestionIcon } from '@phosphor-icons/react/dist/icons/Question';
 import { ReceiptIcon } from '@phosphor-icons/react/dist/icons/Receipt';
+import { RefAttributes } from 'react';
 import { RobotIcon } from '@phosphor-icons/react/dist/icons/Robot';
 import { RocketIcon } from '@phosphor-icons/react/dist/icons/Rocket';
 import { ScissorsIcon } from '@phosphor-icons/react/dist/icons/Scissors';
@@ -292,7 +294,8 @@ export { FlameIcon }
 
 export { FlaskIcon }
 
-export { FlowArrowIcon }
+// @public
+export const FlowArrowIcon: ForwardRefExoticComponent<Omit<IconProps, "ref"> & RefAttributes<SVGSVGElement>>;
 
 export { FolderIcon }
 

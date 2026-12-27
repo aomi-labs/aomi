@@ -81,6 +81,7 @@ vi.mock("@aomi-labs/widget/frame", async () => {
   return {
     AomiFrame: {
       Root: ({
+        className,
         onboarding,
         onPageChange,
         accountSessionAvailable,
@@ -91,6 +92,7 @@ vi.mock("@aomi-labs/widget/frame", async () => {
         persistThread,
         displayPersistence,
       }: {
+        className?: string;
         onboarding?: object;
         onPageChange: (page: { name: "chat" }) => void;
         accountSessionAvailable: boolean;
@@ -107,6 +109,7 @@ vi.mock("@aomi-labs/widget/frame", async () => {
         return (
           <Scope.Provider value={true}>
             <div
+              className={className}
               data-guided={String(Boolean(onboarding))}
               data-account-session-available={String(accountSessionAvailable)}
               data-agent={agent ?? ""}
@@ -159,6 +162,7 @@ vi.mock("@/lib/portal-client-options", () => ({
 vi.mock("@aomi-labs/widget/host-composition", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
   return {
+    AomiButton: "button",
     DEFAULT_SIDEBAR_PRODUCTS: [],
     useAomiWalletKit: () => walletKitState.current,
     getBackendUrl: () => backendUrlState.current,
@@ -618,6 +622,8 @@ describe("PortalAomiFrame account bootstrap", () => {
       "aria-busy",
       "false",
     );
+    expect(frame).toHaveClass("aui-suggestions-grid");
+    expect(frame).not.toHaveClass("aui-suggestions-marquee");
     expect(frame).toHaveAttribute("data-account-session-available", "true");
     expect(frame).toHaveAttribute("data-persist-thread", "false");
     expect(frame).toHaveAttribute("data-display-persistence", "account");

@@ -64,6 +64,44 @@ function show(
 describe("TransactionReview labels", () => {
   afterEach(cleanup);
 
+  it("keeps the outline while connecting, checking or sending", () => {
+    for (const props of [
+      { connect: { label: "Connect wallet", onClick: vi.fn() } },
+      { approving: true, pendingLabel: "Checking…" },
+      { submitting: true },
+    ]) {
+      const { container } = show(transactions(1), props);
+      expect(screen.getByRole("button", { name: "Reject" })).toHaveClass("border-aomi-action-danger-line");
+      expect(container.querySelectorAll("footer button")).toHaveLength(2);
+      cleanup();
+    }
+  });
+
+  it("offers only solid Reject request when policy refuses approval", () => {
+    const { container } = show(transactions(1), { approveHidden: true });
+    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass("bg-aomi-action-danger-bg");
+    expect(container.querySelectorAll("footer button")).toHaveLength(1);
+  });
+
+  it("explains an expired quote once and leaves only solid Reject request", () => {
+    const request = transactions(2);
+    if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
+    const { container } = show(
+      {
+        ...request,
+        transactions: request.transactions.map((leg, index) =>
+          index === 0 ? { ...leg, expires_at: 1 } : leg,
+        ),
+      },
+      { status: "This quote expired. Ask for a fresh one.", onApproveAll: vi.fn() },
+    );
+    expect(screen.getAllByText(/quote expired/i)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
+      "bg-aomi-action-danger-bg",
+    );
+    expect(container.querySelectorAll("footer button")).toHaveLength(1);
+  });
+
   it("names what the group does, singular and plural", () => {
     show(transactions(1));
     expect(
@@ -175,6 +213,51 @@ describe("TransactionReview labels", () => {
       "data-wallet-brand",
       "rabby",
     );
+  });
+
+  it("keeps Send when the server allows a request whose simulation failed", () => {
+    const request = transactions(1);
+    if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
+    const failed = {
+      ...request,
+      simulation: { ...simulation(), status: "failed" as const },
+    };
+    show(failed);
+    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    cleanup();
+    show({
+      ...failed,
+      transactionSafety: {
+        assessment: {
+          version: 1,
+          candidateDigest: "candidate",
+          assessmentDigest: "assessment",
+          registryVersion: "1",
+          state: "complete",
+          coverage: "generic",
+          supportedOperationCount: 0,
+          totalOperationCount: 1,
+          checks: [],
+          findings: [],
+          limitations: [],
+        },
+        decision: {
+          mode: "yolo",
+          policyRevision: 1,
+          assessmentDigest: "assessment",
+          eligibility: "eligible",
+          reasonCode: "critical_warning_allowed",
+          bypassedFindingIds: [],
+          bypassedRequirements: ["simulation_passed"],
+        },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+        simulationStatus: "failed",
+      },
+    });
+    expect(
+      screen.getByRole("button", { name: "Send transaction" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
   });
 
   it("limited_coverage_reason_shown_beside_approve", () => {

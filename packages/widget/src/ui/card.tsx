@@ -35,7 +35,7 @@ const CardTitle = React.forwardRef<
   <h3
     ref={ref}
     className={cn(
-      "type-title font-semibold leading-none tracking-tight",
+      "type-title leading-none",
       className,
     )}
     {...props}

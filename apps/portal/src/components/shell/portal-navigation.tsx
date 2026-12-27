@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo } from "react";
 import { useMatches, useParams, useRouter } from "@tanstack/react-router";
-import type {
-  AomiPage,
-  WorkflowsTab,
+import {
+  AomiButton,
+  type AomiPage,
+  type WorkflowsTab,
 } from "@aomi-labs/widget/host-composition";
 import { useAomiRuntime } from "@aomi-labs/react";
 
@@ -212,7 +213,7 @@ export function ChatUrl({
     return (
       <div role="alert">
         Could not verify this conversation.{" "}
-        <button onClick={refreshAccountData}>Retry</button>
+        <AomiButton onClick={refreshAccountData}>Retry</AomiButton>
       </div>
     );
   return null;

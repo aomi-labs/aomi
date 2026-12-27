@@ -224,9 +224,13 @@ export function CapabilityPicker({
             const priorCount = visibleGroups
               .slice(0, groupIndex)
               .reduce((count, prior) => count + prior.items.length, 0);
+            if (!group.items.length) return null;
             return (
-              <section key={group.label} aria-label={group.label}>
-                <div className="text-aomi-muted type-eyebrow px-2.5 pt-2 pb-1 first:pt-1.5">
+              <div key={group.label} role="group" aria-label={group.label}>
+                <div
+                  aria-hidden="true"
+                  className="text-aomi-muted type-eyebrow px-2.5 pt-2 pb-1 first:pt-1.5"
+                >
                   {group.label}
                 </div>
                 <div className="flex flex-col gap-0.5">
@@ -283,17 +287,13 @@ export function CapabilityPicker({
                     );
                   })}
                 </div>
-              </section>
+              </div>
             );
           })}
         </div>
       ) : (
-        <div
-          id={pickerId}
-          role="listbox"
-          aria-label={`Search ${searched}`}
-          className="min-h-0 flex-1 py-1"
-        >
+        <div className="min-h-0 flex-1 py-1">
+          <div id={pickerId} role="listbox" aria-label={`Search ${searched}`} />
           <div
             role="status"
             className="text-aomi-muted type-meta px-3 py-7 text-center"

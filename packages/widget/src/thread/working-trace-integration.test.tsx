@@ -22,9 +22,9 @@ import {
 const transport = vi.hoisted(() => ({
   events: [] as Event[],
   pendingActions: [],
-  commits: [] as { commit_id: string; state: string }[],
   turnState: "complete" as TurnState,
   stoppedTurnId: undefined as string | undefined,
+  commits: undefined as unknown[] | undefined,
 }));
 vi.mock("@aomi-labs/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@aomi-labs/react")>()),
@@ -34,6 +34,8 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
 import { testIds } from "@/test-ids";
 import { linkedReceipt } from "./reference-preview/movement";
 import { AssistantTurnParts } from "./assistant-turn-parts";
+import { buildTraceItems } from "@aomi-labs/client/trace";
+import { WorkingTrace } from "./working-trace";
 
 function AssistantMessage() {
   return (
@@ -76,8 +78,43 @@ function Fixture() {
 
 afterEach(() => {
   cleanup();
-  transport.commits = [];
   transport.stoppedTurnId = undefined;
+  transport.commits = undefined;
+});
+
+it.each([
+  [{ pending_tx_id: 1, chain_id: 8453 }, "svm", true],
+  [{ pending_tx_id: 1, chain_id: 8453 }, "evm", false],
+  [{ pending_tx_id: 1, cluster: "mainnet-beta" }, "evm", true],
+  [{ pending_tx_id: 1, cluster: "mainnet-beta" }, "svm", false],
+])("matches a staged step to commits of its own chain family (%o, %s)", (result, family, found) => {
+  transport.commits = [
+    {
+      commit_id: "commit-1",
+      stage_id: `${family}:1`,
+      chain_family: family,
+      state: "expired",
+    },
+  ];
+  const items = buildTraceItems(
+    [
+      {
+        type: "tool-call" as const,
+        toolCallId: "stage",
+        toolName: "stage_tx",
+        args: {},
+        argsText: "{}",
+        result,
+      },
+    ],
+    [],
+  );
+  const { container } = render(
+    <WorkingTrace running={false} items={items as never} />,
+  );
+  const header = container.querySelector(".aui-working-trace-header")!;
+  expect(!!header.querySelector('[data-motif="orbit"]')).toBe(found);
+  expect(header.textContent?.includes("Worked it out")).toBe(found);
 });
 
 it("keeps both Lighter signatures and the order in one waiting trace", () => {
@@ -97,6 +134,7 @@ it("keeps both Lighter signatures and the order in one waiting trace", () => {
     ];
   }
   add("root", { type: "message", sender: "user", content: "Open an ETH long" });
+  let commits: { commit_id: string; state: string }[] = [];
   let turn = "root";
   for (const [id, tool] of [
     ["restrict", "lighter_connect"],
@@ -109,7 +147,8 @@ it("keeps both Lighter signatures and the order in one waiting trace", () => {
       state: trade ? "awaiting_approval" : "needs_signature",
       review: { request: { type: "sign", executionKind: "evm_message" } },
     };
-    transport.commits = [...transport.commits, commit];
+    commits = [...commits, commit];
+    transport.commits = commits;
     add(turn, {
       type: "message",
       sender: "agent",
@@ -144,10 +183,11 @@ it("keeps both Lighter signatures and the order in one waiting trace", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
-    transport.commits = transport.commits.map((c) => ({
+    commits = commits.map((c) => ({
       ...c,
       state: trade ? "expired" : "confirmed",
     }));
+    transport.commits = commits;
     view.rerender(<Fixture />);
     expect(screen.getByText("Working")).toBeTruthy();
     add(turn, { type: "turn_state_changed", state: "complete" });

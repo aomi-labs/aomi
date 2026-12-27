@@ -21,7 +21,7 @@ export function HelpBadge({
         aria-label={label}
         aria-describedby={tooltipId}
         style={{ borderRadius: "9999px" }}
-        className="border-aomi-border text-aomi-muted hover:border-aomi-muted hover:text-aomi-fg inline-flex h-[18px] w-[18px] cursor-help items-center justify-center rounded-full border type-label leading-none"
+        className="bg-aomi-surface text-aomi-muted inline-flex h-[18px] w-[18px] cursor-help items-center justify-center rounded-full type-label leading-none"
       >
         ?
       </button>

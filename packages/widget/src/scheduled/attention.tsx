@@ -1,5 +1,6 @@
 "use client";
 
+import { aomiButton } from "@/ui/aomi/button";
 import type { Workflow, WorkflowRun } from "@aomi-labs/client";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { ListGroup } from "@/ui/aomi/list-group";
@@ -37,7 +38,7 @@ export function Attention({
             <button
               type="button"
               onClick={all}
-              className="type-meta text-aomi-muted hover:text-aomi-fg transition-colors"
+              className={aomiButton({ size: "sm" })}
             >
               View all in Runs
             </button>

@@ -118,7 +118,7 @@ export function AomiRuntimeCore({
   agentTarget,
   actions: actionCapabilities,
   commits: commitCapabilities,
-  accountSessionAvailable = false,
+  accountSessionAvailable,
   restoredThreadId,
   threadPersistenceKey,
 }: Readonly<AomiRuntimeCoreProps>) {
@@ -160,6 +160,12 @@ export function AomiRuntimeCore({
     forgetPersistedThread();
   }, [chatView, forgetPersistedThread]);
 
+  // A trace hidden when its turn ends cannot clear its own start time.
+  const clearWorking = (threadId: string) => {
+    if (chatView.get(threadId)?.working)
+      chatView.patch(threadId, { working: undefined });
+  };
+
   const {
     sessionManager,
     currentSession,
@@ -186,7 +192,9 @@ export function AomiRuntimeCore({
     getActions: () => actionCapabilities,
     getCommits: () => commitCapabilities,
     onGuestExpired: forgetConversations,
-    onTurnEnded: () => {
+    onTurnStart: clearWorking,
+    onTurnEnded: (threadId) => {
+      clearWorking(threadId);
       const cache = displayCacheRef.current;
       if (cache?.scope.account?.kind === "user")
         void cache.client.invalidateQueries({
@@ -418,11 +426,12 @@ export function AomiRuntimeCore({
       isThreadListRevalidating &&
       !isLoaded(currentThreadId);
   useEffect(() => {
-    if (!remoteThreadIdsRef.current.has(currentThreadId)) return;
+    if (!canLoadThreads || !remoteThreadIdsRef.current.has(currentThreadId))
+      return;
     ensureInitialState(currentThreadId).catch((error) =>
       console.debug("Failed to load chat:", currentThreadId, error),
     );
-  }, [ensureInitialState, currentThreadId]);
+  }, [canLoadThreads, ensureInitialState, currentThreadId]);
   useEffect(() => {
     const threadId = currentThreadId;
     if (!loadFailed || autoRetry.current.has(threadId)) return;

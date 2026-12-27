@@ -34,6 +34,8 @@ type OrchestratorOptions = {
   getClientId?: () => string | undefined;
   getActions?: () => ActionCapabilities | undefined;
   getCommits?: () => CommitCapabilities | undefined;
+  /** A new turn is about to be sent; never a steer or a send while busy. */
+  onTurnStart?: (threadId: string) => void;
   onSendSuccess?: (threadId: string) => void;
   /** A turn this runtime watched has finished, failed or been stopped. */
   onTurnEnded?: (threadId: string) => void;
@@ -289,7 +291,10 @@ export function useRuntimeOrchestrator(
         (await session.steer(text))
       )
         return;
-      const firstTurn = !session.getSnapshot().turnId;
+      const before = session.getSnapshot();
+      if (!isSending(before) && !isTurnActive(before))
+        optionsRef.current.onTurnStart?.(threadId);
+      const firstTurn = !before.turnId;
       await session.sendAsync(text, sendOptions);
       if (sessionManager.get(threadId) !== session) return;
       loaded.current.add(threadId);

@@ -2,6 +2,7 @@
 // left, a Telegram-styled mock of the real BotFather /setcommands exchange on
 // the right. Ported from the /mock-integration design session.
 
+import { aomiButton } from "@aomi-labs/widget/controls";
 import { cn } from "@aomi-labs/widget";
 import {
   ArrowSquareOutIcon,
@@ -50,7 +51,7 @@ function BotFatherGuide({ commands }: { commands: string }) {
               aria-hidden
             />
           </div>
-          <div className="type-label text-[#6d7f8f]">bot</div>
+          <div className="type-label text-[#8596a5]">bot</div>
         </div>
       </div>
       <div className="space-y-2 px-4 py-4">
@@ -73,7 +74,10 @@ function BotFatherGuide({ commands }: { commands: string }) {
               setCopied(true);
               window.setTimeout(() => setCopied(false), 1600);
             }}
-            className="absolute -right-2 -top-2 flex h-6 items-center gap-1 rounded-full border border-[#26343f] bg-[#17212b] px-2 type-label text-white hover:bg-[#1f2c38]"
+            className={cn(
+              aomiButton({ size: "sm" }),
+              "absolute -right-2 -top-2 h-6 gap-1 bg-[#17212b] px-2 type-label text-white hover:bg-[#1f2c38]",
+            )}
           >
             <CopyIcon className="size-2.5" aria-hidden />
             {copied ? "Copied" : "Copy"}

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { StatusPill } from "@aomi-labs/widget/controls";
+import { cn } from "@aomi-labs/widget";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { Select } from "@/components/select";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import {
   AomiWalletKitProvider,
@@ -105,52 +109,63 @@ function CreateWorkspace() {
     owner,
     selection.title,
   ]);
+  function newConversation() {
+    setAll(false);
+    selectThread();
+    setFrameEpoch((n) => n + 1);
+  }
   if (signedIn && !confirmed)
     return (
-      <section className="space-y-4">
-        <h1 className="type-section-page">Create with AI</h1>
-        <p>
+      <section className={pageFrame}>
+        <PageHeader title="Create with AI" />
+        <p className="type-row font-normal break-words">
           AI usage is charged to Aomi account <strong>{owner}</strong>. GitHub{" "}
           <strong>@{account.githubLogin}</strong> authorizes publishing.
         </p>
-        <button
-          className={aomiButton({ size: "sm" })}
-          onClick={() => setConfirmed(true)}
-        >
-          Open private workspace
-        </button>{" "}
-        <button
-          className="underline"
-          onClick={() => void wallet.signOutAccount?.()}
-        >
-          Sign out of Aomi
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={aomiButton({ variant: "primary" })}
+            onClick={() => setConfirmed(true)}
+          >
+            Open private workspace
+          </button>
+          <button
+            className={aomiButton()}
+            onClick={() => void wallet.signOutAccount?.()}
+          >
+            Sign out of Aomi
+          </button>
+        </div>
       </section>
     );
   return (
-    <div className="grid min-h-[70vh] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
-      <section className="min-w-0">
-        <h1 className="type-section-page mb-2">Create with AI</h1>
-        <p className="text-aomi-muted mb-4">
-          Describe a skill or pure computation tool. Review its source and
-          checks before publishing.
-        </p>
+    <div className="mx-auto grid min-h-[70vh] w-full max-w-7xl gap-6 px-4 py-4 sm:px-6 lg:px-8 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
+      <section className="min-w-0 space-y-4">
+        <PageHeader
+          title="Create with AI"
+          description={
+            <p className="max-w-3xl">
+              Describe a skill or pure computation tool. Review its source and
+              checks before publishing.
+            </p>
+          }
+        />
         {!signedIn && (
-          <div className="mb-4 space-y-2">
+          <div className="panel space-y-3 p-4">
             <p>
               Connect a wallet already linked to your Aomi account to use its
               balance. A new wallet creates a separate Aomi account. GitHub
               authorizes publishing separately.
             </p>
             <button
-              className={aomiButton({ size: "sm" })}
+              className={aomiButton({ variant: "primary" })}
               onClick={requestWalletPickerOpen}
             >
               Sign in to Aomi
             </button>
           </div>
         )}
-        <p className="text-aomi-muted type-row mb-3">
+        <p className="text-aomi-muted type-meta">
           AI usage is charged to your Aomi account.{" "}
           <a className="underline" href="https://aomi.chat/?settings=usage">
             Open Chat to manage your balance and billing
@@ -158,33 +173,29 @@ function CreateWorkspace() {
           .
         </p>
         {signedIn && (
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            <label>
-              Saved conversations{" "}
-              <select
-                aria-label="Saved conversations"
-                value={thread ?? ""}
-                onChange={(e) => {
-                  setAll(false);
-                  selectThread(e.target.value || undefined);
-                  if (!e.target.value) setFrameEpoch((n) => n + 1);
-                }}
-              >
-                <option value="">New conversation</option>
-                {history.threads.map((id) => (
-                  <option key={id} value={id}>
-                    {history.titles?.[id] ??
-                      `Conversation ${history.threads.length - history.threads.indexOf(id)}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              onClick={() => {
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              label="Saved conversations"
+              className="max-w-full"
+              value={thread && history.threads.includes(thread) ? thread : ""}
+              options={[
+                { value: "", label: "New conversation" },
+                ...history.threads.map((id, index) => ({
+                  value: id,
+                  label:
+                    history.titles?.[id] ??
+                    `Conversation ${history.threads.length - index}`,
+                })),
+              ]}
+              onChange={(id) => {
+                if (!id) return newConversation();
                 setAll(false);
-                selectThread();
-                setFrameEpoch((n) => n + 1);
+                selectThread(id);
               }}
+            />
+            <button
+              className={aomiButton({ size: "sm" })}
+              onClick={newConversation}
             >
               New conversation
             </button>
@@ -213,31 +224,36 @@ function CreateWorkspace() {
         </AomiFrame.Root>
       </section>
       <aside aria-label="Draft review" className="min-w-0 space-y-4">
-        <h2 className="type-section">Draft review</h2>
+        <h2 className="type-title">Draft review</h2>
         {signedIn && (
           <>
-            <p className="type-meta">
+            <p className="type-meta text-aomi-muted break-all">
               Aomi {owner} · GitHub @{account.githubLogin}
             </p>
-            <button className="underline" onClick={() => setAll(!all)}>
-              {all ? "Current conversation" : "All my drafts"}
-            </button>{" "}
-            <button
-              className="underline"
-              onClick={() => void wallet.signOutAccount?.()}
-            >
-              Sign out of Aomi
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className={aomiButton({ size: "sm" })}
+                onClick={() => setAll(!all)}
+              >
+                {all ? "Current conversation" : "All my drafts"}
+              </button>
+              <button
+                className={aomiButton({ size: "sm" })}
+                onClick={() => void wallet.signOutAccount?.()}
+              >
+                Sign out of Aomi
+              </button>
+            </div>
           </>
         )}
         {publisher.isError && (
-          <div role="alert">
+          <div role="alert" className="type-meta text-aomi-danger space-y-2">
             <p>
               Could not load your GitHub publisher. Publishing is unavailable
               until it loads.
             </p>
             <button
-              className="underline"
+              className={aomiButton({ size: "sm" })}
               onClick={() => void publisher.refetch()}
             >
               Retry publisher
@@ -245,11 +261,19 @@ function CreateWorkspace() {
           </div>
         )}
         {publisher.isPending && (
-          <p role="status">Loading your GitHub publisher…</p>
+          <p role="status" className="type-meta text-aomi-muted">
+            Loading your GitHub publisher…
+          </p>
         )}
-        {drafts.error && <p role="alert">{drafts.error.message}</p>}
+        {drafts.error && (
+          <p role="alert" className="type-meta text-aomi-danger break-words">
+            {drafts.error.message}
+          </p>
+        )}
         {!drafts.data?.length && (
-          <p>Drafts and check results appear here as you build.</p>
+          <p className="text-aomi-muted type-meta">
+            Drafts and check results appear here as you build.
+          </p>
         )}
         {signedIn &&
           drafts.data?.map((draft) => (
@@ -383,49 +407,72 @@ export function DraftReview({
     }
   }
   return (
-    <article className="rounded-control border-aomi-border space-y-3 border p-4">
-      <h3>
+    <article className="panel flex flex-col items-start gap-3 p-4">
+      <h3 className="type-section break-words">
         {publisher ? `${publisher}/` : ""}
         {draft.draft.name} · revision {draft.revision}
       </h3>
-      <p>{draft.draft.description}</p>
-      <details>
-        <summary>Review source and fixture</summary>
-        <pre className="type-row max-h-96 overflow-auto break-all whitespace-pre-wrap">
+      <p className="type-meta text-aomi-muted break-words">
+        {draft.draft.description}
+      </p>
+      <details className="w-full">
+        <summary className={aomiButton({ size: "sm" })}>
+          Review source and fixture
+        </summary>
+        <pre className="panel-inset type-address mt-2 max-h-96 overflow-auto p-3 break-all whitespace-pre-wrap">
           {JSON.stringify(draft.draft, null, 2)}
         </pre>
       </details>
-      <p role="status">
+      <StatusPill
+        role="status"
+        tone={
+          unchecked
+            ? "neutral"
+            : draft.check_result?.status === "passed"
+              ? "success"
+              : "danger"
+        }
+      >
         Checks: {unchecked ? "not checked" : draft.check_result?.status}
         {draft.check_result?.tests !== undefined
           ? ` · ${draft.check_result.tests} tests`
           : ""}
-      </p>
+      </StatusPill>
       {unchecked && (
-        <p>Ask the builder to check this revision before publishing.</p>
+        <p className="type-meta text-aomi-muted">
+          Ask the builder to check this revision before publishing.
+        </p>
       )}
       {draft.check_result?.error && (
-        <pre className="break-all whitespace-pre-wrap">
+        <pre className="type-address text-aomi-danger break-all whitespace-pre-wrap">
           {draft.check_result.error}
         </pre>
       )}
       {draft.check_result?.digest && (
-        <p className="type-meta break-all">
+        <p className="type-meta text-aomi-muted break-all">
           Digest: {draft.check_result.digest}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="type-meta text-aomi-danger break-words">
+          {error}
+        </p>
+      )}
       {release !== undefined ? (
-        <p role="status">
-          Published release #{release}.{" "}
-          <a className="underline" href="/releases">
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="status" className="type-meta text-aomi-success">
+            Published release #{release}.
+          </p>
+          <a className={aomiButton({ size: "sm" })} href="/releases">
             Review and promote in Releases
           </a>
-          .
-        </p>
+        </div>
       ) : (
         <button
-          className={aomiButton({ size: "sm" })}
+          className={cn(
+            aomiButton({ variant: "primary" }),
+            "h-auto min-h-8 max-w-full py-1 [overflow-wrap:anywhere] whitespace-normal",
+          )}
           disabled={
             !publisher ||
             busy ||
@@ -442,15 +489,27 @@ export function DraftReview({
       <p className="text-aomi-muted type-meta">
         Publishing creates a release. Promotion is a separate step.
       </p>
-      {onResume && (
-        <button className="mr-3 underline" disabled={busy} onClick={onResume}>
-          Open conversation
-        </button>
-      )}
-      {onDeleted && (
-        <button className="underline" disabled={busy} onClick={remove}>
-          Delete draft
-        </button>
+      {(onResume || onDeleted) && (
+        <div className="flex flex-wrap gap-2">
+          {onResume && (
+            <button
+              className={aomiButton({ size: "sm" })}
+              disabled={busy}
+              onClick={onResume}
+            >
+              Open conversation
+            </button>
+          )}
+          {onDeleted && (
+            <button
+              className={aomiButton({ variant: "danger", size: "sm" })}
+              disabled={busy}
+              onClick={remove}
+            >
+              Delete draft
+            </button>
+          )}
+        </div>
       )}
     </article>
   );

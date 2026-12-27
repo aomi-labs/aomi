@@ -1,5 +1,10 @@
 # @aomi-labs/react
 
+## 2.0.15
+
+- Wait for the host to confirm a session before loading saved chats. Hosts that omit session readiness still use wallet connectivity.
+- Clear a chat's Working start time when its turn ends in the background or a new turn begins.
+
 ## 2.0.1
 
 - Keep agent access refusals visible with the draft and explain when the current site is blocked.

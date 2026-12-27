@@ -189,7 +189,16 @@ export function useProviderCredentialExchange(input: {
     if (!auth.subject) return;
     let cancelled = false;
     void (async () => {
-      const credential = await auth.getCredential?.().catch(() => null);
+      // Privy can report a subject before its token is readable, without
+      // another render. Only retry that read, never the exchange request.
+      const hasAccount = Boolean(account?.user) && account?.guest !== true;
+      let credential = await auth.getCredential?.().catch(() => null);
+      for (const delay of [250, 500, 1000, 2000, 4000]) {
+        if (credential || cancelled || hasAccount || auth.provider !== "privy") break;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (cancelled || signedOutSubject.current === signedInAs(auth)) return;
+        credential = await auth.getCredential?.().catch(() => null);
+      }
       if (!credential || credential.provider !== auth.provider || cancelled)
         return;
       if (
@@ -197,7 +206,6 @@ export function useProviderCredentialExchange(input: {
         signedOutSubject.current === signedInAs(auth)
       )
         return;
-      const hasAccount = Boolean(account?.user) && account?.guest !== true;
       // One attempt per login, not per token: Privy hands over an access
       // token and then an identity token for the same login, and a second
       // exchange would mint a second merge offer for the same account.

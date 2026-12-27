@@ -97,7 +97,10 @@ describe("message commit review", () => {
     else request.messageReview!.expires_at = 1_577_836_800;
     show(request);
     expect(screen.getByText(/Request expired/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Sign / })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^Sign / })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Reject request" }),
+    ).toBeEnabled();
   });
 
   it("reads Permit2's never-expiring allowance as no expiry", () => {

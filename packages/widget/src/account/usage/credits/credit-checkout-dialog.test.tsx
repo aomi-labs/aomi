@@ -83,6 +83,14 @@ describe("credit checkout test funding", () => {
         /On Production, those credits can be spent on live Aomi services/,
       ),
     ).toBeTruthy();
+    // A check marks the chosen amount; the fill alone is too close to the rest.
+    fireEvent.click(screen.getByRole("button", { name: "$50" }));
+    expect(
+      screen.getByRole("button", { name: "$50" }).querySelector("svg"),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "$25" }).querySelector("svg"),
+    ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(

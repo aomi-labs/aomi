@@ -479,13 +479,12 @@ function PortfolioContents() {
           </>
         )}
         {showHidden && (
-          <button
-            type="button"
+          <AomiButton
             onClick={showHidden}
-            className="type-meta text-aomi-muted hover:text-aomi-fg inline-flex items-center gap-2 self-start py-1"
+            className="type-meta text-aomi-fg h-auto gap-2 self-start px-3 py-1 font-normal"
           >
             <EyeSlashIcon aria-hidden className="size-4" /> Hidden tokens
-          </button>
+          </AomiButton>
         )}
       </div>
       {openedGroup ? (

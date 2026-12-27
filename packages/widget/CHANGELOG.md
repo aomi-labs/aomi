@@ -1,5 +1,19 @@
 # @aomi-labs/widget
 
+## 6.0.57
+
+- Match the Design Atlas registry. Every button uses one round, borderless shape and hover only changes the fill. Pills lose their borders. Page and panel titles are larger and tighter, and text no longer uses `antialiased`.
+- Show a small eclipse while Aomi works and a star when a run succeeds. Workflows has one icon everywhere.
+- Offer a white Reject beside Send, and a solid "Reject request" alone when a request can never be sent. Show warning text on review cards and say an expired quote once.
+- Simplify the account menu to one list, group mentions correctly for screen readers and remove the lines beside chat dates.
+- Mark the selected amount and network with a check when adding credits.
+- Say "Finished" instead of "Worked it out" when a step failed or a transaction was not confirmed. Announce the account menu as a panel of buttons.
+
+## 6.0.56
+
+- Resolve reply references in captions and visual fallbacks. Keep the Working timer across the first chat transition, show grouped results in full and retry delayed provider credentials.
+- Name the owner of a missing holding when the reference uses a wallet address.
+
 ## 6.0.49
 
 - Show liquidity price bands, token mix and vault shares in the portfolio. Show perpetual direction, leverage, size, net P&L and distance to liquidation. Perpetual positions contribute their quoted equity to net worth.

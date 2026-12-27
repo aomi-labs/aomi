@@ -11,7 +11,7 @@
 
 @layer base {
   body {
-    @apply bg-aomi-bg text-aomi-fg antialiased;
+    @apply bg-aomi-bg text-aomi-fg;
     font-size: var(--aomi-text-row);
     line-height: var(--aomi-text-row-lh);
   }
@@ -86,24 +86,7 @@
 .panel-inset {
   @apply border-aomi-border bg-aomi-surface rounded-card border;
 }
-.panel-row {
-  @apply border-aomi-border bg-aomi-raised rounded-control duration-fast border px-3 py-2 transition-colors;
-}
-.panel-row:hover {
-  @apply bg-aomi-hover;
-}
-.composer-surface {
-  @apply border-aomi-border bg-aomi-raised rounded-shell duration-fast border transition-shadow;
-}
-.composer-surface:focus-within {
-  @apply shadow-popover;
-}
-/* The composer shadow signals text focus. Keep keyboard rings on its controls. */
-.composer-surface textarea:focus-visible {
-  outline: none;
-}
-
-/* A selectable row in a panel (settings nav, Create with AI rail): the
+/* A selectable row in a panel (settings nav): the
    shared nav row, grey on hover and blue when selected. */
 .interactive-item {
   @apply aomi-nav-row text-aomi-muted rounded-control flex items-center gap-2 px-2.5 py-1.5 type-control duration-fast transition-colors;
@@ -113,59 +96,4 @@
 }
 .interactive-item[data-active="true"] {
   @apply text-aomi-accent-strong font-medium;
-}
-
-.icon-button {
-  @apply text-aomi-muted;
-}
-.icon-button:hover {
-  @apply bg-aomi-hover text-aomi-fg;
-}
-
-/* Filled pills below the composer: the shared soft-black primary. */
-.action-pill {
-  @apply bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover duration-fast inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 type-control transition-colors;
-}
-
-.context-chip {
-  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control inline-flex items-center gap-1 px-2 py-1 type-control duration-fast transition-colors;
-}
-.context-chip:focus-visible {
-  @apply text-aomi-fg;
-}
-.context-chip--open,
-.context-chip--open:hover {
-  @apply bg-aomi-hover text-aomi-fg;
-}
-
-/* Markdown thread (agent responses) */
-.md-thread {
-  @apply text-aomi-fg type-body;
-}
-.md-thread p {
-  @apply mb-3 last:mb-0;
-}
-.md-thread strong {
-  @apply font-semibold;
-}
-.md-thread ul {
-  @apply mb-3 list-disc space-y-1 pl-5;
-}
-.md-thread ol {
-  @apply mb-3 list-decimal space-y-1 pl-5;
-}
-.md-thread li {
-  @apply text-aomi-muted;
-}
-.md-thread a {
-  @apply text-aomi-accent-strong hover:underline;
-}
-.md-thread code:not(pre code) {
-  @apply bg-aomi-surface-2 rounded-chip type-address px-1 py-0.5;
-}
-.md-thread pre {
-  @apply border-aomi-border bg-aomi-surface-2 rounded-control type-address mb-3 overflow-x-auto border p-3 leading-relaxed;
-}
-.md-thread pre code {
-  @apply bg-transparent p-0;
 }

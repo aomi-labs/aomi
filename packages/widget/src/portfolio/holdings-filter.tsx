@@ -4,6 +4,7 @@ import {
   type PortfolioLeg,
 } from "@aomi-labs/client";
 import { serviceName } from "@/icons/service-mark";
+import { aomiButton } from "@/ui/aomi/button";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -219,7 +220,7 @@ export function HoldingsFilter({
           Filters
           <button
             type="button"
-            className="text-aomi-muted hover:text-aomi-fg disabled:opacity-40"
+            className={aomiButton({ size: "sm" })}
             disabled={!count}
             onClick={() => {
               onChange(allHoldings);

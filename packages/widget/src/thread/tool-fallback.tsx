@@ -23,7 +23,10 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           Used tool: <b>{toolName}</b>
         </p>
         <Button
-          className="rounded-card"
+          size="icon-sm"
+          variant="secondary"
+          aria-label={isCollapsed ? "Show tool details" : "Hide tool details"}
+          aria-expanded={!isCollapsed}
           onClick={() => setIsCollapsed(!isCollapsed)}
         >
           {isCollapsed ? <CaretUpIcon /> : <CaretDownIcon />}

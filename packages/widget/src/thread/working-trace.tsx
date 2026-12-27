@@ -16,6 +16,7 @@ import { Motif } from "@/ui/aomi/motif";
 
 import {
   useChatViewFlag,
+  useOptionalAomiRuntime,
   useChatView,
   type TaskRunState,
 } from "@aomi-labs/react";
@@ -40,6 +41,7 @@ import {
 } from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
+import { traceSucceeded } from "./trace-outcome";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 
 /** Interstitial prose and tool progress share one chronological trace. */
@@ -175,7 +177,25 @@ export const WorkingTrace: FC<{
   const observedLiveWork = useRef(false);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const wasRunning = useRef(running);
-  const startedAt = useRef<number>(startedAtMs ?? Date.now());
+  // The pending row remounts when its server turn ID arrives. Carry only
+  // this chat's live browser timestamp across that handoff.
+  const view = useChatView();
+  const turnId = phaseTurnIds?.[0];
+  const chatTrace = !!phaseTurnIds;
+  const saved = view?.store.get(view.threadId)?.working;
+  const observedAt = useRef(
+    running && saved && (!saved.turnId || saved.turnId === turnId)
+      ? saved.at
+      : Date.now(),
+  ).current;
+  useLayoutEffect(() => {
+    if (!view || !chatTrace) return;
+    if (running)
+      view.store.patch(view.threadId, { working: { turnId, at: observedAt } });
+    else if (wasRunning.current)
+      view.store.patch(view.threadId, { working: undefined });
+  }, [view, chatTrace, running, turnId, observedAt]);
+  const startedAt = useRef(Math.min(startedAtMs ?? observedAt, observedAt));
   const [clockMs, setClockMs] = useState(Date.now);
   // An earlier anchor can arrive after mount (e.g. the first task_started
   // event lands a beat later); only ever move the start backwards.
@@ -202,7 +222,7 @@ export const WorkingTrace: FC<{
     const skew = Date.now() - latestEventMs;
     return latestEventMs > 0 && Math.abs(skew) > 60_000 ? skew : 0;
   }, [latestEventMs]);
-  const persistedActiveMs =
+  const phaseDuration =
     phaseEvents && phaseTurnIds
       ? activeWorkDurationMs(
           phaseEvents,
@@ -211,6 +231,21 @@ export const WorkingTrace: FC<{
           phaseBounds,
         )
       : null;
+  // Count only the local wait before processing, never later approval pauses.
+  const firstPhase =
+    phaseDuration === null || phaseBounds?.start
+      ? undefined
+      : phaseEvents?.find(
+          (event) =>
+            event.type === "turn_state_changed" &&
+            event.turn_id === turnId &&
+            event.state === "processing",
+        );
+  const started = phaseTimeMs(firstPhase?.occurred_at);
+  const initialWait =
+    started > 0 ? Math.max(0, started + clockSkewMs - observedAt) : 0;
+  const persistedActiveMs =
+    phaseDuration === null ? null : phaseDuration + initialWait;
   const runningSeconds = Math.max(
     0,
     Math.floor((persistedActiveMs ?? clockMs - startedAt.current) / 1_000),
@@ -316,6 +351,20 @@ export const WorkingTrace: FC<{
       total + (item.kind === "note" ? 0 : Math.max(1, childStepCount(item))),
     0,
   );
+  const commits = useOptionalAomiRuntime()?.commits;
+  const working = leaving || (outcome === "running" && !waiting);
+  // Asked only once the turn has settled, so a streaming reply never pays for it.
+  const found =
+    outcome === "complete" &&
+    !waiting &&
+    !paused &&
+    !running &&
+    traceSucceeded({
+      items,
+      commits,
+      events: phaseEvents,
+      turnIds: phaseTurnIds,
+    });
   const foldable = segments.length > 0;
 
   return (
@@ -344,6 +393,9 @@ export const WorkingTrace: FC<{
               setOpen((value) => !value);
             }}
             aria-expanded={foldable ? open : undefined}
+            aria-description={
+              found && duration ? `Worked for ${duration}` : undefined
+            }
             className={cn(
               "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg type-row relative flex min-h-7 items-center gap-2.5 text-left font-normal duration-500 motion-reduce:animate-none",
               running || leaving
@@ -368,14 +420,21 @@ export const WorkingTrace: FC<{
             )}
             <span
               className={cn(
-                "block min-w-0 shrink-0 transition-[opacity,translate] duration-[420ms] ease-[cubic-bezier(.22,.8,.26,1)] motion-reduce:transition-none",
+                "flex min-w-0 shrink-0 items-center gap-2 transition-[opacity,translate] duration-[420ms] ease-[cubic-bezier(.22,.8,.26,1)] motion-reduce:transition-none",
                 sending
                   ? "-translate-x-1 opacity-0"
                   : "translate-x-0 opacity-100 delay-100",
               )}
             >
+              {(working || found) && (
+                <Motif
+                  name="orbit"
+                  state={working ? "working" : "still"}
+                  className="text-aomi-muted"
+                />
+              )}
               <Swap
-                id={leaving ? "running" : waiting ? "waiting" : outcome}
+                id={working || found ? "work" : waiting ? "waiting" : outcome}
                 className="shrink-0"
               >
                 {waiting && !leaving ? (
@@ -391,20 +450,15 @@ export const WorkingTrace: FC<{
                     {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Motif
-                      name="orbit"
-                      state="working"
-                      className="text-aomi-muted"
-                    />
-                    <span className="aui-working-shimmer font-medium">
-                      Working
-                    </span>
+                  <span className="aui-working-shimmer font-medium">
+                    Working
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">
-                    {doneLabel ?? (duration ? "Worked for" : "Worked it out")}
-                    {duration && (
+                    {found
+                      ? "Worked it out"
+                      : (doneLabel ?? (duration ? "Worked for" : "Finished"))}
+                    {!found && duration && (
                       <>
                         {doneLabel ? " after " : " "}
                         <span className="text-aomi-fg font-medium">
@@ -435,6 +489,7 @@ export const WorkingTrace: FC<{
                 data-flip="steps"
                 className="text-aomi-muted type-meta type-figure"
               >
+                {found && "· "}
                 {stepCount} {stepCount === 1 ? "step" : "steps"}
               </span>
             )}
