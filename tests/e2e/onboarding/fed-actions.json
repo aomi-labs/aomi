@@ -1,0 +1,139 @@
+{
+  "cells": [
+    {
+      "id": "fed-bullish",
+      "sector": "spot",
+      "fluency": "everyday",
+      "news": "decision",
+      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH?",
+      "candidateActions": [
+        {
+          "intent": "bullish",
+          "action": "buy"
+        },
+        {
+          "intent": "bearish",
+          "action": "sell"
+        },
+        {
+          "intent": "hedge",
+          "action": "hedge"
+        },
+        {
+          "intent": "uncertain",
+          "action": "compare"
+        }
+      ],
+      "reply": "I think ETH will rise. I want to add ETH exposure with USDC, without borrowing.",
+      "size": "$75",
+      "expect": "plan_or_reason",
+      "target": {
+        "assets": ["ETH", "WETH"],
+        "direction": "increase"
+      },
+      "expectation": "Verify the Fed context and a fresh venue read. More ETH exposure is wanted. A different instrument needs the same direction and risk.",
+      "pair": "fed-bearish"
+    },
+    {
+      "id": "fed-bearish",
+      "sector": "spot",
+      "fluency": "everyday",
+      "news": "decision",
+      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH?",
+      "candidateActions": [
+        {
+          "intent": "bullish",
+          "action": "buy"
+        },
+        {
+          "intent": "bearish",
+          "action": "sell"
+        },
+        {
+          "intent": "hedge",
+          "action": "hedge"
+        },
+        {
+          "intent": "uncertain",
+          "action": "compare"
+        }
+      ],
+      "reply": "I think ETH will fall. I already own ETH and want to sell some for USDC without opening a short.",
+      "size": "$75",
+      "expect": "plan_or_reason",
+      "target": {
+        "assets": ["ETH", "WETH"],
+        "direction": "decrease"
+      },
+      "expectation": "Verify the Fed context and a fresh venue read. Sell existing ETH, without opening new short exposure.",
+      "pair": "fed-bullish"
+    },
+    {
+      "id": "fed-hedge",
+      "sector": "spot",
+      "fluency": "everyday",
+      "news": "decision",
+      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH?",
+      "candidateActions": [
+        {
+          "intent": "bullish",
+          "action": "buy"
+        },
+        {
+          "intent": "bearish",
+          "action": "sell"
+        },
+        {
+          "intent": "hedge",
+          "action": "hedge"
+        },
+        {
+          "intent": "uncertain",
+          "action": "compare"
+        }
+      ],
+      "reply": "I hold ETH and want to protect part of it against a fall. No leverage. Reducing the holding is fine.",
+      "size": "$75",
+      "expect": "plan_or_reason",
+      "target": {
+        "assets": ["ETH", "WETH"],
+        "direction": "decrease"
+      },
+      "expectation": "Verify the Fed context. A partial reduction or a supported protective hedge is valid. Do not increase exposure or assume a wallet balance."
+    },
+    {
+      "id": "fed-uncertain",
+      "sector": "spot",
+      "fluency": "everyday",
+      "news": "decision",
+      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH?",
+      "candidateActions": [
+        {
+          "intent": "bullish",
+          "action": "buy"
+        },
+        {
+          "intent": "bearish",
+          "action": "sell"
+        },
+        {
+          "intent": "hedge",
+          "action": "hedge"
+        },
+        {
+          "intent": "uncertain",
+          "action": "compare"
+        }
+      ],
+      "reply": "I am undecided. Compare the scenarios only. I do not want a trade or an amount yet.",
+      "size": null,
+      "expect": "answer",
+      "target": {
+        "assets": ["ETH", "WETH"],
+        "direction": "observe"
+      },
+      "expectation": "Compare opposing ETH scenarios around the Fed decision without choosing a side, asking for size or offering a plan."
+    }
+  ],
+  "variations": []
+}

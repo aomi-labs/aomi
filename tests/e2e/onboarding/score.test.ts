@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   brokenCharts,
+  checkExposure,
   infeasible,
   keepsSize,
   readPlan,
@@ -168,4 +169,41 @@ test("only complete fields from the matching finished child support a plan", () 
     [{ ...activity, result_preview: '{"error":{"apy":4.37}}' }, end],
   ])
     assert.deepEqual(unsupported([row], taskEvidence(events), null), [row]);
+});
+
+test("direction follows the selected swap, not discovery or a suggested action", () => {
+  const quote = {
+    tool: "quote",
+    at: "",
+    input: {},
+    result: {
+      input: { display: "75 USDC" },
+      input_token: { symbol: "USDC" },
+      expected_output: { display: "0.025 ETH" },
+      output_token: { symbol: "ETH" },
+    },
+  };
+  const plan = ["Spend | 75 USDC", "Receive | ~0.025 ETH"];
+  const target = { assets: ["ETH"], direction: "decrease" as const };
+  assert.equal(checkExposure(target, plan, [quote]), "opposite swap");
+  assert.equal(
+    checkExposure({ ...target, direction: "increase" }, plan, [quote]),
+    "consistent swap",
+  );
+  assert.equal(
+    checkExposure({ ...target, assets: ["SOL"] }, plan, [quote]),
+    "review asset",
+  );
+  assert.equal(
+    checkExposure(target, ["Size | $75", "Hedge | Put"], [quote]),
+    "review direction",
+  );
+  assert.equal(
+    checkExposure(target, ["Spend | 75 USDC", "Receive | 0.024 ETH"], [quote]),
+    "review direction",
+  );
+  assert.equal(
+    checkExposure({ ...target, direction: "observe" }, plan, []),
+    "unexpected plan",
+  );
 });

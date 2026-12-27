@@ -236,3 +236,58 @@ export const verdict = (run: {
       : run.plan.length
         ? "format only"
         : "unjudged";
+
+export type ExposureTarget = {
+  assets: string[];
+  direction: "increase" | "decrease" | "observe";
+};
+
+/** A discovery quote alone does not identify the chosen trade. Only compare
+ * a simple swap when both legs match the plan. Hedges and other instruments
+ * remain for a person to judge, including alternatives outside the hints. */
+export function checkExposure(
+  target: ExposureTarget,
+  plan: readonly string[],
+  evidence: readonly Evidence[],
+) {
+  if (target.direction === "observe")
+    return plan.length ? "unexpected plan" : "review comparison";
+  if (!plan.length) return "review constraint";
+  const leg = (labels: RegExp) => {
+    const rows = plan.filter((line) => labels.test(line.split("|")[0]!.trim()));
+    return rows.length === 1
+      ? value(rows[0]!).trim().replace(/^~/, "")
+      : undefined;
+  };
+  const spend = leg(/^(spend|pay|sell|input)$/i);
+  const receive = leg(/^(receive|get|buy|output)$/i);
+  if (!spend || !receive) return "review direction";
+  for (const { result } of evidence) {
+    const quote = result as {
+      input?: { display?: string };
+      expected_output?: { display?: string };
+      input_token?: { symbol?: string };
+      output_token?: { symbol?: string };
+    } | null;
+    if (
+      quote?.input?.display !== spend ||
+      quote.expected_output?.display !== receive
+    )
+      continue;
+    const from = quote.input_token?.symbol;
+    const to = quote.output_token?.symbol;
+    if (
+      !from ||
+      !to ||
+      !spend.endsWith(" " + from) ||
+      !receive.endsWith(" " + to)
+    )
+      continue;
+    const sold = target.assets.includes(from);
+    const bought = target.assets.includes(to);
+    if (sold === bought) return "review asset";
+    const direction = bought ? "increase" : "decrease";
+    return direction === target.direction ? "consistent swap" : "opposite swap";
+  }
+  return "review direction";
+}

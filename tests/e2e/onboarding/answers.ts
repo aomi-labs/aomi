@@ -9,6 +9,7 @@ export type Visitor = {
   size: string | null;
   view?: string;
   help?: boolean;
+  target?: { direction: string };
   reply?: string;
 };
 export type Answer = string | { reply: string };
@@ -47,7 +48,14 @@ export function answer(
   field: Field,
   turn: number,
   helped: boolean,
+  replies: ReadonlySet<string> = new Set(),
 ): Answer | undefined {
+  // A scripted view must not silently become the first choice on a
+  // follow-up, especially when an undecided guest declined to size.
+  if (visitor.target) {
+    const reply = asksSize(field) ? visitor.size : visitor.reply;
+    return reply && !replies.has(reply) ? { reply } : undefined;
+  }
   const unknown = UNKNOWN[visitor.id];
   if (turn === 0 && visitor.help && !helped) return "help";
   if (turn === 0 && visitor.reply) return { reply: visitor.reply };

@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { answer, close, ended, serial, type Field } from "./answers";
 import {
   brokenCharts,
+  checkExposure,
+  type ExposureTarget,
   infeasible,
   keepsSize,
   readPlan,
@@ -15,8 +17,8 @@ import {
 // Runs the guest journeys against a live Portal as a guest, over the same
 // routes the page uses. It answers questions, never an approval, and signs
 // nothing. Sector, fluency and news type exist only here: the agent sees the
-// visitor's words. No verdict here is a pass. A plan with checked figures is
-// "format only", because its asset, side and venue are not checked. A reply
+// visitor's words and optional card hints. No verdict here is a pass. Even
+// with figures checked, a person must confirm asset, side and venue. A reply
 // without one is "unjudged". A person reads both, and neither counts toward a
 // rate until then. A question the case has no words for
 // ends the case, and its turn is interrupted before the next one starts.
@@ -27,6 +29,9 @@ type Case = {
   fluency: string;
   news: string;
   prompt: string;
+  candidateActions?: { intent: string; action: string }[];
+  /** Review expectations stay local. The model receives only the card hints. */
+  target?: ExposureTarget;
   /** Typed as the answer to the second question. */
   size: string | null;
   /** Words of the first answer to pick. Their order differs between runs. */
@@ -107,6 +112,7 @@ async function run(item: Case, cookie: string) {
   const evidence: Evidence[] = [];
   const tasks: Event[] = [];
   const answered = new Set<string>();
+  const replies = new Set<string>();
   const other: string[] = [];
   let reply = "";
   let state = "";
@@ -119,7 +125,9 @@ async function run(item: Case, cookie: string) {
   let plannedInDetour = false;
   let page = await call("", {
     message: item.prompt,
-    userState: { ext: { onboarding: true } },
+    userState: {
+      ext: { onboarding: true, candidateActions: item.candidateActions },
+    },
   });
   const session = page.session_id;
   const converse = async () => {
@@ -175,7 +183,8 @@ async function run(item: Case, cookie: string) {
         const fields = action.request.fields as Field[];
         const value: Record<string, unknown> = {};
         for (const field of fields) {
-          const given = answer(item, field, decided, helped);
+          const given = answer(item, field, decided, helped, replies);
+          if (typeof given === "object") replies.add(given.reply);
           if (given !== "help") decided++;
           if (given === "help") helped = true;
           if (helped && reply.includes("~~~plan")) plannedInDetour = true;
@@ -260,6 +269,19 @@ async function run(item: Case, cookie: string) {
         !/\b(?:[2-9]|\d\d)(?:\.\d+)?[x×]/i.test(plan.join()),
       );
   }
+  const exposure = item.target && checkExposure(item.target, plan, evidence);
+  if (item.target) {
+    check(
+      "asks for the visitor's view",
+      !!item.reply && replies.has(item.reply),
+    );
+    if (item.size && plan.length)
+      check("asks for the visitor's size", replies.has(item.size));
+    check(
+      "respects the requested exposure",
+      exposure !== "opposite swap" && exposure !== "unexpected plan",
+    );
+  }
   const outcome = cut
     ? "cut short"
     : plan.length
@@ -275,6 +297,7 @@ async function run(item: Case, cookie: string) {
     session,
     startedAt: new Date(started).toISOString(),
     outcome,
+    exposure,
     verdict: verdict({ failed, cut: Boolean(cut), plan }),
     /** As the host names it on the turn. "unknown" when it does not. */
     model,
