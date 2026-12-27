@@ -93,6 +93,8 @@ evidence, to `output/onboarding-eval/<time>/ledger.json`. No
 verdict is a pass. `format only` means the plan keeps the exact size and a
 result holds each figure in the same unit. Its asset, side, venue and network
 are not checked. A reply without a plan is `unjudged`. A person reads both.
+A chart the page could not draw fails the case. A case's `expectation` is the
+rubric for that person.
 It never signs in or answers an approval. Name case IDs to run a few.
 A question the case has no words for ends the case, and the runner interrupts
 that turn. It stops when a turn stays open or a guest limit is reached; it does

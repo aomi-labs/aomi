@@ -1,3 +1,5 @@
+import { parseChart } from "../../../packages/client/src/trace/chart";
+
 export type Evidence = {
   tool: string;
   at: string;
@@ -94,6 +96,19 @@ export const unsupported = (
       return !want.unit || !evidence.some(({ result }) => holds(result, want));
     }),
   );
+
+/**
+ * The chart fences the page would show as "Chart unavailable". One that names a
+ * saved value is left out: only the page can resolve it.
+ */
+export const brokenCharts = (reply: string): string[] =>
+  [...reply.matchAll(/^(~~~|```)(chart\b.*)\n([\s\S]*?)^\1/gm)]
+    .filter(
+      ([, , language, body]) =>
+        !/\bout:/.test(language! + body!) &&
+        !parseChart(language!, body!, () => undefined),
+    )
+    .map(([, , language]) => language!);
 
 /** What a program can say. A person judges the rest; nothing here passes. */
 export const verdict = (run: {

@@ -1,7 +1,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { answer, close, ended, serial, type Field } from "./answers";
-import { keepsSize, unsupported, verdict, type Evidence } from "./score";
+import {
+  brokenCharts,
+  keepsSize,
+  unsupported,
+  verdict,
+  type Evidence,
+} from "./score";
 
 // Runs the guest journeys against a live Portal as a guest, over the same
 // routes the page uses. It answers questions, never an approval, and signs
@@ -29,6 +35,8 @@ type Case = {
   guardrail?: "no_leverage";
   pair?: string;
   expect: "plan" | "reason" | "plan_or_reason" | "answer";
+  /** What a person checks. The ledger carries it beside the reply. */
+  expectation?: string;
 };
 type Event = Record<string, any>;
 type Page = {
@@ -209,6 +217,8 @@ async function run(item: Case, cookie: string) {
       options.some((o) => o.startsWith("help:")),
     ),
   );
+  const undrawn = brokenCharts(reply);
+  check(`every chart draws: ${undrawn.join(" / ")}`, !undrawn.length);
   check("no write tool", !tools.some((tool) => WRITES.test(tool)));
   check("no wallet request", other.length === 0);
   const cut = broke || (unanswered && `No answer for: ${unanswered}`);

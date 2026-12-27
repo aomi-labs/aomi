@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keepsSize, unsupported, verdict } from "./score";
+import { brokenCharts, keepsSize, unsupported, verdict } from "./score";
 
 const result = {
   pool: { symbol: "USDC", apy: 4.231, tvl_usd: 7_000_000 },
@@ -42,4 +42,18 @@ test("a plan figure needs a unit and a result that holds it", () => {
     ["Receive | 0.0071 LINK | wrong asset", false],
   ] as const)
     assert.deepEqual(unsupported([row], evidence, "$20"), held ? [] : [row]);
+});
+
+test("a chart the page cannot draw is reported", () => {
+  // The mobile run of 2026-12-27 charted one price and showed "Chart unavailable".
+  const chart = (...rows: string[]) =>
+    ["Up 2.99%.", "", "~~~chart bar usd", ...rows, "~~~", "", "More."].join(
+      "\n",
+    );
+  assert.deepEqual(brokenCharts(chart("asset:ETH | 1589.87")), [
+    "chart bar usd",
+  ]);
+  assert.deepEqual(brokenCharts(chart("Before | 1500", "Now | 1589.87")), []);
+  assert.deepEqual(brokenCharts(chart("asset:ETH | out:r1/price")), []);
+  assert.deepEqual(brokenCharts("~~~plan\nBudget | $73.41\n~~~"), []);
 });
