@@ -87,8 +87,11 @@ it("keeps the agent's alternatives only on a card with a current matching read",
   const candidateActions = [bearish, bullish, uncertain];
   expect(cards({ candidateActions })[0]?.card).toEqual({
     ...cards({})[0]!.card,
+    prompt: idea.prompt + " Ask my view first, then help me decide.",
     candidateActions,
   });
+  const prompt = "Copper " + "x".repeat(100) + "?";
+  expect(cards({ prompt, candidateActions })).toEqual(cards({ prompt }));
   expect(cards({ candidateActions }, [answered(prices(tin)), news()])).toEqual(
     [],
   );

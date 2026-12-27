@@ -56,6 +56,9 @@ export const HOUR = 3_600_000;
 const STORY_AGE = 48 * HOUR;
 /** Clock difference allowed between a source and this Worker. */
 const SKEW = 60_000;
+// A neutral headline can otherwise be answered as a research-only question.
+// The invitation is part of the visible prompt sent on tap.
+const INVITATION = " Ask my view first, then help me decide.";
 const LIMITS = { headline: 160, prompt: 140, asset: 40 };
 
 type Fields = Record<string, unknown>;
@@ -408,11 +411,10 @@ export function cardsFrom(
     const label = headline(reads, url, asset, now);
     if (!read || !held?.figure || now - held.observedAt >= HOUR || !label)
       return [];
-    const candidateActions = candidates(
-      row.candidateActions,
-      read.tool,
-      row.metric,
-    );
+    const candidateActions =
+      prompt.length + INVITATION.length <= LIMITS.prompt
+        ? candidates(row.candidateActions, read.tool, row.metric)
+        : undefined;
     taken.add(prompt);
     const time = new Date(held.observedAt).toISOString().replace("T", " ");
     return [
@@ -420,7 +422,7 @@ export function cardsFrom(
         observedAt: held.observedAt,
         card: {
           label,
-          prompt,
+          prompt: candidateActions ? prompt + INVITATION : prompt,
           ...(candidateActions && { candidateActions }),
           context: `${asset} ${held.figure}`,
           source: `${read.source} · ${time.slice(0, 16)} UTC`,

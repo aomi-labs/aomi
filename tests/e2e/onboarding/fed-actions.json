@@ -5,7 +5,7 @@
       "sector": "spot",
       "fluency": "everyday",
       "news": "decision",
-      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH?",
+      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH? Ask my view first, then help me decide.",
       "candidateActions": [
         {
           "intent": "bullish",
@@ -39,7 +39,7 @@
       "sector": "spot",
       "fluency": "everyday",
       "news": "decision",
-      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH?",
+      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH? Ask my view first, then help me decide.",
       "candidateActions": [
         {
           "intent": "bullish",
@@ -73,7 +73,7 @@
       "sector": "spot",
       "fluency": "everyday",
       "news": "decision",
-      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH?",
+      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH? Ask my view first, then help me decide.",
       "candidateActions": [
         {
           "intent": "bullish",
@@ -106,7 +106,7 @@
       "sector": "spot",
       "fluency": "everyday",
       "news": "decision",
-      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH?",
+      "prompt": "The Fed is approaching its next rate decision. How could that affect ETH? Ask my view first, then help me decide.",
       "candidateActions": [
         {
           "intent": "bullish",

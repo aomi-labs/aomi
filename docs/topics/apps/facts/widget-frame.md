@@ -337,7 +337,9 @@ seconds for that long.
 rotates the batch by three. A card links to its story. Tapping it
 sends the question, headline, link, figure, source and time it shows as a normal
 message (`ideaMessage`). Edge can also return two to four candidate intent and
-action pairs for that asset. They travel outside the visitor's words, in
+action pairs for that asset. The visible question then invites the agent to ask
+for the visitor's view first. If this would exceed 140 characters, Edge keeps the
+original question without hints. The pairs travel outside the visitor's words, in
 `userState.ext.candidateActions` on the card tap alone. Legacy cards omit them.
 These are possibilities for research. Only the visitor chooses a direction and
 amount. Each venue still requires a fresh read before a plan. The agent reads the
