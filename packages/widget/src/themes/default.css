@@ -17,6 +17,7 @@
    Each widget sets its own variables, including portaled mobile rows, so one
    embedded widget cannot animate another widget's active chat. */
 .aomi-widget {
+  --aui-thread-status-display: none;
   --aui-thread-status-color: transparent;
 }
 
@@ -35,7 +36,7 @@
 }
 
 .aui-thread-list-item[data-active] .aui-thread-status {
-  display: var(--aui-thread-status-display, none);
+  display: var(--aui-thread-status-display);
   background-color: var(--aui-thread-status-color);
 }
 

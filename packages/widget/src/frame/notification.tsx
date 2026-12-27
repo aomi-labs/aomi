@@ -95,7 +95,7 @@ function NotificationToast({
     <div className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-card shadow-popover flex w-full min-w-0 items-start gap-2.5 border p-3">
       <NotificationIcon type={notification.type} />
       <div className="type-row min-w-0 flex-1 text-left font-normal break-words">
-        {notification.title}
+        <div>{notification.title}</div>
         {notification.message &&
           notification.message !== notification.title && (
             <div className="text-aomi-muted type-meta mt-0.5">

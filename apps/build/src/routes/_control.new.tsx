@@ -9,5 +9,7 @@ export const Route = createFileRoute("/_control/new")({
     search.start === "agent" || search.start === "package"
       ? { start: search.start }
       : {},
-  component: () => <NewView {...Route.useSearch()} />,
+  component: function NewPage() {
+    return <NewView {...Route.useSearch()} />;
+  },
 });

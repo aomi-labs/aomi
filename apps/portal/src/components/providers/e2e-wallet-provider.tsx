@@ -388,7 +388,7 @@ export function E2EWalletProvider({
   }, [networks, seed, solanaNetworks]);
 
   return (
-    <ExtUserProvider includeDeviceTimeZone>
+    <ExtUserProvider>
       <QueryClientProvider client={queryClient}>
         <WagmiProvider config={wagmiConfig}>
           <AomiWalletKitContextProvider value={adapter}>

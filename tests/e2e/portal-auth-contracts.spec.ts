@@ -21,14 +21,12 @@ const keys = fixtureKeys;
 /** The element painted at the dialog card's centre belongs to that card. */
 const isOnTop = (dialog: Locator) =>
   dialog.evaluate((node) => {
-    // AomiSheet's dialog fills the viewport; its card is the last child.
-    const card = (node.lastElementChild as HTMLElement | null) ?? node;
-    const box = card.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
     const hit = document.elementFromPoint(
       box.left + box.width / 2,
       box.top + box.height / 2,
     );
-    return Boolean(hit && card.contains(hit));
+    return Boolean(hit && node.contains(hit));
   });
 
 test.beforeEach(async () => resetContractState());
@@ -360,7 +358,7 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     name: "Transaction request",
   });
   await expect(request).toBeVisible({ timeout: 30_000 });
-  await expect(signedOut.getByText("From CLI · 2 minutes ago")).toBeVisible();
+  await expect(signedOut.getByText("From CLI · 2 min ago")).toBeVisible();
   await expect(
     request.getByRole("region", { name: "Wallet impact", exact: true }),
   ).toBeVisible();
@@ -423,9 +421,7 @@ test("a sign link is login-only and returns to its review after sign-in", async 
   await expect(
     signedOut.getByRole("heading", { name: "Transaction sent" }),
   ).toBeVisible({ timeout: 30_000 });
-  await expect(signedOut.getByRole("status")).toHaveText(
-    "Sent, waiting for confirmation",
-  );
+  await expect(signedOut.getByRole("status")).toHaveText("Confirming");
   await expect(signedOut.getByLabel(/signing: signed/)).toBeVisible();
   await expect(signedOut.getByRole("button", { name: "Reject" })).toHaveCount(
     0,

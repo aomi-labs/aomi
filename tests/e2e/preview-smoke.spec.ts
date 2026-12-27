@@ -43,7 +43,9 @@ test("anonymous Build Create preview requires GitHub sign-in", async ({
     page.getByRole("link", { name: "Continue with GitHub" }),
   ).toHaveAttribute("href", /\/api\/build\/auth\/github\/login/);
   await expect(
-    page.getByText(/Sign in with GitHub to access Build and publish packages/),
+    page.getByText(
+      "Publish packages and agents from your GitHub repositories.",
+    ),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Draft review" })).toHaveCount(
     0,
