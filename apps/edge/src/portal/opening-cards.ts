@@ -1,3 +1,4 @@
+type Detail = { label?: string; value?: string };
 type Chip = { icon?: string; label?: string; status?: string };
 /** The parts of an agent event this reads. The model writes none of them. */
 export type ToolEvent = {
@@ -9,7 +10,7 @@ export type ToolEvent = {
   occurred_at?: number;
   display?: {
     chips?: Chip[];
-    details?: { label?: string; value?: string }[];
+    details?: Detail[];
   };
 };
 
@@ -20,8 +21,7 @@ export type Read = {
   at: number;
   /** The package the host says answered, by name. Absent for anything else. */
   source?: string;
-  /** Figures the host itself printed for this result, one per line. */
-  printed: string;
+  details: Detail[];
 };
 
 /** Alternatives a guest might explore. No pair establishes trading support. */
@@ -89,9 +89,7 @@ export function readOf(event: ToolEvent): Read | null {
     result,
     at: event.occurred_at * 1000,
     source: from?.label,
-    printed: [...chips, ...details]
-      .map((row) => ("value" in row ? row.value : row.label))
-      .join("\n"),
+    details,
   };
 }
 
@@ -105,8 +103,18 @@ function mentions(line: string, name: string) {
   );
 }
 
-/** Fields that repeat what the caller asked instead of what the source said. */
-const ECHO = /^(query|topic|input|request|search)$/i;
+// A record may carry both a ticker and a canonical key (e.g. coingecko:bitcoin).
+// Query text, quote currencies and arbitrary strings are not asset identities.
+function identities(row: Fields) {
+  const primary = row.symbol ?? row.coin ?? row.asset;
+  const key = typeof row.key === "string" ? row.key : "";
+  return [
+    primary ?? row.market,
+    key.includes(":") ? key.split(":").at(-1) : undefined,
+  ]
+    .filter((name): name is string => typeof name === "string")
+    .map((name) => name.toLowerCase());
+}
 const OBSERVED =
   /^(time|timestamp|date|at|as_?of|(updated|fetched|observed|read|quoted)_?at)$/i;
 
@@ -157,18 +165,22 @@ function per(count = "", unit?: string): string {
  * precision and period are kept. Prints that disagree, a nonzero rate printed
  * as zero, and funding without a period give no figure.
  */
-function printedRate(metric: string, value: number, printed: string) {
+function printedRate(metric: string, value: number, details: Read["details"]) {
   const found = new Set<string>();
-  for (const [
-    ,
-    sign = "",
-    digits,
-    places = "",
-    count,
-    unit,
-  ] of printed.matchAll(
-    /(?<![\d.,])([+\-−]?)(\d[\d,]*(?:\.(\d+))?)[ \t]*%(?:[ \t]*(?:per[ \t]|\/)[ \t]*(\d*)[ \t]*(\p{L}+))?/gu,
-  )) {
+  for (const { label, value: printed } of details) {
+    if (
+      !printed ||
+      (label &&
+        !/^(rate|latest)$/i.test(label) &&
+        words(label).join("") !== words(metric).join(""))
+    )
+      continue;
+    const match =
+      /^([+\-−]?)(\d[\d,]*(?:\.(\d+))?)[ \t]*%(?:[ \t]*(?:per[ \t]|\/)[ \t]*(\d*)[ \t]*(\p{L}+))?$/u.exec(
+        printed.trim(),
+      );
+    if (!match) continue;
+    const [, sign = "", digits, places = "", count, unit] = match;
     const plain = digits!.replaceAll(",", "");
     if (!Number(plain) || value < 0 !== /[-−]/.test(sign)) continue;
     for (const scale of [1, 100])
@@ -184,6 +196,9 @@ function printedRate(metric: string, value: number, printed: string) {
   return /funding/i.test(metric) && !/ per /.test(figure) ? null : figure;
 }
 
+const PERCENT = /(^|_)(pct|percent)(_|$)/i;
+const RATE = /ap[ry]|yield|rate/i;
+
 /** The figure in one field, with the unit the field or the host gives it. */
 function print(metric: string, raw: unknown, around: Fields[], read: Read) {
   const value =
@@ -194,10 +209,17 @@ function print(metric: string, raw: unknown, around: Fields[], read: Read) {
   const signed = /change|premium|funding|return|pnl/i.test(metric);
   const sign = value < 0 ? "−" : signed && value > 0 ? "+" : "";
   const size = Math.abs(value);
+  const percent = (n: number) =>
+    `${sign}${n.toLocaleString(
+      "en-US",
+      // A small move is not no move.
+      n < 0.1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 },
+    )}%`;
+  if (PERCENT.test(metric)) return percent(size);
   const quoted = around.find((fields) => fields.unit ?? fields.currency);
   if (
     /(^|_)usd(_|$)/i.test(metric) ||
-    (/price/i.test(metric) &&
+    (/^price$/i.test(metric) &&
       /^usd$/i.test(String(quoted?.unit ?? quoted?.currency)))
   )
     return `${sign}$${size.toLocaleString(
@@ -208,15 +230,7 @@ function print(metric: string, raw: unknown, around: Fields[], read: Read) {
           ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
           : { maximumSignificantDigits: 4 },
     )}`;
-  const percent = (n: number) =>
-    `${sign}${n.toLocaleString(
-      "en-US",
-      // A small move is not no move.
-      n < 0.1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 },
-    )}%`;
-  if (/(^|_)(pct|percent)(_|$)/i.test(metric)) return percent(size);
-  if (/ap[ry]|yield|rate/i.test(metric))
-    return printedRate(metric, value, read.printed);
+  if (RATE.test(metric)) return printedRate(metric, value, read.details);
   return null;
 }
 
@@ -232,43 +246,39 @@ function evidence(
   now: number,
 ): Evidence | null {
   const found: Evidence[] = [];
+  const hostRate = RATE.test(metric) && !PERCENT.test(metric);
   let unusable = false;
-  const visit = (node: unknown, around: Fields[], path: string[]) => {
+  const visit = (node: unknown, around: Fields[], inherited: string[]) => {
     if (Array.isArray(node)) {
-      for (const item of node) visit(item, around, path);
+      for (const item of node) visit(item, around, inherited);
       return;
     }
     if (!isFields(node)) return;
     const near = [node, ...around];
-    if (Object.hasOwn(node, metric)) {
-      const names = [
-        ...path,
-        ...near.flatMap((fields) =>
-          Object.entries(fields).flatMap(([key, value]) =>
-            typeof value === "string" && !ECHO.test(key) ? [value] : [],
-          ),
+    const own = identities(node);
+    const names = own.length ? own : inherited;
+    const matches = names.includes(asset.toLowerCase());
+    // Host displays belong to the whole result, not a row within it.
+    if (hostRate && !matches && (own.length || Object.hasOwn(node, metric)))
+      unusable = true;
+    if (Object.hasOwn(node, metric) && matches) {
+      const times = near.flatMap((fields) =>
+        Object.entries(fields).flatMap(([key, value]) =>
+          OBSERVED.test(key) && value != null ? [instant(value)] : [],
         ),
-      ];
-      if (names.some((name) => mentions(name, asset))) {
-        const times = near.flatMap((fields) =>
-          Object.entries(fields).flatMap(([key, value]) =>
-            OBSERVED.test(key) && value != null ? [instant(value)] : [],
-          ),
-        );
-        const observedAt = Math.min(read.at, ...times);
-        const figure = print(metric, node[metric], near, read);
-        // A live figure needs the source's own time. One that is absent, cannot
-        // be read or lies ahead is not a time.
-        if (times.length && times.every((time) => time <= now + SKEW))
-          found.push({
-            figure: figure && `${figure} ${measure(metric, near)}`.trim(),
-            observedAt,
-          });
-        else unusable = true;
-      }
+      );
+      const observedAt = Math.min(read.at, ...times);
+      const figure = print(metric, node[metric], near, read);
+      // A live figure needs the source's own time. One that is absent, cannot
+      // be read or lies ahead is not a time.
+      if (times.length && times.every((time) => time <= now + SKEW))
+        found.push({
+          figure: figure && `${figure} ${measure(metric, near)}`.trim(),
+          observedAt,
+        });
+      else unusable = true;
     }
-    for (const [key, value] of Object.entries(node))
-      visit(value, near, [...path, key]);
+    for (const value of Object.values(node)) visit(value, near, names);
   };
   visit(read.result, [], []);
   if (unusable || !found.length) return null;

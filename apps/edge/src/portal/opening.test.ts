@@ -256,6 +256,45 @@ it("never lets the search result back the figure", () => {
   expect(cards({ tool: "web_search" }, [event])).toEqual([]);
 });
 
+const btcCard = (metric: string, result: object, printed = "") =>
+  cards({ prompt: "What about BTC?", asset: "BTC", metric }, [
+    answered({ ...result, updated_at: copper.updated_at }, { printed }),
+    news({ title: "BTC outlook today" }),
+  ])[0]?.card.context;
+
+it("binds a price to its own record, never the quote asset or a parent symbol", () => {
+  const eth = { symbol: "ETH", quote_asset: "BTC", price_usd: 3200 };
+  expect(btcCard("price_usd", eth)).toBeUndefined();
+  expect(btcCard("price_usd", { ...eth, market: "BTC" })).toBeUndefined();
+  expect(
+    btcCard("price_usd", { symbol: "BTC", prices: [eth] }),
+  ).toBeUndefined();
+  expect(
+    btcCard("price_usd", { quote_asset: "BTC", price_usd: 3200 }),
+  ).toBeUndefined();
+});
+
+it("does not borrow a printed rate from another asset", () => {
+  const btc = { symbol: "BTC", apy: 0.05 };
+  expect(btcCard("apy", btc, "ETH APY 5%")).toBeUndefined();
+  expect(btcCard("apy", btc, "5% ETH APY")).toBeUndefined();
+  expect(
+    btcCard("apy", { rates: [btc, { symbol: "ETH", apy: 5 }] }, "5%"),
+  ).toBeUndefined();
+  expect(btcCard("apy", btc, "5%")).toBe("BTC 5% APY");
+});
+
+it("respects the metric's percent unit even on USD prices", () => {
+  const btc = {
+    symbol: "BTC",
+    currency: "USD",
+    price_change_pct: 2,
+    price: 100,
+  };
+  expect(btcCard("price_change_pct", btc)).toBe("BTC +2% change");
+  expect(btcCard("price", btc)).toBe("BTC $100.00");
+});
+
 it("reads the latest of a series and a bare rate only as the host prints it", () => {
   const change = { tool: "lend_rates", metric: "apy" };
   const series = (...rates: [number, number][]) => ({
@@ -294,7 +333,9 @@ describe("a funding record", () => {
       },
       { tool: "hyperliquid_funding", at: READ, from: "aomi/hyperliquid" },
     );
-    event.display!.details!.push(...prints.map((value) => ({ value })));
+    event.display!.details!.push(
+      ...prints.map((value) => ({ label: "Latest", value })),
+    );
     return cards(
       {
         prompt: "How will SOL funding develop?",
