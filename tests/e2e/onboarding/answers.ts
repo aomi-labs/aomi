@@ -69,7 +69,13 @@ export function answer(
     return reply && !replies.has(reply) ? { reply } : undefined;
   }
   const unknown = UNKNOWN[visitor.id];
-  if (turn === 0 && visitor.help && !helped) return "help";
+  if (
+    turn === 0 &&
+    visitor.help &&
+    !helped &&
+    field.options?.some(({ id }) => id === "help")
+  )
+    return "help";
   if (turn === 0 && visitor.reply) return { reply: visitor.reply };
   if (asksSize(field))
     return visitor.size ? { reply: visitor.size } : choicesOf(field)[0]?.id;

@@ -42,6 +42,15 @@ test("listed questions keep their answers", () => {
   assert.equal(answer({ ...visitor, view: "flat" }, view, 0, false), undefined);
   assert.equal(answer({ ...visitor, help: true }, view, 0, false), "help");
   assert.equal(answer({ ...visitor, help: true }, view, 0, true), "down");
+  assert.equal(
+    answer(
+      { ...visitor, help: true },
+      select("Which view?", "up", "down"),
+      0,
+      false,
+    ),
+    "down",
+  );
   assert.equal(answer({ id: "x", size: null }, view, 0, false), "up");
 });
 
