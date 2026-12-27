@@ -280,7 +280,7 @@ export function useAomiBackendAccountRuntime(input: {
     input.widgetAuth?.mode === "wallet"
       ? async () => {
           if (!accountSessionProvider)
-            throw new Error("Select this wallet before linking it");
+            throw new Error("Select this wallet before connecting it");
           await accountSessionProvider.signIn();
         }
       : undefined;

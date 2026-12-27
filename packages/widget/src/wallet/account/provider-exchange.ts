@@ -194,7 +194,8 @@ export function useProviderCredentialExchange(input: {
       const hasAccount = Boolean(account?.user) && account?.guest !== true;
       let credential = await auth.getCredential?.().catch(() => null);
       for (const delay of [250, 500, 1000, 2000, 4000]) {
-        if (credential || cancelled || hasAccount || auth.provider !== "privy") break;
+        if (credential || cancelled || hasAccount || auth.provider !== "privy")
+          break;
         await new Promise((resolve) => setTimeout(resolve, delay));
         if (cancelled || signedOutSubject.current === signedInAs(auth)) return;
         credential = await auth.getCredential?.().catch(() => null);

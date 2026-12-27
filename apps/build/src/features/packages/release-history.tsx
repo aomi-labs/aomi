@@ -1,20 +1,21 @@
 import { publishCommand } from "./commands";
 import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
-import {
-  aomiButton,
-  ListRow,
-  StatusPill,
-} from "@aomi-labs/widget/host-composition";
+import { StatusPill } from "@aomi-labs/widget/host-composition";
 import { useState } from "react";
 import { ListPanel } from "@/components/control-plane/list-panel";
 
-import {
-  digestLabel,
-  releaseLabel,
-  type ReleaseKind,
-} from "./client";
+import { releaseLabel, type ReleaseKind } from "./client";
 import { usePromote, useReleases } from "./hooks";
-import { Card, EmptyRow, Mono, MessageRow, formatTime } from "./ui";
+import { Card, Cell, Dim, ListHeader, Mono, Row, Tile } from "./ui";
+import { TagIcon } from "@aomi-labs/widget/icons";
+import {
+  formatDateTime,
+  shortDigest,
+  AomiButton,
+  EmptyState,
+  Notice,
+  SkeletonRow,
+} from "@aomi-labs/widget/controls";
 
 /**
  * A package's releases or an agent's configs, newest first. Promote makes a
@@ -28,7 +29,7 @@ export function ReleaseHistory({
   kind: ReleaseKind;
   name: string;
 }) {
-  const { data, error, isPending } = useReleases(kind, name);
+  const { data, error, isPending, refetch } = useReleases(kind, name);
   const promote = usePromote(kind, name);
   const [refusal, setRefusal] = useState<string | null>(null);
   const title = "Releases";
@@ -36,17 +37,15 @@ export function ReleaseHistory({
   if (isPending)
     return (
       <Card title={title}>
-        <MessageRow>Loading…</MessageRow>
+        <SkeletonRow />
       </Card>
     );
   if (error)
     return (
       <Card title={title}>
-        <MessageRow>
-          <span role="alert" className="text-aomi-danger">
-            {error.message}
-          </span>
-        </MessageRow>
+        <Notice className="m-3" onRetry={() => void refetch()}>
+          {error.message}
+        </Notice>
       </Card>
     );
 
@@ -65,12 +64,6 @@ export function ReleaseHistory({
     <Card
       title={title}
       count={data.releases.length || undefined}
-      origin="build"
-      help={
-        kind === "package"
-          ? "Upload a release locally or from CI. Which one is live is set here."
-          : "Publish releases from aomi.yaml and choose a configuration here. Agent readiness is shown above."
-      }
       footer={
         refusal ? (
           <span role="alert" className="text-aomi-danger">
@@ -87,47 +80,81 @@ export function ReleaseHistory({
         searchText={(release) => [
           "size" in release ? packageVersion(release, release.number) : "",
           releaseLabel(release),
-          formatTime(release.created_at),
+          formatDateTime(release.created_at),
         ]}
-        searchFrom={9}
         empty={
-          <EmptyRow description={<code className="break-all">{publishCommand(kind, name)}</code>}>
-            Nothing published yet
-          </EmptyRow>
+          <EmptyState compact title="Nothing published yet" description={<code className="break-all">{publishCommand(kind, name)}</code>} />
+        }
+        header={
+          data.releases.length ? (
+            <ListHeader
+              title="Release"
+              columns={[
+                ...(kind === "package" ? [{ label: "Built with", width: 230 }] : []),
+                { label: kind === "package" ? "Uploaded" : "Recorded", width: 130 },
+                { width: 96 },
+              ]}
+            />
+          ) : null
         }
         renderItem={(release) => (
-          <ListRow
-            title={"size" in release ? packageVersion(release, release.number) : `Release #${release.number}`}
-            description={
+          <Row
+            leading={
+              <Tile>
+                <TagIcon />
+              </Tile>
+            }
+            label={
+              "size" in release
+                ? packageVersion(release, release.number)
+                : `Release #${release.number}`
+            }
+            hint={
               <>
-                {"size" in release && (
-                  <span className="block">{buildDescription(release)}</span>
-                )}
-                {"size" in release && `Release #${release.number} · `}
-                <Mono>{digestLabel(release.digest)}</Mono>
-                {" · "}
-                {formatTime(release.created_at)}
+                {"size" in release ? `#${release.number} · ` : null}
+                <Mono>{shortDigest(release.digest)}</Mono>
+                <span className="@3xl:hidden">
+                  {" · "}
+                  {formatDateTime(release.created_at)}
+                </span>
               </>
             }
-            trailing={
-              release.number === data.live ? (
-                <StatusPill tone={kind === "agent" ? "neutral" : "success"} dot={kind === "package"}>
+          >
+            {"size" in release ? (
+              <Cell width={230}>
+                <span className="type-meta text-aomi-muted">
+                  {buildDescription(release).replace(/^built with /, "")}
+                </span>
+              </Cell>
+            ) : null}
+            <Cell width={130}>
+              <Dim>{formatDateTime(release.created_at)}</Dim>
+            </Cell>
+            <Cell width={96} end>
+              {release.number === data.live ? (
+                <StatusPill
+                  tone={kind === "agent" ? "neutral" : "success"}
+                  dot={kind === "package"}
+                >
                   {kind === "agent" ? "Selected" : "Live"}
                 </StatusPill>
               ) : (
-                <button
-                  type="button"
-                  className={aomiButton({ size: "sm" })}
+                <AomiButton
+                  size="sm"
+                  busy={
+                    promote.isPending &&
+                    promote.variables?.number === release.number
+                  }
                   disabled={promote.isPending}
                   onClick={() => run(release.number)}
                 >
                   {data.live != null && release.number < data.live
                     ? "Roll back"
                     : "Promote"}
-                </button>
-              )
-            }
-          />
+                </AomiButton>
+              )}
+            </Cell>
+          </Row>
         )}
       />
     </Card>

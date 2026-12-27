@@ -1,31 +1,68 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, LazyMotion, domMax } from "motion/react";
+import * as m from "motion/react-m";
 import { useNotification, type Notification } from "@aomi-labs/react";
+import { DURATION, still } from "@/ui/aomi/motion";
+import { ModalCloseButton } from "@/ui/aomi/modal-shell";
 import { NotificationIcon } from "@/ui/notification-icon";
 import { useWidgetOverlay } from "@/ui/widget-scope";
 
+const EASE = [0.2, 0.8, 0.2, 1] as const;
+
+/** Short messages at the top right, newest first. They wait while you point
+ * at one or tab into it. */
 export function NotificationToaster() {
   const { notifications, dismissNotification } = useNotification();
   const overlay = useWidgetOverlay();
+  const [paused, setPaused] = useState(false);
+  const [used, setUsed] = useState(false);
   const visible = notifications.filter(
     (notification) => notification.kind !== "payment_required",
   );
-  if (!overlay || !visible.length) return null;
+  if (visible.length && !used) setUsed(true);
+  // The server has no overlay, so the first render must have no toasts either.
+  if (!overlay || !used) return null;
+  const quiet = still();
   return createPortal(
     <section
       aria-label="Notifications"
       aria-live="polite"
-      className="fixed right-4 top-[calc(var(--aomi-safe-top,0px)+72px)] z-toast flex w-[min(352px,calc(100vw-2rem))] flex-col gap-3"
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className="z-toast fixed top-[calc(var(--aomi-safe-top,0px)+72px)] right-4 flex w-[min(352px,calc(100vw-2rem))] flex-col gap-2 max-sm:inset-x-0 max-sm:mx-auto"
     >
-      {visible.map((notification) => (
-        <NotificationToast
-          key={notification.id}
-          notification={notification}
-          dismissNotification={dismissNotification}
-        />
-      ))}
+      <LazyMotion features={domMax}>
+        <AnimatePresence
+          mode="popLayout"
+          // The last message can leave from under the pointer.
+          onExitComplete={() => setPaused(false)}
+        >
+          {visible.map((notification) => (
+            <m.div
+              key={notification.id}
+              layout={!quiet}
+              initial={quiet ? false : { opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                transition: { duration: quiet ? 0 : DURATION.fast / 1000 },
+              }}
+              transition={{ duration: DURATION.slow / 1000, ease: EASE }}
+            >
+              <NotificationToast
+                notification={notification}
+                paused={paused}
+                dismiss={() => dismissNotification(notification.id)}
+              />
+            </m.div>
+          ))}
+        </AnimatePresence>
+      </LazyMotion>
     </section>,
     overlay,
   );
@@ -33,44 +70,44 @@ export function NotificationToaster() {
 
 function NotificationToast({
   notification,
-  dismissNotification,
+  paused,
+  dismiss,
 }: {
   notification: Notification;
-  dismissNotification: (id: string) => void;
+  paused: boolean;
+  dismiss: () => void;
 }) {
+  const left = useRef(notification.duration ?? 6000);
+  const leave = useRef(dismiss);
   useEffect(() => {
-    const duration = notification.duration ?? 6000;
-    if (!Number.isFinite(duration)) return;
-    const timer = window.setTimeout(
-      () => dismissNotification(notification.id),
-      duration,
-    );
-    return () => window.clearTimeout(timer);
-  }, [notification.id, notification.duration, dismissNotification]);
+    leave.current = dismiss;
+  });
+  useEffect(() => {
+    if (paused || !Number.isFinite(left.current)) return;
+    const since = Date.now();
+    const timer = window.setTimeout(() => leave.current(), left.current);
+    return () => {
+      window.clearTimeout(timer);
+      left.current -= Date.now() - since;
+    };
+  }, [paused]);
   return (
-    <div className="border-aomi-border bg-aomi-surface text-aomi-fg group relative flex w-full min-w-0 items-start gap-2.5 rounded-card border p-3 shadow-popover">
+    <div className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-card shadow-popover flex w-full min-w-0 items-start gap-2.5 border p-3">
       <NotificationIcon type={notification.type} />
-      <div className="min-w-0 flex-1 break-words pt-1 text-left">
-        <div className="pr-7 type-row font-semibold">
-          {notification.title}
-        </div>
+      <div className="type-row min-w-0 flex-1 text-left font-normal break-words">
+        <div>{notification.title}</div>
         {notification.message &&
           notification.message !== notification.title && (
-            <div className="text-aomi-muted mt-0.5 pr-7 type-row font-normal">
+            <div className="text-aomi-muted type-meta mt-0.5">
               {notification.message}
             </div>
           )}
       </div>
-      <button
-        type="button"
-        aria-label="Close notification"
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg focus-visible:ring-aomi-ring absolute right-2.5 top-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full type-control opacity-70 transition-colors focus-visible:outline-none focus-visible:ring-2 group-hover:opacity-100"
-        onClick={() => {
-          dismissNotification(notification.id);
-        }}
-      >
-        ×
-      </button>
+      <ModalCloseButton
+        label="Close notification"
+        onClick={dismiss}
+        className="-my-1 -mr-1"
+      />
     </div>
   );
 }

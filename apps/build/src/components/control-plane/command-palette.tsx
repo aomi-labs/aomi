@@ -1,5 +1,6 @@
 import { shortName, type Publisher } from "@/features/packages/client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useRouter } from "@tanstack/react-router";
 import {
   ArrowsLeftRightIcon,
@@ -80,12 +81,12 @@ const COMMANDS: CommandItem[] = [
     icon: GearSixIcon,
   },
   {
-    id: "providers",
-    label: "Provider",
-    hint: "LLM keys that fund your users",
+    id: "models",
+    label: "Models",
+    hint: "Your own model keys",
     href: "/model-keys",
     icon: CpuIcon,
-    keywords: "model keys llm openai anthropic openrouter byok",
+    keywords: "provider keys llm openai anthropic openrouter byok",
   },
   {
     id: "integrations",
@@ -156,7 +157,6 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
         setOpen((value) => !value);
         return;
       }
-      if (event.key === "Escape") setOpen(false);
     }
     function onOpen() {
       remember();
@@ -192,23 +192,16 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
     router.navigate({ href });
   }
 
-  if (!open) return null;
-
   return (
-    <div className="z-modal fixed inset-0 flex items-start justify-center bg-aomi-backdrop backdrop-blur-aomi px-4 pt-[12vh]">
-      <button
-        type="button"
-        className="absolute inset-0 cursor-default"
-        aria-label="Close command palette"
-        onClick={() => setOpen(false)}
-      />
-      <div
-        role="dialog"
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Portal>
+      <Dialog.Overlay className="z-modal bg-aomi-backdrop backdrop-blur-aomi data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-base data-[state=closed]:duration-fast fixed inset-0" />
+      <Dialog.Content
         data-palette
-        aria-label="Command palette"
-        /* z-10: local stacking, the palette above its backdrop. */
-        className="border-aomi-border bg-aomi-raised relative z-10 w-full max-w-lg overflow-hidden rounded-card border shadow-modal"
+        aria-describedby={undefined}
+        className="border-aomi-border bg-aomi-raised text-aomi-fg z-modal data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-base data-[state=closed]:duration-fast ease-aomi fixed inset-x-4 top-[12vh] mx-auto max-w-lg overflow-hidden rounded-card border shadow-modal outline-none"
       >
+        <Dialog.Title className="sr-only">Command palette</Dialog.Title>
         <div className="border-aomi-border border-b px-3 py-2">
           <input
             role="combobox" aria-expanded="true" aria-autocomplete="list"
@@ -275,7 +268,8 @@ export function CommandPalette({publisher, loading, failed}: {publisher?: Publis
         <div className="border-aomi-border text-aomi-muted border-t px-3 py-2 type-label">
           ↑↓ to move · Enter to open · Esc to close
         </div>
-      </div>
-    </div>
+      </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

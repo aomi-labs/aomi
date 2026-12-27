@@ -1,5 +1,3 @@
-import { cn } from "@aomi-labs/widget";
-import { aomiButton } from "@aomi-labs/widget/controls";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import { API_PATHS } from "@/lib/api-paths";
 
@@ -10,10 +8,7 @@ export function DevSignIn() {
   return (
     <a
       href={API_PATHS.build.auth.github.devSignIn}
-      className={cn(
-        aomiButton(),
-        "bg-aomi-surface text-aomi-fg hover:bg-aomi-hover h-10 font-normal",
-      )}
+      className="border-aomi-border text-aomi-muted hover:text-aomi-fg rounded-control type-control flex h-10 items-center justify-center border border-dashed"
     >
       Sign in as test builder (local)
     </a>

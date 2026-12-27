@@ -122,29 +122,34 @@ describe("OAuthConsentClient", () => {
     vi.useRealTimers();
   });
 
-  it.each(["header", "footer"])("denies an expired request from the %s Close", async (control) => {
-    render(<ConsentSheet {...verified} verification="expired" name="Codex" />);
-    expect(screen.getByText(/This link expired/)).toBeVisible();
-    expect(screen.queryByText("Allow")).toBeNull();
-    expect(screen.queryByText("Deny")).toBeNull();
-    const [header, footer] = screen.getAllByRole("button", { name: "Close" });
-    fireEvent.click(control === "header" ? header! : footer!);
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/auth/oauth2/consent",
-      expect.objectContaining({ body: expect.stringContaining('"accept":false') }),
-    );
-    await screen.findByText("Couldn’t confirm your decision");
-  });
+  it.each(["header", "footer"])(
+    "denies an expired request from the %s Close",
+    async (control) => {
+      render(
+        <ConsentSheet {...verified} verification="expired" name="Codex" />,
+      );
+      expect(screen.getByText(/This link expired/)).toBeVisible();
+      expect(screen.queryByText("Allow")).toBeNull();
+      expect(screen.queryByText("Deny")).toBeNull();
+      const [header, footer] = screen.getAllByRole("button", { name: "Close" });
+      fireEvent.click(control === "header" ? header! : footer!);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/auth/oauth2/consent",
+        expect.objectContaining({
+          body: expect.stringContaining('"accept":false'),
+        }),
+      );
+      await screen.findByText("Couldn’t confirm your decision");
+    },
+  );
 
   it.each([0, 1])("leaves a link with no client from Close %i", (index) => {
     mocks.search = "scope=aomi%3Aread";
     render(<ConsentSheet {...verified} verification="expired" name="Codex" />);
     fireEvent.click(screen.getAllByRole("button", { name: "Close" })[index]!);
     expect(fetch).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", { name: "Close window" }),
-    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Close window" })).toBeVisible();
   });
 
   it("explains zero-wallet access without provisioning or promising signing", () => {
@@ -277,9 +282,7 @@ describe("OAuthConsentClient", () => {
     expect(
       (await screen.findByText("Trading")).parentElement,
     ).toHaveTextContent("Instant");
-    expect(screen.getByText("Savings").parentElement).toHaveTextContent(
-      "Ask on Aomi",
-    );
+    expect(screen.getByText("Savings").parentElement).toHaveTextContent("Ask");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
   });
@@ -335,21 +338,19 @@ describe("OAuthConsentClient", () => {
     await waitFor(() => expect(result.current.verification).toBe("failed"));
   });
 
-  it("warns before signing out and lets the user cancel the switch", () => {
-    const confirm = vi
-      .fn()
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
-    vi.stubGlobal("confirm", confirm);
+  it("warns before signing out and lets the user cancel the switch", async () => {
     render(<ConsentSheet {...verified} name="Claude" />);
     const button = screen.getByText("Switch account");
     fireEvent.click(button);
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining("need to reconnect"),
+    expect(await screen.findByText(/signs you out/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/signs you out/)).not.toBeInTheDocument(),
     );
     expect(mocks.signOut).not.toHaveBeenCalled();
     fireEvent.click(button);
-    expect(mocks.signOut).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(mocks.signOut).toHaveBeenCalledTimes(1));
   });
 
   it.each([
@@ -403,9 +404,9 @@ describe("OAuthConsentClient", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText("Your wallets")).toBeInTheDocument();
     expect(screen.getByText("Codex sees all")).toBeInTheDocument();
-    // The agent's wallet, made on approval, is locked at Ask on Aomi.
+    // The agent's wallet, made on approval, is locked at Ask.
     expect(screen.getByText(/Created on approval/)).toBeInTheDocument();
-    expect(screen.getByText("Ask on Aomi")).toBeInTheDocument();
+    expect(screen.getByText("Ask")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(
       screen.getByText(/requires your approval on Aomi for every trade/),
@@ -517,13 +518,11 @@ describe("Instant on a wallet whose admin is a wallet", () => {
       Response.json({ error: "rules_signature_required" }, { status: 403 }),
     );
     render(<ConsentSheet {...verified} name="Codex" />);
-    fireEvent.click(
-      await screen.findByRole("combobox", { name: /^MetaMask: / }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: /^MetaMask: / }));
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
-    vi.stubGlobal("confirm", () => true);
     mocks.signOut.mockRejectedValueOnce(new Error("offline"));
     fireEvent.click(screen.getByText("Switch account"));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     await screen.findByText("Couldn’t sign out. Try again.");
     fireEvent.click(await allowButton());
     expect(

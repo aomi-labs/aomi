@@ -1,16 +1,15 @@
 import { type RefObject, useRef } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
 import { chipKey, chipRank, isPackageChip } from "@aomi-labs/client/trace";
-import { useIsomorphicLayoutEffect } from "./trace-motion";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 
 /**
  * One line, icon · title · pills: the title keeps its whole text while a
  * pill can still go. Pills that don't fit hide, lowest `chipRank` first (the
- * later of equals first). A failed status and the name of an activated
+ * later of equals first). Failures, coverage warnings and an activated
  * package stay visible even when the title has to ellipsize.
  *
- * `line` is the flex row and `id` the row it shows (a new one remounts its
- * pills). The returned `title` ref goes on the truncating element and
+ * `line` is the flex row and `id` the row it shows. The returned `title` ref goes on the truncating element and
  * `pills` on the box that holds the pills and nothing else.
  */
 export function usePillFit(
@@ -36,10 +35,15 @@ export function usePillFit(
     const failure = chips.findIndex(
       (chip) => chip.kind === "status" && chip.status === "failed",
     );
+    const warning = chips.findIndex(
+      (chip) => chip.kind === "text" && chip.icon === "glyph:warning",
+    );
     const keep =
-      failure !== -1 || icon !== "glyph:package"
+      failure !== -1
         ? failure
-        : chips.findIndex(isPackageChip);
+        : icon === "glyph:package"
+          ? chips.findIndex(isPackageChip)
+          : warning;
     const fit = () => {
       pills.style.display = "";
       items.forEach((item) => (item.style.display = ""));

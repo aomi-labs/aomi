@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useContext, useState } from "react";
 import type {
   ScheduledThreadView,
@@ -9,7 +10,7 @@ import type {
 import { packageName } from "@aomi-labs/client/trace";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import {
-  ArrowUpRightIcon,
+  CaretRightIcon,
   ChatCircleIcon,
   PauseIcon,
   PlayIcon,
@@ -143,7 +144,7 @@ export function ScheduleDetail({
     preparing && (
       <AomiButton
         variant="primary"
-        disabled={busy}
+        busy={busy}
         onClick={() =>
           void act(async () => {
             await account.prepareWorkflowRun(preparing.thread_id);
@@ -151,7 +152,7 @@ export function ScheduleDetail({
           })
         }
       >
-        {busy ? "Starting…" : "Prepare"}
+        Prepare
       </AomiButton>
     )
   );
@@ -182,7 +183,6 @@ export function ScheduleDetail({
       menu={
         <RemovalMenu
           subject="Schedule"
-          verb="Delete"
           items={
             task.retired
               ? []
@@ -222,20 +222,8 @@ export function ScheduleDetail({
         )
       }
     >
-      {reason && (
-        <p
-          role="alert"
-          className="bg-aomi-warning-tint text-aomi-warning-ink rounded-control flex items-start gap-2 px-3 py-2.5 [overflow-wrap:anywhere]"
-        >
-          <WarningCircleIcon className="mt-0.5 size-4 shrink-0" />
-          {reason.text}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-aomi-danger">
-          {error}
-        </p>
-      )}
+      {reason && <Notice tone="warning">{reason.text}</Notice>}
+      {error && <Notice>{error}</Notice>}
       <Plan>
         <PlanStep label="Starts" icon={<TriggerIcon kind={task.kind} />}>
           <Statement detail={condition && repeats(task.condition_recurring)}>
@@ -271,7 +259,7 @@ export function ScheduleDetail({
                 onClick={() => open("saved", workflow.id)}
               >
                 {workflow.name}{" "}
-                <ArrowUpRightIcon size={14} className="inline align-[-0.1em]" />
+                <CaretRightIcon size={14} className="inline align-[-0.1em]" />
               </button>
             ) : (
               task.intent

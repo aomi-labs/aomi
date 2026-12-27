@@ -13,27 +13,44 @@ export const maskStyle = (url: string): CSSProperties => ({
   maskPosition: "center",
 });
 
+/** Marks that can be drawn at once: loaded before, by any row. */
+const loaded = new Set<string>();
+/** A mark that takes longer than this no longer holds anything up (ms). */
+const PATIENCE = 1200;
+
 /**
- * The icon url, on the Aomi origin when it is a host path, once it is known to
- * load; null while unknown-bad or failed.
+ * The icon url, on the Aomi origin when it is a host path; null once it is
+ * known to fail. `loading` until it can be drawn: what brings the mark in
+ * waits for it (`data-mark-loading`), so a name never stands there without it.
  */
-export function useIcon(icon?: string | null): string | null {
+export function useIcon(icon?: string | null) {
   const iconUrl = useHostAsset(icon);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [settled, setSettled] = useState<string | null>(null);
   useEffect(() => {
     setFailedUrl(null);
-    if (!iconUrl) return;
+    if (!iconUrl || loaded.has(iconUrl)) return;
+    const wait = setTimeout(() => setSettled(iconUrl), PATIENCE);
     const img = new Image();
     // A CSS mask uses CORS. Retry on remount or a changed URL, and ignore
     // late failures from a previously selected release.
     img.crossOrigin = "anonymous";
     img.onerror = () => setFailedUrl(iconUrl);
+    img.onload = () => {
+      loaded.add(iconUrl);
+      setSettled(iconUrl);
+    };
     img.src = iconUrl;
     return () => {
-      img.onerror = null;
+      clearTimeout(wait);
+      img.onerror = img.onload = null;
     };
   }, [iconUrl]);
-  return iconUrl && failedUrl !== iconUrl ? iconUrl : null;
+  const url = iconUrl && failedUrl !== iconUrl ? iconUrl : null;
+  return {
+    url,
+    loading: (!!url && settled !== url && !loaded.has(url)) || undefined,
+  };
 }
 
 /**
@@ -54,8 +71,16 @@ export function PackageMark({
   iconUrl?: string | null;
   className?: string;
 }) {
-  const url = useIcon(id === "aomi/workflows" ? null : iconUrl);
-  if (id === "aomi/workflows") return <FlowArrowIcon aria-hidden="true" className={className} />;
+  // Workflows is the sidebar's own page, so it wears the sidebar's glyph.
+  const workflows = id === "aomi/workflows";
+  const { url, loading } = useIcon(workflows ? null : iconUrl);
+  if (workflows)
+    return (
+      <FlowArrowIcon
+        aria-hidden="true"
+        className={cn("size-4 shrink-0", className)}
+      />
+    );
   if (!url) {
     return id ? (
       <IdentityMark id={id} kind="package" size={16} className={className} />
@@ -67,7 +92,8 @@ export function PackageMark({
     <span
       aria-hidden="true"
       data-package-icon={url}
-      className={cn("inline-block shrink-0 bg-current", className)}
+      data-mark-loading={loading}
+      className={cn("inline-block size-4 shrink-0 bg-current", className)}
       style={maskStyle(url)}
     />
   );
@@ -88,7 +114,7 @@ export function PackageTile({
   size?: "row" | "detail";
 }) {
   const detail = size === "detail";
-  const url = useIcon(id === "aomi/workflows" ? null : iconUrl);
+  const { url } = useIcon(iconUrl);
   if (!url && id && id !== "aomi/workflows")
     return <IdentityMark id={id} kind="package" size={detail ? 48 : 32} />;
   return (

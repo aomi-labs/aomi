@@ -211,7 +211,7 @@ export function describeSendFailure(
       forgetThread: true,
       notice: {
         type: "error",
-        title: "Conversation unavailable",
+        title: "Chat not found",
         message:
           "This conversation is no longer accessible. Start a new chat and send your message again.",
       },

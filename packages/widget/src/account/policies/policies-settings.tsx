@@ -28,9 +28,9 @@ import {
 import type { PolicyFocus } from "@/account/settings-events";
 import { useAomi, useShellAomi } from "@/account/transport";
 import { publicPackageQuery } from "@/library/use-package-catalog";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import { useAomiWalletKit } from "@/wallet/context";
 import type { AomiWalletKit } from "@/wallet/types";
 import { usePolicyEnforcement } from "./policy-enforcement";
@@ -334,13 +334,13 @@ export function PoliciesSettings({
         <button
           type="button"
           onClick={() => void agents.refetch()}
-          className={aomiButton({ size: "sm" })}
+          className="hover:text-aomi-fg underline underline-offset-2"
         >
           Try again
         </button>
       </p>
     ) : (
-      <LoadingPane label="Loading policies" />
+      <LoadingRows label="Loading policies" rows={4} />
     );
 
   const waiting = wallets.flatMap((wallet) => {
@@ -426,7 +426,7 @@ export function PoliciesSettings({
                         held.patch(wallet.id, { failed: false });
                         void held.load(wallet.id);
                       }}
-                      className={aomiButton({ size: "sm" })}
+                      className="hover:text-aomi-fg underline underline-offset-2"
                     >
                       Try again
                     </button>

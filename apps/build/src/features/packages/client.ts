@@ -16,6 +16,7 @@ import type {
 import { API_PATHS } from "@/lib/api-paths";
 import { HttpRequestError, readJsonResponse } from "@/lib/request-retry";
 import { buildFetch } from "@/lib/session-expiry";
+import { shortDigest } from "@aomi-labs/widget/controls";
 
 export type {
   ActivationCode,
@@ -83,17 +84,12 @@ export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): A
   });
 }
 
-/** A release digest's first six hex digits; "—" when there is none (an agent
- * config migrated in without a file). */
-export const digestLabel = (digest: string | null | undefined) =>
-  digest ? digest.replace(/^sha256:/, "").slice(0, 6) : "—";
-
-/** `#14 · a3f9c1`: a release number and its digest label; just `#1` without a digest. */
+/** `#14 · a3f9c12`: a release number and its digest label; just `#1` without a digest. */
 export function releaseLabel(release: {
   number: number;
   digest: string | null | undefined;
 }): string {
-  return release.digest ? `#${release.number} · ${digestLabel(release.digest)}` : `#${release.number}`;
+  return release.digest ? `#${release.number} · ${shortDigest(release.digest)}` : `#${release.number}`;
 }
 
 export const fetchPublisher = () =>

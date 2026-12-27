@@ -43,12 +43,16 @@ test("signed-in chat, account, settings, and usage surfaces match visual contrac
   await expect(menu).toBeVisible();
   await expect(menu).toHaveScreenshot("account-menu.png", screenshot());
 
-  await menu.getByRole("button", { name: "Manage account" }).click();
+  await menu.getByRole("button", { name: "Settings" }).click();
   const accountSettings = page.getByRole("dialog", {
     name: "Settings",
     exact: true,
   });
   await expect(accountSettings).toBeVisible();
+  await accountSettings
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("button", { name: "Account" })
+    .click();
   // The agent wallets band sits at the bottom, with no balances on its rows.
   await expect(
     accountSettings.locator(
@@ -77,17 +81,14 @@ test("signed-in chat, account, settings, and usage surfaces match visual contrac
   await billingNav.click();
   await expect(billingNav).toHaveAttribute("aria-pressed", "true");
   await expect(
-    settings.getByText("of $10.00 left", { exact: true }),
+    settings.getByText("of $10.00", { exact: true }).filter({ visible: true }),
   ).toBeVisible({
     timeout: 30_000,
   });
   await expect(settings.getByRole("table", { name: "Payments" })).toBeVisible();
   await settleVisuals(page);
   await expect(settings).toHaveScreenshot("billing-settings.png", screenshot());
-  await settings
-    .getByRole("radiogroup", { name: "Billing view" })
-    .getByRole("radio", { name: "Usage", exact: true })
-    .click();
+  await settings.getByRole("button", { name: "Usage", exact: true }).click();
   await expect(
     settings.getByRole("link", { name: /Full statement/ }),
   ).toBeVisible();
@@ -107,7 +108,7 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   const sidebar = page.getByRole("complementary", { name: "Chat activity" });
   const review = sidebar.getByTestId(testIds.txReview);
   await expect(review).toBeVisible({ timeout: 30_000 });
-  await expect(review).toContainText("−<0.00000001 ETH");
+  await expect(review).toContainText("−0.000000000000000001 ETH");
   await expect(
     review.getByRole("button", { name: "Send transaction" }),
   ).toBeEnabled();
@@ -463,7 +464,7 @@ test("controlled delayed child activity follows inner layout growth without movi
   await expect(trace.getByText("estimate_fee", { exact: true })).toBeVisible();
   await expect(context).toBeVisible();
   await expect(child).toHaveAttribute("aria-expanded", "true");
-  await expect(child).not.toContainText("steps");
+  await expect(child).toContainText("2 steps");
   await expect(header).not.toContainText("steps");
   await expect(trace).toContainText("Controlled progress stays visible");
   const after = await viewport.evaluate((element) => element.scrollTop);
@@ -703,7 +704,9 @@ test("unfinished callback transactions animate beside a completed sibling throug
   await expect(
     page.getByRole("button", { name: "Stop", exact: true }),
   ).toHaveCount(0);
-  await expect(active("Approve USDC")).toHaveCount(1);
+  // The turn ended without asking for it, so nothing is under way.
+  await expect(active("Approve USDC")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /^Not sent/ })).toBeVisible();
   await sendPrompt(page, "Commit the prepared pair", {
     expectReply: false,
     expectComposerReady: false,

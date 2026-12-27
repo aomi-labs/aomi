@@ -39,7 +39,9 @@ describe("traceSucceeded", () => {
     expect(traceSucceeded({ items: items("quote", { ok: true }) })).toBe(true);
     for (const tool of ["quote", "read_tool_output", "task"])
       expect(
-        traceSucceeded({ items: items(tool, { error: "expired", status: "failed" }) }),
+        traceSucceeded({
+          items: items(tool, { error: "expired", status: "failed" }),
+        }),
       ).toBe(false);
   });
 

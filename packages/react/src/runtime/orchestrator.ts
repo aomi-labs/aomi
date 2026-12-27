@@ -156,7 +156,7 @@ export function useRuntimeOrchestrator(
             metadata &&
             isGenericTitle(metadata.title)
           ) {
-            // A local fallback until the server's title arrives; "New Chat"
+            // A local fallback until the server's title arrives; "New chat"
             // stays a display label, never a stored title.
             threadsRef.current.updateThreadMetadata(threadId, {
               title: stripCapabilityHints(snapshot.pendingUserMessage)

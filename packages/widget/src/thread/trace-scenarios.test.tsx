@@ -26,6 +26,7 @@ import {
   status,
   step,
   text,
+  token,
   wallet,
   type Scenario,
 } from "@/test/trace-fixtures";
@@ -62,6 +63,11 @@ function renderScenario(scenario: Scenario) {
   return { ...view, bursts };
 }
 
+/** The chip's words as the row shows them. */
+const shownLabel = (chip: DisplayChip) =>
+  chip.kind === "status" && chip.status === "awaiting_signature"
+    ? "To sign"
+    : chipLabel(chip);
 const NOT_SENT = status("pending", "Not sent");
 
 /** A burst's header: every burst has one, one step or many. */
@@ -78,6 +84,13 @@ const pillsOf = (node: Element) =>
 const rowChips = (container: Element) => [
   ...container.querySelectorAll<HTMLElement>(".aui-working-step [data-chip]"),
 ];
+
+/** Unfolds a finished turn's own line. */
+const openTurn = (container: Element) => {
+  const header = container.querySelector(".aui-working-trace-header");
+  if (header?.getAttribute("aria-expanded") === "false")
+    fireEvent.click(header);
+};
 
 /** The first step row of the page: the open burst's, below its line. */
 const firstRow = (container: HTMLElement) =>
@@ -103,7 +116,7 @@ describe("the playground scenarios, rendered from display", () => {
         expect(titleOf(line)).toHaveTextContent(title.done);
         if (!group)
           expect(pillsOf(line)).toEqual(
-            withoutRepeats(chips, above).map(chipLabel),
+            withoutRepeats(chips, above).map(shownLabel),
           );
         // Open, the list below shows the pills.
         fireEvent.click(line);
@@ -128,12 +141,17 @@ describe("the playground scenarios, rendered from display", () => {
 
   it("opens a group row into its members, the ones that found something first", () => {
     const { bursts } = renderScenario(SCENARIOS[2]!);
+    openTurn(document.body);
     fireEvent.click(lineOf(bursts[0]!));
     const rows = bursts[0]!.querySelectorAll(".aui-working-step");
     // The 9 lookups fold into one row; the quiet cluster check stays apart.
     expect(rows).toHaveLength(2);
     const group = within(rows[0] as HTMLElement);
     expect(group.getByText("Checked USDT balance")).toBeTruthy();
+    expect(group.queryByText("9 calls")).toBeNull();
+    expect(
+      group.getByText("Checked USDT balance").closest("button"),
+    ).toHaveAccessibleName("Checked USDT balance, 9 calls, Done");
     expect(
       [...rows[0]!.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["0.4593 USDT"]);
@@ -142,22 +160,29 @@ describe("the playground scenarios, rendered from display", () => {
     const members = bursts[0]!.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
-    expect(members.children).toHaveLength(9);
-    expect(members.children[0]).toHaveTextContent("RabbyBase0.4593 USDT");
-    expect(members.children[1]!.querySelector("button")).toHaveClass(
+    // The one that holds something; the rest are a line of their own.
+    const list = members.querySelector(".grid")!;
+    expect(list.children).toHaveLength(1);
+    fireEvent.click(
+      within(members as HTMLElement).getByText("Nothing in 8 others"),
+    );
+    expect(list.children).toHaveLength(9);
+    expect(list.children[0]).toHaveTextContent("RabbyBase0.4593 USDT");
+    expect(list.children[1]).toHaveTextContent(/0$/);
+    expect(list.children[1]!.querySelector("button")).toHaveClass(
       "text-aomi-muted",
     );
     // Each member opens its own call's named fields, never its raw JSON.
-    const first = members.children[0]!.querySelector("button")!;
+    const first = list.children[0]!.querySelector("button")!;
     expect(first).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(first);
-    const fields = members.children[0]!.querySelector(
+    const fields = list.children[0]!.querySelector(
       '[data-testid="trace-details"]',
     );
     expect(fields).toHaveTextContent("Amount0.4593 USDTAccountRabby");
     expect(members.querySelector("pre")).toBeNull();
     expect(
-      members.children[1]!.querySelector('[data-testid="trace-details"]'),
+      list.children[1]!.querySelector('[data-testid="trace-details"]'),
     ).toBeNull();
   });
 
@@ -180,18 +205,9 @@ describe("the playground scenarios, rendered from display", () => {
     fireEvent.click(lineOf(sign));
     expect(
       [...sign.querySelectorAll("[data-chip]")].map((c) => c.textContent),
-    ).toEqual(["Phantom", "Solana", "Awaiting signature"]);
-    // The wallet stays the lead mark; waiting is a muted mark after the title.
-    const marker = sign.querySelector(
-      ".aui-working-step-header > span:first-child",
-    )!;
-    expect(hasIcon(marker as HTMLElement, ClockIcon)).toBe(false);
-    expect(sign.querySelector('[data-status="waiting"]')).toHaveClass(
-      "text-aomi-muted",
-    );
-    expect(sign.querySelector(".aui-working-step-header")).toHaveTextContent(
-      "Waiting",
-    );
+    ).toEqual(["Phantom", "Solana", "To sign"]);
+    // The line says it once.
+    expect(sign.querySelector(".aui-working-step-header")).toBeNull();
   });
 
   it("shows a stored swap on the preparation and on its simulation", () => {
@@ -227,17 +243,15 @@ describe("the playground scenarios, rendered from display", () => {
     });
     fireEvent.click(lineOf(bursts[0]!));
     const rows = bursts[0]!.querySelectorAll(".aui-working-step");
-    // Side by side, like the simulation's own row: no arrow between them.
+    // One pill, from and to, on both rows.
     expect(rows[0]).toHaveTextContent("Prepared USDT swap");
     expect(pillsOf(rows[0]!)).toEqual([
       "Base",
       "Swap",
-      "−54.79 USDT",
-      "+54.51 USDC",
+      "54.79 USDT to 54.51 USDC",
     ]);
-    expect(rows[0]!.textContent).not.toContain("→");
     expect(rows[1]).toHaveTextContent("Simulated 1 transaction");
-    expect(pillsOf(rows[1]!)).toEqual(["Base", "−54.79 USDT", "+54.51 USDC"]);
+    expect(pillsOf(rows[1]!)).toEqual(["Base", "54.79 USDT to 54.51 USDC"]);
   });
 
   it("keeps every label on one line at any width", () => {
@@ -320,7 +334,8 @@ describe("the playground scenarios, rendered from display", () => {
               .querySelectorAll<HTMLElement>(
                 '[data-testid="trace-burst-chips"] [data-chip]',
               ),
-          ].filter((chip) => chip.style.display !== "none").length
+          ].filter((chip) => chip.parentElement!.style.display !== "none")
+            .length
         : undefined;
     const client = vi
       .spyOn(HTMLElement.prototype, "clientWidth", "get")
@@ -353,7 +368,7 @@ describe("the playground scenarios, rendered from display", () => {
         const header = lineOf(bursts[0]!);
         const pills = [
           ...header.querySelectorAll<HTMLElement>("[data-chip]"),
-        ].filter((chip) => chip.style.display !== "none");
+        ].filter((chip) => chip.parentElement!.style.display !== "none");
         const box = header.querySelector<HTMLElement>(
           '[data-testid="trace-burst-chips"]',
         )!;
@@ -493,7 +508,7 @@ describe("a step the host sent no display for", () => {
       [...container.querySelectorAll(".aui-working-step")].map(
         (row) => row.textContent,
       ),
-    ).toEqual(["evm_get_blockFailed", "evm_get_logsFinished"]);
+    ).toEqual(["evm_get_blockFailed", "evm_get_logsDone"]);
     expect(
       container.querySelector(".aui-trace-burst > button"),
     ).toHaveTextContent("evm_get_block2 steps");
@@ -533,6 +548,119 @@ describe("review scenarios, rendered", () => {
     chips: [BASE, wallet("rabby", "Rabby")],
   });
 
+  it("goes on past a missing quote and what it held up, without blaming either", () => {
+    const failure = (
+      id: string,
+      code: string,
+      icon: Display["icon"],
+      title: string,
+    ) =>
+      part(
+        id,
+        step("Checked", title, {
+          tier: 2,
+          icon,
+          chips: [
+            BASE,
+            text("package:aomi/router", "Router"),
+            status("failed", "Failed"),
+          ],
+          ...problem("Tool call failed"),
+        }),
+        {
+          result: {
+            error: {
+              code,
+              message: "step_staging_failed is only a message here",
+            },
+          },
+        },
+      );
+    const first = failure(
+      "one",
+      "tool_call_failed",
+      "glyph:quote",
+      "first exchange",
+    );
+    const skipped = failure(
+      "two",
+      "step_staging_failed",
+      "glyph:coins",
+      "allowance",
+    );
+    const other = part("third", step("Quoted", "second exchange"));
+    const { container } = renderParts([first, skipped, other]);
+    const line = container.querySelector(".aui-trace-burst > button")!;
+    expect(titleOf(line)).toHaveTextContent("Quoted second exchange");
+    fireEvent.click(line);
+    const rows = container.querySelectorAll(".aui-working-step-header");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Router quote unavailableNo result");
+    expect(rows[1]).toHaveTextContent("Skipped");
+    expect(rows[2]).toHaveTextContent("Quoted second exchange");
+    fireEvent.click(rows[1]!);
+    expect(container).toHaveTextContent("An earlier step failed");
+    expect(container).not.toHaveTextContent("step_staging_failed");
+  });
+
+  it("keeps a skipped repayment visible when its cause recovers or disappears", () => {
+    const blocked = part(
+      "b",
+      step("Prepared", "repayment", {
+        tier: 1,
+        icon: "glyph:prepare",
+        chips: [BASE, status("failed", "Failed")],
+      }),
+      {
+        toolName: "evm_stage_tx",
+        result: { error: { code: "step_staging_failed" } },
+      },
+    );
+    const first = part(
+      "a",
+      step("Simulated", "swap", {
+        icon: "glyph:simulate",
+        tier: 1,
+        chips: [BASE, status("failed", "Failed")],
+      }),
+      { toolName: "evm_simulate" },
+    );
+    const retry = part(
+      "r",
+      step("Simulated", "retry", { tier: 1, icon: "glyph:simulate" }),
+      { toolName: first.toolName, argsText: first.argsText, args: first.args },
+    );
+    for (const cause of [[first], []]) {
+      const ui = renderParts([...cause, blocked, retry]);
+      const line = ui.container.querySelector(".aui-trace-burst > button")!;
+      expect(titleOf(line)).toHaveTextContent("repayment");
+      expect(line.querySelector('[data-chip="status"]')).toHaveTextContent(
+        "Skipped",
+      );
+      expect(line).not.toHaveTextContent("Simulated retry");
+      ui.unmount();
+    }
+  });
+
+  it("does not mistake an upstream message for a skipped action", () => {
+    const action = part(
+      "act",
+      step("Prepared", "repayment", {
+        tier: 1,
+        icon: "glyph:prepare",
+        chips: [BASE, status("failed", "Failed")],
+      }),
+      {
+        result: {
+          error: { code: "tool_call_failed", message: "step_staging_failed" },
+        },
+      },
+    );
+    const { container } = renderParts([action, part("read", balance)]);
+    const line = container.querySelector(".aui-trace-burst > button")!;
+    expect(titleOf(line)).toHaveTextContent("Couldn’t prepare repayment");
+  });
+
   it("keeps a failed simulation ahead of later draft cleanup", () => {
     const failure = step("Simulated", "withdrawal", {
       tier: 1,
@@ -545,14 +673,18 @@ describe("review scenarios, rendered", () => {
     const line = lineOf(
       container.querySelector<HTMLElement>(".aui-trace-burst")!,
     );
-    expect(titleOf(line)).toHaveTextContent("Simulated withdrawal");
-    expect(line).not.toHaveTextContent("Removed 2 drafts");
+    expect(titleOf(line)).toHaveTextContent("Couldn’t simulate withdrawal");
+    expect(line).toHaveTextContent("Failed");
     fireEvent.click(line);
     expect(container.querySelectorAll(".aui-working-step")).toHaveLength(2);
+    expect(pillsOf(container.querySelector(".aui-working-step")!)).toEqual([
+      "Base",
+      "Failed",
+    ]);
   });
 
-  it("lets later progress lead while keeping failed reads in the expanded trace", () => {
-    const args = { topic: "Read balances", wallet: null };
+  it("a read the work went on without says so quietly", () => {
+    const args = { topic: "Read balances", wallet: null, view: "positions" };
     const input = {
       toolName: "portfolio_read",
       args,
@@ -566,12 +698,25 @@ describe("review scenarios, rendered", () => {
       }),
       input,
     );
-    const retry = part("2", step("Checked", "retry"), input);
+    const renamed = { ...args, topic: "Inspect positions" };
+    const retry = part("2", step("Checked", "retry"), {
+      ...input,
+      args: renamed,
+      argsText: JSON.stringify(renamed),
+    });
     const view = renderParts([failed, retry]);
     const line = () =>
       view.container.querySelector(".aui-trace-burst > button")!;
     expect(titleOf(line())).toHaveTextContent("Checked retry");
-    const other = { topic: "Read another portfolio", wallet: null };
+    // The same call under other words: one step.
+    expect(view.container.querySelectorAll(".aui-working-step")).toHaveLength(
+      1,
+    );
+    const other = {
+      topic: "Read another portfolio",
+      wallet: "0xabc",
+      view: "positions",
+    };
     view.rerender(
       <WorkingTrace
         running={false}
@@ -582,10 +727,163 @@ describe("review scenarios, rendered", () => {
       />,
     );
     expect(titleOf(line())).toHaveTextContent("Checked retry");
+    expect(line()).toHaveTextContent("2 steps");
+    expect(line()).not.toHaveTextContent("read failed");
     fireEvent.click(line());
-    expect(view.container.querySelector(".aui-trace-burst")).toHaveTextContent(
-      "Portfolio read failed",
+    expect(
+      firstRow(view.container).getByText("Checked portfolio"),
+    ).toBeTruthy();
+    expect(firstRow(view.container).getByText("No result")).toBeTruthy();
+    expect(view.container).not.toHaveTextContent(/failed/i);
+  });
+
+  it("keeps an unresolved action ahead of a more recent failed read", () => {
+    const action = step("Simulated", "swap", {
+      tier: 1,
+      icon: "glyph:simulate",
+      chips: [status("failed", "Failed")],
+    });
+    const read = step("Checked", "price", {
+      tier: 3,
+      chips: [status("failed", "Failed")],
+    });
+    const { container } = renderParts([
+      part("1", action),
+      part("2", read, { toolName: "evm_call" }),
+    ]);
+    const line = lineOf(
+      container.querySelector<HTMLElement>(".aui-trace-burst")!,
     );
+    expect(titleOf(line)).toHaveTextContent("Couldn’t simulate swap");
+    expect(line.querySelector('[data-flip="count"]')?.textContent).toBe(
+      "2 steps",
+    );
+  });
+
+  it.each(["save_schedule", "save_workflow", "custom_action"])(
+    "keeps a failed %s ahead of a successful lookup regardless of tier",
+    (toolName) => {
+      const action = step("Saved", "alert", {
+        tier: 3,
+        chips: [status("failed", "Failed")],
+      });
+      const { container } = renderParts([
+        part("1", action, { toolName }),
+        part("2", balance),
+      ]);
+      const line = lineOf(
+        container.querySelector<HTMLElement>(".aui-trace-burst")!,
+      );
+      expect(titleOf(line)).toHaveTextContent("Saved alert");
+      expect(line).not.toHaveTextContent("read failed");
+    },
+  );
+
+  it("keeps Working and the price row stable through rejected drafts and a failed save", () => {
+    const price = part("price", step("Checked", "SOL price"));
+    const rejected = (id: string) =>
+      part(
+        id,
+        step("Code", "failed", {
+          icon: "glyph:code",
+          chips: [status("failed", "Code check failed")],
+        }),
+        {
+          toolName: "run_code",
+          result: { error: { code: "invalid_program", phase: "draft" } },
+        },
+      );
+    const check = part("check", step("Checked", "threshold"), {
+      toolName: "run_code",
+    });
+    const save = part(
+      "save",
+      step("Alert", "not saved", {
+        chips: [status("failed", "Failed")],
+        tier: 1,
+      }),
+      { toolName: "save_workflow", result: { error: { code: "save_failed" } } },
+    );
+    const ui = renderParts([price], true);
+    const first = ui.container.querySelector(".aui-working-step");
+    expect(first).toHaveTextContent("Checked SOL price");
+    const drafts = [price, rejected("one"), rejected("two")];
+    for (const prefix of [
+      [price, { ...rejected("one"), running: true, result: undefined }],
+      drafts.slice(0, 2),
+      drafts,
+      [...drafts, check],
+      [...drafts, check, save],
+    ]) {
+      ui.rerender(<WorkingTrace running items={buildTraceItems(prefix, [])} />);
+      expect(ui.container).toHaveTextContent("Working");
+      expect(ui.container.querySelector(".aui-working-step")).toBe(first);
+      expect(ui.container).not.toHaveTextContent(
+        /Code failed|Code check failed|Running code/,
+      );
+    }
+    expect(ui.container).toHaveTextContent("Alert not saved");
+    expect(ui.container.querySelectorAll(".aui-working-step")).toHaveLength(2);
+  });
+
+  it("leads with the failed inner simulation and keeps the discard", () => {
+    const failed = part(
+      "child",
+      step("Simulated", "swap", {
+        icon: "glyph:simulate",
+        tier: 1,
+        chips: [status("failed", "Failed")],
+      }),
+      {
+        codeCallId: "code",
+        toolName: "evm_simulate",
+        result: { is_error: true },
+      },
+    );
+    const parent = part(
+      "code",
+      step("Code", "failed", {
+        icon: "glyph:code",
+        chips: [status("failed", "Drafts discarded")],
+      }),
+      {
+        toolName: "run_code",
+        result: {
+          error: { code: "program_tool_failed" },
+          step_discarded: [{ ids: [1] }],
+        },
+      },
+    );
+    const { container } = renderParts([failed, parent, part("read", balance)]);
+    const line = lineOf(container.querySelector(".aui-trace-burst")!);
+    expect(titleOf(line)).toHaveTextContent("Couldn’t simulate swap");
+    expect(container).toHaveTextContent("Prepared transactions were discarded");
+    expect(container).not.toHaveTextContent(/code|script/i);
+  });
+
+  it("clears a failed read after an exact quiet retry and keeps other failures", () => {
+    const read = step("Checked", "price", {
+      tier: 3,
+      chips: [status("failed", "Failed")],
+    });
+    const first = part("a", read, { toolName: "evm_call" });
+    const retry = part("b", step("Checked", "price", { quiet: true }), {
+      toolName: first.toolName,
+      args: first.args,
+      argsText: first.argsText,
+    });
+    const { container } = renderParts([
+      first,
+      part("c", read, { toolName: "evm_call" }),
+      retry,
+      part("d", balance),
+    ]);
+    const line = lineOf(
+      container.querySelector<HTMLElement>(".aui-trace-burst")!,
+    );
+    expect(titleOf(line)).toHaveTextContent("Checked ETH balance");
+    expect(line).toHaveTextContent("3 steps");
+    expect(line).not.toHaveTextContent(/failed/i);
   });
 
   it("lets a matching successful retry supersede only its own failure", () => {
@@ -595,19 +893,17 @@ describe("review scenarios, rendered", () => {
       chips: [BASE, status("failed", "Failed")],
       ...problem("Not enough ETH"),
     });
-    const first = part("1", failed, { toolName: "simulate" });
-    const retry = part("2", step("Simulated", "retry"), {
-      toolName: first.toolName,
-      argsText: first.argsText,
-      args: first.args,
-    });
+    const first = part("1", failed, { toolName: "evm_simulate" });
+    const retry = part(
+      "2",
+      step("Simulated", "retry", { tier: 1, icon: "glyph:simulate" }),
+      { toolName: first.toolName, argsText: first.argsText, args: first.args },
+    );
     const view = renderParts([first, retry]);
     const line = () =>
       view.container.querySelector(".aui-trace-burst > button")!;
     expect(titleOf(line())).toHaveTextContent("Simulated retry");
-    expect(
-      firstRow(view.container).getByText("Failed", { selector: ".sr-only" }),
-    ).toBeTruthy();
+    expect(view.container).not.toHaveTextContent("Failed");
 
     const other = part(
       "3",
@@ -624,7 +920,98 @@ describe("review scenarios, rendered", () => {
         items={buildTraceItems([other, first, retry], [])}
       />,
     );
-    expect(titleOf(line())).toHaveTextContent("Simulated other withdrawal");
+    expect(titleOf(line())).toHaveTextContent("Simulated retry");
+    expect(view.container.querySelectorAll(".aui-working-step")).toHaveLength(
+      2,
+    );
+    expect(
+      firstRow(view.container).getByText("Failed", { selector: ".sr-only" }),
+    ).toBeTruthy();
+  });
+
+  describe("a signature that never reached the wallet", () => {
+    const asked = (result: unknown, extra: Partial<Display> = {}) =>
+      part(
+        "sign",
+        step("Requested", "Aave USDC withdrawal", {
+          tier: 0,
+          icon: "glyph:sign",
+          chips: [
+            BASE,
+            wallet("metamask", "MetaMask"),
+            status("failed", "Failed"),
+          ],
+          details: [{ label: "Account", value: "MetaMask" }],
+          ...extra,
+        }),
+        { toolName: "evm_commit_txs", argsText: '{"ids":[1]}', result },
+      );
+    const stopped = (error: object) => ({
+      status: "preparation_failed",
+      error,
+    });
+
+    it("says so on one line that opens straight to why", () => {
+      const { container } = renderParts([
+        asked(stopped({ code: "commit_service_unavailable", retryable: true })),
+      ]);
+      const line = lineOf(container.querySelector(".aui-trace-burst")!);
+      expect(titleOf(line)).toHaveTextContent("Couldn’t open MetaMask");
+      expect(pillsOf(line)).toEqual(["Nothing was sent"]);
+      fireEvent.click(line);
+      expect(container.querySelector(".aui-working-step-header")).toBeNull();
+      expect(rowChips(container).map((chip) => chip.textContent)).toEqual([
+        "MetaMask",
+      ]);
+      expect(
+        container.querySelector('[data-testid="trace-details"]'),
+      ).toHaveTextContent(
+        "WhyAomi’s transaction service didn’t answerMoneyNothing was sentWalletMetaMask",
+      );
+      expect(container).not.toHaveTextContent(/commit_service|Requested/);
+    });
+
+    it("keeps plain words for a code it doesn’t know", () => {
+      const { container } = renderParts([
+        asked(stopped({ code: "evm_something_new" }), {
+          chips: [{ ...wallet("w1", "Treasury"), icon: "glyph:wallet" }],
+        }),
+      ]);
+      expect(container).toHaveTextContent("Couldn’t open your wallet");
+      expect(container).toHaveTextContent("Aomi couldn’t prepare the request");
+      expect(container).not.toHaveTextContent("evm_something_new");
+    });
+
+    it.each([
+      ["rejected", { status: "rejected" }],
+      ["reverted", { error: { code: "execution_reverted" } }],
+      ["unknown", { status: "wallet_outcome_unknown", error: { code: "x" } }],
+      ["maybe held", stopped({ code: "commit_service_transport" })],
+      ["conflict", stopped({ code: "commit_service_conflict" })],
+    ])("keeps its own words when it was %s", (_, result) => {
+      const { container } = renderParts([asked(result)]);
+      expect(container).toHaveTextContent("Requested Aave USDC withdrawal");
+      expect(container).not.toHaveTextContent("Nothing was sent");
+    });
+
+    it("lets the same request that went through lead", () => {
+      const { container } = renderParts([
+        asked(stopped({ code: "commit_service_unavailable" })),
+        {
+          ...asked(
+            { ok: true },
+            { chips: [BASE, wallet("metamask", "MetaMask")] },
+          ),
+          toolCallId: "again",
+        },
+      ]);
+      const line = lineOf(
+        [...container.querySelectorAll<HTMLElement>(".aui-trace-burst")].at(
+          -1,
+        )!,
+      );
+      expect(line).not.toHaveTextContent("Couldn’t open");
+    });
   });
 
   it("B1: a progress update is a running call, completion its answer", () => {
@@ -644,9 +1031,7 @@ describe("review scenarios, rendered", () => {
         items={buildTraceItems([{ ...update, running: false }], [])}
       />,
     );
-    expect(
-      firstRow(view.container).getByText("Checked ETH balance"),
-    ).toBeTruthy();
+    expect(view.getByText("Checked ETH balance")).toBeTruthy();
   });
 
   it("P7: the closed header is the newest step's own row, each new step rolling in", () => {
@@ -662,6 +1047,7 @@ describe("review scenarios, rendered", () => {
         view.container.querySelector<HTMLElement>(".aui-trace-burst > button")!;
       expect(titleOf(header())).toHaveTextContent("Checked ETH balance");
       expect(pillsOf(header())).toEqual(["Base", "Rabby"]);
+      const base = header().querySelector("[data-chip]");
       view.rerender(
         <WorkingTrace
           running
@@ -673,7 +1059,10 @@ describe("review scenarios, rendered", () => {
       expect(titleOf(header())).toHaveTextContent("Found USDC");
       expect(pillsOf(header())).toEqual(["Base", "USDC"]);
       expect(header()).toHaveTextContent("2 steps");
-      expect(header().querySelector("[data-chip]")).toHaveClass("animate-in");
+      // A tag the next step says too stays put; the new one opens.
+      const [still, usdc] = header().querySelectorAll("[data-chip]");
+      expect(still).toBe(base);
+      expect(usdc).toHaveClass("aui-chip-in");
     } finally {
       vi.useRealTimers();
     }
@@ -717,7 +1106,7 @@ describe("review scenarios, rendered", () => {
         },
       ],
     };
-    const moved = ["−0.1 USDC", "+0.1 aBasUSDC"];
+    const moved = ["0.1 USDC to 0.1 aBasUSDC"];
     const prepared = [part("1", approve), part("2", supply)];
     const chipNamed = (root: Element, label: string) =>
       [...root.querySelectorAll("[data-chip]")].find(
@@ -748,17 +1137,13 @@ describe("review scenarios, rendered", () => {
         // An approval is a limit, separate from the simulated movements.
         expect(rows).toHaveLength(3);
         expect(pillsOf(rows[0]!)).toEqual(["Base", "0.1 USDC"]);
-        expect(pillsOf(rows[1]!)).toEqual([
-          "Base",
-          "0.1 USDC",
-          ...moved,
-          "Staged",
-        ]);
+        // The pair says what was asked for too.
+        expect(pillsOf(rows[1]!)).toEqual(["Base", ...moved, "Staged"]);
         expect(rows[2]).toHaveTextContent("Simulated 2 transactions");
         expect(pillsOf(rows[2]!)).toEqual(["Base", ...moved, "2 transactions"]);
         for (const label of moved)
-          expect(chipNamed(rows[1]!, label)).toHaveClass("animate-in");
-        expect(chipNamed(rows[1]!, "Staged")).not.toHaveClass("animate-in");
+          expect(chipNamed(rows[1]!, label)).toHaveClass("aui-chip-in");
+        expect(chipNamed(rows[1]!, "Staged")).not.toHaveClass("aui-chip-in");
         fireEvent.click(lineOf(burst));
         // The newest row leads, as before simulations folded.
         expect(titleOf(lineOf(burst))).toHaveTextContent(
@@ -779,8 +1164,215 @@ describe("review scenarios, rendered", () => {
       expect(rows).toHaveLength(3);
       expect(pillsOf(rows[2]!)).toEqual(["Base", ...moved, "2 transactions"]);
       for (const label of moved)
-        expect(chipNamed(rows[1]!, label)).not.toHaveClass("animate-in");
+        expect(chipNamed(rows[1]!, label)).not.toHaveClass("aui-chip-in");
     });
+  });
+
+  function openGroup(displays: Display[], toolName = "evm_call") {
+    const { container } = renderParts(
+      displays.map((display, i) => part(String(i), display, { toolName })),
+    );
+    openTurn(container);
+    const line = lineOf(container.querySelector(".aui-trace-burst")!);
+    // The group is all there is, so the line opens straight to its members.
+    fireEvent.click(line);
+    const members = container.querySelector<HTMLElement>(
+      '[data-testid="trace-group-members"]',
+    )!;
+    const buttons = [...members.querySelectorAll(".grid > div > button")];
+    expect(buttons).toHaveLength(displays.length);
+    return { container, line, members, buttons };
+  }
+
+  const grouped = (
+    details: Display["details"],
+    chips: DisplayChip[] = [BASE],
+  ) =>
+    step("Checked", "reserve", {
+      icon: "glyph:contract-read",
+      group: { key: "shared" },
+      tier: 3,
+      chips,
+      details,
+    });
+
+  it("keeps the original call label and the typed subject in its own detail", () => {
+    const { buttons, members } = openGroup(
+      ["USDC", "EUR"].map((symbol) =>
+        grouped([
+          { label: "Function", value: "readReserve(address)" },
+          { label: "Also", chip: token(BASE, symbol, "0x" + symbol) },
+        ]),
+      ),
+    );
+    expect(buttons[1]).toHaveAccessibleName("Checked reserve");
+    fireEvent.click(buttons[1]!);
+    expect(buttons[0]).toHaveAttribute("aria-expanded", "false");
+    expect(
+      members.querySelector('[data-testid="trace-details"]'),
+    ).toHaveTextContent("EUR");
+    expect(members.querySelector("pre")).toBeNull();
+  });
+
+  it("does not turn a returned address into the contract being read", () => {
+    const { buttons, members } = openGroup(
+      ["0xabc", "0xdef"].map((value) =>
+        grouped([
+          { label: "Function", value: "owner()" },
+          { label: "Owner", chip: address(BASE, value, value) },
+        ]),
+      ),
+    );
+    expect(buttons[0]).toHaveAccessibleName("Checked reserve");
+    expect(buttons[1]).toHaveAccessibleName("Checked reserve");
+    fireEvent.click(buttons[0]!);
+    expect(members).toHaveTextContent("Owner0xabc");
+  });
+
+  it("keeps a partial member's warning on the group and never totals its balances", () => {
+    const warning = text("glyph:warning", "No matches · data incomplete");
+    const balance = (who: string, value: string, partial = false) =>
+      grouped(
+        [],
+        [
+          BASE,
+          wallet("ledger", who),
+          amount(BASE, value, "USDC"),
+          ...(partial ? [warning] : []),
+        ],
+      );
+    const first = balance("One", "1");
+    const second = balance("Two", "2", true);
+    const { container } = renderParts([
+      part("first", first, { toolName: "portfolio_read" }),
+      part("second", second, { toolName: "portfolio_read" }),
+    ]);
+    const line = lineOf(container.querySelector(".aui-trace-burst")!);
+    expect(pillsOf(line)).toContain("Incomplete data");
+    expect(line).not.toHaveTextContent("No matches");
+    expect(line).not.toHaveTextContent("3 USDC");
+    openTurn(container);
+    fireEvent.click(line);
+    expect(pillsOf(container.querySelector(".aui-working-step")!)).toContain(
+      "Incomplete data",
+    );
+    const members = container
+      .querySelector('[data-testid="trace-group-members"]')!
+      .querySelector(".grid")!;
+    expect(members.children[0]).not.toHaveTextContent("incomplete");
+    expect(members.children[1]).toHaveTextContent(
+      "No matches · data incomplete",
+    );
+    expect(members.children[1]!.querySelector("button")).toHaveAccessibleName(
+      "Two, 2 USDC, No matches · data incomplete",
+    );
+  });
+
+  it("keeps historical misses apart and shows the search fields in the detail", () => {
+    const lookup = (protocol: string) =>
+      part(protocol, grouped([{ label: "Result", value: "not found" }]), {
+        toolName: "evm_get_contract",
+        args: { protocol },
+        result: { found: false, count: 0, contracts: [] },
+      });
+    const { container } = renderParts([lookup("Alpha"), lookup("Beta")]);
+    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
+    expect(container.querySelector("[data-group-size]")).toBeNull();
+    const rows = container.querySelectorAll<HTMLElement>(".aui-working-step");
+    expect(rows).toHaveLength(2);
+    for (const [index, name] of ["Alpha", "Beta"].entries()) {
+      const row = rows[index]!;
+      expect(row).toHaveTextContent("Searched contracts");
+      fireEvent.click(row.querySelector(".aui-working-step-header")!);
+      expect(row).toHaveTextContent(`Protocol${name}`);
+    }
+  });
+
+  it("names a group's count and warning on its row", () => {
+    const warning = text("glyph:warning", "Incomplete data");
+    const pair = [
+      part("one", grouped([], [BASE, warning])),
+      part("two", grouped([])),
+    ];
+    const { container } = renderParts([...pair, part("other", balance)]);
+    openTurn(container);
+    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
+    expect(container.querySelector("[data-group-size]")).toHaveAccessibleName(
+      "Checked reserve, 2 calls, Incomplete data, Done",
+    );
+  });
+
+  it("keeps decoded methods and returns in the original call detail", () => {
+    const { buttons } = openGroup(
+      ["convertToAssets", "previewRedeem"].map((method) =>
+        grouped([
+          { label: "Function", value: `${method}(uint256)` },
+          { label: "Result", value: "319999999" },
+        ]),
+      ),
+    );
+    for (const button of buttons)
+      expect(button).toHaveAccessibleName("Checked reserve");
+    fireEvent.click(buttons[1]!);
+    expect(buttons[1]?.parentElement).toHaveTextContent(
+      "previewRedeem(uint256)",
+    );
+    expect(buttons[0]?.parentElement).not.toHaveTextContent("convertToAssets");
+  });
+
+  it("keeps per-call result counts and untyped values out of the parent", () => {
+    const { buttons, container, members } = openGroup(
+      ["foo", "bar"].map((name) =>
+        grouped(
+          [
+            { label: "Function", value: `${name}(uint256)` },
+            { label: "Amount", value: "40000000" },
+          ],
+          [BASE, { kind: "count", n: 1, of: "results", label: "1 result" }],
+        ),
+      ),
+      "other_tool",
+    );
+    expect(
+      container.querySelector(".aui-working-step-chips"),
+    ).not.toHaveTextContent("1 result");
+    expect(buttons[0]).toHaveAccessibleName("Checked reserve, 1 result");
+    expect(buttons[1]).toHaveAccessibleName("Checked reserve, 1 result");
+    expect(members).not.toHaveTextContent("40000000");
+    fireEvent.click(buttons[0]!);
+    expect(members).toHaveTextContent("40000000");
+  });
+
+  it("keeps quotes short and separate even when their full values differ", () => {
+    const { buttons, container } = openGroup(
+      ["24.996106", "24.996107"].map((whole, i) =>
+        grouped(
+          [],
+          [
+            BASE,
+            text("glyph:search", `Route ${i + 1}`),
+            amount(BASE, "25", "USDC"),
+            amount(BASE, "25", "DAI", {
+              basis: "quoted",
+              whole,
+              label: "≈ 25 DAI",
+            }),
+          ],
+        ),
+      ),
+      "swap_quote",
+    );
+    expect(pillsOf(container)).not.toContain("50 USDC");
+    expect(buttons[0]).toHaveAccessibleName("Route 1, ≈ 25 DAI");
+    expect(buttons[1]).toHaveAccessibleName("Route 2, ≈ 25 DAI");
+    for (const button of buttons) {
+      const amounts = button.querySelectorAll('[data-member-chip="amount"]');
+      expect(amounts).toHaveLength(1);
+      expect(button.textContent).not.toContain("24.99610");
+      expect(amounts[0]?.getAttribute("title")).toContain(
+        button === buttons[0] ? "24.996106" : "24.996107",
+      );
+    }
   });
 
   it("B6: a member keeps its own chips, and an amount shows once", () => {
@@ -793,20 +1385,29 @@ describe("review scenarios, rendered", () => {
       });
     const { container } = renderParts([
       part("a", holdings("A", count(6, "tokens"))),
-      part("b", holdings("Coinbase Wrapped Staked ETH", text("glyph:chart", "2.45%"))),
+      part(
+        "b",
+        holdings("Coinbase Wrapped Staked ETH", text("glyph:chart", "2.45%")),
+      ),
       part("c", holdings("C", amount(BASE, "5", "USDC"), false)),
     ]);
+    openTurn(container);
     fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
-    fireEvent.click(firstRow(container).getByText("Checked holdings"));
-    const members = container.querySelector<HTMLElement>(
+    // Its line already names the only group in it: it opens to the members.
+    const members = container.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
-    expect(members.children[0]).toHaveTextContent("A6 tokens");
-    const rate = within(members).getByText("2.45%");
-    expect(rate).toHaveClass("shrink-0");
-    expect(rate).not.toHaveClass("truncate");
-    expect(members.children[2]).toHaveTextContent("Checked holdings5 USDC");
-    expect(members.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
+    const list = members.querySelector(".grid")!;
+    expect(list.children[0]).toHaveTextContent("A6 tokens");
+    // A long name gives way first; the figure beside it stays whole.
+    expect(list.children[1]!.querySelector("button")).toHaveAccessibleName(
+      "Coinbase Wrapped Staked ETH, 2.45%",
+    );
+    // The unnamed member keeps its own title, with the amount only once.
+    expect(list.children[2]!.querySelector("button")).toHaveAccessibleName(
+      "Checked holdings, 5 USDC",
+    );
+    expect(list.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
   });
 
   it("TD-HOST5: an approve row shows the allowance after the chain, on one line", () => {
@@ -885,8 +1486,163 @@ describe("review scenarios, rendered", () => {
     );
     const chip = container.querySelector('[data-chip="contract"]')!;
     expect(chip.querySelector('[data-testid="morpho-mark"]')).not.toBeNull();
-    expect(container.querySelector('[data-status="failed"]')).toHaveClass(
-      "text-aomi-muted",
+    expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
+      "Failed",
+    );
+  });
+
+  it("keeps successfully retrieved pages in the failed producer's disclosure", () => {
+    const failed = step("Checked", "pool", {
+      tier: 2,
+      chips: [BASE, status("failed", "Failed")],
+      ...problem("Chain read failed"),
+    });
+    const output = "Failed reserve data";
+    const { container } = renderParts([
+      part("producer", failed, {
+        toolName: "vendor_pool",
+        result: { error: { code: "chain_read_failed" } },
+      }),
+      part("page", step("Read", "result"), {
+        toolName: "read_tool_output",
+        args: { id: "t1", offset: 0 },
+        result: {
+          id: "t1",
+          source_call_id: "producer",
+          slice: output,
+          eof: true,
+          offset: 0,
+          total_chars: output.length,
+        },
+      }),
+    ]);
+    expect(container.querySelectorAll(".aui-trace-burst")).toHaveLength(1);
+    expect(container).toHaveTextContent("Chain read failed");
+    expect(container).toHaveTextContent(output);
+  });
+
+  it("does not suppress the only diagnostic when an old host sent a generic failure", () => {
+    const failed = step("Read", "pool", {
+      tier: 2,
+      chips: [status("failed", "Failed")],
+      ...problem("Tool call failed"),
+    });
+    const { container } = renderParts([
+      part("failed", failed, {
+        toolName: "vendor_pool",
+        result: {
+          error: {
+            code: "tool_call_failed",
+            message: "[upstream_status] service unavailable",
+          },
+        },
+      }),
+    ]);
+    expect(container).toHaveTextContent("service unavailable");
+  });
+
+  it("prioritizes the output and the warning when a quoted input also varies", () => {
+    const { buttons } = openGroup(
+      ["1", "2"].map((n) =>
+        grouped(
+          [],
+          [
+            BASE,
+            wallet("rabby", "Wallet " + n),
+            amount(BASE, n, "USDC"),
+            amount(BASE, n, "DAI", {
+              basis: "quoted",
+              whole: n,
+              label: "≈ " + n + " DAI",
+            }),
+            text("glyph:warning", "Data incomplete"),
+          ],
+        ),
+      ),
+      "swap_quote",
+    );
+    expect(buttons[0]).toHaveAccessibleName(
+      "Wallet 1, ≈ 1 DAI, Data incomplete",
+    );
+    expect(buttons[1]).toHaveAccessibleName(
+      "Wallet 2, ≈ 2 DAI, Data incomplete",
+    );
+  });
+
+  it("explains a failed step without repeating visible result text", () => {
+    const time = text("glyph:clock", "Dec 25, 18:00 UTC");
+    const failed = step("Couldn’t save", "schedule", {
+      icon: "glyph:clock",
+      chips: [time, status("failed", "Failed")],
+      details: [
+        { label: "Result", chip: { ...time } },
+        { label: "Result", chip: text("glyph:location", time.label) },
+        { label: "Destination", chip: { ...time } },
+      ],
+      ...problem("Unavailable"),
+    });
+    const { container } = renderParts([
+      part("1", failed, { toolName: "save_schedule" }),
+    ]);
+    const details = container.querySelector('[data-testid="trace-details"]')!;
+    expect(within(details as HTMLElement).getAllByText("Result")).toHaveLength(
+      1,
+    );
+    expect(details).toHaveTextContent("Destination");
+    expect(details).toHaveTextContent("ReasonUnavailable");
+    expect(container.querySelector("pre")).toBeNull();
+  });
+
+  it.each(["Failed", "Unavailable"])(
+    "keeps decoded details instead of raw arguments when the reason is %s",
+    (why) => {
+      const hour = text("glyph:clock", "Friday at 9");
+      const failed = step("Couldn’t save", "schedule", {
+        icon: "glyph:clock",
+        chips: [hour, status("failed", "Failed")],
+        details: [{ label: "Result", chip: { ...hour } }],
+        ...problem(why),
+      });
+      const { container } = renderParts([
+        part("1", failed, {
+          toolName: "save_schedule",
+          argsText: "internal arguments",
+          result: { error: "internal response" },
+        }),
+      ]);
+      const details = container.querySelector('[data-testid="trace-details"]');
+      expect(details).toHaveTextContent(
+        why === "Failed" ? "ResultFriday at 9" : "ReasonUnavailable",
+      );
+      expect(container.querySelector("pre")).toBeNull();
+      expect(container).not.toHaveTextContent(/internal/);
+      if (why !== "Failed") expect(details).not.toHaveTextContent("Friday");
+    },
+  );
+
+  it("uses the host reason instead of dumping failed arguments and restaging instructions", () => {
+    const failed = step("Quoted", "swap", {
+      tier: 2,
+      icon: "glyph:quote",
+      chips: [BASE, status("failed", "Failed")],
+      ...problem("Upstream unavailable"),
+    });
+    const { container } = renderParts([
+      part("1", failed, {
+        toolName: "vendor_quote",
+        argsText: JSON.stringify({ wallet_id: "private identifier" }),
+        result: {
+          error: { code: "upstream_unavailable" },
+          step: "internal retry instructions",
+        },
+      }),
+    ]);
+    expect(
+      container.querySelector('[data-testid="trace-details"]'),
+    ).toHaveTextContent("ReasonUpstream unavailable");
+    expect(container.querySelector("pre")).toBeNull();
+    expect(container).not.toHaveTextContent(
+      /private identifier|internal retry instructions/,
     );
   });
 
@@ -913,7 +1669,6 @@ describe("review scenarios, rendered", () => {
     expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
       "Failed",
     );
-    fireEvent.click(container.querySelector(".aui-working-step-header")!);
     expect(
       container.querySelector('[data-testid="trace-details"]'),
     ).toHaveTextContent("Reasoneth_call execution failed");

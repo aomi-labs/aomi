@@ -1,15 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Suspense } from "react";
-import { IntegrationsView } from "@/features/integrations/integrations-view";
+import { ChannelsView } from "@/features/operate/channels-view";
 
 export const Route = createFileRoute("/_control/channels")({
-  component: IntegrationsPage,
+  component: ChannelsPage,
 });
 
-function IntegrationsPage() {
+function ChannelsPage() {
   return (
     <Suspense fallback={null}>
-      <IntegrationsView />
+      <ChannelsView />
     </Suspense>
   );
 }

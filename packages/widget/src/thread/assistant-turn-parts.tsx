@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useRef } from "react";
+import { type FC, useEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -331,7 +331,15 @@ export function turnParts({
     delegations,
     traceItems,
     answerParts,
-    hasTrace: traceItems.length > 0 || live,
+    // A turn interrupted during preparation still needs its Stopped/Paused
+    // header even when there were no visible tool steps.
+    hasTrace:
+      traceItems.length > 0 ||
+      live ||
+      (outcome !== "complete" &&
+        traceParts.some(
+          (part) => part.type === "tool-call" && part.toolName === "run_code",
+        )),
   };
 }
 
@@ -383,6 +391,16 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   // part only lands once its children have already finished.
   // The message slot is reused on rerun, including the live placeholder.
   const traceKey = traceTurnId ?? messageId;
+  // A sent message gets its turn's id once the backend accepts it: still the
+  // same row, so what it plays goes on.
+  const row = useRef({ id: traceKey, key: traceKey, sent: false });
+  if (row.current.key !== traceKey)
+    row.current = {
+      ...row.current,
+      id: row.current.sent && live ? row.current.id : traceKey,
+      key: traceKey,
+    };
+  row.current.sent = live && !traceTurnId;
   const anchor = useRef<{ key: string; at?: number }>({ key: traceKey });
   if (anchor.current.key !== traceKey) anchor.current = { key: traceKey };
   if (live) anchor.current.at ??= Date.now();
@@ -398,6 +416,12 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     firstSeenLive !== undefined && earliestDelegation !== undefined
       ? Math.min(firstSeenLive, earliestDelegation)
       : (firstSeenLive ?? earliestDelegation);
+  // The words a live reply has shown so far. They start in the trace and the
+  // answer goes on from them, so its end never lands in one go.
+  const reply = useRef<string>(undefined);
+  useEffect(() => {
+    reply.current ??= "";
+  }, []);
   // A plain reply had only the Working row: close it instead of dropping it.
   const lastLive = useRef<string | undefined>(undefined);
   if (live) lastLive.current = messageId;
@@ -421,7 +445,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     <>
       {(hasTrace || waitingForInput || leaving) && (
         <WorkingTrace
-          key={traceKey}
+          key={row.current.id}
           viewKey={messageId}
           running={live}
           outcome={
@@ -431,9 +455,11 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           items={traceItems}
           collapseReady={!live}
           waiting={waiting && (Boolean(pending?.length) || walletContinuation)}
-          waitingLabel={waitingForInput ? "Waiting for your input" : undefined}
+          asking={waitingForInput}
+          latest={isLast}
           sending={sending}
           leaving={leaving}
+          reply={reply}
           startedAtMs={startedAtMs}
           phaseEvents={events}
           phaseTurnIds={
@@ -481,7 +507,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                 !runtime?.pendingActions?.length
               }
             >
-              <RenderedText text={part.text} />
+              <RenderedText text={part.text} shared={reply} />
             </ReplyPromptsEnabled.Provider>
           </div>
         ) : null,

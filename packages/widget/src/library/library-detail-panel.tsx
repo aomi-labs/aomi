@@ -1,4 +1,6 @@
 "use client";
+import { Chip } from "@/ui/aomi/status-pill";
+import { Notice } from "@/ui/aomi/notice";
 import type {
   AomiPackage,
   AomiPublicPackage,
@@ -19,11 +21,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
-import {
-  Publisher,
-  RemovedMark,
-  type PackageActions,
-} from "./catalog-row";
+import { Publisher, RemovedMark, type PackageActions } from "./catalog-row";
 import { ToolList } from "./tool-list";
 import {
   chainItem,
@@ -31,9 +29,9 @@ import {
   needsConnect,
   packageAction,
   personSlots,
-  shortDigest,
   walletLines,
 } from "./model";
+import { shortDigest } from "@/lib/format";
 
 function Section({
   title,
@@ -48,12 +46,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-2.5">
-      <SectionHeader
-        title={title}
-        count={count}
-        action={action}
-        className="px-0"
-      />
+      <SectionHeader title={title} count={count} action={action} />
       {children}
     </section>
   );
@@ -66,7 +59,7 @@ function Lines({
   rows: { key: string; name: string; description: string; status?: string }[];
 }) {
   return (
-    <ul className="border-aomi-border divide-aomi-border divide-y rounded-card border">
+    <ul className="border-aomi-border divide-aomi-border rounded-card divide-y border">
       {rows.map((row) => (
         <li key={row.key} className="flex gap-3 px-3 py-2.5">
           <span className="flex min-w-0 flex-1 flex-col">
@@ -100,12 +93,10 @@ export function ChainsSection({ chains }: { chains: readonly string[] }) {
     >
       <ul className="flex flex-wrap gap-1.5">
         {chains.map(chainItem).map(({ id, label, icon: Icon }) => (
-          <li
-            key={id}
-            className="bg-aomi-surface-2 type-meta inline-flex h-[26px] items-center gap-1.5 rounded-full px-2.5"
-          >
-            {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
-            {label}
+          <li key={id}>
+            <Chip round icon={Icon ? <Icon /> : null}>
+              {label}
+            </Chip>
           </li>
         ))}
       </ul>
@@ -168,9 +159,7 @@ export function WalletSection({
     <Section title="Wallet">
       {lines.map(({ kind, icon: Icon, title, detail }) => (
         <div key={title} className="flex gap-2.5">
-          <Icon
-            className="text-aomi-fg mt-px size-4 shrink-0"
-          />
+          <Icon className="text-aomi-fg mt-px size-4 shrink-0" />
           <span className="flex min-w-0 flex-col">
             <span className="type-control [overflow-wrap:anywhere]">
               {title}
@@ -187,12 +176,10 @@ export function WalletSection({
 function ToolsSection({ row }: { row: AomiPublicPackage }) {
   const tools = isAccountRow(row) ? (row.tools ?? []) : [];
   if (tools.length === 0)
-    return (
-      <SectionHeader title="Tools" count={row.tool_count} className="px-0" />
-    );
+    return <SectionHeader title="Tools" count={row.tool_count} />;
   return (
     <section className="flex flex-col gap-1">
-      <SectionHeader title="Tools" count={tools.length} className="px-0" />
+      <SectionHeader title="Tools" count={tools.length} />
       <ToolList tools={tools} packageId={row.id} />
     </section>
   );
@@ -315,7 +302,7 @@ export function LibraryDetailPanel({
           /* z-10: local stacking, the sticky header above the scrolling rows. */
           className={`bg-aomi-raised pointer-events-none sticky top-0 z-10 -mb-8 h-[52px] shrink-0 ${scrolled ? "border-aomi-border border-b" : "invisible"}`}
         />
-        <div className="flex flex-1 flex-col gap-6 px-6 pb-6 pt-1">
+        <div className="flex flex-1 flex-col gap-6 px-6 pt-1 pb-6">
           <header>
             <div className="flex items-start gap-3 pr-8">
               <PackageTile id={row.id} iconUrl={packageIconUrl(row)} size="detail" />
@@ -325,9 +312,15 @@ export function LibraryDetailPanel({
                 </h2>
                 <div className="flex items-center gap-1.5">
                   <Publisher row={row} />
-                  {account && !account.listed && account.listing !== "delisted" && (
-                    <LockIcon role="img" aria-label="Private" className="text-aomi-muted size-3.5" />
-                  )}
+                  {account &&
+                    !account.listed &&
+                    account.listing !== "delisted" && (
+                      <LockIcon
+                        role="img"
+                        aria-label="Private"
+                        className="text-aomi-muted size-3.5"
+                      />
+                    )}
                 </div>
                 {account?.listing === "delisted" && <RemovedMark />}
               </div>
@@ -342,7 +335,9 @@ export function LibraryDetailPanel({
               <LockIcon className="text-aomi-muted size-4 shrink-0" />
               <div>
                 <span className="font-medium">Private package</span>
-                <p className="text-aomi-muted mt-1">Added with a code. This package is hidden from the public Library.</p>
+                <p className="text-aomi-muted mt-1">
+                  Added with a code.
+                </p>
               </div>
             </div>
           )}
@@ -354,12 +349,12 @@ export function LibraryDetailPanel({
                 <>
                   {keys.some((slot) => slot.status === "ready") ? (
                     <AomiButton
-                      variant="danger"
+                      variant="ghost"
                       size="sm"
                       disabled={busy}
                       onClick={() => onDisconnect(account)}
                     >
-                      Remove secrets
+                      Delete secrets
                     </AomiButton>
                   ) : null}
                   <AomiButton
@@ -435,12 +430,7 @@ export function LibraryDetailPanel({
       </div>
 
       {error ? (
-        <p
-          role="alert"
-          className="bg-aomi-surface-2 text-aomi-danger rounded-control type-meta mx-6 mb-2 px-3 py-2"
-        >
-          {error}
-        </p>
+        <Notice className="mx-6 mb-2">{error}</Notice>
       ) : added && account?.enabled ? (
         <p
           role="status"

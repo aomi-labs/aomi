@@ -246,7 +246,7 @@ export function toEvmWalletOption(
     description:
       kind === "walletconnect"
         ? "Scan with a mobile wallet"
-        : "Connect an Ethereum wallet",
+        : "Connect an EVM wallet",
   };
 }
 

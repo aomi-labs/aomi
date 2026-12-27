@@ -139,13 +139,22 @@ function Harness({
 }
 
 describe("wallet sheet", () => {
-  it("lists social sign-in, detected wallets and more wallets, with Phantom once", () => {
+  it("lists every way in at once, installed wallets first, with Phantom once", () => {
     render(<Harness initial={baseKit()} />);
     expect(screen.getByText("Sign in to Aomi")).toBeInTheDocument();
-    expect(screen.getByText("Social sign-in")).toBeInTheDocument();
-    expect(screen.getByText("More wallets")).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole("button")
+        .map((row) => row.textContent)
+        .filter((text) => /Privy|Rabby|Phantom|WalletConnect/.test(text ?? "")),
+    ).toEqual([
+      "PrivyEmail, Google, X or Apple",
+      "RabbyInstalledEVM",
+      "PhantomInstalledEVM/SVM",
+      "WalletConnectScan with a phone walletEVM",
+    ]);
     expect(screen.getAllByText("Phantom")).toHaveLength(1);
-    expect(screen.getByText("EVM and SVM")).toBeInTheDocument();
+    expect(screen.getByText("EVM/SVM")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Phantom"));
     expect(
@@ -170,9 +179,6 @@ describe("wallet sheet", () => {
       }),
     );
     render(<Harness initial={baseKit({ accountUser: { id: "acct-1" } })} />);
-    expect(
-      screen.getByText("Create one Aomi hosts, or connect one you own"),
-    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /New agent wallet/ }));
     // The step loads on demand.
     const name = await screen.findByRole(
@@ -371,7 +377,7 @@ describe("wallet sheet", () => {
             error: "account_merge_available",
             ticket: "t1",
             other: {
-              name: "0xdA65…3CF0",
+              name: "0xDA65…3CF0",
               created_at: "2026-09-12T00:00:00Z",
               chats: 12,
               wallets: 2,
@@ -451,7 +457,7 @@ describe("wallet sheet", () => {
     ],
     [
       "account_merge_in_progress",
-      "One of these accounts is being linked right now. Try again in a minute.",
+      "One of these accounts is being connected right now. Try again in a minute.",
     ],
   ])("explains why a merge remains blocked: %s", async (code, copy) => {
     const mergeAccount = vi
@@ -582,7 +588,7 @@ describe("wallet app switching accounts", () => {
     );
     expect(await screen.findByText("New address in Rabby")).toBeInTheDocument();
     expect(
-      screen.getByText(/Until you verify, Aomi keeps using 0xda65…3cf0/),
+      screen.getByText(/Until you verify, Aomi keeps using 0xDA65…3CF0/),
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Verify and add to account" }),

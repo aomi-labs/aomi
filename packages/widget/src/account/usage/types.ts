@@ -149,6 +149,8 @@ export interface MonthlyStatement {
   period: UsagePeriod;
   summary: UsageSummaryTotals;
   payment: UsagePayment;
+  /** Spent per UTC day, from the 1st. */
+  daily: number[];
   agents: AgentUsageEntry[];
   byAgent: ByAgentRow[];
   columnTotals: UsageColumnTotals;

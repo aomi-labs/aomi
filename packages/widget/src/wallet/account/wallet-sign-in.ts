@@ -63,7 +63,7 @@ export async function linkAccountWallet(
       wallet.family === "svm"
         ? wallet.address === activeAddress
         : wallet.address.toLowerCase() === activeAddress?.toLowerCase();
-    if (!matches) throw new Error("Select this wallet before linking it");
+    if (!matches) throw new Error("Select this wallet before connecting it");
     await input.walletSessionSignIn();
     return;
   }
@@ -76,7 +76,7 @@ export async function linkAccountWallet(
       !signMessage
     ) {
       throw new Error(
-        "Wallet linking requires the active external Solana signer",
+        "Connecting a wallet requires the active external Solana signer",
       );
     }
     const walletApp = walletAppName(svm.walletName);
@@ -124,10 +124,11 @@ export async function linkAccountWallet(
     });
   }
   if (!evm.signMessageForAccount && !evm.signMessageAsync) {
-    throw new Error("Wallet linking requires an active EVM signer");
+    throw new Error("Connecting a wallet requires an active EVM signer");
   }
   const chainId = wallet.chainId ?? input.activeEvmChainId;
-  if (!chainId) throw new Error("Wallet linking requires an EVM chain id");
+  if (!chainId)
+    throw new Error("Connecting a wallet requires an EVM network id");
   const accountId = wallet.accountId;
   const signMessageForAccount = evm.signMessageForAccount;
   const signMessage = (message: string) =>
@@ -183,7 +184,7 @@ async function signMessageWithActiveEvm(
   message: string,
 ): Promise<`0x${string}`> {
   if (!signMessageAsync) {
-    throw new Error("Wallet linking requires an active EVM signer");
+    throw new Error("Connecting a wallet requires an active EVM signer");
   }
   return (await (
     signMessageAsync as (args: { message: string }) => Promise<`0x${string}`>

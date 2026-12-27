@@ -80,8 +80,7 @@ describe("PolicyChangePanel", () => {
       name: "Policy change for Trading wallet",
     });
     expect(card).toHaveTextContent("Policy change · Trading wallet");
-    expect(screen.getByText("Review policy change")).toBeTruthy();
-    expect(screen.queryByText(/rule change/i)).toBeNull();
+    expect(screen.getByText("Rule change")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Later" })).toBeNull();
     respond = (method) =>
       method === "POST" ? Response.json(rules) : undefined;

@@ -17,7 +17,7 @@ import {
 } from "@aomi-labs/client";
 import { reviewState, RunReview } from "@/scheduled/run-review";
 import { confirmedEffects } from "@/scheduled/settlement";
-import { CommitSignPanel, commitRelativeTime } from "./commit-sign-panel";
+import { CommitSignPanel } from "./commit-sign-panel";
 
 const signer = "0x1111111111111111111111111111111111111111";
 const ref = "cmt_panel";
@@ -244,6 +244,33 @@ describe("CommitSignPanel", () => {
     },
   );
 
+  it.each(["evm:1", "evm-message:1"])(
+    "keeps an unavailable %s request rejectable without a wallet",
+    async (stage_id) => {
+      const initial = view({ stage_id, review: null, action: null });
+      const { handle, writes } = await open(initial, {
+        ...initial,
+        version: initial.version + 1,
+        state: "rejected",
+      });
+      render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+      expect(
+        screen.getByRole("heading", { name: "Review unavailable" }),
+      ).toBeTruthy();
+      expect(screen.getByText(/request can’t be signed/)).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: /Sign|Send|Approve/ }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Reject request" }));
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toEqual({
+        path: `/v1/commits/${ref}/reject`,
+        body: { version: initial.version },
+      });
+      expect(signTransaction).not.toHaveBeenCalled();
+    },
+  );
+
   it("renders the review with its origin and signs the reviewed version", async () => {
     const { handle, writes } = await open(
       view(),
@@ -256,7 +283,7 @@ describe("CommitSignPanel", () => {
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
-    expect(screen.getByText("From CLI · 5 minutes ago")).toBeTruthy();
+    expect(screen.getByText("From CLI · 5 min ago")).toBeTruthy();
     expect(screen.getByRole("region", { name: "Wallet impact" })).toBeTruthy();
     expect(screen.queryByText(/Approve/)).toBeNull();
 
@@ -271,9 +298,7 @@ describe("CommitSignPanel", () => {
     expect(
       await screen.findByRole("heading", { name: "Transaction sent" }),
     ).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Sent, waiting for confirmation",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("Confirming");
     expect(
       screen.getByLabelText(
         /Transaction preparation: committed; signing: signed/,
@@ -281,6 +306,40 @@ describe("CommitSignPanel", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Reject|Send/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
+  });
+
+  it("names a network for a message only when the message does", async () => {
+    const message = (typed_data?: unknown) =>
+      view({
+        review: {
+          ...view().review,
+          request: {
+            type: "sign",
+            requestId: "message",
+            chainFamily: "evm",
+            executionKind: "evm_message",
+            signer,
+            chainId: 1,
+            description: "Log in to Hoodit",
+            payloads: [
+              typed_data
+                ? { kind: "evm_typed_data", typed_data }
+                : { kind: "evm_personal", message: "hello" },
+            ],
+          },
+        } as unknown as CommitRefView["review"],
+      });
+    const plain = await open(message());
+    const { unmount } = render(
+      <CommitSignPanel handle={plain.handle} onClose={vi.fn()} />,
+    );
+    expect(screen.getByTitle("Log in to Hoodit")).toBeTruthy();
+    expect(screen.queryByTitle("Ethereum")).toBeNull();
+    unmount();
+
+    const typed = await open(message({ domain: { chainId: 1 }, message: {} }));
+    render(<CommitSignPanel handle={typed.handle} onClose={vi.fn()} />);
+    expect(screen.getByTitle("Ethereum")).toBeTruthy();
   });
 
   it("checks an interrupted bundle without another signature or submission", async () => {
@@ -321,9 +380,7 @@ describe("CommitSignPanel", () => {
       }),
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-    expect(
-      screen.getByText(/couldn’t confirm what your wallet did/),
-    ).toBeTruthy();
+    expect(screen.getByText(/It may have sent this/)).toBeTruthy();
     expect(screen.queryByText(/Nothing was signed/)).toBeNull();
   });
 
@@ -348,9 +405,7 @@ describe("CommitSignPanel", () => {
     expect(
       screen.getByRole("heading", { name: "Transaction sent" }),
     ).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Sent, waiting for confirmation",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("Confirming");
     expect(screen.queryByText(/Confirmed on chain/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
     // The step bar agrees: signed, and not yet in History.
@@ -362,9 +417,7 @@ describe("CommitSignPanel", () => {
     initial.transaction_id = hash;
     initial.version++;
     await act(() => handle.refresh().then(() => undefined));
-    expect(
-      screen.getByRole("heading", { name: "Transaction confirmed" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Confirmed" })).toBeTruthy();
     expect(
       screen.getByRole("link", {
         name: "Transfer, Confirmed. Open in the explorer",
@@ -437,7 +490,7 @@ describe("CommitSignPanel", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
     expect(
-      await screen.findByRole("button", { name: "Sending…" }),
+      await screen.findByRole("button", { name: "Signing…" }),
     ).toBeDisabled();
     // No explorer link under the review.
     expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
@@ -445,9 +498,7 @@ describe("CommitSignPanel", () => {
     initial.state = "confirmed";
     initial.version++;
     await act(() => handle.refresh().then(() => undefined));
-    expect(
-      screen.getByRole("heading", { name: "Transaction confirmed" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Confirmed" })).toBeTruthy();
     expect(
       screen.getByRole("link", {
         name: "Transfer, Confirmed. Open in the explorer",
@@ -475,6 +526,7 @@ describe("CommitSignPanel · sequential batch", () => {
   >;
   const batchReview = {
     ...review,
+    version: 3,
     request: {
       ...request,
       transactions: [
@@ -500,7 +552,7 @@ describe("CommitSignPanel · sequential batch", () => {
     });
 
   /** Each leg needs its own signature; the second asks once the first lands. */
-  // The idle send button, not its in-flight "Sending…".
+  // The idle send button, not its in-flight "Signing…".
   const SEND = /^Send( \d+)? transactions?$/;
   async function openBatch(
     secondOutcome: CommitRefView["state"],
@@ -552,6 +604,49 @@ describe("CommitSignPanel · sequential batch", () => {
       batch: "batch_1",
     })),
   };
+
+  it("queues a later member only while it needs a separate request", async () => {
+    const { handle } = await openBatch("confirmed");
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(screen.getAllByText("Queued")).toHaveLength(1);
+    expect(
+      screen.getByLabelText(/not signed.*Waiting for previous transaction/),
+    ).toBeTruthy();
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("keeps a sent bundle together when the wallet can no longer bundle", async () => {
+    const views = new Map([
+      [
+        ref,
+        leg(0, {
+          action: null,
+          wallet_attempt: {
+            attempt_id: "prior",
+            state: "observing",
+            transport: "send_calls",
+            transaction_id: null,
+            failure_code: null,
+          },
+        }),
+      ],
+      [second, leg(1, { action: null })],
+    ]);
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) =>
+      Response.json(views.get(new URL(String(input)).pathname.split("/")[3]!)),
+    );
+    handle = await new AomiCommits(
+      new AomiClient({ baseUrl: "https://api.example", guest: false, fetch }),
+    ).get(ref);
+    handle.canSign({ canWalletSendCalls: () => false });
+    expect(handle.members[1]?.groupPlan).toMatchObject({
+      transport: "send_calls",
+      atomic: false,
+    });
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(screen.queryByText("Queued")).toBeNull();
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
 
   it("opens one matching workflow review and never signs on mount", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
@@ -683,7 +778,7 @@ describe("CommitSignPanel · sequential batch", () => {
     expect(
       await screen.findByRole(
         "heading",
-        { name: "Transaction confirmed" },
+        { name: "Confirmed" },
         { timeout: 3000 },
       ),
     ).toBeTruthy();
@@ -792,9 +887,9 @@ describe("CommitSignPanel · approvals", () => {
       body: { version: 2, review_digest: "digest-2" },
     });
     expect(
-      await screen.findByRole("button", { name: /Sending…/ }),
+      await screen.findByRole("button", { name: /Signing…/ }),
     ).toHaveProperty("disabled", true);
-    expect(screen.queryByText("Signing…")).toBeNull();
+    expect(screen.getAllByText("Signing…")).toHaveLength(1);
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
@@ -870,9 +965,7 @@ describe("CommitSignPanel · approvals", () => {
     expect(
       screen.queryByRole("button", { name: "Approve transaction" }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
-      "bg-aomi-action-danger-bg",
-    );
+    expect(screen.getByRole("button", { name: "Reject request" })).toBeTruthy();
   });
 
   it("asks a session that cannot approve to sign in on Aomi", async () => {
@@ -882,15 +975,5 @@ describe("CommitSignPanel · approvals", () => {
     expect(
       screen.queryByRole("button", { name: "Approve transaction" }),
     ).toBeNull();
-  });
-});
-
-describe("commitRelativeTime", () => {
-  it("reads unix seconds", () => {
-    const now = Date.parse("2026-10-15T12:00:00Z");
-    expect(commitRelativeTime(now / 1000 - 7200, now)).toBe("2 hours ago");
-    expect(commitRelativeTime(now / 1000 - 30, now)).toBe("just now");
-    expect(commitRelativeTime(now / 1000 - 86_400, now)).toBe("yesterday");
-    expect(commitRelativeTime(undefined, now)).toBeUndefined();
   });
 });

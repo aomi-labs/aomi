@@ -72,7 +72,7 @@ describe("New agent wallet", () => {
   it("creates only the family picked", async () => {
     renderStep();
     fireEvent.click(chain("EVM"));
-    expect(screen.getByText(/You get one EVM address,/)).toBeInTheDocument();
+    expect(screen.getByText(/One EVM address,/)).toBeInTheDocument();
     await create();
     expect(bodies).toEqual([
       { id: expect.any(String), name: "Agent wallet", families: ["evm"] },

@@ -10,7 +10,16 @@ import type {
   LogRecord,
   TxRecord,
 } from "./fixtures/types";
-import type { TxStatus } from "./fixtures/types";
+import {
+  ago,
+  formatCount,
+  formatCredits,
+  formatDate,
+  formatMs,
+  formatPercent,
+  plural,
+} from "@aomi-labs/widget/controls";
+import { chainLabel } from "./format";
 
 export type LiveAgentDetailPayload = {
   detail: OperateAgentDetailResult;
@@ -26,32 +35,6 @@ export type LiveAgentDetailView = {
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-const numberLabel = (value: number | null, digits = 0) =>
-  finite(value) ? value.toFixed(digits) : "—";
-
-const percentLabel = (value: number | null) =>
-  finite(value) ? `${(value * 100).toFixed(1)}%` : "—";
-
-const durationLabel = (value: number | null) =>
-  finite(value) ? `${Math.round(value)} ms` : "—";
-
-function relativeTime(timestamp: number): string {
-  const seconds = Math.max(0, Math.floor(Date.now() / 1000) - timestamp);
-  if (seconds < 60) return "now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86_400)}d ago`;
-}
-
-function txStatus(status: string): TxStatus {
-  if (["confirmed", "landed", "success"].includes(status)) return "confirmed";
-  if (["submitted", "broadcast", "inflight"].includes(status))
-    return "submitted";
-  if (["failed", "rejected", "reverted", "expired"].includes(status))
-    return "failed";
-  return "created";
-}
-
 function transactionRow(tx: OperateTransaction, agent: string): TxRecord {
   const family: ChainFamily =
     tx.family === "svm" || (!tx.family && tx.slot) ? "svm" : "evm";
@@ -61,8 +44,8 @@ function transactionRow(tx: OperateTransaction, agent: string): TxRecord {
     ts: tx.createdAt,
     time: new Date(tx.createdAt * 1000).toISOString(),
     agent,
-    status: txStatus(tx.status),
-    chain: tx.chainName ?? String(tx.chainId || "—"),
+    status: tx.status,
+    chain: chainLabel(tx),
     from: tx.fromAddress,
     fromLabel: tx.fromLabel ?? tx.fromAddress,
     to: tx.toAddress,
@@ -86,7 +69,7 @@ function transactionRow(tx: OperateTransaction, agent: string): TxRecord {
     method: tx.method ?? undefined,
     transfers: tx.transfers ?? undefined,
     revertReason: tx.revertReason ?? undefined,
-    thread: "—",
+    thread: "–",
     externalTxId: tx.externalTxId,
     explorer: tx.explorerUrl ?? undefined,
   };
@@ -121,7 +104,10 @@ function toolsSummaryLabel(
   const errors = tools.every((row) => row.errors !== null)
     ? tools.reduce((sum, row) => sum + (row.errors ?? 0), 0)
     : null;
-  return `${calls ?? "—"} calls · ${errors ?? "—"} ${errors === 1 ? "error" : "errors"}`;
+  return [
+    calls === null ? "– calls" : plural(calls, "call"),
+    errors === null ? "– errors" : plural(errors, "error"),
+  ].join(" · ");
 }
 
 export function liveAgentDetailView(
@@ -158,40 +144,40 @@ export function liveAgentDetailView(
   const families = [...new Set(transactions.map((tx) => tx.family))];
 
   const health = payload.health?.metrics;
-  const activeUsers = numberLabel(detail.activeUsers24h);
-  const credits24h = numberLabel(detail.credits.credits24h, 2);
-  const creditsPerTurn = numberLabel(detail.credits.creditsPerTurn24h, 2);
+  const activeUsers = formatCount(detail.activeUsers24h);
+  const credits24h = formatCredits(detail.credits.credits24h);
+  const creditsPerTurn = formatCredits(detail.credits.creditsPerTurn24h);
   const p95 = finite(health?.p95LatencyMs)
-    ? durationLabel(health.p95LatencyMs)
+    ? formatMs(health.p95LatencyMs)
     : "No samples";
   const healthWindow = health?.windowSeconds
     ? `${health.windowSeconds / 3600}h`
     : "24h";
   const inflight = finite(health?.inflightRequests)
-    ? numberLabel(health.inflightRequests)
+    ? formatCount(health.inflightRequests)
     : "Unavailable";
   const chatErrors = finite(health?.errorRate)
-    ? percentLabel(health.errorRate)
+    ? formatPercent(health.errorRate)
     : "No samples";
-  const toolErrors = percentLabel(health?.toolErrorRate ?? null);
-  const txFailures = percentLabel(health?.txErrorRate ?? null);
+  const toolErrors = formatPercent(health?.toolErrorRate ?? null);
+  const txFailures = formatPercent(health?.txErrorRate ?? null);
 
   const realTools = detail.tools.map((tool) => ({
     tool: tool.tool,
     calls: tool.calls,
     errors: tool.errors,
-    errorRate: percentLabel(tool.errorRate),
-    p95: durationLabel(tool.p95Ms),
+    errorRate: formatPercent(tool.errorRate),
+    p95: formatMs(tool.p95Ms),
     last: tool.lastError
-      ? `${tool.lastError.message ?? "error"} · ${relativeTime(tool.lastError.occurredAt)}`
-      : "—",
+      ? `${tool.lastError.message ?? "error"} · ${ago(tool.lastError.occurredAt)}`
+      : "–",
     bad: finite(tool.errorRate) && tool.errorRate >= 0.1,
   }));
   const chatsHourly = detail.hourly.chats ?? [];
   const toolCallsHourly = detail.hourly.toolCalls ?? [];
   const creditsDaily = detail.credits.creditsDaily.length
     ? {
-        days: detail.credits.creditsDaily.map((row) => row.day),
+        days: detail.credits.creditsDaily.map((row) => formatDate(row.day)),
         values: detail.credits.creditsDaily.map((row) => row.credits),
       }
     : { days: [], values: [] };
@@ -209,7 +195,7 @@ export function liveAgentDetailView(
         detail.agent.status === "inactive"
           ? detail.agent.status
           : "inactive",
-      repo: detail.project?.repositoryLink || "—",
+      repo: detail.project?.repositoryLink || "–",
     },
     card: {
       requestsPerMinute: health?.requestsPerMinute ?? null,
@@ -229,8 +215,8 @@ export function liveAgentDetailView(
     detail: {
       funnel,
       funnelNote: [
-        `${numberLabel(detail.activeUsers24h)} active users`,
-        `${numberLabel(detail.funnel.txReverted24h)} reverted`,
+        `${formatCount(detail.activeUsers24h)} active users`,
+        `${formatCount(detail.funnel.txReverted24h)} reverted`,
       ],
       kpis: [
         {
@@ -254,7 +240,7 @@ export function liveAgentDetailView(
           sub: healthWindow,
         },
         {
-          label: "Inflight",
+          label: "Active",
           value: inflight,
           sub: "Active turns now",
         },
@@ -294,14 +280,14 @@ export function liveAgentDetailView(
               ] as [string, string],
             ]
           : []),
-        ["Cold start", durationLabel(detail.lifecycle.coldStartMs)],
-        ["Loaded instances", numberLabel(detail.lifecycle.loads24h)],
-        ["Evictions", numberLabel(detail.lifecycle.evictions24h)],
+        ["Cold start", formatMs(detail.lifecycle.coldStartMs)],
+        ["Loaded instances", formatCount(detail.lifecycle.loads24h)],
+        ["Evictions", formatCount(detail.lifecycle.evictions24h)],
       ],
       releases: (detail.archive?.deploys ?? []).map((deploy) => ({
         id: deploy.id,
         tag: deploy.tag,
-        when: relativeTime(deploy.at),
+        when: ago(deploy.at),
         current: false,
         note: deploy.sdkVersion
           ? `Archived · SDK ${deploy.sdkVersion}`

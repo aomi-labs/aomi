@@ -1,13 +1,13 @@
 "use client";
 
-import { aomiButton } from "@/ui/aomi/button";
+import { Notice } from "@/ui/aomi/notice";
 import { useState, type ReactNode } from "react";
 import Link from "@/ui/link";
 import type { MonthlyStatement } from "./types";
 import { useAccountOverview } from "@/account/account-overview";
 import { useUsageStatement } from "./use-usage-statement";
 import { ArrowLeftIcon, FunnelSimpleIcon } from "@/icons/ui-icons";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import {
   AllowanceSettlementSection,
   AgentGroup,
@@ -15,40 +15,20 @@ import {
   MODEL_COLS,
   OutcomeTable,
   SectionHeading,
-  SpendBreakdownSection,
   StatementSection,
   USAGE_MATRIX_HINT,
-  usd,
 } from "./usage-shared";
 import { shortAddress } from "@aomi-labs/client";
-import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { Menu } from "@/ui/aomi/menu";
 import { Segmented } from "@/ui/aomi/segmented";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { dataTable } from "@/ui/aomi/data-table";
+import { formatMonth, formatUsd } from "@/lib/format";
+import { MonthChart } from "./month-chart";
 
 type View = "byAgent" | "itemized";
 type Subject = "all" | "model" | "tool" | "onchain";
-
-/** `"2026-07"` → `"Jul 2026"` for the month picker. */
-function monthKeyShortLabel(key: string): string {
-  const [year, month] = key.split("-").map(Number);
-  const names = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-  return `${names[month - 1] ?? key} ${year}`;
-}
 
 const SUBJECTS: { id: Subject; label: string }[] = [
   { id: "all", label: "All" },
@@ -78,8 +58,13 @@ export function StatementView() {
 
   if (!month && statement.status !== "error") {
     return (
-      <div className="bg-aomi-bg flex h-screen">
-        <LoadingPane label="Loading statement" />
+      <div className="bg-aomi-bg h-screen">
+        <LoadingRows
+          label="Loading statement"
+          header
+          rows={6}
+          className="mx-auto max-w-4xl px-6 py-8"
+        />
       </div>
     );
   }
@@ -91,20 +76,14 @@ export function StatementView() {
           <div className="mx-auto flex max-w-4xl flex-col gap-6 px-6 py-8">
             <Link
               href="/"
-              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 type-meta transition-colors"
+              className="text-aomi-muted hover:text-aomi-fg type-meta flex w-fit items-center gap-1.5 transition-colors"
             >
               <ArrowLeftIcon size={14} />
               Back to chat
             </Link>
-            <p className="text-aomi-danger type-meta">
-              {statement.error ?? "Couldn't load the statement."}{" "}
-              <button
-                onClick={statement.retry}
-                className={aomiButton({ size: "sm" })}
-              >
-                Retry
-              </button>
-            </p>
+            <Notice onRetry={statement.retry}>
+              {statement.error ?? "Couldn’t load the statement."}
+            </Notice>
           </div>
         </div>
       </div>
@@ -114,7 +93,7 @@ export function StatementView() {
   const { summary } = month;
   const identityLine = overview
     ? (overview.user.verified_email ?? overview.user.user_id)
-    : "—";
+    : "–";
   const identityKey = overview?.user.public_key;
   return (
     <div className="h-screen overflow-y-auto">
@@ -123,15 +102,13 @@ export function StatementView() {
           <header className="flex flex-col gap-5">
             <Link
               href="/"
-              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 type-meta transition-colors"
+              className="text-aomi-muted hover:text-aomi-fg type-meta flex w-fit items-center gap-1.5 transition-colors"
             >
               <ArrowLeftIcon size={14} />
               Back to chat
             </Link>
             <div className="flex flex-col gap-1">
-              <h1 className="type-title-page">
-                Usage statement
-              </h1>
+              <h1 className="type-title-page">Usage statement</h1>
               <span className="text-aomi-muted type-meta">
                 {identityLine}
                 {identityKey && (
@@ -146,19 +123,19 @@ export function StatementView() {
             </div>
 
             <StatementPeriodHero totalUsd={summary.totalUsd}>
-              <PillDropdown
+              <Menu
                 label="Statement period"
                 value={statement.selectedKey}
                 options={statement.monthKeys.map((key) => ({
                   id: key,
-                  label: monthKeyShortLabel(key),
+                  label: formatMonth(`${key}-01`),
                 }))}
                 onChange={selectMonth}
               />
             </StatementPeriodHero>
           </header>
 
-          <SpendBreakdownSection month={month} />
+          <MonthChart month={month} />
 
           <AllowanceSettlementSection
             month={month}
@@ -187,7 +164,7 @@ export function StatementView() {
                 ]}
               />
 
-              <PillDropdown
+              <Menu
                 label="Filter by agent"
                 align="end"
                 value={agentFilter}
@@ -247,9 +224,9 @@ function StatementPeriodHero({
       </div>
       <div className="shrink-0 text-right">
         <span className="type-title-page font-mono tabular-nums">
-          {usd(totalUsd)}
+          {formatUsd(totalUsd)}
         </span>
-        <span className="text-aomi-muted mt-1 block type-label">
+        <span className="text-aomi-muted type-label mt-1 block">
           Total spend
         </span>
       </div>
@@ -337,8 +314,8 @@ function ItemizedContent({
       {showSectionA && (
         <StatementSection
           title="Compute · off-chain"
-          subtitle="AI models + agent tool calls, in credits"
-          total={usd(sectionATotal)}
+          subtitle="In credits"
+          total={formatUsd(sectionATotal)}
         >
           {showModels && (
             <div
@@ -368,18 +345,20 @@ function ItemizedContent({
         <StatementSection
           title="On-chain fees"
           subtitle="paid in the flowed token, on your own transactions"
-          total={usd(sectionBTotal)}
+          total={formatUsd(sectionBTotal)}
         >
           <OutcomeTable pairs={outcomePairs} />
         </StatementSection>
       )}
 
-      <div className={`${listGroupClass} flex items-center justify-between px-4 py-3.5`}>
+      <div
+        className={`${listGroupClass} flex items-center justify-between px-4 py-3.5`}
+      >
         <span className="type-row font-semibold">
           {filtersActive ? "Filtered total" : `Total · ${period.periodLabel}`}
         </span>
         <span className="type-section font-mono tabular-nums">
-          {usd(
+          {formatUsd(
             filtersActive ? sectionATotal + sectionBTotal : summary.totalUsd,
           )}
         </span>
@@ -387,16 +366,16 @@ function ItemizedContent({
 
       {!filtersActive && (
         <div className={`${listGroupClass} flex flex-col gap-2.5 p-4`}>
-          <span className="type-meta font-semibold">
-            Where your money went
-          </span>
-          <div className="flex flex-col gap-2 type-meta">
+          <span className="type-meta font-semibold">Where your money went</span>
+          <div className="type-meta flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span>Aomi · model compute on managed/builtin</span>
-              <span className="font-mono tabular-nums">{usd(aomiTotal)}</span>
+              <span>Aomi · models</span>
+              <span className="font-mono tabular-nums">
+                {formatUsd(aomiTotal)}
+              </span>
             </div>
             <div className="flex flex-col gap-1">
-              <span>The agents · tool + outcome fees</span>
+              <span>Agent fees</span>
               <div className="border-aomi-border flex flex-col gap-1 border-l pl-3">
                 {agentRecipients.map((a) => (
                   <div
@@ -405,7 +384,7 @@ function ItemizedContent({
                   >
                     <span>{a.name}</span>
                     <span className="text-aomi-fg font-mono tabular-nums">
-                      {usd(a.amount)}
+                      {formatUsd(a.amount)}
                     </span>
                   </div>
                 ))}
@@ -413,13 +392,9 @@ function ItemizedContent({
             </div>
             <div className="text-aomi-muted flex items-center justify-between">
               <span>Your model provider</span>
-              <span>None (would show for BYOK)</span>
+              <span>–</span>
             </div>
           </div>
-          <span className="text-aomi-muted type-label">
-            These tool and outcome fees also appear on the agents&apos; own
-            builder statements as Aomi&apos;s take.
-          </span>
         </div>
       )}
     </div>

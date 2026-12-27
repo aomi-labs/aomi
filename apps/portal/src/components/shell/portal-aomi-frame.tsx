@@ -10,9 +10,9 @@ import {
 import { useHydrated } from "@tanstack/react-router";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
+import { TopNotice } from "@/components/shell/top-notice";
 import { usePortalOnboarding } from "./use-onboarding";
 import {
-  AomiButton,
   DEFAULT_SIDEBAR_PRODUCTS,
   getBackendUrl,
   HeaderControls,
@@ -26,6 +26,7 @@ import {
   type AomiPage,
   type SettingsTab,
   type WalletAccountMenuOptions,
+  AomiButton,
 } from "@aomi-labs/widget/host-composition";
 import { identifyAccount } from "@aomi-labs/app-kit/analytics";
 import { useAomiRuntime } from "@aomi-labs/react";
@@ -432,26 +433,27 @@ export function PortalAomiFrame() {
       className="bg-background relative h-full w-full overflow-hidden"
     >
       {identity.kind === "error" && (
-        <div role="alert">
-          Could not verify your session.{" "}
-          <AomiButton onClick={() => void refreshAccount?.()}>Retry</AomiButton>
-        </div>
+        <TopNotice onRetry={() => void refreshAccount?.()}>
+          Couldn’t check your session.
+        </TopNotice>
       )}
       {handoffMismatch && (
-        <div
-          role="alert"
-          className="bg-background border-border z-toast rounded-card shadow-popover absolute inset-x-4 top-4 border p-4"
+        <TopNotice
+          tone="warning"
+          action={
+            <AomiButton
+              variant="ghost"
+              size="sm"
+              className="-my-1.5 -mr-1.5 text-current"
+              onClick={() => setHandoffMismatch(false)}
+            >
+              Dismiss
+            </AomiButton>
+          }
         >
           Your Aomi account changed while opening this page. Return to the
           Fuzzer and choose an account again before adding credits.
-          <AomiButton
-            size="sm"
-            className="ml-3 h-auto py-1"
-            onClick={() => setHandoffMismatch(false)}
-          >
-            Dismiss
-          </AomiButton>
-        </div>
+        </TopNotice>
       )}
       <div data-testid="portal-frame-content" className="h-full w-full">
         <AomiFrame.Root
@@ -483,7 +485,7 @@ export function PortalAomiFrame() {
           walletFamilies={["evm", "solana"]}
           walletConnectLabel="Sign in"
           walletAccountMenu={walletAccountMenu}
-          className="portal-aomi-frame aui-suggestions-grid rounded-none border-0 shadow-none"
+          className="portal-aomi-frame aui-suggestions-marquee rounded-none border-0 shadow-none"
           clientOptions={clientOptions}
         >
           <PortalFrameContents

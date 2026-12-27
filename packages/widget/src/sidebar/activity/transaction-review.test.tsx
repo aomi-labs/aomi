@@ -71,7 +71,9 @@ describe("TransactionReview labels", () => {
       { submitting: true },
     ]) {
       const { container } = show(transactions(1), props);
-      expect(screen.getByRole("button", { name: "Reject" })).toHaveClass("border-aomi-action-danger-line");
+      expect(screen.getByRole("button", { name: "Reject" })).toHaveClass(
+        "border-aomi-action-danger-line",
+      );
       expect(container.querySelectorAll("footer button")).toHaveLength(2);
       cleanup();
     }
@@ -79,7 +81,9 @@ describe("TransactionReview labels", () => {
 
   it("offers only solid Reject request when policy refuses approval", () => {
     const { container } = show(transactions(1), { approveHidden: true });
-    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass("bg-aomi-action-danger-bg");
+    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
+      "bg-aomi-action-danger-bg",
+    );
     expect(container.querySelectorAll("footer button")).toHaveLength(1);
   });
 
@@ -93,7 +97,10 @@ describe("TransactionReview labels", () => {
           index === 0 ? { ...leg, expires_at: 1 } : leg,
         ),
       },
-      { status: "This quote expired. Ask for a fresh one.", onApproveAll: vi.fn() },
+      {
+        status: "This quote expired. Ask for a fresh one.",
+        onApproveAll: vi.fn(),
+      },
     );
     expect(screen.getAllByText(/quote expired/i)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
@@ -109,9 +116,14 @@ describe("TransactionReview labels", () => {
     ).toBeEnabled();
     cleanup();
     show(transactions(3));
-    expect(
-      screen.getByRole("button", { name: "Send 3 transactions" }),
-    ).toBeEnabled();
+    const send = screen.getByRole("button", { name: "Send 3 transactions" });
+    expect(send).toBeEnabled();
+    expect(within(send).getByText("Send 3")).toHaveClass(
+      "@max-[14.5rem]/review:inline",
+    );
+    expect(within(send).getByText("Send 3 transactions")).toHaveClass(
+      "@max-[14.5rem]/review:hidden",
+    );
     cleanup();
     show(message, { approving: true });
     expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
@@ -135,7 +147,7 @@ describe("TransactionReview labels", () => {
         {...queued}
       />,
     );
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Working/ })).toBeNull();
   });
@@ -260,6 +272,65 @@ describe("TransactionReview labels", () => {
     expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
   });
 
+  it("says a safety finding and the same simulation warning once, and waits for the check", () => {
+    const request = transactions(1);
+    if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
+    const finding = {
+      id: "f1",
+      severity: "warning",
+      message: "This contract is new.",
+    };
+    const { container } = show(
+      {
+        ...request,
+        transactionSafety: {
+          assessment: { coverage: "generic", findings: [finding] },
+          decision: { eligibility: "waiting", reasonCode: "pending" },
+          authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+        },
+      } as unknown as WalletActionRequest,
+      { notices: ["This contract is new."], approveHref: "https://aomi.dev" },
+    );
+    expect(screen.getAllByText("This contract is new.")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Checking…" })).toBeDisabled();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(container.querySelectorAll("footer button")).toHaveLength(2);
+  });
+
+  it("leaves a limited approval to the card and still warns about the rest", () => {
+    const request = transactions(1);
+    show({
+      ...request,
+      transactionSafety: {
+        assessment: {
+          coverage: "generic",
+          findings: [
+            {
+              id: "f1",
+              code: "bounded_approval_exposure",
+              severity: "warning",
+              message: "Approval leaves a nonzero spending allowance",
+            },
+            {
+              id: "f2",
+              code: "unknown_contract",
+              severity: "warning",
+              message: "This contract is new.",
+            },
+          ],
+          limitations: [],
+        },
+        decision: {
+          eligibility: "eligible",
+          reasonCode: "no_critical_findings",
+        },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+      },
+    } as unknown as WalletActionRequest);
+    expect(screen.queryByText(/nonzero spending allowance/)).toBeNull();
+    expect(screen.getByText("This contract is new.")).toBeVisible();
+  });
+
   it("limited_coverage_reason_shown_beside_approve", () => {
     const request = transactions(1);
     show({
@@ -301,7 +372,7 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("Simulation passed")).toBeInTheDocument();
     // Simulation and coverage share one line; the reason opens on a click.
     const checks = screen.getByRole("button", {
-      name: /Simulation passed.*Limited coverage/,
+      name: /Simulation passed.*Partial coverage/,
     });
     expect(checks).toHaveAttribute("aria-expanded", "false");
     expect(
@@ -320,7 +391,7 @@ describe("TransactionReview labels", () => {
     ).toBeEnabled();
     cleanup();
     show(request);
-    expect(screen.queryByText(/Limited coverage/)).toBeNull();
+    expect(screen.queryByText(/Partial coverage/)).toBeNull();
   });
 });
 
@@ -356,9 +427,9 @@ describe("TransactionReview labels stay on one line", () => {
     expect(screen.queryByText(/signatures/)).toBeNull();
   });
 
-  it("says Sending… while a send is out, whatever the caller calls it", () => {
+  it("says Signing… while a send is out, whatever the caller calls it", () => {
     show(transactions(1), { approving: true });
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
   });
 
   it("splits into Send 1 of 3 | Send all, short form 1 of 3", () => {
@@ -377,12 +448,9 @@ describe("TransactionReview labels stay on one line", () => {
   it("names the checks in full and shows the short form when narrow", () => {
     show(transactions(1));
     const checks = screen.getByRole("button", {
-      name: "Simulation passed · No guard coverage",
+      name: "Simulation passed · No coverage",
     });
-    expect(checks).toHaveAttribute(
-      "title",
-      "Simulation passed · No guard coverage",
-    );
+    expect(checks).toHaveAttribute("title", "Simulation passed · No coverage");
     expect(checks.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(within(checks).getByText("Passed")).toHaveAttribute(
       "aria-hidden",

@@ -1,4 +1,5 @@
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
+import { RollingNumber } from "@/ui/aomi/rolling-number";
 
 /**
  * The account chip's compact summary: plan · allowance ring · dollars you can
@@ -27,7 +28,9 @@ export function AccountStatusLine({
       {allowanceLeft !== undefined ? (
         <AllowanceRing left={allowanceLeft} size={11} className="mx-px" />
       ) : null}
-      <span title="Available to spend">{creditsLine}</span>
+      <span title="Available to spend">
+        <RollingNumber value={creditsLine} />
+      </span>
     </span>
   );
 }

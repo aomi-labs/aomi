@@ -116,6 +116,22 @@ it.each(["Compare yields", "Review USDC allowance for Permit2 on Base"])(
   },
 );
 
+it("shows the full message only when it says more than its label", async () => {
+  render(
+    <Fixture
+      source={
+        "Done.\n\n{{prompt:Retry withdrawal|Retry the Aave USDC withdrawal on Arbitrum}}\n{{prompt:Preview Kamino|Preview lending 300 USDC in the Kamino vault}}"
+      }
+    />,
+  );
+  expect(
+    await screen.findByRole("button", { name: "Retry withdrawal" }),
+  ).toHaveAttribute("title", "Retry the Aave USDC withdrawal on Arbitrum");
+  expect(
+    screen.getByText("Preview lending 300 USDC in the Kamino vault"),
+  ).toBeVisible();
+});
+
 it.each(["old", "busy", "review", "disabled"])(
   "suppresses suggestions while %s",
   async (mode) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useState, type ReactNode } from "react";
 import {
   ActionsMenu,
@@ -11,13 +12,11 @@ import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 /** A popup's ⋯ menu, with removal behind one confirmation. */
 export function RemovalMenu({
   subject,
-  verb,
   items,
   description,
   remove,
 }: {
   subject: string;
-  verb: "Delete" | "Remove";
   items: MenuItem[];
   description: ReactNode;
   /** Resolves with a message when nothing was removed. */
@@ -33,7 +32,7 @@ export function RemovalMenu({
         items={[
           ...items,
           {
-            label: `${verb} ${subject.toLowerCase()}`,
+            label: `Delete ${subject.toLowerCase()}`,
             icon: TrashIcon,
             danger: true,
             onSelect: () => {
@@ -44,11 +43,10 @@ export function RemovalMenu({
         ]}
       />
       <ConfirmDialog
-        title={`${verb} ${subject.toLowerCase()}?`}
+        title={`Delete ${subject.toLowerCase()}?`}
         description={description}
         tone="danger"
-        confirmLabel={verb}
-        busyLabel={verb === "Delete" ? "Deleting…" : "Removing…"}
+        confirmLabel="Delete"
         closeOnConfirm={false}
         open={open}
         onOpenChange={setOpen}
@@ -62,11 +60,7 @@ export function RemovalMenu({
           if (!failure) setOpen(false);
         }}
       >
-        {error && (
-          <p role="alert" className="type-meta text-aomi-danger">
-            {error}
-          </p>
-        )}
+        {error && <Notice>{error}</Notice>}
       </ConfirmDialog>
     </>
   );

@@ -1,7 +1,17 @@
+import {
+  MenuDivider,
+  MenuRow,
+  MenuRowBody,
+  menuRowClass,
+  formatUsd,
+  LoadingLine,
+  MarkerGroup,
+  usePageFade,
+  SidebarMarker,
+} from "@aomi-labs/widget/controls";
 import { usePublisher } from "@/features/packages/hooks";
 import { cn } from "@aomi-labs/widget";
 import {
-  aomiButton,
   DEFAULT_SIDEBAR_PRODUCTS,
   ProductSwitcher,
   accountCardClass,
@@ -37,6 +47,7 @@ import {
   TagIcon,
   XIcon,
 } from "@aomi-labs/widget/icons";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Aomi } from "@aomi-labs/client";
@@ -54,7 +65,6 @@ import {
   type GitHubAccountState,
 } from "@/components/control-plane/github-session-context";
 import { SignInScreen } from "@/components/control-plane/sign-in-screen";
-import { ToastProvider } from "@/components/control-plane/toast";
 import { launch, signOutGitHub } from "@/lib/launch-client";
 
 type NavItem = {
@@ -101,7 +111,7 @@ const navGroups: NavGroup[] = [
     title: "Account",
     items: [
       { label: "Keys", href: "/keys", icon: KeyIcon },
-      { label: "Provider", href: "/model-keys", icon: CpuIcon },
+      { label: "Models", href: "/model-keys", icon: CpuIcon },
       { label: "Channels", href: "/channels", icon: BroadcastIcon },
       { label: "Settings", href: "/settings", icon: GearSixIcon, public: true },
     ],
@@ -158,9 +168,6 @@ function Avatar({ account }: { account: GitHubAccountState }) {
   );
 }
 
-const MENU_ITEM =
-  "aomi-menu-row text-aomi-fg flex w-full items-center gap-2 px-2 py-1.5 type-meta transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:text-aomi-muted";
-
 /** The account card at the foot of the sidebar; it opens the account menu upward. */
 function AccountCard({
   account,
@@ -172,6 +179,7 @@ function AccountCard({
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -182,7 +190,7 @@ function AccountCard({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  // The same account card as Chat's (`dual-wallet-bar.tsx`).
+  // The same account row as Chat's (`dual-wallet-bar.tsx`).
   const card = cn(
     accountCardClass,
     "flex w-full items-center gap-2.5 text-left",
@@ -215,8 +223,17 @@ function AccountCard({
   }
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      className="relative"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        setOpen(false);
+        trigger.current?.focus();
+      }}
+    >
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-label="Account menu"
@@ -226,7 +243,11 @@ function AccountCard({
         <Avatar account={account} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate type-meta font-medium leading-none">
-            {account.loading ? "Loading…" : (account.githubLogin ?? "GitHub")}
+            {account.loading ? (
+              <LoadingLine className="w-20" />
+            ) : (
+              (account.githubLogin ?? "GitHub")
+            )}
           </span>
           <span className="text-aomi-muted type-label leading-none">
             Builder · GitHub
@@ -235,41 +256,35 @@ function AccountCard({
         <CaretUpDownIcon className="text-aomi-muted size-4 shrink-0" />
       </button>
       {open ? (
-        <div className="aomi-menu-panel z-popover absolute inset-x-0 bottom-full mb-2 flex flex-col p-1">
+        <div className="aomi-menu-panel animate-in-pop z-popover absolute inset-x-0 bottom-full mb-2 flex flex-col p-1.5">
           {account.githubLogin ? (
             <a
               href={`https://github.com/${encodeURIComponent(account.githubLogin)}`}
               target="_blank"
               rel="noreferrer"
-              className={MENU_ITEM}
+              className={menuRowClass}
             >
-              <GithubLogoIcon />
-              GitHub profile
+              <MenuRowBody label="GitHub profile" leading={<GithubLogoIcon />} />
             </a>
           ) : null}
-          <Link href="/settings" preload={false} className={MENU_ITEM}>
-            <GearSixIcon />
-            Settings
+          <Link href="/settings" preload={false} className={menuRowClass}>
+            <MenuRowBody label="Settings" leading={<GearSixIcon />} />
           </Link>
           <a
             href="https://aomi.dev"
             target="_blank"
             rel="noreferrer"
-            className={MENU_ITEM}
+            className={menuRowClass}
           >
-            <HouseIcon />
-            Home page
+            <MenuRowBody label="Home page" leading={<HouseIcon />} />
           </a>
-          <div className="bg-aomi-border -mx-1 my-1 h-px" />
-          <button
-            type="button"
-            onClick={signOut}
+          <MenuDivider />
+          <MenuRow
+            label={signingOut ? "Signing out" : "Sign out"}
+            leading={<SignOutIcon />}
             disabled={signingOut}
-            className={MENU_ITEM}
-          >
-            <SignOutIcon />
-            {signingOut ? "Signing out" : "Sign out"}
-          </button>
+            onClick={signOut}
+          />
         </div>
       ) : null}
     </div>
@@ -301,8 +316,9 @@ function Sidebar({
       </div>
       <nav
         aria-label="Build"
-        className="aomi-scroll-hidden flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
+        className="aomi-scroll-hidden isolate flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
       >
+        <MarkerGroup>
         {signedIn ? (
           <ControlPlaneLink
             href={newItem.href}
@@ -336,9 +352,10 @@ function Sidebar({
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       sidebarRowClass,
-                      "text-aomi-fg data-active:font-medium flex items-center gap-2 px-3 md:h-8 max-md:py-2 type-row font-normal",
+                      "text-aomi-fg data-active:font-medium flex items-center gap-2 px-3 type-row font-normal max-md:py-2 md:h-8",
                     )}
                   >
+                    {active ? <SidebarMarker /> : null}
                     <Icon className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">
                       {item.label}
@@ -349,6 +366,7 @@ function Sidebar({
             </div>
           );
         })}
+        </MarkerGroup>
       </nav>
       <div className={sidebarFooterClass}>
         <AccountCard account={account} onSignedOut={onSignedOut} />
@@ -357,13 +375,14 @@ function Sidebar({
   );
 }
 
-/** The top bar title: the page's name, or `Section / name` under a section. */
+/** The top bar is the page's title: its name, or `Section / name` under a
+ * section, whose page then has the full title. */
 function TopBarTitle({ pathname }: { pathname: string }) {
   const item = activeItem(pathname);
   if (!item) return null;
   const rest = pathname.slice(item.href.length + 1);
   if (!item.detail || !rest)
-    return <span className="type-row font-normal">{item.label}</span>;
+    return <h1 className="type-title truncate">{item.label}</h1>;
   return (
     <span className="flex min-w-0 items-center gap-2 type-row font-normal">
       <Link href={item.href} className="text-aomi-muted hover:text-aomi-fg">
@@ -375,23 +394,20 @@ function TopBarTitle({ pathname }: { pathname: string }) {
   );
 }
 
-const TOP_BUTTON = cn(
-  aomiButton({ size: "icon", variant: "ghost" }),
-  "text-aomi-muted hover:bg-aomi-hover",
-);
+const TOP_BUTTON =
+  "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control flex size-8 items-center justify-center transition-colors [&_svg]:size-4.5";
 
 export function ControlPlaneShell({ children }: { children: React.ReactNode }) {
   return (
     <GitHubSessionProvider>
-      <ToastProvider>
-        <ControlPlaneShellContent>{children}</ControlPlaneShellContent>
-      </ToastProvider>
+      <ControlPlaneShellContent>{children}</ControlPlaneShellContent>
     </GitHubSessionProvider>
   );
 }
 
 function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
+  const main = usePageFade<HTMLElement>(pathname);
   const [expanded, setExpanded] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { account, setAccount } = useGitHubSession();
@@ -415,7 +431,11 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
 
   // Pages that need a session wait for its status, so a signed-out visitor
   // never sees the console before the sign-in screen.
-  if (!account.signedIn && !activeItem(pathname)?.public)
+  // Billing is the one settings page that reads the builder's account.
+  if (
+    !account.signedIn &&
+    (!activeItem(pathname)?.public || pathname === "/settings/billing")
+  )
     return account.loading ? (
       <div className="bg-aomi-bg h-screen" aria-busy="true" />
     ) : (
@@ -439,34 +459,28 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
         </aside>
       ) : null}
 
-      {mobileOpen ? (
-        <div className="z-modal fixed inset-0 flex lg:hidden">
-          <aside className="border-aomi-border bg-aomi-well flex h-full w-[252px] flex-col border-r">
+      <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="z-modal bg-aomi-backdrop backdrop-blur-aomi data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 duration-slow fixed inset-0 lg:hidden" />
+          <Dialog.Content
+            aria-describedby={undefined}
+            className="border-aomi-border bg-aomi-well text-aomi-fg z-modal data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left duration-slow ease-aomi fixed inset-y-0 left-0 flex w-[252px] flex-col border-r outline-none lg:hidden"
+          >
+            <Dialog.Title className="sr-only">Menu</Dialog.Title>
             <Sidebar
               pathname={pathname}
               account={account}
               onSignedOut={onSignedOut}
               onNavigate={() => setMobileOpen(false)}
               closeButton={
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen(false)}
-                  aria-label="Close menu"
-                  className={TOP_BUTTON}
-                >
-                  <XIcon className="size-4.5" />
-                </button>
+                <Dialog.Close aria-label="Close menu" className={TOP_BUTTON}>
+                  <XIcon />
+                </Dialog.Close>
               }
             />
-          </aside>
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            className="h-full flex-1 bg-aomi-backdrop backdrop-blur-aomi"
-            aria-label="Close sidebar"
-          />
-        </div>
-      ) : null}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="border-aomi-border flex h-14 shrink-0 items-center gap-2 border-b px-4">
@@ -474,17 +488,17 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-label={expanded ? "Hide sidebar" : "Show sidebar"}
-            className={cn(TOP_BUTTON, "hidden size-7 lg:flex")}
+            className={cn(TOP_BUTTON, "hidden size-7 lg:flex [&_svg]:size-4")}
           >
-            <SidebarSimpleIcon className="size-4" />
+            <SidebarSimpleIcon />
           </button>
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
-            className={cn(TOP_BUTTON, "size-7 lg:hidden")}
+            className={cn(TOP_BUTTON, "size-7 lg:hidden [&_svg]:size-4")}
           >
-            <SidebarSimpleIcon className="size-4" />
+            <SidebarSimpleIcon />
           </button>
           <TopBarTitle pathname={pathname} />
           <div className="ml-auto flex items-center gap-2.5">
@@ -495,7 +509,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
               title="Search (⌘K)"
               className={TOP_BUTTON}
             >
-              <MagnifyingGlassIcon className="size-4.5" />
+              <MagnifyingGlassIcon />
             </button>
             <a
               href="https://aomi.dev/docs"
@@ -505,9 +519,9 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
               title="Docs"
               className={TOP_BUTTON}
             >
-              <BookOpenIcon className="size-4.5" />
+              <BookOpenIcon />
             </a>
-            <ColorThemeToggle className="text-aomi-muted [&_svg]:size-4.5" />
+            <ColorThemeToggle className={TOP_BUTTON} />
           </div>
         </header>
         {account.expired && (
@@ -533,24 +547,20 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
           >
             <p>
               Your builder balance is{" "}
-              {new Intl.NumberFormat("en-US", {
-                style: "currency",
-                currency: "USD",
-              }).format(-builderDebt / 1_000_000)}
-              . Deploys are blocked and your live agents can’t answer chats
-              until you add credits.
+              {formatUsd(-builderDebt / 1_000_000)}
+              . Agents can’t answer until you add funds.
             </p>
             {pathname !== "/settings/billing" ? (
               <Link
                 href="/settings/billing"
                 className="shrink-0 font-medium text-aomi-danger underline underline-offset-4"
               >
-                Add credits
+                Add funds
               </Link>
             ) : null}
           </div>
         ) : null}
-        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <main ref={main} className="min-h-0 flex-1 overflow-y-auto">{children}</main>
         <CommandPalette publisher={account.signedIn ? inventory.data : undefined} loading={account.signedIn && inventory.isPending} failed={account.signedIn && inventory.isError} />
       </div>
     </div>

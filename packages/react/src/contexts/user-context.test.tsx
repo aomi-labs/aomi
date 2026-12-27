@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { createRef, forwardRef, useImperativeHandle } from "react";
 
@@ -15,6 +15,7 @@ Harness.displayName = "Harness";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 function renderHarness() {
@@ -26,6 +27,65 @@ function renderHarness() {
   );
   return ref;
 }
+
+describe("ExtUserProvider device time", () => {
+  function device() {
+    const ref = createRef<Handle>();
+    render(
+      <ExtUserProvider includeDeviceTimeZone>
+        <ExtUserProvider>
+          <Harness ref={ref} />
+        </ExtUserProvider>
+      </ExtUserProvider>,
+    );
+    return ref;
+  }
+
+  it("only sends an opted-in browser zone without saving it as a preference", () => {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    const clock = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({ ...options, timeZone: "Europe/Dublin" });
+    expect(renderHarness().current!.getUserState().ext).toBeUndefined();
+    const ref = device();
+    const first = ref.current!.getUserState();
+    expect(first.ext).toEqual({ device_tz: "Europe/Dublin" });
+    expect(first.preferences).toBeUndefined();
+    expect(ref.current!.user.ext).toBeUndefined();
+    act(() =>
+      ref.current!.setUser({ evm: { address: "0xAlice" }, ext: { key: 1 } }),
+    );
+    act(() => ref.current!.setUser({ connection: { is_connected: false } }));
+    clock.mockReturnValue({ ...options, timeZone: "Asia/Tokyo" });
+    expect(ref.current!.getUserState().ext).toEqual({
+      key: 1,
+      device_tz: "Asia/Tokyo",
+    });
+    expect(first.ext).toEqual({ device_tz: "Europe/Dublin" });
+  });
+
+  it("respects host choices and tolerates missing browser information", () => {
+    const ref = device();
+    const clock = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockImplementation(() => {
+        throw new Error("unavailable");
+      });
+    expect(ref.current!.getUserState().ext).toBeUndefined();
+    clock.mockRestore();
+    act(() =>
+      ref.current!.setUser({ preferences: { schedule: { tz: "UTC" } } }),
+    );
+    expect(ref.current!.getUserState().ext).toBeUndefined();
+    act(() =>
+      ref.current!.setUser({ preferences: { schedule: { tz: null } } }),
+    );
+    expect(ref.current!.getUserState().ext).toBeUndefined();
+    const other = device();
+    act(() => other.current!.setUser({ ext: { device_tz: "UTC" } }));
+    expect(other.current!.getUserState().ext?.device_tz).toBe("UTC");
+  });
+});
 
 describe("ExtUserProvider.setUser", () => {
   it("keeps a selected transaction account across a connection-less identity refresh", () => {

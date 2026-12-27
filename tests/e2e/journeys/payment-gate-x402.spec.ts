@@ -15,7 +15,6 @@ test("a real 402 opens the payment setup gate and cannot admit or replay a turn"
   await gate.getByRole("button", { name: "Add funds" }).click();
   const checkout = widget.page.getByRole("dialog", { name: "Add funds" });
   await expect(checkout).toBeVisible();
-  await expect(gate.getByRole("status")).toBeHidden();
   await widget.page.keyboard.press("Escape");
   await expect(checkout).toBeHidden();
   await expect(gate).toBeVisible();

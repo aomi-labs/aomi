@@ -1,6 +1,11 @@
-import type { Action as WalletAction, SessionAction as Action, ActionResult } from "../agent/types";
+import type {
+  Action as WalletAction,
+  SessionAction as Action,
+  ActionResult,
+} from "../agent/types";
 import type { CommitController, CommitView } from "../commits";
 import { TypedEventEmitter } from "../event";
+import { replacesAction } from "../session/action-ack";
 import {
   canExecute,
   execute,
@@ -53,7 +58,7 @@ export class ActionHandler extends TypedEventEmitter<ActionHandlerEvents> {
 
   ingest(action: Action): boolean {
     const previous = this.actions.get(action.id);
-    if (previous && previous.revision >= action.revision) return false;
+    if (previous && !replacesAction(previous, action)) return false;
     this.actions.set(action.id, action);
 
     const attempt = this.attempts.get(action.id);
@@ -77,7 +82,9 @@ export class ActionHandler extends TypedEventEmitter<ActionHandlerEvents> {
   }
 
   all(): readonly WalletAction[] {
-    return this.snapshot.filter((action): action is WalletAction => action.request.type !== "user_input");
+    return this.snapshot.filter(
+      (action): action is WalletAction => action.request.type !== "user_input",
+    );
   }
 
   includingUserInput(): readonly Action[] {
@@ -185,7 +192,10 @@ export class ActionHandler extends TypedEventEmitter<ActionHandlerEvents> {
       throw new Error(
         "Durable transactions report outcomes through Commit Service",
       );
-    if (result.status === "signed" && requiresSignatureAdmission(action.request))
+    if (
+      result.status === "signed" &&
+      requiresSignatureAdmission(action.request)
+    )
       throw new Error(MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE);
     const attempt =
       current ??

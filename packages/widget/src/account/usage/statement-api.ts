@@ -9,6 +9,7 @@
  */
 
 import type { AomiAccount } from "@aomi-labs/client";
+import { formatDate } from "@/lib/format";
 import type { AgentUsageEntry, MonthlyStatement } from "./types";
 
 type FundingKind = "platform" | "user_key" | "builder_key";
@@ -20,6 +21,8 @@ export type UsageCharge = {
   inputTokens: number;
   outputTokens: number;
   funding: FundingKind;
+  /** Unix seconds. */
+  occurredAt: number;
   grossMicrousd: number;
   includedMicrousd: number;
   creditsMicrousd: number;
@@ -44,6 +47,31 @@ export function monthRange(monthKey: string): { from: string; to: string } {
 export function currentMonthKey(now = new Date()): string {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 }
+
+/** One number per UTC day, up to today in the current month. */
+function dailyUsd(
+  monthKey: string,
+  rows: readonly UsageCharge[],
+  now = new Date(),
+): number[] {
+  const { from, to } = monthRange(monthKey);
+  const days =
+    monthKey === currentMonthKey(now) ? now.getUTCDate() : Number(to.slice(-2));
+  const micro = Array.from({ length: days }, () => 0);
+  for (const row of rows) {
+    const day = Math.floor(
+      (row.occurredAt - Date.parse(`${from}T00:00:00Z`) / 1000) / 86_400,
+    );
+    if (day in micro) micro[day]! += row.grossMicrousd;
+  }
+  return micro.map((value) => value / 1_000_000);
+}
+
+/** "Dec 4": the day a bar of `daily` stands for. */
+export const monthDay = (month: MonthlyStatement, index: number): string =>
+  formatDate(
+    `${month.period.from.slice(0, 8)}${String(index + 1).padStart(2, "0")}`,
+  );
 
 /** The last `count` month keys, newest first, current month included. */
 export function recentMonthKeys(count: number, now = new Date()): string[] {
@@ -192,6 +220,7 @@ export function buildMonthlyStatement(
       onchainUsd: 0,
       onchainNote: "",
     },
+    daily: dailyUsd(monthKey, rows),
     agents: agentUsage,
     byAgent: agentUsage.map((agent) => ({
       agent: agent.id,
@@ -250,6 +279,7 @@ function parseUsageCharge(value: unknown): UsageCharge {
     inputTokens: statementNumber(row.input_tokens, "input_tokens"),
     outputTokens: statementNumber(row.output_tokens, "output_tokens"),
     funding: fundingKind,
+    occurredAt: statementNumber(row.occurred_at, "occurred_at"),
     grossMicrousd: statementNumber(row.gross, "gross"),
     includedMicrousd: statementNumber(row.included, "included"),
     creditsMicrousd: statementNumber(row.credits, "credits"),

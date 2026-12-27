@@ -1,11 +1,10 @@
 import type { CommitView, Event } from "@aomi-labs/client";
 import {
   parseRecord,
-  stepOutcome,
   type TraceItem as TraceRow,
 } from "@aomi-labs/client/trace";
 import type { TaskRunState } from "@aomi-labs/react";
-import type { DisplayToolPart } from "./trace-burst";
+import { burstFailed, type DisplayToolPart } from "./trace-burst";
 import { transcriptAgent } from "./working-agent";
 
 type TraceItem = TraceRow<DisplayToolPart, TaskRunState>;
@@ -14,22 +13,21 @@ type Commit = Pick<
   "commit_id" | "stage_id" | "chain_family" | "state" | "batch"
 >;
 
-/** Whether a row shows a failure, including saved-output reads and children. */
-function itemFailed(item: TraceItem): boolean {
-  switch (item.kind) {
-    case "tool":
-      return stepOutcome(item.tool.display, item.tool.result) === "failed";
-    case "read":
-      return item.parts.some(
-        (part) => stepOutcome(part.display, part.result) === "failed",
-      );
-    case "agent":
-      return ["failed", "stalled", "cancelled"].includes(
-        (item.run ?? transcriptAgent(item.agentId, item.tool)).status,
-      );
-    default:
-      return false;
-  }
+/** Whether the row still says it failed. A failed try that a later step made
+ * good is no longer one. */
+function itemsFailed(items: readonly TraceItem[]): boolean {
+  return (
+    burstFailed(
+      items.filter((item) => item.kind === "tool" || item.kind === "read"),
+    ) ||
+    items.some(
+      (item) =>
+        item.kind === "agent" &&
+        ["failed", "stalled", "cancelled"].includes(
+          (item.run ?? transcriptAgent(item.agentId, item.tool)).status,
+        ),
+    )
+  );
 }
 
 const ids = (family: string, values: readonly unknown[]) =>
@@ -65,8 +63,8 @@ function commitIds({ stage_id }: Commit): string[] {
 
 /**
  * Whether a finished turn did what it set out to do: no step failed, the
- * reader rejected nothing, and every transaction it staged is confirmed. The
- * header's mark and its words both come from this one answer.
+ * reader rejected nothing, and every transaction it staged is confirmed. Only
+ * then does the mark become a star.
  */
 export function traceSucceeded({
   items,
@@ -79,7 +77,7 @@ export function traceSucceeded({
   events?: readonly Event[];
   turnIds?: readonly string[];
 }): boolean {
-  if (items.some(itemFailed)) return false;
+  if (itemsFailed(items)) return false;
   if (
     events.some(
       (event) =>

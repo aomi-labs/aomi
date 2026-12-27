@@ -1,5 +1,9 @@
 import type { ToolStep } from "@aomi-labs/client";
-import { stepOutcome, type StepOutcome } from "@aomi-labs/client/trace";
+import {
+  stepOutcome,
+  unopenedWallet,
+  type StepOutcome,
+} from "@aomi-labs/client/trace";
 
 /** How a finished step ended: an error result, else the host's display. */
 export const statusOf = (step: ToolStep): StepOutcome =>
@@ -45,14 +49,21 @@ export const plain = (text: string) => text.replace(CONTROL, " ");
 export const plainText = (text: string) =>
   text.replace(CONTROL, (run) => run.replace(/[^\n\t]/gu, " "));
 
+const unopened = ({ display, result }: ToolStep) =>
+  display && unopenedWallet(display, result);
+
 /** The host's title for a finished step, else its tool name. */
 export const titleOf = (step: ToolStep) =>
-  plain(step.display?.title.done ?? step.name);
+  plain(unopened(step)?.title ?? step.display?.title.done ?? step.name);
 
 export const iconOf = (step: ToolStep) => step.display?.icon ?? "glyph:tool";
 
 export const chipsOf = (step: ToolStep) =>
-  plain((step.display?.chips ?? []).map((chip) => chip.label).join(" · "));
+  plain(
+    (unopened(step)?.chips ?? step.display?.chips ?? [])
+      .map((chip) => chip.label)
+      .join(" · "),
+  );
 
 /** One step as one line: `✓ Simulated 2 transactions  Base · 2 transactions`. */
 export function stepLine(step: ToolStep, color: boolean): string {

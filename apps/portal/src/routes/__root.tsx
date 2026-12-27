@@ -4,8 +4,14 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
-import { CookieConsent, ProductAnalytics } from "@/components/analytics/analytics";
-import { SettingsInitializer } from "@/components/providers/settings-initializer";
+import {
+  CookieConsent,
+  ProductAnalytics,
+} from "@/components/analytics/analytics";
+import {
+  SettingsInitializer,
+  THEME_SCRIPT,
+} from "@/components/providers/settings-initializer";
 import { WalletProviders } from "@/components/providers/wallet-providers";
 import { GlobalError } from "@/features/errors/global-error";
 import { reportRenderError } from "@/lib/report-render-error";
@@ -34,7 +40,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "What should happen onchain? Keep your wallet, act on any protocols across chains.",
+          "What should happen onchain? Keep your wallet, act on any protocols across networks.",
       },
     ],
     links: [
@@ -75,7 +81,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <main className="p-8">
       <meta name="robots" content="noindex" />
-      <h1 className="type-title-page">Page not found</h1>
+      <h1>Page not found</h1>
     </main>
   ),
 });
@@ -98,8 +104,9 @@ function RootLayout() {
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <HeadContent />
         {/* First paint follows the system; SettingsInitializer then tracks the
             theme the app shows. Written here because route `meta` keeps one

@@ -144,7 +144,7 @@ describe("TelegramLinkPanel", () => {
       ]),
     );
     expect(
-      screen.getByRole("heading", { name: "Link Telegram @arixon?" }),
+      screen.getByRole("heading", { name: "Connect Telegram @arixon?" }),
     ).toBeTruthy();
     expect(
       screen.getByText("Aomi bots will use this account and its agent wallet."),
@@ -156,13 +156,9 @@ describe("TelegramLinkPanel", () => {
       "1 trade waiting for approval will be cancelled. Nothing was signed.",
     ])
       expect(screen.getByText(line)).toBeTruthy();
-    expect(
-      screen.getByText(
-        "Only continue if @arixon is you. You can unlink it later in Settings › Connections.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Only continue if @arixon is you.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Link" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });
 
   it("leaves out lines that change nothing", async () => {
@@ -193,15 +189,15 @@ describe("TelegramLinkPanel", () => {
     // A wallet the bot's agent didn't make starts on Aomi; it can be moved
     // before linking.
     fireEvent.click(
-      await screen.findByRole("combobox", {
-        name: "Trading: Ask on Aomi",
+      await screen.findByRole("button", {
+        name: "Trading: Ask",
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
     expect(
-      screen.getByRole("combobox", { name: "Trading: Instant" }),
+      screen.getByRole("button", { name: "Trading: Instant" }),
     ).toBeTruthy();
-    await click("Link");
+    await click("Connect");
     expect(linkCalls(calls).at(-1)).toEqual({
       path: "/v1/account/link/telegram/confirm",
       body: { code },
@@ -210,7 +206,7 @@ describe("TelegramLinkPanel", () => {
       path: "/v1/account/connections/telegram%3A7712345678/wallets",
       body: { wallets: [{ id: "g-trading", ask_mode: "instant" }] },
     });
-    expect(screen.getByRole("heading", { name: "Linked" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Connected" })).toBeTruthy();
     expect(screen.getByText("@HooditBot now uses this account.")).toBeTruthy();
     expect(
       screen
@@ -227,23 +223,25 @@ describe("TelegramLinkPanel", () => {
     });
     await waitFor(() =>
       expect(
-        (screen.getByRole("button", { name: "Link" }) as HTMLButtonElement)
+        (screen.getByRole("button", { name: "Connect" }) as HTMLButtonElement)
           .disabled,
       ).toBe(false),
     );
     vi.useFakeTimers();
     await act(async () =>
-      fireEvent.click(screen.getByRole("button", { name: "Link" })),
+      fireEvent.click(screen.getByRole("button", { name: "Connect" })),
     );
     expect(
-      (screen.getByRole("button", { name: "Linking…" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: "Connecting…" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     await act(async () => vi.advanceTimersByTime(3_000));
     expect(screen.getByText("Finishing trades in progress…")).toBeTruthy();
     vi.useRealTimers();
     await act(async () => finish(Response.json(linked)));
-    expect(await screen.findByRole("heading", { name: "Linked" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Connected" }),
+    ).toBeTruthy();
   });
 
   it("cancels the code and says nothing was linked", async () => {
@@ -256,7 +254,7 @@ describe("TelegramLinkPanel", () => {
       path: "/v1/account/link/telegram/cancel",
       body: { code },
     });
-    expect(screen.getByRole("heading", { name: "Not linked" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Not connected" })).toBeTruthy();
   });
 
   it.each([
@@ -278,28 +276,24 @@ describe("TelegramLinkPanel", () => {
     [
       409,
       { error: "identity_already_linked" },
-      "This Telegram is already linked.",
+      "This Telegram is already connected.",
     ],
     [
       409,
       { error: "identity_already_linked", same_account: true },
-      "This Telegram is already linked to this account.",
+      "This Telegram is already connected to this account.",
     ],
     [
       409,
       { error: "account_has_other_identity" },
-      "This account already has a different Telegram linked.",
+      "This account already has a different Telegram connected.",
     ],
-    [409, { error: "link_in_progress" }, "Linking is already in progress."],
-    [
-      409,
-      { error: "account_merge_in_progress" },
-      "Linking is already in progress.",
-    ],
+    [409, { error: "link_in_progress" }, "Already connecting."],
+    [409, { error: "account_merge_in_progress" }, "Already connecting."],
   ] as const)("explains a %i %j from preview", async (status, body, copy) => {
     await renderPanel({ preview: refuse(status, body) });
     expect(screen.getByRole("heading", { name: copy })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
@@ -321,7 +315,7 @@ describe("TelegramLinkPanel", () => {
         () => Response.json(linked),
       ],
     });
-    await click("Link");
+    await click("Connect");
     expect(
       screen.getByRole("heading", {
         name: "A trade from your Telegram account is still being sent. Try again in a minute.",
@@ -334,7 +328,7 @@ describe("TelegramLinkPanel", () => {
       "confirm",
       "confirm",
     ]);
-    expect(screen.getByRole("heading", { name: "Linked" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Connected" })).toBeTruthy();
   });
 
   it("reloads the preview after a failure to reach Aomi", async () => {
@@ -347,7 +341,7 @@ describe("TelegramLinkPanel", () => {
     expect(screen.getByText("Couldn’t reach Aomi. Try again.")).toBeTruthy();
     await click("Try again");
     expect(linkCalls(calls)).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Link" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });
 
   it("shows a malformed code as invalid without asking the server", async () => {

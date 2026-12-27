@@ -1,6 +1,5 @@
 "use client";
 
-import { AomiButton } from "@/ui/aomi/button";
 import {
   Children,
   useEffect,
@@ -11,6 +10,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { focusRing } from "@/sidebar/activity/presentation";
+import { formatCount } from "@/lib/format";
 
 /** How much of the first hidden row shows under a capped list. */
 const PEEK = 28;
@@ -118,7 +118,8 @@ export function CappedList({
           )}
         />
       </div>
-      <AomiButton
+      <button
+        type="button"
         onClick={() =>
           more
             ? scrollBy(row || 40)
@@ -126,14 +127,14 @@ export function CappedList({
         }
         className={cn(
           focusRing,
-          "type-meta mt-2 flex h-auto gap-2 px-3 py-1 font-normal motion-reduce:transition-none",
+          "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-2 flex items-center gap-2 px-1.5 py-1 transition-colors motion-reduce:transition-none",
         )}
       >
         <span aria-hidden="true">⋯</span>
         {more
-          ? `+${more.toLocaleString("en-US")} more ${noun}`
-          : `All ${count.toLocaleString("en-US")} shown · back to top`}
-      </AomiButton>
+          ? `+${formatCount(more)} more ${noun}`
+          : `All ${formatCount(count)} shown · back to top`}
+      </button>
     </div>
   );
 }

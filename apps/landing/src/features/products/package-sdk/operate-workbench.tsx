@@ -82,7 +82,7 @@ const toolNames = [
 
 const transactions = [
   [
-    "Jul 27, 10:37 AM",
+    "Jul 27, 10:37",
     "sommelier-liquidity-manager",
     "confirmed",
     "Base Sepolia",
@@ -92,7 +92,7 @@ const transactions = [
     "0x55e5…df74",
   ],
   [
-    "Jul 15, 11:07 PM",
+    "Jul 15, 23:07",
     "polymarket-trader",
     "confirmed",
     "Polygon",
@@ -102,7 +102,7 @@ const transactions = [
     "0x7bd8…51c2",
   ],
   [
-    "Jul 15, 10:42 PM",
+    "Jul 15, 22:42",
     "hyperliquid-arb-bot",
     "confirmed",
     "Hyperliquid",
@@ -112,7 +112,7 @@ const transactions = [
     "0x88e2…d2e9",
   ],
   [
-    "Jul 15, 9:54 PM",
+    "Jul 15, 21:54",
     "world-market-telegram",
     "submitted",
     "MegaETH",
@@ -122,7 +122,7 @@ const transactions = [
     "0x2vJq…Mzp9",
   ],
   [
-    "Jul 15, 8:08 PM",
+    "Jul 15, 20:08",
     "hyperliquid-arb-bot",
     "failed",
     "Hyperliquid",
@@ -509,13 +509,13 @@ function UsageView() {
           columns={["Time", "Event", "Amount", "Receipt"]}
           rows={[
             [
-              "7/27/2026, 10:37 AM",
+              "7/27/2026, 10:37",
               "Settlement confirmed · sommelier-liquidity-manager",
               "$15.00 · 1,500 credits",
               "0x55e5…df74 ↗",
             ],
             [
-              "7/27/2026, 9:59 AM",
+              "7/27/2026, 09:59",
               "Fee accrued · sommelier-liquidity-manager",
               "$2.50 · 250 credits",
               "—",

@@ -16,13 +16,14 @@ import {
 } from "@/account/account-management/wallet-model";
 import { tokenMark } from "@/composer/capability-composer/tokens";
 import { Fact } from "@/ui/aomi/fact";
-import { Skeleton } from "@/ui/skeleton";
+import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { useAomiWalletKit } from "@/wallet/context";
 import type { ChosenToken } from "./assets";
 import { Disclosure, Facts } from "./dialog";
 import { inputLabel } from "./inputs";
 import { matchesWalletAddress, permissionLabel, sources } from "./model";
 import { amountUnit, deployment, RegistryAsset } from "./quantity";
+import { plural } from "@/lib/format";
 
 export function ReviewLoading() {
   return (
@@ -30,13 +31,13 @@ export function ReviewLoading() {
       <span className="sr-only">Loading wallet review</span>
       {[0, 1, 2].map((row) => (
         <div key={row} className="flex items-center justify-between">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-5 w-32" />
+          <LoadingLine className="h-4 w-20" />
+          <LoadingLine className="h-5 w-32" />
         </div>
       ))}
       <div className="grid grid-cols-[1fr_1.7fr] gap-2">
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
+        <LoadingLine className="h-10 w-full" />
+        <LoadingLine className="h-10 w-full" />
       </div>
     </div>
   );
@@ -77,11 +78,11 @@ export function RunFields({
 }) {
   const { wallets } = useAomiWalletKit();
   function display(value: unknown, input?: WorkflowInput): ReactNode {
-    if (value == null) return "—";
+    if (value == null) return "–";
     if (typeof value === "boolean") return value ? "Yes" : "No";
-    if (Array.isArray(value))
-      return value.length + (value.length === 1 ? " item" : " items");
-    if (typeof value === "object") return Object.keys(value).length + " fields";
+    if (Array.isArray(value)) return plural(value.length, "item");
+    if (typeof value === "object")
+      return plural(Object.keys(value).length, "field");
     if (typeof value !== "string") return String(value);
     if (input?.type === "text" || input?.type === "choice") return value;
     if (input?.type === "split" && input.options?.length === 2)
@@ -197,14 +198,14 @@ export function RunDetails({
                 key={pin.chain_id}
                 label={tokenChainLabel("eip155:" + pin.chain_id)}
               >
-                Block {pin.block.toLocaleString()}
+                Block {pin.block.toLocaleString("en-US")}
               </Fact>
             ) : (
               <Fact
                 key={pin.cluster}
                 label={tokenChainLabel("solana:" + pin.cluster)}
               >
-                Slot {pin.slot.toLocaleString()}
+                Slot {pin.slot.toLocaleString("en-US")}
               </Fact>
             ),
           )}

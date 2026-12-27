@@ -429,11 +429,11 @@ describe("removed policies the chain still holds", () => {
       held({ rule: `${OP_USDC}@protocol:velodrome`, network: "eip155:10" }),
     ]);
     expect(row).toMatchObject({
-      symbol: "0x0b2c…ff85",
+      symbol: "0x0b2C…Ff85",
       to: { kind: "app", id: "velodrome", label: "Velodrome" },
       chain: { label: "Optimism" },
     });
-    expect(row!.enforcement.left).toBe("5000000 0x0b2c…ff85 left");
+    expect(row!.enforcement.left).toBe("5000000 0x0b2C…Ff85 left");
     expect(removedPolicies(wallet([], [held()]))[0]).toMatchObject({
       symbol: "0x8335…2913",
       to: { label: "Aave" },

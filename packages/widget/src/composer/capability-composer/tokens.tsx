@@ -120,6 +120,14 @@ export function registryTokenMark(
 
 /** Reuse the picked row on this page or recover its mark from the registry. */
 export function useRegistryToken(symbol: string, deployment?: TokenDeployment) {
+  return useRegistryLookup(symbol, deployment).match;
+}
+
+/** The same, and whether the registry is still being asked. */
+export function useRegistryLookup(
+  symbol: string,
+  deployment?: TokenDeployment,
+) {
   const id = deployment && deploymentKey(deployment);
   const q =
     deployment && deployment.address !== NATIVE
@@ -128,7 +136,7 @@ export function useRegistryToken(symbol: string, deployment?: TokenDeployment) {
 
   const aomi = useAomi();
   const cache = useAomiDisplayCache();
-  const { data } = useQuery(
+  const { data, isPending } = useQuery(
     {
       queryKey: ["token-mark", useHostAsset("/"), q, deployment?.chain],
       // Picker rows remount as their hints stream in. Let the shared icon
@@ -153,7 +161,7 @@ export function useRegistryToken(symbol: string, deployment?: TokenDeployment) {
         row.deployments.some((candidate) => deploymentKey(candidate) === id)),
   );
   const match = matches?.length === 1 ? matches[0] : undefined;
-  return match;
+  return { match, loading: isPending };
 }
 export function tokenItemFromHint(
   hint: Pick<CapabilityHint, "id" | "label" | "deployments" | "holdings">,

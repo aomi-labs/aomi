@@ -140,7 +140,7 @@ const packageOf = (id: string): string =>
  * it: an EIP-712 `domain.chainId`. A commit's own chain id is the wallet's
  * active chain for a plain-text message, so it never counts.
  */
-function messageChainId(commit: CommitView): number | undefined {
+export function messageChainId(commit: CommitView): number | undefined {
   const payloads = record(record(commit.review)?.request)?.payloads;
   for (const payload of Array.isArray(payloads) ? payloads : []) {
     const raw = record(record(record(payload)?.typed_data)?.domain)?.chainId;

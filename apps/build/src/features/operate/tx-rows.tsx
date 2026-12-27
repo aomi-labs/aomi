@@ -3,30 +3,26 @@
 // transfers, revert reason) light up when the confirmation watcher ships.
 // EVM/SVM vocabulary flexes on the row's `family`.
 
-import { cn } from "@aomi-labs/widget";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { PAGE_LIST_MAX_HEIGHT } from "@/components/control-plane/list-panel";
-import {
-  ArrowSquareOutIcon,
-  CaretDownIcon,
-  CaretRightIcon,
-  CopyIcon,
-  XIcon,
-} from "@aomi-labs/widget/icons";
+import { ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
 import {
   aomiButton,
   dataTable,
-  PillDropdown,
+  Menu,
+  PageBar,
+  PageTools,
   StatusPill,
-  statusTone,
-  Tag,
+  transactionState,
+  formatCredits,
+  formatDateTime,
+  plural,
+  shortAddress,
+  CopyButton,
+  Fold,
+  FoldCaret,
 } from "@aomi-labs/widget/controls";
-import {
-  chainLabel,
-  secondsLabel,
-  truncateAddress,
-  valueLabel,
-} from "./format";
+import { chainLabel, valueLabel } from "./format";
 
 type TxRow = Record<string, any>;
 
@@ -49,39 +45,15 @@ function Mono({ children }: { children: React.ReactNode }) {
   return <span className="break-all type-address">{children}</span>;
 }
 
-function CopyBtn({ value }: { value: string }) {
-  return (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        void navigator.clipboard?.writeText(value);
-      }}
-      className={cn(
-        aomiButton({ size: "icon-sm", variant: "ghost" }),
-        "text-aomi-muted hover:bg-aomi-hover ml-1.5 size-5 align-middle",
-      )}
-      aria-label="Copy"
-    >
-      <CopyIcon className="size-3" />
-    </button>
-  );
-}
-
+/** The state, and for one that landed how deep it is. */
 function statusDetail(tx: TxRow): string {
-  const svm = tx.family === "svm";
-  if (tx.status === "confirmed") {
-    return svm && tx.slot != null
-      ? `Finalized · slot ${tx.slot}`
-      : tx.confirmations != null
-        ? `Success · ${tx.confirmations} confirmations`
-        : "Success";
-  }
-  if (tx.status === "submitted") {
-    return svm ? "Processing · awaiting finality" : "Pending";
-  }
-  if (tx.status === "failed" || tx.status === "rejected") return "Reverted";
-  return "Awaiting signature";
+  const { label } = transactionState(String(tx.status));
+  if (tx.status !== "confirmed") return label;
+  if (tx.family === "svm")
+    return tx.slot != null ? `${label} · slot ${tx.slot}` : label;
+  return tx.confirmations != null
+    ? `${label} · ${tx.confirmations} confirmations`
+    : label;
 }
 
 function TxDetail({ tx }: { tx: TxRow }) {
@@ -95,7 +67,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
           {tx.txHash ? (
             <>
               <Mono>{tx.txHash}</Mono>
-              <CopyBtn value={String(tx.txHash)} />
+              <CopyButton value={String(tx.txHash)} label="Copy transaction hash" />
             </>
           ) : (
             <span className="text-aomi-muted type-row font-normal">
@@ -104,7 +76,9 @@ function TxDetail({ tx }: { tx: TxRow }) {
           )}
         </Field>
         <Field label="Status">
-          <StatusPill tone={statusTone(tx.status)}>{statusDetail(tx)}</StatusPill>
+          <StatusPill tone={transactionState(String(tx.status)).tone}>
+            {statusDetail(tx)}
+          </StatusPill>
           {tx.revertReason ? (
             <div className="bg-aomi-danger-tint text-aomi-danger rounded-control mt-1.5 px-2.5 py-1.5 type-meta">
               {tx.revertReason}
@@ -115,7 +89,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
           <Field label={svm ? "Slot" : "Block"}>
             <Mono>{tx.block ?? tx.slot}</Mono>
             <span className="text-aomi-muted ml-2 type-meta">
-              {secondsLabel(tx.createdAt)}
+              {formatDateTime(tx.createdAt)}
             </span>
           </Field>
         ) : null}
@@ -123,7 +97,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
           {tx.fromAddress ? (
             <>
               <Mono>{tx.fromAddress}</Mono>
-              <CopyBtn value={String(tx.fromAddress)} />
+              <CopyButton value={String(tx.fromAddress)} label="Copy sender" />
             </>
           ) : (
             <span className="text-aomi-muted type-meta">not recorded</span>
@@ -134,7 +108,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
         </Field>
         <Field label={svm ? "Program" : "Interacted with (To)"}>
           <Mono>{tx.toAddress}</Mono>
-          <CopyBtn value={String(tx.toAddress ?? "")} />
+          <CopyButton value={String(tx.toAddress ?? "")} label="Copy recipient" />
           {tx.toLabel ? (
             <span className="text-aomi-muted ml-2 type-meta">({tx.toLabel})</span>
           ) : null}
@@ -163,14 +137,14 @@ function TxDetail({ tx }: { tx: TxRow }) {
               {svm
                 ? [
                     tx.computeUnits &&
-                      `${tx.computeUnits} CU of ${tx.computeLimit ?? "—"}`,
+                      `${tx.computeUnits} CU of ${tx.computeLimit ?? "–"}`,
                     tx.priorityFee && `priority ${tx.priorityFee}`,
                   ]
                     .filter(Boolean)
                     .join(" · ")
                 : [
                     tx.gasUsed &&
-                      `${tx.gasUsed} gas used of ${tx.gasLimit ?? "—"}`,
+                      `${tx.gasUsed} gas used of ${tx.gasLimit ?? "–"}`,
                     tx.effGasPrice,
                   ]
                     .filter(Boolean)
@@ -216,12 +190,12 @@ function TxDetail({ tx }: { tx: TxRow }) {
               <>
                 <Field label="Ledger scope">
                   <span className="text-aomi-muted type-meta">
-                    recipient bucket · may settle more than one priced call
+                    May cover several calls
                   </span>
                 </Field>
                 <Field label="Credits cleared">
-                  <span className="type-address">
-                    {Number(tx.payment?.credits ?? 0).toFixed(2)}
+                  <span className="tabular-nums">
+                    {formatCredits(tx.payment?.credits ?? 0)}
                   </span>
                 </Field>
               </>
@@ -251,13 +225,14 @@ function TxDetail({ tx }: { tx: TxRow }) {
   );
 }
 
-/** `confirmed` → `Confirmed`, as every other pill in Build reads. */
-const statusWord = (status: unknown) => {
-  const text = String(status ?? "");
-  return text.charAt(0).toUpperCase() + text.slice(1).replace(/_/g, " ");
-};
+export function TransactionStatus({ status }: { status: string }) {
+  const { label, tone } = transactionState(status);
+  return <StatusPill tone={tone}>{label}</StatusPill>;
+}
 
 export function TransactionRows({
+  repository,
+  onClearRepository,
   rows,
   agents,
   agentFilter,
@@ -265,6 +240,10 @@ export function TransactionRows({
   openId,
   onToggle,
 }: {
+  /** The page's repository filter. */
+  repository?: ReactNode;
+  /** Set while it is filtered by one. */
+  onClearRepository?: () => void;
   rows: TxRow[];
   agents: string[];
   agentFilter: string | null;
@@ -276,36 +255,38 @@ export function TransactionRows({
   // A column empty for every row shown is left out, so the table fits.
   const show = {
     to: visible.some((tx) => Boolean(tx.toAddress)),
-    value: visible.some((tx) => valueLabel(tx.value) !== "—"),
+    value: visible.some((tx) => valueLabel(tx.value) !== "–"),
     description: visible.some((tx) => Boolean(tx.description)),
   };
   const columns = 7 + Number(show.to) + Number(show.value) + Number(show.description);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <PillDropdown
-          label="Filter by agent"
-          prefix="Agent"
-          value={agentFilter ?? ""}
-          onChange={(agent) => onAgentFilterChange(agent || null)}
-          options={[
-            { id: "", label: "All" },
-            ...agents.map((agent) => ({ id: agent, label: agent })),
-          ]}
-        />
-        {agentFilter ? (
-          <button
-            type="button"
-            onClick={() => onAgentFilterChange(null)}
-            className={aomiButton({ size: "sm" })}
-          >
-            <XIcon className="size-3" /> Clear filter
-          </button>
-        ) : null}
-        <span className="text-aomi-muted ml-auto type-meta">
-          {visible.length} records
-        </span>
-      </div>
+      <PageBar>
+        <PageTools
+          onClear={
+            agentFilter || onClearRepository
+              ? () => {
+                  onClearRepository?.();
+                  onAgentFilterChange(null);
+                }
+              : undefined
+          }
+        >
+          <span className="text-aomi-muted type-meta mr-auto">
+            {plural(visible.length, "record")}
+          </span>
+          {repository}
+          <Menu
+            label="Filter by agent"
+            value={agentFilter ?? ""}
+            onChange={(agent) => onAgentFilterChange(agent || null)}
+            options={[
+              { id: "", label: "All agents" },
+              ...agents.map((agent) => ({ id: agent, label: agent })),
+            ]}
+          />
+        </PageTools>
+      </PageBar>
       <div
         role="region"
         aria-label="Transactions list"
@@ -317,16 +298,16 @@ export function TransactionRows({
         >
           <thead className={`${dataTable.head} sticky top-0 z-10`}>
             <tr>
-              <th className={`${dataTable.th} w-10`} aria-label="expand" />
               <th className={`${dataTable.th} w-40`}>Time</th>
               <th className={`${dataTable.th} w-40`}>Agent</th>
               <th className={`${dataTable.th} w-28`}>Status</th>
-              <th className={`${dataTable.th} w-28`}>Chain</th>
+              <th className={`${dataTable.th} w-28`}>Network</th>
               <th className={`${dataTable.th} w-28`}>From</th>
               {show.to ? <th className={`${dataTable.th} w-28`}>To</th> : null}
-              {show.value ? <th className={`${dataTable.th} w-24`}>Value</th> : null}
+              {show.value ? <th className={`${dataTable.th} w-24 text-right`}>Value</th> : null}
               {show.description ? <th className={dataTable.th}>Description</th> : null}
               <th className={`${dataTable.th} w-28`}>Hash</th>
+              <th className={`${dataTable.th} bg-aomi-surface sticky right-0 w-12`} />
             </tr>
           </thead>
           <tbody className={dataTable.body}>
@@ -336,17 +317,10 @@ export function TransactionRows({
                 <Fragment key={tx.id}>
                   <tr
                     onClick={() => onToggle(open ? null : String(tx.id))}
-                    className={dataTable.rowInteractive}
+                    className={`${dataTable.rowInteractive} group`}
                   >
-                    <td className={`${dataTable.td} text-aomi-muted`}>
-                      {open ? (
-                        <CaretDownIcon className="size-3.5" />
-                      ) : (
-                        <CaretRightIcon className="size-3.5" />
-                      )}
-                    </td>
                     <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap`}>
-                      {secondsLabel(tx.createdAt)}
+                      {formatDateTime(tx.createdAt)}
                     </td>
                     <td className={`${dataTable.td} min-w-0`}>
                       <div className="flex min-w-0 items-center gap-2">
@@ -354,14 +328,12 @@ export function TransactionRows({
                           {tx.agent}
                         </span>
                         {tx.kind === "partner_payout" ? (
-                          <Tag aria-label="Partner payout">Payout</Tag>
+                          <StatusPill aria-label="Partner payout">Payout</StatusPill>
                         ) : null}
                       </div>
                     </td>
                     <td className={dataTable.td}>
-                      <StatusPill tone={statusTone(tx.status)}>
-                        {statusWord(tx.status)}
-                      </StatusPill>
+                      <TransactionStatus status={String(tx.status ?? "")} />
                     </td>
                     <td
                       className={`${dataTable.td} truncate whitespace-nowrap`}
@@ -373,18 +345,18 @@ export function TransactionRows({
                       className={`${dataTable.td} max-w-36 truncate type-address`}
                       title={String(tx.fromAddress ?? "")}
                     >
-                      {truncateAddress(tx.fromAddress)}
+                      {shortAddress(tx.fromAddress ?? "")}
                     </td>
                     {show.to ? (
                       <td
                         className={`${dataTable.td} max-w-36 truncate type-address`}
                         title={String(tx.toAddress ?? "")}
                       >
-                        {truncateAddress(tx.toAddress)}
+                        {shortAddress(tx.toAddress ?? "")}
                       </td>
                     ) : null}
                     {show.value ? (
-                      <td className={`${dataTable.td} whitespace-nowrap type-address`}>
+                      <td className={`${dataTable.td} text-right whitespace-nowrap tabular-nums`}>
                         {valueLabel(tx.value)}
                       </td>
                     ) : null}
@@ -393,23 +365,35 @@ export function TransactionRows({
                         className={`${dataTable.td} max-w-56 truncate type-meta`}
                         title={String(tx.description ?? "")}
                       >
-                        {tx.description ? String(tx.description) : "—"}
+                        {tx.description ? String(tx.description) : "–"}
                       </td>
                     ) : null}
                     <td
                       className={`${dataTable.td} max-w-36 truncate type-address`}
                       title={String(tx.txHash ?? "")}
                     >
-                      {tx.txHash ? truncateAddress(tx.txHash) : "—"}
+                      {tx.txHash ? shortAddress(tx.txHash) : "–"}
+                    </td>
+                    <td className={`${dataTable.td} bg-aomi-raised group-hover:bg-aomi-hover sticky right-0 transition-colors`}>
+                      {/* The row's click, for the keyboard; it stays in view when
+                          the table scrolls sideways. */}
+                      <button
+                        type="button"
+                        aria-label="Details"
+                        aria-expanded={open}
+                        className="rounded-chip block"
+                      >
+                        <FoldCaret open={open} />
+                      </button>
                     </td>
                   </tr>
-                  {open ? (
-                    <tr>
-                      <td colSpan={columns} className="p-0">
+                  <tr className={open ? undefined : "border-0"}>
+                    <td colSpan={columns} className="p-0">
+                      <Fold open={open}>
                         <TxDetail tx={tx} />
-                      </td>
-                    </tr>
-                  ) : null}
+                      </Fold>
+                    </td>
+                  </tr>
                 </Fragment>
               );
             })}

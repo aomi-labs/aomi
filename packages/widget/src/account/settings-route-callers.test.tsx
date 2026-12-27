@@ -196,7 +196,7 @@ describe("settings route callers", () => {
   it("loads the general account overview from the account route", async () => {
     const { calls, fetchMock } = installFetchRecorder();
 
-    render(<GeneralSettings />);
+    render(<GeneralSettings onViewBilling={vi.fn()} />);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(requestPaths(calls)).toContain("/api/account");
@@ -206,12 +206,10 @@ describe("settings route callers", () => {
   it("renders the summary card with plan and allowance in dollars", async () => {
     installFetchRecorder();
 
-    render(<GeneralSettings />);
+    render(<GeneralSettings onViewBilling={vi.fn()} />);
 
     await waitFor(() => expect(screen.getByText("Aron")).toBeTruthy());
-    expect(
-      screen.getByText(/^2 linked wallets · 1 not connected on this device/),
-    ).toBeTruthy();
+    expect(screen.getByText("2 wallets · since Nov 2023")).toBeTruthy();
     expect(screen.getByText("Pro plan")).toBeTruthy();
     expect(screen.getByText(/of \$1\.00/)).toBeTruthy();
     expect(
@@ -233,7 +231,7 @@ describe("settings route callers", () => {
     });
     installFetchRecorder();
 
-    render(<GeneralSettings />);
+    render(<GeneralSettings onViewBilling={vi.fn()} />);
 
     expect(await screen.findByText("Aron")).toBeTruthy();
     expect(screen.getByText("Pro plan")).toBeTruthy();

@@ -1,15 +1,13 @@
 "use client";
 
+import { fieldClass, fieldLabel, FormField } from "@/ui/aomi/form-field";
+import { SheetFooter, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState } from "react";
 import { PlugIcon, WalletIcon } from "@/icons/ui-icons";
 import type { AomiWalletFamily } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
-import {
-  SheetAlert,
-  SheetHeader,
-  WaitingButton,
-} from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import { useShellAomi } from "@/account/transport";
 import { FamilyLabel } from "./family-label";
 import { useRefreshWallets } from "./use-refresh-wallets";
@@ -30,9 +28,9 @@ const FAMILIES: Record<Chains, AomiWalletFamily[]> = {
 };
 
 const ADDRESSES: Record<Chains, string> = {
-  both: "You get one EVM address (the same on every EVM network we support) and one SVM address.",
-  evm: "You get one EVM address, the same on every EVM network we support.",
-  svm: "You get one SVM address.",
+  both: "One EVM address and one SVM address.",
+  evm: "One EVM address, the same on every network.",
+  svm: "One SVM address.",
 };
 
 /**
@@ -80,62 +78,59 @@ export function NewAgentWalletStep({
 
   return (
     <>
-      <SheetHeader
-        title="New agent wallet"
-        description="Aomi signs with it when a connection is allowed to"
-        onClose={onClose}
-      />
+      <SheetHeader title="New agent wallet" onClose={onClose} />
       <form
-        className="flex flex-col gap-4 px-5 pb-5"
+        className="flex min-h-0 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
           if (trimmed && !busy) void create();
         }}
       >
-        <label className="flex flex-col gap-1.5">
-          <span className="type-meta text-aomi-fg font-medium">Name</span>
-          <input
-            autoFocus
-            value={name}
-            maxLength={60}
-            onChange={(event) => setName(event.target.value)}
-            onFocus={(event) => event.target.select()}
-            className="border-aomi-border bg-aomi-bg text-aomi-fg focus:border-aomi-field-ring type-control rounded-control h-10 border px-3 outline-none transition-colors"
-          />
-        </label>
-        <div className="flex flex-col gap-1.5">
-          <span className="type-meta text-aomi-fg font-medium">Chains</span>
-          <Segmented
-            label="Chains"
-            fullWidth
-            value={chains}
-            onChange={setChains}
-            options={CHAIN_OPTIONS}
-            disabled={busy}
-          />
+        <div className={sheetBody}>
+          <FormField label="Name">
+            <input
+              autoFocus
+              value={name}
+              maxLength={60}
+              onChange={(event) => setName(event.target.value)}
+              onFocus={(event) => event.target.select()}
+              className={fieldClass}
+            />
+          </FormField>
+          <div className="flex flex-col gap-2">
+            <span className={fieldLabel}>Networks</span>
+            <Segmented
+              label="Networks"
+              fullWidth
+              value={chains}
+              onChange={setChains}
+              options={CHAIN_OPTIONS}
+              disabled={busy}
+            />
+          </div>
+          <p className="type-meta text-aomi-muted flex items-start gap-2">
+            <WalletIcon className="mt-px size-3.5 shrink-0" />
+            {ADDRESSES[chains]} Add gas before the first trade.
+          </p>
+          <p className="type-meta text-aomi-muted flex items-start gap-2">
+            <PlugIcon className="mt-px size-3.5 shrink-0" />
+            Every connection can use it. Change that in Connections.
+          </p>
+          {error ? <Notice>{error}</Notice> : null}
         </div>
-        <p className="type-meta text-aomi-muted flex items-start gap-2">
-          <WalletIcon className="mt-px size-3.5 shrink-0" />
-          {ADDRESSES[chains]} Add gas before the first trade.
-        </p>
-        <p className="type-meta text-aomi-muted flex items-start gap-2">
-          <PlugIcon className="mt-px size-3.5 shrink-0" />
-          Every connection sees it and trades from it in its ask mode; set ask
-          modes in Connections.
-        </p>
-        {error ? <SheetAlert>{error}</SheetAlert> : null}
-        {busy ? (
-          <WaitingButton>Creating wallet…</WaitingButton>
-        ) : (
+        <SheetFooter>
+          <AomiButton onClick={onClose} disabled={busy}>
+            Cancel
+          </AomiButton>
           <AomiButton
             type="submit"
             variant="primary"
-            className="h-10 w-full"
+            busy={busy}
             disabled={!trimmed}
           >
-            Create wallet
+            {busy ? "Creating…" : "Create wallet"}
           </AomiButton>
-        )}
+        </SheetFooter>
       </form>
     </>
   );

@@ -285,7 +285,7 @@ export function SpineQuestion() {
           {options.map((option) => (
             <AomiButton
               key={option.id}
-              className="h-auto min-h-12 w-full gap-3 whitespace-normal py-2.5 pl-4 pr-3 text-left"
+              className="h-auto min-h-12 w-full gap-3 py-2.5 pr-3 pl-4 text-left whitespace-normal"
               onClick={() => pick(option)}
             >
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

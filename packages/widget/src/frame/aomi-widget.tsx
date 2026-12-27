@@ -123,7 +123,7 @@ function WidgetConfigError({
     <div
       role="alert"
       className={cn(
-        "aomi-widget border-destructive/25 bg-destructive/10 text-destructive rounded-control border p-4 type-row font-normal",
+        "aomi-widget bg-aomi-danger-tint text-aomi-danger rounded-control type-row p-4 font-normal",
         className,
       )}
     >

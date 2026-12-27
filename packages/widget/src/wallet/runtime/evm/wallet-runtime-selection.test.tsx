@@ -108,11 +108,11 @@ vi.mock("@/account/account-management/account-management", () => ({
     onActivate,
   }: {
     pending: string | null;
-    onActivate: (row: { key: string }) => void;
+    onActivate: (rows: { key: string }[]) => void;
   }) => (
     <>
       <output data-testid="pending">{pending ?? "idle"}</output>
-      <button onClick={() => void onActivate({ key: `evm:${FIRST}` })}>
+      <button onClick={() => void onActivate([{ key: `evm:${FIRST}` }])}>
         Use browser
       </button>
     </>

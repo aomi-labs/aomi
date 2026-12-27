@@ -73,7 +73,7 @@ describe("position sheet", () => {
     expect(sheet.getByText("1,000 USDC")).toBeVisible();
     expect(sheet.getByText("1,000")).toBeVisible();
     expect(sheet.getByText("Token mix")).toBeVisible();
-    expect(sheet.getByText(/can earn swap fees/)).toBeVisible();
+    expect(sheet.queryByText(/swap fees|your range/)).toBeNull();
     expect(sheet.getByText("100%")).toBeVisible();
     expect(sheet.getByText("0%")).toBeVisible();
     expect(sheet.queryByText(/tick|bin|bps/i)).toBeNull();
@@ -87,7 +87,7 @@ describe("position sheet", () => {
       legs: [leg, { ...leg, asset: "USDC", symbol: "USDC" }],
     });
     expect(sheet.getByRole("button", { name: "Above range" })).toBeVisible();
-    expect(sheet.getByText(/below the upper limit/)).toHaveClass(
+    expect(sheet.getByText(/below the upper price/)).toHaveClass(
       "bg-aomi-warning-tint",
     );
     expect(sheet.queryByText(/would need to/)).toBeNull();
@@ -160,9 +160,9 @@ describe("position sheet", () => {
     expect(sheet.getByText("Position equity")).toBeVisible();
     expect(sheet.getByText("$100.00")).toBeVisible();
     expect(sheet.queryByText("$102.00")).toBeNull();
-    expect(sheet.queryByText("By chain")).toBeNull();
+    expect(sheet.queryByText("By network")).toBeNull();
     expect(sheet.queryByRole("button", { name: "Margin" })).toBeNull();
-    expect(sheet.getByText("15.69% above mark")).toBeVisible();
+    expect(sheet.getByText("15.7% above mark")).toBeVisible();
     expect(sheet.getByText("(−10.00%)")).toBeVisible();
     expect(sheet.getByText("-$2.00")).toBeVisible();
     expect(sheet.getByText("$59.00")).toBeVisible();
@@ -229,7 +229,7 @@ describe("position sheet", () => {
     );
     const sheet = screen.getByTestId("portfolio-position-sheet");
     expect(within(sheet).getByText("$5,980.85")).toBeTruthy();
-    expect(within(sheet).getByText("By chain")).toBeVisible();
+    expect(within(sheet).getByText("By network")).toBeVisible();
     expect(within(sheet).getByText("Ethereum")).toBeVisible();
     expect(within(sheet).getByText("100%")).toBeVisible();
     expect(within(sheet).getByText("Health 1.62").className).toContain(
@@ -250,7 +250,7 @@ describe("position sheet", () => {
     expect(within(sheet).getByText("Wallet")).toBeTruthy();
     expect(within(sheet).getByText("MetaMask")).toBeTruthy();
     expect(within(sheet).getAllByText("0x1111…1111")).toHaveLength(1);
-    expect(within(sheet).getByText("Chain")).toBeTruthy();
+    expect(within(sheet).getByText("Network")).toBeTruthy();
     expect(within(sheet).getByText("Ethereum")).toBeTruthy();
     expect(within(sheet).getByText("aEthWETH")).toBeTruthy();
     expect(within(sheet).getByText("Contract")).toBeTruthy();

@@ -87,6 +87,9 @@
   --aomi-shadow-lift: 0 1px 3px rgb(28 23 29 / 0.04);
   --aomi-shadow-popover: 0 4px 14px rgb(28 23 29 / 0.07);
   --aomi-shadow-modal: 0 8px 28px rgb(28 23 29 / 0.08);
+  /* A popup over another: its shadow is all that sets it apart. */
+  --aomi-shadow-stacked:
+    0 4px 12px rgb(28 23 29 / 0.08), 0 24px 64px rgb(28 23 29 / 0.24);
 
   /* Layers, one scale: windows (Settings, Library, full pages), then dialogs
      and sheets opened over them, then menus and tooltips, then toasts.
@@ -105,11 +108,11 @@
   --aomi-ring-width: 2px;
   --aomi-ring-offset: 2px;
 
-  /* Motion: three speeds, one curve. The working-trace choreography keeps
-     its own timings (documented exception). */
-  --aomi-duration-fast: 120ms;
-  --aomi-duration-base: 180ms;
-  --aomi-duration-slow: 240ms;
+  /* Motion: three speeds, one curve. The working trace may stagger or
+     delay its rows, and is still done within 250ms. */
+  --aomi-duration-fast: 90ms;
+  --aomi-duration-base: 120ms;
+  --aomi-duration-slow: 150ms;
   --aomi-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Loops, all off under prefers-reduced-motion: the running-thread pulse,
      progress bars, the "Working" shimmer, spinners. Stagger: the step between
@@ -119,6 +122,7 @@
   --aomi-loop-progress: 1.3s;
   --aomi-loop-working: 3.4s;
   --aomi-loop-spin: 0.9s;
+  --aomi-draw: 0.8s; /* a chart drawing itself, once */
   --aomi-stagger: 150ms;
 
   /* Type: size / line height per role. The `type-*` utilities in
@@ -127,9 +131,9 @@
   --aomi-text-display-lh: 2.25rem;
   --aomi-text-amount: 2rem; /* 32, hero amounts */
   --aomi-text-amount-lh: 2.5rem;
-  --aomi-text-title-page: 1.75rem; /* 28 */
+  --aomi-text-title-page: 1.5rem; /* 24 */
   --aomi-text-title-page-lh: 2rem;
-  --aomi-text-title: 1.375rem; /* 22 */
+  --aomi-text-title: 1.25rem; /* 20 */
   --aomi-text-title-lh: 1.625rem;
   --aomi-text-section-page: 1.125rem; /* 18 */
   --aomi-text-section-page-lh: 1.5rem;
@@ -201,6 +205,8 @@
   /* Dark grounds swallow a soft shadow; deeper black keeps the lift. */
   --aomi-shadow-popover: 0 6px 20px rgb(0 0 0 / 0.32);
   --aomi-shadow-modal: 0 24px 64px rgb(0 0 0 / 0.5);
+  --aomi-shadow-stacked:
+    0 4px 16px rgb(0 0 0 / 0.5), 0 24px 72px rgb(0 0 0 / 0.75);
   --aomi-backdrop: rgb(8 8 7 / 0.62);
   --aomi-b3: #506f99;
   --aomi-brand-blue: #416ca3;

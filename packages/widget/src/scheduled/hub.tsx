@@ -1,12 +1,23 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { Notice } from "@/ui/aomi/notice";
+import { useContext, useState, type ReactNode } from "react";
 import { type Workflow, type WorkflowRun } from "@aomi-labs/client";
 import type { WorkflowsTab } from "@/frame/navigation";
-import { CalendarBlankIcon, ChatCircleIcon, PlayIcon } from "@/icons/ui-icons";
+import {
+  ArrowsClockwiseIcon,
+  CalendarBlankIcon,
+  ChatCircleIcon,
+  CheckCircleIcon,
+  HourglassMediumIcon,
+  PlayIcon,
+  ProhibitIcon,
+  XCircleIcon,
+} from "@/icons/ui-icons";
 import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { AomiButton } from "@/ui/aomi/button";
-import { PageBar } from "@/ui/aomi/page-layout";
+import { STATES } from "@/ui/aomi/states";
+import { PageBar } from "@/ui/aomi/page-bar";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { useAskWorkflow } from "./ask";
@@ -41,6 +52,18 @@ const tabIds = Object.fromEntries(
   Object.entries(TABS).map(([id, label]) => [label, id]),
 ) as Record<(typeof tabs)[number], WorkflowsTab>;
 
+/** The page's name over its content, with the page's own buttons. */
+export function WorkflowsTitle({ children }: { children?: ReactNode }) {
+  return (
+    <div className="-mb-2 flex min-h-9 items-center justify-between gap-3">
+      <h1 className="type-display">Workflows</h1>
+      {children ? (
+        <div className="flex shrink-0 items-center gap-1">{children}</div>
+      ) : null}
+    </div>
+  );
+}
+
 /** A form over the open page. It is a draft, so it is not part of the URL. */
 export type Panel =
   | { step: "write"; item?: Workflow }
@@ -53,6 +76,16 @@ const sourceIcons = {
   schedule: CalendarBlankIcon,
 };
 
+const toneIcons = {
+  success: CheckCircleIcon,
+  danger: XCircleIcon,
+  warning: HourglassMediumIcon,
+  accent: ArrowsClockwiseIcon,
+  neutral: ProhibitIcon,
+};
+/** Grey states that still move on their own. */
+const moving: string[] = [STATES.working.label, STATES.confirming.label];
+
 export function Hub({
   owner,
   tab,
@@ -63,7 +96,7 @@ export function Hub({
   /** The workflow, schedule or run open on the tab. */
   id?: string;
 }) {
-  const { tasks, refresh, count, unread } = useContext(ScheduledContext)!;
+  const { tasks, refresh, count } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
   /** A run just launched: its job id, then its own id once it starts. */
   const [pending, setPending] = useState<{
@@ -76,6 +109,8 @@ export function Hub({
   const [panel, setPanel] = useState<Panel>();
   /** The place that shows “Schedule saved.” */
   const [notice, setNotice] = useState("");
+  /** The end of the tab line, where the open list puts its tools. */
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const { ask, failure } = useAskWorkflow();
   // Going anywhere else, with Back too, drops a form and an old notice.
   const place = tab + "/" + (id ?? "");
@@ -125,10 +160,14 @@ export function Hub({
     refresh();
     void refetch();
   };
+  // Nothing to choose from yet: the page is only its title and templates.
+  const fresh =
+    tab === "saved" &&
+    data?.workflows.length === 0 &&
+    !runs.length &&
+    tasks?.length === 0;
   const chatFailure = failure && (
-    <p role="alert" className="type-meta text-aomi-danger px-5 py-2">
-      Couldn’t open a chat. Try again.
-    </p>
+    <Notice>Couldn’t open a chat. Try again.</Notice>
   );
   const [linked, version] = (tab === "saved" && id?.split("@")) || [];
   const linkedWorkflow = workflow(linked);
@@ -229,23 +268,32 @@ export function Hub({
     ) : null;
   return (
     <TraceAttributionProvider>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="type-title-page">Workflows</h2>
-        <div className="ml-auto flex items-center gap-1">
-          <NotificationToggle viewer={owner} />
-          <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
-        </div>
-      </div>
-      <PageBar>
-        <SectionTabs
-          label="Workflows"
-          items={tabs}
-          value={TABS[tab]}
-          onChange={(label) => open(tabIds[label])}
-          counts={count ? { Scheduled: count } : undefined}
-          unread={unread || waiting.length ? "Runs" : undefined}
+      <WorkflowsTitle>
+        <NotificationToggle viewer={owner} />
+        <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
+      </WorkflowsTitle>
+      {fresh ? (
+        <p className="type-body text-aomi-muted -mt-2">
+          Save something you do often, then run it once or on a schedule.
+        </p>
+      ) : (
+        <PageBar
+          toolsRef={setTools}
+          tabs={
+            <SectionTabs
+              label="Workflows"
+              items={tabs}
+              value={TABS[tab]}
+              onChange={(label) => open(tabIds[label])}
+              counts={{
+                Saved: data?.workflows.length || undefined,
+                Scheduled: count || undefined,
+              }}
+              waiting={{ Runs: waiting.length }}
+            />
+          }
         />
-      </PageBar>
+      )}
       {!sheet && chatFailure}
       {notice === place && (
         <p role="status" className="type-meta text-aomi-muted">
@@ -261,7 +309,7 @@ export function Hub({
         />
       )}
       {tab === "schedules" ? (
-        <ScheduleList id={id} workflows={data?.workflows} />
+        <ScheduleList id={id} workflows={data?.workflows} tools={tools} />
       ) : !data ? (
         <LoadState
           list
@@ -277,11 +325,23 @@ export function Hub({
           launch={(item) => setPanel({ step: "launch", item })}
           ask={ask}
           view={view}
+          tools={tools}
         />
       ) : (
         <WorkflowLedger
+          key="runs"
           kind="runs"
-          filters={[...new Set(runs.map((r) => runState(r).label))]}
+          tools={tools}
+          filters={[
+            ...new Map(
+              runs.map(runState).map(({ label, tone = "neutral" }) => {
+                const Icon = moving.includes(label)
+                  ? ArrowsClockwiseIcon
+                  : toneIcons[tone];
+                return [label, { id: label, leading: <Icon /> }];
+              }),
+            ).values(),
+          ]}
           rows={[...waiting, ...runs.filter((r) => !needsYou(r))].map((r) => {
             const Icon = sourceIcons[r.source];
             const status = runState(r);
@@ -294,19 +354,18 @@ export function Hub({
               source,
               icon: <Icon size={16} />,
               detail:
-                duration(r) === "—" ? source : `${source} · ${duration(r)}`,
+                duration(r) === "–" ? source : `${source} · ${duration(r)}`,
               time: duration(r),
               status,
               search: source + " " + fullTime(r.started_at),
               filters: [status.label],
-              group: needsYou(r) ? "Needs you" : dayLabel(r.started_at),
+              group: needsYou(r) ? STATES.toSign.label : dayLabel(r.started_at),
               open: () => open("runs", r.thread_id),
             };
           })}
           empty={{
             icon: <PlayIcon />,
             title: "No runs yet",
-            description: "Runs you start and scheduled reports appear here.",
           }}
         />
       )}

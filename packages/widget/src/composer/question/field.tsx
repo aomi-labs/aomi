@@ -1,7 +1,9 @@
+import { CheckMark } from "@/ui/aomi/check";
+import { fieldClass } from "@/ui/aomi/form-field";
 import { tokenChainLabel } from "@aomi-labs/client";
 import { formatUnits, parseUnits } from "viem";
 import { traceIcon } from "@/thread/trace-icons";
-import { formatUsd, groupedExact, shownAmount } from "@aomi-labs/client/trace";
+import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";
@@ -13,6 +15,7 @@ import {
   type Answer,
   type Field,
 } from "@aomi-labs/client/viem";
+import { formatWorth } from "@/lib/format";
 
 type Props = {
   choices: ReturnType<typeof useChoices>;
@@ -267,7 +270,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
             </span>
           ) : usd != null && Number.isFinite(usd) && usd > 0 ? (
             <span className="type-body text-aomi-muted max-w-full truncate tabular-nums">
-              {usd < 0.01 ? "<$0.01" : "≈ " + formatUsd(usd)}
+              {formatWorth(usd)}
             </span>
           ) : null}
         </div>
@@ -430,29 +433,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
                   )}
                 </span>
               )}
-              <span
-                aria-hidden
-                className={cn(
-                  "duration-fast ease-aomi grid size-4 shrink-0 place-items-center border transition-colors motion-reduce:transition-none",
-                  multi ? "rounded-check" : "rounded-full",
-                  active
-                    ? "border-aomi-accent-strong bg-aomi-accent-strong text-aomi-bg"
-                    : "border-aomi-muted-soft",
-                )}
-              >
-                <span
-                  className={cn(
-                    "duration-fast ease-aomi transition-[scale,opacity] motion-reduce:transition-none",
-                    !active && "scale-50 opacity-0",
-                  )}
-                >
-                  {multi ? (
-                    <CheckIcon weight="bold" className="size-3" />
-                  ) : (
-                    <span className="bg-aomi-bg block size-1.5 rounded-full" />
-                  )}
-                </span>
-              </span>
+              <CheckMark checked={active} round={!multi} />
             </button>
           );
         },
@@ -482,8 +463,6 @@ function Suggestions({ choices, change }: Props) {
 export function QuestionField(props: Props) {
   const { field, change, draft } = props;
   const text = String(draft ?? "");
-  const input =
-    "type-control w-full resize-none rounded-control border border-aomi-border p-3 bg-transparent focus:border-aomi-field-ring outline-none";
   switch (field.field_type) {
     case "amount":
     case "split":
@@ -492,7 +471,7 @@ export function QuestionField(props: Props) {
       return (
         <>
           <input
-            className={input}
+            className={fieldClass}
             aria-label={field.label}
             type="number"
             step="any"

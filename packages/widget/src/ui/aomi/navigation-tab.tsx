@@ -20,11 +20,7 @@ export function NavigationTab({
       {...props}
       type="button"
       aria-pressed={active}
-      className={cn(
-        navigationTabClass,
-        active && "font-medium",
-        className,
-      )}
+      className={cn(navigationTabClass, active && "font-medium", className)}
     />
   );
 }

@@ -90,7 +90,7 @@ export function onCapabilityMentionRequest(
 export const MENTION_NOUN: Record<CapabilityKind, string> = {
   agent: "Agent",
   package: "Package",
-  chain: "Chain",
+  chain: "Network",
   wallet: "Wallet",
   token: "Token",
   position: "Position",

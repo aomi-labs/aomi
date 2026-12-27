@@ -1,5 +1,4 @@
 import { AomiButton } from "@aomi-labs/widget/host-composition";
-import { CircleNotchIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -153,7 +152,7 @@ export function OAuthBootstrapClient() {
           throw new Error(
             body?.message === "portal_session_changed"
               ? "Your portal account changed. Close this window and try again before choosing an account."
-              : "The secure handoff expired or could not be completed. Close this window and try again.",
+              : "This expired. Close the window and retry.",
           );
         }
         const authorization = body.authorization;
@@ -197,13 +196,13 @@ export function OAuthBootstrapClient() {
         </h1>
         {relay ? (
           <>
-            <p className="text-muted-foreground mt-3 type-row font-normal">
+            <p className="text-muted-foreground type-row mt-3 font-normal">
               Continue from {partnerOrigin}. You will review access before
               returning to the app. Accounts, credits and campaign history stay
               separate.
             </p>
             {preview && (
-              <div className="mt-5 space-y-3 type-row font-normal">
+              <div className="type-row mt-5 space-y-3 font-normal">
                 <p>
                   App account: <strong>{preview.widget.name}</strong>{" "}
                   <span className="text-muted-foreground">
@@ -222,12 +221,13 @@ export function OAuthBootstrapClient() {
             )}
             <AomiButton
               variant="primary"
-              className="mt-6 flex h-11 w-full gap-2 px-4 disabled:bg-aomi-action-primary disabled:text-aomi-action-ink disabled:opacity-60"
-              disabled={pending || !preview}
+              size="lg"
+              className="mt-6 w-full"
+              busy={pending}
+              disabled={!preview}
               onClick={() => void confirm("widget")}
               type="button"
             >
-              {pending ? <CircleNotchIcon className="size-4 animate-spin" /> : null}
               {preview
                 ? `Use ${preview.widget.name} on Aomi`
                 : "Checking accounts…"}
@@ -238,11 +238,12 @@ export function OAuthBootstrapClient() {
                   type="button"
                   disabled={pending}
                   onClick={() => void confirm("portal")}
-                  className="mt-3 flex h-11 w-full px-4 disabled:opacity-60"
+                  size="lg"
+                  className="mt-3 w-full"
                 >
                   Continue as {preview.portal!.name}
                 </AomiButton>
-                <p className="text-muted-foreground mt-3 type-row font-normal">
+                <p className="text-muted-foreground type-row mt-3 font-normal">
                   This authorizes the app to use your portal account. Existing
                   campaigns remain with their original account.
                 </p>
@@ -253,18 +254,21 @@ export function OAuthBootstrapClient() {
               disabled={pending}
               onClick={() => window.close()}
               variant="ghost"
-              className="mt-3 h-11 w-full px-0 font-normal text-foreground hover:bg-aomi-hover disabled:opacity-60"
+              size="lg"
+              className="mt-2 w-full"
             >
               Cancel
             </AomiButton>
           </>
         ) : (
-          <p className="text-muted-foreground mt-3 type-row font-normal">
+          <p className="text-muted-foreground type-row mt-3 font-normal">
             {status ?? "Waiting for the widget to complete the secure handoff…"}
           </p>
         )}
         {relay && status ? (
-          <p className="text-muted-foreground mt-4 type-row font-normal">{status}</p>
+          <p className="text-muted-foreground type-row mt-4 font-normal">
+            {status}
+          </p>
         ) : null}
       </section>
     </main>

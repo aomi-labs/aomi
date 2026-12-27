@@ -2841,6 +2841,7 @@ export class CommitHandle {
     canSign(signer?: CommitSigner): boolean;
     // (undocumented)
     close(): void;
+    get groupPlan(): GroupPlan;
     get groupView(): CommitRefView;
     get kind(): CommitKind;
     get members(): CommitHandle[];
@@ -4488,7 +4489,7 @@ export type SessionSnapshot = Readonly<{
 }>;
 
 // @public
-export function shortAddress(value: string, visible?: {
+export function shortAddress(given: string, visible?: {
     head?: number;
     tail?: number;
 }): string;
@@ -4702,11 +4703,11 @@ export const SUPPORTED_CHAINS: readonly [{
     readonly ticker: "SEP";
 }, {
     readonly id: 59144;
-    readonly name: "Linea Mainnet";
+    readonly name: "Linea";
     readonly ticker: "LINEA";
 }, {
     readonly id: 59141;
-    readonly name: "Linea Sepolia Testnet";
+    readonly name: "Linea Sepolia";
     readonly ticker: "LINEA";
 }, {
     readonly id: 143;

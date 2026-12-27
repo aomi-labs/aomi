@@ -1,3 +1,4 @@
+import { cn } from "@aomi-labs/widget";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircleIcon, CheckIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
@@ -6,8 +7,11 @@ import {
   AomiSheet,
   ConnectionMark,
   ConsentWallets,
-  SheetAlert,
+  Notice,
   SheetHeader,
+  SheetFooter,
+  sheetBody,
+  fieldClass,
   useConsentAskModes,
 } from "@aomi-labs/widget/host-composition";
 import { StandalonePage } from "@/components/shell/standalone-page";
@@ -165,15 +169,16 @@ export function DeviceSheet() {
           description="Its wallet settings didn’t save."
           onClose={home}
         />
-        <div className="flex flex-col gap-4 px-5 pb-5">
-          <SheetAlert>
+        <div className={sheetBody}>
+          <Notice>
             The wallet settings you picked didn’t save, so it keeps its current
             ones. Try again, or set them in Settings → Connections.
             {state.note ? ` (${state.note})` : null}
-          </SheetAlert>
+          </Notice>
           <AomiButton
             variant="primary"
-            className="h-10 w-full"
+            size="lg"
+            className="w-full"
             disabled={pending}
             onClick={() => void saveWallets(state)}
           >
@@ -196,7 +201,7 @@ export function DeviceSheet() {
           description={`Only continue if this matches the code in your ${cli ? "terminal" : "app"}.`}
           onClose={() => void decide(state, false)}
         />
-        <div className="flex min-h-0 flex-col items-center gap-4 overflow-y-auto px-5 pb-4">
+        <div className={cn(sheetBody, "items-center")}>
           <ConnectionMark
             kind={cli ? "cli" : "app"}
             name={cli ? "Terminal" : name}
@@ -204,15 +209,15 @@ export function DeviceSheet() {
           />
           {/* Any app can name itself "Aomi CLI", so the name proves nothing. */}
           <div className="w-full">
-            <SheetAlert>
+            <Notice>
               {cli
                 ? "Only continue if you started this sign-in in your own terminal just now."
                 : `This isn’t the Aomi CLI. Only continue if you started this sign-in yourself and trust ${name}.`}
-            </SheetAlert>
+            </Notice>
           </div>
           <p
             data-device-code
-            className="border-aomi-border rounded-card w-full border border-dashed p-3.5 text-center type-title-page font-mono tracking-widest"
+            className="border-aomi-border rounded-card type-title-page w-full border border-dashed p-3.5 text-center font-mono tracking-widest"
           >
             {state.code}
           </p>
@@ -241,23 +246,21 @@ export function DeviceSheet() {
           ) : null}
         </div>
         {/* Outside the scroll area, so the choice is always reachable. */}
-        <div className="flex shrink-0 flex-col gap-2 px-5 pb-5 pt-1">
+        <SheetFooter>
           <AomiButton
-            variant="primary"
-            className="h-10 w-full"
-            disabled={pending || (Boolean(state.clientId) && !askModes.ready)}
-            onClick={() => void decide(state, true)}
-          >
-            Connect
-          </AomiButton>
-          <AomiButton
-            className="h-10 w-full"
             disabled={pending}
             onClick={() => void decide(state, false)}
           >
             It doesn’t match
           </AomiButton>
-        </div>
+          <AomiButton
+            variant="primary"
+            disabled={pending || (Boolean(state.clientId) && !askModes.ready)}
+            onClick={() => void decide(state, true)}
+          >
+            Connect
+          </AomiButton>
+        </SheetFooter>
       </AomiSheet>
     );
   }
@@ -270,7 +273,7 @@ export function DeviceSheet() {
           onClose={home}
         />
         <form
-          className="flex flex-col gap-4 px-5 pb-5"
+          className={sheetBody}
           onSubmit={(event) => {
             event.preventDefault();
             if (draft.trim()) void check(normalized(draft));
@@ -281,12 +284,16 @@ export function DeviceSheet() {
             value={draft}
             aria-label="Code from your terminal"
             onChange={(event) => setDraft(event.target.value)}
-            className="border-aomi-border bg-aomi-bg rounded-control h-10 w-full border px-3 type-control text-center font-mono uppercase tracking-widest outline-none"
+            className={cn(
+              fieldClass,
+              "text-center font-mono tracking-widest uppercase",
+            )}
           />
           <AomiButton
             type="submit"
             variant="primary"
-            className="h-10 w-full"
+            size="lg"
+            className="w-full"
             disabled={pending || !draft.trim()}
           >
             Continue
@@ -318,11 +325,9 @@ export function DeviceSheet() {
         onClose={home}
       />
       {state.step === "connected" ? (
-        <div className="flex flex-col items-center gap-4 px-5 pb-5">
-          <CheckCircleIcon
-            className="text-aomi-success size-12"
-          />
-          {state.note ? <SheetAlert>{state.note}</SheetAlert> : null}
+        <div className={cn(sheetBody, "items-center")}>
+          <CheckCircleIcon className="text-aomi-success size-12" />
+          {state.note ? <Notice>{state.note}</Notice> : null}
         </div>
       ) : null}
     </AomiSheet>

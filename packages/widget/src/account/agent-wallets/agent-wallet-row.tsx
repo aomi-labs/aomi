@@ -12,18 +12,10 @@ import {
 import type { AomiAgentWallet } from "@aomi-labs/client";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
-import {
-  ActionsMenu,
-  BrandMark,
-  type MenuItem,
-} from "@/account/account-management/controls";
-import { ExpandableRow } from "@/account/account-management/expandable-row";
-import { AddressRow } from "@/account/account-management/wallet-rows";
+import type { MenuItem } from "@/account/account-management/controls";
+import { WalletLine } from "@/account/account-management/wallet-rows";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
-import {
-  AddressSummary,
-  PausedMeta,
-} from "@/account/account-management/labels";
+import { PausedMeta } from "@/account/account-management/labels";
 
 /** What a wallet's ⋯ menu and Manage sheet can do. */
 export type AgentWalletActions = {
@@ -98,11 +90,7 @@ export function useRenameWallet(onRename: AgentWalletActions["onRename"]): {
   };
 }
 
-/**
- * One agent wallet. With two addresses it is a parent row (name, "used by",
- * Paused, ⋯) that expands to its EVM and SVM rows, open while one is Active;
- * with one address (an agent chose one family) it is that address row.
- */
+/** One agent wallet: its EVM and SVM addresses, Paused, and its ⋯ menu. */
 export function AgentWalletRow({
   wallet,
   rows,
@@ -113,78 +101,30 @@ export function AgentWalletRow({
 }: AgentWalletActions & {
   wallet: AomiAgentWallet;
   /** The kit's rows for its addresses; they carry Active and the pick. */
-  rows: readonly WalletRow[];
+  rows: WalletRow[];
   pausedAll: boolean;
   pending: string | null;
-  onActivate?: (row: WalletRow) => void;
+  onActivate?: (rows: WalletRow[]) => void;
 }) {
   const { renameWallet, dialog } = useRenameWallet(actions.onRename);
-  const archived = wallet.archived_at !== null;
   const paused = wallet.paused || pausedAll;
-  const busy = pending === `agent:${wallet.id}`;
-  const items = agentWalletItems(wallet, actions, () => renameWallet(wallet));
-  const state = paused ? <PausedMeta /> : null;
-
-  const only = rows.length === 1 ? rows[0] : undefined;
   return (
     <div
       data-agent-wallet={wallet.id}
       data-paused={paused || undefined}
-      className="border-aomi-border border-t [[data-band]+&]:border-t-0"
+      className="border-aomi-border border-t [[data-band]+&]:border-t-0 [[data-band]+*>&]:border-t-0"
     >
-      {only ? (
-        <AddressRow
-          row={only}
-          title={<span className="type-row truncate">{wallet.name}</span>}
-          trailing={state}
-          dim={paused}
-          pending={pending}
-          onActivate={archived ? undefined : onActivate}
-          menu={(own) => {
-            const [manage, ...rest] = items;
-            return [manage, ...own, ...rest];
-          }}
-        />
-      ) : (
-        <ExpandableRow
-          label={`${wallet.name} addresses`}
-          defaultOpen={rows.some((row) => row.active)}
-          leading={
-            <BrandMark
-              brand={AGENT_WALLET}
-              dot={paused ? "off" : "on"}
-              dim={paused}
-            />
-          }
-          title={wallet.name}
-          description={
-            <AddressSummary
-              families={wallet.addresses.map((entry) => entry.family)}
-            />
-          }
-          trailing={
-            <>
-              {state}
-              <ActionsMenu
-                label={`Actions for ${wallet.name}`}
-                items={items}
-                disabled={pending !== null}
-                busy={busy}
-              />
-            </>
-          }
-        >
-          {rows.map((row) => (
-            <AddressRow
-              key={row.key}
-              row={row}
-              nested
-              pending={pending}
-              onActivate={archived ? undefined : onActivate}
-            />
-          ))}
-        </ExpandableRow>
-      )}
+      <WalletLine
+        rows={rows}
+        name={wallet.name}
+        brand={AGENT_WALLET}
+        state={paused ? <PausedMeta /> : null}
+        dim={paused}
+        items={agentWalletItems(wallet, actions, () => renameWallet(wallet))}
+        busy={pending === `agent:${wallet.id}`}
+        pending={pending}
+        onActivate={wallet.archived_at === null ? onActivate : undefined}
+      />
       {dialog}
     </div>
   );

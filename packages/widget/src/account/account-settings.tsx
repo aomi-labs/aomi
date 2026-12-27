@@ -6,7 +6,7 @@ import { useAomiDisplayCache, useDisplayQuery } from "@aomi-labs/react";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { useAomiWalletKit } from "@/wallet/context";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import { AccountManagement } from "@/account/account-management/account-management";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { AgentWalletsSection } from "@/account/agent-wallets/agent-wallets-section";
@@ -15,14 +15,17 @@ import {
   providerEmailDisplayHint,
   visibleSignInMethods,
 } from "@/wallet/account-presentation";
+import { tierLabel, useAccountOverview } from "./account-overview";
 import { useShellAomi } from "./transport";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import { formatMonth, plural } from "@/lib/format";
 
 /** Settings › Account is the canonical account, wallet, and signing surface. */
 export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
   const adapter = useAomiWalletKit();
   const aomi = useShellAomi();
   const cache = useAomiDisplayCache();
+  const overview = useAccountOverview();
   const signedIn = Boolean(adapter.accountUser && !adapter.accountGuest);
   const agentQuery = useDisplayQuery({
     ...agentWalletsQuery(aomi),
@@ -43,7 +46,6 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
         adapter.accountLinkedAccounts ?? [],
       )
     : undefined;
-  const connectionOf = (row: WalletRow) => row.connectionId;
 
   const run = async (
     key: string,
@@ -79,15 +81,34 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
   const unlinkLogin = adapter.unlinkLinkedAccount;
   const renameWallet = adapter.updateLinkedWallet;
   const activateWallet = adapter.activateWallet;
+  // A wallet is used on every family it has. The first address that needs a
+  // step in the wallet opens its sheet, and the rest wait.
+  const pickWallet =
+    activateWallet &&
+    ((rows: WalletRow[]) =>
+      void run(
+        `activate:${rows[0]!.key}`,
+        async () => {
+          for (const row of rows)
+            if ((await activateWallet(row.key)) !== "active") return;
+        },
+        false,
+      ));
 
-  // One spinner until the agent wallets answer, then everything at once.
+  // Grey rows until the agent wallets answer, then everything at once.
   if (signedIn && agentQuery.isPending)
-    return <LoadingPane label="Loading your account" />;
+    return <LoadingRows label="Loading your account" rows={5} />;
 
   return (
     <div className="flex flex-col">
       <AccountManagement
         user={adapter.accountUser}
+        plan={overview ? tierLabel(overview.user.tier) : undefined}
+        memberSince={
+          overview?.user.created_at
+            ? formatMonth(overview.user.created_at)
+            : undefined
+        }
         displayEmailHint={displayEmailHint}
         rows={adapter.wallets}
         unlinked={adapter.unlinkedWallet}
@@ -104,59 +125,56 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
             : undefined
         }
         onAddWallet={adapter.openAddWallet}
-        onActivate={
-          activateWallet
-            ? (row) =>
-                void run(
-                  `activate:${row.key}`,
-                  () => activateWallet(row.key),
-                  false,
-                )
-            : undefined
-        }
+        onActivate={pickWallet}
         onVerify={adapter.openVerify}
         onRename={
           renameWallet
-            ? (row, label) =>
-                run(`rename:${row.key}`, () =>
-                  renameWallet({ walletId: row.linkedWalletId!, label }),
+            ? (rows, label) =>
+                run(`rename:${rows[0]!.key}`, () =>
+                  Promise.all(
+                    rows.map((row) =>
+                      renameWallet({ walletId: row.linkedWalletId!, label }),
+                    ),
+                  ),
                 )
             : undefined
         }
         onDisconnect={
           disconnect
-            ? (row) => {
-                const connectionId = connectionOf(row);
-                void run(`disconnect:${row.key}`, () =>
-                  disconnect(
-                    row.family === "evm" && connectionId
-                      ? { accountId: connectionId }
-                      : { family: row.family },
-                  ),
-                );
-              }
+            ? (rows) =>
+                void run(`disconnect:${rows[0]!.key}`, async () => {
+                  for (const row of rows)
+                    await disconnect(
+                      row.family === "evm" && row.connectionId
+                        ? { accountId: row.connectionId }
+                        : { family: row.family },
+                    );
+                })
             : undefined
         }
         onRemove={
           unlinkWallet
-            ? async (row) => {
+            ? async (rows) => {
                 const confirmed = await confirm({
                   title: "Remove from account?",
-                  description: `${shortAddress(row.address)} stops signing you in to this account. The wallet and its funds are not affected.`,
+                  description: `${rows.map((row) => shortAddress(row.address)).join(" and ")} ${rows.length > 1 ? "stop" : "stops"} signing you in to this account. The wallet and its funds are not affected.`,
                   confirmLabel: "Remove",
                   tone: "danger",
                 });
                 if (!confirmed) return;
-                await run(`remove:${row.key}`, () =>
-                  unlinkWallet(row.linkedWalletId!),
-                );
+                await run(`remove:${rows[0]!.key}`, async () => {
+                  for (const row of rows)
+                    await unlinkWallet(row.linkedWalletId!);
+                });
               }
             : undefined
         }
         onSignOutProvider={
           disconnect
             ? (group) => {
-                const connectionId = group.rows.map(connectionOf).find(Boolean);
+                const connectionId = group.rows
+                  .map((row) => row.connectionId)
+                  .find(Boolean);
                 if (!connectionId) return;
                 void run(`provider:${group.key}`, () =>
                   disconnect({
@@ -174,7 +192,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
                 const confirmed = await confirm({
                   title: `Remove ${name} from account?`,
                   description: group.rows.length
-                    ? `You can no longer sign in with ${name}, and its ${group.rows.length} ${group.rows.length === 1 ? "address is" : "addresses are"} removed too.`
+                    ? `You can no longer sign in with ${name}, and its ${plural(group.rows.length, "address is", "addresses are")} removed too.`
                     : `You can no longer sign in to this account with ${name}.`,
                   confirmLabel: "Remove",
                   tone: "danger",
@@ -191,16 +209,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
             <AgentWalletsSection
               rows={adapter.wallets}
               pending={pending}
-              onActivate={
-                activateWallet
-                  ? (row) =>
-                      void run(
-                        `activate:${row.key}`,
-                        () => activateWallet(row.key),
-                        false,
-                      )
-                  : undefined
-              }
+              onActivate={pickWallet}
             />
           ) : undefined
         }
@@ -216,8 +225,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
             ? async () => {
                 const confirmed = await confirm({
                   title: "Delete this Aomi account?",
-                  description:
-                    "Linked wallets and sign-in methods will be freed. This can't be undone.",
+                  description: "This can’t be undone.",
                   confirmLabel: "Delete account",
                   tone: "danger",
                 });

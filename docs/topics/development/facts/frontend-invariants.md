@@ -46,9 +46,9 @@ Frontend owners: @CeciliaZ030 and @arixoneth.
 
 ## Shared UI and host policy
 
-Widget and Portal action buttons use `AomiButton`. For links and slotted triggers inside the widget, use `aomiButton`. Actions are neutral, with no blue. Primary actions are near-black with white ink, inverted in dark mode. The composer send button uses the same fill. Secondary actions are the grey `g1` fill with ink text. Ghost actions have no fill, ink text and a grey hover. Blue is reserved for state such as progress, and destructive actions use `danger` for entry and `danger-fill` for confirmation. Action buttons have an 8 px radius.
+Widget and Portal action buttons use `AomiButton`. For links and slotted triggers inside the widget, use `aomiButton`. Actions are neutral, with no blue. Primary actions are near-black with white ink, inverted in dark mode. The composer send button uses the same fill. Secondary actions are the grey `g1` fill with ink text. Ghost actions have no fill, ink text and a grey hover. Blue is reserved for state such as progress, and destructive actions use `danger` for entry and `danger-fill` for confirmation. Refusing beside a primary uses `danger-outline`; when a review can no longer be sent, solid `danger` "Reject request" stands alone. Action buttons are pills: 28 px in rows, 32 px in toolbars, 40 px in forms and popup footers.
 
-Dropdowns use the shared `PopoverContent` surface or `aomi-menu-panel` for inline pickers, with `aomi-menu-row` rows. A dropdown or menu trigger, its open state and its hovered, highlighted or selected row are neutral grey, never blue. Keyboard focus is one grey ring everywhere, `--aomi-ring` (`g3`), never the sky accent. Tooltips use the shared `TooltipContent`, whose `--aomi-tooltip` fill is the neutral `tip` grey with white ink, never blue.
+Every dropdown, picker and action menu is the shared `Menu` (`src/ui/aomi/menu.tsx`); a native `<select>` fails `check:design-tokens`. A dropdown or menu trigger, its open state and its hovered, highlighted or selected row are neutral grey, never blue. Keyboard focus is one grey ring everywhere, `--aomi-ring` (`g3`), never the sky accent. Tooltips use the shared `TooltipContent`, whose `--aomi-tooltip` fill is the neutral `tip` grey with white ink, never blue.
 
 Widget interface icons use Phosphor Regular from `@/icons/ui-icons`. To add a glyph, find its name in the [Phosphor catalog](https://phosphoricons.com/) and re-export its individual React icon module in that file. Use the catalog for UI symbols and the existing brand maps for wallet, chain, and provider identities. Icon-only actions use `aomi-icon-trigger` with an accessible name and the shared tooltip. Explanatory question marks use `HelpHint`, which supports tap, hover, and keyboard focus.
 
@@ -237,19 +237,24 @@ The `consumer-baseline/privy-only` tag is commit
 only the Vite consumer, which imported the removed `paraAuth` helper. Removing
 Para is an intentional break, so old Para hosts are outside this contract.
 
-Portal and Build share the interaction palette and layout scale in `@aomi-labs/widget/design-tokens.css`. Use G1 for neutral controls, labels and outlines, G2 for hover, G3 for secondary copy, B2 for navigation selection, and B3 with white ink for table group headers and summary footers. Segmented controls have a white selected segment. On-band actions use white with black ink. Primary actions use charcoal with white text in light mode and the reverse in dark mode. Keep color literals in the shared palette. Use semantic theme aliases in feature code.
+Portal and Build share the interaction palette and layout scale in `@aomi-labs/widget/design-tokens.css`. Use G1 for neutral controls, labels and outlines, G2 for hover, G3 for secondary copy, B2 for navigation selection, and B3 with white ink for table group headers and summary footers. Segmented controls have a white selected segment. On-band actions use white with black ink. Primary actions are near-black with white ink, inverted in dark mode. Keep color literals in the shared palette. Use semantic theme aliases in feature code.
 
-Use level 1 for page titles (serif, 28px) and panel titles (serif, 22px), both in regular weight. Amounts in the title classes are Geist Mono at 24px and 20px. Use level 2 for section titles (18px), level 3 for row labels (14px), and captions for supporting text (13px). Use the section stack and section body layouts for 24px between sections and 16px below headings. Rows have 12px vertical and 16px horizontal inset, with 4px between label and detail. Align inline amounts and qualifiers on their text baselines.
+Use level 1 for page titles and primary amounts (24px), level 2 for section titles (18px), level 3 for row labels (14px), and captions for supporting text (13px). Use the section stack and section body layouts for 24px between sections and 16px below headings. Rows have 12px vertical and 16px horizontal inset, with 4px between label and detail. Align inline amounts and qualifiers on their text baselines.
 
 | Role | Widget class or component |
 | --- | --- |
-| Page title / panel title / section / row / supporting copy | `type-title-page` / `type-title` / `type-section-page` / `type-row` / `type-meta` |
+| Page title or main amount / section / row / supporting copy | `type-title` / `type-section` / `type-row` / `type-meta` |
 | Sections / heading followed by content | `aomi-section-stack` / `aomi-section-body` |
 | G1 fill / outline, G2 hover, G3 secondary ink | `bg-aomi-surface-2` / `border-aomi-border`, `hover:bg-aomi-hover`, `text-aomi-muted` |
 | Selected navigation, segmented choices | `NavigationTab`, `Segmented` |
 | B3 table group / footer action | `aomi-table-band`, `AomiButton variant="on-band"` |
 | Neutral, primary and destructive actions | `AomiButton` with the corresponding variant |
+| Dropdown or picker / search box / page tabs | `Menu` / `SearchField` / `SectionTabs` |
+| A page's tabs, search and filters | `PageBar` with `PageTools` |
+| Popup, its header, body and footer | `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter` |
+| Form field / checkbox or radio | `FormField` with `fieldClass` / `Check` |
+| Error, warning or note / state or label / value | `Notice` / `StatusPill` / `Chip` |
 
-Buttons and pills are round and have no border. Hover changes the fill only. Borders belong to containers and fields. The one bordered button is the white Reject beside Send, for a request that can still be sent. A request that can never be sent shows a solid "Reject request" alone. Do not write button or title classes by hand, and do not set `antialiased` on an app body.
+Boxed tables use `dataTable` (grey header band). Workflows and the Portfolio ledger are open tables without a frame. An empty value is "–".
 
-Build imports `NavigationTab`, `PillDropdown`, and `AomiButton` from `@aomi-labs/widget/controls`. Use `aomiButton` to give a link the same action styling. Operate cards and table frames share the 12px panel radius.
+Build imports `Menu`, `SearchField`, `SectionTabs`, `NavigationTab`, `Notice`, `FormField`, `Check` and `AomiButton` from `@aomi-labs/widget/controls`. Use `aomiButton` to give a link the same action styling. Operate cards and table frames share the 12px panel radius.

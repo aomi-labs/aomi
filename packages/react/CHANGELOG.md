@@ -1,5 +1,9 @@
 # @aomi-labs/react
 
+## 2.0.16
+
+- Send the browser's time zone with each turn when a host sets `<ExtUserProvider includeDeviceTimeZone>`. Off by default.
+
 ## 2.0.15
 
 - Wait for the host to confirm a session before loading saved chats. Hosts that omit session readiness still use wallet connectivity.

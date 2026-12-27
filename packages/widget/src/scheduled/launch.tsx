@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useCallback, useRef, useState } from "react";
 import {
   type ScheduledThreadView,
@@ -259,19 +260,15 @@ export function Launch({
     : scheduled
       ? "New schedule"
       : workflow.name;
-  const primary = busy
-    ? scheduled
-      ? "Saving…"
-      : "Starting…"
-    : review
-      ? automatic
-        ? "Enable and save"
-        : "Save schedule"
-      : scheduled
-        ? "Review"
-        : transactions
-          ? "Prepare transactions"
-          : "Run report";
+  const primary = review
+    ? automatic
+      ? "Enable and save"
+      : "Save schedule"
+    : scheduled
+      ? "Review"
+      : transactions
+        ? "Prepare transactions"
+        : "Run report";
   const resetPermission = () => setAutomatic(false);
   return (
     <Dialog
@@ -298,21 +295,19 @@ export function Launch({
           >
             {review ? "Edit" : "Back"}
           </AomiButton>
-          <span className="ml-auto flex flex-wrap justify-end gap-2">
-            {!scheduled && workflow.kind === "script" && transactions && (
-              <AomiButton disabled={busy} onClick={() => prepare(true)}>
-                <FlaskIcon size={15} />
-                Test only
-              </AomiButton>
-            )}
-            <AomiButton
-              variant="primary"
-              disabled={busy}
-              onClick={review ? () => void submit(review) : () => prepare()}
-            >
-              {primary}
+          {!scheduled && workflow.kind === "script" && transactions && (
+            <AomiButton disabled={busy} onClick={() => prepare(true)}>
+              <FlaskIcon size={15} />
+              Test only
             </AomiButton>
-          </span>
+          )}
+          <AomiButton
+            variant="primary"
+            busy={busy}
+            onClick={review ? () => void submit(review) : () => prepare()}
+          >
+            {primary}
+          </AomiButton>
         </>
       }
     >
@@ -368,16 +363,15 @@ export function Launch({
           {review.permission === "automatic" && (
             <p className="type-row flex gap-2">
               <LightningIcon className="mt-0.5 size-4 shrink-0" />
-              Allow this version and inputs to run without asking when your
-              agent wallet allows Instant. Wallet Rules still apply at signing.
+              Runs without asking. Wallet rules still apply.
             </p>
           )}
-          <p className="text-aomi-muted">
+          <p className="text-aomi-muted empty:hidden">
             {review.permission === "ask"
               ? askFirst(workflow) + " Nothing is sent until you sign."
               : review.permission === "automatic"
                 ? "Saving enables future runs. Nothing is sent now."
-                : "Each report will appear in Runs."}
+                : null}
             {review.condition && " The original schedule stays unchanged."}
           </p>
           {review.condition && (
@@ -460,10 +454,10 @@ export function Launch({
                     setError("");
                   }}
                   options={[
-                    { value: "ask", label: "Review each run" },
+                    { value: "ask", label: "Ask" },
                     {
                       value: "automatic",
-                      label: "Automatic",
+                      label: "Instant",
                       disabled: !signers.length,
                     },
                   ]}
@@ -490,21 +484,12 @@ export function Launch({
               </p>
             </section>
           )}
-          {!scheduled && !workflow.inputs.length && (
-            <p>
-              {workflow.description ||
-                (transactions
-                  ? "Aomi will simulate the transactions before you review them."
-                  : "Aomi will check the latest data and show the result here.")}
-            </p>
+          {!scheduled && !workflow.inputs.length && workflow.description && (
+            <p>{workflow.description}</p>
           )}
         </>
       )}
-      {error && (
-        <p role="alert" className="text-aomi-danger">
-          {error}
-        </p>
-      )}
+      {error && <Notice>{error}</Notice>}
     </Dialog>
   );
 }

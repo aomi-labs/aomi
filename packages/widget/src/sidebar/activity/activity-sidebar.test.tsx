@@ -35,9 +35,11 @@ describe("activity signing strip", () => {
     runtime.pendingActions = [current];
     runtime.events = [current];
     const { rerender } = render(<ActivitySidebar />);
-    expect(screen.getByTitle("Not yet signed").firstElementChild).toHaveClass(
-      "text-aomi-border",
-    );
+    expect(
+      screen.getByTitle("Not yet signed").querySelector(".border-aomi-border"),
+    ).not.toBeNull();
+    // One network for the whole request: its heading names it, nothing else.
+    expect(screen.getAllByText("Base")).toHaveLength(1);
     runtime.pendingActions = [];
     runtime.events = [
       {
@@ -85,7 +87,7 @@ describe("activity signing strip", () => {
     ];
     render(<ActivitySidebar />);
     expect(screen.getByTestId("activity-history-row")).toHaveTextContent(
-      "Sent",
+      "Confirming",
     );
     expect(screen.getByTestId("activity-history-row")).not.toHaveTextContent(
       "submitted",
@@ -213,12 +215,12 @@ describe("active transaction presentation", () => {
       event(9, callback, { type: "turn_state_changed", state: "complete" }),
     ];
     rerender(<ActivitySidebar />);
+    // Nobody was asked to sign it, so it stopped here.
     expect(
       card("Approve USDC").querySelector("[data-active-phase]"),
-    ).not.toBeNull();
-    expect(
-      card("Supply USDC").querySelector("[data-active-phase]"),
-    ).not.toBeNull();
+    ).toBeNull();
+    expect(card("Supply USDC").querySelector("[data-active-phase]")).toBeNull();
+    expect(screen.getByRole("heading", { name: /Not sent/ })).toBeVisible();
 
     // A later explicit confirmation admits the same staged sources. Their
     // origin remains the callback, but the new durable wallet request is live.
@@ -422,15 +424,21 @@ describe("active transaction presentation", () => {
     runtime.pendingActions = [];
     runtime.commits = [];
     runtime.commitController = undefined;
-    runtime.isRunning = false;
+    runtime.isRunning = true;
     runtime.events = [user(1, "turn-1"), staged];
     const { rerender } = render(<ActivitySidebar />);
-    expect(screen.getByRole("heading", { name: "Prepared" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Working" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "To sign" })).toBeNull();
     const card = () =>
       screen.getByTestId(/^activity-(transaction|history-row)$/);
     expect(card().querySelector("[data-active-phase]")).not.toBeNull();
     expect(card()).toHaveAttribute("data-pending", "true");
+    // The turn ended without asking for it.
+    runtime.isRunning = false;
+    rerender(<ActivitySidebar />);
+    expect(screen.getByRole("heading", { name: "Not sent" })).toBeVisible();
+    expect(card().querySelector("[data-active-phase]")).toBeNull();
+    expect(card().querySelector('[class*="bg-aomi-accent"]')).toBeNull();
     runtime.events = [user(1, "turn-1"), staged, user(3, "turn-2")];
     rerender(<ActivitySidebar />);
     expect(card().querySelector("[data-active-phase]")).toBeNull();
@@ -677,7 +685,7 @@ describe("active transaction presentation", () => {
     const { container } = render(<ActivitySidebar />);
     expect(
       screen.getByRole("status", {
-        name: status === "failed" ? "Failed" : "Completed",
+        name: status === "failed" ? "Failed" : "Done",
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Done")).not.toBeInTheDocument();
@@ -975,9 +983,10 @@ describe("unified live transaction review", () => {
     expect(
       screen.queryByRole("button", { name: /Send/ }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /^Needs review/ }),
-    ).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^To sign/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Reject request" }));
     await waitFor(() =>
       expect(runtime.rejectAction).toHaveBeenCalledWith(
@@ -1300,7 +1309,7 @@ describe("unified live transaction review", () => {
       "Token approval",
     );
   });
-  it("expands the shared list and distinguishes pending from finalized without Review labels", () => {
+  it("lists all of it and distinguishes pending from finalized without Review labels", () => {
     const items = Array.from({ length: 5 }, (_, i) => ({
       ...transfer(`item-${i}`),
       sequence: i + 1,
@@ -1313,28 +1322,14 @@ describe("unified live transaction review", () => {
       screen.queryByText("Review", { exact: true }),
     ).not.toBeInTheDocument();
     // The pending one is in the To sign well; finished ones are
-    // History lines, three shown, then "Show all".
+    // History lines, in a list that scrolls once it is long.
     expect(screen.getAllByTestId("activity-transaction")).toHaveLength(1);
     expect(
       screen.getByRole("region", {
         name: "Transactions to sign, in signing order",
       }),
     ).toHaveClass("bg-aomi-well");
-    expect(screen.getAllByTestId("activity-history-row")).toHaveLength(3);
-    const expand = screen.getByRole("button", {
-      name: "Show all 4 transactions",
-    });
-    expect(expand).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(expand);
-    const less = screen.getByRole("button", {
-      name: "Show fewer transactions",
-    });
-    expect(less).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByTestId("activity-history-row")).toHaveLength(4);
-    fireEvent.click(less);
-    expect(
-      screen.getByRole("button", { name: "Show all 4 transactions" }),
-    ).toHaveAttribute("aria-expanded", "false");
     expect(runtime.executeAction).not.toHaveBeenCalled();
   });
 });

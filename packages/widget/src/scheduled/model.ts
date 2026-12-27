@@ -1,12 +1,12 @@
 import { normalizeWalletAddress } from "@/wallet/wallet-utils";
-import type { StateLabel } from "./ledger";
 import type {
   ScheduledRun,
   ScheduledThreadView,
   Workflow,
   WorkflowRun,
 } from "@aomi-labs/client";
-import { formatDuration } from "@/thread/working-trace";
+import { STATES, type StateLabel } from "@/ui/aomi/states";
+import { formatDate, formatDuration, formatTime } from "@/lib/format";
 
 export function matchesWalletAddress(address: string, value: string) {
   const family = address.startsWith("0x") ? "evm" : "svm";
@@ -38,20 +38,20 @@ export const packageChanged = (task: ScheduledThreadView) =>
   /package.* (?:changed|updated)/i.test(task.last_error ?? "");
 
 const states: Record<ScheduledRun["status"], StateLabel> = {
-  needs_signature: { label: "To sign", tone: "warning" },
-  awaiting_approval: { label: "Needs approval", tone: "warning" },
-  confirming: { label: "Confirming", tone: "accent" },
-  confirmed: { label: "Confirmed", tone: "success" },
-  partial: { label: "Partly completed", tone: "warning" },
-  expired: { label: "Expired", tone: "warning" },
-  rejected: { label: "Rejected", tone: "danger" },
-  review: { label: "Ready for review", tone: "warning" },
+  needs_signature: STATES.toSign,
+  awaiting_approval: STATES.toSign,
+  confirming: STATES.confirming,
+  confirmed: STATES.confirmed,
+  partial: { label: "Partly done", tone: "danger" },
+  expired: STATES.expired,
+  rejected: STATES.rejected,
+  review: STATES.toSign,
   superseded: { label: "Unavailable" },
-  complete: { label: "Completed", tone: "success" },
-  processing: { label: "Running", tone: "accent" },
-  pending: { label: "Pending", tone: "warning" },
-  failed: { label: "Failed", tone: "danger" },
-  interrupted: { label: "Interrupted", tone: "danger" },
+  complete: STATES.done,
+  processing: STATES.working,
+  pending: STATES.working,
+  failed: STATES.failed,
+  interrupted: STATES.failed,
 };
 
 export function runState(r: ScheduledRun) {
@@ -63,8 +63,10 @@ export function duration(run: ScheduledRun) {
     requiresDecision(run) ||
     run.status === "review" ||
     run.status === "superseded"
-    ? "—"
-    : formatDuration(run.last_active_at - (run.preparing_at ?? run.started_at));
+    ? "–"
+    : formatDuration(
+        Math.max(1, run.last_active_at - (run.preparing_at ?? run.started_at)),
+      );
 }
 
 export const sources = {
@@ -75,11 +77,7 @@ export const sources = {
 
 /** How a run or schedule's permission reads everywhere in Workflows. */
 export const permissionLabel = (mode: string) =>
-  mode === "read"
-    ? "Read only"
-    : mode === "automatic"
-      ? "Automatic"
-      : "Review each run";
+  mode === "read" ? "Read only" : mode === "automatic" ? "Instant" : "Ask";
 
 /** What an ask-first schedule leaves for the person. */
 export const askFirst = ({ kind }: Pick<Workflow, "kind">) =>
@@ -92,15 +90,13 @@ export const fullTime = (seconds: number) =>
   new Date(seconds * 1000).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "long",
+    hourCycle: "h23",
   });
 
 /** The day a run belongs to in the log: "Today", "Yesterday" or "Dec 20". */
 export const dayLabel = (seconds: number) => dayOf(new Date(seconds * 1000));
 
-const clock = (date: Date) =>
-  date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-
-/** "in 40 s", "12 min ago", "Tomorrow, 8:00 AM" or "Dec 26, 8:00 AM". */
+/** "in 40 s", "12 min ago", "Tomorrow, 08:00" or "Dec 26, 08:00". */
 export function shortTime(seconds: number, now = Date.now() / 1000) {
   const delta = Math.round(seconds - now);
   const size = Math.abs(delta);
@@ -110,7 +106,7 @@ export function shortTime(seconds: number, now = Date.now() / 1000) {
     return delta > 0 ? "in " + span : span + " ago";
   }
   const date = new Date(seconds * 1000);
-  return dayOf(date, new Date(now * 1000)) + ", " + clock(date);
+  return dayOf(date, new Date(now * 1000)) + ", " + formatTime(seconds);
 }
 
 function dayOf(date: Date, today = new Date()) {
@@ -120,17 +116,10 @@ function dayOf(date: Date, today = new Date()) {
       86_400_000,
   );
   const day = { "-1": "Yesterday", "0": "Today", "1": "Tomorrow" }[days];
-  return (
-    day ??
-    date.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
-    })
-  );
+  return day ?? formatDate(date.getTime() / 1000);
 }
 
-/** "Every day at 8:00 AM", "Every Monday at 8:00 AM", "Every 6 hours". */
+/** "Every day at 08:00", "Every Monday at 08:00", "Every 6 hours". */
 export function cadence(
   task: Pick<ScheduledThreadView, "recurrence_seconds" | "trigger_at"> & {
     next_run_at?: number | null;
@@ -138,9 +127,9 @@ export function cadence(
 ) {
   const every = task.recurrence_seconds;
   if (!every) return "Once";
-  const at = new Date((task.next_run_at ?? task.trigger_at) * 1000);
+  const at = task.next_run_at ?? task.trigger_at;
   if (every === 604_800)
-    return `Every ${at.toLocaleDateString(undefined, { weekday: "long" })} at ${clock(at)}`;
+    return `Every ${new Date(at * 1000).toLocaleDateString(undefined, { weekday: "long" })} at ${formatTime(at)}`;
   for (const [unit, scale] of [
     ["day", 86_400],
     ["hour", 3600],
@@ -151,7 +140,7 @@ export function cadence(
     const count = every / scale;
     return (
       (count === 1 ? `Every ${unit}` : `Every ${count} ${unit}s`) +
-      (unit === "day" ? " at " + clock(at) : "")
+      (unit === "day" ? " at " + formatTime(at) : "")
     );
   }
 }

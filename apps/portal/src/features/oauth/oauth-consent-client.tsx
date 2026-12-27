@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDisplayQuery } from "@aomi-labs/react";
-import {
-  CaretDownIcon,
-  CoinsIcon,
-  UserCheckIcon,
-  WalletIcon,
-} from "@aomi-labs/widget/icons";
+import { CoinsIcon, UserCheckIcon, WalletIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import {
   AomiButton,
@@ -13,13 +8,18 @@ import {
   ConsentWallets,
   ConnectionMark,
   FootnoteLink,
-  SheetAlert,
+  Notice,
   SheetFootnote,
   SheetHeader,
+  SkeletonRow,
+  SheetFooter,
+  sheetBody,
   signOutAndDisconnect,
   accountDisplayName,
   useAomiWalletKit,
+  useConfirmDialog,
   useConsentAskModes,
+  Disclosure,
 } from "@aomi-labs/widget/host-composition";
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { useOAuthClient } from "./oauth-client-name";
@@ -59,7 +59,7 @@ const SCOPE_LINES: Record<string, string[]> = {
   ],
   "account:credentials:write": ["Save and remove package keys"],
   "account:credits:read": ["See your credits"],
-  "account:credits:fund": ["Top up your credits"],
+  "account:credits:fund": ["Add funds to your account"],
   "account:usage:read": ["See your usage"],
   "account:transaction-safety:read": ["See your trade safety settings"],
   "account:transaction-safety:write": ["Change your trade safety settings"],
@@ -120,7 +120,7 @@ function WalletApprovals({
   name: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { data, isError } = useDisplayQuery({
+  const { data, isError, refetch } = useDisplayQuery({
     resource: "account-wallets",
     parameters: ["agent"],
     enabled: open,
@@ -129,48 +129,49 @@ function WalletApprovals({
   });
   const wallets = data?.wallets.filter((wallet) => wallet.archived_at === null);
   return (
-    <details
-      className="type-meta rounded-control bg-aomi-surface-2 group mt-2 w-full px-3"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="flex cursor-pointer items-center justify-between py-2 font-medium [&::-webkit-details-marker]:hidden">
-        Agent wallet approvals
-        <CaretDownIcon aria-hidden className="size-4 group-open:rotate-180" />
-      </summary>
-      <p className="text-aomi-muted pb-1">
-        Privy manages the keys for Aomi agent wallets.
-      </p>
-      {isError ? (
-        <p role="alert">Couldn’t load approvals. Reopen to retry.</p>
-      ) : !wallets ? (
-        <p>Loading approvals…</p>
-      ) : !wallets.length ? (
-        <p>No active agent wallets.</p>
-      ) : (
-        <ul className="pb-2">
-          {wallets.map((wallet) => {
-            const mode = wallet.connections.find(
-              (entry) => entry.key === connectionKey,
-            )?.ask_mode;
-            const label =
-              mode === "instant"
-                ? "Instant"
-                : mode === "ask_client"
-                  ? `Ask in ${name}`
-                  : "Ask on Aomi";
-            return (
-              <li key={wallet.id} className="flex justify-between gap-2 py-1">
-                <bdi className="break-all">{wallet.name}</bdi>
-                <span className="text-right">
-                  {label}
-                  {(data?.pause_all || wallet.paused) && " (paused)"}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </details>
+    <div className="type-meta rounded-control bg-aomi-surface-2 mt-2 w-full px-3">
+      <Disclosure
+        title="Agent wallet approvals"
+        className="justify-between py-2 font-medium"
+        onOpenChange={setOpen}
+      >
+        <p className="text-aomi-muted pb-1">
+          Privy manages the keys for Aomi agent wallets.
+        </p>
+        {isError ? (
+          <Notice onRetry={() => void refetch()} className="mb-3">
+            Couldn’t load approvals.
+          </Notice>
+        ) : !wallets ? (
+          <SkeletonRow className="px-0" />
+        ) : !wallets.length ? (
+          <p>No active agent wallets.</p>
+        ) : (
+          <ul className="pb-2">
+            {wallets.map((wallet) => {
+              const mode = wallet.connections.find(
+                (entry) => entry.key === connectionKey,
+              )?.ask_mode;
+              const label =
+                mode === "instant"
+                  ? "Instant"
+                  : mode === "ask_client"
+                    ? `Ask in ${name}`
+                    : "Ask";
+              return (
+                <li key={wallet.id} className="flex justify-between gap-2 py-1">
+                  <bdi className="break-all">{wallet.name}</bdi>
+                  <span className="text-right">
+                    {label}
+                    {(data?.pause_all || wallet.paused) && " (paused)"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Disclosure>
+    </div>
   );
 }
 
@@ -200,6 +201,7 @@ export function ConsentSheet({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const locked = useRef(false);
+  const { confirm, dialog } = useConfirmDialog();
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
     const next = new AbortController();
@@ -300,7 +302,7 @@ export function ConsentSheet({
     return (
       <AomiSheet backdrop={false}>
         <SheetHeader title={title} onClose={() => window.close()} />
-        <div className="flex flex-col gap-4 px-5 pb-5">
+        <div className={sheetBody}>
           {outcome.kind === "restart" ? (
             <>
               <SheetFootnote>
@@ -312,7 +314,7 @@ export function ConsentSheet({
             </>
           ) : (
             <>
-              {outcome.note && <SheetAlert>{outcome.note}</SheetAlert>}
+              {outcome.note && <Notice>{outcome.note}</Notice>}
               <AomiButton
                 onClick={() => window.location.assign(outcome.redirect)}
               >
@@ -333,7 +335,7 @@ export function ConsentSheet({
       className="max-sm:mt-8 max-sm:max-h-[calc(100%-2rem)]"
     >
       <SheetHeader
-        leading={
+        mark={
           // Only brand recognized return origins, never a caller-controlled name.
           destination && (
             <ConnectionMark
@@ -365,17 +367,20 @@ export function ConsentSheet({
         <div className="flex flex-wrap items-center justify-between gap-1 pb-3">
           <span className="leading-5">
             Signed in as{" "}
-            <bdi className="break-all font-medium">
+            <bdi className="font-medium break-all">
               {accountDisplayName(kit.accountUser)}
             </bdi>
           </span>
           <FootnoteLink
-            onClick={() => {
+            onClick={async () => {
               if (
                 locked.current ||
-                !window.confirm(
-                  "Switching accounts signs you out. Other apps connected during this session will need to reconnect when their access expires. Continue?",
-                )
+                !(await confirm({
+                  title: "Switch account?",
+                  description: "This signs you out. Continue?",
+                  confirmLabel: "Sign out",
+                })) ||
+                locked.current
               )
                 return;
               locked.current = true;
@@ -434,8 +439,7 @@ export function ConsentSheet({
                 <p className="mt-1">Your wallet settings still apply.</p>
                 <ul className="mt-1">
                   <li>
-                    <strong>Ask on Aomi</strong> · You approve each trade
-                    (default).
+                    <strong>Ask</strong> · You approve each trade (default).
                   </li>
                   <li>
                     <strong>Ask in {name}</strong> · {name} can approve its own
@@ -488,27 +492,25 @@ export function ConsentSheet({
           in Aomi Settings → Connections → {name} → ⋯ → Manage.
         </p>
       </div>
-      <div className="flex shrink-0 flex-col gap-2 px-5 pb-5 pt-1">
+      <div className="flex shrink-0 flex-col gap-2 px-5 not-empty:pb-4">
         {verification === "expired" && (
-          <SheetAlert>
+          <Notice>
             This link expired. Start a new connection from your app.
-          </SheetAlert>
+          </Notice>
         )}
         {verification === "failed" && (
-          <SheetAlert>
-            Couldn’t verify the app.{" "}
-            <FootnoteLink onClick={retry}>Try again</FootnoteLink>
-          </SheetAlert>
+          <Notice onRetry={retry}>Couldn’t verify the app.</Notice>
         )}
-        {error ? <SheetAlert>{error}</SheetAlert> : null}
+        {error ? <Notice>{error}</Notice> : null}
+      </div>
+      <SheetFooter>
         {verification === "expired" ? (
-          <AomiButton className="h-10 w-full" disabled={pending} onClick={() => void decide(false)}>
+          <AomiButton disabled={pending} onClick={() => void decide(false)}>
             Close
           </AomiButton>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
+          <>
             <AomiButton
-              className="h-10 w-full"
               disabled={pending || !clientId}
               onClick={() => void decide(false)}
             >
@@ -516,15 +518,17 @@ export function ConsentSheet({
             </AomiButton>
             <AomiButton
               variant="primary"
-              className="h-10 w-full"
-              disabled={pending || !verified || (constrained && !askModes.ready)}
+              disabled={
+                pending || !verified || (constrained && !askModes.ready)
+              }
               onClick={() => void decide(true)}
             >
               Allow
             </AomiButton>
-          </div>
+          </>
         )}
-      </div>
+      </SheetFooter>
+      {dialog}
     </AomiSheet>
   );
 }

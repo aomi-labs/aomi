@@ -13,7 +13,6 @@ import {
   plural,
 } from "@aomi-labs/client/trace";
 import {
-  formatAmount,
   groupDeployments,
   kindLabel,
   pickerPositions,
@@ -25,6 +24,7 @@ import {
 } from "@/portfolio/model";
 import type { CapabilityMention, PickerGroup, PickerItem } from "./model";
 import { tokenPickerItem } from "./tokens";
+import { formatAmount } from "@/lib/format";
 
 /**
  * A position's mark: the API's icon (a protocol's logo, or a vault share's

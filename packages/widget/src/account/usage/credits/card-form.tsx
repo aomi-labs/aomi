@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Elements,
   ExpressCheckoutElement,
@@ -11,9 +12,10 @@ import {
 import { loadStripe } from "@stripe/stripe-js";
 import type { StripeExpressCheckoutElementConfirmEvent } from "@stripe/stripe-js";
 import type { AomiFundingResult } from "@aomi-labs/client";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { cn } from "@/lib/cn";
+import { formatUsd } from "@/lib/format";
 
 export default function CardForm(props: {
   publicKey: string;
@@ -23,6 +25,8 @@ export default function CardForm(props: {
   completed: () => void;
   failed: (message: string) => void;
   onBusy: (busy: boolean) => void;
+  /** The popup's footer, where Pay goes. */
+  footer: HTMLElement | null;
 }) {
   const stripe = useMemo(() => loadStripe(props.publicKey), [props.publicKey]);
   const container = useRef<HTMLDivElement>(null);
@@ -75,6 +79,7 @@ function Form({
   completed,
   failed,
   onBusy,
+  footer,
 }: Omit<Parameters<typeof CardForm>[0], "publicKey">) {
   const stripe = useStripe();
   const elements = useElements();
@@ -185,19 +190,22 @@ function Form({
             wallets: { applePay: "never", googlePay: "never" },
           }}
         />
-        <button
-          className={aomiButton({
-            variant: "primary",
-            className: "h-10 w-full",
-          })}
-          disabled={!stripe || !ready || busy || disabled}
-          onClick={() => void pay()}
-        >
-          {busy
-            ? "Confirming payment…"
-            : `Pay $${(amount / 1_000_000).toFixed(2)}`}
-        </button>
       </div>
+      {footer
+        ? createPortal(
+            <AomiButton
+              variant="primary"
+              busy={busy}
+              disabled={!stripe || !ready || disabled}
+              onClick={() => void pay()}
+            >
+              {busy
+                ? "Confirming payment…"
+                : `Pay ${formatUsd(amount / 1_000_000)}`}
+            </AomiButton>,
+            footer,
+          )
+        : null}
     </div>
   );
 }

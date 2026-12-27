@@ -192,10 +192,10 @@ describe("OAuth account gate and wallet sheet", () => {
       );
     }
     const view = render(<LateAccount signedIn={false} />);
-    await screen.findByText("Privy");
+    await screen.findByText("Email or social");
     view.rerender(<LateAccount signedIn />);
     await screen.findByText("Review Host");
-    expect(screen.queryByText("Privy")).toBeNull();
+    expect(screen.queryByText("Email or social")).toBeNull();
   });
 
   it("keeps the host visible and lets users recover when provider discovery fails", async () => {
@@ -297,9 +297,6 @@ describe("OAuth account gate and wallet sheet", () => {
     const google = await screen.findByRole("button", {
       name: "Continue with Google",
     });
-    expect(
-      screen.getByText("You don’t need a wallet to connect."),
-    ).toBeInTheDocument();
     expect(screen.getByText("We send you a one-time code")).toBeInTheDocument();
     fireEvent.click(google);
     await waitFor(() =>

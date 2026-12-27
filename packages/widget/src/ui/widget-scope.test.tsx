@@ -1,23 +1,27 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { WidgetScope, useWidgetOverlay } from "./widget-scope";
-import { Dialog, DialogContent, DialogTitle } from "./dialog";
+import { DialogFrame } from "./aomi/confirm-dialog";
 it("portals each instance's dialogs into its own scoped overlay container", async () => {
   const view = render(
     <>
       <WidgetScope className="light">
-        <Dialog open>
-          <DialogContent aria-describedby={undefined}>
-            <DialogTitle>Light dialog</DialogTitle>
-          </DialogContent>
-        </Dialog>
+        <DialogFrame
+          open
+          role="dialog"
+          title="Light dialog"
+          footer={null}
+          onOpenChange={() => {}}
+        />
       </WidgetScope>
       <WidgetScope className="dark">
-        <Dialog open>
-          <DialogContent aria-describedby={undefined}>
-            <DialogTitle>Dark dialog</DialogTitle>
-          </DialogContent>
-        </Dialog>
+        <DialogFrame
+          open
+          role="dialog"
+          title="Dark dialog"
+          footer={null}
+          onOpenChange={() => {}}
+        />
       </WidgetScope>
     </>,
   );

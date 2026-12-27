@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountOverviewFixture } from "@/test/account-overview-fixture";
 import { ConnectAppSheet } from "./connect-app-sheet";
-import { ConnectionsSettings, usedLabel } from "./connections-settings";
+import { ConnectionsSettings } from "./connections-settings";
 
 const NOW = Date.parse("2026-10-16T12:00:00Z");
 const connections = [
@@ -200,7 +200,7 @@ describe("Connections tab", () => {
     );
     // No Instant ask mode: no wallet count, just the last use.
     expect(rowOf("oauth:c1")).toHaveTextContent(
-      "ClaudeAI client · used yesterday",
+      "ClaudeAI client · used 1 day ago",
     );
     expect(rowOf("oauth:c1")).not.toHaveTextContent("wallet");
     expect(within(rowOf("oauth:c1")).queryByText("Instant")).toBeNull();
@@ -263,10 +263,9 @@ describe("Connections tab", () => {
     const claude = menuOf("Claude");
     expect(names(claude)).toEqual(["Manage", "Rename", "Disconnect"]);
     // Disconnect is destructive: last, after a separator.
-    expect(claude.lastElementChild?.previousElementSibling).toHaveAttribute(
-      "role",
-      "separator",
-    );
+    expect(
+      within(claude).getByRole("separator").nextElementSibling,
+    ).toHaveTextContent("Disconnect");
     close();
     // A bot is disconnected with Telegram as a whole.
     expect(names(menuOf("@HooditBot"))).toEqual(["Manage", "Rename"]);
@@ -288,10 +287,10 @@ describe("Connections tab", () => {
     // No Approvals switch: the ask mode is the whole choice.
     expect(within(sheet).queryByRole("switch")).toBeNull();
     expect(
-      within(sheet).getByRole("combobox", { name: "Hoodit: Instant" }),
+      within(sheet).getByRole("button", { name: "Hoodit: Instant" }),
     ).toBeInTheDocument();
     // A wallet the bot has no row on: the server says Ask in the bot.
-    const trading = within(sheet).getByRole("combobox", {
+    const trading = within(sheet).getByRole("button", {
       name: "Trading: Ask in Hoodit",
     });
     fireEvent.click(trading);
@@ -299,7 +298,7 @@ describe("Connections tab", () => {
       screen.getByRole("button", { name: /^Ask in Hoodit/ }),
     ).toHaveAttribute("aria-pressed", "true");
     await act(async () =>
-      fireEvent.click(screen.getByRole("button", { name: /^Ask on Aomi/ })),
+      fireEvent.click(screen.getByRole("button", { name: /^Ask(?! in)/ })),
     );
     expect(writes().at(-1)).toEqual({
       method: "PUT",
@@ -335,15 +334,15 @@ describe("Connections tab", () => {
     });
   });
 
-  it("locks an Ask-only connection at Ask on Aomi", async () => {
+  it("locks an Ask-only connection at Ask", async () => {
     await renderTab();
     fireEvent.click(within(menuOf("Claude")).getByText("Manage"));
     const sheet = await screen.findByRole("dialog");
     expect(
-      await within(sheet).findByText(/asks before every trade/),
+      await within(sheet).findByText(/Asks before every trade/),
     ).toBeInTheDocument();
-    expect(await within(sheet).findAllByText("Ask on Aomi")).toHaveLength(2);
-    expect(within(sheet).queryByRole("combobox")).toBeNull();
+    expect(await within(sheet).findAllByText("Ask")).toHaveLength(2);
+    expect(within(sheet).queryByRole("button", { name: /: Ask/ })).toBeNull();
   });
 
   it("renames in a dialog and disconnects an OAuth client after a confirm", async () => {
@@ -417,14 +416,5 @@ describe("Connections tab", () => {
       method: "DELETE",
       path: "/v1/account/connections/telegram",
     });
-  });
-});
-
-describe("usedLabel", () => {
-  it("reads like the list", () => {
-    const now = Date.parse("2026-10-16T12:00:00Z");
-    expect(usedLabel(now / 1000 - 20, now)).toBe("used just now");
-    expect(usedLabel(now / 1000 - 600, now)).toBe("used 10 min ago");
-    expect(usedLabel(now / 1000 - 3 * 86_400, now)).toBe("used Oct 13");
   });
 });

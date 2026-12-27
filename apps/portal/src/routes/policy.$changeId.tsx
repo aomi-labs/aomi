@@ -6,7 +6,7 @@ import { PolicyChangeClient } from "@/features/policy/policy-change-client";
  * the change.
  */
 export const Route = createFileRoute("/policy/$changeId")({
-  head: () => ({ meta: [{ title: "Review policy change — Aomi" }] }),
+  head: () => ({ meta: [{ title: "Rule change — Aomi" }] }),
   component: function PolicyChangePage() {
     return <PolicyChangeClient changeId={Route.useParams().changeId} />;
   },

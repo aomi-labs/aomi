@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { Button } from "@aomi-labs/widget/host-composition";
+import { AomiButton } from "@aomi-labs/widget/controls";
 
 type CopyButtonProps = {
   value: string;
@@ -28,16 +28,14 @@ export function CopyButton({ value, label = "Copy" }: CopyButtonProps) {
   };
 
   return (
-    <Button
-      type="button"
+    <AomiButton
       size="sm"
       variant="ghost"
-      className="gap-2 text-xs font-medium"
       onClick={handleCopy}
       aria-live="polite"
     >
-      {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+      {copied ? <Check /> : <Copy />}
       {copied ? "Copied" : label}
-    </Button>
+    </AomiButton>
   );
 }

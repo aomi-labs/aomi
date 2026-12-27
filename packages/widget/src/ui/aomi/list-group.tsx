@@ -18,6 +18,11 @@ export function ListGroup({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
+/** The hairline between rows a panel places itself. */
+export function Divider() {
+  return <div className="bg-aomi-border h-px" />;
+}
+
 export type ListRowProps = Omit<ComponentProps<"div">, "title"> & {
   /** Icon, avatar or brand mark before the text. */
   leading?: ReactNode;

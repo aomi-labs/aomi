@@ -4,7 +4,8 @@
 // Fails on hand-written values that bypass the token set in
 // packages/widget/design-tokens.css and src/themes/default.css: hex and rgb()
 // colours, raw text sizes, ad-hoc corners, shadows, layers, durations, token
-// opacity variants and lucide-react imports. Documented exceptions live in
+// opacity variants, lucide-react imports and native selects and
+// checkboxes. Documented exceptions live in
 // scripts/design-tokens-allowlist.json (path, rules, reason).
 //
 //   node scripts/check-design-tokens.mjs           check, exit 1 on findings
@@ -82,6 +83,11 @@ const RULES = [
     id: "lucide",
     fix: "import the glyph from icons/ui-icons (Phosphor)",
     pattern: /["']lucide-react["']/g,
+  },
+  {
+    id: "native-control",
+    fix: "use Menu for a dropdown, Check for a checkbox or radio (ui/controls)",
+    pattern: /<select\b|\btype="checkbox"/g,
   },
 ];
 

@@ -1,3 +1,10 @@
+import { cn } from "@aomi-labs/widget";
+import {
+  Check,
+  fieldClass,
+  fieldLabel,
+  Notice,
+} from "@aomi-labs/widget/controls";
 import { useEffect, useReducer, useState } from "react";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,7 +17,6 @@ import {
   type ModelCost,
   type Publisher,
 } from "./client";
-import { INPUT } from "./ui";
 
 const source = `#[derive(serde::Deserialize, schemars::JsonSchema)]
 pub struct LookupArgs {
@@ -39,9 +45,8 @@ const sample = JSON.stringify(
   null,
   2,
 );
-const area =
-  "w-full rounded-control border border-aomi-border bg-aomi-raised p-3 type-row";
-const field = "flex flex-col gap-2";
+const area = cn(fieldClass, "resize-y");
+const field = cn(fieldLabel, "flex flex-col gap-2");
 type Artifact = Awaited<ReturnType<typeof buildBundle>>;
 
 const packageDraft = z.object({
@@ -66,7 +71,10 @@ export function BrowserBuild({
   const query = useQueryClient();
   const key = "aomi:build:package:" + publisher.publisher;
   const [draft, edit] = useReducer(
-    (state: typeof emptyDraft, patch: Partial<typeof state>) => ({ ...state, ...patch }),
+    (state: typeof emptyDraft, patch: Partial<typeof state>) => ({
+      ...state,
+      ...patch,
+    }),
     emptyDraft,
     () => {
       try {
@@ -78,7 +86,8 @@ export function BrowserBuild({
       return emptyDraft;
     },
   );
-  const { name, description, version, instructions, tool, rust, fixture } = draft;
+  const { name, description, version, instructions, tool, rust, fixture } =
+    draft;
   const [packages, setPackages] = useState<string[]>([]);
   const [modelCost, setModelCost] = useState<ModelCost>("person");
   const [artifact, setArtifact] = useState<Artifact>();
@@ -190,7 +199,7 @@ export function BrowserBuild({
           <label className={field + " min-w-0 flex-1"}>
             {agent ? "Agent" : "Package"} name
             <input
-              className={INPUT + " min-h-9"}
+              className={fieldClass}
               maxLength={64}
               placeholder="market-data"
               value={name}
@@ -201,7 +210,7 @@ export function BrowserBuild({
             <label className={field}>
               Version
               <input
-                className={INPUT + " min-h-9 w-32"}
+                className={cn(fieldClass, "w-32")}
                 value={version}
                 onChange={(e) => edit({ version: e.target.value })}
               />
@@ -240,7 +249,7 @@ export function BrowserBuild({
                   {id} is no longer live.{" "}
                   <button
                     type="button"
-                    className={aomiButton({ variant: "danger", size: "sm" })}
+                    className="underline"
                     onClick={() =>
                       setPackages(packages.filter((p) => p !== id))
                     }
@@ -250,27 +259,27 @@ export function BrowserBuild({
                 </p>
               ))}
             {live.map((p) => (
-              <label key={p.id} className="flex items-center gap-2 break-all">
-                <input
-                  type="checkbox"
-                  checked={packages.includes(p.id)}
-                  onChange={(e) =>
-                    setPackages(
-                      e.target.checked
-                        ? [...packages, p.id]
-                        : packages.filter((x) => x !== p.id),
-                    )
-                  }
-                />
+              <Check
+                key={p.id}
+                className="break-all"
+                checked={packages.includes(p.id)}
+                onChange={(e) =>
+                  setPackages(
+                    e.target.checked
+                      ? [...packages, p.id]
+                      : packages.filter((x) => x !== p.id),
+                  )
+                }
+              >
                 {p.id}
-              </label>
+              </Check>
             ))}
           </fieldset>
         ) : (
           <label className={field}>
             Description
             <input
-              className={INPUT + " min-h-9"}
+              className={fieldClass}
               maxLength={240}
               value={description}
               onChange={(e) => edit({ description: e.target.value })}
@@ -281,24 +290,22 @@ export function BrowserBuild({
         {agent && (
           <fieldset className="space-y-2">
             <legend>Who pays for model usage</legend>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="model-cost"
-                checked={modelCost === "person"}
-                onChange={() => setModelCost("person")}
-              />
+            <Check
+              type="radio"
+              name="model-cost"
+              checked={modelCost === "person"}
+              onChange={() => setModelCost("person")}
+            >
               Each person, from their own Aomi balance
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="model-cost"
-                checked={modelCost === "builder"}
-                onChange={() => setModelCost("builder")}
-              />
+            </Check>
+            <Check
+              type="radio"
+              name="model-cost"
+              checked={modelCost === "builder"}
+              onChange={() => setModelCost("builder")}
+            >
               You, through your own provider key
-            </label>
+            </Check>
             {modelCost === "builder" && (
               <p className="type-meta">
                 Needs a provider key assigned to this agent. After publishing,
@@ -334,14 +341,12 @@ export function BrowserBuild({
           />
         </label>
         {!agent && (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={tool}
-              onChange={(e) => edit({ tool: e.target.checked })}
-            />
+          <Check
+            checked={tool}
+            onChange={(e) => edit({ tool: e.target.checked })}
+          >
             Include a Rust tool and test fixture
-          </label>
+          </Check>
         )}
         {!agent && tool && (
           <>
@@ -382,23 +387,19 @@ export function BrowserBuild({
             · {Math.ceil(artifact.bundle.size / 1024)} KB
           </p>
           <p className="type-meta break-all">Digest {artifact.digest}</p>
-          <button className={aomiButton({ size: "sm" })} onClick={download}>
+          <button className="underline" onClick={download}>
             Download bundle
           </button>
         </div>
       )}
       {storageFailed && (
-        <p role="alert" className="type-control">
+        <Notice>
           {published
             ? "Couldn’t remove the saved draft. It may reappear after you reload."
             : "Draft storage unavailable. Copy your work before reloading."}
-        </p>
+        </Notice>
       )}
-      {error && (
-        <pre role="alert" className="type-control break-all whitespace-pre-wrap">
-          {error}
-        </pre>
-      )}
+      {error && <Notice className="whitespace-pre-wrap">{error}</Notice>}
       {published ? (
         <div role="status" className="space-y-2">
           <p>
@@ -438,7 +439,7 @@ export function BrowserBuild({
           <p className="type-meta text-aomi-muted" role="status">
             {busy
               ? "Keep this page open until the request finishes."
-              : "Publishing creates a release. Promotion is a separate step."}
+              : "Promote it to go live."}
           </p>
         </div>
       )}
