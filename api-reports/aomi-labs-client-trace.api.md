@@ -334,6 +334,19 @@ export function placeMoves<S extends {
     view: StepView;
 }>(steps: readonly S[]): S[];
 
+// @public
+export function plainReplyLabels(text: string, facts?: ReplyFacts): string;
+
+// @public (undocumented)
+export type PlanRow = {
+    label: string;
+    value: string;
+    note?: string;
+};
+
+// @public
+export function planRows(body: string, facts?: ReplyFacts): PlanRow[];
+
 // @public (undocumented)
 export const plural: (count: number, word: string) => string;
 
@@ -447,6 +460,9 @@ export function readFlow(body: string, resolve: FlowResolve): ReadFlow;
 
 // @public
 export const readOutputDetail: (parts: readonly TraceToolPart[]) => string | undefined;
+
+// @public (undocumented)
+export type ReplyFacts = ReadonlyMap<string, ReplyFact | undefined>;
 
 // @public (undocumented)
 export function replyFrame(text: string, from: number, budget: number): string;
