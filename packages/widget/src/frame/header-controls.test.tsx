@@ -8,25 +8,32 @@ let activityAvailable = false;
 let activityOpen = false;
 let activityReviewing = false;
 
-vi.mock("@/controls/network-select", () => ({
-  NetworkSelect: () => <button type="button">Network</button>,
-}));
+vi.mock(
+  "@/controls/network-select",
+  () => ({ NetworkSelect: () => <button type="button">Network</button> }),
+);
 
-vi.mock("@/sidebar/activity/activity-panel-context", () => ({
-  useActivityPanel: () => ({
-    worthShowing: activityAvailable,
-    reviewing: activityReviewing,
-    open: activityOpen,
-    setOpen: setActivityOpen,
+vi.mock(
+  "@/sidebar/activity/activity-panel-context",
+  () => ({
+    useActivityPanel: () => ({
+      worthShowing: activityAvailable,
+      reviewing: activityReviewing,
+      open: activityOpen,
+      setOpen: setActivityOpen,
+    }),
   }),
-}));
+);
 
-vi.mock("@/account/use-settings", () => ({
-  useSettings: () => ({
-    settings: { colorMode: "dark" },
-    updateSetting: vi.fn(),
+vi.mock(
+  "@/account/use-settings",
+  () => ({
+    useSettings: () => ({
+      settings: { colorMode: "dark" },
+      updateSetting: vi.fn(),
+    }),
   }),
-}));
+);
 
 afterEach(() => {
   cleanup();

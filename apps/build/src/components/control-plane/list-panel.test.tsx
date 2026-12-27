@@ -125,6 +125,8 @@ describe("filterItems", () => {
         (fruit) => fruit.name,
       ),
     ).toEqual(["Cherry"]);
-    expect(filterItems(FRUITS, "", undefined, FILTERS[2])).toEqual([FRUITS[1]]);
+    expect(filterItems(FRUITS, "", undefined, FILTERS[2])).toEqual([
+      FRUITS[1],
+    ]);
   });
 });

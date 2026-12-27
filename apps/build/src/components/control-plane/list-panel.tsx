@@ -212,7 +212,9 @@ export function ListPanel<T>({
           <ul
             aria-label={label}
             className={
-              layout === "rows" ? "space-y-0.5" : "divide-aomi-border divide-y"
+              layout === "rows"
+                ? "space-y-0.5"
+                : "divide-aomi-border divide-y"
             }
             onKeyDown={moveFocus}
           >

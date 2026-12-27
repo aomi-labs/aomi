@@ -81,10 +81,7 @@ export function SettingsBillingPanel() {
   }, [loadLedger, queryClient]);
   useEffect(() => {
     void operateFetch<{
-      statement: Pick<
-        OperateStatementResult,
-        "available" | "charges" | "range"
-      >;
+      statement: Pick<OperateStatementResult, "available" | "charges" | "range">;
     }>("usage")
       .then(({ statement }) =>
         statement.available

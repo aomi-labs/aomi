@@ -20,7 +20,10 @@ import {
 } from "@aomi-labs/widget/controls";
 
 import { UrlLink as Link } from "@/components/url-link";
-import { LoadingPage, pageFrame } from "@/components/control-plane/page";
+import {
+  LoadingPage,
+  pageFrame,
+} from "@/components/control-plane/page";
 import { total, totalHourly, useActivity } from "@/features/operate/activity";
 
 import { HourlyChart } from "./activity-chart";
@@ -140,7 +143,9 @@ function AgentCard({
         </StatusPill>
       </div>
       <div className="flex flex-1 flex-col gap-3 px-4 pb-4">
-        {live ? <Source repo={live.source_repo} commit={live.commit} /> : null}
+        {live ? (
+          <Source repo={live.source_repo} commit={live.commit} />
+        ) : null}
         <div className="flex min-h-6 flex-wrap items-center gap-1.5">
           {detail ? <ChannelTags channels={detail.channels} /> : null}
           {live ? (

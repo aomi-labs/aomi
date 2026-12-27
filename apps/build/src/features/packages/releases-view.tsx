@@ -1,8 +1,4 @@
-import {
-  releaseState,
-  buildDescription,
-  packageVersion,
-} from "@aomi-labs/internal/release-format";
+import { releaseState, buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import { useState } from "react";
 import {
   ArrowClockwiseIcon,
@@ -18,11 +14,7 @@ import {
 
 import { ListPanel } from "@/components/control-plane/list-panel";
 
-import {
-  LoadingPage,
-  PageHeader,
-  pageFrame,
-} from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   Menu,
   formatDateTime,
@@ -71,22 +63,16 @@ function SourceCell({ source }: { source: Source | null | undefined }) {
       href={`${repoUrl(source.source_repo)}${source.commit ? `/commit/${source.commit}` : ""}`}
       target="_blank"
       rel="noreferrer"
-      className="type-meta relative flex min-w-0 items-center gap-1.5 hover:underline"
+      className="relative flex min-w-0 items-center gap-1.5 type-meta hover:underline"
     >
-      <GithubLogoIcon
-        className="text-aomi-muted size-3.5 shrink-0"
-        aria-hidden
-      />
+      <GithubLogoIcon className="text-aomi-muted size-3.5 shrink-0" aria-hidden />
       <span className="truncate">{repo.slice(repo.indexOf("/") + 1)}</span>
       {source.commit ? (
         <span className="text-aomi-muted">
           <Mono>{shortDigest(source.commit)}</Mono>
         </span>
       ) : null}
-      <ArrowSquareOutIcon
-        className="text-aomi-muted size-3 shrink-0"
-        aria-hidden
-      />
+      <ArrowSquareOutIcon className="text-aomi-muted size-3 shrink-0" aria-hidden />
     </a>
   );
 }
@@ -124,12 +110,8 @@ function PromoteButton({
 export function ReleasesView() {
   const publisher = usePublisher();
   const releases = useAllReleases(publisher.data);
-  const packages = usePackages(
-    publisher.data?.packages.map((pkg) => pkg.id) ?? [],
-  );
-  const agents = useAgents(
-    publisher.data?.agents.map((agent) => agent.id) ?? [],
-  );
+  const packages = usePackages(publisher.data?.packages.map((pkg) => pkg.id) ?? []);
+  const agents = useAgents(publisher.data?.agents.map((agent) => agent.id) ?? []);
   const [owner, setOwner] = useState("");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
@@ -138,9 +120,7 @@ export function ReleasesView() {
   if (publisher.error)
     return (
       <div className={pageFrame}>
-        <Notice onRetry={() => void publisher.refetch()}>
-          {publisher.error.message}
-        </Notice>
+        <Notice onRetry={() => void publisher.refetch()}>{publisher.error.message}</Notice>
       </div>
     );
 
@@ -159,23 +139,14 @@ export function ReleasesView() {
   const ofOwner = releases.entries.filter(
     (entry) =>
       (!owner || `${entry.kind}:${entry.id}` === owner) &&
-      (exactNumber
-        ? String(entry.release.number) === needle
-        : !needle ||
-          entry.id.toLowerCase().includes(needle) ||
-          entry.name.toLowerCase().includes(needle) ||
-          ("size" in entry.release &&
-            packageVersion(entry.release, entry.release.number)
-              .toLowerCase()
-              .includes(needle)) ||
-          String(entry.release.number) === needle ||
-          (entry.release.digest ?? "")
-            .replace(/^sha256:/, "")
-            .startsWith(needle)),
+      (exactNumber ? String(entry.release.number) === needle : !needle ||
+        entry.id.toLowerCase().includes(needle) || entry.name.toLowerCase().includes(needle) ||
+        ("size" in entry.release && packageVersion(entry.release, entry.release.number).toLowerCase().includes(needle)) ||
+        String(entry.release.number) === needle ||
+        (entry.release.digest ?? "").replace(/^sha256:/, "").startsWith(needle)),
   );
-  const stateOf = (entry: ReleaseEntry) =>
-    releaseState(entry.kind, entry.release.number, entry.liveNumber);
-  const shown = ofOwner.filter((entry) => !status || stateOf(entry) === status);
+  const stateOf = (entry: ReleaseEntry) => releaseState(entry.kind, entry.release.number, entry.liveNumber);
+  const shown = ofOwner.filter(entry => !status || stateOf(entry) === status);
   // Only live releases record a source; the column goes when none has one.
   const sourced = shown.some((entry) => liveSource(entry)?.source_repo);
 
@@ -260,45 +231,30 @@ export function ReleasesView() {
               header={
                 <ListHeader
                   title="Release"
-                  columns={[
-                    VERSION_COLUMN,
-                    ...(sourced ? [SOURCE_COLUMN] : []),
-                    ...COLUMNS,
-                  ]}
+                  columns={[VERSION_COLUMN, ...(sourced ? [SOURCE_COLUMN] : []), ...COLUMNS]}
                 />
               }
               empty={
                 releases.pending ? (
                   <SkeletonRow />
                 ) : (
-                  <EmptyState
-                    compact
-                    title={
-                      releases.entries.length
-                        ? "No releases match"
-                        : "Nothing published yet"
-                    }
-                  />
+                  <EmptyState compact title={releases.entries.length
+                      ? "No releases match"
+                      : "Nothing published yet"} />
                 )
               }
               renderItem={(entry) => {
                 const { release } = entry;
                 const state = stateOf(entry);
                 const ready = state === "Live";
-                const version =
-                  "size" in release
-                    ? packageVersion(release, release.number)
-                    : null;
+                const version = "size" in release ? packageVersion(release, release.number) : null;
                 return (
                   <Row
                     leading={
                       entry.kind === "agent" ? (
                         <AgentMark id={entry.id} />
                       ) : (
-                        <PackageTile
-                          id={entry.id}
-                          iconUrl={iconUrl(entry.id)}
-                        />
+                        <PackageTile id={entry.id} iconUrl={iconUrl(entry.id)} />
                       )
                     }
                     label={
@@ -306,30 +262,20 @@ export function ReleasesView() {
                         {entry.kind === "agent"
                           ? entry.name
                           : shortName(entry.id)}{" "}
-                        {version && (
-                          <span className="sm:hidden">{version} </span>
-                        )}
-                        <span className="text-aomi-muted type-address ml-1 font-normal">
+                        {version && <span className="sm:hidden">{version} </span>}
+                        <span className="text-aomi-muted ml-1 type-address font-normal">
                           {entry.kind === "agent" ? "release " : ""}
                           {releaseLabel(release)}
-                          {!entry.live && (
-                            <span className="sm:hidden"> · {state}</span>
-                          )}
+                          {!entry.live && <span className="sm:hidden"> · {state}</span>}
                         </span>
                       </>
                     }
                     hint={
                       "size" in release ? (
                         <span className="block truncate">
-                          {plural(release.tools.length, "tool")} ·{" "}
-                          {sizeLabel(release.size)} ·{" "}
-                          {buildDescription(release)}
+                          {plural(release.tools.length, "tool")} · {sizeLabel(release.size)} · {buildDescription(release)}
                         </span>
-                      ) : release.digest ? (
-                        "Agent configuration"
-                      ) : (
-                        "Migrated configuration"
-                      )
+                      ) : release.digest ? "Agent configuration" : "Migrated configuration"
                     }
                   >
                     <Cell width={VERSION_COLUMN.width}>
@@ -357,10 +303,7 @@ export function ReleasesView() {
                       {entry.live ? (
                         // A phone keeps only the last cell: the state shows here.
                         <span className="sm:hidden">
-                          <StatusPill
-                            tone={ready ? "success" : "neutral"}
-                            dot={ready}
-                          >
+                          <StatusPill tone={ready ? "success" : "neutral"} dot={ready}>
                             {state}
                           </StatusPill>
                         </span>
@@ -374,7 +317,9 @@ export function ReleasesView() {
             />
           )}
         </ListGroup>
-        {refusal ? <Notice>{refusal}</Notice> : null}
+        {refusal ? (
+          <Notice>{refusal}</Notice>
+        ) : null}
       </section>
     </div>
   );

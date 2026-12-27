@@ -166,12 +166,7 @@ export function Row({
   children?: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "relative flex min-h-[62px] items-center gap-4 px-4 py-2.5",
-        NARROW_CELLS,
-      )}
-    >
+    <div className={cn("relative flex min-h-[62px] items-center gap-4 px-4 py-2.5", NARROW_CELLS)}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {leading}
         <div className="flex min-w-0 flex-1 flex-col gap-[var(--aomi-caption-gap)]">
@@ -204,10 +199,7 @@ export function ListHeader({
 }) {
   return (
     <div
-      className={cn(
-        dataTable.head,
-        "flex h-9 items-center gap-4 px-4 @max-3xl:hidden",
-      )}
+      className={cn(dataTable.head, "flex h-9 items-center gap-4 px-4 @max-3xl:hidden")}
     >
       <span className={cn("min-w-0 flex-1", marked && "pl-11")}>{title}</span>
       {columns.map((column, index) => (
@@ -250,13 +242,7 @@ export function Field({
 }
 
 /** An agent's mark: the round lace drawn from its id, so each agent has its own. */
-export function AgentMark({
-  id,
-  size = 32,
-}: {
-  id: string;
-  size?: 16 | 32 | 48;
-}) {
+export function AgentMark({ id, size = 32 }: { id: string; size?: 16 | 32 | 48 }) {
   return <IdentityMark id={id} kind="agent" size={size} />;
 }
 
@@ -363,9 +349,7 @@ export function Stats({ label, items }: { label: string; items: Stat[] }) {
             <span className="type-title-page whitespace-nowrap tabular-nums">
               {value}
             </span>
-            <span className="type-meta text-aomi-muted @3xl:truncate">
-              {note}
-            </span>
+            <span className="type-meta text-aomi-muted @3xl:truncate">{note}</span>
           </p>
           <div className="mt-auto h-10 pt-2.5">{chart}</div>
         </div>

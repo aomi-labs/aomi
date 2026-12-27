@@ -194,9 +194,7 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("Tool errors")).toBeInTheDocument();
     expect(screen.getByText("12%")).toBeInTheDocument();
     expect(screen.getByText("Tx failures")).toBeInTheDocument();
-    expect(
-      await screen.findByRole("heading", { name: "Payment health" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Payment health" })).toBeInTheDocument();
     expect(screen.getByText("24h activity")).toBeInTheDocument();
     expect(screen.getByText("Outstanding").nextElementSibling).toHaveClass(
       "text-aomi-warning",
@@ -359,23 +357,8 @@ describe("OperateView transactions", () => {
     operateFetch.mockResolvedValue({
       projects: [],
       logs: [
-        {
-          id: "a",
-          occurredAt: 1_700_000_000,
-          eventType: "tool_invocation",
-          agent: "goal-digger",
-          summary: "quote ok",
-          kind: "invocation",
-          status: "ok",
-          tool: "swap_quote",
-        },
-        {
-          id: "b",
-          occurredAt: 1_699_999_000,
-          eventType: "usage",
-          agent: "goal-digger",
-          summary: "Usage openai/gpt-5-nano",
-        },
+        { id: "a", occurredAt: 1_700_000_000, eventType: "tool_invocation", agent: "goal-digger", summary: "quote ok", kind: "invocation", status: "ok", tool: "swap_quote" },
+        { id: "b", occurredAt: 1_699_999_000, eventType: "usage", agent: "goal-digger", summary: "Usage openai/gpt-5-nano" },
       ],
       nextCursor: null,
     });
@@ -392,51 +375,24 @@ describe("OperateView transactions", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Search logs" }), {
       target: { value: "nothing" },
     });
-    expect(
-      screen.getByText("No loaded records match these filters."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("User messages and intents are never shown."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("No loaded records match these filters.")).toBeInTheDocument();
+    expect(screen.getByText("User messages and intents are never shown.")).toBeInTheDocument();
   });
 
   it("leaves out transaction columns that no row fills, and reads dates by the shared rule", async () => {
     operateFetch.mockResolvedValue({
       projects: [],
       transactions: [
-        {
-          id: "1",
-          agent: "demo",
-          status: "confirmed",
-          chainId: 8453,
-          fromAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          toAddress: null,
-          value: null,
-          description: null,
-          txHash: "0xcc",
-          createdAt: 1_700_000_000,
-        },
+        { id: "1", agent: "demo", status: "confirmed", chainId: 8453, fromAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", toAddress: null, value: null, description: null, txHash: "0xcc", createdAt: 1_700_000_000 },
       ],
       nextCursor: null,
     });
     render(<OperateView kind="transactions" />);
     await screen.findByText("Confirmed");
-    const headers = screen
-      .getAllByRole("columnheader")
-      .map((th) => th.textContent);
-    expect(headers).toEqual([
-      "Time",
-      "Agent",
-      "Status",
-      "Network",
-      "From",
-      "Hash",
-      "",
-    ]);
+    const headers = screen.getAllByRole("columnheader").map((th) => th.textContent);
+    expect(headers).toEqual(["Time", "Agent", "Status", "Network", "From", "Hash", ""]);
     expect(screen.getByText(/Nov 14, 2023, \d/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "Transactions list" }).className,
-    ).toMatch(/overflow-y-auto/);
+    expect(screen.getByRole("region", { name: "Transactions list" }).className).toMatch(/overflow-y-auto/);
   });
 
   it("shows the builder model key on funded usage logs", async () => {
@@ -464,6 +420,7 @@ describe("OperateView transactions", () => {
     expect(await screen.findByText("test-1 · sk-proj…")).toBeInTheDocument();
     expect(screen.getByText("Usage openai/gpt-5-nano")).toBeInTheDocument();
   });
+
 
   it("renders partner settlement receipts as transaction records", async () => {
     operateFetch.mockResolvedValue({
@@ -570,10 +527,14 @@ describe("OperateView transactions", () => {
     expect(
       screen.getByText("Partner fee accrued · 100.00 credits"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Clear" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Clear" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Deployment activated")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Partner fee accrued · 100.00 credits"));
-    expect(screen.getByText("Not paid out yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("Not paid out yet"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Priced calls")).toBeInTheDocument();
     expect(screen.getByText("get_idle_assets")).toBeInTheDocument();
     expect(
@@ -583,10 +544,13 @@ describe("OperateView transactions", () => {
     expect(screen.queryByText("banana_evm")).not.toBeInTheDocument();
   });
 
+
   it("honors ?project= when loading operate data", async () => {
     searchParams.current = new URLSearchParams("project=42");
     operateFetch.mockResolvedValue({
-      projects: [{ project: { id: 42, repositoryLink: "a/b" } }],
+      projects: [
+        { project: { id: 42, repositoryLink: "a/b" } },
+      ],
       logs: [],
     });
 
@@ -602,7 +566,9 @@ describe("OperateView transactions", () => {
 
   it("shows a project-less agent's logs and transactions beside project rows", async () => {
     operateFetch.mockResolvedValue({
-      projects: [{ project: { id: 42, repositoryLink: "a/b" } }],
+      projects: [
+        { project: { id: 42, repositoryLink: "a/b" } },
+      ],
       logs: [
         {
           occurredAt: 1_784_500_000,
@@ -619,9 +585,7 @@ describe("OperateView transactions", () => {
 
     render(<OperateView kind="logs" />);
 
-    expect(
-      await screen.findByText("Usage openai/gpt-5-nano"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Usage openai/gpt-5-nano")).toBeInTheDocument();
   });
 
   it("reuses fresh operate data when returning to a tab", async () => {

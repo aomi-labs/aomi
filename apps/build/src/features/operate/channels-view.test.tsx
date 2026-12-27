@@ -61,14 +61,7 @@ const AGENTS = [
     label: "playground-example",
     projectId: 1,
   },
-  {
-    id: 12,
-    ready: true,
-    status: "active",
-    slug: "ceciliaz030/solo",
-    label: "solo",
-    projectId: null,
-  },
+  { id: 12, ready: true, status: "active", slug: "ceciliaz030/solo", label: "solo", projectId: null },
 ];
 
 const CHANNEL = {
@@ -113,9 +106,7 @@ describe("ChannelsView", () => {
     expect(screen.getByText("@chico_chico_bot")).toBeInTheDocument();
     expect(screen.getByText("Connected")).toBeInTheDocument();
     expect(screen.getByText(/8184083135:•/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: /your bots/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /your bots/i })).toBeInTheDocument();
   });
 
   it("reads and writes the builder-wide agent set regardless of shell platform", async () => {
@@ -150,15 +141,10 @@ describe("ChannelsView", () => {
 
   it("disables active agents until Manager reports them ready", async () => {
     mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
-    mockedOperateFetch.mockResolvedValue({
-      agents: [{ ...AGENTS[0], ready: false, status: "active" }],
-      channels: [],
-    });
+    mockedOperateFetch.mockResolvedValue({ agents: [{...AGENTS[0], ready: false, status: "active"}], channels: [] });
     render(<ChannelsView />);
     fireEvent.click(await screen.findByRole("button", { name: /add bot/i }));
-    expect(
-      screen.getByRole("radio", { name: /select playground-example/i }),
-    ).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /select playground-example/i })).toBeDisabled();
     expect(screen.getByText("Promote a release")).toBeInTheDocument();
   });
 
@@ -167,7 +153,9 @@ describe("ChannelsView", () => {
     mockedOperateFetch.mockResolvedValue({ agents: AGENTS, channels: [] });
     render(<ChannelsView />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /add bot/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /add bot/i }),
+    );
     const register = screen.getByRole("button", { name: /add bot/i });
     expect(register).toBeDisabled();
 
@@ -187,7 +175,9 @@ describe("ChannelsView", () => {
     mockedOperateFetch.mockResolvedValue({ agents: AGENTS, channels: [] });
     render(<ChannelsView />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /add bot/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /add bot/i }),
+    );
     expect(screen.getByText("ceciliaz030/solo")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("radio", { name: "Select solo (ceciliaz030/solo)" }),
@@ -614,7 +604,9 @@ describe("ChannelsView", () => {
       .mockResolvedValue(Response.json({ channel: CHANNEL }, { status: 201 }));
     render(<ChannelsView />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /add bot/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /add bot/i }),
+    );
     fireEvent.change(screen.getByPlaceholderText(/paste botfather token/i), {
       target: { value: "123:abc" },
     });
@@ -672,18 +664,12 @@ describe("ChannelsView", () => {
 
 it("blocks migrated agents even when a configuration is selected", async () => {
   mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
-  const migrated = {
-    id: 93,
-    ready: false,
-    status: "needs_rebuild",
-    label: "Migrated",
-    slug: "octocat/old",
-    projectId: null,
-  };
+  const migrated = {id: 93, ready: false, status: "needs_rebuild", label: "Migrated", slug: "octocat/old", projectId: null};
 
-  mockedOperateFetch.mockResolvedValue({ agents: [migrated], channels: [] });
-  render(<ChannelsView />);
-  fireEvent.click(await screen.findByRole("button", { name: /add bot/i }));
-  expect(screen.getByRole("radio", { name: /Select Migrated/ })).toBeDisabled();
-  expect(screen.getByText("Needs a rebuild")).toBeInTheDocument();
+    mockedOperateFetch.mockResolvedValue({agents: [migrated], channels: []});
+    render(<ChannelsView />);
+    fireEvent.click(await screen.findByRole("button", {name: /add bot/i}));
+    expect(screen.getByRole("radio", {name: /Select Migrated/})).toBeDisabled();
+    expect(screen.getByText("Needs a rebuild")).toBeInTheDocument();
+
 });

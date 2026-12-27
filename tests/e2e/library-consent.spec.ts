@@ -121,20 +121,14 @@ async function openLibrary(
   return writes;
 }
 
-test("filters by served networks only and shows a wildcard's family in detail", async ({
-  page,
-}) => {
+test("filters by served networks only and shows a wildcard's family in detail", async ({ page }) => {
   // The host keeps only served chains in `chains`: Base and the EVM wildcard.
   await openLibrary(page, { ...initial, chains: ["base", "evm:*"] });
   const networks = page.getByRole("navigation", { name: "Library networks" });
   await expect(networks.getByRole("button")).toHaveText([/^Base\s*1$/]);
   await networks.getByRole("button", { name: /^Base\s*1$/ }).click();
   await page.getByRole("button", { name: "Open Hoodit trade details" }).click();
-  await expect(
-    page
-      .getByRole("complementary", { name: "Hoodit trade details" })
-      .getByText("All EVM chains"),
-  ).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Hoodit trade details" }).getByText("All EVM chains")).toBeVisible();
 });
 
 test("turning on reviews what it can do once, and it stays on", async ({

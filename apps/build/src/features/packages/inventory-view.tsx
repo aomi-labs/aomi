@@ -25,7 +25,10 @@ import {
 
 import { UrlLink as Link } from "@/components/url-link";
 import { ListPanel } from "@/components/control-plane/list-panel";
-import { LoadingPage, pageFrame } from "@/components/control-plane/page";
+import {
+  LoadingPage,
+  pageFrame,
+} from "@/components/control-plane/page";
 import { useActivity } from "@/features/operate/activity";
 import { useChannelDetails } from "@/features/operate/channel-names";
 
@@ -149,10 +152,7 @@ export const ChannelState = ({ live }: { live: boolean }) => (
 function Channels({ agents }: { agents: (Agent | undefined)[] }) {
   const details = useChannelDetails();
   const channels = agents.flatMap((agent) =>
-    (agent?.channels ?? []).map((channel) => ({
-      channel,
-      agent: agent!.agent,
-    })),
+    (agent?.channels ?? []).map((channel) => ({ channel, agent: agent!.agent })),
   );
   return (
     <Card
@@ -398,9 +398,7 @@ function OthersPackages({
             }
           >
             <Cell width={80}>
-              {row.chains.length ? (
-                <Chains chains={row.chains} compact />
-              ) : null}
+              {row.chains.length ? <Chains chains={row.chains} compact /> : null}
             </Cell>
             <Cell width={120}>{usedBy(row.id)}</Cell>
           </Row>
@@ -429,11 +427,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
   ].filter((id) => !packages.some((pkg) => pkg.id === id));
   return (
     <>
-      <Card
-        title="Yours"
-        count={packages.length}
-        action={<New kind="package" />}
-      >
+      <Card title="Yours" count={packages.length} action={<New kind="package" />}>
         <OwnedPackages
           items={packages.map((pkg, index) => ({
             pkg,

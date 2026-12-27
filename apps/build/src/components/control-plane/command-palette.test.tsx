@@ -1,11 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import {
-  act,
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-} from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const push = vi.fn();
 
@@ -110,17 +104,15 @@ describe("CommandPalette", () => {
 });
 
 it("finds both a package and an agent by slug", async () => {
-  const { publisherFixture } = await import("@/features/packages/fixtures");
-  render(<CommandPalette publisher={publisherFixture} />);
+  const {publisherFixture} = await import("@/features/packages/fixtures");
+  render(<CommandPalette publisher={publisherFixture}/>);
   act(() => openCommandPalette());
   const field = await screen.findByLabelText("Search Build");
-  fireEvent.change(field, { target: { value: "arixoneth/trade" } });
-  fireEvent.keyDown(field, { key: "Enter" });
+  fireEvent.change(field, {target: {value: "arixoneth/trade"}});
+  fireEvent.keyDown(field, {key: "Enter"});
   expect(push).toHaveBeenCalledWith("/packages/trade");
   act(() => openCommandPalette());
-  fireEvent.change(await screen.findByLabelText("Search Build"), {
-    target: { value: "dottie" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: /Dottie/ }));
+  fireEvent.change(await screen.findByLabelText("Search Build"), {target: {value: "dottie"}});
+  fireEvent.click(screen.getByRole("button", {name: /Dottie/}));
   expect(push).toHaveBeenCalledWith("/agents/dottie");
 });

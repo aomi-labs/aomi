@@ -1,5 +1,5 @@
 import type {
-  SessionAction,
+  SessionAction as Action,
   AgentTarget,
   Event,
   EventPage,
@@ -1255,7 +1255,7 @@ export class ClientSession {
     else this.messages.push(event);
   }
 
-  private applyResolvedAction(action: SessionAction): void {
+  private applyResolvedAction(action: Action): void {
     if (this.actions.get(action.id) !== action) return;
     if (this.replaceActionEvent(action)) {
       this.publish();
@@ -1268,7 +1268,7 @@ export class ClientSession {
     this.publish();
   }
 
-  private replaceActionEvent(action: SessionAction): boolean {
+  private replaceActionEvent(action: Action): boolean {
     const index = this.events.findIndex(
       (event) => event.type === "action" && event.id === action.id,
     );

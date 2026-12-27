@@ -10,11 +10,7 @@ import {
 
 import { UrlLink as Link } from "@/components/url-link";
 import { ListPanel } from "@/components/control-plane/list-panel";
-import {
-  LoadingPage,
-  PageHeader,
-  pageFrame,
-} from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 import { operateFetch } from "@/features/operate/client";
 
 import { agentsUsingPackage, shortName, type Package } from "./client";
@@ -38,7 +34,8 @@ type Period = (typeof PERIODS)[number];
 
 export function fromDate(period: Period) {
   const now = new Date();
-  if (period === "This month") return `${now.toISOString().slice(0, 8)}01`;
+  if (period === "This month")
+    return `${now.toISOString().slice(0, 8)}01`;
   const days = period === "7 days" ? 6 : 29;
   return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
 }
@@ -74,26 +71,19 @@ export function useUsage(from: string) {
   });
 }
 
+
 /**
  * A package's calls for its row: counts, or "Unavailable" before counting
  * started, with the day it started when that falls inside the window.
  */
-export function callsLabel(
-  calls: Package["calls"] | undefined,
-  today = new Date(),
-) {
+export function callsLabel(calls: Package["calls"] | undefined, today = new Date()) {
   if (calls === undefined) return { count: "–", note: null };
   if (!calls?.coverage_from) return { count: "Unavailable", note: null };
   const errors = calls.errors ? ` · ${plural(calls.errors, "error")}` : "";
-  const start = new Date(today.getTime() - (calls.days - 1) * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  const start = new Date(today.getTime() - (calls.days - 1) * 86_400_000).toISOString().slice(0, 10);
   return {
     count: `${formatCount(calls.calls)}${errors}`,
-    note:
-      calls.coverage_from > start
-        ? `Since ${formatDate(calls.coverage_from)}`
-        : null,
+    note: calls.coverage_from > start ? `Since ${formatDate(calls.coverage_from)}` : null,
   };
 }
 
@@ -106,13 +96,13 @@ function CallCells({ detail }: { detail: Package | undefined }) {
       <Cell width={140}>
         <span className="flex flex-col">
           <span className="type-meta">{label.count}</span>
-          {label.note ? (
-            <span className="type-meta text-aomi-muted">{label.note}</span>
-          ) : null}
+          {label.note ? <span className="type-meta text-aomi-muted">{label.note}</span> : null}
         </span>
       </Cell>
       <Cell width={130}>
-        <span className="type-meta">{formatMs(p95)}</span>
+        <span className="type-meta">
+          {formatMs(p95)}
+        </span>
       </Cell>
     </>
   );
@@ -122,21 +112,15 @@ function CallCells({ detail }: { detail: Package | undefined }) {
 export function UsageView() {
   const [period, setPeriod] = useState<Period>("7 days");
   const publisher = usePublisher();
-  const agents = useAgents(
-    publisher.data?.agents.map((agent) => agent.id) ?? [],
-  );
+  const agents = useAgents(publisher.data?.agents.map((agent) => agent.id) ?? []);
   const usage = useUsage(fromDate(period));
-  const packages = usePackages(
-    publisher.data?.packages.map((pkg) => pkg.id) ?? [],
-  );
+  const packages = usePackages(publisher.data?.packages.map((pkg) => pkg.id) ?? []);
   const credits = useCredits();
   if (publisher.isPending) return <LoadingPage label="Loading usage" />;
   if (publisher.error)
     return (
       <div className={pageFrame}>
-        <Notice onRetry={() => void publisher.refetch()}>
-          {publisher.error.message}
-        </Notice>
+        <Notice onRetry={() => void publisher.refetch()}>{publisher.error.message}</Notice>
       </div>
     );
 
@@ -159,9 +143,7 @@ export function UsageView() {
             options={PERIODS.map((name) => ({ value: name, label: name }))}
           />
         }
-        footer={
-          usage.error ? `Usage could not be read: ${usage.error.message}` : null
-        }
+        footer={usage.error ? `Usage could not be read: ${usage.error.message}` : null}
       >
         <ListPanel
           items={publisher.data.agents.map((agent, index) => ({
@@ -186,11 +168,7 @@ export function UsageView() {
           renderItem={({ agent, detail }) => {
             const config = detail?.live?.manifest;
             return (
-              <Row
-                leading={<AgentMark id={agent.id} />}
-                label={agent.display_name}
-                hint="Your agent"
-              >
+              <Row leading={<AgentMark id={agent.id} />} label={agent.display_name} hint="Your agent">
                 <Cell width={240}>
                   <span className="flex flex-wrap gap-1">
                     {(detail?.channels ?? []).map((channel) => (
@@ -199,9 +177,7 @@ export function UsageView() {
                       </Chip>
                     ))}
                     {detail && detail.channels.length === 0 ? (
-                      <span className="type-meta text-aomi-muted">
-                        No channels
-                      </span>
+                      <span className="type-meta text-aomi-muted">No channels</span>
                     ) : null}
                   </span>
                 </Cell>
@@ -214,11 +190,7 @@ export function UsageView() {
                 </Cell>
                 <Cell width={160}>
                   {config ? (
-                    <StatusPill
-                      tone={
-                        config.model_cost === "builder" ? "accent" : "neutral"
-                      }
-                    >
+                    <StatusPill tone={config.model_cost === "builder" ? "accent" : "neutral"}>
                       {config.model_cost === "builder"
                         ? "You pay"
                         : "Each person's balance"}
@@ -230,7 +202,9 @@ export function UsageView() {
           }}
         />
       </Card>
-      <Card title="By package">
+      <Card
+        title="By package"
+      >
         <ListPanel
           items={publisher.data.packages.map((pkg, index) => ({
             pkg,
@@ -249,11 +223,7 @@ export function UsageView() {
               ]}
             />
           }
-          searchText={({ pkg }) => [
-            pkg.id,
-            pkg.display_name,
-            ...usedIn(pkg.id).map((agent) => agent.display_name),
-          ]}
+          searchText={({ pkg }) => [pkg.id, pkg.display_name, ...usedIn(pkg.id).map((agent) => agent.display_name)]}
           empty={<EmptyState compact title="No packages yet" />}
           renderItem={({ pkg, detail }) => (
             <Row
@@ -270,20 +240,14 @@ export function UsageView() {
               <Cell width={240}>
                 <span className="flex flex-wrap gap-1">
                   {usedIn(pkg.id).map((agent) => (
-                    <Chip
-                      round
-                      key={agent.id}
-                      icon={<AgentMark id={agent.id} size={16} />}
-                    >
+                    <Chip round key={agent.id} icon={<AgentMark id={agent.id} size={16} />}>
                       <span className="truncate">{agent.display_name}</span>
                     </Chip>
                   ))}
                   {pkg.listed && pkg.live_release != null ? (
                     <Chip round>Aomi Chat</Chip>
                   ) : null}
-                  {detail?.calls?.where.some(
-                    (place) => place.kind === "others",
-                  ) ? (
+                  {detail?.calls?.where.some((place) => place.kind === "others") ? (
                     <Chip round>Other agents</Chip>
                   ) : null}
                   {pkg.live_release == null ? (
@@ -305,9 +269,7 @@ export function UsageView() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div className="flex flex-col gap-0.5">
             <span className="type-title-page tabular-nums">
-              {credits.data
-                ? formatUsd(credits.data.balance_microusd / 1_000_000)
-                : "–"}
+              {credits.data ? formatUsd(credits.data.balance_microusd / 1_000_000) : "–"}
             </span>
             {credits.error ? (
               <span className="type-meta text-aomi-muted">

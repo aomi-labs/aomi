@@ -257,7 +257,10 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
         open={accountMenuEnabled && menuOpen}
         onOpenChange={accountMenuEnabled ? setMenuOpen : () => openPicker()}
       >
-        <PopoverTrigger asChild aria-haspopup="dialog">
+        <PopoverTrigger
+          asChild
+          aria-haspopup="dialog"
+        >
           <button
             type="button"
             disabled={sessionPending}

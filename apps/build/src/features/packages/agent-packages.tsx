@@ -1,8 +1,5 @@
 import { cn } from "@aomi-labs/widget";
-import type {
-  AomiAgentPackageResolution,
-  AomiPublicPackage,
-} from "@aomi-labs/client";
+import type { AomiAgentPackageResolution, AomiPublicPackage } from "@aomi-labs/client";
 import {
   PackageTile,
   RemovedMark,
@@ -107,7 +104,8 @@ function Resolution({
 function PackageRow({ row }: { row: AgentPackageRow }) {
   const name = (
     <>
-      {row.display_name} <VerificationMark verified={row.verified} />{" "}
+      {row.display_name}{" "}
+      <VerificationMark verified={row.verified} />{" "}
       {row.removed ? <RemovedMark /> : null}
     </>
   );
@@ -141,7 +139,11 @@ function PackageRow({ row }: { row: AgentPackageRow }) {
       <Cell width={116}>
         {row.resolution ? <Resolution resolution={row.resolution} /> : null}
       </Cell>
-      {row.owned ? <RowCaret /> : <span className="w-3.5 shrink-0" />}
+      {row.owned ? (
+        <RowCaret />
+      ) : (
+        <span className="w-3.5 shrink-0" />
+      )}
     </Row>
   );
 }
@@ -185,16 +187,8 @@ export function AgentPackages({
         ]}
         filters={[
           { value: "all", label: "All", match: () => true },
-          {
-            value: "required",
-            label: "Always on",
-            match: (row) => row.required,
-          },
-          {
-            value: "optional",
-            label: "Optional",
-            match: (row) => !row.required,
-          },
+          { value: "required", label: "Always on", match: (row) => row.required },
+          { value: "optional", label: "Optional", match: (row) => !row.required },
         ]}
         header={
           <ListHeader
@@ -207,9 +201,7 @@ export function AgentPackages({
             chevron
           />
         }
-        empty={
-          <EmptyState compact title="No packages: Aomi’s own tools only" />
-        }
+        empty={<EmptyState compact title="No packages: Aomi’s own tools only" />}
       />
     </Card>
   );

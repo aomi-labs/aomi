@@ -35,16 +35,14 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-0.5 py-1.5 sm:flex-row sm:gap-3">
-      <dt className="text-aomi-muted type-meta w-44 shrink-0 sm:pt-0.5">
-        {label}
-      </dt>
-      <dd className="type-row min-w-0 font-normal">{children}</dd>
+      <dt className="text-aomi-muted w-44 shrink-0 type-meta sm:pt-0.5">{label}</dt>
+      <dd className="min-w-0 type-row font-normal">{children}</dd>
     </div>
   );
 }
 
 function Mono({ children }: { children: React.ReactNode }) {
-  return <span className="type-address break-all">{children}</span>;
+  return <span className="break-all type-address">{children}</span>;
 }
 
 /** The state, and for one that landed how deep it is. */
@@ -69,10 +67,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
           {tx.txHash ? (
             <>
               <Mono>{tx.txHash}</Mono>
-              <CopyButton
-                value={String(tx.txHash)}
-                label="Copy transaction hash"
-              />
+              <CopyButton value={String(tx.txHash)} label="Copy transaction hash" />
             </>
           ) : (
             <span className="text-aomi-muted type-row font-normal">
@@ -85,7 +80,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
             {statusDetail(tx)}
           </StatusPill>
           {tx.revertReason ? (
-            <div className="bg-aomi-danger-tint text-aomi-danger rounded-control type-meta mt-1.5 px-2.5 py-1.5">
+            <div className="bg-aomi-danger-tint text-aomi-danger rounded-control mt-1.5 px-2.5 py-1.5 type-meta">
               {tx.revertReason}
             </div>
           ) : null}
@@ -93,7 +88,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
         {tx.block || tx.slot ? (
           <Field label={svm ? "Slot" : "Block"}>
             <Mono>{tx.block ?? tx.slot}</Mono>
-            <span className="text-aomi-muted type-meta ml-2">
+            <span className="text-aomi-muted ml-2 type-meta">
               {formatDateTime(tx.createdAt)}
             </span>
           </Field>
@@ -108,21 +103,14 @@ function TxDetail({ tx }: { tx: TxRow }) {
             <span className="text-aomi-muted type-meta">not recorded</span>
           )}
           {tx.fromLabel ? (
-            <span className="text-aomi-muted type-meta ml-2">
-              ({tx.fromLabel})
-            </span>
+            <span className="text-aomi-muted ml-2 type-meta">({tx.fromLabel})</span>
           ) : null}
         </Field>
         <Field label={svm ? "Program" : "Interacted with (To)"}>
           <Mono>{tx.toAddress}</Mono>
-          <CopyButton
-            value={String(tx.toAddress ?? "")}
-            label="Copy recipient"
-          />
+          <CopyButton value={String(tx.toAddress ?? "")} label="Copy recipient" />
           {tx.toLabel ? (
-            <span className="text-aomi-muted type-meta ml-2">
-              ({tx.toLabel})
-            </span>
+            <span className="text-aomi-muted ml-2 type-meta">({tx.toLabel})</span>
           ) : null}
         </Field>
         {Array.isArray(tx.transfers) && tx.transfers.length ? (
@@ -139,15 +127,13 @@ function TxDetail({ tx }: { tx: TxRow }) {
         <Field label={payout ? "Settlement amount" : "Value"}>
           <span className="font-medium">{valueLabel(tx.value)}</span>
           {tx.valueUsd ? (
-            <span className="text-aomi-muted type-meta ml-2">
-              {tx.valueUsd}
-            </span>
+            <span className="text-aomi-muted ml-2 type-meta">{tx.valueUsd}</span>
           ) : null}
         </Field>
         {tx.txFee ? (
           <Field label="Transaction fee">
             <span className="font-medium">{tx.txFee}</span>
-            <span className="text-aomi-muted type-meta ml-2">
+            <span className="text-aomi-muted ml-2 type-meta">
               {svm
                 ? [
                     tx.computeUnits &&
@@ -183,7 +169,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
         ) : null}
         {tx.calldataPreview ? (
           <Field label={svm ? "Instruction data" : "Calldata"}>
-            <div className="border-aomi-border bg-aomi-raised rounded-control max-h-20 overflow-y-auto border px-2.5 py-2">
+            <div className="border-aomi-border bg-aomi-raised max-h-20 overflow-y-auto rounded-control border px-2.5 py-2">
               <Mono>{tx.calldataPreview}</Mono>
             </div>
           </Field>
@@ -193,9 +179,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
       {/* Agent context — what no explorer can show */}
       <div className="mt-4 lg:mt-0">
         <div className="border-aomi-border bg-aomi-raised rounded-card overflow-hidden border">
-          <div
-            className={`${dataTable.head} ${dataTable.headRow} border-aomi-border border-b`}
-          >
+          <div className={`${dataTable.head} ${dataTable.headRow} border-aomi-border border-b`}>
             {payout ? "Partner payment context" : "Agent context"}
           </div>
           <dl className="px-3 py-2">
@@ -218,9 +202,7 @@ function TxDetail({ tx }: { tx: TxRow }) {
             ) : (
               <Field label="User intent">
                 {/* Privacy ruling: intent-level content is never shown to builders. */}
-                <span className="text-aomi-muted type-meta">
-                  hidden · user privacy
-                </span>
+                <span className="text-aomi-muted type-meta">hidden · user privacy</span>
               </Field>
             )}
             <Field label="External tx id">
@@ -276,8 +258,7 @@ export function TransactionRows({
     value: visible.some((tx) => valueLabel(tx.value) !== "–"),
     description: visible.some((tx) => Boolean(tx.description)),
   };
-  const columns =
-    7 + Number(show.to) + Number(show.value) + Number(show.description);
+  const columns = 7 + Number(show.to) + Number(show.value) + Number(show.description);
   return (
     <div className="space-y-3">
       <PageBar>
@@ -323,16 +304,10 @@ export function TransactionRows({
               <th className={`${dataTable.th} w-28`}>Network</th>
               <th className={`${dataTable.th} w-28`}>From</th>
               {show.to ? <th className={`${dataTable.th} w-28`}>To</th> : null}
-              {show.value ? (
-                <th className={`${dataTable.th} w-24 text-right`}>Value</th>
-              ) : null}
-              {show.description ? (
-                <th className={dataTable.th}>Description</th>
-              ) : null}
+              {show.value ? <th className={`${dataTable.th} w-24 text-right`}>Value</th> : null}
+              {show.description ? <th className={dataTable.th}>Description</th> : null}
               <th className={`${dataTable.th} w-28`}>Hash</th>
-              <th
-                className={`${dataTable.th} bg-aomi-surface sticky right-0 w-12`}
-              />
+              <th className={`${dataTable.th} bg-aomi-surface sticky right-0 w-12`} />
             </tr>
           </thead>
           <tbody className={dataTable.body}>
@@ -344,9 +319,7 @@ export function TransactionRows({
                     onClick={() => onToggle(open ? null : String(tx.id))}
                     className={`${dataTable.rowInteractive} group`}
                   >
-                    <td
-                      className={`${dataTable.td} text-aomi-muted whitespace-nowrap`}
-                    >
+                    <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap`}>
                       {formatDateTime(tx.createdAt)}
                     </td>
                     <td className={`${dataTable.td} min-w-0`}>
@@ -355,9 +328,7 @@ export function TransactionRows({
                           {tx.agent}
                         </span>
                         {tx.kind === "partner_payout" ? (
-                          <StatusPill aria-label="Partner payout">
-                            Payout
-                          </StatusPill>
+                          <StatusPill aria-label="Partner payout">Payout</StatusPill>
                         ) : null}
                       </div>
                     </td>
@@ -371,43 +342,39 @@ export function TransactionRows({
                       {chainLabel(tx)}
                     </td>
                     <td
-                      className={`${dataTable.td} type-address max-w-36 truncate`}
+                      className={`${dataTable.td} max-w-36 truncate type-address`}
                       title={String(tx.fromAddress ?? "")}
                     >
                       {shortAddress(tx.fromAddress ?? "")}
                     </td>
                     {show.to ? (
                       <td
-                        className={`${dataTable.td} type-address max-w-36 truncate`}
+                        className={`${dataTable.td} max-w-36 truncate type-address`}
                         title={String(tx.toAddress ?? "")}
                       >
                         {shortAddress(tx.toAddress ?? "")}
                       </td>
                     ) : null}
                     {show.value ? (
-                      <td
-                        className={`${dataTable.td} text-right whitespace-nowrap tabular-nums`}
-                      >
+                      <td className={`${dataTable.td} text-right whitespace-nowrap tabular-nums`}>
                         {valueLabel(tx.value)}
                       </td>
                     ) : null}
                     {show.description ? (
                       <td
-                        className={`${dataTable.td} type-meta max-w-56 truncate`}
+                        className={`${dataTable.td} max-w-56 truncate type-meta`}
                         title={String(tx.description ?? "")}
                       >
                         {tx.description ? String(tx.description) : "–"}
                       </td>
                     ) : null}
                     <td
-                      className={`${dataTable.td} type-address max-w-36 truncate`}
+                      className={`${dataTable.td} max-w-36 truncate type-address`}
                       title={String(tx.txHash ?? "")}
                     >
                       {tx.txHash ? shortAddress(tx.txHash) : "–"}
                     </td>
-                    <td
-                      className={`${dataTable.td} bg-aomi-raised group-hover:bg-aomi-hover sticky right-0 transition-colors`}
-                    >
+                    <td className={`${dataTable.td} bg-aomi-raised group-hover:bg-aomi-hover sticky right-0 transition-colors`}>
                       {/* The row's click, for the keyboard; it stays in view when
                           the table scrolls sideways. */}
                       <button

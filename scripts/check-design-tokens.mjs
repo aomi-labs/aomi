@@ -116,18 +116,14 @@ const allowed = (path, rule) => {
 function stripComments(source) {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
-    .replace(
-      /(^|\s)\/\/[^\n]*/g,
-      (m, lead) => lead + " ".repeat(m.length - lead.length),
-    );
+    .replace(/(^|\s)\/\/[^\n]*/g, (m, lead) => lead + " ".repeat(m.length - lead.length));
 }
 
 function* files(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name !== "node_modules" && entry.name !== "dist")
-        yield* files(path);
+      if (entry.name !== "node_modules" && entry.name !== "dist") yield* files(path);
     } else if (EXTENSIONS.test(entry.name)) yield path;
   }
 }
@@ -165,9 +161,7 @@ if (findings.length || stale.length) {
     );
   }
   for (const entry of stale)
-    console.error(
-      `Stale allowlist entry (nothing left to allow): ${entry.path} ${entry.rules.join(",")}`,
-    );
+    console.error(`Stale allowlist entry (nothing left to allow): ${entry.path} ${entry.rules.join(",")}`);
   process.exit(1);
 }
 console.log(

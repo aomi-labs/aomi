@@ -52,39 +52,18 @@ import {
 
 type Config = NonNullable<Agent["live"]>["manifest"];
 
-function StatusNotice({
-  agent,
-  name,
-  missing,
-  dependencyNote,
-}: {
-  agent: Agent;
-  name: string;
-  missing: string[];
-  dependencyNote?: string;
-}) {
+function StatusNotice({ agent, name, missing, dependencyNote }: { agent: Agent; name: string; missing: string[]; dependencyNote?: string }) {
   const { status } = agent.agent;
   if (status === "needs_rebuild")
     return (
       <Notice tone="neutral">
         Needs a rebuild: this agent was carried over from an earlier deployment
-        and cannot answer yet. Check package releases first. Promote existing
-        uploads or publish missing packages from their repositories.
+        and cannot answer yet. Check package releases first. Promote existing uploads or publish missing packages from their repositories.
         {dependencyNote && <p role="status">{dependencyNote}</p>}
         <ol className="mt-1.5 list-decimal pl-5">
-          {missing.map((pkg) => (
-            <li key={pkg}>
-              <code className="font-mono break-all">
-                {publishCommand("package", pkg, true)}
-              </code>
-            </li>
-          ))}
-          <li>
-            Once dependencies are live, publish and promote the agent from its
-            repository.
-            <code className="block font-mono break-all">
-              {publishCommand("agent", name, true)}
-            </code>
+          {missing.map(pkg => <li key={pkg}><code className="font-mono break-all">{publishCommand("package", pkg, true)}</code></li>)}
+          <li>Once dependencies are live, publish and promote the agent from its repository.
+            <code className="block font-mono break-all">{publishCommand("agent", name, true)}</code>
           </li>
         </ol>
       </Notice>
@@ -104,12 +83,9 @@ function StatusNotice({
   if (!agent.live)
     return (
       <Notice tone="neutral">
-        Check Releases for an existing configuration to promote. If none exists,
-        publish with{" "}
-        <code className="font-mono break-all">
-          {publishCommand("agent", name)}
-        </code>
-        , then promote it below.
+        Check Releases for an existing configuration to promote. If none exists, publish with{" "}
+        <code className="font-mono break-all">{publishCommand("agent", name)}</code>,
+        then promote it below.
       </Notice>
     );
   return null;
@@ -155,7 +131,9 @@ function Day({ id }: { id: string }) {
               : people == null
                 ? "24 hours"
                 : plural(people, "person", "people"),
-          chart: <HourlyChart values={hourly?.chats} noun="chat" height={30} />,
+          chart: (
+            <HourlyChart values={hourly?.chats} noun="chat" height={30} />
+          ),
         },
         {
           label: "Tool calls",

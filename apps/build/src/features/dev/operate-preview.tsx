@@ -355,6 +355,7 @@ const LOGS = {
   nextCursor: null,
 };
 
+
 const SESSION = {
   signedIn: true,
   githubLogin: "cecilia",
@@ -434,7 +435,7 @@ export default function DevOperatePreview() {
             key={k}
             type="button"
             onClick={() => setKind(k)}
-            className={`rounded-t-control type-control px-3 py-1.5 capitalize ${
+            className={`rounded-t-control px-3 py-1.5 type-control capitalize ${
               k === kind
                 ? "bg-aomi-raised text-aomi-fg border-aomi-border border border-b-0"
                 : "text-aomi-muted"

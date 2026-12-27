@@ -1,8 +1,5 @@
 import { publishCommand } from "./commands";
-import {
-  buildDescription,
-  packageVersion,
-} from "@aomi-labs/internal/release-format";
+import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import { StatusPill } from "@aomi-labs/widget/host-composition";
 import { useState } from "react";
 import { ListPanel } from "@/components/control-plane/list-panel";
@@ -57,7 +54,8 @@ export function ReleaseHistory({
     promote.mutate(
       { number, expectedLive: data.live },
       {
-        onError: (failure) => setRefusal(failure.message),
+        onError: (failure) =>
+          setRefusal(failure.message),
       },
     );
   };
@@ -85,26 +83,15 @@ export function ReleaseHistory({
           formatDateTime(release.created_at),
         ]}
         empty={
-          <EmptyState
-            compact
-            title="Nothing published yet"
-            description={
-              <code className="break-all">{publishCommand(kind, name)}</code>
-            }
-          />
+          <EmptyState compact title="Nothing published yet" description={<code className="break-all">{publishCommand(kind, name)}</code>} />
         }
         header={
           data.releases.length ? (
             <ListHeader
               title="Release"
               columns={[
-                ...(kind === "package"
-                  ? [{ label: "Built with", width: 230 }]
-                  : []),
-                {
-                  label: kind === "package" ? "Uploaded" : "Recorded",
-                  width: 130,
-                },
+                ...(kind === "package" ? [{ label: "Built with", width: 230 }] : []),
+                { label: kind === "package" ? "Uploaded" : "Recorded", width: 130 },
                 { width: 96 },
               ]}
             />

@@ -27,22 +27,22 @@ Existing integrations must keep working when their installed Aomi packages
 change. Implementation can change freely while these contracts hold.
 Frontend owners: @CeciliaZ030 and @arixoneth.
 
-| Rule         | Contract                                                                                                                  | Enforcement                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| SDK-01       | Existing headless consumer imports and calls still compile against the shipped client package.                            | Packed-package consumer check.                                                 |
-| WIDGET-01    | Existing `<AomiWidget>` integrations work without new mandatory host providers or setup calls.                            | Trusted-base packed widget consumer build.                                     |
-| SHARED-UI-01 | Reusable chat, account, settings, usage, and Library UI has one implementation in `packages/widget`.                      | Portal imports the explicit `host-composition` package entrypoint.             |
-| HOST-01      | Portal may compose `AomiFrame`; it need not render public `AomiWidget` or copy its host policy.                           | Portal frame tests plus dependency-boundary check.                             |
-| DIRECTION-01 | Portal cannot import private widget source; widget cannot import Portal; packages cannot depend on app UI.                | `check:frontend-boundaries` in the required packages job.                      |
-| AUTH-01      | Public credentials terminate at the BFF; internal backend assertions are server-minted and fail closed.                   | Production Portal browser contracts verify signed assertions and headers.      |
-| AUTH-02      | EVM/SVM sign-in and wallet linking resolve one canonical account; rejected, replayed, or wrong-origin proofs fail closed. | Production wallet-provider browser contracts against disposable Postgres.      |
-| GUEST-01     | Portal may recover cookie-owned guest history; anonymous cross-origin widgets do not persist it by default.               | Portal guest test plus packaged cross-origin browser contracts.                |
+| Rule         | Contract                                                                                                                  | Enforcement                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| SDK-01       | Existing headless consumer imports and calls still compile against the shipped client package.                            | Packed-package consumer check.                                             |
+| WIDGET-01    | Existing `<AomiWidget>` integrations work without new mandatory host providers or setup calls.                            | Trusted-base packed widget consumer build.                                 |
+| SHARED-UI-01 | Reusable chat, account, settings, usage, and Library UI has one implementation in `packages/widget`.                      | Portal imports the explicit `host-composition` package entrypoint.         |
+| HOST-01      | Portal may compose `AomiFrame`; it need not render public `AomiWidget` or copy its host policy.                           | Portal frame tests plus dependency-boundary check.                         |
+| DIRECTION-01 | Portal cannot import private widget source; widget cannot import Portal; packages cannot depend on app UI.                | `check:frontend-boundaries` in the required packages job.                  |
+| AUTH-01      | Public credentials terminate at the BFF; internal backend assertions are server-minted and fail closed.                   | Production Portal browser contracts verify signed assertions and headers.  |
+| AUTH-02      | EVM/SVM sign-in and wallet linking resolve one canonical account; rejected, replayed, or wrong-origin proofs fail closed. | Production wallet-provider browser contracts against disposable Postgres.  |
+| GUEST-01     | Portal may recover cookie-owned guest history; anonymous cross-origin widgets do not persist it by default.               | Portal guest test plus packaged cross-origin browser contracts.            |
 | CONSUMER-01  | A PR cannot hide a break by rewriting its consumers.                                                                      | Extract consumers from the owner-reviewed release pin, never the working tree. |
-| INSTALL-01   | Published packages install without undeclared workspace or hoisted dependencies; public entries and the SDK CLI load.     | Synthetic isolated clean install from candidate tarballs.                      |
-| VISUAL-01    | Chat, account, settings, usage, and wallet-review surfaces keep their reviewed production layout.                         | Deterministic production-build Playwright image contracts.                     |
-| ACTION-01    | Wallet Actions require an explicit choice and remain durable, idempotent, and fail closed across errors and reloads.      | Controlled-upstream browser Action lifecycle contract.                         |
-| TEST-01      | Compatibility failures, omitted browser scenarios, or missing prerequisites block merging.                                | Required `Frontend CI Passed` aggregate checks all dependency jobs.            |
-| OWNER-01     | Consumer, boundary, harness, and CI protection changes require frontend-owner review.                                     | CODEOWNERS plus GitHub required code-owner approval.                           |
+| INSTALL-01   | Published packages install without undeclared workspace or hoisted dependencies; public entries and the SDK CLI load.     | Synthetic isolated clean install from candidate tarballs.                  |
+| VISUAL-01    | Chat, account, settings, usage, and wallet-review surfaces keep their reviewed production layout.                         | Deterministic production-build Playwright image contracts.                 |
+| ACTION-01    | Wallet Actions require an explicit choice and remain durable, idempotent, and fail closed across errors and reloads.      | Controlled-upstream browser Action lifecycle contract.                     |
+| TEST-01      | Compatibility failures, omitted browser scenarios, or missing prerequisites block merging.                                | Required `Frontend CI Passed` aggregate checks all dependency jobs.        |
+| OWNER-01     | Consumer, boundary, harness, and CI protection changes require frontend-owner review.                                     | CODEOWNERS plus GitHub required code-owner approval.                       |
 
 ## Shared UI and host policy
 
@@ -241,19 +241,19 @@ Portal and Build share the interaction palette and layout scale in `@aomi-labs/w
 
 Use level 1 for page titles and primary amounts (24px), level 2 for section titles (18px), level 3 for row labels (14px), and captions for supporting text (13px). Use the section stack and section body layouts for 24px between sections and 16px below headings. Rows have 12px vertical and 16px horizontal inset, with 4px between label and detail. Align inline amounts and qualifiers on their text baselines.
 
-| Role                                                        | Widget class or component                                                            |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Page title or main amount / section / row / supporting copy | `type-title` / `type-section` / `type-row` / `type-meta`                             |
-| Sections / heading followed by content                      | `aomi-section-stack` / `aomi-section-body`                                           |
-| G1 fill / outline, G2 hover, G3 secondary ink               | `bg-aomi-surface-2` / `border-aomi-border`, `hover:bg-aomi-hover`, `text-aomi-muted` |
-| Selected navigation, segmented choices                      | `NavigationTab`, `Segmented`                                                         |
-| B3 table group / footer action                              | `aomi-table-band`, `AomiButton variant="on-band"`                                    |
-| Neutral, primary and destructive actions                    | `AomiButton` with the corresponding variant                                          |
-| Dropdown or picker / search box / page tabs                 | `Menu` / `SearchField` / `SectionTabs`                                               |
-| A page's tabs, search and filters                           | `PageBar` with `PageTools`                                                           |
-| Popup, its header, body and footer                          | `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter`                               |
-| Form field / checkbox or radio                              | `FormField` with `fieldClass` / `Check`                                              |
-| Error, warning or note / state or label / value             | `Notice` / `StatusPill` / `Chip`                                                     |
+| Role | Widget class or component |
+| --- | --- |
+| Page title or main amount / section / row / supporting copy | `type-title` / `type-section` / `type-row` / `type-meta` |
+| Sections / heading followed by content | `aomi-section-stack` / `aomi-section-body` |
+| G1 fill / outline, G2 hover, G3 secondary ink | `bg-aomi-surface-2` / `border-aomi-border`, `hover:bg-aomi-hover`, `text-aomi-muted` |
+| Selected navigation, segmented choices | `NavigationTab`, `Segmented` |
+| B3 table group / footer action | `aomi-table-band`, `AomiButton variant="on-band"` |
+| Neutral, primary and destructive actions | `AomiButton` with the corresponding variant |
+| Dropdown or picker / search box / page tabs | `Menu` / `SearchField` / `SectionTabs` |
+| A page's tabs, search and filters | `PageBar` with `PageTools` |
+| Popup, its header, body and footer | `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter` |
+| Form field / checkbox or radio | `FormField` with `fieldClass` / `Check` |
+| Error, warning or note / state or label / value | `Notice` / `StatusPill` / `Chip` |
 
 Boxed tables use `dataTable` (grey header band). Workflows and the Portfolio ledger are open tables without a frame. An empty value is "–".
 

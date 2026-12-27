@@ -11,13 +11,7 @@ type Checked = { name: string; url: string } | { name: string; error: string };
  * icon ships in the repo (`package.icon` in aomi.yaml); this runs the
  * release check's icon rule before the builder commits it.
  */
-export function IconCard({
-  id,
-  iconUrl,
-}: {
-  id: string;
-  iconUrl: string | null;
-}) {
+export function IconCard({ id, iconUrl }: { id: string; iconUrl: string | null }) {
   const [checked, setChecked] = useState<Checked | null>(null);
   const preview = checked && "url" in checked ? checked.url : null;
   useEffect(() => {
@@ -33,9 +27,7 @@ export function IconCard({
         ? { name: file.name, error }
         : {
             name: file.name,
-            url: URL.createObjectURL(
-              new Blob([bytes], { type: "image/svg+xml" }),
-            ),
+            url: URL.createObjectURL(new Blob([bytes], { type: "image/svg+xml" })),
           },
     );
   };

@@ -231,7 +231,7 @@ export function Trend({
               ? facts.map(([name, value]) => `${name} ${value}`)
               : [formatValue(point.c, metric)]),
           ].join(", ")}
-          className="rounded-chip focus-visible:ring-aomi-ring relative h-[160px] min-w-0 flex-1 cursor-crosshair touch-pan-y outline-none select-none focus-visible:ring-2 @[32rem]:h-[184px]"
+          className="rounded-chip focus-visible:ring-aomi-ring @[32rem]:h-[184px] relative h-[160px] min-w-0 flex-1 cursor-crosshair touch-pan-y select-none outline-none focus-visible:ring-2"
         >
           <svg
             viewBox="0 0 100 100"
@@ -364,7 +364,7 @@ export function Trend({
           <span
             key={order}
             className={cn(
-              stops.length === 5 && order % 2 === 1 && "hidden @[32rem]:inline",
+              stops.length === 5 && order % 2 === 1 && "@[32rem]:inline hidden",
             )}
           >
             {axisDate(points[stop]!.t, span)}

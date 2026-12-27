@@ -21,11 +21,7 @@ import {
   LogRows,
   type LogsPageFilter,
 } from "./log-rows";
-import {
-  LoadingPage,
-  PageHeader,
-  pageFrame,
-} from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   aomiButton,
   dataTable,
@@ -172,7 +168,7 @@ function Sparkline({ points }: { points: number[] }) {
       aria-hidden
     >
       <polyline
-        className="aui-draw"
+ className="aui-draw"
         points={path}
         fill="none"
         stroke="currentColor"
@@ -339,7 +335,11 @@ function Rows({
       ) : payments?.available ||
         (Array.isArray(payments?.resources) && payments.resources.length) ? (
         <section className="flex flex-col gap-2">
-          <SectionHeader as="h2" title="Payment health" detail="24h activity" />
+          <SectionHeader
+            as="h2"
+            title="Payment health"
+            detail="24h activity"
+          />
           <div className="border-aomi-border bg-aomi-raised rounded-card type-meta grid grid-cols-2 gap-3 border px-4 py-3 lg:grid-cols-4">
             <div>
               <div className="text-aomi-muted">Priced calls</div>
@@ -376,7 +376,11 @@ function Rows({
       ) : null}
 
       <section className="flex flex-col gap-2">
-        <SectionHeader as="h2" title="Agents" count={agents.length} />
+        <SectionHeader
+          as="h2"
+          title="Agents"
+          count={agents.length}
+        />
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {agents.map((agent) => {
             const metrics = agent.metrics ?? {};
@@ -389,10 +393,7 @@ function Rows({
             const lifecycle = [
               agent.sdkVersion ? `SDK ${agent.sdkVersion}` : null,
               Object.keys(agent.pricing?.config?.resources ?? {}).length
-                ? plural(
-                    Object.keys(agent.pricing.config.resources).length,
-                    "priced tool",
-                  )
+                ? plural(Object.keys(agent.pricing.config.resources).length, "priced tool")
                 : null,
               metrics.coldStartMs != null
                 ? `cold start ${formatMs(metrics.coldStartMs)}`
@@ -407,12 +408,7 @@ function Rows({
                       {agent.agent}
                     </div>
                     <div className="text-aomi-muted type-meta truncate">
-                      {agent.releaseTag ??
-                        (agent.loaded
-                          ? "Live"
-                          : agent.loaded === false
-                            ? "Not live"
-                            : "Release unknown")}
+                      {agent.releaseTag ?? (agent.loaded ? "Live" : agent.loaded === false ? "Not live" : "Release unknown")}
                     </div>
                   </div>
                   <StatusPill
@@ -448,9 +444,7 @@ function Rows({
                     <div>
                       <div className="text-aomi-muted">Requests/min</div>
                       <div className="text-aomi-fg font-medium">
-                        {metrics.requestsPerMinute == null
-                          ? "–"
-                          : formatAmount(metrics.requestsPerMinute)}
+                        {metrics.requestsPerMinute == null ? "–" : formatAmount(metrics.requestsPerMinute)}
                       </div>
                     </div>
                   )}
@@ -506,7 +500,7 @@ function Rows({
                 key={key}
                 href={detailHref}
                 aria-label={`Open ${agent.agent} observability details`}
-                className={`${className} hover:bg-aomi-hover focus-visible:ring-aomi-ring transition focus-visible:ring-1 focus-visible:outline-none`}
+                className={`${className} hover:bg-aomi-hover focus-visible:ring-aomi-ring transition focus-visible:outline-none focus-visible:ring-1`}
               >
                 {card}
               </ControlPlaneLink>
@@ -518,6 +512,8 @@ function Rows({
           })}
         </div>
       </section>
+
+
     </div>
   );
 }
@@ -719,9 +715,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     <div className={pageFrame}>
       {view.repository && !listed ? (
         <PageBar>
-          <PageTools onClear={view.clearRepository}>
-            {view.repository}
-          </PageTools>
+          <PageTools onClear={view.clearRepository}>{view.repository}</PageTools>
         </PageBar>
       ) : null}
       {loading ? <LoadingRows label="Loading" /> : null}

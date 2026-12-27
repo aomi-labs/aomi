@@ -34,11 +34,13 @@ beforeEach(() => {
   state.ledger
     .mockReset()
     .mockResolvedValue({ entries: [], next_before_id: null });
-  state.get.mockReset().mockResolvedValue({
-    balance_microusd: -10000000,
-    debt_microusd: 10000000,
-    entries: [],
-  });
+  state.get
+    .mockReset()
+    .mockResolvedValue({
+      balance_microusd: -10000000,
+      debt_microusd: 10000000,
+      entries: [],
+    });
 });
 it("uses builder ownership and refreshes debt after shared checkout succeeds", async () => {
   const queryClient = new QueryClient();

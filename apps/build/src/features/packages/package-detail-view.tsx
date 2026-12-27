@@ -285,10 +285,7 @@ function CallsCard({ calls }: { calls: Package["calls"] }) {
   const numbers = [
     [calls.calls.toLocaleString("en-US"), "calls"],
     [calls.errors.toLocaleString("en-US"), "failed"],
-    [
-      formatMs(calls.p95_ms),
-      `95% are faster, ${plural(calls.p95_days, "day")}`,
-    ],
+    [formatMs(calls.p95_ms), `95% are faster, ${plural(calls.p95_days, "day")}`],
   ];
   const caller = (place: (typeof calls.where)[number]) => {
     if (!place.agent)
@@ -393,20 +390,17 @@ const ToolsCard = ({ live }: { live: Live }) => (
 
 /** The hosts the package's code can call. Anything else is blocked. */
 const HostsCard = ({ live }: { live: Live }) => (
-  <Card title="Talks to" help="The package’s code can call only these hosts.">
+  <Card
+    title="Talks to"
+    help="The package’s code can call only these hosts."
+  >
     {live.envelope.hosts.length === 0 ? (
       <EmptyState compact title="No hosts" />
     ) : (
       <ul className="flex flex-col gap-2.5 p-4">
         {live.envelope.hosts.map((host) => (
-          <li
-            key={host}
-            className="type-control flex min-w-0 items-center gap-2"
-          >
-            <GlobeIcon
-              className="text-aomi-muted size-4 shrink-0"
-              aria-hidden
-            />
+          <li key={host} className="type-control flex min-w-0 items-center gap-2">
+            <GlobeIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
             <span className="min-w-0 break-all">{host}</span>
           </li>
         ))}
@@ -670,7 +664,10 @@ export function PackageDetailView({ name }: { name: string }) {
                 />
               ) : null}
               {live ? <HostsCard live={live} /> : null}
-              <IconCard id={data.package.id} iconUrl={data.package.icon_url} />
+              <IconCard
+                id={data.package.id}
+                iconUrl={data.package.icon_url}
+              />
             </>
           }
         />
@@ -692,9 +689,7 @@ export function PackageDetailView({ name }: { name: string }) {
       {tab === "Tools" && live ? <ToolsCard live={live} /> : null}
       {tab === "Guards" && live ? <GuardsCards live={live} /> : null}
       {tab === "Secrets" ? <SecretsCard data={data} name={name} /> : null}
-      {tab === "Releases" ? (
-        <ReleaseHistory kind="package" name={name} />
-      ) : null}
+      {tab === "Releases" ? <ReleaseHistory kind="package" name={name} /> : null}
     </div>
   );
 }

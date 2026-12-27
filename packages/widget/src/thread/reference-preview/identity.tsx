@@ -244,7 +244,7 @@ export function WalletDetail({
         detail={<span title={address}>{shortAddress(address)}</span>}
       />
       {total != null && (
-        <div className="type-title-page mt-2 font-medium tracking-tight tabular-nums">
+        <div className="type-title-page mt-2 font-medium tabular-nums tracking-tight">
           {formatUsd(total)}
           {!!read &&
             (read.unpriced > 0 ||

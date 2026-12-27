@@ -156,13 +156,13 @@ function Avatar({ account }: { account: GitHubAccountState }) {
         src={avatar}
         alt=""
         onError={() => setFailed(true)}
-        className="bg-aomi-surface-2 rounded-chip size-[30px] shrink-0 object-cover"
+        className="bg-aomi-surface-2 size-[30px] shrink-0 rounded-chip object-cover"
       />
     );
   }
 
   return (
-    <span className="bg-aomi-surface-2 text-aomi-fg rounded-chip flex size-[30px] shrink-0 items-center justify-center">
+    <span className="bg-aomi-surface-2 text-aomi-fg flex size-[30px] shrink-0 items-center justify-center rounded-chip">
       <GithubLogoIcon className="size-4" aria-hidden />
     </span>
   );
@@ -201,7 +201,7 @@ function AccountCard({
       <a href={launch.githubSigninUrl} className={card}>
         <Avatar account={account} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="type-meta leading-none font-medium">
+          <span className="type-meta font-medium leading-none">
             Sign in with GitHub
           </span>
           <span className="text-aomi-muted type-label leading-none">
@@ -242,7 +242,7 @@ function AccountCard({
       >
         <Avatar account={account} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="type-meta truncate leading-none font-medium">
+          <span className="truncate type-meta font-medium leading-none">
             {account.loading ? (
               <LoadingLine className="w-20" />
             ) : (
@@ -264,10 +264,7 @@ function AccountCard({
               rel="noreferrer"
               className={menuRowClass}
             >
-              <MenuRowBody
-                label="GitHub profile"
-                leading={<GithubLogoIcon />}
-              />
+              <MenuRowBody label="GitHub profile" leading={<GithubLogoIcon />} />
             </a>
           ) : null}
           <Link href="/settings" preload={false} className={menuRowClass}>
@@ -322,53 +319,53 @@ function Sidebar({
         className="aomi-scroll-hidden isolate flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
       >
         <MarkerGroup>
-          {signedIn ? (
-            <ControlPlaneLink
-              href={newItem.href}
-              onClick={onNavigate}
-              className={cn(sidebarNewClass, "mb-2.5")}
-            >
-              <PlusIcon className="size-4" />
-              New
-            </ControlPlaneLink>
-          ) : null}
-          {navGroups.map((group, index) => {
-            const items = group.items.filter((item) => signedIn || item.public);
-            if (items.length === 0) return null;
-            return (
-              <div key={group.title ?? index} className="flex flex-col gap-0.5">
-                {group.title ? (
-                  <div className={cn(sidebarGroupLabelClass, "pt-6")}>
-                    {group.title}
-                  </div>
-                ) : null}
-                {items.map((item) => {
-                  const active = isActivePath(pathname, item.href);
-                  const Icon = item.icon;
-                  return (
-                    <ControlPlaneLink
-                      key={item.href}
-                      href={item.href}
-                      warmOnIntent={!active}
-                      onClick={onNavigate}
-                      data-active={active ? "" : undefined}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        sidebarRowClass,
-                        "text-aomi-fg type-row flex items-center gap-2 px-3 font-normal data-active:font-medium max-md:py-2 md:h-8",
-                      )}
-                    >
-                      {active ? <SidebarMarker /> : null}
-                      <Icon className="size-4 shrink-0" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {item.label}
-                      </span>
-                    </ControlPlaneLink>
-                  );
-                })}
-              </div>
-            );
-          })}
+        {signedIn ? (
+          <ControlPlaneLink
+            href={newItem.href}
+            onClick={onNavigate}
+            className={cn(sidebarNewClass, "mb-2.5")}
+          >
+            <PlusIcon className="size-4" />
+            New
+          </ControlPlaneLink>
+        ) : null}
+        {navGroups.map((group, index) => {
+          const items = group.items.filter((item) => signedIn || item.public);
+          if (items.length === 0) return null;
+          return (
+            <div key={group.title ?? index} className="flex flex-col gap-0.5">
+              {group.title ? (
+                <div className={cn(sidebarGroupLabelClass, "pt-6")}>
+                  {group.title}
+                </div>
+              ) : null}
+              {items.map((item) => {
+                const active = isActivePath(pathname, item.href);
+                const Icon = item.icon;
+                return (
+                  <ControlPlaneLink
+                    key={item.href}
+                    href={item.href}
+                    warmOnIntent={!active}
+                    onClick={onNavigate}
+                    data-active={active ? "" : undefined}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      sidebarRowClass,
+                      "text-aomi-fg data-active:font-medium flex items-center gap-2 px-3 type-row font-normal max-md:py-2 md:h-8",
+                    )}
+                  >
+                    {active ? <SidebarMarker /> : null}
+                    <Icon className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.label}
+                    </span>
+                  </ControlPlaneLink>
+                );
+              })}
+            </div>
+          );
+        })}
         </MarkerGroup>
       </nav>
       <div className={sidebarFooterClass}>
@@ -387,7 +384,7 @@ function TopBarTitle({ pathname }: { pathname: string }) {
   if (!item.detail || !rest)
     return <h1 className="type-title truncate">{item.label}</h1>;
   return (
-    <span className="type-row flex min-w-0 items-center gap-2 font-normal">
+    <span className="flex min-w-0 items-center gap-2 type-row font-normal">
       <Link href={item.href} className="text-aomi-muted hover:text-aomi-fg">
         {item.label}
       </Link>
@@ -530,7 +527,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
         {account.expired && (
           <div
             role="alert"
-            className="border-aomi-warning-line bg-aomi-warning-tint type-row flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 font-normal"
+            className="border-aomi-warning-line bg-aomi-warning-tint flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 type-row font-normal"
           >
             <p>Session expired.</p>
             <a
@@ -546,30 +543,25 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
         {builderDebt ? (
           <div
             role="alert"
-            className="border-aomi-danger-line bg-aomi-danger-tint type-row flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 font-normal"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-aomi-danger-line bg-aomi-danger-tint px-4 py-3 type-row font-normal"
           >
             <p>
-              Your builder balance is {formatUsd(-builderDebt / 1_000_000)}.
-              Agents can’t answer until you add funds.
+              Your builder balance is{" "}
+              {formatUsd(-builderDebt / 1_000_000)}
+              . Agents can’t answer until you add funds.
             </p>
             {pathname !== "/settings/billing" ? (
               <Link
                 href="/settings/billing"
-                className="text-aomi-danger shrink-0 font-medium underline underline-offset-4"
+                className="shrink-0 font-medium text-aomi-danger underline underline-offset-4"
               >
                 Add funds
               </Link>
             ) : null}
           </div>
         ) : null}
-        <main ref={main} className="min-h-0 flex-1 overflow-y-auto">
-          {children}
-        </main>
-        <CommandPalette
-          publisher={account.signedIn ? inventory.data : undefined}
-          loading={account.signedIn && inventory.isPending}
-          failed={account.signedIn && inventory.isError}
-        />
+        <main ref={main} className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <CommandPalette publisher={account.signedIn ? inventory.data : undefined} loading={account.signedIn && inventory.isPending} failed={account.signedIn && inventory.isError} />
       </div>
     </div>
   );

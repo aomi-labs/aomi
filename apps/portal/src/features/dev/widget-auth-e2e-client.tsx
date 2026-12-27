@@ -165,7 +165,7 @@ function WidgetAuthE2EPanel() {
   }, [pushLog]);
 
   return (
-    <main className="type-row h-screen overflow-auto bg-white p-6 font-normal text-slate-950">
+    <main className="h-screen overflow-auto bg-white p-6 type-row font-normal text-slate-950">
       <section className="mx-auto flex max-w-6xl flex-col gap-4">
         <header>
           <h1 className="type-title-page">Widget Auth E2E</h1>
@@ -304,7 +304,7 @@ function WidgetAuthE2EPanel() {
 
         <section>
           <h2 className="type-section-page mb-2">Log</h2>
-          <pre className="rounded-card min-h-24 overflow-auto border bg-slate-50 p-3">
+          <pre className="min-h-24 overflow-auto rounded-card border bg-slate-50 p-3">
             {log.join("\n")}
           </pre>
         </section>
@@ -329,7 +329,7 @@ function StateBlock({ title, value }: { title: string; value: unknown }) {
   return (
     <section>
       <h2 className="type-section-page mb-2">{title}</h2>
-      <pre className="rounded-card type-meta max-h-[520px] overflow-auto border bg-slate-50 p-3">
+      <pre className="max-h-[520px] overflow-auto rounded-card border bg-slate-50 p-3 type-meta">
         {JSON.stringify(value, null, 2)}
       </pre>
     </section>

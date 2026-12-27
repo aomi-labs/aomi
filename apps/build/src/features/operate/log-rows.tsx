@@ -93,17 +93,19 @@ function ExpandedDetail({ row }: { row: LogRow }) {
   return (
     <div className="border-aomi-border bg-aomi-surface grid gap-x-6 gap-y-2 border-t px-8 py-3 lg:grid-cols-2">
       <div>
-        <div className="text-aomi-muted type-eyebrow mb-1">Arguments</div>
-        <pre className="type-address leading-5 whitespace-pre-wrap">
+        <div className="text-aomi-muted mb-1 type-eyebrow">
+          Arguments
+        </div>
+        <pre className="whitespace-pre-wrap type-address leading-5">
           {pretty(String(row.args ?? ""))}
         </pre>
       </div>
       <div>
-        <div className="text-aomi-muted type-eyebrow mb-1">
+        <div className="text-aomi-muted mb-1 type-eyebrow">
           {status === "error" ? "Error" : "Result"}
         </div>
         <pre
-          className={`type-address leading-5 whitespace-pre-wrap ${status === "error" ? "text-aomi-danger" : ""}`}
+          className={`whitespace-pre-wrap type-address leading-5 ${status === "error" ? "text-aomi-danger" : ""}`}
         >
           {pretty(String(row.result ?? ""))}
         </pre>
@@ -133,21 +135,27 @@ function PaymentDetail({
     ? details.billing.items
     : [];
   return (
-    <div className="border-aomi-border bg-aomi-surface type-meta grid gap-3 border-t px-8 py-3 sm:grid-cols-3">
+    <div className="border-aomi-border bg-aomi-surface grid gap-3 border-t px-8 py-3 type-meta sm:grid-cols-3">
       <div>
-        <div className="text-aomi-muted type-eyebrow">Amount</div>
+        <div className="text-aomi-muted type-eyebrow">
+          Amount
+        </div>
         <div className="mt-1 tabular-nums">
           {formatCredits(credits)} credits · {formatUsd(creditsToUsd(credits))}
         </div>
       </div>
       <div>
-        <div className="text-aomi-muted type-eyebrow">Beneficiary</div>
+        <div className="text-aomi-muted type-eyebrow">
+          Beneficiary
+        </div>
         <div className="mt-1 font-mono" title={String(details.recipient ?? "")}>
           {shortAddress(details.recipient ?? "") || "–"}
         </div>
       </div>
       <div>
-        <div className="text-aomi-muted type-eyebrow">Settlement</div>
+        <div className="text-aomi-muted type-eyebrow">
+          Settlement
+        </div>
         <div
           className="mt-1 font-mono"
           title={String(details.receipt_id ?? "")}
@@ -158,7 +166,9 @@ function PaymentDetail({
       </div>
       {billingItems.length ? (
         <div className="sm:col-span-3">
-          <div className="text-aomi-muted type-eyebrow">Priced calls</div>
+          <div className="text-aomi-muted type-eyebrow">
+            Priced calls
+          </div>
           <div className="divide-aomi-border border-aomi-border bg-aomi-raised rounded-card mt-1 divide-y overflow-hidden border">
             {billingItems.map((item, index) => (
               <div
@@ -209,9 +219,7 @@ export function LogRows({
     if (
       needle &&
       ![row.tool, row.eventType, row.summary, row.agent].some((text) =>
-        String(text ?? "")
-          .toLowerCase()
-          .includes(needle),
+        String(text ?? "").toLowerCase().includes(needle),
       )
     )
       return false;
@@ -304,9 +312,7 @@ export function LogRows({
           return (
             <div key={rowId}>
               {showDay ? (
-                <div
-                  className={`${dataTable.group} border-aomi-border sticky top-0 z-10 border-b`}
-                >
+                <div className={`${dataTable.group} border-aomi-border sticky top-0 z-10 border-b`}>
                   {day}
                 </div>
               ) : null}
@@ -314,16 +320,14 @@ export function LogRows({
                 onClick={
                   expandable ? () => onToggle(open ? null : rowId) : undefined
                 }
-                className={`type-address grid grid-cols-[8px_66px_150px_1fr_14px] items-baseline gap-x-3 px-4 py-1.5 sm:grid-cols-[8px_66px_150px_60px_1fr_110px_14px] ${
+                className={`grid grid-cols-[8px_66px_150px_1fr_14px] items-baseline gap-x-3 px-4 py-1.5 type-address sm:grid-cols-[8px_66px_150px_60px_1fr_110px_14px] ${
                   expandable ? "hover:bg-aomi-hover cursor-pointer" : ""
                 } ${open ? "bg-aomi-surface" : ""}`}
               >
                 <span
                   className={`size-2 self-center rounded-full ${DOT[status]}`}
                 />
-                <span className="text-aomi-muted">
-                  {formatTime(Number(row.occurredAt) || null, true)}
-                </span>
+                <span className="text-aomi-muted">{formatTime(Number(row.occurredAt) || null, true)}</span>
                 {expandable ? (
                   // The row's click, for the keyboard.
                   <button
@@ -358,7 +362,9 @@ export function LogRows({
                     {row.summary}
                   </span>
                   {keyLabel ? (
-                    <StatusPill title={`Funded by model key ${keyLabel}`}>
+                    <StatusPill
+                      title={`Funded by model key ${keyLabel}`}
+                    >
                       {keyLabel}
                     </StatusPill>
                   ) : null}
@@ -390,7 +396,7 @@ export function LogRows({
           />
         ) : null}
       </div>
-      <p className="text-aomi-muted type-meta flex items-center gap-1.5 px-0.5">
+      <p className="text-aomi-muted flex items-center gap-1.5 px-0.5 type-meta">
         <LockIcon className="size-3" aria-hidden />
         User messages and intents are never shown.
       </p>

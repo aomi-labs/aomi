@@ -15,14 +15,17 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
   useAomiRuntime: () => ({ events, sendMessage }),
 }));
 
-vi.mock("@/wallet/use-svm-wallet-binding", () => ({
-  useSvmWalletBinding: () => ({
-    bind,
-    binding: false,
-    canBind: requiresBinding,
-    requiresBinding,
+vi.mock(
+  "@/wallet/use-svm-wallet-binding",
+  () => ({
+    useSvmWalletBinding: () => ({
+      bind,
+      binding: false,
+      canBind: requiresBinding,
+      requiresBinding,
+    }),
   }),
-}));
+);
 
 import { SvmWalletBindingGate } from "./svm-wallet-binding-gate";
 
@@ -69,6 +72,8 @@ describe("SvmWalletBindingGate", () => {
       },
     ];
     render(<SvmWalletBindingGate />);
-    expect(screen.queryByRole("button", { name: "Link and retry" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Link and retry" }),
+    ).toBeNull();
   });
 });

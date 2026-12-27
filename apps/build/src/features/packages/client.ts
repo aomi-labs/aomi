@@ -40,10 +40,7 @@ async function json<T>(
   init?: RequestInit,
 ): Promise<T> {
   try {
-    return await readJsonResponse<T>(
-      await buildFetch(url, init),
-      `${label} failed`,
-    );
+    return await readJsonResponse<T>(await buildFetch(url, init), `${label} failed`);
   } catch (error) {
     if (!(error instanceof HttpRequestError)) throw error;
     const body = error.body as {
@@ -72,24 +69,16 @@ export function shortName(id: string): string {
 }
 
 /** Config order is the display order, with always-on packages first. */
-export function agentPackageIds(
-  config?: NonNullable<Agent["live"]>["manifest"],
-): string[] {
-  return [
-    ...new Set([...(config?.packages ?? []), ...(config?.defaults ?? [])]),
-  ];
+export function agentPackageIds(config?: NonNullable<Agent["live"]>["manifest"]): string[] {
+  return [...new Set([...(config?.packages ?? []), ...(config?.defaults ?? [])])];
 }
 
 export type AgentName = Pick<Agent["agent"], "id" | "display_name">;
 
-export function agentsUsingPackage(
-  agents: (Agent | undefined)[],
-  id: string,
-): AgentName[] {
+export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): AgentName[] {
   return agents.flatMap((agent) => {
     const config = agent?.live?.manifest;
-    return agent &&
-      (config?.packages.includes(id) || config?.defaults?.includes(id))
+    return agent && (config?.packages.includes(id) || config?.defaults?.includes(id))
       ? [agent.agent]
       : [];
   });
@@ -100,9 +89,7 @@ export function releaseLabel(release: {
   number: number;
   digest: string | null | undefined;
 }): string {
-  return release.digest
-    ? `#${release.number} · ${shortDigest(release.digest)}`
-    : `#${release.number}`;
+  return release.digest ? `#${release.number} · ${shortDigest(release.digest)}` : `#${release.number}`;
 }
 
 export const fetchPublisher = () =>
@@ -119,9 +106,7 @@ export async function fetchReleases(
   name: string,
 ): Promise<ReleaseList> {
   const url =
-    kind === "package"
-      ? paths.packageReleases(name)
-      : paths.agentReleases(name);
+    kind === "package" ? paths.packageReleases(name) : paths.agentReleases(name);
   const raw = await json<{
     live?: number | null;
     releases?: Release[];
@@ -252,76 +237,32 @@ export const removeGrant = (name: string, id: number) =>
   );
 
 export async function buildBundle(input: {
-  publisher: string;
-  name: string;
-  version: string;
-  description: string;
-  skill: string;
-  rust?: string;
-  fixture?: unknown;
+  publisher: string; name: string; version: string; description: string; skill: string;
+  rust?: string; fixture?: unknown;
 }) {
-  const response = await buildFetch(paths.compile, send("POST", input));
-  if (
-    !response.ok ||
-    !response.headers.get("content-type")?.startsWith("application/x-tar")
-  ) {
-    const body = await response.json().catch(() => null);
-    throw new Error(
-      response.status === 413
-        ? "Keep your source under 32 KB."
-        : response.status === 503
-          ? "The compiler is offline. Retry later or use the CLI."
-          : body?.message ||
-            body?.error ||
-            "Build failed. Check your source and retry.",
-    );
+  const response = await buildFetch(paths.compile, send("POST",input));
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("application/x-tar")) {
+    const body = await response.json().catch(()=>null);
+    throw new Error(response.status === 413 ? "Keep your source under 32 KB." :
+      response.status === 503 ? "The compiler is offline. Retry later or use the CLI." :
+      body?.message || body?.error || "Build failed. Check your source and retry.");
   }
-  return {
-    bundle: await response.blob(),
-    tests: Number(response.headers.get("x-aomi-tests")),
-    digest: response.headers.get("x-aomi-digest"),
-  };
+  return { bundle: await response.blob(), tests: Number(response.headers.get("x-aomi-tests")), digest: response.headers.get("x-aomi-digest") };
 }
 
-type PublishedRelease = {
-  release: { number: number; digest?: string };
-  warnings?: string[];
-};
-export const publishBundle = (id: string, bundle: Blob) =>
-  json<PublishedRelease>(paths.packageReleases(id), "Publish package", {
-    method: "POST",
-    body: bundle,
-  });
+type PublishedRelease = {release: { number: number; digest?: string }; warnings?: string[]};
+export const publishBundle = (id:string, bundle:Blob) =>
+  json<PublishedRelease>(paths.packageReleases(id),"Publish package",{method:"POST",body:bundle});
 
 /** Who pays for an agent's model usage: each person, or the builder's provider key. */
 export type ModelCost = NonNullable<Agent["live"]>["manifest"]["model_cost"];
 
-export function publishVoice(
-  publisher: string,
-  name: string,
-  packages: string[],
-  instructions: string,
-  modelCost: ModelCost,
-) {
-  const voice = "agents/" + name + ".md";
+export function publishVoice(publisher:string,name:string,packages:string[],instructions:string,modelCost:ModelCost) {
+  const voice = "agents/"+name+".md";
   // JSON is a YAML document, including for slugs or names that resemble YAML scalars.
-  const root = JSON.stringify({
-    project: { publisher },
-    packages: [],
-    agents: [
-      {
-        name,
-        display_name: name,
-        voice,
-        packages,
-        model_cost: modelCost,
-        audience: "public",
-      },
-    ],
-  });
-  return json<PublishedRelease>(
-    paths.agentReleases(publisher + "/" + name),
-    "Publish agent",
-    send("POST", { root, files: { [voice]: instructions } }),
-  );
+  const root = JSON.stringify({ project:{publisher}, packages:[], agents:[
+    {name,display_name:name,voice,packages,model_cost:modelCost,audience:"public"}
+  ]});
+  return json<PublishedRelease>(paths.agentReleases(publisher+"/"+name),"Publish agent",
+    send("POST",{root,files:{[voice]:instructions}}));
 }
