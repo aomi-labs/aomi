@@ -284,8 +284,20 @@ export function useSheetFlow(
         return;
       }
       if (row.linked) {
-        if (row.state === "ready" && !row.operating && row.connectionId)
-          await kitRef.current.selectAccount(row.connectionId);
+        if (row.state === "ready" && !row.operating && row.connectionId) {
+          try {
+            await kitRef.current.selectAccount(row.connectionId);
+          } catch (cause) {
+            if (live())
+              dispatch({
+                type: "back",
+                ...(isExpectedWalletCancellation(cause)
+                  ? {}
+                  : { error: `Couldn’t select ${choice.label}. Try again.` }),
+              });
+            return;
+          }
+        }
         if (live()) close();
         return;
       }

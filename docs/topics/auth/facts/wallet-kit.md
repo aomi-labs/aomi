@@ -39,6 +39,8 @@ embedded address that is not attested is a mismatch and must reauthenticate; it
 never falls back to challenge-linking. Linked embedded wallets whose provider
 is not mounted remain visible with an explanation and Unlink, but no dead-end
 Connect action. Guests may operate connected external wallets only.
+If selecting a linked wallet fails, the picker returns to wallet choices for
+a retry without asking for another ownership signature.
 
 Solana v1 signing requires the connected account's Wallet Standard
 `solana:signTransaction` feature to support v1. The widget rechecks the
