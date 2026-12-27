@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { AomiClient, type PortfolioResponse } from "@aomi-labs/client";
+import { portfolioView } from "./model";
 import { apiLoader } from "./source";
 import { holdings as response } from "@/test/holdings";
 import { emptyFixtureWallet, FIXTURE_WALLETS } from "@/test/portfolio";
@@ -47,6 +48,10 @@ let busy = { refreshing: false, updating: false };
 vi.mock("./portfolio-context", () => ({
   usePortfolio: (): Partial<PortfolioContextValue> => ({
     data,
+    all: portfolioView(data, api.wallets ?? FIXTURE_WALLETS, {
+      wallet: "all",
+      chain: "all",
+    }),
     status: "ready",
     wallets: FIXTURE_WALLETS,
     packageNames: new Map(),

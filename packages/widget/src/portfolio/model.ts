@@ -559,9 +559,7 @@ export type Holding = {
 
 export type ChainHolding = Holding & { chain: string };
 
-export type ServiceRow = Pick<TokenRow, "wallet" | "address"> & {
-  location: AomiServiceLocation;
-  account: PortfolioServiceAccount;
+export type ServiceRow = Omit<ServiceAccountRow, "coverage"> & {
   token: Pick<
     PortfolioToken,
     "symbol" | "name" | "amount" | "usd" | "group" | "icon" | "updated_at"
@@ -622,8 +620,7 @@ export type TokenGroup = {
 };
 
 /** The group a token joins; a read without one joins nothing. */
-const groupOf = (token: PortfolioToken) =>
-  token.group || `${token.chain}/${token.address}`;
+const groupOf = (token: PortfolioToken) => token.group || deploymentKey(token);
 
 const addAmount = (a: number | null, b: number | null) =>
   a === null || b === null ? null : a + b;
@@ -681,15 +678,25 @@ function marketLegs(wallets: PositionGroup["wallets"]) {
   return [...legs.values()].sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
 }
 
-export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
-  const markets = new Map<string, PositionGroup["wallets"]>();
+function groupRows<T>(rows: readonly T[], keyOf: (row: T) => string) {
+  const groups = new Map<string, [T, ...T[]]>();
   for (const row of rows) {
-    const key = marketKey(row);
-    const members = markets.get(key);
+    const key = keyOf(row);
+    const members = groups.get(key);
     if (members) members.push(row);
-    else markets.set(key, [row]);
+    else groups.set(key, [row]);
   }
-  return [...markets]
+  return [...groups];
+}
+
+function pricedFirst(a: Pick<Holding, "usd">, b: Pick<Holding, "usd">) {
+  return a.usd === null || b.usd === null
+    ? Number(a.usd === null) - Number(b.usd === null)
+    : b.usd - a.usd;
+}
+
+export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
+  return groupRows(rows, marketKey)
     .map(([group, wallets]) => ({
       group,
       wallets,
@@ -699,11 +706,7 @@ export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
       ),
       legs: marketLegs(wallets),
     }))
-    .sort((a, b) =>
-      a.usd === null || b.usd === null
-        ? Number(a.usd === null) - Number(b.usd === null)
-        : b.usd - a.usd,
-    );
+    .sort(pricedFirst);
 }
 
 export function positionTotals(rows: PositionRow[]) {
@@ -756,17 +759,11 @@ export function tokenGroups(
   rows: readonly TokenRow[],
   services: readonly ServiceRow[] = [],
 ): TokenGroup[] {
-  const by = new Map<string, (TokenRow | ServiceRow)[]>();
-  for (const row of [...rows, ...services]) {
-    const id = "location" in row ? row.token.group : groupOf(row.token);
-    const group = by.get(id);
-    if (group) group.push(row);
-    else by.set(id, [row]);
-  }
-  const groups = [...by].map(([group, own]): TokenGroup => {
-    const sorted = [...own].sort(
-      (a, b) => (b.token.usd ?? 0) - (a.token.usd ?? 0),
-    );
+  const by = groupRows([...rows, ...services], (row) =>
+    "location" in row ? row.token.group : groupOf(row.token),
+  );
+  const groups = by.map(([group, sorted]): TokenGroup => {
+    sorted.sort((a, b) => (b.token.usd ?? 0) - (a.token.usd ?? 0));
     const listed = sorted.filter(
       ({ token }) => token.usd === null || token.usd >= DUST_USD,
     );
@@ -808,11 +805,7 @@ export function tokenGroups(
       dust: sorted.length - shown.length,
     };
   });
-  return groups.sort((a, b) =>
-    a.usd === null || b.usd === null
-      ? Number(a.usd === null) - Number(b.usd === null)
-      : b.usd - a.usd,
-  );
+  return groups.sort(pricedFirst);
 }
 
 /** A group's deployments as the composer tags a token: `<chain>/<address>`. */

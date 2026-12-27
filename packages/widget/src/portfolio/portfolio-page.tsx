@@ -189,7 +189,7 @@ function useObservationWarnings(view: PortfolioView | null) {
 
 function PortfolioContents() {
   const portfolio = usePortfolio();
-  const { data, status, packageNames } = portfolio;
+  const { data, status, packageNames, all } = portfolio;
   const [filter, setFilter] = useState(allHoldings);
   const [layout, setLayout] = useState<Layout>("cards");
   const [section, setSection] = useState<Section>("All");
@@ -197,10 +197,6 @@ function PortfolioContents() {
   const [openedToken, setOpenedToken] = useState<string | null>(null);
   const [hiddenTab, setHiddenTab] = useState<HiddenTab | null>(null);
   // Keep the list of choices stable while filters narrow the results.
-  const all = useMemo(
-    () => (data ? portfolioView(data, portfolio.wallets, allHoldings) : null),
-    [data, portfolio.wallets],
-  );
   const options = useMemo(
     () => holdingOptions(all, packageNames),
     [all, packageNames],
