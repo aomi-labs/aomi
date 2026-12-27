@@ -6,8 +6,6 @@ import {
 
 /** What the guest page can draw from what was said and what Aomi read. */
 export type Scene = {
-  /** The asset the conversation is about. */
-  token?: string;
   /** The visitor's figure or the entry price, drawn as a dashed line. */
   level?: { value: number; label: string };
   /** The price at which a leveraged trade is closed, once Aomi states it. */
@@ -112,7 +110,6 @@ export function sceneOf({
       .find(Boolean);
     const from = planned ?? figure ?? (token && held(token)) ?? undefined;
     return {
-      token,
       plan,
       level: from
         ? {
@@ -125,7 +122,7 @@ export function sceneOf({
     };
   }
   const route = routeIn(text, rows);
-  if (route) return { token, plan, route };
+  if (route) return { plan, route };
 
   // "Swap USDC for ETH" is about ETH, the one with a price to watch.
   const priced = /\b(ETH|BTC|SOL)\b/.exec(text)?.[1];
@@ -136,8 +133,7 @@ export function sceneOf({
     /\b(?:above|below|over|under|at|tops?|hits?|reach(?:es)?)\s+(\$\d[\d,]*(?:\.\d+)?)/i,
   );
   const outcome = outcomeIn(text, rows);
-  if (outcome && !(asset && line))
-    return { token: priced ?? outcome.side, plan, outcome };
+  if (outcome && !(asset && line)) return { plan, outcome };
 
   const side = /\b(long|short)\b/i.exec(text)?.[1]?.toLowerCase();
   const entry =
@@ -158,7 +154,6 @@ export function sceneOf({
     label: `${label} · $${value.toLocaleString("en-US")}`,
   });
   return {
-    token: priced ?? token ?? /\b(YES|NO)\b/.exec(text)?.[1],
     plan,
     asset,
     now: entry ?? rowIn(rows, /^(?!.*liquidation).*\bprice\b/i),

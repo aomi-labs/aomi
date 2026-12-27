@@ -52,13 +52,13 @@ function OutcomeChart({ win, lose, side }: NonNullable<Scene["outcome"]>) {
         <path className="aomi-scene-line" data-quiet d={branch(-lose)} />
       </svg>
       <span
-        className="aomi-scene-end"
+        className="aomi-scene-end type-address"
         style={{ left: "88%", top: `${top(win)}%` }}
       >
         {side ?? "Win"} +{formatUsd(win)}
       </span>
       <span
-        className="aomi-scene-end"
+        className="aomi-scene-end type-address"
         data-quiet
         style={{ left: "88%", top: `${top(-lose)}%` }}
       >
@@ -75,10 +75,10 @@ function RouteChart({ from, to, receive }: NonNullable<Scene["route"]>) {
         <path className="aomi-scene-fill" d="M12 70C35 8 65 8 88 70Z" />
         <path className="aomi-scene-line" d="M12 70C35 8 65 8 88 70" />
       </svg>
-      <span className="aomi-scene-stop" style={{ left: "12%" }}>
+      <span className="aomi-scene-stop type-address" style={{ left: "12%" }}>
         {from}
       </span>
-      <span className="aomi-scene-stop" style={{ left: "88%" }}>
+      <span className="aomi-scene-stop type-address" style={{ left: "88%" }}>
         {to}
         {receive && ` · ${receive}`}
       </span>
@@ -139,7 +139,7 @@ function PriceChart({ scene }: { scene: Scene }) {
           data-below={growth ? true : undefined}
           style={{ top: `${top(level.value)}%` }}
         >
-          <span>{level.label}</span>
+          <span className="type-address">{level.label}</span>
         </span>
       )}
       {points && liquidation && (
@@ -148,12 +148,14 @@ function PriceChart({ scene }: { scene: Scene }) {
           data-risk
           style={{ top: `${top(liquidation)}%` }}
         >
-          <span>Liquidation · {formatUsd(liquidation)}</span>
+          <span className="type-address">
+            Liquidation · {formatUsd(liquidation)}
+          </span>
         </span>
       )}
       {last !== undefined && (
         <span
-          className="aomi-scene-end"
+          className="aomi-scene-end type-address"
           style={{ left: `${end}%`, top: `${top(last)}%` }}
         >
           {formatUsd(last)}
@@ -167,7 +169,6 @@ function PriceChart({ scene }: { scene: Scene }) {
 function SceneChart({ scene }: { scene: Scene }) {
   return (
     <>
-      {scene.token && <span className="aomi-scene-word">{scene.token}</span>}
       {scene.outcome ? (
         <OutcomeChart {...scene.outcome} />
       ) : scene.route ? (
@@ -232,7 +233,6 @@ export function OnboardingAmbient({
             stroke="currentColor"
           />
         </svg>
-        <div className="aomi-wash" />
       </div>
       {scene && <SceneChart scene={scene} />}
     </div>

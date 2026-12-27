@@ -25,6 +25,7 @@ import {
   type TraceAttribution,
 } from "./trace-attribution";
 import { type activityItems, stepView, traceArgs } from "./trace-display";
+import { researchFailed } from "./trace-outcome";
 import { Arrive, Fold, Grow, StepWindow } from "./trace-motion";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
@@ -188,33 +189,8 @@ function burstView(lead: StepView, steps: readonly Step[]): StepView {
 
 // A completed answer may have used a different source, even in a later
 // burst. Never infer recovery of a transaction step from a text answer.
-function researchFailure(row: TraceRow<Step>) {
-  if (row.kind !== "step") return false;
-  const { item, view } = row.step;
-  if (item.kind !== "tool" || view.outcome !== "failed" || !view.display)
-    return false;
-
-  // Failed package actions can default to contract-read or search. Only
-  // accept known read tools with their expected host display.
-  const { tier, icon } = view.display;
-  switch (item.tool.toolName) {
-    case "evm_call":
-      return tier === 3 && icon === "glyph:contract-read";
-    case "portfolio_read":
-      return (
-        tier === 3 &&
-        ["glyph:coins", "glyph:wallet", "glyph:contract-read"].includes(icon)
-      );
-    case "web_search":
-    case "web_fetch":
-      return tier === 3 && icon === "glyph:globe";
-    case "search_tokens":
-    case "price_history":
-      return tier === 3 && icon === "glyph:search";
-    default:
-      return false;
-  }
-}
+const researchFailure = (row: TraceRow<Step>) =>
+  row.kind === "step" && researchFailed(row.step.item);
 
 /** Reads can give way to later progress. A failed action still leads
  * until its exact retry succeeds, and signing failures always lead. */

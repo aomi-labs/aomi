@@ -649,21 +649,20 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
 
 // From a first-timer's question to a pro's one-liner. Tapping fills the
 // composer so the person can edit before sending.
-const INTENT_RAIL: readonly (readonly [string, "new" | "everyday" | "pro"])[] =
-  [
-    ["What’s in my wallet?", "new"],
-    ["Swap $100 of ETH to USDC", "everyday"],
-    ["Long SOL 3x, stop at $195", "pro"],
-    ["Earn on my idle USDC", "new"],
-    ["Bet BTC tops $110k this month", "everyday"],
-    ["Short an ETH perp to hedge my spot", "pro"],
-    ["Is this token safe?", "new"],
-    ["Buy $50 of NVDA stock token", "everyday"],
-    ["Loop wstETH on Aave to 2x", "pro"],
-    ["Move my USDC from Arbitrum to Base", "new"],
-    ["DCA $25 into SOL every Monday", "everyday"],
-    ["Sell half if SOL hits $240", "pro"],
-  ];
+const INTENT_RAIL: readonly string[] = [
+  "What’s in my wallet?",
+  "Swap $100 of ETH to USDC",
+  "Long SOL 3x, stop at $195",
+  "Earn on my idle USDC",
+  "Bet BTC tops $110k this month",
+  "Short an ETH perp to hedge my spot",
+  "Is this token safe?",
+  "Buy $50 of NVDA stock token",
+  "Loop wstETH on Aave to 2x",
+  "Move my USDC from Arbitrum to Base",
+  "DCA $25 into SOL every Monday",
+  "Sell half if SOL hits $240",
+];
 
 const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
@@ -681,10 +680,13 @@ const ThreadSuggestions: FC = () => {
         <div className="aui-ideas-cards">
           {onboarding.suggestions.map(
             ({ label, prompt, topic, context, source, url }) => (
-              <div key={prompt} className="aui-idea-card">
+              <div
+                key={prompt}
+                className="aui-idea rounded-card bg-aomi-raised border-aomi-border duration-fast border transition-colors"
+              >
                 <button
                   type="button"
-                  className="aui-idea rounded-card focus-visible:outline-aomi-ring focus-visible:outline-2"
+                  className="aui-idea-open"
                   aria-label={label}
                   disabled={
                     busy || sendDisabled || safety?.busy || Boolean(hostError)
@@ -713,7 +715,7 @@ const ThreadSuggestions: FC = () => {
                   {(topic || context) && (
                     <span className="aui-idea-info type-address text-aomi-muted">
                       {topic && (
-                        <span className="aui-idea-topic type-eyebrow text-aomi-accent-strong">
+                        <span className="aui-idea-topic type-eyebrow text-aomi-fg font-sans">
                           {topic}
                         </span>
                       )}
@@ -726,22 +728,25 @@ const ThreadSuggestions: FC = () => {
                   {prompt !== label && (
                     <span className="type-meta text-aomi-muted">{prompt}</span>
                   )}
-                  <span className="aui-idea-info type-address text-aomi-muted">
-                    <span>{source}</span>
-                    <ArrowRightIcon className="size-5" />
-                  </span>
                 </button>
-                {url && (
-                  <a
-                    className="aui-idea-link"
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow"
-                    aria-label={`Read the story: ${label}`}
-                  >
-                    Story: {new URL(url).hostname.replace(/^www\./, "")}
-                  </a>
-                )}
+                <div className="aui-idea-info type-address text-aomi-muted">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {source}
+                    {source && url && " · "}
+                    {url && (
+                      <a
+                        className="hover:text-aomi-fg relative underline underline-offset-2"
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        aria-label={`Read the story: ${label}`}
+                      >
+                        {new URL(url).hostname.replace(/^www\./, "")}
+                      </a>
+                    )}
+                  </span>
+                  <ArrowRightIcon className="size-5" />
+                </div>
               </div>
             ),
           )}
@@ -766,11 +771,10 @@ const ThreadSuggestions: FC = () => {
         >
           <div className="aui-intent-track">
             {[0, 1].map((copy) =>
-              INTENT_RAIL.map(([text, level]) => (
+              INTENT_RAIL.map((text) => (
                 <AomiButton
                   key={`${copy}-${text}`}
-                  className="aui-intent h-11 gap-2 px-4"
-                  data-level={level}
+                  className="h-11 px-4"
                   tabIndex={copy ? -1 : undefined}
                   aria-hidden={copy ? true : undefined}
                   onClick={() => composerRuntime.setText(text)}

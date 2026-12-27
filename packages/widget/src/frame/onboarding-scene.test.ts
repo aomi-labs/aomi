@@ -14,7 +14,7 @@ After a year | +$15.62 | before gas
 it("builds the picture only from figures the conversation has", () => {
   const said = ["Earn on my idle USDC"];
   const topic = sceneOf({ said, reply: "", held: () => undefined });
-  expect(topic).toMatchObject({ token: "USDC", plan: false });
+  expect(topic).toMatchObject({ plan: false });
   expect(topic.level ?? topic.growth).toBeUndefined();
 
   const read = sceneOf({ said, reply: "", held: () => 371.6 });
@@ -54,7 +54,6 @@ it("never draws a budget as a price line", () => {
 it("splits a bet into the two endings its plan states", () => {
   const said = ["Preview up to $10 including fees on YES for Kalshi (Hold)."];
   const held = () => undefined;
-  expect(sceneOf({ said, reply: "", held })).toMatchObject({ token: "YES" });
   expect(sceneOf({ said, reply: "", held }).outcome).toBeUndefined();
   for (const [win, lose] of [
     ["Net gain if YES", "Loss if NO"],
@@ -129,5 +128,5 @@ ETH price | $1,477.58 | DefiLlama
 ~~~`,
       held: () => undefined,
     }),
-  ).toMatchObject({ token: "ETH", asset: "eip155:1/native", now: 1477.58 });
+  ).toMatchObject({ asset: "eip155:1/native", now: 1477.58 });
 });

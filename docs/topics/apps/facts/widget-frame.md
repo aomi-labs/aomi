@@ -350,7 +350,7 @@ the agent wrote joins it, and the visitor's answers do not confirm the plan.
 Without a plan there is no button.
 
 A reply may carry one `~~~plan` block of up to three `label | figure | note`
-lines. The page draws them as cards marked as a research estimate, and the
+lines. The page draws them in one card marked as a research estimate, and the
 sign-in sheet repeats them. An `{{out:…}}` token in a row takes the name the same
 answer's tool gave it. A figure marked `~` may lose digits to fit its card. An
 exact one never does. `planRows` in `client/trace` reads the block for the page
@@ -366,7 +366,7 @@ composer stay in place as the foreground moves. Up to three earlier exchanges
 stay above the current one. There are no stage labels, page totals or final
 scene. A horizontal swipe or the left and right arrow keys step through history
 outside text entry and interactive controls.
-The background names the asset, then adds the visitor's figure and a chart from
+The background adds the visitor's figure and a chart from
 the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). A bet
 draws its two endings to scale, a leveraged trade its entry and any stated
 liquidation price, and a transfer the two networks it joins. It stays abstract

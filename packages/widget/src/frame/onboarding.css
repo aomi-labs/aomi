@@ -12,44 +12,44 @@
   gap: 1rem;
   margin-block: 2rem;
 }
-.aui-idea-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  min-width: 0;
-}
-.aui-idea-link {
-  align-self: flex-start;
-  max-width: 100%;
-  padding: 0.25rem;
-  font: 400 0.75rem/1rem var(--font-geist-sans, system-ui, sans-serif);
-  color: var(--aomi-muted);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  overflow-wrap: anywhere;
-}
-.aui-idea-link:is(:hover, :focus-visible) {
-  color: var(--aomi-fg);
-}
+/* One card, two targets: the idea's button covers the card, and the story link
+   sits above it. */
 .aui-idea {
-  flex: 1;
-  width: 100%;
+  position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   text-align: left;
   padding: clamp(1rem, 2cqi, 1.5rem);
   min-height: clamp(10.5rem, 18cqi, 12.5rem);
   gap: 0.625rem;
-  background: color-mix(in srgb, var(--aomi-bg) 90%, transparent);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--aomi-border);
+}
+.aui-idea-open {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  text-align: left;
+  outline: none;
+}
+.aui-idea-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   cursor: pointer;
 }
-.aui-idea:enabled:is(:hover, :focus-visible) {
+.aui-idea:has(.aui-idea-open:focus-visible) {
+  outline: var(--aomi-ring-width) solid var(--aomi-ring);
+  outline-offset: var(--aomi-ring-offset);
+}
+.aui-idea:has(.aui-idea-open:enabled):hover {
   background: var(--aomi-hover);
 }
-.aui-idea:disabled {
+.aui-idea:has(.aui-idea-open:disabled) {
   opacity: 0.65;
+}
+.aui-idea-open:disabled::after {
   cursor: default;
 }
 .aui-idea-info {
@@ -59,9 +59,6 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.4rem;
-}
-.aui-idea-info:last-child {
-  margin-top: auto;
 }
 .aui-idea-info svg {
   color: var(--aomi-fg);
@@ -76,11 +73,6 @@
     min-height: 0;
     gap: 0.45rem;
     padding: 0.85rem 1rem;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .aui-idea {
-    transition: background-color 0.24s ease;
   }
 }
 
@@ -105,7 +97,7 @@
 }
 .aui-history-page {
   opacity: 0.45;
-  transition: opacity 0.6s ease;
+  transition: opacity var(--aomi-duration-slow) var(--aomi-ease-out);
 }
 .aui-history-page[data-recent] {
   opacity: 0.85;
@@ -147,19 +139,6 @@
   gap: 0.625rem;
   width: max-content;
   padding-block: 2px;
-}
-.aui-intent::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--aomi-muted);
-}
-.aui-intent[data-level="everyday"]::before {
-  background: var(--aomi-accent);
-}
-.aui-intent[data-level="pro"]::before {
-  background: var(--aomi-fg);
 }
 @media (prefers-reduced-motion: no-preference) {
   .aui-intent-track {
