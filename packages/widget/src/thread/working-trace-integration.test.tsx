@@ -144,6 +144,7 @@ it("keeps both Lighter signatures and the order in one waiting trace", () => {
     const trade = id === "trade";
     const commit = {
       commit_id: id,
+      stage_id: `evm-message:${id}`,
       state: trade ? "awaiting_approval" : "needs_signature",
       review: { request: { type: "sign", executionKind: "evm_message" } },
     };
