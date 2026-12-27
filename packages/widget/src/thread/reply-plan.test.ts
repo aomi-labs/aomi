@@ -32,12 +32,12 @@ it.each([
   expect(planRows("Margin | $50 | " + note)).toEqual([]),
 );
 
-it("shortens long token amounts and leaves prices alone", () =>
+it("preserves exact amounts and prices that fit the card", () =>
   expect(
     planRows(
-      "Receive | 498.697585 USDC\nETH | 0.033832 ETH\nEntry | $57.549",
+      "Receive | 498.697585 USDC\nETH | 1.123456 ETH\nEntry | $57.549",
     ).map((row) => row.value),
-  ).toEqual(["498.69 USDC", "0.033832 ETH", "$57.549"]));
+  ).toEqual(["498.697585 USDC", "1.123456 ETH", "$57.549"]));
 
 it.each([20, 4100])(
   "uses only a displayed plan for the invitation (%d chars)",

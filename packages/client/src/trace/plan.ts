@@ -64,7 +64,7 @@ export function planRows(body: string, facts?: ReplyFacts): PlanRow[] {
       label &&
       value &&
       !/[<>{}]/.test(line)
-      ? { label, value: short(value), note: note || undefined }
+      ? { label, value, note: note || undefined }
       : null;
   });
   return rows.length <= 3 && rows.every((row) => row !== null) ? rows : [];
