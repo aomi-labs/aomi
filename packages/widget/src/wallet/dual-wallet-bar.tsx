@@ -259,7 +259,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
       >
         <PopoverTrigger
           asChild
-          aria-haspopup={accountMenuEnabled ? "menu" : "dialog"}
+          aria-haspopup="dialog"
         >
           <button
             type="button"

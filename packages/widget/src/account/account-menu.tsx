@@ -91,7 +91,7 @@ export function AccountMenu({
   };
   return (
     <PopoverContent
-      role="menu"
+      role="dialog"
       aria-label="Account menu"
       side="top"
       align="start"

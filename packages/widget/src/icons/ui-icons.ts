@@ -61,7 +61,7 @@ export { FileMagnifyingGlassIcon } from "@phosphor-icons/react/dist/icons/FileMa
 export { FileTextIcon } from "@phosphor-icons/react/dist/icons/FileText";
 export { FilesIcon } from "@phosphor-icons/react/dist/icons/Files";
 export { FlameIcon } from "@phosphor-icons/react/dist/icons/Flame";
-export { FlowArrowIcon } from "@phosphor-icons/react/dist/icons/FlowArrow";
+export { WorkflowsIcon as FlowArrowIcon } from "./workflows-icon";
 export { FlaskIcon } from "@phosphor-icons/react/dist/icons/Flask";
 export { FolderIcon } from "@phosphor-icons/react/dist/icons/Folder";
 export { FunnelSimpleIcon } from "@phosphor-icons/react/dist/icons/FunnelSimple";

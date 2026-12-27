@@ -161,7 +161,7 @@ describe("DualWalletBar account menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
     expect(openPicker).toHaveBeenCalledTimes(1);
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
   });
 
@@ -200,7 +200,7 @@ describe("DualWalletBar account menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
     expect(openPicker).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("menu", { name: "Account menu" }),
+      screen.getByRole("dialog", { name: "Account menu" }),
     ).toBeInTheDocument();
   });
 
@@ -231,7 +231,7 @@ describe("DualWalletBar account menu", () => {
       ),
     );
     expect(
-      screen.getByRole("menu", { name: "Account menu" }),
+      screen.getByRole("dialog", { name: "Account menu" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("group", { name: "Other EVM wallets" }),
@@ -293,7 +293,7 @@ describe("DualWalletBar account menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
     fireEvent.keyDown(document, { key: "Escape" });
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
   });
 
@@ -310,7 +310,7 @@ describe("DualWalletBar account menu", () => {
 
     expect(adapterState.current.openAddWallet).toHaveBeenCalledTimes(1);
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
   });
 
@@ -335,7 +335,7 @@ describe("DualWalletBar account menu", () => {
 
     expect(screen.getByText("Alice")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    const accountMenu = screen.getByRole("menu", { name: "Account menu" });
+    const accountMenu = screen.getByRole("dialog", { name: "Account menu" });
     expect(accountMenu).toBeInTheDocument();
     expect(openPicker).not.toHaveBeenCalled();
   });
@@ -358,7 +358,7 @@ describe("DualWalletBar account menu", () => {
     expect(onManageAccount).toHaveBeenCalledTimes(1);
     expect(openPicker).not.toHaveBeenCalled();
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
   });
 
@@ -501,7 +501,7 @@ describe("DualWalletBar account menu", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
     finish();
   });
@@ -594,7 +594,7 @@ it("does not offer Switch network in the account menu", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
   expect(
-    screen.getByRole("menu", { name: "Account menu" }),
+    screen.getByRole("dialog", { name: "Account menu" }),
   ).toBeInTheDocument();
   expect(screen.queryByText("Switch network")).not.toBeInTheDocument();
 });

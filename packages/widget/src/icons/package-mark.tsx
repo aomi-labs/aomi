@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import { IdentityMark } from "@/icons/identity-mark";
-import { PackageIcon } from "@/icons/ui-icons";
+import { FlowArrowIcon, PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
 import { useHostAsset } from "@/lib/widget-storage";
@@ -71,7 +71,16 @@ export function PackageMark({
   iconUrl?: string | null;
   className?: string;
 }) {
-  const { url, loading } = useIcon(iconUrl);
+  // Workflows is the sidebar's own page, so it wears the sidebar's glyph.
+  const workflows = id === "aomi/workflows";
+  const { url, loading } = useIcon(workflows ? null : iconUrl);
+  if (workflows)
+    return (
+      <FlowArrowIcon
+        aria-hidden="true"
+        className={cn("size-4 shrink-0", className)}
+      />
+    );
   if (!url) {
     return id ? (
       <IdentityMark id={id} kind="package" size={16} className={className} />
@@ -106,7 +115,7 @@ export function PackageTile({
 }) {
   const detail = size === "detail";
   const { url } = useIcon(iconUrl);
-  if (!url && id)
+  if (!url && id && id !== "aomi/workflows")
     return <IdentityMark id={id} kind="package" size={detail ? 48 : 32} />;
   return (
     <span
@@ -116,6 +125,7 @@ export function PackageTile({
       )}
     >
       <PackageMark
+        id={id}
         iconUrl={iconUrl}
         className={detail ? "size-10" : "size-6"}
       />
