@@ -65,6 +65,22 @@ describe("traceSucceeded", () => {
     ).toBe(false);
   });
 
+  it("matches Solana instructions, alone or bundled into one transaction", () => {
+    const staged = items("svm_stage_ix", {
+      cluster: "mainnet-beta",
+      instructions: [{ pending_ix_id: 2 }, { pending_ix_id: 3 }],
+    });
+    const solana = (stage_id: string) =>
+      traceSucceeded({
+        items: staged,
+        commits: [commit({ stage_id, chain_family: "svm" })],
+      });
+    expect(solana("svm:3")).toBe(false);
+    expect(solana("svm:1,2,3")).toBe(false);
+    expect(solana("svm:4,12")).toBe(true);
+    expect(solana("evm:2")).toBe(true);
+  });
+
   it("counts an unconfirmed batch and a rejection only in its own turn", () => {
     const batch = commit({
       stage_id: "evm:9",

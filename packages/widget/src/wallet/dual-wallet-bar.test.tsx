@@ -165,7 +165,7 @@ describe("DualWalletBar account menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
     expect(openPicker).toHaveBeenCalledTimes(1);
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
   });
 
@@ -321,7 +321,7 @@ describe("DualWalletBar account menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
     fireEvent.keyDown(document, { key: "Escape" });
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
   });
 
@@ -338,7 +338,7 @@ describe("DualWalletBar account menu", () => {
 
     expect(adapterState.current.openAddWallet).toHaveBeenCalledTimes(1);
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
   });
 
@@ -388,7 +388,7 @@ describe("DualWalletBar account menu", () => {
     expect(onManageAccount).toHaveBeenCalledTimes(1);
     expect(openPicker).not.toHaveBeenCalled();
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
   });
 
@@ -540,7 +540,7 @@ describe("DualWalletBar account menu", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(
-      screen.queryByRole("menu", { name: "Account menu" }),
+      screen.queryByRole("dialog", { name: "Account menu" }),
     ).not.toBeInTheDocument();
     finish();
   });

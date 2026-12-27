@@ -32,16 +32,35 @@ function itemFailed(item: TraceItem): boolean {
   }
 }
 
-/** The stage IDs a tool step may have staged. Both families count from 1, so
- * the record's own fields name the family: EVM has a chain, Solana a cluster. */
+const ids = (family: string, values: readonly unknown[]) =>
+  values.filter((id) => id != null).map((id) => `${family}:${id}`);
+
+/** The records a tool step staged. Both families count from 1, so the result's
+ * own fields name the family: EVM has a chain, Solana a cluster or
+ * instructions, which are staged one by one. */
 function stagedIds(item: TraceItem): string[] {
   if (item.kind !== "tool") return [];
   const result = parseRecord(item.tool.result);
-  const id = result?.pending_tx_id;
-  if (id == null) return [];
-  if (result?.cluster != null) return [`svm:${id}`];
-  if (result?.chain_id != null) return [`evm:${id}`];
-  return [`evm:${id}`, `svm:${id}`];
+  if (!result) return [];
+  const instructions = [
+    result.pending_ix_id,
+    ...(Array.isArray(result.pending_ix_ids) ? result.pending_ix_ids : []),
+    ...(Array.isArray(result.instructions)
+      ? result.instructions.map((entry) => parseRecord(entry)?.pending_ix_id)
+      : []),
+  ];
+  const transaction = [result.pending_tx_id];
+  return [
+    ...ids("svm", instructions),
+    ...(result.chain_id == null ? ids("svm", transaction) : []),
+    ...(result.cluster == null ? ids("evm", transaction) : []),
+  ];
+}
+
+/** One Solana transaction can bundle several instructions: `svm:1,2,3`. */
+function commitIds({ stage_id }: Commit): string[] {
+  const [family, list] = stage_id.split(":");
+  return list ? ids(family!, list.split(",")) : [stage_id];
 }
 
 /**
@@ -77,7 +96,7 @@ export function traceSucceeded({
   const staged = new Set(items.flatMap(stagedIds));
   return !open.some(
     (commit) =>
-      staged.has(commit.stage_id) ||
+      commitIds(commit).some((id) => staged.has(id)) ||
       turnIds.includes(
         `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`,
       ),
