@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import type { Event } from "@aomi-labs/client";
+import type { TaskRunState } from "@aomi-labs/react";
+import { buildTraceItems } from "@aomi-labs/client/trace";
+import type { DisplayToolPart } from "./trace-burst";
+import { traceSucceeded } from "./trace-outcome";
+
+const items = (toolName: string, result: unknown) =>
+  buildTraceItems<DisplayToolPart, TaskRunState>(
+    [
+      {
+        type: "tool-call",
+        toolCallId: "call",
+        toolName,
+        args: {},
+        argsText: "{}",
+        result,
+      },
+    ],
+    [],
+  );
+type Commit = NonNullable<
+  Parameters<typeof traceSucceeded>[0]["commits"]
+>[number];
+const commit = (patch: Partial<Commit>): Commit =>
+  ({
+    commit_id: "commit",
+    stage_id: "evm:1",
+    chain_family: "evm",
+    state: "expired",
+    batch: null,
+    ...patch,
+  }) as Commit;
+const evm = items("stage_tx", { pending_tx_id: 1, chain_id: 8453 });
+const svm = items("stage_tx", { pending_tx_id: 1, cluster: "mainnet-beta" });
+
+describe("traceSucceeded", () => {
+  it("fails on a failed step, read or child", () => {
+    expect(traceSucceeded({ items: items("quote", { ok: true }) })).toBe(true);
+    for (const tool of ["quote", "read_tool_output", "task"])
+      expect(
+        traceSucceeded({ items: items(tool, { error: "expired", status: "failed" }) }),
+      ).toBe(false);
+  });
+
+  it("waits for the transactions it staged, in their own chain family", () => {
+    const solana = commit({ stage_id: "svm:1", chain_family: "svm" });
+    expect(traceSucceeded({ items: evm, commits: [commit({})] })).toBe(false);
+    expect(traceSucceeded({ items: evm, commits: [solana] })).toBe(true);
+    expect(traceSucceeded({ items: svm, commits: [solana] })).toBe(false);
+    expect(traceSucceeded({ items: svm, commits: [commit({})] })).toBe(true);
+    expect(
+      traceSucceeded({ items: evm, commits: [commit({ state: "confirmed" })] }),
+    ).toBe(true);
+  });
+
+  it("reads a serialized result, and matches either family when none is named", () => {
+    const bare = items("stage_tx", JSON.stringify({ pending_tx_id: 1 }));
+    expect(traceSucceeded({ items: bare, commits: [commit({})] })).toBe(false);
+    expect(
+      traceSucceeded({
+        items: bare,
+        commits: [commit({ stage_id: "svm:1", chain_family: "svm" })],
+      }),
+    ).toBe(false);
+  });
+
+  it("counts an unconfirmed batch and a rejection only in its own turn", () => {
+    const batch = commit({
+      stage_id: "evm:9",
+      batch: { batch_id: "pair" } as Commit["batch"],
+    });
+    const rejected = [
+      { type: "action", state: "rejected", turn_id: "turn-1" },
+    ] as unknown as Event[];
+    expect(
+      traceSucceeded({
+        items: evm,
+        commits: [batch],
+        turnIds: ["broadcast-terminal:pair"],
+      }),
+    ).toBe(false);
+    expect(
+      traceSucceeded({ items: evm, commits: [batch], turnIds: ["turn-1"] }),
+    ).toBe(true);
+    expect(
+      traceSucceeded({ items: evm, events: rejected, turnIds: ["turn-1"] }),
+    ).toBe(false);
+    expect(
+      traceSucceeded({ items: evm, events: rejected, turnIds: ["turn-2"] }),
+    ).toBe(true);
+  });
+});

@@ -112,11 +112,9 @@ it.each([
   const { container } = render(
     <WorkingTrace running={false} items={items as never} />,
   );
-  expect(
-    !!container.querySelector(
-      '.aui-working-trace-header [data-motif="orbit"]',
-    ),
-  ).toBe(found);
+  const header = container.querySelector(".aui-working-trace-header")!;
+  expect(!!header.querySelector('[data-motif="orbit"]')).toBe(found);
+  expect(header.textContent?.includes("Worked it out")).toBe(found);
 });
 
 it("keeps Copy hidden and one trace active through receipts and a second-chain commit, then settles", async () => {

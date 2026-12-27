@@ -27,7 +27,6 @@ import {
   traceSegments,
   isFinished,
   stepOutcome,
-  parseRecord,
   isSignatureStep as signature,
   type TraceSegment,
   type TraceItem as TraceRow,
@@ -42,6 +41,7 @@ import {
 } from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
+import { traceSucceeded } from "./trace-outcome";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 
 /** Interstitial prose and tool progress share one chronological trace. */
@@ -63,21 +63,6 @@ const childStepCount = (item: TraceItem): number =>
   item.kind === "agent"
     ? agentStepCount(item.run ?? transcriptAgent(item.agentId, item.tool))
     : 0;
-
-/** Whether a row shows a failure, including saved-output reads and children. */
-const itemFailed = (item: TraceItem): boolean => {
-  if (item.kind === "tool")
-    return stepOutcome(item.tool.display, item.tool.result) === "failed";
-  if (item.kind === "read")
-    return item.parts.some(
-      (part) => stepOutcome(part.display, part.result) === "failed",
-    );
-  if (item.kind === "agent")
-    return ["failed", "stalled", "cancelled"].includes(
-      (item.run ?? transcriptAgent(item.agentId, item.tool)).status,
-    );
-  return false;
-};
 
 /** No news for this long and the header says so. */
 const QUIET_MS = 8_000;
@@ -354,29 +339,20 @@ export const WorkingTrace: FC<{
       total + (item.kind === "note" ? 0 : Math.max(1, childStepCount(item))),
     0,
   );
-  // A model turn may be complete before its wallet decision arrives.
   const commits = useOptionalAomiRuntime()?.commits;
-  const unresolved = commits?.some((commit) =>
-    commit.state !== "confirmed" &&
-    (phaseTurnIds?.includes(`broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`) ||
-      items.some((item) => {
-        if (item.kind !== "tool") return false;
-        const result = parseRecord(item.tool.result);
-        if (result?.pending_tx_id == null) return false;
-        // Both families count from 1. EVM records name a chain, Solana a cluster.
-        const family = result.cluster != null
-          ? "svm"
-          : result.chain_id != null
-            ? "evm"
-            : commit.chain_family;
-        return commit.stage_id === `${family}:${result.pending_tx_id}`;
-      })),
-  );
   const working = leaving || (outcome === "running" && !waiting);
-  const found = !unresolved && outcome === "complete" && !waiting && !paused && !running &&
-    !items.some(itemFailed) &&
-    !phaseEvents?.some((event) => event.turn_id && phaseTurnIds?.includes(event.turn_id) &&
-      event.type === "action" && event.state === "rejected");
+  // Asked only once the turn has settled, so a streaming reply never pays for it.
+  const found =
+    outcome === "complete" &&
+    !waiting &&
+    !paused &&
+    !running &&
+    traceSucceeded({
+      items,
+      commits,
+      events: phaseEvents,
+      turnIds: phaseTurnIds,
+    });
   const foldable = segments.length > 0;
 
   return (
@@ -457,7 +433,7 @@ export const WorkingTrace: FC<{
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">
-                    {found ? "Worked it out" : doneLabel ?? (duration ? "Worked for" : "Worked it out")}
+                    {found ? "Worked it out" : doneLabel ?? (duration ? "Worked for" : "Finished")}
                     {!found && duration && (
                       <>
                         {doneLabel ? " after " : " "}

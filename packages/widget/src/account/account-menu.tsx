@@ -126,7 +126,7 @@ export function AccountMenu({
         onClick={onClose}
       />
       <div
-        role="menu"
+        role="dialog"
         aria-label="Account menu"
         className={cn(
           "aomi-menu-panel animate-in-pop z-popover absolute flex max-h-[calc(100dvh-1rem)] w-[min(248px,calc(100vw-1.5rem))] flex-col overflow-y-auto p-2",
@@ -371,12 +371,11 @@ function SignsWithRows({
                 <button
                   key={row.key}
                   type="button"
-                  role="menuitemradio"
-                  aria-checked={row.active}
+                  aria-pressed={row.active}
                   aria-label={`Use ${rowTitle(row).title} ${shortAddress(row.address)}`}
                   disabled={Boolean(switching)}
                   onClick={() => void activate(row)}
-                  className="aomi-menu-row aria-checked:bg-aomi-surface flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors"
+                  className="aomi-menu-row aria-pressed:bg-aomi-surface flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors"
                 >
                   <WalletLine row={row} />
                   {switching === row.key || row.activating ? (

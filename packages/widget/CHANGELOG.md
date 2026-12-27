@@ -7,6 +7,7 @@
 - Offer a white Reject beside Send, and a solid "Reject request" alone when a request can never be sent. Show warning text on review cards and say an expired quote once.
 - Simplify the account menu to one list, group mentions correctly for screen readers and remove the lines beside chat dates.
 - Mark the selected amount and network with a check when adding credits.
+- Say "Finished" instead of "Worked it out" when a step failed or a transaction was not confirmed. Announce the account menu as a panel of buttons.
 
 ## 6.0.56
 

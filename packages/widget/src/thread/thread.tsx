@@ -299,7 +299,7 @@ function PagedTranscript({
         !(target instanceof HTMLElement) ||
         target.isContentEditable ||
         target.closest(
-          'input, textarea, select, [role="slider"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="menu"]',
+          'input, textarea, select, [role="slider"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="menu"], [role="dialog"]',
         ) ||
         document.querySelector('[aria-modal="true"], dialog[open]')
       )

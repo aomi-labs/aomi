@@ -676,9 +676,12 @@ describe("WorkingTrace", () => {
       const { container, unmount } = render(
         <WorkingTrace running={false} items={items as never} />,
       );
-      const found = !!container.querySelector(
-        '.aui-working-trace-header [data-motif="orbit"]',
+      const header = container.querySelector(".aui-working-trace-header")!;
+      const found = !!header.querySelector('[data-motif="orbit"]');
+      expect(header.textContent).toContain(
+        found ? "Worked it out" : "Finished",
       );
+      if (!found) expect(header.textContent).not.toContain("Worked it out");
       unmount();
       return found;
     };

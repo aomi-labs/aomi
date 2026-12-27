@@ -142,7 +142,7 @@ describe("DualWalletBar account menu", () => {
     expect(avatar().innerHTML).toBe(geometry);
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
     expect(avatar().innerHTML).toBe(geometry);
-    expect(screen.getByRole("menu").querySelector("[data-account-avatar]")).toBeNull();
+    expect(screen.getByRole("dialog").querySelector("[data-account-avatar]")).toBeNull();
     expect(screen.queryByText("Deployments")).not.toBeInTheDocument();
   });
 
@@ -204,7 +204,7 @@ describe("DualWalletBar account menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
     expect(openPicker).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("menu", { name: "Account menu" }),
+      screen.getByRole("dialog", { name: "Account menu" }),
     ).toBeInTheDocument();
   });
 
@@ -228,10 +228,10 @@ describe("DualWalletBar account menu", () => {
       screen.getByRole("button", { name: "EVM default wallet: Rabby" }),
     );
     expect(
-      screen.getByRole("menuitemradio", { name: "Use Rabby 0x71C7…976F" }),
-    ).toHaveAttribute("aria-checked", "true");
+      screen.getByRole("button", { name: "Use Rabby 0x71C7…976F" }),
+    ).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(
-      screen.getByRole("menuitemradio", { name: "Use MetaMask 0x99C7…8900" }),
+      screen.getByRole("button", { name: "Use MetaMask 0x99C7…8900" }),
     );
 
     await waitFor(() =>
@@ -240,7 +240,7 @@ describe("DualWalletBar account menu", () => {
       ),
     );
     expect(
-      screen.getByRole("menu", { name: "Account menu" }),
+      screen.getByRole("dialog", { name: "Account menu" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("group", { name: "EVM wallets" }),
@@ -363,7 +363,7 @@ describe("DualWalletBar account menu", () => {
 
     expect(screen.getByText("Alice")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    const accountMenu = screen.getByRole("menu", { name: "Account menu" });
+    const accountMenu = screen.getByRole("dialog", { name: "Account menu" });
     expect(accountMenu).toBeInTheDocument();
     expect(accountMenu).not.toHaveTextContent("Alice");
     expect(screen.getByRole("button", { name: "Open account menu" })).toHaveTextContent("Alice");
@@ -632,7 +632,7 @@ it("does not offer Switch network in the account menu", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
   expect(
-    screen.getByRole("menu", { name: "Account menu" }),
+    screen.getByRole("dialog", { name: "Account menu" }),
   ).toBeInTheDocument();
   expect(screen.queryByText("Switch network")).not.toBeInTheDocument();
 });
