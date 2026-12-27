@@ -48,6 +48,12 @@ function sameTurn(a: SendOptions, b: SendOptions): boolean {
   return (
     a.regenerate === b.regenerate &&
     a.edit === b.edit &&
+    (a.candidateActions?.length ?? 0) === (b.candidateActions?.length ?? 0) &&
+    (a.candidateActions ?? []).every(
+      ({ intent, action }, i) =>
+        intent === b.candidateActions?.[i]?.intent &&
+        action === b.candidateActions?.[i]?.action,
+    ) &&
     (a.packages?.length ?? 0) === (b.packages?.length ?? 0) &&
     (a.packages ?? []).every((id, i) => id === b.packages?.[i])
   );
@@ -531,7 +537,14 @@ export class ClientSession {
   private submit(message: string, options: SendOptions): Promise<EventPage> {
     this.assertOpen();
     const text = message.trim();
-    options = { ...options, packages: options.packages?.slice() };
+    options = {
+      ...options,
+      packages: options.packages?.slice(),
+      candidateActions: options.candidateActions?.map(({ intent, action }) => ({
+        intent,
+        action,
+      })),
+    };
     if (this.activeSubmission) {
       const active = this.activeSubmission;
       if (active.message === text && sameTurn(active.options, options))
@@ -595,6 +608,7 @@ export class ClientSession {
             regenerate: options.regenerate,
             edit: options.edit,
             packages: options.packages,
+            candidateActions: options.candidateActions,
             apiKey: options.apiKey,
             idempotencyKey: `idem_${crypto.randomUUID().replaceAll("-", "")}`,
             sinceSequence: this.events.at(-1)?.sequence ?? 0,
@@ -622,7 +636,12 @@ export class ClientSession {
       if (!operation.intent) {
         // Sent as selected. The backend applies the account's signing route
         // (`UserState.route`) itself, so a Send needs no profile read first.
-        const state = this.getUserState?.();
+        const state = structuredClone(this.getUserState?.());
+        if (
+          state?.ext?.onboarding === true &&
+          operation.candidateActions?.length
+        )
+          state.ext.candidateActions = operation.candidateActions;
         // An uncertain start must replay exactly the same intent and key.
         // Fresh operations refresh policy; the backend still checks permissions when it runs them.
         operation.intent = {
@@ -640,7 +659,7 @@ export class ClientSession {
           ...(this.model ? { model: this.model } : {}),
           ...(state
             ? {
-                userState: structuredClone(state),
+                userState: state,
               }
             : {}),
         };

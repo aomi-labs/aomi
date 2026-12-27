@@ -5,6 +5,7 @@ import { trackOnboarding } from "@aomi-labs/app-kit/analytics";
 type Suggestion = {
   label: string;
   prompt: string;
+  candidateActions?: readonly { intent: string; action: string }[];
   topic?: string;
   context?: string;
   source?: string;

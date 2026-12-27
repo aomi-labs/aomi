@@ -679,7 +679,7 @@ const ThreadSuggestions: FC = () => {
       <div className="aui-ideas-deck">
         <div className="aui-ideas-cards">
           {onboarding.suggestions.map(
-            ({ label, prompt, topic, context, source, url }) => (
+            ({ label, prompt, topic, context, source, url, candidateActions }) => (
               <div
                 key={prompt}
                 className="aui-idea rounded-card bg-aomi-raised border-aomi-border duration-fast border transition-colors"
@@ -697,6 +697,9 @@ const ThreadSuggestions: FC = () => {
                     onboarding.onSuggestion?.();
                     thread.append({
                       role: "user",
+                      runConfig: {
+                        custom: { aomiCandidateActions: candidateActions },
+                      },
                       content: [
                         {
                           type: "text",

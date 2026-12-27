@@ -15,6 +15,10 @@ const suggestions = [
   ["Trading", "BNB +1.25%", "What affects the cost of swapping BNB?"],
   ["Risk", "USDT −0.01%", "What should I check before lending USDT?"],
 ].map(([topic, quote, label]) => ({
+  candidateActions: [
+    { intent: "bullish", action: "buy" },
+    { intent: "uncertain", action: "observe" },
+  ],
   label: label!,
   prompt: label!,
   topic,
@@ -158,6 +162,10 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
   expect(agent.starts().map((s) => s.message)).toEqual([
     prompt,
     "Compare options",
+  ]);
+  expect(agent.starts().map((s) => s.userState?.ext?.candidateActions)).toEqual([
+    suggestions[0]!.candidateActions,
+    undefined,
   ]);
   expect(agent.starts().map((s) => s.userState?.ext?.onboarding)).toEqual([
     true,
