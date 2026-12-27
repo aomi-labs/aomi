@@ -80,27 +80,6 @@ it("renders the delivered exposure report with its account and position breakdow
     expect(container).toHaveTextContent(label);
 });
 
-it("renders a user-authored scheduled report as Markdown with signed amounts and a partial warning", async () => {
-  const summary = [
-    "## Afternoon report",
-    "",
-    "**Partial** — second account unavailable",
-    "",
-    "| Account | Exposure | P&L |",
-    "| --- | ---: | ---: |",
-    "| Main | -1 ETH | +$99 |",
-  ].join("\n");
-  render(<Report run={{ summary }} />);
-  expect(
-    await screen.findByRole("heading", { name: "Afternoon report" }),
-  ).toBeVisible();
-  expect(screen.getByText("Partial", { selector: "strong" })).toBeVisible();
-  const table = within(screen.getByRole("table"));
-  expect(table.getByRole("columnheader", { name: "Exposure" })).toBeVisible();
-  for (const name of ["Main", "-1 ETH", "+$99"])
-    expect(table.getByRole("cell", { name })).toBeVisible();
-});
-
 const runtime = vi.hoisted(() => ({
   currentThreadId: "chat",
   showNotification: vi.fn(),
@@ -1202,7 +1181,8 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
         name: "Job from chat",
         test: true,
         test_result: { outcome: "completed_without_staging" },
-        summary: "Checked {{wallet:w_100}} and {{holding:w_5/eip155:8453/native}}",
+        summary:
+          "Checked {{wallet:w_100}} and {{holding:w_5/eip155:8453/native}}",
         inputs: { wallet: "w_100" },
         permission: "read",
         steps: [

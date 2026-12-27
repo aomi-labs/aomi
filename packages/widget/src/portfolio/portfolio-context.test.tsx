@@ -271,13 +271,7 @@ describe("portfolio reads across wallet changes", () => {
     const view = mount();
     const switchTo = (account: string | null) => {
       owner = account;
-      view.rerender(
-        <FrameNavigationProvider>
-          <PortfolioProvider>
-            <Probe />
-          </PortfolioProvider>
-        </FrameNavigationProvider>,
-      );
+      view.rerender(tree());
     };
     expect(ctx.watch("not a wallet")).toMatch(/address/);
     expect(ctx.watch("A".repeat(32))).toMatch(/address/);
@@ -426,13 +420,7 @@ describe("when the stored answer is enough", () => {
     expect(ctx.status).toBe("loading");
     kit.isReady = true;
     kit.accountStatus = "loading";
-    view.rerender(
-      <FrameNavigationProvider>
-        <PortfolioProvider>
-          <Probe />
-        </PortfolioProvider>
-      </FrameNavigationProvider>,
-    );
+    view.rerender(tree());
     expect(ctx.status).toBe("loading");
     kit.accountStatus = "ready";
     act(() => ctx.watch(A));
@@ -498,13 +486,7 @@ describe("when the stored answer is enough", () => {
       if (phase === "fresh") await settle(calls[0], answer([A], "partial"));
       const old = calls.at(-1)!;
       runtime = { commits: [{ commit_id: "receipt", state: "confirmed" }] };
-      view.rerender(
-        <FrameNavigationProvider>
-          <PortfolioProvider>
-            <Probe />
-          </PortfolioProvider>
-        </FrameNavigationProvider>,
-      );
+      view.rerender(tree());
       const confirmed = calls.at(-1)!;
       expect(old.signal?.aborted).toBe(true);
       expect(confirmed).toMatchObject({
@@ -548,13 +530,7 @@ describe("when the stored answer is enough", () => {
           },
         ],
       };
-      view.rerender(
-        <FrameNavigationProvider>
-          <PortfolioProvider>
-            <Probe />
-          </PortfolioProvider>
-        </FrameNavigationProvider>,
-      );
+      view.rerender(tree());
     };
     rerender("unrelated_submit");
     expect(calls).toHaveLength(1);
@@ -628,13 +604,7 @@ describe("when the stored answer is enough", () => {
     expect(calls).toHaveLength(1);
     act(() => go("chat"));
     runtime = { commits: [{ commit_id: "c1", state: "confirmed" }] };
-    view.rerender(
-      <FrameNavigationProvider>
-        <PortfolioProvider>
-          <Probe />
-        </PortfolioProvider>
-      </FrameNavigationProvider>,
-    );
+    view.rerender(tree());
     act(() => go("portfolio"));
     expect(calls[1]).toMatchObject({ addresses: [A], stored: false });
   });

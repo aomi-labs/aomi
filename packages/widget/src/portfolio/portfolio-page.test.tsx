@@ -695,8 +695,14 @@ describe("stored portfolio", () => {
       );
       expect(sheet.getByText("$10.00")).toBeVisible();
       expect(sheet.getByText("Margin used")).toBeVisible();
+      expect(
+        within(screen.getByRole("dialog")).getByText("Market · Testnet"),
+      ).toBeVisible();
+      expect(sheet.queryByText("Est. liquidation price")).toBeNull();
+      expect(sheet.queryByText(/No valuation/)).toBeNull();
       fireEvent.click(sheet.getByRole("button", { name: "Details" }));
       expect(sheet.getByText("7")).toBeVisible();
+      expect(sheet.queryByText("Contract")).toBeNull();
     },
   );
 

@@ -329,55 +329,6 @@ describe("position sheet", () => {
     expect(sheet.queryByText("Chain")).toBeNull();
   });
 
-  it("shows a service position once with the package badge, quantity, margin and P&L", () => {
-    const sheet = openPosition({
-      chain: undefined,
-      contract: undefined,
-      account: "7",
-      kind: "perp",
-      package: "example/market",
-      location: {
-        package: "example/market",
-        name: "Market",
-        network: "testnet",
-      },
-      icon: "token:eth",
-      usd: null,
-      known_usd: 0,
-      perp: {
-        size_usd: 4973.4,
-        collateral_usd: 248.67,
-        entry_usd: 1501.24,
-        mark_usd: 1496.3,
-        unrealized_pnl_usd: -16.43,
-        liquidation_usd: null,
-      },
-      legs: [
-        {
-          ...aave.position.legs[0]!,
-          asset: "eth",
-          symbol: "ETH",
-          icon: "token:eth",
-          role: "long",
-          amount: 3.3238,
-          sign: 0,
-          usd: null,
-        },
-      ],
-    });
-    expect(screen.getByText("Market · Testnet")).toBeVisible();
-    expect(sheet.getByText("Position size")).toBeVisible();
-    expect(sheet.getByText("$4,973.40")).toBeVisible();
-    expect(sheet.getByText("3.3238 ETH")).toBeVisible();
-    expect(sheet.getByText("-$16.43")).toBeVisible();
-    expect(sheet.getByText("$248.67")).toBeVisible();
-    expect(sheet.queryByText("Est. liquidation price")).toBeNull();
-    expect(sheet.queryByText(/No valuation/)).toBeNull();
-    fireEvent.click(sheet.getByRole("button", { name: "Details" }));
-    expect(sheet.getByText("7")).toBeVisible();
-    expect(sheet.queryByText("Contract")).toBeNull();
-  });
-
   it("names the market on the tile, keeping the bridged token in Details", () => {
     const position = {
       ...aave.position,
