@@ -9,7 +9,8 @@ import {
 import { addressKey, formatUsd, packageName } from "@aomi-labs/client/trace";
 import { AomiButton } from "@/ui/aomi/button";
 import { ServiceMark, serviceName } from "@/icons/service-mark";
-import { DetailSheet, DetailBody, Fact } from "./detail-sheet";
+import { Fact } from "@/ui/aomi/fact";
+import { DetailSheet, DetailBody } from "./detail-sheet";
 import { MarketSheet } from "./position-sheet";
 import { TokenSheet } from "./token-sheet";
 import { WalletLabel } from "./parts";

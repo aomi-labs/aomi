@@ -38,12 +38,14 @@ type AccountTarget = {
 function matches(
   target: AccountTarget,
   owner: string,
-  location?: Pick<AccountTarget, "package" | "network">,
+  location: Pick<AccountTarget, "package" | "network"> | undefined,
+  account?: string,
 ) {
   return (
     location?.package === target.package &&
     location.network === target.network &&
-    (!target.owner || addressKey(owner) === addressKey(target.owner))
+    (!target.owner || addressKey(owner) === addressKey(target.owner)) &&
+    (!target.account || target.account === account)
   );
 }
 
@@ -51,10 +53,8 @@ export function accountPositions(
   target: AccountTarget,
   rows: PortfolioView["positions"],
 ) {
-  return rows.filter(
-    ({ address, position }) =>
-      matches(target, address, position.location) &&
-      (!target.account || position.account === target.account),
+  return rows.filter(({ address, position }) =>
+    matches(target, address, position.location, position.account),
   );
 }
 
@@ -67,21 +67,17 @@ export function resolveHolding(
   portfolio: Holdings,
   accounts: ServiceAccountRow[],
 ) {
-  const places = accounts.filter(
-    ({ address, location, account }) =>
-      matches(target, address, location) &&
-      (!target.account || target.account === account.id),
+  const places = accounts.filter(({ address, location, account }) =>
+    matches(target, address, location, account.id),
   );
   const derivative =
     target.kind === "asset" &&
     (!!target.position || target.usage === "position");
+  const owned = accountPositions(target, portfolio.positions);
   const positions =
     target.kind === "account"
-      ? accountPositions(target, portfolio.positions)
-      : portfolio.positions.filter(({ position, address }) => {
-          if (!matches(target, address, position.location)) return false;
-          if (target.account && target.account !== position.account)
-            return false;
+      ? owned
+      : owned.filter(({ position }) => {
           if (target.position) return position.key === target.position;
           if (target.usage === "balance" || target.usage === "margin")
             return false;
@@ -102,8 +98,7 @@ export function resolveHolding(
     : portfolio.tokens.filter((group) =>
         group.serviceRows.some(
           ({ location, address, account }) =>
-            matches(target, address, location) &&
-            (!target.account || account.id === target.account) &&
+            matches(target, address, location, account.id) &&
             (target.kind === "account" ||
               (!!target.asset &&
                 group.group === serviceGroup(location, target.asset, "") &&
