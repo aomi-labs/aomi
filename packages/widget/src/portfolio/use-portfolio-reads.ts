@@ -236,19 +236,14 @@ export function usePortfolioReads({
         if (before && !seenReceipts.current.has(key)) confirmed = true;
         seenReceipts.current.add(key);
       }
-      const settled =
-        commit.state === "confirmed" &&
-        commit.continuation?.state === "completed";
-      const state = settled ? "settled" : commit.state;
       if (
         before &&
         !receipt &&
         commit.state === "confirmed" &&
-        before !== state &&
-        before !== "settled"
+        before !== "confirmed"
       )
         confirmed = true;
-      commitStates.current.set(commit.commit_id, state);
+      commitStates.current.set(commit.commit_id, commit.state);
     }
     if (!confirmed) return;
     reset(active.current.key, true);

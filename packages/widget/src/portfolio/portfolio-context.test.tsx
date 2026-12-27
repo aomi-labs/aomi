@@ -32,6 +32,11 @@ let runtime: {
     commit_id: string;
     state: string;
     continuation?: { state: string };
+    service_receipt?: {
+      request_id: string;
+      status: string;
+      portfolio_changed: boolean;
+    };
   }[];
   events?: {
     event_id: string;
@@ -114,14 +119,14 @@ function Probe() {
   go = (name) => navigate({ name });
   return null;
 }
-const mount = () =>
-  render(
-    <FrameNavigationProvider>
-      <PortfolioProvider>
-        <Probe />
-      </PortfolioProvider>
-    </FrameNavigationProvider>,
-  );
+const tree = () => (
+  <FrameNavigationProvider>
+    <PortfolioProvider>
+      <Probe />
+    </PortfolioProvider>
+  </FrameNavigationProvider>
+);
+const mount = () => render(tree());
 
 /** Settles `call` and lets the provider act on it. */
 const settle = async (call: Call | undefined, response: PortfolioUpdate) => {
@@ -569,41 +574,49 @@ describe("when the stored answer is enough", () => {
     expect(calls).toHaveLength(4);
   });
 
-  it("refreshes again when an already signed action settles without a model tool", async () => {
+  it("refreshes once for a commit receipt and once when a transaction confirms", async () => {
+    const receipt = (status: string) => ({
+      commit_id: "r",
+      state: "confirmed",
+      service_receipt: { request_id: "r", status, portfolio_changed: true },
+    });
+    const update = (commits: typeof runtime.commits) => {
+      runtime = { commits };
+      view.rerender(tree());
+    };
     runtime = {
       commits: [
-        {
-          commit_id: "a",
-          state: "confirmed",
-          continuation: { state: "pending" },
-        },
+        { commit_id: "r", state: "submitted" },
+        { commit_id: "t", state: "submitted" },
       ],
     };
     const view = mount();
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
     await settle(calls[0], answer([A], "full"));
-    runtime = {
-      commits: [
-        {
-          commit_id: "a",
-          state: "confirmed",
-          continuation: { state: "completed" },
-        },
-      ],
-    };
-    view.rerender(
-      <FrameNavigationProvider>
-        <PortfolioProvider>
-          <Probe />
-        </PortfolioProvider>
-      </FrameNavigationProvider>,
-    );
-    expect(calls[1]).toMatchObject({
-      stored: false,
-      confirmed: true,
-      addresses: [A],
-    });
+    const t = { commit_id: "t", state: "submitted" };
+    update([receipt("filled"), t]);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({ stored: false, confirmed: true });
+    await settle(calls[1], answer([A], "full"));
+    update([receipt("filled"), t]);
+    expect(calls).toHaveLength(2);
+    update([receipt("closed"), t]);
+    expect(calls).toHaveLength(3);
+    await settle(calls[2], answer([A], "full"));
+    const confirmed = { commit_id: "t", state: "confirmed" };
+    update([
+      receipt("closed"),
+      { ...confirmed, continuation: { state: "pending" } },
+    ]);
+    expect(calls).toHaveLength(4);
+    expect(calls[3]).toMatchObject({ stored: false, confirmed: true });
+    await settle(calls[3], answer([A], "full"));
+    update([
+      receipt("closed"),
+      { ...confirmed, continuation: { state: "completed" } },
+    ]);
+    expect(calls).toHaveLength(4);
   });
 
   it("reads fresh after a transaction of this chat confirms", async () => {
