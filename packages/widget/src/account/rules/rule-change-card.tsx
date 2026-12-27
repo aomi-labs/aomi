@@ -2,11 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import {
-  KeyIcon,
-  ShieldCheckIcon,
-  SlidersHorizontalIcon,
-} from "@/icons/ui-icons";
+import { KeyIcon, SlidersHorizontalIcon } from "@/icons/ui-icons";
 import {
   type AccountTransport,
   type AomiRuleCatalog,
@@ -17,11 +13,12 @@ import { useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { ruleCatalogQuery } from "@/account/account-queries";
-import { CheckLine, Fit } from "@/sidebar/activity/check-line";
+import { CheckLine, Fit, factIcon } from "@/sidebar/activity/check-line";
 import { PhaseBar } from "@/sidebar/activity/phase-bar";
 import { ChangeRow } from "@/sidebar/activity/wallet-impact";
 import { AomiButton } from "@/ui/aomi/button";
 import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { Fold } from "@/ui/aomi/fold";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { Notice } from "@/ui/aomi/notice";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
@@ -127,6 +124,7 @@ export function RuleChangeCard({
   const linesId = useId();
   const rows = changeRows(change, catalog);
   const title = changeTitle(change, catalog);
+  const loosens = change.lines.some((line) => line.loosens);
   const chains = [...new Set(rows.flatMap((row) => row.rule?.chains ?? []))];
   const label: [string, string] =
     busy === "approve"
@@ -165,10 +163,12 @@ export function RuleChangeCard({
           <PhaseBar
             label="Proposed, awaiting approval"
             phases={[
-              { name: "Proposed", state: "done" },
-              { name: "Approve", state: "active" },
-              { name: "Active", state: "next" },
+              { name: "Proposed", index: 0 },
+              { name: "Approve", index: 1 },
+              { name: "Active", index: 2 },
             ]}
+            at={1}
+            moving
           />
         </div>
       ) : (
@@ -177,16 +177,13 @@ export function RuleChangeCard({
           {expiry}
         </div>
       )}
-      {inChat ? (
-        <p className="type-meta text-aomi-muted -mb-2 px-1 font-medium">
-          Rule changes
-        </p>
-      ) : null}
       <ChangeRows rows={rows} catalog={catalog} />
       {inChat ? (
-        <div className="type-meta flex min-w-0 flex-col gap-2">
-          <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-            <BrandMark brand={AGENT_WALLET} size={14} box={14} />
+        <div className="type-meta flex min-w-0 flex-col">
+          <p className="flex h-7 min-w-0 items-center gap-3 whitespace-nowrap">
+            <span className={factIcon}>
+              <BrandMark brand={AGENT_WALLET} size={16} box={16} />
+            </span>
             <span
               className="text-aomi-fg min-w-0 flex-1 truncate font-medium"
               title={change.wallet_name}
@@ -196,32 +193,32 @@ export function RuleChangeCard({
             {expiry}
           </p>
           <CheckLine
-            parts={[
-              {
-                label: "Rule checked",
-                short: "Checked",
-                tone: "success",
-                Icon: ShieldCheckIcon,
-              },
-              change.lines.some((line) => line.loosens)
-                ? { label: "Gives the agent more", short: "More access" }
-                : { label: "Gives the agent no more", short: "No more access" },
-            ]}
+            checks={{
+              parts: [
+                ["Rule checked", "Checked"],
+                loosens
+                  ? ["Gives the agent more", "More access"]
+                  : ["Gives the agent no more", "No more access"],
+              ],
+              tone: loosens ? "warning" : "success",
+              layers: 3,
+            }}
             open={open}
             onToggle={() => setOpen(!open)}
             controls={linesId}
           />
-          <ul
-            id={linesId}
-            hidden={!open}
-            className="text-aomi-muted flex flex-col gap-1 pl-5"
-          >
-            {change.lines.map((line, index) => (
-              <li key={index} className="break-words">
-                {line.text}
-              </li>
-            ))}
-          </ul>
+          <Fold open={open} keep>
+            <ul
+              id={linesId}
+              className="text-aomi-muted flex flex-col gap-1 pt-1 pl-9"
+            >
+              {change.lines.map((line, index) => (
+                <li key={index} className="break-words">
+                  {line.text}
+                </li>
+              ))}
+            </ul>
+          </Fold>
         </div>
       ) : null}
       {failure && !stale ? (
@@ -247,14 +244,16 @@ export function RuleChangeCard({
       ) : null}
       <footer
         className={cn(
-          "grid grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] gap-2",
-          !inChat && "@md/review:ml-auto @md/review:w-80",
+          "grid grid-cols-[auto_minmax(0,1fr)] gap-2",
+          inChat
+            ? "border-aomi-border border-t pt-3"
+            : "@md/review:ml-auto @md/review:w-80",
         )}
       >
         <AomiButton
-          variant="danger"
+          variant="danger-outline"
           size="lg"
-          className="min-w-0"
+          className="h-9 min-w-0"
           disabled={busy !== null || !left}
           onClick={() =>
             void run("decline", () =>
@@ -269,7 +268,7 @@ export function RuleChangeCard({
         <AomiButton
           variant="primary"
           size="lg"
-          className="min-w-0"
+          className="h-9 min-w-0"
           aria-label={label[0]}
           title={label[0]}
           disabled={busy !== null || !left}
@@ -296,13 +295,13 @@ function ChangeRows({
   catalog: AomiRuleCatalog | null;
 }) {
   return (
-    <section aria-label="Rule changes" className="flex min-w-0 flex-col px-1">
+    <section aria-label="Rule changes" className="flex min-w-0 flex-col">
       {rows.map(({ rule, title, line, value, loosens }, index) => (
         <ChangeRow
           key={index}
           testId="rule-change-row"
           mark={
-            <span className="text-aomi-fg flex size-8 shrink-0 items-center justify-center">
+            <span className={cn(factIcon, "text-aomi-fg")}>
               {rule ? (
                 <RuleTokenMark
                   rule={rule}

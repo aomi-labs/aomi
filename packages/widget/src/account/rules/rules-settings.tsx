@@ -39,9 +39,10 @@ import {
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { dataTable } from "@/ui/aomi/data-table";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { LoadingRows } from "@/ui/aomi/loading-pane";
 import { Menu } from "@/ui/aomi/menu";
-import { SearchField } from "@/ui/aomi/search-field";
+import { ModalTools } from "@/ui/aomi/modal-shell";
+import { PageBar, PageTools } from "@/ui/aomi/page-bar";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { StatusPill, Chip } from "@/ui/aomi/status-pill";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
@@ -189,7 +190,7 @@ export function RulesSettings({
         Couldn’t load your agent wallets.
       </p>
     ) : (
-      <LoadingPane label="Loading rules" />
+      <LoadingRows label="Loading rules" />
     );
   if (!wallet)
     return (
@@ -272,9 +273,15 @@ export function RulesSettings({
 
   return (
     <div data-rules className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <ModalTools open={active}>
+        {notice ? (
+          <span role="status" className="type-meta text-aomi-muted">
+            {notice}
+          </span>
+        ) : null}
         <Menu
           label="Wallet"
+          align="end"
           value={wallet.id}
           trigger={
             <>
@@ -292,63 +299,11 @@ export function RulesSettings({
             setNotice(null);
             setError(null);
           }}
+          className="max-w-40 max-sm:max-w-32"
         />
-        <Menu
-          label="Chains"
-          value={chain}
-          search="chains"
-          trigger={
-            chain ? (
-              <RuleChains chains={[chain]} />
-            ) : (
-              <>
-                <ChainStack chains={networks.map(({ id }) => id)} />
-                <span className="truncate max-sm:sr-only">All chains</span>
-              </>
-            )
-          }
-          options={[
-            {
-              id: "",
-              label: "All chains",
-              leading: <GlobeIcon className="size-4" />,
-            },
-            ...networks,
-          ]}
-          onChange={setChain}
-        />
-        <Menu
-          label="Filter by app"
-          search="apps"
-          value={apps.has(app) ? app : ""}
-          options={[
-            { id: "", label: "All apps", leading: <SquaresFourIcon /> },
-            ...[...apps].map(([id, label]) => ({
-              id,
-              label,
-              leading: <PlaceMark place={{ kind: "app", id }} />,
-            })),
-          ]}
-          onChange={setApp}
-        />
-        <span className="flex-1" />
-        {notice ? (
-          <span role="status" className="type-meta text-aomi-muted">
-            {notice}
-          </span>
-        ) : null}
-        <div className="w-40 max-sm:order-last max-sm:w-full">
-          <SearchField
-            label="Search rules"
-            placeholder="Search rules"
-            query={query}
-            onQueryChange={setQuery}
-            shortcut={null}
-            clearOnEscape
-          />
-        </div>
         <AomiButton
           variant="primary"
+          size="sm"
           aria-label="Add rule"
           disabled={!rules}
           onClick={() => {
@@ -357,9 +312,76 @@ export function RulesSettings({
           }}
         >
           <PlusIcon />
-          <span className="max-sm:hidden">Add rule</span>
+          Add
         </AomiButton>
-      </div>
+      </ModalTools>
+      <PageBar
+        tabs={
+          <SectionTabs
+            label="Rules"
+            items={RULE_TABS}
+            value={tab}
+            onChange={setTab}
+            counts={counts}
+          />
+        }
+      >
+        {tab === "History" ? null : (
+          <PageTools
+            search={{ label: "Search rules", query, onChange: setQuery }}
+            onClear={
+              chain || app || query
+                ? () => {
+                    setChain("");
+                    setApp("");
+                    setQuery("");
+                  }
+                : undefined
+            }
+          >
+            <Menu
+              label="Chains"
+              align="end"
+              value={chain}
+              search="chains"
+              trigger={
+                chain ? (
+                  <RuleChains chains={[chain]} />
+                ) : (
+                  <>
+                    <ChainStack chains={networks.map(({ id }) => id)} />
+                    <span className="truncate max-sm:sr-only">All chains</span>
+                  </>
+                )
+              }
+              options={[
+                {
+                  id: "",
+                  label: "All chains",
+                  leading: <GlobeIcon className="size-4" />,
+                },
+                ...networks,
+              ]}
+              onChange={setChain}
+            />
+            <Menu
+              label="Filter by app"
+              align="end"
+              search="apps"
+              value={apps.has(app) ? app : ""}
+              options={[
+                { id: "", label: "All apps", leading: <SquaresFourIcon /> },
+                ...[...apps].map(([id, label]) => ({
+                  id,
+                  label,
+                  leading: <PlaceMark place={{ kind: "app", id }} />,
+                })),
+              ]}
+              onChange={setApp}
+            />
+          </PageTools>
+        )}
+      </PageBar>
 
       {rules?.stopped_until ? (
         <p className="type-meta text-aomi-muted flex items-center gap-1.5">
@@ -369,21 +391,11 @@ export function RulesSettings({
       ) : null}
       {error && !form ? <Notice>{error}</Notice> : null}
 
-      <div className="border-aomi-border border-b">
-        <SectionTabs
-          label="Rules"
-          items={RULE_TABS}
-          value={tab}
-          onChange={setTab}
-          counts={counts}
-        />
-      </div>
-
       {!rules ? (
         held.failed ? (
           <Notice onRetry={held.reload}>Couldn’t load the rules.</Notice>
         ) : (
-          <LoadingPane label="Loading rules" />
+          <LoadingRows label="Loading rules" />
         )
       ) : tab === "History" ? (
         <RuleHistory lines={history} />
@@ -568,7 +580,7 @@ const when = new Intl.DateTimeFormat("en", {
 });
 
 function RuleHistory({ lines }: { lines: AomiRuleHistoryLine[] | null }) {
-  if (!lines) return <LoadingPane label="Loading history" />;
+  if (!lines) return <LoadingRows label="Loading history" />;
   if (!lines.length)
     return (
       <p className="type-meta text-aomi-muted">

@@ -79,14 +79,6 @@ describe("TransactionReview labels", () => {
     }
   });
 
-  it("offers only solid Reject request when policy refuses approval", () => {
-    const { container } = show(transactions(1), { approveHidden: true });
-    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
-      "bg-aomi-action-danger-bg",
-    );
-    expect(container.querySelectorAll("footer button")).toHaveLength(1);
-  });
-
   it("explains an expired quote once and leaves only solid Reject request", () => {
     const request = transactions(2);
     if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
@@ -254,13 +246,9 @@ describe("TransactionReview labels", () => {
           limitations: [],
         },
         decision: {
-          mode: "yolo",
-          policyRevision: 1,
           assessmentDigest: "assessment",
-          eligibility: "eligible",
-          reasonCode: "critical_warning_allowed",
-          bypassedFindingIds: [],
-          bypassedRequirements: ["simulation_passed"],
+          eligibility: "asks",
+          reasonCode: "simulation_failed",
         },
         authority: { eligibility: "eligible", reasonCode: "authority_valid" },
         simulationStatus: "failed",
@@ -272,26 +260,43 @@ describe("TransactionReview labels", () => {
     expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
   });
 
-  it("says a safety finding and the same simulation warning once, and waits for the check", () => {
+  it("says a safety finding and the same simulation warning once", () => {
     const request = transactions(1);
-    if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
-    const finding = {
-      id: "f1",
-      severity: "warning",
-      message: "This contract is new.",
-    };
-    const { container } = show(
+    show(
       {
         ...request,
         transactionSafety: {
-          assessment: { coverage: "generic", findings: [finding] },
-          decision: { eligibility: "waiting", reasonCode: "pending" },
+          assessment: {
+            coverage: "generic",
+            findings: [
+              {
+                id: "f1",
+                severity: "warning",
+                message: "This contract is new.",
+              },
+            ],
+            limitations: [],
+          },
+          decision: { eligibility: "asks", reasonCode: "over_rule" },
           authority: { eligibility: "eligible", reasonCode: "authority_valid" },
         },
       } as unknown as WalletActionRequest,
-      { notices: ["This contract is new."], approveHref: "https://aomi.dev" },
+      { notices: ["This contract is new."] },
     );
     expect(screen.getAllByText("This contract is new.")).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Send transaction" }),
+    ).toBeEnabled();
+  });
+
+  it("waits for a check that has not answered", () => {
+    const { container } = show(
+      {
+        ...transactions(1),
+        simulation: { ...simulation(), status: "unavailable" },
+      } as WalletActionRequest,
+      { approveHref: "https://aomi.dev" },
+    );
     expect(screen.getByRole("button", { name: "Checking…" })).toBeDisabled();
     expect(screen.queryByRole("link")).toBeNull();
     expect(container.querySelectorAll("footer button")).toHaveLength(2);

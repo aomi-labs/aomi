@@ -96,7 +96,10 @@ function LimitBar({
           {line.label}
         </span>
         <span
-          className={cn("shrink-0 tabular-nums", over && "text-aomi-warning-ink")}
+          className={cn(
+            "shrink-0 tabular-nums",
+            over && "text-aomi-warning-ink",
+          )}
         >
           {sum(line.used, line.adds)} / {line.limit}
         </span>

@@ -128,12 +128,12 @@ describe("SettingsModal directory shell", () => {
       name: "Settings sections",
     }).parentElement!;
     expect(sections).not.toHaveClass("max-md:hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Safety" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rules" }));
     expect(sections).toHaveClass("max-md:hidden");
     expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(sections).not.toHaveClass("max-md:hidden");
-    expect(screen.getByRole("button", { name: "Safety" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Rules" })).toHaveFocus();
   });
 
   it("opens a linked section itself on a phone", () => {
