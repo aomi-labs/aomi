@@ -122,6 +122,21 @@ describe("OAuthConsentClient", () => {
     vi.useRealTimers();
   });
 
+  it.each(["header", "footer"])("denies an expired request from the %s Close", async (control) => {
+    render(<ConsentSheet {...verified} verification="expired" name="Codex" />);
+    expect(screen.getByText(/This link expired/)).toBeVisible();
+    expect(screen.queryByText("Allow")).toBeNull();
+    expect(screen.queryByText("Deny")).toBeNull();
+    const [header, footer] = screen.getAllByRole("button", { name: "Close" });
+    fireEvent.click(control === "header" ? header! : footer!);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/auth/oauth2/consent",
+      expect.objectContaining({ body: expect.stringContaining('"accept":false') }),
+    );
+    await screen.findByText("Couldn’t confirm your decision");
+  });
+
   it("explains zero-wallet access without provisioning or promising signing", () => {
     mocks.search = SEARCH.replace("+aomi%3Aexecute", "");
     render(<ConsentSheet {...verified} name="Claude" />);

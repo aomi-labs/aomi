@@ -18,7 +18,7 @@ import {
   type CommitHandle,
 } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { Segmented } from "@/ui/aomi/segmented";
@@ -363,7 +363,7 @@ function Assets({
               type="button"
               disabled={!pick.checked}
               onClick={() => set(index, { max: true, amount: "" })}
-              className="type-meta text-aomi-accent-strong font-medium disabled:opacity-50"
+              className={aomiButton({ size: "sm" })}
             >
               Max
             </button>

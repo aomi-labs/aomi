@@ -578,7 +578,7 @@ const ThreadScrollToBottom: FC = () => {
         tooltip="Scroll to bottom"
         variant="outline"
         /* z-10: local stacking, the button above the messages. */
-        className="aui-thread-scroll-to-bottom dark:bg-background dark:hover:bg-accent absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
+        className="aui-thread-scroll-to-bottom absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
       >
         <ArrowDownIcon />
       </TooltipIconButton>
@@ -1052,7 +1052,7 @@ const CapabilityPickerButton: FC = () => {
       title={label}
       onMouseDown={(event) => event.preventDefault()}
       onClick={openCapabilityPicker}
-      className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control flex size-8 shrink-0 items-center justify-center transition-colors"
+      className="text-aomi-muted hover:bg-aomi-hover rounded-full flex size-8 shrink-0 items-center justify-center transition-colors"
     >
       <PlusIcon className="size-4" />
     </button>
@@ -1107,7 +1107,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
               variant="default"
               size="icon"
               data-testid={testIds.send}
-              className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) duration-fast mr-2 size-8 shrink-0 rounded-full p-1 transition-colors md:mr-2.5"
+              className="aui-composer-send duration-fast mr-2 size-8 shrink-0 rounded-full p-1 transition-colors md:mr-2.5"
               aria-label="Send message"
               // Focus stays in the input. Send swaps this button for Stop, and
               // removing the focused element restyles the page inside the click.
@@ -1166,7 +1166,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
             size="icon"
             aria-label="Submit answer"
             disabled={Boolean(aomiRuntime?.isStopping)}
-            className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
+            className="aui-composer-send mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
           >
             <ArrowUpIcon className="size-4" />
           </Button>
@@ -1509,7 +1509,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
       <Button
         variant="ghost"
         size="icon"
-        className="aui-button-icon text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
+        className="aui-button-icon text-aomi-muted rounded-full size-7 p-0 transition-colors"
         aria-label={copied ? "Copied" : "Copy message"}
         onClick={() =>
           void copy().then(
@@ -1528,7 +1528,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
         <Button
           variant="ghost"
           size="icon"
-          className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
+          className="aui-button-icon aui-user-action-edit text-aomi-muted rounded-full size-7 p-0 transition-colors"
           aria-label="Edit"
           data-testid={testIds.editMessage}
         >
@@ -1568,7 +1568,7 @@ const EditComposer: FC = () => {
             <ComposerPrimitive.Send asChild>
               <Button
                 size="sm"
-                className="bg-aomi-fg text-aomi-bg hover:bg-aomi-fg type-control rounded-full transition-opacity hover:opacity-90"
+                className="type-control"
                 aria-label="Save and resend"
               >
                 Save and resend

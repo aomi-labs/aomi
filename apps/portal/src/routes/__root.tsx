@@ -115,7 +115,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           content="#09090b"
         />
       </head>
-      <body className="aomi-fonts font-sans antialiased">
+      <body className="aomi-fonts font-sans">
         {children}
         <Scripts />
       </body>

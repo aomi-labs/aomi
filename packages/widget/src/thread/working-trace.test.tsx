@@ -294,6 +294,7 @@ describe("WorkingTrace", () => {
         <WorkingTrace running items={items} startedAtMs={startedAtMs} />,
       );
       expect(view.getByText("Working")).toBeInTheDocument();
+      expect(view.container.querySelectorAll("[data-eclipse]")).toHaveLength(1);
       expect(view.getByLabelText("Working time")).toHaveTextContent("5s");
       // No step count while the work runs.
       expect(view.queryByText(/\d+ steps?$/)).toBeNull();
@@ -308,10 +309,10 @@ describe("WorkingTrace", () => {
       );
       act(() => vi.advanceTimersByTime(2_000));
       expect(view.queryByLabelText("Working time")).toBeNull();
-      expect(
-        view.getByRole("button", { name: /Worked for 7s/ }),
-      ).toBeInTheDocument();
-      expect(view.getByText("1 step")).toBeInTheDocument();
+      const finished = view.getByRole("button", { name: /Worked it out/ });
+      expect(finished).toHaveAccessibleDescription("Worked for 7s");
+      expect(finished).toHaveTextContent("· 1 step");
+      expect(finished.querySelector("[data-found]")).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -654,7 +655,7 @@ describe("WorkingTrace", () => {
         <WorkingTrace running={false} items={[]} startedAtMs={now - 6400} />,
       );
 
-      expect(getByRole("button", { name: /Worked for/ })).toHaveTextContent(
+      expect(getByRole("button", { name: /Worked it out/ })).toHaveAccessibleDescription(
         "Worked for 6s",
       );
     } finally {
@@ -682,7 +683,7 @@ describe("WorkingTrace", () => {
         />,
       );
 
-      expect(getByRole("button", { name: /Worked for/ })).toHaveTextContent(
+      expect(getByRole("button", { name: /Worked it out/ })).toHaveAccessibleDescription(
         "Worked for 9s",
       );
     } finally {

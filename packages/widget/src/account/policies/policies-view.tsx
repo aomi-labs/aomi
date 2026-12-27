@@ -795,7 +795,7 @@ export function PolicyPicker({
             <button
               type="button"
               onClick={onRetry}
-              className="hover:text-aomi-fg underline underline-offset-2"
+              className={aomiButton({ size: "sm" })}
             >
               Try again
             </button>

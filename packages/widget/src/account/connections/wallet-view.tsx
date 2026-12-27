@@ -99,7 +99,7 @@ function askModeOptions(
 /** The pill the ask mode picker and the fixed ask mode share. */
 const askModePill = cn(
   controlSelectTriggerClass,
-  "border-aomi-border bg-aomi-raised inline-flex shrink-0 items-center border",
+  "bg-aomi-surface rounded-pill inline-flex shrink-0 items-center",
 );
 
 /** The composer's guard-policy menu, as a row's ask mode picker. */

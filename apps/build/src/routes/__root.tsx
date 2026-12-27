@@ -69,7 +69,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body
-        className="min-h-full font-sans antialiased"
+        className="min-h-full font-sans"
         suppressHydrationWarning
       >
         {children}

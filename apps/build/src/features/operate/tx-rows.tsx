@@ -56,7 +56,7 @@ function CopyBtn({ value }: { value: string }) {
         event.stopPropagation();
         void navigator.clipboard?.writeText(value);
       }}
-      className="text-aomi-muted hover:text-aomi-fg ml-1.5 inline-flex align-middle"
+      className="text-aomi-muted hover:bg-aomi-hover rounded-full size-5 items-center justify-center ml-1.5 inline-flex align-middle"
       aria-label="Copy"
     >
       <CopyIcon className="size-3" />

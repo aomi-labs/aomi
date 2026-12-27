@@ -404,7 +404,7 @@ export function AskButton({
 }
 
 const tileClass =
-  "border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft focus-visible:ring-aomi-ring rounded-card min-w-0 cursor-pointer border text-left outline-none transition-colors focus-visible:ring-2";
+  "border-aomi-border bg-aomi-raised hover:bg-aomi-hover focus-visible:ring-aomi-ring rounded-card min-w-0 cursor-pointer border text-left outline-none transition-colors focus-visible:ring-2";
 
 const summaryIcons = {
   "in pools": WavesIcon,

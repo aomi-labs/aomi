@@ -318,7 +318,7 @@ function Sidebar({
           return (
             <div key={group.title ?? index} className="flex flex-col gap-0.5">
               {group.title ? (
-                <div className={cn(sidebarGroupLabelClass, "pt-5")}>
+                <div className={cn(sidebarGroupLabelClass, "pt-6")}>
                   {group.title}
                 </div>
               ) : null}
@@ -335,7 +335,7 @@ function Sidebar({
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       sidebarRowClass,
-                      "text-aomi-muted hover:text-aomi-fg data-active:text-aomi-accent-strong data-active:font-medium flex items-center gap-2.5 px-3 py-2 type-row font-normal",
+                      "text-aomi-fg data-active:font-medium flex items-center gap-2 px-3 md:h-8 max-md:py-2 type-row font-normal",
                     )}
                   >
                     <Icon className="size-4 shrink-0" />
@@ -375,7 +375,7 @@ function TopBarTitle({ pathname }: { pathname: string }) {
 }
 
 const TOP_BUTTON =
-  "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control flex size-8 items-center justify-center transition-colors [&_svg]:size-4.5";
+  "text-aomi-muted hover:bg-aomi-hover rounded-full flex size-8 items-center justify-center transition-colors [&_svg]:size-4.5";
 
 export function ControlPlaneShell({ children }: { children: React.ReactNode }) {
   return (

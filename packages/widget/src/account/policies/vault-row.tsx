@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { isExpectedWalletCancellation } from "@/wallet/picker/wallet-cancellation";
 import { SheetAlert } from "@/wallet/picker/sheet-parts";
 import { ChainMark, INPUT, PickChip, tokenGlyph } from "./policies-view";
@@ -214,7 +214,7 @@ export function VaultRow({
             <button
               type="button"
               onClick={() => void reload()}
-              className="hover:text-aomi-fg underline underline-offset-2"
+              className={aomiButton({ size: "sm" })}
             >
               Try again
             </button>

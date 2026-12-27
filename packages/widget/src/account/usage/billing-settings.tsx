@@ -9,7 +9,7 @@ import {
   ReceiptIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { Segmented } from "@/ui/aomi/segmented";
@@ -115,7 +115,7 @@ function Overview({
           <button
             type="button"
             onClick={() => void credits.refetch()}
-            className="hover:text-aomi-fg ml-2 underline underline-offset-2"
+            className={aomiButton({ size: "sm", className: "ml-2" })}
           >
             Retry
           </button>
@@ -292,7 +292,7 @@ function Payments({
           <button
             type="button"
             onClick={() => void ledger.refetch()}
-            className="hover:text-aomi-fg ml-2 underline underline-offset-2"
+            className={aomiButton({ size: "sm", className: "ml-2" })}
           >
             Retry
           </button>
@@ -324,7 +324,7 @@ function UsageView() {
         <button
           type="button"
           onClick={statement.retry}
-          className="hover:text-aomi-fg ml-2 underline underline-offset-2"
+          className={aomiButton({ size: "sm", className: "ml-2" })}
         >
           Retry
         </button>

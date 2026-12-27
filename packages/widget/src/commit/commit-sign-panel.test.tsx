@@ -870,7 +870,9 @@ describe("CommitSignPanel · approvals", () => {
     expect(
       screen.queryByRole("button", { name: "Approve transaction" }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
+      "bg-aomi-action-danger-bg",
+    );
   });
 
   it("asks a session that cannot approve to sign in on Aomi", async () => {

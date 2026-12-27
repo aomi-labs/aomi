@@ -43,7 +43,7 @@ export function Select<T extends string>({
       <PopoverTrigger
         aria-label={label}
         className={cn(
-          "border-aomi-border bg-aomi-raised text-aomi-fg rounded-control hover:border-aomi-muted-soft data-[state=open]:border-aomi-muted-soft inline-flex h-9 min-w-0 shrink-0 items-center gap-1.5 border pl-3 pr-2.5 type-control transition-colors",
+          "bg-aomi-surface text-aomi-fg rounded-pill hover:bg-aomi-hover data-[state=open]:bg-aomi-hover inline-flex h-9 min-w-0 shrink-0 items-center gap-1.5 pl-3 pr-2.5 type-control transition-colors",
           className,
         )}
       >

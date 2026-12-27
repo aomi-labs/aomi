@@ -31,7 +31,7 @@ export function ColorThemeToggle({ className }: { className?: string }) {
       onClick={() => saveColorTheme(nextTheme)}
       aria-label={label}
       title={label}
-      className={className}
+      className={`inline-flex size-8 items-center justify-center rounded-full hover:bg-aomi-hover ${className ?? ""}`}
     >
       <SunIcon className="hidden dark:block" aria-hidden />
       <MoonIcon className="dark:hidden" aria-hidden />

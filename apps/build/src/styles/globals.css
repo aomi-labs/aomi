@@ -11,7 +11,7 @@
 
 @layer base {
   body {
-    @apply bg-aomi-bg text-aomi-fg antialiased;
+    @apply bg-aomi-bg text-aomi-fg;
     font-size: var(--aomi-text-row);
     line-height: var(--aomi-text-row-lh);
   }

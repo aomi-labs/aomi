@@ -262,11 +262,12 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     };
   };
 
-  // One card shape for every state so signing in does not resize it; the
-  // same recipe as Build's account card.
+  // A connected account is a sidebar row. Signing in is an action.
   const chipClassName = cn(
     "inline-flex w-full items-center justify-between gap-2.5 whitespace-nowrap text-left",
-    accountCardClass,
+    sessionPending || accountMenuEnabled || showWallet
+      ? accountCardClass
+      : "rounded-pill bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover px-3 py-2 transition-colors",
     "@container",
     "focus-visible:ring-aomi-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
     className,
@@ -428,14 +429,8 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
         {accountMenuEnabled ? (
           <AccountMenu
             open={menuOpen}
-            accountLabel={accountMenu?.primaryLine}
-            accountId={accountId}
             address={visibleAddress}
             walletLabel={walletLabel}
-            allowanceLine={accountMenu?.secondaryLine}
-            planLabel={accountMenu?.planLabel}
-            allowanceLeft={accountMenu?.allowanceLeft}
-            allowanceLoading={accountMenu?.secondaryLoading}
             noticeLine={accountMenu?.noticeLine}
             themeLabel={accountMenu?.themeLabel}
             rows={adapter.wallets}

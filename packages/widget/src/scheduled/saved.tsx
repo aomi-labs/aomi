@@ -134,7 +134,7 @@ function Templates({ ask }: { ask: Ask }) {
             type="button"
             key={name}
             onClick={() => ask(prompt)}
-            className="border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft focus-visible:ring-aomi-ring rounded-card group flex min-w-0 items-center gap-3 border p-3 text-left transition-colors outline-none focus-visible:ring-2 @2xl:flex-col @2xl:items-stretch @2xl:p-4"
+            className="border-aomi-border bg-aomi-raised hover:bg-aomi-hover focus-visible:ring-aomi-ring rounded-card group flex min-w-0 items-center gap-3 border p-3 text-left transition-colors outline-none focus-visible:ring-2 @2xl:flex-col @2xl:items-stretch @2xl:p-4"
           >
             <span className="type-meta text-aomi-muted flex items-center gap-1">
               <MarkTile className="bg-aomi-accent-subtle text-aomi-accent-strong">
@@ -143,7 +143,7 @@ function Templates({ ask }: { ask: Ask }) {
               <span className="ml-auto hidden @2xl:inline">{kind}</span>
               <ArrowUpRightIcon
                 size={14}
-                className="group-hover:text-aomi-fg hidden transition-colors @2xl:block"
+                className="hidden transition-colors @2xl:block"
               />
             </span>
             <span className="min-w-0">

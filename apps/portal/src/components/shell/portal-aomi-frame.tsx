@@ -445,7 +445,7 @@ export function PortalAomiFrame() {
           Fuzzer and choose an account again before adding credits.
           <button
             type="button"
-            className="ml-3 underline"
+            className="ml-3 rounded-pill bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover px-3 py-1 type-control"
             onClick={() => setHandoffMismatch(false)}
           >
             Dismiss

@@ -1,5 +1,6 @@
 "use client";
 
+import { aomiButton } from "@/ui/aomi/button";
 import type { ReactNode } from "react";
 import type {
   AgentModelRow,
@@ -775,7 +776,7 @@ function AllowanceRow({
             type="button"
             title={error}
             onClick={onRetry}
-            className="hover:text-aomi-fg ml-2 underline underline-offset-2"
+            className={aomiButton({ size: "sm", className: "ml-2" })}
           >
             Retry
           </button>

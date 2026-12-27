@@ -354,7 +354,7 @@ export function LibraryDetailPanel({
                 <>
                   {keys.some((slot) => slot.status === "ready") ? (
                     <AomiButton
-                      variant="ghost"
+                      variant="danger"
                       size="sm"
                       disabled={busy}
                       onClick={() => onDisconnect(account)}

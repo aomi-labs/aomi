@@ -2,8 +2,6 @@
 
 import { cn } from "@/lib/cn";
 import { useCallback, useEffect, useState } from "react";
-import { AccountStatusLine } from "./account-status-line";
-import { LoadingLine } from "@/ui/aomi/loading-pane";
 import {
   CardholderIcon,
   CaretDownIcon,
@@ -14,9 +12,8 @@ import {
   SignOutIcon,
 } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
-import { AomiButton } from "@/ui/aomi/button";
-import { PendingMark, Tag } from "@/ui/aomi/status-pill";
-import { AccountAvatar } from "./account-avatar";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { PendingMark } from "@/ui/aomi/status-pill";
 import type { WalletFamily } from "@/wallet/types";
 import { BrandMark } from "./account-management/controls";
 import { FamilyTag } from "./account-management/family-tag";
@@ -86,14 +83,8 @@ function MenuRow({
 export function AccountMenu({
   open,
   placement = "above",
-  accountLabel,
-  accountId,
   address,
   walletLabel,
-  allowanceLine,
-  planLabel,
-  allowanceLeft,
-  allowanceLoading = false,
   noticeLine,
   themeLabel,
   rows = [],
@@ -144,51 +135,6 @@ export function AccountMenu({
             : "right-0 top-[calc(100%+8px)]",
         )}
       >
-        <div className="bg-aomi-surface mx-0.5 mb-2 rounded-control px-2 pb-1.5 pt-3">
-          <div className="flex min-w-0 items-center gap-2 px-1">
-            <AccountAvatar seed={accountId} size={20} />
-            <span className="truncate type-meta font-semibold">
-              {accountLabel ?? walletLabel ?? "Account"}
-            </span>
-            {planLabel ? <Tag className="ml-auto">{planLabel}</Tag> : null}
-          </div>
-          {allowanceLine || allowanceLoading ? (
-            <div className="text-aomi-muted mt-1.5 px-1 type-meta font-medium">
-              {allowanceLoading ? (
-                <LoadingLine className="w-24" />
-              ) : allowanceLine ? (
-                <AccountStatusLine
-                  creditsLine={`${allowanceLine} available`}
-                  allowanceLeft={allowanceLeft}
-                />
-              ) : null}
-            </div>
-          ) : null}
-          {noticeLine ? (
-            <p className="text-aomi-muted mt-2 px-1 type-meta leading-snug">
-              {noticeLine}
-            </p>
-          ) : null}
-          <SignsWithRows
-            rows={rows}
-            unlinked={unlinked}
-            onActivateWallet={onActivateWallet}
-            onVerify={onVerify}
-            onAddWallet={onAddWallet}
-            onClose={onClose}
-          />
-          {onAddWallet ? (
-            <button
-              type="button"
-              onClick={onAddWallet}
-              className="text-aomi-muted hover:text-aomi-fg mt-1 flex w-full items-center gap-2 rounded-control px-1.5 py-1.5 type-control transition-colors"
-            >
-              <PlusIcon size={13} />
-              Add a wallet
-            </button>
-          ) : null}
-        </div>
-
         {onSignIn ? (
           <button
             type="button"
@@ -196,10 +142,40 @@ export function AccountMenu({
               onClose();
               onSignIn();
             }}
-            className="bg-aomi-fg text-aomi-bg mx-0.5 mb-1 flex h-9 w-[calc(100%-4px)] items-center justify-center rounded-control px-2.5 type-meta font-medium transition-opacity hover:opacity-90"
+            className={aomiButton({ size: "sm", variant: "primary", className: "mx-0.5 mb-1 h-9 w-[calc(100%-4px)]" })}
           >
             Sign in
           </button>
+        ) : null}
+
+        {noticeLine ? (
+          <p className="text-aomi-muted px-2.5 py-2 type-meta leading-snug">
+            {noticeLine}
+          </p>
+        ) : null}
+        {unlinked || onAddWallet || rows.some((row) => row.linked) ? (
+          <div className="mb-2">
+            <SignsWithRows
+              rows={rows}
+              unlinked={unlinked}
+              onActivateWallet={onActivateWallet}
+              onVerify={onVerify}
+              onClose={onClose}
+            />
+            {onAddWallet ? (
+              <button
+                type="button"
+                onClick={onAddWallet}
+                className="text-aomi-fg aomi-menu-row flex h-9 w-full items-center gap-2 px-2.5 text-left type-control transition-colors"
+              >
+                <span className="flex size-[26px] shrink-0 items-center justify-center">
+                  <PlusIcon size={14} />
+                </span>
+                Add a wallet
+              </button>
+            ) : null}
+            <div className="border-aomi-border-soft mx-0.5 mt-2 border-t" />
+          </div>
         ) : null}
 
         {onManageAccount ? (
@@ -295,25 +271,29 @@ function SignsWithRows({
   unlinked,
   onActivateWallet,
   onVerify,
-  onAddWallet,
   onClose,
 }: {
   rows: readonly WalletRow[];
   unlinked?: WalletRow;
   onActivateWallet?: (key: string) => Promise<ActivateResult>;
   onVerify?: () => void;
-  onAddWallet?: () => void;
   onClose: () => void;
 }) {
   const [openFamily, setOpenFamily] = useState<WalletFamily | null>(null);
   const [switching, setSwitching] = useState<string>();
   const slots = familySlots(rows);
   const showActive = useCallback((el: HTMLElement | null) => {
-    el?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({
-      block: "nearest",
-    });
+    // Keep the surrounding menu and page stationary, even in an offscreen panel.
+    if (!el) return;
+    const active = el.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!active) return;
+    const top = active.offsetTop;
+    const bottom = top + active.offsetHeight;
+    if (top < el.scrollTop) el.scrollTop = top;
+    else if (bottom > el.scrollTop + el.clientHeight)
+      el.scrollTop = bottom - el.clientHeight;
   }, []);
-  if (!rows.length && !unlinked && !onAddWallet) return null;
+  if (!unlinked && !slots.some((slot) => slot.current)) return null;
 
   const activate = async (row: WalletRow) => {
     if (row.active || !onActivateWallet || switching) return;
@@ -329,9 +309,9 @@ function SignsWithRows({
   };
 
   return (
-    <div className="bg-aomi-raised mt-2.5 overflow-hidden rounded-control border border-transparent">
+    <div>
       {unlinked ? (
-        <div className="border-aomi-border-soft flex items-center gap-2 border-b px-2 py-1.5">
+        <div className="flex items-center gap-2 px-2.5 py-1.5">
           <BrandMark
             brand={walletName(unlinked)}
             dot="off"
@@ -364,104 +344,66 @@ function SignsWithRows({
           ) : null}
         </div>
       ) : null}
-      <div className="divide-aomi-border-soft divide-y">
-        {slots.map((slot) => {
-          const expanded = openFamily === slot.family;
-          const current = slot.current;
-          if (!current)
-            return (
-              <EmptyFamilyRow
-                key={slot.family}
-                family={slot.family}
-                onAddWallet={onAddWallet}
-              />
-            );
-          return expanded ? (
-            <div
-              key={slot.family}
-              role="group"
-              aria-label={`${slot.family.toUpperCase()} wallets`}
-            >
-              <button
-                type="button"
-                aria-expanded
-                onClick={() => setOpenFamily(null)}
-                className="aomi-nav-row flex w-full items-center justify-between px-2.5 py-2 text-left type-control font-medium transition-colors"
-              >
-                {slot.family === "evm" ? "EVM" : "SVM"} wallets
-                <CaretUpIcon className="text-aomi-muted" size={14} />
-              </button>
-              <div
-                ref={showActive}
-                className="max-h-[140px] overflow-y-auto overscroll-contain"
-              >
-                {slot.rows.map((row) => (
-                  <button
-                    key={row.key}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={row.active}
-                    aria-label={`Use ${rowTitle(row).title} ${shortAddress(row.address)}`}
-                    disabled={Boolean(switching)}
-                    onClick={() => void activate(row)}
-                    className="aomi-menu-row flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors"
-                  >
-                    <WalletLine row={row} />
-                    {switching === row.key || row.activating ? (
-                      <PendingMark />
-                    ) : row.active ? (
-                      <CheckIcon className="text-aomi-fg" size={14} />
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
+      {slots.map((slot) => {
+        const expanded = openFamily === slot.family;
+        const current = slot.current;
+        if (!current) return null;
+        return expanded ? (
+          <div
+            key={slot.family}
+            role="group"
+            aria-label={`${slot.family.toUpperCase()} wallets`}
+          >
             <button
-              key={slot.family}
               type="button"
-              aria-expanded={false}
-              aria-label={`${slot.family.toUpperCase()} default wallet: ${rowTitle(current).title}`}
-              onClick={() => setOpenFamily(slot.family)}
-              className="aomi-nav-row flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors"
+              aria-expanded
+              onClick={() => setOpenFamily(null)}
+              className="aomi-nav-row flex w-full items-center justify-between px-2.5 py-2 text-left type-control font-medium transition-colors"
             >
-              <WalletLine row={current} />
-              <FamilyTag family={slot.family} />
-              <CaretDownIcon className="text-aomi-muted" size={14} />
+              {slot.family === "evm" ? "EVM" : "SVM"} wallets
+              <CaretUpIcon className="text-aomi-muted" size={14} />
             </button>
-          );
-        })}
-      </div>
+            <div
+              ref={showActive}
+              className="relative max-h-[140px] overflow-y-auto overscroll-contain"
+            >
+              {slot.rows.map((row) => (
+                <button
+                  key={row.key}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={row.active}
+                  aria-label={`Use ${rowTitle(row).title} ${shortAddress(row.address)}`}
+                  disabled={Boolean(switching)}
+                  onClick={() => void activate(row)}
+                  className="aomi-menu-row aria-checked:bg-aomi-surface flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors"
+                >
+                  <WalletLine row={row} />
+                  {switching === row.key || row.activating ? (
+                    <PendingMark />
+                  ) : row.active ? (
+                    <CheckIcon className="text-aomi-fg" size={14} />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <button
+            key={slot.family}
+            type="button"
+            aria-expanded={false}
+            aria-label={`${slot.family.toUpperCase()} default wallet: ${rowTitle(current).title}`}
+            onClick={() => setOpenFamily(slot.family)}
+            className="aomi-nav-row flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors"
+          >
+            <WalletLine row={current} />
+            <FamilyTag family={slot.family} />
+            <CaretDownIcon className="text-aomi-muted" size={14} />
+          </button>
+        );
+      })}
     </div>
-  );
-}
-
-/** A family with no address: one row that adds one. */
-function EmptyFamilyRow({
-  family,
-  onAddWallet,
-}: {
-  family: WalletFamily;
-  onAddWallet?: () => void;
-}) {
-  const label = `${family.toUpperCase()} wallet`;
-  if (!onAddWallet)
-    return (
-      <div className="text-aomi-muted flex w-full items-center px-2 py-2 pl-3 text-left type-meta">
-        No {label}
-      </div>
-    );
-  return (
-    <button
-      type="button"
-      onClick={onAddWallet}
-      className="text-aomi-muted aomi-nav-row hover:text-aomi-fg flex w-full items-center gap-2 px-2 py-1.5 text-left type-control transition-colors"
-    >
-      <span className="flex size-[26px] shrink-0 items-center justify-center">
-        <PlusIcon size={14} />
-      </span>
-      Add {label}
-    </button>
   );
 }
 

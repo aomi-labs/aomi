@@ -496,24 +496,29 @@ export function ConsentSheet({
           </SheetAlert>
         )}
         {error ? <SheetAlert>{error}</SheetAlert> : null}
-        <div className="grid grid-cols-2 gap-2">
-          {" "}
-          <AomiButton
-            className="h-10 w-full"
-            disabled={pending || !clientId}
-            onClick={() => void decide(false)}
-          >
-            Deny
+        {verification === "expired" ? (
+          <AomiButton className="h-10 w-full" disabled={pending} onClick={() => void decide(false)}>
+            Close
           </AomiButton>
-          <AomiButton
-            variant="primary"
-            className="h-10 w-full"
-            disabled={pending || !verified || (constrained && !askModes.ready)}
-            onClick={() => void decide(true)}
-          >
-            Allow
-          </AomiButton>
-        </div>{" "}
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <AomiButton
+              className="h-10 w-full"
+              disabled={pending || !clientId}
+              onClick={() => void decide(false)}
+            >
+              Deny
+            </AomiButton>
+            <AomiButton
+              variant="primary"
+              className="h-10 w-full"
+              disabled={pending || !verified || (constrained && !askModes.ready)}
+              onClick={() => void decide(true)}
+            >
+              Allow
+            </AomiButton>
+          </div>
+        )}
       </div>
     </AomiSheet>
   );

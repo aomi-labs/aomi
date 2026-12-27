@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import { IdentityMark } from "@/icons/identity-mark";
-import { PackageIcon } from "@/icons/ui-icons";
+import { FlowArrowIcon, PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
 import { useHostAsset } from "@/lib/widget-storage";
@@ -54,7 +54,8 @@ export function PackageMark({
   iconUrl?: string | null;
   className?: string;
 }) {
-  const url = useIcon(iconUrl);
+  const url = useIcon(id === "aomi/workflows" ? null : iconUrl);
+  if (id === "aomi/workflows") return <FlowArrowIcon aria-hidden="true" className={className} />;
   if (!url) {
     return id ? (
       <IdentityMark id={id} kind="package" size={16} className={className} />
@@ -87,8 +88,8 @@ export function PackageTile({
   size?: "row" | "detail";
 }) {
   const detail = size === "detail";
-  const url = useIcon(iconUrl);
-  if (!url && id)
+  const url = useIcon(id === "aomi/workflows" ? null : iconUrl);
+  if (!url && id && id !== "aomi/workflows")
     return <IdentityMark id={id} kind="package" size={detail ? 48 : 32} />;
   return (
     <span
@@ -98,6 +99,7 @@ export function PackageTile({
       )}
     >
       <PackageMark
+        id={id}
         iconUrl={iconUrl}
         className={detail ? "size-10" : "size-6"}
       />

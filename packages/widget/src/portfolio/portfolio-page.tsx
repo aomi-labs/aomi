@@ -411,7 +411,7 @@ function PortfolioContents() {
           <button
             type="button"
             onClick={showHidden}
-            className="type-meta text-aomi-muted hover:text-aomi-fg inline-flex items-center gap-2 self-start py-1"
+            className="type-meta text-aomi-fg bg-aomi-action-tonal hover:bg-aomi-action-tonal-hover rounded-pill inline-flex items-center gap-2 self-start px-3 py-1"
           >
             <EyeSlashIcon aria-hidden className="size-4" /> Hidden tokens
           </button>

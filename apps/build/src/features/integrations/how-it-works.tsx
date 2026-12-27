@@ -73,7 +73,7 @@ function BotFatherGuide({ commands }: { commands: string }) {
               setCopied(true);
               window.setTimeout(() => setCopied(false), 1600);
             }}
-            className="absolute -right-2 -top-2 flex h-6 items-center gap-1 rounded-full border border-[#26343f] bg-[#17212b] px-2 type-label text-white hover:bg-[#1f2c38]"
+            className="absolute -right-2 -top-2 flex h-6 items-center gap-1 rounded-full bg-[#17212b] px-2 type-label text-white hover:bg-[#1f2c38]"
           >
             <CopyIcon className="size-2.5" aria-hidden />
             {copied ? "Copied" : "Copy"}

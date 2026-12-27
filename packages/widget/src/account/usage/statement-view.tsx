@@ -1,5 +1,6 @@
 "use client";
 
+import { aomiButton } from "@/ui/aomi/button";
 import { useState, type ReactNode } from "react";
 import Link from "@/ui/link";
 import type { MonthlyStatement } from "./types";
@@ -99,7 +100,7 @@ export function StatementView() {
               {statement.error ?? "Couldn't load the statement."}{" "}
               <button
                 onClick={statement.retry}
-                className="hover:text-aomi-fg underline underline-offset-2"
+                className={aomiButton({ size: "sm" })}
               >
                 Retry
               </button>

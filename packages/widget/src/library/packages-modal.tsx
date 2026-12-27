@@ -23,7 +23,7 @@ import { useAccountOverview } from "@/account/account-overview";
 import { requestCapabilityMention } from "@/composer/capability-composer/model";
 import { useAomiWalletKit } from "@/wallet/context";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import {
   ModalNav,
@@ -425,7 +425,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
             <span className="truncate">{filters.join(" · ")}</span>
             <button
               type="button"
-              className="text-aomi-accent-strong shrink-0 py-1 font-medium hover:underline"
+              className={aomiButton({ size: "sm" })}
               onClick={() =>
                 pick(() => {
                   setView("all");

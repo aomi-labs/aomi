@@ -284,7 +284,7 @@ function ProviderRail({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2">
+      <div className="bg-aomi-surface flex items-center gap-2 rounded-full px-4 py-2">
         <svg
           viewBox="0 0 24 24"
           className="size-4 text-[#2AABEE]"
@@ -300,7 +300,7 @@ function ProviderRail({
           {channelCount} {channelCount === 1 ? "channel" : "channels"}
         </StatusPill>
       </div>
-      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
+      <div className="bg-aomi-surface flex items-center gap-2 rounded-full px-4 py-2 opacity-55">
         <svg
           viewBox="0 0 24 24"
           className="size-4 text-[#5865F2]"
@@ -312,7 +312,7 @@ function ProviderRail({
         <span className="type-meta">Discord</span>
         <Tag>Soon</Tag>
       </div>
-      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
+      <div className="bg-aomi-surface flex items-center gap-2 rounded-full px-4 py-2 opacity-55">
         <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
           <path
             fill="#E01E5A"

@@ -220,7 +220,7 @@ export function OAuthBootstrapClient() {
               </div>
             )}
             <button
-              className="bg-foreground text-background mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-control px-4 type-control font-medium disabled:opacity-60"
+              className="bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-pill px-4 type-control font-medium disabled:opacity-60"
               disabled={pending || !preview}
               onClick={() => void confirm("widget")}
               type="button"
@@ -236,7 +236,7 @@ export function OAuthBootstrapClient() {
                   type="button"
                   disabled={pending}
                   onClick={() => void confirm("portal")}
-                  className="border-border mt-3 flex h-11 w-full items-center justify-center rounded-control border px-4 type-control font-medium disabled:opacity-60"
+                  className="bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover mt-3 flex h-11 w-full items-center justify-center rounded-pill px-4 type-control font-medium disabled:opacity-60"
                 >
                   Continue as {preview.portal!.name}
                 </button>
@@ -250,7 +250,7 @@ export function OAuthBootstrapClient() {
               type="button"
               disabled={pending}
               onClick={() => window.close()}
-              className="mt-3 h-11 w-full type-control disabled:opacity-60"
+              className="mt-3 h-11 w-full rounded-pill type-control hover:bg-aomi-hover disabled:opacity-60"
             >
               Cancel
             </button>

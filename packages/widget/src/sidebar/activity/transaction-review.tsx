@@ -54,6 +54,11 @@ import {
  * is the last resort. */
 // One line, and never cut: the wallet mark goes first, then the short form.
 const reviewButtonClass = cn(focusRing, "h-9 min-w-0");
+// The pending label shows progress. Keep the ink fill during short waits.
+const pendingButtonClass = cn(
+  reviewButtonClass,
+  "disabled:bg-aomi-action-primary disabled:text-aomi-action-ink",
+);
 // One half of the "Send 1 of 3 | Send all" split button. No size variant:
 // the shared container owns the radius, so the halves stay square.
 const splitSegment = cn(
@@ -222,20 +227,30 @@ export function TransactionReview({
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
-  const warnings = [
+  // Safety findings and simulation messages can describe the same risk.
+  const warnings = Array.from(new Set([
+    ...(request.transactionSafety?.assessment?.findings
+      ?.filter((finding) => finding.severity === "warning")
+      .map((finding) => finding.message) ?? []),
     ...notices,
     ...(messageReview
       ? messageReview.warning
         ? [messageReview.warning]
         : []
       : visibleSimulationWarnings(simulation)),
-  ];
+  ]));
   const simulationFailed =
     simulation?.status === "failed" ||
     simulation?.guards.some((guard) => guard.status === "failed");
-  const failed =
-    !recoveringExistingAttempt &&
-    (eligibility ? eligibility.state !== "eligible" : simulationFailed);
+  // An unresolved check must never activate Send, including a split
+  // approval or external link. It can still resolve while the card is open.
+  const checking = !recoveringExistingAttempt && eligibility?.state === "unresolved";
+  const blocked = !recoveringExistingAttempt &&
+    (eligibility?.state === "blocked" || simulationFailed);
+  const cannotSend = blocked || expired || approveHidden;
+  const timerExplainsStatus = expired && !statusAction &&
+    (status === "This quote expired. Ask for a fresh one." ||
+      status === "Quote expired. Ask for a fresh one.");
   // A signed Solana transaction is still sent; any other sign is a message.
   const signs =
     request.type === "sign" && request.executionKind !== "transaction";
@@ -378,7 +393,7 @@ export function TransactionReview({
       </div>
       {/* The action bar: what is true now, then the one decision. */}
       <div className="border-aomi-border mt-4 border-t pt-4">
-      {status && (
+      {status && !timerExplainsStatus && (
         <p
           role={statusIsError ? "alert" : "status"}
           className="type-meta text-aomi-fg mb-3"
@@ -409,12 +424,12 @@ export function TransactionReview({
           ) : null}
         </p>
       )}
-      {note && !failed ? (
+      {note && !cannotSend ? (
         <p className="type-meta text-aomi-muted mb-3">{note}</p>
       ) : null}
       <footer
         className={
-          failed || approveHidden
+          cannotSend
             ? undefined
             : "grid grid-cols-[auto_minmax(0,1fr)] gap-2"
         }
@@ -423,7 +438,7 @@ export function TransactionReview({
           variant={
             onDismiss
               ? "secondary"
-              : failed || approveHidden
+              : cannotSend
                 ? "danger"
                 : "danger-outline"
           }
@@ -436,17 +451,20 @@ export function TransactionReview({
               ? "Dismiss"
               : rejecting
                 ? "Rejecting…"
-                : failed
+                : cannotSend
                   ? "Reject request"
                   : "Reject"}
           </span>
         </AomiButton>
-        {!failed &&
-          !approveHidden &&
-          (connect ? (
+        {!cannotSend &&
+          (checking ? (
+            <AomiButton variant="primary" className={pendingButtonClass} disabled>
+              Checking…
+            </AomiButton>
+          ) : connect ? (
             <AomiButton
-              variant={connect.variant ?? "secondary"}
-              className={reviewButtonClass}
+              variant="primary"
+              className={pendingButtonClass}
               onClick={connect.onClick}
               disabled={approving || connect.disabled}
             >
@@ -457,7 +475,7 @@ export function TransactionReview({
               <button
                 type="button"
                 onClick={onApprove}
-                disabled={approveDisabled || expired}
+                disabled={approveDisabled}
                 aria-label={label[0]}
                 title={label[0]}
                 className={`${splitSegment} min-w-0 flex-1`}
@@ -471,7 +489,7 @@ export function TransactionReview({
               <button
                 type="button"
                 onClick={onApproveAll}
-                disabled={approveDisabled || approveAllDisabled || expired}
+                disabled={approveDisabled || approveAllDisabled}
                 className={splitSegment}
               >
                 Send all
@@ -495,9 +513,9 @@ export function TransactionReview({
           ) : (
             <AomiButton
               variant="primary"
-              className={reviewButtonClass}
+              className={sending ? pendingButtonClass : reviewButtonClass}
               onClick={onApprove}
-              disabled={busy || approveDisabled || expired}
+              disabled={busy || approveDisabled}
               aria-label={sending ? busyLabel : label[0]}
               title={sending ? busyLabel : label[0]}
             >

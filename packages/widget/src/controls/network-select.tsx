@@ -205,11 +205,10 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
           {shown.map((network, index) => (
             <li
               key={network.key}
-              title={`${network.name} · ${network.description}`}
               style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }}
-              className="group/network border-aomi-border-soft hover:border-aomi-muted-soft hover:bg-aomi-hover animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 transition-colors duration-slow motion-reduce:animate-none motion-reduce:transition-none"
+              className="bg-aomi-surface animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 transition-colors duration-slow motion-reduce:animate-none motion-reduce:transition-none"
             >
-              <span className="text-aomi-muted type-label flex size-5 shrink-0 items-center justify-center font-semibold uppercase transition-transform duration-base ease-aomi group-hover/network:rotate-[-8deg] group-hover/network:scale-110 motion-reduce:transition-none">
+              <span className="text-aomi-muted type-label flex size-5 shrink-0 items-center justify-center font-semibold uppercase">
                 {network.Icon ? (
                   <network.Icon className="size-4" />
                 ) : (
@@ -218,6 +217,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
               </span>
               <span className="text-aomi-fg whitespace-nowrap type-label">
                 {network.name}
+                <span className="sr-only"> · {network.description}</span>
               </span>
             </li>
           ))}

@@ -1,3 +1,4 @@
+import { aomiButton } from "@aomi-labs/widget/host-composition";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -11,8 +12,6 @@ type Project = {
   revoked_at: string | null;
 };
 const endpoint = "/api/developer/projects";
-const button =
-  "rounded-control border px-3 py-2 type-control font-medium disabled:opacity-50 cursor-pointer";
 async function request(body?: object) {
   const response = await fetch(
     endpoint,
@@ -95,7 +94,7 @@ function Projects() {
           <code data-private className="block select-all break-all type-address">
             {secret}
           </code>
-          <button className={button + " mt-4"} onClick={() => setSecret("")}>
+          <button className={aomiButton({ className: "mt-4" })} onClick={() => setSecret("")}>
             I’ve saved it
           </button>
         </section>
@@ -118,7 +117,7 @@ function Projects() {
           });
         }}
       >
-        <label className="flex-1 type-row">
+        <label className="min-w-40 flex-1 type-row">
           Project name
           <input
             className="type-control mt-2 block w-full rounded-control border px-3 py-2"
@@ -139,7 +138,7 @@ function Projects() {
         </label>
         <button
           disabled={busy || !!secret}
-          className={button + " bg-foreground text-background"}
+          className={aomiButton({ variant: "primary" })}
         >
           Create key
         </button>
@@ -161,7 +160,7 @@ function Projects() {
             ["Rotate", "Revoke"].map((action) => (
               <button
                 key={action}
-                className={button}
+                className={aomiButton({ variant: action === "Revoke" ? "danger" : "secondary" })}
                 disabled={busy || !!secret}
                 onClick={() => {
                   if (

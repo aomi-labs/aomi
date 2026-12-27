@@ -57,7 +57,7 @@ export function DisconnectConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="border-aomi-border text-aomi-muted hover:text-aomi-fg h-9 rounded-full border px-3.5 type-control font-medium transition-colors disabled:opacity-50"
+            className="text-aomi-fg hover:bg-aomi-hover h-9 rounded-full px-3.5 type-control font-medium transition-colors disabled:opacity-50"
           >
             Cancel
           </button>
@@ -65,11 +65,7 @@ export function DisconnectConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className={`${
-              signingOut
-                ? "bg-aomi-danger text-aomi-on-danger"
-                : "bg-aomi-fg text-aomi-bg"
-            } h-9 rounded-full px-3.5 type-meta font-semibold transition-opacity hover:opacity-90 disabled:opacity-50`}
+            className="bg-aomi-action-danger-bg text-aomi-action-danger-fg hover:bg-aomi-action-danger-hover h-9 rounded-full px-3.5 type-meta font-semibold transition-colors disabled:opacity-50"
           >
             {busy ? busyLabel : actionLabel}
           </button>
