@@ -134,6 +134,19 @@ const settle = async (call: Call | undefined, response: PortfolioUpdate) => {
 };
 
 const A = "0x00000000000000000000000000000000000000a1";
+
+/** Opens Portfolio for `A` with `commits`; the result swaps them in. */
+const openWith = async (commits: typeof runtime.commits) => {
+  runtime = { commits };
+  const view = mount();
+  act(() => ctx.watch(A));
+  act(() => go("portfolio"));
+  await settle(calls[0], answer([A], "full"));
+  return (next: typeof runtime.commits) => {
+    runtime = { commits: next };
+    view.rerender(tree());
+  };
+};
 const B = "0x00000000000000000000000000000000000000b2";
 
 beforeEach(() => {
@@ -550,49 +563,34 @@ describe("when the stored answer is enough", () => {
     expect(calls).toHaveLength(4);
   });
 
-  it("refreshes once for a commit receipt and once when a transaction confirms", async () => {
-    const receipt = (status: string) => ({
-      commit_id: "r",
-      state: "confirmed",
-      service_receipt: { request_id: "r", status, portfolio_changed: true },
+  it("refreshes again when an already signed action settles without a model tool", async () => {
+    const signed = { commit_id: "a", state: "confirmed" };
+    const update = await openWith([
+      { ...signed, continuation: { state: "pending" } },
+    ]);
+    update([{ ...signed, continuation: { state: "completed" } }]);
+    expect(calls[1]).toMatchObject({
+      stored: false,
+      confirmed: true,
+      addresses: [A],
     });
-    const update = (commits: typeof runtime.commits) => {
-      runtime = { commits };
-      view.rerender(tree());
-    };
-    runtime = {
-      commits: [
-        { commit_id: "r", state: "submitted" },
-        { commit_id: "t", state: "submitted" },
-      ],
-    };
-    const view = mount();
-    act(() => ctx.watch(A));
-    act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "full"));
-    const t = { commit_id: "t", state: "submitted" };
-    update([receipt("filled"), t]);
-    expect(calls).toHaveLength(2);
+  });
+
+  it("refreshes once per status of a commit's own receipt", async () => {
+    const receipt = (status: string) => [
+      {
+        commit_id: "r",
+        state: "confirmed",
+        service_receipt: { request_id: "r", status, portfolio_changed: true },
+      },
+    ];
+    const update = await openWith([{ commit_id: "r", state: "submitted" }]);
+    update(receipt("filled"));
     expect(calls[1]).toMatchObject({ stored: false, confirmed: true });
-    await settle(calls[1], answer([A], "full"));
-    update([receipt("filled"), t]);
+    update(receipt("filled"));
     expect(calls).toHaveLength(2);
-    update([receipt("closed"), t]);
+    update(receipt("closed"));
     expect(calls).toHaveLength(3);
-    await settle(calls[2], answer([A], "full"));
-    const confirmed = { commit_id: "t", state: "confirmed" };
-    update([
-      receipt("closed"),
-      { ...confirmed, continuation: { state: "pending" } },
-    ]);
-    expect(calls).toHaveLength(4);
-    expect(calls[3]).toMatchObject({ stored: false, confirmed: true });
-    await settle(calls[3], answer([A], "full"));
-    update([
-      receipt("closed"),
-      { ...confirmed, continuation: { state: "completed" } },
-    ]);
-    expect(calls).toHaveLength(4);
   });
 
   it("reads fresh after a transaction of this chat confirms", async () => {
