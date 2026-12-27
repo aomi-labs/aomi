@@ -39,7 +39,7 @@ test("signed-in chat, account, settings, and usage surfaces match visual contrac
   await expect(page).toHaveScreenshot("completed-chat.png", screenshot());
 
   await page.getByRole("button", { name: "Open account menu" }).click();
-  const menu = page.getByRole("menu", { name: "Account menu" });
+  const menu = page.getByRole("dialog", { name: "Account menu" });
   await expect(menu).toBeVisible();
   await expect(menu).toHaveScreenshot("account-menu.png", screenshot());
 
@@ -67,7 +67,7 @@ test("signed-in chat, account, settings, and usage surfaces match visual contrac
 
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page
-    .getByRole("menu", { name: "Account menu" })
+    .getByRole("dialog", { name: "Account menu" })
     .getByRole("button", { name: "Settings", exact: true })
     .click();
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });

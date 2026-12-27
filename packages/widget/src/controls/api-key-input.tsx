@@ -90,7 +90,7 @@ const ApiKeyDialog = memo(function ApiKeyDialog({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                className="absolute right-1 top-1/2 size-7 -translate-y-1/2 p-0"
                 onClick={() => setShowKey(!showKey)}
                 aria-label={showKey ? "Hide Agent key" : "Show Agent key"}
               >

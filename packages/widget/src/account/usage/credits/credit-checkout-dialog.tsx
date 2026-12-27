@@ -40,7 +40,7 @@ import { useWidgetOverlay } from "@/ui/widget-scope";
 import { createWidgetX402Client } from "@/wallet/payment-client";
 import { useAomiWalletKit } from "@/wallet/context";
 import { cn } from "@/lib/cn";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { SectionHeader } from "@/ui/aomi/section-header";
@@ -391,17 +391,18 @@ export function CreditCheckoutDialog({
   const locked = busy || fundingEvent !== null;
   const back =
     step !== "amount" && !locked ? (
-      <button
-        type="button"
+      <AomiButton
+        variant="ghost"
+        size="icon-sm"
         aria-label="Back"
         onClick={() => {
           setError(null);
           setStep(step === "method" || !bothRails ? "amount" : "method");
         }}
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex"
       >
         <CaretLeftIcon className="size-4" />
-      </button>
+      </AomiButton>
     ) : undefined;
 
   let header: { title: string; description: string };
@@ -442,7 +443,7 @@ export function CreditCheckoutDialog({
         </AomiButton>
         <button
           type="button"
-          className="type-meta text-aomi-muted hover:text-aomi-fg"
+          className={aomiButton({ size: "sm" })}
           onClick={reset}
         >
           Add more
@@ -498,20 +499,21 @@ export function CreditCheckoutDialog({
           </label>
           <div className="flex flex-wrap justify-center gap-1.5">
             {PRESETS.map((value) => (
-              <button
+              <AomiButton
                 key={value}
-                type="button"
+                variant="ghost"
                 aria-pressed={Number(dollars) === value}
                 onClick={() => setDollars(String(value))}
                 className={cn(
-                  "rounded-control h-8 border px-3 type-meta font-medium transition-colors",
+                  "type-meta px-3",
                   Number(dollars) === value
-                    ? "border-aomi-accent-outline bg-aomi-accent-tint"
-                    : "border-aomi-border hover:bg-aomi-hover",
+                    ? "bg-aomi-accent-subtle hover:bg-aomi-accent-subtle"
+                    : "bg-aomi-surface hover:bg-aomi-hover",
                 )}
               >
-                ${value}
-              </button>
+                {Number(dollars) === value ? <CheckIcon aria-hidden /> : null}
+                {`$${value}`}
+              </AomiButton>
             ))}
           </div>
         </div>
@@ -597,7 +599,7 @@ export function CreditCheckoutDialog({
           <button
             type="button"
             onClick={() => setStep("amount")}
-            className="hover:text-aomi-fg underline underline-offset-2"
+            className={aomiButton({ size: "sm" })}
           >
             Change amount
           </button>
@@ -676,23 +678,24 @@ export function CreditCheckoutDialog({
               className="flex flex-wrap gap-1.5"
             >
               {networks.map((option) => (
-                <button
+                <AomiButton
                   key={option.network}
-                  type="button"
+                  variant="ghost"
                   role="radio"
                   aria-checked={option.network === network}
                   disabled={locked}
                   onClick={() => setNetwork(option.network)}
                   className={cn(
-                    "rounded-control flex h-8 items-center gap-1.5 border px-2.5 type-meta transition-colors disabled:opacity-50",
+                    "flex px-3 type-meta font-normal",
                     option.network === network
-                      ? "border-aomi-accent-outline bg-aomi-accent-tint font-medium"
-                      : "border-aomi-border hover:bg-aomi-hover",
+                      ? "bg-aomi-accent-subtle hover:bg-aomi-accent-subtle font-medium"
+                      : "bg-aomi-surface hover:bg-aomi-hover",
                   )}
                 >
+                  {option.network === network ? <CheckIcon aria-hidden /> : null}
                   <ChainIcon network={option.network} size={14} />
                   {option.name}
-                </button>
+                </AomiButton>
               ))}
             </div>
           </section>
@@ -842,7 +845,7 @@ export function CreditCheckoutDialog({
               <button
                 type="button"
                 disabled={busy}
-                className="type-meta text-aomi-muted hover:text-aomi-fg"
+                className={aomiButton({ variant: "ghost", size: "sm" })}
                 onClick={() => void cancel()}
               >
                 Cancel this payment

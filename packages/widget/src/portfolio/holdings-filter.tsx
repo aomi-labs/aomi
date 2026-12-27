@@ -1,3 +1,4 @@
+import { aomiButton } from "@/ui/aomi/button";
 import { tokenChainLabel } from "@aomi-labs/client";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
@@ -191,7 +192,7 @@ export function HoldingsFilter({
           Filters
           <button
             type="button"
-            className="text-aomi-muted hover:text-aomi-fg disabled:opacity-40"
+            className={aomiButton({ size: "sm" })}
             disabled={!count}
             onClick={() => {
               onChange(allHoldings);

@@ -958,7 +958,7 @@ function GroupHeader({
               onClick={onToggle}
               className={cn(
                 focusRing,
-                "text-aomi-muted group-hover/header:text-aomi-fg rounded-control flex size-7 items-center justify-center transition-colors after:absolute after:inset-0 after:content-['']",
+                "text-aomi-muted hover:bg-aomi-hover rounded-full flex size-7 items-center justify-center transition-colors after:absolute after:inset-0 after:content-['']",
               )}
             >
               <CaretDownIcon
@@ -1032,7 +1032,7 @@ function ShowSome({
           onClick={() => setAll(!all)}
           className={cn(
             focusRing,
-            "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-1 flex w-fit items-center gap-2 py-1 transition-colors motion-reduce:transition-none",
+            "type-meta text-aomi-fg bg-aomi-action-tonal hover:bg-aomi-action-tonal-hover rounded-pill px-3 mt-1 flex w-fit items-center gap-2 py-1 transition-colors motion-reduce:transition-none",
           )}
         >
           <span aria-hidden="true">⋯</span>

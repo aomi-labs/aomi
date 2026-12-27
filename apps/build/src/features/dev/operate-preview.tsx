@@ -3,6 +3,7 @@
 // (goal-digger: SVM, playground-example: SVM+EVM, geckoterminal: EVM) in the
 // exact Build API wire shape. Only the agent drill-down remains a design mock.
 
+import { NavigationTab } from "@aomi-labs/widget/controls";
 import { Suspense, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { GitHubSessionProvider } from "@/components/control-plane/github-session-context";
@@ -431,18 +432,14 @@ export default function DevOperatePreview() {
     <GitHubSessionProvider>
       <div className="border-aomi-border mx-auto flex w-full max-w-7xl gap-2 border-b px-4 pt-4 sm:px-6 lg:px-8">
         {KINDS.map((k) => (
-          <button
+          <NavigationTab
             key={k}
-            type="button"
+            active={k === kind}
             onClick={() => setKind(k)}
-            className={`rounded-t-control px-3 py-1.5 type-control capitalize ${
-              k === kind
-                ? "bg-aomi-raised text-aomi-fg border-aomi-border border border-b-0"
-                : "text-aomi-muted"
-            }`}
+            className="capitalize"
           >
             {k}
-          </button>
+          </NavigationTab>
         ))}
       </div>
       {/* Harness-only: clicking any agent card opens its drill-down mock. */}

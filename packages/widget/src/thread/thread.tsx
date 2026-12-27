@@ -169,13 +169,13 @@ const ThreadBody = memo(function ThreadBody({
             <MotionConfig reducedMotion="user">
               <ThreadPrimitive.Root
                 data-restoring={restoring || undefined}
-                className="aui-root aui-thread-root @container bg-aomi-bg text-aomi-fg relative flex h-full flex-col data-[restoring]:[&_.animate-in]:animate-none"
+                className="aui-root aui-thread-root bg-aomi-bg text-aomi-fg @container relative flex h-full flex-col data-[restoring]:[&_.animate-in]:animate-none"
                 style={{
                   ["--thread-max-width" as string]: "45rem",
                 }}
               >
-                <div className="@[900px]:flex-row relative flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <div className="aui-chat-column @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)] flex min-h-0 min-w-0 max-w-full flex-1 flex-col">
+                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
+                  <div className="aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]">
                     {onboarding ? (
                       <PagedTranscript
                         viewportProps={viewportProps}
@@ -185,7 +185,7 @@ const ThreadBody = memo(function ThreadBody({
                       <ThreadPrimitive.Viewport
                         {...viewportProps}
                         data-testid={testIds.messageList}
-                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
+                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
                       >
                         <Transcript />
                       </ThreadPrimitive.Viewport>
@@ -295,7 +295,7 @@ function PagedTranscript({
         !(target instanceof HTMLElement) ||
         target.isContentEditable ||
         target.closest(
-          'input, textarea, select, [role="slider"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="menu"]',
+          'input, textarea, select, [role="slider"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="menu"], [role="dialog"]',
         ) ||
         document.querySelector('[aria-modal="true"], dialog[open]')
       )
@@ -368,8 +368,8 @@ function PagedTranscript({
           </AomiButton>
         </ThreadListPrimitive.New>
         <AomiButton
-          variant="ghost"
-          className="bg-aomi-bg border-aomi-border col-start-3 h-10 justify-self-end px-4"
+          variant="secondary"
+          className="col-start-3 h-10 justify-self-end px-4"
           onClick={() => {
             onboarding.onInvite("started");
             requestWalletPickerOpen();
@@ -386,7 +386,7 @@ function PagedTranscript({
         onScroll={(e) => scroll.current.set(index, e.currentTarget.scrollTop)}
         scrollToBottomOnInitialize={false}
         scrollToBottomOnThreadSwitch={false}
-        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
+        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
         onTouchStart={(e) => {
           const touch = e.touches[0];
           const target = e.target as Element;
@@ -554,7 +554,7 @@ const ThreadScrollToBottom: FC = () => {
         tooltip="Scroll to bottom"
         variant="outline"
         /* z-10: local stacking, the button above the messages. */
-        className="aui-thread-scroll-to-bottom dark:bg-background dark:hover:bg-accent absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
+        className="aui-thread-scroll-to-bottom absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
       >
         <ArrowDownIcon />
       </TooltipIconButton>
@@ -579,9 +579,14 @@ const ThreadWelcome: FC = () => {
     return (
       <section className="aui-ideas" aria-labelledby="aui-ideas-title">
         {onboarding.suggestions.length > 0 && (
-          <p className="aui-ideas-kicker">Ideas from today’s markets</p>
+          <p className="aui-ideas-kicker type-eyebrow text-aomi-muted mb-3">
+            Ideas from today’s markets
+          </p>
         )}
-        <h1 id="aui-ideas-title">
+        <h1
+          id="aui-ideas-title"
+          className="type-title-page text-balance [overflow-wrap:anywhere]"
+        >
           {onboarding.headline ?? "What do you want to do today?"}
         </h1>
         <ThreadSuggestions />
@@ -677,59 +682,66 @@ const ThreadSuggestions: FC = () => {
           {onboarding.suggestions.map(
             ({ label, prompt, topic, context, source, url }) => (
               <div key={prompt} className="aui-idea-card">
-              <button
-                type="button"
-                className="aui-idea"
-                aria-label={label}
-                disabled={
-                  busy || sendDisabled || safety?.busy || Boolean(hostError)
-                }
-                onClick={async () => {
-                  if (safety?.hasHeld() && !(await safety.commitHeld())) return;
-                  onboarding.onSuggestion?.();
-                  thread.append({
-                    role: "user",
-                    content: [
-                      {
-                        type: "text",
-                        text: ideaMessage({
-                          label,
-                          prompt,
-                          context,
-                          source,
-                          url,
-                        }),
-                      },
-                    ],
-                  });
-                }}
-              >
-                {(topic || context) && (
-                  <span className="aui-idea-info">
-                    {topic && <span className="aui-idea-topic">{topic}</span>}
-                    <span>{context}</span>
-                  </span>
-                )}
-                <span className="aui-idea-title">{label}</span>
-                {prompt !== label && (
-                  <span className="type-meta text-aomi-muted">{prompt}</span>
-                )}
-                <span className="aui-idea-info">
-                  <span>{source}</span>
-                  <ArrowRightIcon className="size-5" />
-                </span>
-              </button>
-              {url && (
-                <a
-                  className="aui-idea-link"
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  aria-label={`Read the story: ${label}`}
+                <button
+                  type="button"
+                  className="aui-idea rounded-card focus-visible:outline-aomi-ring focus-visible:outline-2"
+                  aria-label={label}
+                  disabled={
+                    busy || sendDisabled || safety?.busy || Boolean(hostError)
+                  }
+                  onClick={async () => {
+                    if (safety?.hasHeld() && !(await safety.commitHeld()))
+                      return;
+                    onboarding.onSuggestion?.();
+                    thread.append({
+                      role: "user",
+                      content: [
+                        {
+                          type: "text",
+                          text: ideaMessage({
+                            label,
+                            prompt,
+                            context,
+                            source,
+                            url,
+                          }),
+                        },
+                      ],
+                    });
+                  }}
                 >
-                  Story: {new URL(url).hostname.replace(/^www\./, "")}
-                </a>
-              )}
+                  {(topic || context) && (
+                    <span className="aui-idea-info type-address text-aomi-muted">
+                      {topic && (
+                        <span className="aui-idea-topic type-eyebrow text-aomi-accent-strong">
+                          {topic}
+                        </span>
+                      )}
+                      <span>{context}</span>
+                    </span>
+                  )}
+                  <span className="aui-idea-title type-section-page text-balance [overflow-wrap:anywhere]">
+                    {label}
+                  </span>
+                  {prompt !== label && (
+                    <span className="type-meta text-aomi-muted">{prompt}</span>
+                  )}
+                  <span className="aui-idea-info type-address text-aomi-muted">
+                    <span>{source}</span>
+                    <ArrowRightIcon className="size-5" />
+                  </span>
+                </button>
+                {url && (
+                  <a
+                    className="aui-idea-link"
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    aria-label={`Read the story: ${label}`}
+                  >
+                    Story: {new URL(url).hostname.replace(/^www\./, "")}
+                  </a>
+                )}
               </div>
             ),
           )}
@@ -740,8 +752,8 @@ const ThreadSuggestions: FC = () => {
           </p>
         )}
         <AomiButton
-          className="bg-aomi-bg border-aomi-border h-10 px-4"
-          variant="ghost"
+          className="h-10 px-4"
+          variant="secondary"
           onClick={onboarding.refresh}
           disabled={busy || onboarding.loading}
         >
@@ -755,17 +767,16 @@ const ThreadSuggestions: FC = () => {
           <div className="aui-intent-track">
             {[0, 1].map((copy) =>
               INTENT_RAIL.map(([text, level]) => (
-                <button
-                  type="button"
+                <AomiButton
                   key={`${copy}-${text}`}
-                  className="aui-intent"
+                  className="aui-intent h-11 gap-2 px-4"
                   data-level={level}
                   tabIndex={copy ? -1 : undefined}
                   aria-hidden={copy ? true : undefined}
                   onClick={() => composerRuntime.setText(text)}
                 >
                   {text}
-                </button>
+                </AomiButton>
               )),
             )}
           </div>
@@ -850,7 +861,7 @@ const ThreadSuggestions: FC = () => {
             <div
               key={duplicate ? "duplicate" : "primary"}
               className={cn(
-                "aui-thread-welcome-suggestions-group @max-md:gap-1 mx-auto flex w-full max-w-[620px] flex-wrap justify-center gap-x-3 gap-y-1.5",
+                "aui-thread-welcome-suggestions-group mx-auto flex w-full max-w-[620px] flex-wrap justify-center gap-x-3 gap-y-1.5 @max-md:gap-1",
                 duplicate && "aui-thread-welcome-suggestions-duplicate hidden",
               )}
               aria-hidden={duplicate || undefined}
@@ -862,7 +873,7 @@ const ThreadSuggestions: FC = () => {
                   exit={{ opacity: 0, y: 20 }}
                   transition={{ delay: 0.05 * index }}
                   key={`suggested-action-${row.id}-${duplicate ? "duplicate" : "primary"}-${suggestedAction.label}`}
-                  className="aui-thread-welcome-suggestion-display @max-md:[&:nth-child(n+5)]:hidden @max-xs:[&:nth-child(n+4)]:hidden"
+                  className="aui-thread-welcome-suggestion-display @max-xs:[&:nth-child(n+4)]:hidden @max-md:[&:nth-child(n+5)]:hidden"
                 >
                   <ThreadPrimitive.Suggestion
                     prompt={suggestedAction.action}
@@ -883,7 +894,7 @@ const ThreadSuggestions: FC = () => {
                     <button
                       type="button"
                       tabIndex={duplicate ? -1 : undefined}
-                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control @max-md:type-meta @max-md:gap-1 @max-md:px-2 flex h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-[11px] transition-colors"
+                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control @max-md:type-meta flex h-[34px] items-center gap-2 rounded-full px-[11px] whitespace-nowrap transition-colors @max-md:gap-1 @max-md:px-2"
                       aria-label={suggestedAction.action}
                     >
                       <suggestedAction.icon className="size-4 shrink-0" />
@@ -950,7 +961,7 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
               reply={reply}
               placeholder={reply?.placeholder ?? placeholder}
               className={cn(
-                "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent pb-2 pt-1.5 outline-none",
+                "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",
                 // On the question's left edge while it answers one.
                 reply ? "px-5" : "px-4",
               )}
@@ -1010,7 +1021,7 @@ const ComposerSafetyStatus: FC = () => {
     return (
       <p
         role="alert"
-        className="text-aomi-danger type-meta break-words px-4 pb-3"
+        className="text-aomi-danger type-meta px-4 pb-3 break-words"
       >
         {safety.error}
       </p>
@@ -1024,7 +1035,7 @@ const Composer: FC = () => {
   return (
     <div
       className={cn(
-        "aui-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] shrink-0 flex-col gap-4 overflow-visible px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 md:pb-6",
+        "aui-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] shrink-0 flex-col gap-4 overflow-visible px-4 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-6",
         // The guest page draws its background behind the composer.
         onboarding ? "relative" : "bg-aomi-bg",
       )}
@@ -1052,7 +1063,7 @@ const CapabilityPickerButton: FC = () => {
       title={label}
       onMouseDown={(event) => event.preventDefault()}
       onClick={openCapabilityPicker}
-      className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control flex size-8 shrink-0 items-center justify-center transition-colors"
+      className="text-aomi-muted hover:bg-aomi-hover flex size-8 shrink-0 items-center justify-center rounded-full transition-colors"
     >
       <PlusIcon className="size-4" />
     </button>
@@ -1083,7 +1094,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
     !aomiRuntime.isSubmitting;
 
   return (
-    <div className="aui-composer-action-wrapper relative mx-1 mb-3 mt-2 flex min-h-[38px] items-center gap-1">
+    <div className="aui-composer-action-wrapper relative mx-1 mt-2 mb-3 flex min-h-[38px] items-center gap-1">
       {/* Inline controls — horizontally scrollable on mobile */}
       {composerControl.enabled && !onboarding && (
         <ComposerControls
@@ -1107,7 +1118,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
               variant="default"
               size="icon"
               data-testid={testIds.send}
-              className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) duration-fast mr-2 size-8 shrink-0 rounded-full p-1 transition-colors md:mr-2.5"
+              className="aui-composer-send duration-fast mr-2 size-8 shrink-0 rounded-full p-1 transition-colors md:mr-2.5"
               aria-label="Send message"
               // Focus stays in the input. Send swaps this button for Stop, and
               // removing the focused element restyles the page inside the click.
@@ -1166,7 +1177,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
             size="icon"
             aria-label="Submit answer"
             disabled={Boolean(aomiRuntime?.isStopping)}
-            className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
+            className="aui-composer-send mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
           >
             <ArrowUpIcon className="size-4" />
           </Button>
@@ -1386,7 +1397,7 @@ const AssistantActionBar: FC = () => {
       hideWhenRunning
       autohide={touchActions ? "never" : "not-last"}
       autohideFloat="single-branch"
-      className="aui-assistant-action-bar-root animate-in fade-in text-aomi-muted data-floating:absolute data-floating:rounded-control data-floating:border data-floating:bg-aomi-raised data-floating:p-1 duration-slow -ml-1 flex items-center gap-3.5 pt-0.5 motion-reduce:animate-none"
+      className="aui-assistant-action-bar-root animate-in fade-in text-aomi-muted data-floating:rounded-control data-floating:bg-aomi-raised duration-slow -ml-1 flex items-center gap-3.5 pt-0.5 data-floating:absolute data-floating:border data-floating:p-1 motion-reduce:animate-none"
     >
       <ActionBarPrimitive.Copy asChild>
         <Button
@@ -1456,7 +1467,7 @@ const UserMessage: FC = () => {
         data-role="user"
         data-testid={testIds.userMessage}
       >
-        <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0 max-w-[32rem] justify-self-end">
+        <div className="aui-user-message-content-wrapper relative col-start-2 max-w-[32rem] min-w-0 justify-self-end">
           <div
             ref={content}
             onCopy={(event) => copySelection(event, scope)}
@@ -1471,7 +1482,7 @@ const UserMessage: FC = () => {
             )}
           </div>
           {!isEmpty && (
-            <div className="aui-user-action-bar-wrapper absolute left-0 top-1/2 -translate-x-full -translate-y-1/2 pr-2">
+            <div className="aui-user-action-bar-wrapper absolute top-1/2 left-0 -translate-x-full -translate-y-1/2 pr-2">
               <UserActionBar
                 copy={() => copyMessage(content.current!, scope)}
               />
@@ -1509,7 +1520,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
       <Button
         variant="ghost"
         size="icon"
-        className="aui-button-icon text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
+        className="aui-button-icon text-aomi-muted size-7 rounded-full p-0 transition-colors"
         aria-label={copied ? "Copied" : "Copy message"}
         onClick={() =>
           void copy().then(
@@ -1528,7 +1539,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
         <Button
           variant="ghost"
           size="icon"
-          className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
+          className="aui-button-icon aui-user-action-edit text-aomi-muted size-7 rounded-full p-0 transition-colors"
           aria-label="Edit"
           data-testid={testIds.editMessage}
         >
@@ -1544,13 +1555,13 @@ const EditComposer: FC = () => {
   return (
     <div className="aui-edit-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-4 px-2 first:mt-4">
       <EditCapabilityComposerProvider>
-        <ComposerPrimitive.Root className="aui-edit-composer-root border-aomi-border bg-aomi-surface-2 max-w-7/8 rounded-card ml-auto flex w-full flex-col border pt-3">
+        <ComposerPrimitive.Root className="aui-edit-composer-root border-aomi-border bg-aomi-surface-2 rounded-card ml-auto flex w-full max-w-7/8 flex-col border pt-3">
           <CapabilityMentionInput
             placeholder=""
             ariaLabel="Edit message"
             originalHints={originalHints}
             testId={testIds.editComposerInput}
-            className="aui-edit-composer-input text-aomi-fg placeholder:text-aomi-muted type-control min-h-[60px] w-full resize-none whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 outline-none"
+            className="aui-edit-composer-input text-aomi-fg placeholder:text-aomi-muted type-control min-h-[60px] w-full resize-none bg-transparent px-4 pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none"
             autoFocus
           />
 
@@ -1568,7 +1579,7 @@ const EditComposer: FC = () => {
             <ComposerPrimitive.Send asChild>
               <Button
                 size="sm"
-                className="bg-aomi-fg text-aomi-bg hover:bg-aomi-fg type-control rounded-full transition-opacity hover:opacity-90"
+                className="type-control"
                 aria-label="Save and resend"
               >
                 Save and resend

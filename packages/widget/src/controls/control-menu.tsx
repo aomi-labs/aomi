@@ -5,7 +5,7 @@ import { useCallback, useRef, useState, type FC, type ReactNode } from "react";
 import { CaretDownIcon, CheckIcon } from "@/icons/ui-icons";
 
 export const controlSelectTriggerClass =
-  "text-aomi-fg hover:bg-aomi-hover rounded-control h-8 min-w-0 gap-1.5 px-2.5 type-meta";
+  "text-aomi-fg hover:bg-aomi-hover rounded-pill h-8 min-w-0 gap-1.5 px-2.5 type-meta";
 
 export const composerSelectTriggerClass = cn(
   controlSelectTriggerClass,

@@ -16,6 +16,7 @@ import { Motif } from "@/ui/aomi/motif";
 
 import {
   useChatViewFlag,
+  useOptionalAomiRuntime,
   useChatView,
   type TaskRunState,
 } from "@aomi-labs/react";
@@ -40,6 +41,7 @@ import {
 } from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
+import { traceSucceeded } from "./trace-outcome";
 import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 
 /** Interstitial prose and tool progress share one chronological trace. */
@@ -337,6 +339,20 @@ export const WorkingTrace: FC<{
       total + (item.kind === "note" ? 0 : Math.max(1, childStepCount(item))),
     0,
   );
+  const commits = useOptionalAomiRuntime()?.commits;
+  const working = leaving || (outcome === "running" && !waiting);
+  // Asked only once the turn has settled, so a streaming reply never pays for it.
+  const found =
+    outcome === "complete" &&
+    !waiting &&
+    !paused &&
+    !running &&
+    traceSucceeded({
+      items,
+      commits,
+      events: phaseEvents,
+      turnIds: phaseTurnIds,
+    });
   const foldable = segments.length > 0;
 
   return (
@@ -365,6 +381,7 @@ export const WorkingTrace: FC<{
               setOpen((value) => !value);
             }}
             aria-expanded={foldable ? open : undefined}
+            aria-description={found && duration ? `Worked for ${duration}` : undefined}
             className={cn(
               "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg type-row relative flex min-h-7 items-center gap-2.5 text-left font-normal duration-500 motion-reduce:animate-none",
               running || leaving
@@ -389,14 +406,17 @@ export const WorkingTrace: FC<{
             )}
             <span
               className={cn(
-                "block min-w-0 shrink-0 transition-[opacity,translate] duration-[420ms] ease-[cubic-bezier(.22,.8,.26,1)] motion-reduce:transition-none",
+                "flex items-center gap-2 min-w-0 shrink-0 transition-[opacity,translate] duration-[420ms] ease-[cubic-bezier(.22,.8,.26,1)] motion-reduce:transition-none",
                 sending
                   ? "-translate-x-1 opacity-0"
                   : "translate-x-0 opacity-100 delay-100",
               )}
             >
+              {(working || found) && (
+                <Motif name="orbit" state={working ? "working" : "still"} className="text-aomi-muted" />
+              )}
               <Swap
-                id={leaving ? "running" : waiting ? "waiting" : outcome}
+                id={working || found ? "work" : waiting ? "waiting" : outcome}
                 className="shrink-0"
               >
                 {waiting && !leaving ? (
@@ -408,16 +428,13 @@ export const WorkingTrace: FC<{
                     {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Motif name="orbit" state="working" className="text-aomi-muted" />
-                    <span className="aui-working-shimmer font-medium">
-                      Working
-                    </span>
+                  <span className="aui-working-shimmer font-medium">
+                    Working
                   </span>
                 ) : (
                   <span className="text-aomi-muted group-hover/head:text-aomi-fg transition-colors">
-                    {doneLabel ?? (duration ? "Worked for" : "Worked it out")}
-                    {duration && (
+                    {found ? "Worked it out" : doneLabel ?? (duration ? "Worked for" : "Finished")}
+                    {!found && duration && (
                       <>
                         {doneLabel ? " after " : " "}
                         <span className="text-aomi-fg font-medium">
@@ -448,7 +465,7 @@ export const WorkingTrace: FC<{
                 data-flip="steps"
                 className="text-aomi-muted type-meta type-figure"
               >
-                {stepCount} {stepCount === 1 ? "step" : "steps"}
+                {found && "· "}{stepCount} {stepCount === 1 ? "step" : "steps"}
               </span>
             )}
             {foldable && !sending && (

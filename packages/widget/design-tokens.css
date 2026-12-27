@@ -26,6 +26,8 @@
   --aomi-panel: #ffffff; /* menus, modals, panels */
   --aomi-ink: #1c171d; /* body text */
   --aomi-g0: #faf8f6;
+  --aomi-sidebar-hover: #efece8;
+  --aomi-sidebar-selected: #e4e0db;
   --aomi-g1: #f3f1ed;
   --aomi-g1-soft: #f6f4f1; /* the light hover on rows and icon buttons */
   --aomi-g2: #eeebe6;
@@ -125,9 +127,9 @@
   --aomi-text-display-lh: 2.25rem;
   --aomi-text-amount: 2rem; /* 32, hero amounts */
   --aomi-text-amount-lh: 2.5rem;
-  --aomi-text-title-page: 1.5rem; /* 24 */
+  --aomi-text-title-page: 1.75rem; /* 28 */
   --aomi-text-title-page-lh: 2rem;
-  --aomi-text-title: 1.25rem; /* 20 */
+  --aomi-text-title: 1.375rem; /* 22 */
   --aomi-text-title-lh: 1.625rem;
   --aomi-text-section-page: 1.125rem; /* 18 */
   --aomi-text-section-page-lh: 1.5rem;
@@ -164,6 +166,8 @@
   --aomi-panel: #1a1918;
   --aomi-ink: #faf9f6;
   --aomi-g0: #171716;
+  --aomi-sidebar-hover: #292826;
+  --aomi-sidebar-selected: #3b3936;
   --aomi-g1: #232321;
   --aomi-g1-soft: #262624;
   --aomi-g2: #2b2b28;

@@ -6,27 +6,6 @@
   flex: none;
   container-type: inline-size;
 }
-.aui-idea-info {
-  font: 400 0.71875rem/1rem var(--font-geist-mono, ui-monospace, monospace);
-  color: var(--aomi-muted);
-}
-.aui-ideas-kicker {
-  font: 500 0.6875rem/1rem var(--font-geist-sans, system-ui, sans-serif);
-  color: var(--aomi-muted);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-bottom: 0.75rem;
-}
-/* Display serif on the cover only: the welcome title, one step up. */
-.aui-ideas h1 {
-  font-family: var(--font-pt-serif, "PT Serif", Georgia, serif);
-  font-weight: 400;
-  font-size: clamp(1.875rem, 4cqi, 2.5rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
 .aui-ideas-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
@@ -64,22 +43,14 @@
   background: color-mix(in srgb, var(--aomi-bg) 90%, transparent);
   backdrop-filter: blur(10px);
   border: 1px solid var(--aomi-border);
-  border-radius: 1rem;
   cursor: pointer;
 }
 .aui-idea:enabled:is(:hover, :focus-visible) {
-  border-color: var(--aomi-muted);
-  background: var(--aomi-bg);
+  background: var(--aomi-hover);
 }
 .aui-idea:disabled {
   opacity: 0.65;
   cursor: default;
-}
-.aui-idea-title {
-  font: 600 1.25rem/1.625rem var(--font-geist-sans, system-ui, sans-serif);
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
 }
 .aui-idea-info {
   width: 100%;
@@ -95,40 +66,21 @@
 .aui-idea-info svg {
   color: var(--aomi-fg);
 }
-.aui-idea-topic {
-  font: 500 0.6875rem/1rem var(--font-geist-sans, system-ui, sans-serif);
-  color: var(--aomi-accent-strong);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
 @container (max-width: 47rem) {
   .aui-ideas-cards {
     grid-template-columns: 1fr;
     gap: 0.6rem;
     margin-block: 1rem;
   }
-  .aui-idea-title {
-    font-size: 1rem;
-    line-height: 1.375rem;
-  }
   .aui-idea {
     min-height: 0;
     gap: 0.45rem;
-    border-radius: 1rem;
     padding: 0.85rem 1rem;
-  }
-  .aui-idea-info {
-    font-size: 0.6875rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .aui-idea {
-    transition:
-      transform 0.24s ease,
-      border-color 0.24s ease;
-  }
-  .aui-idea:enabled:hover {
-    transform: translateY(-4px);
+    transition: background-color 0.24s ease;
   }
 }
 
@@ -196,20 +148,6 @@
   width: max-content;
   padding-block: 2px;
 }
-.aui-intent {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding-inline: 1rem;
-  border-radius: 9999px;
-  border: 1px solid var(--aomi-border);
-  background: color-mix(in srgb, var(--aomi-bg) 88%, transparent);
-  color: var(--aomi-fg);
-  font: 500 0.8125rem/1.125rem var(--font-geist-sans, system-ui, sans-serif);
-  white-space: nowrap;
-  cursor: pointer;
-}
 .aui-intent::before {
   content: "";
   width: 6px;
@@ -222,9 +160,6 @@
 }
 .aui-intent[data-level="pro"]::before {
   background: var(--aomi-fg);
-}
-.aui-intent:is(:hover, :focus-visible) {
-  border-color: var(--aomi-accent);
 }
 @media (prefers-reduced-motion: no-preference) {
   .aui-intent-track {

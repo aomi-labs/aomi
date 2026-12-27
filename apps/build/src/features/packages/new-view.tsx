@@ -279,7 +279,7 @@ export function NewView() {
         <p role="alert">
           Publisher unavailable.{" "}
           <button
-            className="underline"
+            className={aomiButton({ size: "sm" })}
             onClick={() => void publisher.refetch()}
           >
             Retry
@@ -295,7 +295,7 @@ export function NewView() {
               New to Aomi?{" "}
               <button
                 type="button"
-                className="underline"
+                className={aomiButton({ className: "h-auto whitespace-normal py-1" })}
                 onClick={() => setMode("Starter")}
               >
                 Start from the Savings Vault example

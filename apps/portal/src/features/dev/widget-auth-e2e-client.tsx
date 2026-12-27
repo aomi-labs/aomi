@@ -3,7 +3,7 @@ import "@aomi-labs/widget/providers/privy";
 import { createPortalAomi } from "@/lib/portal-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buildSiweMessage, buildWalletLinkMessage } from "@aomi-labs/client";
-import { useAomiWalletKit } from "@aomi-labs/widget/host-composition";
+import { AomiButton, useAomiWalletKit } from "@aomi-labs/widget/host-composition";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "wagmi/chains";
 
@@ -175,8 +175,8 @@ function WidgetAuthE2EPanel() {
         </header>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            className="rounded-control border px-3 py-2"
+          <AomiButton
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("privy google login", async () => {
@@ -185,9 +185,9 @@ function WidgetAuthE2EPanel() {
             }
           >
             Privy Google Login
-          </button>
-          <button
-            className="rounded-control border px-3 py-2"
+          </AomiButton>
+          <AomiButton
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("open account ui", async () => {
@@ -196,9 +196,9 @@ function WidgetAuthE2EPanel() {
             }
           >
             Open Privy Account UI
-          </button>
-          <button
-            className="rounded-control border px-3 py-2"
+          </AomiButton>
+          <AomiButton
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("refresh", async () => {
@@ -207,34 +207,34 @@ function WidgetAuthE2EPanel() {
             }
           >
             Refresh
-          </button>
-          <button
-            className="rounded-control border px-3 py-2"
+          </AomiButton>
+          <AomiButton
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() => void run("test SIWE sign-in", signInWithTestWallet)}
           >
             Test SIWE Sign In
-          </button>
-          <button
-            className="rounded-control border px-3 py-2"
+          </AomiButton>
+          <AomiButton
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("link second test wallet", linkSecondTestWallet)
             }
           >
             Link 2nd Test Wallet
-          </button>
-          <button
-            className="rounded-control border px-3 py-2"
+          </AomiButton>
+          <AomiButton
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("exchange provider token", exchangeProviderToken)
             }
           >
             Exchange Privy Token
-          </button>
-          <button
-            className="rounded-control border px-3 py-2"
+          </AomiButton>
+          <AomiButton
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("provider logout", async () => {
@@ -246,9 +246,9 @@ function WidgetAuthE2EPanel() {
             }
           >
             Provider Logout
-          </button>
-          <button
-            className="rounded-control border px-3 py-2"
+          </AomiButton>
+          <AomiButton
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("betterauth signout", async () => {
@@ -262,9 +262,10 @@ function WidgetAuthE2EPanel() {
             }
           >
             BetterAuth Sign Out
-          </button>
-          <button
-            className="rounded-control border border-red-300 px-3 py-2 text-red-700"
+          </AomiButton>
+          <AomiButton
+            variant="danger"
+            className="h-auto px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("delete account", async () => {
@@ -273,15 +274,15 @@ function WidgetAuthE2EPanel() {
             }
           >
             Delete Account
-          </button>
+          </AomiButton>
         </div>
 
         {walletIds.length ? (
           <div className="flex flex-wrap gap-2">
             {walletIds.map((walletId) => (
-              <button
+              <AomiButton
                 key={walletId}
-                className="rounded-control border px-3 py-2"
+                className="h-auto px-3 py-2"
                 disabled={!!pending}
                 onClick={() =>
                   void run(`unlink ${walletId}`, async () => {
@@ -290,7 +291,7 @@ function WidgetAuthE2EPanel() {
                 }
               >
                 Unlink {walletId.slice(0, 8)}
-              </button>
+              </AomiButton>
             ))}
           </div>
         ) : null}

@@ -223,6 +223,11 @@ export function ConsentSheet({
   const verified = verification === "verified";
   const decide = async (accept: boolean) => {
     const signal = controller.current?.signal;
+    // Without a client there is no request to deny, only a dead link to leave.
+    if (!clientId && !accept) {
+      setOutcome({ kind: "restart", title: "This link expired" });
+      return;
+    }
     if (locked.current || !clientId || !signal || (accept && !verified)) return;
     if (!navigator.onLine) {
       setError("You’re offline. Reconnect and try again.");
@@ -496,24 +501,29 @@ export function ConsentSheet({
           </SheetAlert>
         )}
         {error ? <SheetAlert>{error}</SheetAlert> : null}
-        <div className="grid grid-cols-2 gap-2">
-          {" "}
-          <AomiButton
-            className="h-10 w-full"
-            disabled={pending || !clientId}
-            onClick={() => void decide(false)}
-          >
-            Deny
+        {verification === "expired" ? (
+          <AomiButton className="h-10 w-full" disabled={pending} onClick={() => void decide(false)}>
+            Close
           </AomiButton>
-          <AomiButton
-            variant="primary"
-            className="h-10 w-full"
-            disabled={pending || !verified || (constrained && !askModes.ready)}
-            onClick={() => void decide(true)}
-          >
-            Allow
-          </AomiButton>
-        </div>{" "}
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <AomiButton
+              className="h-10 w-full"
+              disabled={pending || !clientId}
+              onClick={() => void decide(false)}
+            >
+              Deny
+            </AomiButton>
+            <AomiButton
+              variant="primary"
+              className="h-10 w-full"
+              disabled={pending || !verified || (constrained && !askModes.ready)}
+              onClick={() => void decide(true)}
+            >
+              Allow
+            </AomiButton>
+          </div>
+        )}
       </div>
     </AomiSheet>
   );

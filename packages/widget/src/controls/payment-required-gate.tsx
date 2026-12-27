@@ -27,7 +27,7 @@ export function PaymentRequiredGate() {
       />
       <button
         type="button"
-        className="text-aomi-muted hover:text-aomi-fg ml-auto p-1"
+        className="text-aomi-muted hover:bg-aomi-hover ml-auto rounded-full p-1"
         aria-label="Dismiss"
         onClick={() => dismissNotification(paymentNotification.id)}
       >
@@ -74,7 +74,7 @@ export function CreditNotice({
       {active && !paid && (
         <button
           type="button"
-          className="text-aomi-fg font-medium underline underline-offset-2"
+          className="rounded-pill bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover px-3 py-1 font-medium"
           onClick={() => setCheckoutOpen(true)}
         >
           Add funds

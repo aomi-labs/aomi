@@ -240,7 +240,7 @@ export function BrowserBuild({
                   {id} is no longer live.{" "}
                   <button
                     type="button"
-                    className="underline"
+                    className={aomiButton({ variant: "danger", size: "sm" })}
                     onClick={() =>
                       setPackages(packages.filter((p) => p !== id))
                     }
@@ -382,7 +382,7 @@ export function BrowserBuild({
             · {Math.ceil(artifact.bundle.size / 1024)} KB
           </p>
           <p className="type-meta break-all">Digest {artifact.digest}</p>
-          <button className="underline" onClick={download}>
+          <button className={aomiButton({ size: "sm" })} onClick={download}>
             Download bundle
           </button>
         </div>

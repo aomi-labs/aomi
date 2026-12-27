@@ -9,9 +9,9 @@ test("live status styles stay inside their widget without sidebar writes", async
     "utf8",
   );
   const row = (active: boolean) =>
-    `<div class="aui-thread-list-item group/thread" ${active ? "data-active" : ""}><span class="aui-thread-status size-1.5 shrink-0 rounded-full group-data-active/thread:opacity-100 opacity-0"></span></div>`;
+    `<div class="aui-thread-list-item group/thread" ${active ? "data-active" : ""}><span class="aui-thread-status size-1.5 shrink-0 rounded-full group-data-active/thread:opacity-100 opacity-0"></span><span class="aui-thread-origin"></span></div>`;
   const widget = (id: string, nested = "") =>
-    `<div class="aomi-widget" id="${id}" style="--aomi-accent-strong:rgb(0,100,200);--aomi-warning:rgb(200,120,0)"><span role="status" data-current-thread-status="idle"></span><div data-testid="aomi-sidebar">${row(true)}${row(false)}</div><div data-aomi-overlays><div data-testid="aomi-mobile-sheet">${row(true)}</div></div>${nested}</div>`;
+    `<div class="aomi-widget" id="${id}" style="--aomi-fg:rgb(0,100,200);--aomi-warning:rgb(200,120,0)"><span role="status" data-current-thread-status="idle"></span><div data-testid="aomi-sidebar">${row(true)}${row(false)}</div><div data-aomi-overlays><div data-testid="aomi-mobile-sheet">${row(true)}</div></div>${nested}</div>`;
   await page.setContent(
     `<style>${css}</style>${widget("first", widget("nested"))}${widget("second")}`,
   );
@@ -68,6 +68,16 @@ test("live status styles stay inside their widget without sidebar writes", async
   await expect(
     page.locator("#nested [data-active] .aui-thread-status").first(),
   ).toHaveCSS("animation-name", "none");
+  // The running widget's origin icon gives way to its dot; a nested idle
+  // widget keeps its own.
+  await expect(
+    page.locator(
+      '#first > [data-testid="aomi-sidebar"] [data-active] .aui-thread-origin',
+    ),
+  ).toHaveCSS("opacity", "0");
+  await expect(
+    page.locator("#nested [data-active] .aui-thread-origin").first(),
+  ).toHaveCSS("opacity", "1");
   await state("sign");
   await expect(active).toHaveCSS("background-color", "rgb(200, 120, 0)");
   await expect(mobile).toHaveCSS("background-color", "rgb(200, 120, 0)");

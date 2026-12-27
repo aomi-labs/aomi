@@ -5,7 +5,7 @@ import { lazy, Suspense, useState } from "react";
 import { CaretDownIcon } from "@/icons/ui-icons";
 import type { AomiAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
@@ -174,7 +174,7 @@ export function AgentWalletsSection({
               type="button"
               disabled={pending !== null}
               onClick={resumeAll}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-chip px-1.5 py-1 font-medium outline-none transition-colors focus-visible:ring-2 disabled:opacity-50"
+              className={aomiButton({ size: "sm" })}
             >
               {busy === "agent:all" ? "Resuming…" : "Resume all"}
             </button>
@@ -192,7 +192,7 @@ export function AgentWalletsSection({
           type="button"
           aria-expanded={allOpen}
           onClick={() => setAllOpen((open) => !open)}
-          className="border-aomi-border text-aomi-accent-strong hover:bg-aomi-hover type-control flex min-h-11 w-full items-center justify-center border-t font-medium outline-none transition-colors"
+          className={aomiButton({ size: "sm", className: "my-2 mx-auto flex" })}
         >
           {allOpen ? "Show fewer" : `Show all ${live.length} agent wallets`}
         </button>

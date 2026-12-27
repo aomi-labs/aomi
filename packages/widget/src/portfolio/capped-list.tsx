@@ -1,5 +1,6 @@
 "use client";
 
+import { AomiButton } from "@/ui/aomi/button";
 import {
   Children,
   useEffect,
@@ -117,8 +118,7 @@ export function CappedList({
           )}
         />
       </div>
-      <button
-        type="button"
+      <AomiButton
         onClick={() =>
           more
             ? scrollBy(row || 40)
@@ -126,14 +126,14 @@ export function CappedList({
         }
         className={cn(
           focusRing,
-          "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-2 flex items-center gap-2 px-1.5 py-1 transition-colors motion-reduce:transition-none",
+          "type-meta mt-2 flex h-auto gap-2 px-3 py-1 font-normal motion-reduce:transition-none",
         )}
       >
         <span aria-hidden="true">⋯</span>
         {more
           ? `+${more.toLocaleString("en-US")} more ${noun}`
           : `All ${count.toLocaleString("en-US")} shown · back to top`}
-      </button>
+      </AomiButton>
     </div>
   );
 }

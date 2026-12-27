@@ -13,7 +13,7 @@ import { ReactNode } from 'react';
 import { VariantProps } from 'class-variance-authority';
 
 // @public
-export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:bg-aomi-hover rounded-account border p-2 transition-colors";
+export const accountCardClass = "aomi-sidebar-row text-aomi-fg rounded-chip p-2 grayscale transition-colors";
 
 // @public (undocumented)
 export function AomiButton(input: AomiButtonProps): JSX.Element;
@@ -99,19 +99,19 @@ export type SegmentedOption<T extends string> = {
 };
 
 // @public
-export const sidebarFooterClass = "shrink-0 px-5 pb-6 pt-3";
+export const sidebarFooterClass = "border-aomi-border mx-3 shrink-0 border-t pb-4 pt-2";
 
 // @public
-export const sidebarGroupLabelClass = "text-aomi-muted px-4 pb-2 type-meta font-medium";
+export const sidebarGroupLabelClass = "text-aomi-muted px-3 pb-1 type-meta font-medium";
 
 // @public
 export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
 
 // @public
-export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
+export const sidebarNewClass = "aomi-sidebar-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 md:h-8 max-md:py-[9px] text-start type-row transition-colors";
 
 // @public
-export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:-outline-offset-2";
+export const sidebarRowClass = "aomi-sidebar-row rounded-chip transition-colors focus-visible:-outline-offset-2";
 
 // @public
 export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
