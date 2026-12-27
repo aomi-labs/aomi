@@ -663,6 +663,31 @@ describe("WorkingTrace", () => {
     }
   });
 
+  it("does not claim success above a failed read or child", () => {
+    const read = (result: unknown) => ({
+      type: "tool-call" as const,
+      toolCallId: "read-1",
+      toolName: "read_tool_output",
+      args: {},
+      argsText: "{}",
+      result,
+    });
+    const mark = (items: ReturnType<typeof buildTraceItems>) => {
+      const { container, unmount } = render(
+        <WorkingTrace running={false} items={items as never} />,
+      );
+      const found = !!container.querySelector(
+        '.aui-working-trace-header [data-motif="orbit"]',
+      );
+      unmount();
+      return found;
+    };
+    expect(mark(buildTraceItems([read({ content: "ok" })], []))).toBe(true);
+    expect(mark(buildTraceItems([read({ error: "expired" })], []))).toBe(false);
+    expect(mark(buildTraceItems([], [{ ...run([]), status: "completed" }]))).toBe(true);
+    expect(mark(buildTraceItems([], [{ ...run([]), status: "failed" }]))).toBe(false);
+  });
+
   it("reports a delegated span when it mounts after the run finished", () => {
     // A delegating turn's `task` part lands only once its children are done, so
     // this trace never sees running -> complete. It must still report the work.

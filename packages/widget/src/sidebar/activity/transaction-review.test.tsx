@@ -215,6 +215,51 @@ describe("TransactionReview labels", () => {
     );
   });
 
+  it("keeps Send when the server allows a request whose simulation failed", () => {
+    const request = transactions(1);
+    if (request.type !== "execute_evm") throw new Error("Expected EVM legs");
+    const failed = {
+      ...request,
+      simulation: { ...simulation(), status: "failed" as const },
+    };
+    show(failed);
+    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    cleanup();
+    show({
+      ...failed,
+      transactionSafety: {
+        assessment: {
+          version: 1,
+          candidateDigest: "candidate",
+          assessmentDigest: "assessment",
+          registryVersion: "1",
+          state: "complete",
+          coverage: "generic",
+          supportedOperationCount: 0,
+          totalOperationCount: 1,
+          checks: [],
+          findings: [],
+          limitations: [],
+        },
+        decision: {
+          mode: "yolo",
+          policyRevision: 1,
+          assessmentDigest: "assessment",
+          eligibility: "eligible",
+          reasonCode: "critical_warning_allowed",
+          bypassedFindingIds: [],
+          bypassedRequirements: ["simulation_passed"],
+        },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+        simulationStatus: "failed",
+      },
+    });
+    expect(
+      screen.getByRole("button", { name: "Send transaction" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+  });
+
   it("limited_coverage_reason_shown_beside_approve", () => {
     const request = transactions(1);
     show({

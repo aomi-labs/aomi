@@ -19,16 +19,19 @@
 .aomi-widget {
   --aui-thread-status-color: transparent;
   --animate-aui-thread-status: none;
+  --aui-thread-origin-opacity: 1;
 }
 
 .aomi-widget:has(> [data-current-thread-status="run"]) {
   --aui-thread-status-color: var(--aomi-fg);
   --animate-aui-thread-status: auiThreadStatusPulse var(--aomi-loop-pulse)
     cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --aui-thread-origin-opacity: 0;
 }
 
 .aomi-widget:has(> [data-current-thread-status="sign"]) {
   --aui-thread-status-color: var(--aomi-fg);
+  --aui-thread-origin-opacity: 0;
 }
 
 .aui-thread-list-item[data-active] .aui-thread-status {
@@ -41,8 +44,10 @@
   background-color: var(--aomi-fg);
 }
 
-.aomi-widget:has(> :is([data-current-thread-status="run"], [data-current-thread-status="sign"]))
-  .aui-thread-list-item[data-active] .aui-thread-origin,
+.aui-thread-list-item[data-active] .aui-thread-origin {
+  opacity: var(--aui-thread-origin-opacity);
+}
+
 .aui-thread-list-item[data-awaiting-approval] .aui-thread-origin {
   opacity: 0;
 }

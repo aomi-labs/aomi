@@ -15,7 +15,7 @@ const buttonVariants = cva(
         outline: actionAppearance.secondary,
         secondary: actionAppearance.secondary,
         ghost: actionAppearance.ghost,
-        link: "text-aomi-fg underline-offset-4 hover:underline",
+        link: "text-aomi-fg underline-offset-4 hover:underline disabled:opacity-50",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

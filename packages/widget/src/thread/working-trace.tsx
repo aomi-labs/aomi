@@ -64,6 +64,21 @@ const childStepCount = (item: TraceItem): number =>
     ? agentStepCount(item.run ?? transcriptAgent(item.agentId, item.tool))
     : 0;
 
+/** Whether a row shows a failure, including saved-output reads and children. */
+const itemFailed = (item: TraceItem): boolean => {
+  if (item.kind === "tool")
+    return stepOutcome(item.tool.display, item.tool.result) === "failed";
+  if (item.kind === "read")
+    return item.parts.some(
+      (part) => stepOutcome(part.display, part.result) === "failed",
+    );
+  if (item.kind === "agent")
+    return ["failed", "stalled", "cancelled"].includes(
+      (item.run ?? transcriptAgent(item.agentId, item.tool)).status,
+    );
+  return false;
+};
+
 /** No news for this long and the header says so. */
 const QUIET_MS = 8_000;
 
@@ -347,14 +362,19 @@ export const WorkingTrace: FC<{
       items.some((item) => {
         if (item.kind !== "tool") return false;
         const result = parseRecord(item.tool.result);
-        return result?.pending_tx_id != null &&
-          commit.stage_id === `${commit.chain_family}:${result.pending_tx_id}`;
+        if (result?.pending_tx_id == null) return false;
+        // Both families count from 1. EVM records name a chain, Solana a cluster.
+        const family = result.cluster != null
+          ? "svm"
+          : result.chain_id != null
+            ? "evm"
+            : commit.chain_family;
+        return commit.stage_id === `${family}:${result.pending_tx_id}`;
       })),
   );
   const working = leaving || (outcome === "running" && !waiting);
   const found = !unresolved && outcome === "complete" && !waiting && !paused && !running &&
-    !items.some((item) => item.kind === "tool" &&
-      stepOutcome(item.tool.display, item.tool.result) === "failed") &&
+    !items.some(itemFailed) &&
     !phaseEvents?.some((event) => event.turn_id && phaseTurnIds?.includes(event.turn_id) &&
       event.type === "action" && event.state === "rejected");
   const foldable = segments.length > 0;

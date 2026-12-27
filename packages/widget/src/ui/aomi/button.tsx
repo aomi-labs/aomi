@@ -25,7 +25,7 @@ export const actionAppearance = {
     "bg-aomi-action-danger-bg text-aomi-action-danger-fg hover:bg-aomi-action-danger-hover disabled:bg-aomi-surface disabled:text-aomi-muted",
   /** Refusing beside a primary button: never a second filled button. */
   "danger-outline":
-    "border border-aomi-action-danger-line bg-white text-aomi-action-danger-ink hover:bg-aomi-reject-hover",
+    "border border-aomi-action-danger-line bg-white text-aomi-action-danger-ink hover:bg-aomi-reject-hover disabled:opacity-50",
   /** The committing destructive action, e.g. inside a confirm. */
   "danger-fill":
     "aomi-action-fill [--action-bg:var(--aomi-danger-strong)] text-aomi-on-danger disabled:[--action-bg:var(--aomi-surface)] disabled:text-aomi-muted",

@@ -36,3 +36,17 @@ it("names the filter and its value, and picks a value from the menu", async () =
   expect(trigger).toHaveTextContent("StatusCurrent");
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
+
+it("moves between options with the arrow keys", async () => {
+  render(<StatusFilter />);
+  fireEvent.click(screen.getByRole("button", { name: /^Status/ }));
+  const all = await screen.findByRole("menuitemradio", { name: /All/ });
+  const current = screen.getByRole("menuitemradio", { name: /Current/ });
+  all.focus();
+  fireEvent.keyDown(all, { key: "ArrowDown" });
+  expect(current).toHaveFocus();
+  fireEvent.keyDown(current, { key: "ArrowDown" });
+  expect(all).toHaveFocus();
+  fireEvent.keyDown(all, { key: "ArrowUp" });
+  expect(current).toHaveFocus();
+});

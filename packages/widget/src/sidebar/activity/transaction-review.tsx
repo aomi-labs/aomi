@@ -245,8 +245,9 @@ export function TransactionReview({
   // An unresolved check must never activate Send, including a split
   // approval or external link. It can still resolve while the card is open.
   const checking = !recoveringExistingAttempt && eligibility?.state === "unresolved";
+  // The server's decision wins: it may allow a request whose simulation failed.
   const blocked = !recoveringExistingAttempt &&
-    (eligibility?.state === "blocked" || simulationFailed);
+    (eligibility ? eligibility.state === "blocked" : simulationFailed);
   const cannotSend = blocked || expired || approveHidden;
   const timerExplainsStatus = expired && !statusAction &&
     (status === "This quote expired. Ask for a fresh one." ||

@@ -24,6 +24,7 @@ const transport = vi.hoisted(() => ({
   pendingActions: [],
   turnState: "complete" as TurnState,
   stoppedTurnId: undefined as string | undefined,
+  commits: undefined as unknown[] | undefined,
 }));
 vi.mock("@aomi-labs/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@aomi-labs/react")>()),
@@ -33,6 +34,8 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
 import { testIds } from "@/test-ids";
 import { linkedReceipt } from "./reference-preview/movement";
 import { AssistantTurnParts } from "./assistant-turn-parts";
+import { buildTraceItems } from "@aomi-labs/client/trace";
+import { WorkingTrace } from "./working-trace";
 
 function AssistantMessage() {
   return (
@@ -76,6 +79,44 @@ function Fixture() {
 afterEach(() => {
   cleanup();
   transport.stoppedTurnId = undefined;
+  transport.commits = undefined;
+});
+
+it.each([
+  [{ pending_tx_id: 1, chain_id: 8453 }, "svm", true],
+  [{ pending_tx_id: 1, chain_id: 8453 }, "evm", false],
+  [{ pending_tx_id: 1, cluster: "mainnet-beta" }, "evm", true],
+  [{ pending_tx_id: 1, cluster: "mainnet-beta" }, "svm", false],
+])("matches a staged step to commits of its own chain family (%o, %s)", (result, family, found) => {
+  transport.commits = [
+    {
+      commit_id: "commit-1",
+      stage_id: `${family}:1`,
+      chain_family: family,
+      state: "expired",
+    },
+  ];
+  const items = buildTraceItems(
+    [
+      {
+        type: "tool-call" as const,
+        toolCallId: "stage",
+        toolName: "stage_tx",
+        args: {},
+        argsText: "{}",
+        result,
+      },
+    ],
+    [],
+  );
+  const { container } = render(
+    <WorkingTrace running={false} items={items as never} />,
+  );
+  expect(
+    !!container.querySelector(
+      '.aui-working-trace-header [data-motif="orbit"]',
+    ),
+  ).toBe(found);
 });
 
 it("keeps Copy hidden and one trace active through receipts and a second-chain commit, then settles", async () => {

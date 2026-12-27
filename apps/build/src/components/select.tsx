@@ -56,7 +56,28 @@ export function Select<T extends string>({
         align="start"
         className="max-h-[var(--radix-popover-content-available-height)] w-auto max-w-[min(24rem,calc(100vw-2rem))] min-w-[220px] overflow-y-auto p-1"
       >
-        <div role="menu" aria-label={label} className="flex flex-col gap-0.5">
+        <div
+          role="menu"
+          aria-label={label}
+          className="flex flex-col gap-0.5"
+          onKeyDown={(event) => {
+            const rows = Array.from(
+              event.currentTarget.querySelectorAll<HTMLElement>(
+                '[role="menuitemradio"]',
+              ),
+            );
+            const current = rows.indexOf(document.activeElement as HTMLElement);
+            const next = {
+              ArrowDown: (current + 1) % rows.length,
+              ArrowUp: (Math.max(current, 0) - 1 + rows.length) % rows.length,
+              Home: 0,
+              End: rows.length - 1,
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            rows[next]?.focus();
+          }}
+        >
           {options.map((option) => (
             <button
               key={option.value}

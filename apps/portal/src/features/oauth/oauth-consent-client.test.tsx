@@ -137,6 +137,16 @@ describe("OAuthConsentClient", () => {
     await screen.findByText("Couldn’t confirm your decision");
   });
 
+  it.each([0, 1])("leaves a link with no client from Close %i", (index) => {
+    mocks.search = "scope=aomi%3Aread";
+    render(<ConsentSheet {...verified} verification="expired" name="Codex" />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[index]!);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Close window" }),
+    ).toBeVisible();
+  });
+
   it("explains zero-wallet access without provisioning or promising signing", () => {
     mocks.search = SEARCH.replace("+aomi%3Aexecute", "");
     render(<ConsentSheet {...verified} name="Claude" />);
