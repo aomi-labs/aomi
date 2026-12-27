@@ -6,6 +6,7 @@
 - Show a small eclipse while Aomi works and a star when a run succeeds. Workflows has one icon everywhere.
 - Offer a white Reject beside Send, and a solid "Reject request" alone when a request can never be sent. Show warning text on review cards and say an expired quote once.
 - Simplify the account menu to one list, group mentions correctly for screen readers and remove the lines beside chat dates.
+- Mark the selected amount and network with a check when adding credits.
 
 ## 6.0.56
 

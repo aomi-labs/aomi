@@ -511,7 +511,8 @@ export function CreditCheckoutDialog({
                     : "bg-aomi-surface hover:bg-aomi-hover",
                 )}
               >
-                ${value}
+                {Number(dollars) === value ? <CheckIcon aria-hidden /> : null}
+                {`$${value}`}
               </AomiButton>
             ))}
           </div>
@@ -691,6 +692,7 @@ export function CreditCheckoutDialog({
                       : "bg-aomi-surface hover:bg-aomi-hover",
                   )}
                 >
+                  {option.network === network ? <CheckIcon aria-hidden /> : null}
                   <ChainIcon network={option.network} size={14} />
                   {option.name}
                 </AomiButton>

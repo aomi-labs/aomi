@@ -30,7 +30,7 @@
 }
 
 .aomi-widget:has(> [data-current-thread-status="sign"]) {
-  --aui-thread-status-color: var(--aomi-fg);
+  --aui-thread-status-color: var(--aomi-warning);
   --aui-thread-origin-opacity: 0;
 }
 
@@ -41,7 +41,7 @@
 
 .aui-thread-list-item[data-awaiting-approval] .aui-thread-status {
   opacity: 1;
-  background-color: var(--aomi-fg);
+  background-color: var(--aomi-warning);
 }
 
 .aui-thread-list-item[data-active] .aui-thread-origin {
