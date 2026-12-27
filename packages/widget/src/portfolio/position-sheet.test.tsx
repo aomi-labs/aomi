@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, positionTitle } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
@@ -167,6 +167,137 @@ describe("position sheet", () => {
     expect(sheet.getByText("-$2.00")).toBeVisible();
     expect(sheet.getByText("$59.00")).toBeVisible();
     expect(sheet.getByText("$51.00")).toBeVisible();
+  });
+
+  function solShort() {
+    return {
+      ...aave,
+      position: {
+        ...aave.position,
+        kind: "perp",
+        source: "api",
+        health: null,
+        name: "SOL short",
+        updated_at: Math.floor(Date.now() / 1000),
+        usd: 240,
+        known_usd: 240,
+        perp: {
+          size_usd: 1500,
+          collateral_usd: 300,
+          equity_usd: 240,
+          entry_usd: 150,
+          mark_usd: 156,
+          liquidation_usd: 178,
+        },
+        legs: [
+          {
+            ...aave.position.legs[0]!,
+            asset: "native",
+            role: "short",
+            symbol: "SOL",
+            sign: 0,
+            decimals: 9,
+            raw: "10000000000",
+            amount: 10,
+            usd: 1560,
+            price: null,
+          },
+        ],
+      },
+    };
+  }
+
+  it("shocks a 5× SOL short from mark once and leaves reported holdings unchanged", () => {
+    const row = solShort();
+    const group = positionGroups([row])[0]!;
+    const before = structuredClone(group);
+    const onAsk = vi.fn();
+    render(
+      <MarketSheet
+        group={group}
+        names={names}
+        onAsk={onAsk}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("5× leverage")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "What if" }));
+    const slider = screen.getByRole("slider", { name: "SOL price change" });
+    expect(screen.getByText(/Protocol API/)).toBeVisible();
+    fireEvent.change(slider, { target: { value: "10" } });
+    expect(screen.getByText("$156.00 → $171.60")).toBeVisible();
+    expect(screen.getByText("-$156.00")).toBeVisible();
+    fireEvent.change(slider, { target: { value: "-5" } });
+    expect(screen.getByText("+$78.00")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(slider).toHaveValue("0");
+    expect(screen.getByText("$0.00")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(screen.getByText("$240.00")).toBeVisible();
+    expect(screen.getByText("-$60.00")).toBeVisible();
+    expect(group).toEqual(before);
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  it("reverses the price sensitivity for a long", () => {
+    const { position } = solShort();
+    position.legs[0].role = "long";
+    const sheet = openPosition(position);
+    fireEvent.click(sheet.getByRole("button", { name: "What if" }));
+    fireEvent.change(sheet.getByRole("slider"), { target: { value: "10" } });
+    expect(sheet.getByText("+$156.00")).toBeVisible();
+  });
+
+  it.each<[string, Partial<typeof aave.position>, RegExp]>([
+    ["missing mark", { perp: undefined }, /known quantity/],
+    [
+      "missing quantity",
+      { legs: [{ ...solShort().position.legs[0], amount: null }] },
+      /known quantity/,
+    ],
+    ["stale", { updated_at: 1 }, /data is stale/],
+    ["unknown time", { updated_at: 0 }, /freshness is unknown/],
+    ["unpriced", { usd: null }, /valuation is unavailable/],
+  ])("withholds the scenario for %s", (_, overrides, message) => {
+    const sheet = openPosition({ ...solShort().position, ...overrides });
+    fireEvent.click(sheet.getByRole("button", { name: "What if" }));
+    expect(sheet.getByText(message)).toBeVisible();
+    expect(sheet.queryByRole("slider")).toBeNull();
+  });
+
+  it("retires the estimate while the sheet stays open", () => {
+    vi.useFakeTimers();
+    try {
+      const sheet = openPosition(solShort().position);
+      fireEvent.click(sheet.getByRole("button", { name: "What if" }));
+      expect(sheet.getByRole("slider")).toBeVisible();
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(sheet.queryByRole("slider")).toBeNull();
+      expect(sheet.getByText(/data is stale/)).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows partial chain coverage and withholds the estimate", () => {
+    const row = solShort();
+    const chainRead = {
+      ...response.wallets[0].chains[0],
+      coverage: "partial" as const,
+    };
+    render(
+      <MarketSheet
+        group={positionGroups([{ ...row, chainRead }])[0]!}
+        names={names}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "What if" }));
+    expect(screen.getByText(/coverage is incomplete/)).toBeVisible();
+    expect(screen.queryByRole("slider")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByText("partial")).toBeVisible();
   });
 
   it("names the market on the tile, keeping the bridged token in Details", () => {
