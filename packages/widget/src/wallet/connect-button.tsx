@@ -1,5 +1,6 @@
 "use client";
 
+import { AomiButton } from "@/ui/aomi/button";
 import { cn } from "@/lib/cn";
 import { useEffect, type FC } from "react";
 import { getChainInfo } from "@aomi-labs/react";
@@ -94,17 +95,13 @@ const SingleConnectButton: FC<Omit<ConnectButtonProps, "families">> = ({
     : "Connect account";
 
   return (
-    <button
-      type="button"
+    <AomiButton
+      variant="primary"
       onClick={handleClick}
       className={cn(
-        "inline-flex items-center justify-center gap-2 whitespace-nowrap type-control font-medium",
-        "rounded-shell px-5 py-2.5",
-        "bg-primary text-primary-foreground",
-        "hover:bg-primary/90",
-        "transition-colors",
+        "h-auto gap-2 px-5 py-2.5",
         "focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-        "disabled:pointer-events-none disabled:opacity-50",
+        "disabled:bg-aomi-action-primary disabled:text-aomi-action-ink disabled:opacity-50",
         className,
       )}
       aria-label={ariaLabel}
@@ -118,7 +115,7 @@ const SingleConnectButton: FC<Omit<ConnectButtonProps, "families">> = ({
       {identity.isConnected && secondaryLabel && (
         <span className="opacity-50">{secondaryLabel}</span>
       )}
-    </button>
+    </AomiButton>
   );
 };
 

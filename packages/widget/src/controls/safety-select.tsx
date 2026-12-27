@@ -16,7 +16,7 @@ import { WarningIcon } from "@/icons/ui-icons";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import type { TransactionSafetyMode } from "@aomi-labs/client";
 import { Button } from "@/ui/button";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useAomiWalletKit } from "@/wallet/context";
 import {
@@ -380,7 +380,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
                     setOpen(false);
                     requestSettingsOpen("policy");
                   }}
-                  className="text-aomi-accent-strong hover:text-aomi-fg shrink-0 font-medium transition-colors"
+                  className={aomiButton({ size: "sm" })}
                 >
                   Change
                 </button>

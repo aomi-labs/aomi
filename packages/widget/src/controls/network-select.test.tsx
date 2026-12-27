@@ -232,7 +232,10 @@ describe("NetworkSelect", () => {
       "BNB Smart Chain · L1 · BNB",
       "HyperEVM · L1 · HYPE",
     ]) {
-      expect(screen.getByTitle(title).querySelector("svg path")).not.toBeNull();
+      const row = screen.getByText(title.split(" · ")[0]!).closest("li")!;
+      expect(row).toHaveTextContent(title);
+      expect(row).not.toHaveAttribute("title");
+      expect(row.querySelector("svg path")).not.toBeNull();
     }
   });
 

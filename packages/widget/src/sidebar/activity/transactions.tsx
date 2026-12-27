@@ -207,7 +207,7 @@ export function ToSignWell({
         onClick={() => (below ? scrollBy(1) : scrollBy(-count))}
         className={cn(
           focusRing,
-          "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-2 flex items-center gap-2 px-1.5 py-1 transition-colors motion-reduce:transition-none",
+          "type-meta text-aomi-action-tonal-ink bg-aomi-action-tonal hover:bg-aomi-action-tonal-hover rounded-pill mt-2 flex items-center gap-2 px-3 py-1 transition-colors motion-reduce:transition-none",
         )}
       >
         <span aria-hidden="true">⋯</span>

@@ -146,7 +146,7 @@ export const SecretInput: FC<SecretInputProps> = ({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-4 w-4 p-0 hover:bg-transparent"
+                      className="size-5 p-0"
                       onClick={() => setShowValues(!showValues)}
                       aria-label={showValues ? "Hide values" : "Show values"}
                     >
@@ -183,7 +183,7 @@ export const SecretInput: FC<SecretInputProps> = ({
 
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
             className="w-fit rounded-full type-label"
             onClick={addEntry}

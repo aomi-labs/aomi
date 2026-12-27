@@ -18,7 +18,7 @@ import {
   type CommitHandle,
 } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { Segmented } from "@/ui/aomi/segmented";
@@ -135,14 +135,15 @@ export function AgentWalletWithdraw({
       onClose={onClose}
       leading={
         back ? (
-          <button
-            type="button"
+          <AomiButton
+            variant="ghost"
+            size="icon-sm"
             aria-label="Back"
             onClick={back}
-            className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+            className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex"
           >
             <CaretLeftIcon className="size-4" />
-          </button>
+          </AomiButton>
         ) : undefined
       }
     />
@@ -363,7 +364,7 @@ function Assets({
               type="button"
               disabled={!pick.checked}
               onClick={() => set(index, { max: true, amount: "" })}
-              className="type-meta text-aomi-accent-strong font-medium disabled:opacity-50"
+              className={aomiButton({ size: "sm" })}
             >
               Max
             </button>

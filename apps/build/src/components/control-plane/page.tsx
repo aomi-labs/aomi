@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 export const pageFrame =
   "mx-auto flex w-full max-w-[1080px] flex-col gap-6 px-4 pb-16 pt-8 sm:px-8";
 
-/** The page title: `type-title-page` (24), the full-page size. Every page
- * gets it through `PageHeader`. */
+/** The shared page title for full-page headers. */
 export const pageTitle = "text-aomi-fg type-title-page";
 
 /**

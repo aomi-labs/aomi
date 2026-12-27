@@ -7,11 +7,7 @@ import type { UserInputAction } from "@aomi-labs/client";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { formatUnits, parseUnits } from "viem";
 import { shownAmount } from "@aomi-labs/client/trace";
-import {
-  WalletIcon,
-  CaretDownIcon,
-  CaretLeftIcon,
-} from "@/icons/ui-icons";
+import { WalletIcon, CaretDownIcon, CaretLeftIcon } from "@/icons/ui-icons";
 import {
   move as animate,
   useIsomorphicLayoutEffect,
@@ -187,7 +183,7 @@ function Question({
         exit={{ height: 0, opacity: 0, y: 6 }}
         transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="border-aomi-border bg-aomi-bg border-b px-5 pb-5 pt-[22px]">
+        <div className="border-aomi-border bg-aomi-bg border-b px-5 pt-[22px] pb-5">
           <div className="flex items-center gap-2">
             {step > 0 && !collapsed && (
               <AomiButton
@@ -240,7 +236,7 @@ function Question({
             )}
           >
             {/* Rows reach past the text on both sides, so their words share the
-                title's left edge. The room also keeps focus rings unclipped. */}
+                title's left edge. Offset the focus-ring padding so it adds no height. */}
             <div ref={body} className="-mx-3.5 -my-1 overflow-hidden py-1">
               {scope && (
                 <div
@@ -266,7 +262,7 @@ function Question({
                 }}
                 style={{ maxHeight: "min(34dvh, 214px)" }}
                 className={cn(
-                  "min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain pb-1 [scrollbar-width:none]",
+                  "-mb-1 box-content min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain pb-1 [scrollbar-width:none]",
                   field.description && !scope ? "mt-1" : "mt-3.5",
                 )}
               >
@@ -292,7 +288,10 @@ function Question({
                 </div>
               </m.fieldset>
               {error && (
-                <p role="alert" className="type-meta text-aomi-danger mt-2 px-3.5">
+                <p
+                  role="alert"
+                  className="type-meta text-aomi-danger mt-2 px-3.5"
+                >
                   {error}
                 </p>
               )}

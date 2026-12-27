@@ -55,7 +55,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     notFoundComponent: () => (
       <main className="p-8">
         <meta name="robots" content="noindex" />
-        <h1>Page not found</h1>
+        <h1 className="type-title-page">Page not found</h1>
       </main>
     ),
   },
@@ -69,7 +69,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body
-        className="min-h-full font-sans antialiased"
+        className="min-h-full font-sans"
         suppressHydrationWarning
       >
         {children}

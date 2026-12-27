@@ -28,7 +28,7 @@ import {
 import type { PolicyFocus } from "@/account/settings-events";
 import { useAomi, useShellAomi } from "@/account/transport";
 import { publicPackageQuery } from "@/library/use-package-catalog";
-import { AomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import { useAomiWalletKit } from "@/wallet/context";
@@ -334,7 +334,7 @@ export function PoliciesSettings({
         <button
           type="button"
           onClick={() => void agents.refetch()}
-          className="hover:text-aomi-fg underline underline-offset-2"
+          className={aomiButton({ size: "sm" })}
         >
           Try again
         </button>
@@ -426,7 +426,7 @@ export function PoliciesSettings({
                         held.patch(wallet.id, { failed: false });
                         void held.load(wallet.id);
                       }}
-                      className="hover:text-aomi-fg underline underline-offset-2"
+                      className={aomiButton({ size: "sm" })}
                     >
                       Try again
                     </button>
