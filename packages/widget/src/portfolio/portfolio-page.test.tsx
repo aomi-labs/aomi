@@ -667,6 +667,11 @@ describe("stored portfolio", () => {
         inspectService,
       };
       expect(data.wallets[0].total_usd).toBe(0);
+      // A loss on the venue, with size and margin only from `perp`.
+      const pnl = state === "service" ? "+$1.00" : "-$16.43";
+      if (state !== "service")
+        data.wallets[0].packages[0].positions[0].perp!.unrealized_pnl_usd =
+          -16.43;
       render(<PortfolioPage />);
       expect(screen.queryByTestId("portfolio-total")).toBeNull();
       const balances = within(
@@ -691,8 +696,9 @@ describe("stored portfolio", () => {
       const sheet = within(screen.getByTestId("portfolio-position-sheet"));
       expect(sheet.getByText("1 ETH")).toBeVisible();
       expect(screen.getByTestId("portfolio-position-sheet")).toHaveTextContent(
-        /Position size\s*Unrealized P&L\s*\$100\.00\s*\+\$1\.00/,
+        /Position size\s*Unrealized P&L\s*\$100\.00/,
       );
+      expect(sheet.getByText(pnl)).toBeVisible();
       expect(sheet.getByText("$10.00")).toBeVisible();
       expect(sheet.getByText("Margin used")).toBeVisible();
       expect(
