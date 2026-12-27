@@ -325,19 +325,17 @@ const Header: FC<HeaderProps> = ({
   const marked = useAgentIncludesUnverified();
   const meta = getThreadMetadata(currentThreadId);
   const { page } = useFrameNavigation();
-  // A page is named here and nowhere else; a chat shows its own title.
-  const pageTitle =
-    page.name === "workflows"
-      ? "Workflows"
-      : page.name === "portfolio"
-        ? "Portfolio"
-        : null;
+  // Portfolio is named here and Workflows over its content; a chat shows its
+  // own title.
+  const onPage = page.name !== "chat";
   const chatTitle =
-    meta?.title && meta.title.toLowerCase() !== "new chat" ? meta.title : null;
+    !onPage && meta?.title && meta.title.toLowerCase() !== "new chat"
+      ? meta.title
+      : null;
 
   return (
     <header
-      data-page={pageTitle ? "" : undefined}
+      data-page={onPage ? "" : undefined}
       className={cn(
         "group/header border-aomi-border bg-aomi-bg text-aomi-fg flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4",
         className,
@@ -349,8 +347,8 @@ const Header: FC<HeaderProps> = ({
           className="shrink-0 max-md:size-9 max-md:[&_svg]:size-5"
         />
       )}
-      {pageTitle ? (
-        <h1 className="type-title truncate">{pageTitle}</h1>
+      {page.name === "portfolio" ? (
+        <h1 className="type-title truncate">Portfolio</h1>
       ) : chatTitle ? (
         <span className="type-row hidden truncate md:block">{chatTitle}</span>
       ) : null}

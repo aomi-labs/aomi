@@ -3,7 +3,9 @@
 ## 6.0.58
 
 - Use one set of controls, menus, popups, tables and motion across Chat, Portfolio, Workflows, Library and Settings.
-- Say each title once: page titles are 24px and no heading repeats them.
+- Say each title once: page titles are 24px and no heading repeats them. Workflows has its title over its content and, before anything is saved, only the templates.
+- Show how a turn is going in the Aomi mark alone, in one colour: a lap for each step, half full to sign, a question mark, a star when the work succeeded and a broken ring when it failed. It replaces the small eclipse and star beside the words.
+- Give the sidebar of Chat and Build warm, evenly spaced rows with the title at the left and icons at the right.
 - Show work as short steps grouped by helper, with "Finished" at the end, and lead with failed signatures, failed saves and sent transactions that failed.
 - Open signing on the transaction, name the network of each transaction and leave a limited approval to its own row instead of a warning box.
 

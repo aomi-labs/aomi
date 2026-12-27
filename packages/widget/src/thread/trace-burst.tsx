@@ -143,6 +143,12 @@ const stepsOf = (
     ),
   );
 
+/** A step of these failed and nothing after it made up for that. */
+export const burstFailed = (items: readonly Step["item"][]) =>
+  stepsOf(items, []).some(
+    ({ view }) => view.done && view.outcome === "failed" && !view.quiet,
+  );
+
 const didFail = ({ tool }: Extract<BurstItem, { kind: "tool" }>) =>
   isFinished(tool) && isFailedStep(tool.display, tool.result);
 

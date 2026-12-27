@@ -75,7 +75,7 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
       >
         {live ? (
           <>
-            <LivingMark state="work" />
+            <LivingMark state="work" step={steps.length} />
             <span role="status" className="aui-working-shimmer font-medium">
               Working
             </span>

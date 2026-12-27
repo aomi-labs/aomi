@@ -57,7 +57,10 @@ React chat widget and for first-party host composition.
   Both keep the chat mounted so a draft survives navigation. Workflows
   stays visible while the account loads and when signed out. Only signed-in
   users fetch schedules, run history, and reports. Guests can sign in from the page.
-- The bell in the Workflows header turns on browser notifications for
+- Workflows has its title over its content, with the bell and New workflow
+  beside it. The top bar names only Portfolio and chats. Before anything is
+  saved, scheduled or run, the page is one line and the templates, without tabs.
+- The bell beside the Workflows title turns on browser notifications for
   scheduled runs, per viewer and browser (`scheduled/notifications.tsx`). They
   come from the schedule list the frame already polls, which then also polls
   while the tab is hidden. A tab must stay open. Only the latest run per
@@ -79,8 +82,7 @@ React chat widget and for first-party host composition.
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
 - Rows and popups carry the logo of the workflow's first package, else of its
-  main token, else an icon per kind. Templates follow saved workflows
-  or appear first when the list is empty. New workflow offers chat or writing by hand.
+  main token, else an icon per kind. Templates follow saved workflows. New workflow offers chat or writing by hand.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the

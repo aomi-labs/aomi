@@ -14,7 +14,6 @@ import {
   ChatCircleIcon,
   CodeIcon,
   FileTextIcon,
-  FlowArrowIcon,
   InfinityIcon,
   PencilSimpleIcon,
   PlayIcon,
@@ -161,13 +160,7 @@ export function Saved({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
-  if (!workflows.length)
-    return (
-      <>
-        <Templates ask={ask} />
-        <EmptyState icon={<FlowArrowIcon />} title="No workflows yet" />
-      </>
-    );
+  if (!workflows.length) return <Templates ask={ask} />;
   return (
     <>
       {tools &&

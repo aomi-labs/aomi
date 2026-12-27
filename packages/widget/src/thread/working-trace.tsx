@@ -16,10 +16,12 @@ import { TextMessagePartProvider } from "@assistant-ui/react";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { LivingMark, type MarkState } from "@/ui/living-mark";
 import { useRowMark } from "./assistant-message-row";
+import { traceSucceeded } from "./trace-outcome";
 
 import {
   useChatViewFlag,
   useChatView,
+  useOptionalAomiRuntime,
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event } from "@aomi-labs/client";
@@ -137,8 +139,10 @@ export const WorkingTrace: FC<{
   paused?: boolean;
   /** The turn paused for the reader's signature or input; the work is not over. */
   waiting?: boolean;
-  /** Label shown while waiting (defaults to "To sign"). */
-  waitingLabel?: string;
+  /** What it waits for is an answer, not a signature. */
+  asking?: boolean;
+  /** The chat's newest reply, whose mark keeps showing how it ended. */
+  latest?: boolean;
   /** The message is still on its way; nothing counts yet. */
   sending?: boolean;
   /** A reply without any steps: the row closes and the answer moves up. */
@@ -157,7 +161,8 @@ export const WorkingTrace: FC<{
   phaseBounds,
   paused = false,
   waiting = false,
-  waitingLabel = STATES.toSign.label,
+  asking = false,
+  latest = true,
   sending = false,
   leaving = false,
   reply,
@@ -376,21 +381,25 @@ export const WorkingTrace: FC<{
     live: running,
   });
 
-  // Work seen live ends with a gesture. History is already at rest.
-  const sawWork = useRef(false);
-  if (running || waiting) sawWork.current = true;
-  const mark: MarkState = sending
-    ? "hello"
-    : waiting && !leaving
-      ? "wait"
-      : running
-        ? "work"
-        : !sawWork.current || paused
-          ? "idle"
-          : outcome === "failed" || outcome === "interrupted"
-            ? "fail"
-            : "done";
-  useRowMark(mark);
+  const commits = useOptionalAomiRuntime()?.commits;
+  const mark = ((): MarkState => {
+    if (sending) return "hello";
+    if (waiting && !leaving) return asking ? "ask" : "wait";
+    if (running) return "work";
+    // A plain reply set out to do nothing, so it has nothing to show for it.
+    if (!latest || leaving || paused) return "idle";
+    if (outcome === "failed") return "fail";
+    return outcome === "complete" &&
+      traceSucceeded({
+        items,
+        commits,
+        events: phaseEvents,
+        turnIds: phaseTurnIds,
+      })
+      ? "done"
+      : "idle";
+  })();
+  useRowMark(mark, stepCount);
 
   return (
     <div
@@ -427,7 +436,12 @@ export const WorkingTrace: FC<{
                 : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
-            <LivingMark state={mark} size={18} className="md:hidden" />
+            <LivingMark
+              state={mark}
+              step={stepCount}
+              size={18}
+              className="md:hidden"
+            />
             <span
               className={cn(
                 "duration-slow ease-aomi block min-w-0 shrink-0 transition-[opacity,translate] motion-reduce:transition-none",
@@ -445,7 +459,7 @@ export const WorkingTrace: FC<{
                     role="status"
                     className="aui-working-waiting text-aomi-fg font-medium"
                   >
-                    {waitingLabel}
+                    {asking ? "Waiting for your input" : STATES.toSign.label}
                   </span>
                 ) : leaving || outcome === "running" ? (
                   <span

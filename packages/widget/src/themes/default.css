@@ -1086,49 +1086,29 @@
   }
 }
 
-/* The living mark (ui/living-mark.tsx). Its laps and moods keep their own
-   timings, like the trace beside it. */
+/* The living mark (ui/living-mark.tsx) changes shape by script. These are the
+   whole-ring gestures around it: it arrives, asks for you twice, or shakes. */
 .aui-living-mark {
   overflow: visible;
 }
-.aui-living-mark * {
+.aui-living-mark [data-mark] {
   transform-box: view-box;
 }
-.aui-living-mark [data-mark="lap"],
 .aui-living-mark [data-mark="big"] {
   transform-origin: 181px 181px;
 }
 .aui-living-mark [data-mark="ring"] {
   transform-origin: 267.765px 94.235px;
 }
-.aui-living-mark-ring {
-  transition: stroke var(--aomi-duration-slow) linear;
-}
-.aui-living-mark[data-state="wait"] .aui-living-mark-ring {
-  stroke: var(--aomi-warning);
-}
-.aui-living-mark[data-state="fail"] .aui-living-mark-ring {
-  stroke: var(--aomi-danger);
-}
-.aui-living-mark[data-state="hello"] [data-mark="big"] {
+.aui-living-mark[data-arriving] [data-mark="big"] {
   animation: aui-mark-hello-big 0.5s var(--aomi-ease-out);
 }
-.aui-living-mark[data-state="hello"] [data-mark="ring"] {
+.aui-living-mark[data-arriving] [data-mark="ring"] {
   animation: aui-mark-hello 0.7s var(--aomi-ease-out);
 }
-/* It moves when something changes, then rests: one hop as the work starts or
-   goes on, two nudges when it needs you. The words say it is still working. */
-.aui-living-mark[data-state="work"] [data-mark="lap"] {
-  animation: aui-mark-hop 1s cubic-bezier(0.5, 0, 0.2, 1);
-}
-.aui-living-mark[data-state="work"] [data-mark="ring"] {
-  animation: aui-mark-squash 1s linear;
-}
-.aui-living-mark[data-state="wait"] [data-mark="ring"] {
+.aui-living-mark:is([data-state="wait"], [data-state="ask"])
+  [data-mark="ring"] {
   animation: aui-mark-ask 1.1s cubic-bezier(0.3, 0, 0.3, 1) 2;
-}
-.aui-living-mark[data-state="done"] [data-mark="ring"] {
-  animation: aui-mark-land 0.52s var(--aomi-ease-out);
 }
 .aui-living-mark[data-state="fail"] {
   animation: aui-mark-shake 0.36s ease-out;
@@ -1148,39 +1128,6 @@
     scale: 1.14;
   }
 }
-@keyframes aui-mark-hop {
-  0%,
-  16% {
-    rotate: 0deg;
-  }
-  66%,
-  100% {
-    rotate: 360deg;
-  }
-}
-@keyframes aui-mark-squash {
-  0%,
-  10% {
-    scale: 1;
-  }
-  14% {
-    scale: 1.12 0.82;
-  }
-  30%,
-  52% {
-    scale: 0.86;
-  }
-  66% {
-    scale: 1.16 0.84;
-  }
-  78% {
-    scale: 0.96 1.05;
-  }
-  90%,
-  100% {
-    scale: 1;
-  }
-}
 @keyframes aui-mark-ask {
   0%,
   55%,
@@ -1189,14 +1136,6 @@
   }
   25% {
     scale: 1.14;
-  }
-}
-@keyframes aui-mark-land {
-  0% {
-    scale: 0.55;
-  }
-  55% {
-    scale: 1.16;
   }
 }
 @keyframes aui-mark-shake {

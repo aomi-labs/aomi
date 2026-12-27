@@ -125,6 +125,40 @@ const run = (steps: TaskRunState["steps"]): TaskRunState => ({
   steps,
 });
 
+describe("the mark", () => {
+  const items = buildTraceItems(
+    [
+      {
+        type: "tool-call",
+        toolCallId: "a",
+        toolName: "quote",
+        args: {},
+        argsText: "{}",
+        result: { ok: true },
+      } as never,
+    ],
+    [],
+  ) as never;
+  const show = (props: Partial<Parameters<typeof WorkingTrace>[0]>) => {
+    const { container, unmount } = render(
+      <WorkingTrace running={false} items={items} {...props} />,
+    );
+    const state = container.querySelector("svg[data-state]")!;
+    const shown = state.getAttribute("data-state");
+    unmount();
+    return shown;
+  };
+  it("tells what the turn is doing, and keeps the end on the newest reply", () => {
+    expect(show({ running: true })).toBe("work");
+    expect(show({ waiting: true })).toBe("wait");
+    expect(show({ waiting: true, asking: true })).toBe("ask");
+    expect(show({})).toBe("done");
+    expect(show({ outcome: "failed" })).toBe("fail");
+    expect(show({ latest: false })).toBe("idle");
+    expect(show({ outcome: "interrupted" })).toBe("idle");
+  });
+});
+
 describe("WorkingTrace", () => {
   it("renders the same holdings row for chat, a clipped subagent, and instruction and script runs", () => {
     const display = step("Checked", "holdings", {

@@ -16,6 +16,8 @@ sources_of_truth:
   - packages/widget/src/thread/trace-line.tsx
   - packages/widget/src/thread/working-agent.tsx
   - packages/widget/src/thread/working-trace-rows.tsx
+  - packages/widget/src/thread/trace-outcome.ts
+  - packages/widget/src/ui/living-mark.tsx
   - packages/widget/src/sidebar/activity/transactions.tsx
 ---
 
@@ -151,6 +153,14 @@ the same child share a row, with the latest outcome and earlier activity
 inside. Parent narration or another step separates attempts. The main trace
 counts each child's visible tools, with a minimum of one. Child headers omit
 step counts, elapsed time and return prose.
+
+The Aomi mark beside a reply is the only status icon of a turn, in one
+colour. Its small ring goes round once per new step, is half full while
+something waits to be signed, and is a question mark while the turn waits for
+input. On the chat's newest reply it stays a star once the work succeeded
+(`traceSucceeded`: no failure left standing, nothing rejected, every staged
+transaction confirmed) or a broken ring once it failed. Older replies, plain
+replies and stopped turns show the plain logo.
 
 Icon keys resolve to monochrome marks in the text colour: `glyph:<name>`
 (Phosphor), `chain:<caip2>`, `wallet:<brand>`, `package:<id>` (the Library's

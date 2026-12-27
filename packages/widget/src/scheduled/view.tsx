@@ -8,7 +8,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { pageLayout } from "@/ui/aomi/page-layout";
 import { ScheduledContext } from "./frame";
-import { Hub } from "./hub";
+import { Hub, WorkflowsTitle } from "./hub";
 import { LoadState } from "./load-state";
 
 function SignInPrompt() {
@@ -40,9 +40,15 @@ export function ScheduledView({
         {viewer ? (
           <Hub key={viewer} owner={viewer} tab={tab ?? "saved"} id={id} />
         ) : restoring ? (
-          <LoadState list what="your workflows" />
+          <>
+            <WorkflowsTitle />
+            <LoadState list what="your workflows" />
+          </>
         ) : (
-          <SignInPrompt />
+          <>
+            <WorkflowsTitle />
+            <SignInPrompt />
+          </>
         )}
       </div>
     </div>
