@@ -26,6 +26,8 @@
   --aomi-panel: #ffffff; /* menus, modals, panels */
   --aomi-ink: #1c171d; /* body text */
   --aomi-g0: #faf8f6;
+  --aomi-sidebar-hover: #efece8;
+  --aomi-sidebar-selected: #e4e0db;
   --aomi-g1: #f3f1ed;
   --aomi-g1-soft: #f6f4f1; /* the light hover on rows and icon buttons */
   --aomi-g2: #eeebe6;
@@ -168,6 +170,8 @@
   --aomi-panel: #1a1918;
   --aomi-ink: #faf9f6;
   --aomi-g0: #171716;
+  --aomi-sidebar-hover: #292826;
+  --aomi-sidebar-selected: #3b3936;
   --aomi-g1: #232321;
   --aomi-g1-soft: #262624;
   --aomi-g2: #2b2b28;

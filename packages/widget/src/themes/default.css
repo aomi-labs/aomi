@@ -22,7 +22,7 @@
 
 .aomi-widget:has(> [data-current-thread-status="run"]) {
   --aui-thread-status-display: block;
-  --aui-thread-status-color: var(--aomi-accent-strong);
+  --aui-thread-status-color: var(--aomi-fg);
 }
 
 .aomi-widget:has(> [data-current-thread-status="sign"]) {
@@ -244,6 +244,14 @@
 /* The active destination is a gray fill with ink text: the more often a thing
    is touched, the less color it gets. React may render a
    false data-active prop as the string "false". */
+/* A row of Chat's or Build's sidebar: warm grey, deeper than a page's rows
+   because the sidebar is grey itself. */
+@utility aomi-sidebar-row {
+  &:is(:hover, :focus-visible):not(:has(> [data-marker])) {
+    background-color: var(--aomi-sidebar-hover);
+  }
+}
+
 @utility aomi-nav-row {
   /* The current row's fill may be a `Marker` that slides from row to row. */
   &:is(:hover, :focus-visible):not(:has(> [data-marker])) {

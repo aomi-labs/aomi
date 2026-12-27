@@ -241,8 +241,8 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     }
   };
 
-  // One card shape for every state so signing in does not resize it; the
-  // same recipe as Build's account card.
+  // One row shape for every state so signing in does not resize it; the
+  // same recipe as Build's account row.
   const chipClassName = cn(
     "inline-flex w-full items-center justify-between gap-2.5 whitespace-nowrap text-left",
     accountCardClass,

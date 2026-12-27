@@ -190,7 +190,7 @@ function AccountCard({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  // The same account card as Chat's (`dual-wallet-bar.tsx`).
+  // The same account row as Chat's (`dual-wallet-bar.tsx`).
   const card = cn(
     accountCardClass,
     "flex w-full items-center gap-2.5 text-left",
@@ -335,7 +335,7 @@ function Sidebar({
           return (
             <div key={group.title ?? index} className="flex flex-col gap-0.5">
               {group.title ? (
-                <div className={cn(sidebarGroupLabelClass, "pt-5")}>
+                <div className={cn(sidebarGroupLabelClass, "pt-6")}>
                   {group.title}
                 </div>
               ) : null}
@@ -352,7 +352,7 @@ function Sidebar({
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       sidebarRowClass,
-                      "text-aomi-muted hover:text-aomi-fg data-active:text-aomi-accent-strong data-active:font-medium flex items-center gap-2.5 px-3 py-2 type-row font-normal",
+                      "text-aomi-fg data-active:font-medium flex items-center gap-2 px-3 type-row font-normal max-md:py-2 md:h-8",
                     )}
                   >
                     {active ? <SidebarMarker /> : null}

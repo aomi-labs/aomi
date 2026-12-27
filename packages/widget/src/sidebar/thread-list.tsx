@@ -113,7 +113,7 @@ export const ThreadList: FC = () => {
       className="aui-root aui-thread-list-root isolate flex min-h-0 w-full flex-1 list-none flex-col items-stretch"
     >
       <MarkerGroup>
-        <div className="flex flex-col gap-1 px-2">
+        <div className="flex flex-col gap-0.5 px-2">
           <ThreadListNew />
           {signedIn && <ScheduledRow />}
           {signedIn && <PortfolioRow />}
@@ -275,15 +275,13 @@ const ThreadListItems: FC = () => {
             key={groups[index]}
             className={cn(
               sidebarGroupLabelClass,
-              "aui-thread-list-separator mb-1 flex items-center gap-2.5 pr-2.5 text-left",
-              "after:bg-aomi-border after:h-px after:flex-1 after:content-['']",
-              index === 0 ? "pt-5" : "pt-4",
+              "aui-thread-list-separator pt-6 text-left",
             )}
           >
             {groups[index]}
           </div>
         ) : null,
-        <div key={id} className="mb-1">
+        <div key={id} className="mb-0.5">
           <ThreadListRow id={id} />
         </div>,
       ])}
@@ -442,12 +440,12 @@ const ThreadListItem: FC = () => {
         <>
           <ThreadListItemPrimitive.Trigger
             onClick={() => go({ name: "chat", thread: thread.id })}
-            className="aui-thread-list-item-trigger flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 pl-3 text-start max-md:py-2.5"
+            className="aui-thread-list-item-trigger flex min-w-0 flex-1 items-center gap-2 pr-1 pl-3 text-start max-md:py-2.5 md:h-8"
           >
             <ThreadListItemTitle />
-            {/* At the row's end, so titles stand under their group's name: it
-                pulses while Aomi works and is amber when the chat needs the
-                reader. An idle chat has none, and it takes no room. */}
+            {/* At the row's end, so titles stand under their group's name:
+                ink while Aomi works, amber when the chat needs the reader.
+                An idle chat has none, and it takes no room. */}
             <span
               aria-hidden="true"
               className="aui-thread-status size-1.5 shrink-0 rounded-full"
@@ -518,12 +516,32 @@ export const ThreadOriginBadge: FC<{ origin?: ThreadOrigin }> = ({
 };
 
 const ThreadListItemTitle: FC = () => {
+  const box = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el?.firstElementChild || typeof ResizeObserver === "undefined") return;
+    // The menu, a rename and a late font each change what fits.
+    const observer = new ResizeObserver(() =>
+      setCut(el.scrollWidth > el.clientWidth),
+    );
+    observer.observe(el);
+    observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
   return (
     <span
+      ref={box}
       data-testid={testIds.threadItemTitle}
-      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:text-aomi-accent-strong type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors group-data-active/thread:font-medium"
+      className={cn(
+        "aui-thread-list-item-title text-aomi-fg type-row max-md:type-body block min-w-0 flex-1 overflow-hidden font-normal whitespace-nowrap group-data-active/thread:font-medium",
+        cut &&
+          "[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]",
+      )}
     >
-      <ThreadListItemPrimitive.Title fallback="New chat" />
+      <span className="inline-block">
+        <ThreadListItemPrimitive.Title fallback="New chat" />
+      </span>
     </span>
   );
 };
@@ -547,7 +565,7 @@ const ThreadListItemMenu: FC<{
 }) => {
   // Collapsed to zero width by default so the title uses the full row; on row
   // hover / keyboard focus (scoped to *this* row via the named group) it
-  // expands and the title reflows to a truncated "…". Named group so an
+  // expands and the title fades sooner. Named group so an
   // ancestor `.group` in a host agent can't reveal every row at once. Pinned
   // open while the menu is showing, since the cursor leaves the row for the
   // portaled popover. Touch devices reveal the control without a hover gesture.
@@ -561,7 +579,7 @@ const ThreadListItemMenu: FC<{
         <AomiButton
           ref={triggerRef}
           className={cn(
-            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg rounded-control h-7 shrink-0 overflow-hidden transition-[opacity,color,background-color] max-md:h-9",
+            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg h-7 shrink-0 overflow-hidden transition-[opacity,color,background-color] max-md:h-9",
             revealClass,
           )}
           variant="ghost"
