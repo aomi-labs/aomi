@@ -481,6 +481,7 @@ test("a card leads to a view, help, a size and a plan that sign-in keeps in view
   await expect(widget.messageList).toContainText("Both sides, with sources.");
   await page.getByRole("button", { name: /^More to fall/ }).click();
   await button(page, "Continue").click();
+  await expect(page.getByRole("button", { name: /^\$25/ })).toBeVisible();
   await page
     .getByPlaceholder("Or write your own answer…")
     .or(page.getByRole("textbox").last())
