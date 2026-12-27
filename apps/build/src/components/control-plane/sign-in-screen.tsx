@@ -44,7 +44,7 @@ export function SignInScreen() {
             <h2 className="type-title">Sign in to Aomi Build</h2>
             <p className="type-meta text-aomi-muted">
               {creating
-                ? "Sign in with GitHub to access Build and publish packages. Then open Create with AI and sign in with a linked wallet. AI usage is charged to your Aomi account."
+                ? "Sign in with GitHub to publish."
                 : "Publish packages and agents from your GitHub repositories."}
             </p>
           </div>
@@ -56,7 +56,7 @@ export function SignInScreen() {
             )}
             <a
               href={launch.githubSigninUrl}
-              className={`${aomiButton({ variant: "primary" })} h-10 gap-2`}
+              className={`${aomiButton({ variant: "primary", size: "lg" })} gap-2`}
             >
               <GithubLogoIcon className="size-4" aria-hidden />
               Continue with GitHub
@@ -98,7 +98,7 @@ export function GitHubSignInPanel() {
       </div>
       <a
         href={launch.githubSigninUrl}
-        className={`${aomiButton({ variant: "primary" })} h-10 gap-2 px-4`}
+        className={`${aomiButton({ variant: "primary", size: "lg" })} gap-2 px-4`}
       >
         <GithubLogoIcon className="size-4" aria-hidden />
         Continue with GitHub

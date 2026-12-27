@@ -10901,7 +10901,7 @@
                   "confirmed",
                   "done"
                 ],
-                "description": "Sent only when it informs: failed, not sent, refused, awaiting a signature or approval, in flight (`pending`, `signed`)."
+                "description": "Shows failure, refusal, a signature or approval request, a pending step (including an ordered wait), or a signed transaction."
               },
               "icon": {
                 "type": "string",

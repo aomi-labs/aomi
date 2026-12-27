@@ -38,10 +38,6 @@ export function formatValue(value: number, metric: Metric, short = false) {
   return `${value < 0 && Number(fixed) > 0 ? MINUS : ""}${shown}%`;
 }
 
-/** A volume or count with no unit: `1,204`, `3.4M`. */
-export const formatCount = (value: number) =>
-  value >= 1e6 ? compact.format(value) : whole.format(value);
-
 /**
  * One year of a constant APY on a USD principal, to the cent, on the exact
  * decimals: $5,000 at 5.12% is `$256`.

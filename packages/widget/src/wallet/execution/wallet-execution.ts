@@ -110,11 +110,11 @@ export async function waitForReceipt(
 
   const chain = state.chainsById[chainId];
   if (!chain) {
-    throw new Error(`Unsupported chain ${chainId}`);
+    throw new Error(`Unsupported network ${chainId}`);
   }
   const rpcUrl = (state.getPreferredRpcUrl ?? getPreferredRpcUrl)(chain);
   if (!rpcUrl) {
-    throw new Error(`No RPC for chain ${chainId}`);
+    throw new Error(`No RPC for network ${chainId}`);
   }
   return createPublicClient({
     chain,

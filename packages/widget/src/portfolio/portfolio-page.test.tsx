@@ -285,7 +285,7 @@ describe("portfolio header", () => {
     const details = screen.getByRole("dialog");
     expect(details).toHaveFocus();
     expect(within(details).queryByRole("tooltip")).toBeNull();
-    expect(within(details).getByText("Optimism")).not.toBeVisible();
+    expect(within(details).queryByText("Optimism")).toBeNull();
     fireEvent.click(screen.getByTestId("portfolio-freshness"));
     expect(within(details).getByText("Optimism")).toBeVisible();
     expect(within(details).getByText("Arbitrum")).toBeVisible();
@@ -459,8 +459,13 @@ describe("portfolio header", () => {
     data = response;
     render(<PortfolioPage />);
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
+    const [tile] = opens("portfolio-tokens");
     click(/^Positions 7/);
-    expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
+    expect(section("portfolio-tokens")).not.toBeVisible();
+    click(/^All 13/);
+    // The same cards come back; they are not built again.
+    expect(opens("portfolio-tokens")[0]).toBe(tile);
+    click(/^Positions 7/);
     ledger();
     expect(opens("portfolio-ledger")).toHaveLength(7);
     click(/^Tokens 6/);
@@ -606,12 +611,12 @@ describe("holdings filters", () => {
       screen.getByRole("button", { name: "Choose wallet" }),
     ).toHaveTextContent("MetaMask");
     expect(
-      screen.getByRole("button", { name: "Filter by chain" }),
+      screen.getByRole("button", { name: "Filter by network" }),
     ).toHaveTextContent("Ethereum");
     choose("Token", /^WETH/);
     expect(opens("portfolio-tokens")).toHaveLength(1);
     expect(opens("portfolio-positions")).toHaveLength(1);
-    click("Clear all");
+    click("Clear");
     expect(opens("portfolio-tokens")).toHaveLength(6);
     expect(showMore("portfolio-positions")).toHaveTextContent("Show 4 more");
   });
@@ -1119,7 +1124,10 @@ describe("hidden tokens", () => {
     openLeftOut();
     const popover = screen.getByRole("dialog");
     const counts = ["Unverified", "Suspected spam"].map((title) =>
-      within(popover).getByText(title).textContent!.replace(title, ""),
+      within(popover)
+        .getByText(title)
+        .closest("button")!
+        .textContent!.replace(title, ""),
     );
     expect(counts).toEqual(["56", "17"]);
     expect(screen.getByText("Hidden tokens")).toBeVisible();
@@ -1189,7 +1197,7 @@ describe("a fresh read landing in stages", () => {
       expect(screen.queryByText("No wallets yet")).toBeNull();
       expect(screen.queryByTestId("portfolio-total")).toBeNull();
       expect(screen.queryByText("All wallets")).toBeNull();
-      expect(screen.queryByText("All chains")).toBeNull();
+      expect(screen.queryByText("All networks")).toBeNull();
       expect(screen.queryByRole("heading", { name: /^Tokens/ })).toBeNull();
     };
     expectSkeleton();
@@ -1204,7 +1212,7 @@ describe("a fresh read landing in stages", () => {
       expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
       expect(screen.getByTestId("portfolio-total")).toBeTruthy();
       expect(screen.getByText("All wallets")).toBeTruthy();
-      expect(screen.getByText("All chains")).toBeTruthy();
+      expect(screen.getByText("All networks")).toBeTruthy();
       expect(screen.getByRole("heading", { name: /^Tokens/ })).toBeTruthy();
       expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
     }

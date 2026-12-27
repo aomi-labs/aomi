@@ -240,6 +240,7 @@ describe("selectTaskRuns", () => {
     ];
     const current = selectTaskRuns(events)["agent-1"];
     expect(current).toMatchObject({
+      resumed: true,
       callId: "second",
       status: "running",
       steps: [],

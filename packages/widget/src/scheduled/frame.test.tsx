@@ -120,6 +120,7 @@ vi.mock("@aomi-labs/react", async () => ({
 vi.mock("@/composer/capability-composer/catalog", async () => ({
   ...(await vi.importActual("@/composer/capability-composer/catalog")),
   usePackagePickerItems: () => [],
+  useTracePackages: () => ({ packages: [], urls: new Map() }),
 }));
 
 vi.mock("@/wallet/context", async () => ({
@@ -154,7 +155,8 @@ function Nav() {
   return (
     <>
       <button onClick={() => navigate({ name: "workflows" })}>
-        Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
+        Tasks {scheduled.count}{" "}
+        {scheduled.unread ? scheduled.unread + " unread" : ""}
       </button>
       <button onClick={() => navigate({ name: "chat" })}>New chat</button>
       {page.name === "workflows" && (
@@ -374,7 +376,7 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
     </ScheduledProvider>
   );
   const { rerender } = render(frame("alice"));
-  fireEvent.click(await screen.findByText("Tasks 2 unread"));
+  fireEvent.click(await screen.findByText("Tasks 2 1 unread"));
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(runtime.refreshThread).toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText("Filter schedules"));
@@ -395,7 +397,7 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(screen.getByText("New chat"));
   expect(screen.queryByText(/unread/)).toBeNull();
   rerender(frame("bob"));
-  fireEvent.click(await screen.findByText("Tasks 2 unread"));
+  fireEvent.click(await screen.findByText("Tasks 2 1 unread"));
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(screen.getByText("Track price"));
   fireEvent.click(screen.getByRole("button", { name: "Schedule actions" }));
@@ -432,7 +434,7 @@ it("opens a report outside the recent list, and says so once it is gone", async 
       <Nav />
     </ScheduledProvider>,
   );
-  expect(screen.getByText("Run failed")).toBeTruthy();
+  expect(screen.getByText("Failed")).toBeTruthy();
   fireEvent.click(screen.getByText("Open report"));
   expect(await screen.findByText("Final answer")).toBeTruthy();
   expect(runtime.account.getWorkflowRun).toHaveBeenLastCalledWith(
@@ -566,7 +568,7 @@ it("recovers a durable completed report on origin chat reload and opens its run"
     </ScheduledProvider>,
   );
 
-  expect(screen.getByText("Report ready")).toBeTruthy();
+  expect(screen.getByText("Done")).toBeTruthy();
   expect(screen.getByText("ETH crossed $4,000")).toBeTruthy();
   await waitFor(() => expect(runtime.account.listScheduled).toHaveBeenCalled());
   expect(runtime.refreshThread).not.toHaveBeenCalled();
@@ -646,11 +648,11 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   fireEvent.click(navButton);
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(screen.getByText("Run final attempt")).toBeTruthy();
-  expect(screen.getByText("Running")).toBeTruthy();
-  expect(screen.queryByText("Last run failed")).toBeNull();
+  expect(screen.getByText("Working")).toBeTruthy();
+  expect(screen.queryByText("Failed")).toBeNull();
 
   fireEvent.click(screen.getByLabelText("Filter schedules"));
-  fireEvent.click(await screen.findByText("Finished"));
+  fireEvent.click(await screen.findByText("Done"));
   expect(screen.queryByText("Run final attempt")).toBeNull();
 });
 
@@ -731,7 +733,7 @@ it("finds another saved report by reading within the same minute", async () => {
   fireEvent.change(history.getByRole("textbox", { name: "Search runs" }), {
     target: { value: "1.42" },
   });
-  fireEvent.click(history.getByText("Completed"));
+  fireEvent.click(history.getByText("Done"));
   expect(await screen.findByText("Health factor 1.42")).toBeVisible();
   expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
 });
@@ -946,8 +948,9 @@ it("reuses just the program from the same version and requires fresh bindings at
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
   expect(screen.getByText("When Balance is positive")).toBeTruthy();
-  expect(screen.getByText("View code").closest("details")).not.toHaveAttribute(
-    "open",
+  expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
   );
   expect(screen.getByText("w_123")).toBeVisible();
   expect(screen.getByText("42.50")).toBeTruthy();
@@ -991,8 +994,9 @@ it("says why a schedule stopped, and keeps it open when a later poll fails", asy
   expect(screen.getByRole("alert")).toHaveTextContent(reason);
   expect(screen.getByText("When Balance is positive")).toBeVisible();
   expect(screen.getByText("Every time this becomes true")).toBeVisible();
-  expect(screen.getByText("View code").closest("details")).not.toHaveAttribute(
-    "open",
+  expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
   );
   expect(screen.getByText("Review with Aomi")).toBeVisible();
   const failed = vi.fn(async () => Promise.reject(new Error("offline")));
@@ -1031,7 +1035,7 @@ it.each([
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     openReceipt({ ...sampleRun, status });
     fireEvent.click(screen.getByText("Tasks"));
-    await screen.findByText("Your workflows");
+    await screen.findByText("Last run");
     runtime.account.listWorkflows.mockClear();
     vi.advanceTimersByTime(3_500);
     expect(runtime.account.listWorkflows).toHaveBeenCalledTimes(polls);
@@ -1047,20 +1051,18 @@ it("puts runs that need the person first on every tab and groups the rest by day
     started_at: 10,
   });
   fireEvent.click(screen.getByText(/^Tasks/));
-  const needs = within(
-    await screen.findByRole("region", { name: "Needs you" }),
-  );
+  const needs = within(await screen.findByRole("region", { name: "To sign" }));
   expect(needs.getAllByRole("button")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: /^Runs/ }));
-  expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "To sign" })).toBeNull();
   const groups = screen.getAllByRole("heading", { level: 3 });
   expect(groups.map((group) => group.textContent)).toEqual([
-    "Needs you1",
+    "To sign1",
     expect.stringMatching(/19(69|70)1$/),
   ]);
 });
 
-it("opens only actionable runs in Needs you and skips test runs", async () => {
+it("opens only actionable runs in To sign and skips test runs", async () => {
   const waiting = {
     ...sampleRun,
     permission: "ask",
@@ -1070,15 +1072,11 @@ it("opens only actionable runs in Needs you and skips test runs", async () => {
   openReceipt(waiting, { ...waiting, thread_id: "trial", test: true });
   runtime.account.getWorkflowRun.mockResolvedValue({ run: waiting });
   fireEvent.click(screen.getByText(/^Tasks/));
-  const queue = within(
-    await screen.findByRole("region", { name: "Needs you" }),
-  );
+  const queue = within(await screen.findByRole("region", { name: "To sign" }));
   expect(queue.getByRole("button")).toHaveTextContent("1 request");
   fireEvent.click(screen.getByText("Scheduled"));
   fireEvent.click(
-    within(screen.getByRole("region", { name: "Needs you" })).getByRole(
-      "button",
-    ),
+    within(screen.getByRole("region", { name: "To sign" })).getByRole("button"),
   );
   await screen.findByText("Wallet review");
   expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
@@ -1284,7 +1282,7 @@ it("offers only an active Instant signer for the package in the script and keeps
   });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
-  fireEvent.click(await screen.findByRole("radio", { name: "Automatic" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Instant" }));
   fireEvent.click(screen.getByRole("button", { name: "Signing wallet" }));
   expect(screen.queryByText("Other · Testnet")).toBeNull();
   expect(screen.queryByText("Paused · Testnet")).toBeNull();
@@ -1358,9 +1356,9 @@ it.each(["Time", "Condition"])(
     fireEvent.click(screen.getByRole("button", { name: "wallet" }));
     fireEvent.click(await screen.findByText("Savings"));
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "Automatic" })).toBeEnabled(),
+      expect(screen.getByRole("radio", { name: "Instant" })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Instant" }));
     fireEvent.click(screen.getByText("Review"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Choose an agent wallet",
@@ -1468,7 +1466,7 @@ it("confirms removal of the inspected version and explains what happens to sched
   );
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+    await screen.findByRole("menuitem", { name: "Delete workflow" }),
   );
   expect(screen.getByRole("alertdialog")).toHaveTextContent(
     /cancels its schedules.*Past runs stay/,
@@ -1477,9 +1475,9 @@ it("confirms removal of the inspected version and explains what happens to sched
   expect(runtime.account.removeWorkflow).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+    await screen.findByRole("menuitem", { name: "Delete workflow" }),
   );
-  fireEvent.click(screen.getByText("Remove"));
+  fireEvent.click(screen.getByText("Delete"));
   await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
   expect(runtime.account.removeWorkflow).toHaveBeenCalledWith(
     workflow.id,
@@ -1492,7 +1490,7 @@ it("allows approval without a wallet input on instruction workflows", async () =
   openWorkflows({ ...workflow, inputs: [] });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
-  expect(screen.queryByRole("radio", { name: "Automatic" })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Instant" })).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "Transactions" }));
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.wallets.agentWallets).not.toHaveBeenCalled();
@@ -1714,7 +1712,7 @@ it("keeps script details accessible and distinguishes scheduled amounts on two n
   });
   fireEvent.click(await screen.findByText(workflow.name));
   const script = await screen.findByText("View script");
-  expect(script.closest("details")).not.toHaveAttribute("open");
+  expect(script.closest("button")).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(script);
   expect(screen.getByText("return inputs")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
@@ -1908,9 +1906,9 @@ it("keeps the correct balance and instruction references through a field rename"
 
 it.each([
   ["needs_signature", "To sign"],
-  ["partial", "Partly completed"],
+  ["partial", "Partly done"],
   ["confirmed", "Confirmed"],
-  ["interrupted", "Interrupted"],
+  ["interrupted", "Failed"],
 ] as const)(
   "shows %s consistently in Scheduled and its history",
   async (status, label) => {
@@ -1919,7 +1917,7 @@ it.each([
     openWorkflows(workflow, [{ ...job, last_run: latest }]);
     fireEvent.click(await screen.findByText("Scheduled"));
     expect(await screen.findByText(label)).toBeVisible();
-    expect(screen.queryByText("Report ready")).toBeNull();
+    expect(screen.queryByText("Done")).toBeNull();
     fireEvent.click(await screen.findByText(job.intent));
     await waitFor(() =>
       expect(screen.getAllByText(label).length).toBeGreaterThan(1),

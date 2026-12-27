@@ -23,7 +23,8 @@ export const ScheduledContext = createContext<{
   fetching: boolean;
   error: boolean;
   count?: number;
-  unread: boolean;
+  /** Reports that arrived since Workflows was last open. */
+  unread: number;
   refresh: () => void;
 } | null>(null);
 
@@ -34,7 +35,8 @@ type SyncedState = {
   fetching: boolean;
   error: boolean;
   count?: number;
-  unread: boolean;
+  /** Reports that arrived since Workflows was last open. */
+  unread: number;
 };
 
 function ScheduledSync({
@@ -86,6 +88,9 @@ function ScheduledSync({
   let activeCount = 0;
   let pollMs = 30_000;
   let latest = 0;
+  let unread = 0;
+  const key = `scheduled.seen.${viewer}`;
+  const seen = Number(storage.get(key));
   const notify = useRunNotifications(
     viewer,
     isFetchedAfterMount ? data : undefined,
@@ -119,6 +124,7 @@ function ScheduledSync({
       continue;
     }
     latest = Math.max(latest, run.last_active_at);
+    if (!active && run.last_active_at > seen) unread++;
     if (
       !task.manual &&
       task.root_thread_id === runtime.currentThreadId &&
@@ -126,8 +132,6 @@ function ScheduledSync({
     )
       missingId = run.thread_id;
   }
-  const key = `scheduled.seen.${viewer}`;
-  const unread = !active && latest > Number(storage.get(key));
   const count = data ? activeCount : undefined;
   useEffect(() => {
     if (active && latest) storage.set(key, String(latest));
@@ -201,7 +205,7 @@ export function ScheduledProvider({
       fetching: state?.fetching ?? false,
       error: state?.error ?? false,
       count: state?.count,
-      unread: state?.unread ?? false,
+      unread: state?.unread ?? 0,
     }),
     [viewer, restoring, refresh, state],
   );

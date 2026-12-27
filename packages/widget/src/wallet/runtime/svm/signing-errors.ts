@@ -1,15 +1,14 @@
 const messages = {
   session:
-    "Solana wallet connection changed. Reconnect the expected account before signing.",
+    "SVM wallet connection changed. Reconnect the expected account before signing.",
   wallet:
-    "Solana wallet failed to sign. Check the connected account and wallet support for this transaction.",
+    "SVM wallet failed to sign. Check the connected account and wallet support for this transaction.",
   serialize: "Aomi could not serialize the signed Solana transaction.",
   signature:
-    "The Solana wallet returned an unreadable transaction or missing payer signature.",
-  signers: "The Solana wallet changed the payer or required signers.",
-  blockhash: "The Solana wallet changed the reviewed blockhash.",
-  message:
-    "The Solana wallet changed a message that requires an exact signature.",
+    "The SVM wallet returned an unreadable transaction or missing payer signature.",
+  signers: "The SVM wallet changed the payer or required signers.",
+  blockhash: "The SVM wallet changed the reviewed blockhash.",
+  message: "The SVM wallet changed a message that requires an exact signature.",
 };
 
 class SigningError extends Error {}

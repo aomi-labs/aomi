@@ -161,9 +161,7 @@ test("recovers a checked draft without local history and remembers publication b
   async function recover() {
     await page.getByRole("button", { name: "Open private workspace" }).click();
     await page.getByRole("button", { name: "All my drafts" }).click();
-    await expect(
-      page.getByRole("button", { name: "Open conversation" }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open chat" })).toBeVisible();
   }
   await page.goto("/create");
   await recover();
@@ -254,7 +252,7 @@ for (const accepted of [true, false]) {
     await expect.poll(() => verified).toBe(session);
     if (accepted) {
       await expect(
-        page.getByRole("combobox", { name: "Saved conversations" }),
+        page.getByRole("combobox", { name: "Saved chats" }),
       ).toHaveValue(session!);
       verified = null;
       await input.fill("Edit the calculator");
@@ -262,12 +260,12 @@ for (const accepted of [true, false]) {
       await expect.poll(() => sends).toBe(2);
       await expect.poll(() => verified).toBe(session);
       await expect(
-        page.getByRole("combobox", { name: "Saved conversations" }),
+        page.getByRole("combobox", { name: "Saved chats" }),
       ).toHaveValue(session!);
     } else {
       await expect(page.getByText(/Could not load drafts/)).toBeVisible();
       await expect(
-        page.getByRole("combobox", { name: "Saved conversations" }),
+        page.getByRole("combobox", { name: "Saved chats" }),
       ).toHaveValue("");
     }
   });

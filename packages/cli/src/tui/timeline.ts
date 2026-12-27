@@ -7,6 +7,8 @@ import {
 } from "@aomi-labs/client";
 import {
   traceFromEvents,
+  buildTraceItems,
+  scriptDisplay,
   traceDetails,
   parseRecord,
   phaseTimeMs,
@@ -19,10 +21,15 @@ import {
   chipLabel,
   chipTitle,
   groupRows,
+  hasWorked,
+  leadOf,
   placeMoves,
+  settleFailures,
   showToolStep,
   stepOutcome,
+  unopenedWallet,
   isFinished,
+  closeFrame,
   replyFrame,
   selectTaskRuns,
   type TaskRunStatus,
@@ -68,12 +75,16 @@ function runs(events: readonly Event[]): Run[] {
       callId: run.callId,
       title: run.label || run.agent || "Agent",
       status: run.status,
-      children: run.steps.map((s) =>
-        s.kind === "note"
-          ? s.text
-          : ((s.running ? s.display?.title.running : s.display?.title.done) ??
-            s.toolName),
-      ),
+      children: run.steps.flatMap((s) => {
+        if (s.kind === "note") return [s.text];
+        const script = s.toolName === "run_code";
+        const display = script
+          ? scriptDisplay(s.resultPreview, s.display)
+          : s.display;
+        if (script && !display) return [];
+        const { running, done } = display?.title ?? {};
+        return [(s.running ? running : done) ?? s.toolName];
+      }),
     })),
   );
 }
@@ -100,17 +111,21 @@ function step(item: Item, wallets: readonly PortfolioWalletInfo[]) {
     else if (stepOutcome(display, tool.result) === "success")
       display = portfolioReadDisplay(display, tool.result, wallets);
   }
+  const unopened = done && display && unopenedWallet(display, tool?.result);
+  if (unopened) display = { ...display!, details: unopened.details };
   const view: StepView = {
+    tool: tool?.toolName,
     done,
     display,
     icon: display?.icon ?? "glyph:tool",
     title:
-      (done ? display?.title.done : display?.title.running) ??
+      ((unopened && unopened.title) ||
+        (done ? display?.title.done : display?.title.running)) ??
       run?.title ??
       tool?.toolName ??
       "Agent",
     quiet: !!display?.quiet,
-    chips: display?.chips ?? [],
+    chips: (unopened && unopened.chips) || (display?.chips ?? []),
     outcome: !done
       ? "waiting"
       : run && run.status !== "completed"
@@ -140,6 +155,7 @@ function summary(
     return symbols ? label + " (" + plain(symbols) + ")" : label;
   });
   const heading = statusGlyph(view.outcome) + " " + plain(view.title);
+  if (view.note) chips.push(view.note);
   const caption = chips.join(" · ");
   const lines = [heading];
   if (caption) {
@@ -231,18 +247,18 @@ export function timeline(
   const { work, answer: recorded } = separateAnswer(events, live);
   const items: Item[] = traceFromEvents(work, runs(events));
   if (!items.some((i) => i.kind !== "note"))
-    for (const s of turn.steps)
-      items.push({
-        kind: "tool",
-        key: s.id,
-        tool: {
+    items.push(
+      ...buildTraceItems<TraceToolPart, Run>(
+        turn.steps.map((s) => ({
           type: "tool-call",
           toolName: s.name,
           toolCallId: s.id,
           result: s.result,
           display: s.display,
-        },
-      });
+        })),
+        [],
+      ),
+    );
   const facts = replyFacts(
     items.flatMap((i) =>
       i.kind === "read" ? i.parts : "tool" in i && i.tool ? [i.tool] : [],
@@ -317,19 +333,36 @@ export function timeline(
     ].find((h) => visibleWidth(header) + h.length <= width);
     lines.push(header + (hint ? paint.dim(hint) : ""));
   }
-  for (const s of segments) {
+  const bursts = segments.map((s) =>
+    s.kind === "burst" ? s.items.map((item) => step(item, wallets)) : [],
+  );
+  for (const [index, s] of segments.entries()) {
     if (s.kind === "text") {
       if (open || !size) lines.push("", ...reply(s.text, refs, width).lines);
       continue;
     }
-    const steps = placeMoves(s.items.map((item) => step(item, wallets)));
+    const own = bursts[index]!;
+    const later = bursts.slice(index + 1).flat();
+    const settled = settleFailures(own, {
+      running: live,
+      newest: live && index === segments.length - 1,
+      recovered: later.some(({ item }) => hasWorked(item)),
+      later: later.map(({ view }) => view),
+    });
+    // How a delegated run ended is its own news.
+    const steps = placeMoves(
+      settled.map((s, i) =>
+        own[i]!.run
+          ? own[i]!
+          : s.view.done
+            ? s
+            : { ...s, view: { ...s.view, outcome: "waiting" as const } },
+      ),
+    );
     const rows = groupRows(steps);
     if (!rows.length) continue;
     const views = rows.map((r) => (r.kind === "step" ? r.step.view : r.view));
-    const lead =
-      views.findLast((v) => v.outcome === "failed") ??
-      views.findLast((v) => !v.quiet) ??
-      views.at(-1)!;
+    const lead = leadOf(views, (view) => view)!;
     const all = turn.open?.has(s.key);
     groups.set(s.key, plain(lead.title) + " · " + count(steps.length));
     if (!open) continue;
@@ -366,7 +399,7 @@ export function timeline(
       lines.push(paint.dim("  ╰ Show all · ctrl+t"));
   }
   const final = reply(
-    live ? replyFrame(answer, 0, answer.length) : answer,
+    live ? closeFrame(replyFrame(answer, 0, answer.length)) : answer,
     refs,
     width,
   );

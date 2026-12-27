@@ -1,19 +1,12 @@
 "use client";
 
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatCount } from "@/lib/format";
 import { useMemo, useState } from "react";
 import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
 import { Segmented } from "@/ui/aomi/segmented";
 
-import {
-  DAY,
-  axisDate,
-  formatCount,
-  formatValue,
-  niceTicks,
-  pointDate,
-} from "./format";
+import { DAY, axisDate, formatValue, niceTicks, pointDate } from "./format";
 import type {
   Candle,
   CandleChart,
@@ -238,7 +231,7 @@ export function Trend({
               ? facts.map(([name, value]) => `${name} ${value}`)
               : [formatValue(point.c, metric)]),
           ].join(", ")}
-          className="rounded-chip focus-visible:ring-aomi-ring @[32rem]:h-[184px] relative h-[160px] min-w-0 flex-1 cursor-crosshair touch-pan-y select-none outline-none focus-visible:ring-2"
+          className="rounded-chip focus-visible:ring-aomi-ring relative h-[160px] min-w-0 flex-1 cursor-crosshair touch-pan-y outline-none select-none focus-visible:ring-2 @[32rem]:h-[184px]"
         >
           <svg
             viewBox="0 0 100 100"
@@ -305,11 +298,13 @@ export function Trend({
             ) : (
               <g style={{ color: TONE }}>
                 <path
+                  className="aui-draw-fill"
                   d={`${path}L${x(latest)} 100L${x(0)} 100Z`}
                   fill="currentColor"
                   fillOpacity={0.08}
                 />
                 <path
+                  className="aui-draw"
                   d={path}
                   fill="none"
                   stroke="currentColor"
@@ -369,7 +364,7 @@ export function Trend({
           <span
             key={order}
             className={cn(
-              stops.length === 5 && order % 2 === 1 && "@[32rem]:inline hidden",
+              stops.length === 5 && order % 2 === 1 && "hidden @[32rem]:inline",
             )}
           >
             {axisDate(points[stop]!.t, span)}

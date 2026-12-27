@@ -12,8 +12,18 @@ vi.mock("./markdown-text", async () => {
     typeof import("@assistant-ui/react")
   >("@assistant-ui/react");
   return {
-    MarkdownText: ({ reply }: { reply?: boolean }) => (
-      <span data-reply={reply ? "true" : undefined}>
+    MarkdownText: ({
+      reply,
+      replyTools,
+    }: {
+      reply?: boolean | "labels";
+      replyTools?: { toolName: string }[];
+    }) => (
+      <span
+        data-reply={reply === true ? "true" : undefined}
+        data-labels={reply === "labels" ? "true" : undefined}
+        data-tools={replyTools?.map((t) => t.toolName).join(",")}
+      >
         {useMessagePartText().text}
       </span>
     ),
@@ -60,6 +70,51 @@ describe("WorkingAgent", () => {
     vi.useRealTimers();
   });
 
+  it("keeps completed research and resumed tasks distinct after the same final read", () => {
+    const child = (label: string, resumed = false) => (
+      <WorkingAgent
+        viewKey="research"
+        agentId="child"
+        active={false}
+        animate={false}
+        run={makeRun({
+          status: "completed",
+          label,
+          resumed,
+          steps: [
+            {
+              kind: "tool_call",
+              childSeq: 1,
+              toolName: "svm_get_account_info",
+              args: null,
+              resultPreview: "",
+              display: step("Checked", "token mint", { chips: [BASE] }),
+            },
+          ],
+        })}
+      />
+    );
+    const { container, rerender } = render(child("Check balances"));
+    const header = container.querySelector<HTMLElement>(
+      ".aui-working-agent-header",
+    )!;
+    expect(header).toHaveTextContent("Check balances");
+    expect(header).not.toHaveTextContent("token mint");
+    expect(header.querySelector("[data-chip]")).toBeNull();
+    rerender(child("Research pool", true));
+    expect(header).toHaveTextContent("Research pool · resumed");
+    fireEvent.click(header);
+    expect(container.querySelector(".aui-working-step")).toHaveTextContent(
+      "Checked token mint",
+    );
+    expect(header).toHaveTextContent("Research pool · resumed");
+    rerender(child(""));
+    if (header.getAttribute("aria-expanded") === "true")
+      fireEvent.click(header);
+    // Nothing names it, so what it last did still says something.
+    expect(header).toHaveTextContent("SubagentBase");
+  });
+
   it("keeps a recovered failure inside the workflow and leaves the report to the parent", () => {
     const run = makeRun({
       agent: "workflow",
@@ -102,6 +157,48 @@ describe("WorkingAgent", () => {
     expect(container.textContent).not.toContain("Portfolio total");
   });
 
+  it("uses only the current attempt's tools to render labels in a child note", () => {
+    const attempt = (callId: string, toolName: string) =>
+      makeRun({
+        callId,
+        status: "completed",
+        steps: [
+          {
+            kind: "tool_call",
+            childSeq: 1,
+            toolName,
+            args: null,
+            resultPreview: "",
+            display: step("Checked", "price", { chips: [BASE] }),
+          },
+          { kind: "note", childSeq: 2, text: "Result {{out:abc/x0}}" },
+        ],
+      });
+    const { container } = render(
+      <ChatViewContext.Provider
+        value={{ threadId: "chat", store: createChatViewStore() }}
+      >
+        <WorkingAgent
+          viewKey="call-1"
+          agentId="child"
+          run={{
+            ...attempt("call-2", "evm_call"),
+            earlier: [attempt("call-1", "portfolio_read")],
+          }}
+          active={false}
+          animate={false}
+        />
+      </ChatViewContext.Provider>,
+    );
+    fireEvent.click(container.querySelector(".aui-working-agent-header")!);
+    expect(
+      Array.from(container.querySelectorAll("[data-labels]"), (note) =>
+        note.getAttribute("data-tools"),
+      ),
+    ).toEqual(["portfolio_read", "evm_call"]);
+    expect(container.querySelector("[data-reply]")).toBeNull();
+  });
+
   it("keeps a retry detail open when an earlier invocation gains a late note", () => {
     const failed = (topic: string) => ({
       kind: "tool_call" as const,
@@ -130,7 +227,8 @@ describe("WorkingAgent", () => {
     );
     const { container, rerender } = render(child(first, retry));
     const header = container.querySelector(".aui-working-agent-header")!;
-    expect(header).toHaveTextContent("Failed");
+    // It may still be tried again, so it is not called failed yet.
+    expect(header).not.toHaveTextContent("Failed");
     fireEvent.click(header);
     const tools = () => container.querySelectorAll(".aui-working-step-header");
     expect(tools()).toHaveLength(2);
@@ -607,7 +705,7 @@ describe("WorkingAgent", () => {
     const rows = [...container.querySelectorAll(".aui-working-step")];
     expect(rows.map((row) => row.textContent)).toEqual([
       "evm_get_blockFailed",
-      "evm_get_logsFinished",
+      "evm_get_logsDone",
     ]);
   });
 
@@ -634,7 +732,7 @@ describe("WorkingAgent", () => {
         },
         {
           kind: "tool_call",
-          toolName: "get_transaction",
+          toolName: "evm_call",
           args: {},
           resultPreview: '{"error":"not found"}',
           display: failedRead,
@@ -671,10 +769,11 @@ describe("WorkingAgent", () => {
       rows[0]!.querySelector<HTMLElement>("[data-token-mark]")?.dataset
         .tokenMark,
     ).toBe("/api/tokens/usdc/icon");
-    expect(rows[1]).toHaveTextContent("Checked transaction");
-    expect(rows[1]).toHaveTextContent("Failed");
+    // The step it is on may still be tried again.
+    expect(rows[1]).toHaveTextContent("Checked transaction…");
+    expect(rows[1]).not.toHaveTextContent("Failed");
 
-    // Folded while live, the header names the newest step by its display.
+    // Folded, the header keeps the helper's name and counts its steps.
     fireEvent.click(header);
     rerender(
       <WorkingAgent
@@ -687,7 +786,7 @@ describe("WorkingAgent", () => {
     );
     expect(
       container.querySelector(".aui-working-agent-header"),
-    ).toHaveTextContent("Checked transaction");
+    ).toHaveTextContent(/swap-worker.*2 steps/);
   });
 
   it("RV-WIDGET2 A10: a live child's newest step is complete, so its error shows", () => {
@@ -752,7 +851,7 @@ describe("WorkingAgent", () => {
     expect(rail?.querySelectorAll(".aui-working-note")).toHaveLength(1);
     expect(
       container.querySelector(".aui-working-agent-header"),
-    ).not.toHaveTextContent(/step|3s/);
+    ).not.toHaveTextContent("3s");
   });
 
   it("says the child is still working once its newest step goes quiet", () => {
@@ -907,18 +1006,19 @@ describe("WorkingAgent", () => {
       trace(step("Checked", "balance", { chips: [BASE], quiet: true })),
     );
     const header = container.querySelector(".aui-working-agent-header")!;
-    expect(header).toHaveTextContent("Checked balance");
+    expect(header).toHaveTextContent("Prepare stablecoin swap");
     expect(header.querySelector("[data-chip]")).toHaveTextContent("Base");
     rerender(trace(simulation, true));
     expect(header).toHaveAttribute("aria-expanded", "false");
-    expect(header).toHaveTextContent("Prepared stablecoin swap");
+    expect(header).toHaveTextContent("Prepare stablecoin swap");
     expect(header).not.toHaveTextContent("private");
     expect(
       [...header.querySelectorAll("[data-chip]")].map((c) => c.textContent),
-    ).toEqual(["Base", "−0.1 USDC", "+0.09976 USDT", "3 transactions"]);
+    ).toEqual(["Base", "0.1 USDC to 0.09976 USDT", "3 transactions"]);
     rerender(
       trace({ ...simulation, chips: [status("failed", "Failed")] }, true),
     );
+    // No later try worked, so the failure is what it came to.
     expect(header).toHaveTextContent("Failed");
     expect(header).not.toHaveTextContent("0.09976");
   });
@@ -953,8 +1053,8 @@ describe("WorkingAgent", () => {
     expect(row.querySelector("button")).toBeDisabled();
     expect(row).toHaveTextContent("2 transactions");
     expect(
-      container.querySelector(".aui-working-agent-rail")?.children.length,
-    ).toBe(0);
+      container.querySelector(".aui-working-agent-rail .aui-trace-row"),
+    ).toBeNull();
   });
 });
 
@@ -981,7 +1081,7 @@ it("restores script workflow steps from public results without echoing private a
     status: "failed",
     stagedCount: 1,
     steps: [
-      { toolName: "wallets", resultPreview: "Completed" },
+      { toolName: "wallets", resultPreview: "Done" },
       { toolName: "swap", resultPreview: "Failed" },
     ],
   });

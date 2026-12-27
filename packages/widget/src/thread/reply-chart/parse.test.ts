@@ -1,4 +1,4 @@
-import { formatChange } from "@/lib/format-change";
+import { formatChange } from "@/lib/format";
 import { describe, expect, it } from "vitest";
 
 import { formatValue, niceTicks, yearlyGain } from "./format";

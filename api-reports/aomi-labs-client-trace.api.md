@@ -80,6 +80,9 @@ export function chipRank(chip: DisplayChip): number;
 export function chipTitle(chip: DisplayChip): string;
 
 // @public
+export function closeFrame(frame: string): string;
+
+// @public
 export const CONTEXT_STEP_TOOL = "aomi:context";
 
 // @public
@@ -186,6 +189,9 @@ export function groupMembers<S extends {
 // @public
 export function groupRows<S extends Groupable>(steps: readonly S[]): TraceRow<S>[];
 
+// @public
+export const hasWorked: (item: TraceItem) => boolean;
+
 // @public (undocumented)
 export const isChartLanguage: (language: string) => boolean;
 
@@ -193,16 +199,28 @@ export const isChartLanguage: (language: string) => boolean;
 export const isEmptyAmount: (chip: DisplayChip) => boolean;
 
 // @public
+export const isEmptyFinding: (chip: DisplayChip) => boolean;
+
+// @public
 export function isFailedResult(result: unknown): boolean;
+
+// @public (undocumented)
+export function isFailedStep(display: TraceToolPart["display"], result: unknown): boolean | undefined;
 
 // @public
 export const isFinished: (part: TraceToolPart) => boolean;
+
+// @public
+export const isFound: (chip: DisplayChip) => boolean;
 
 // @public (undocumented)
 export const isPackageChip: (chip: DisplayChip) => boolean;
 
 // @public (undocumented)
 export const isSignatureStep: (item: TraceItem | undefined) => boolean;
+
+// @public
+export const leadOf: <S>(rows: readonly S[], viewOf: (row: S) => StepView) => S | undefined;
 
 // @public (undocumented)
 export type LineChart = TrendBase & {
@@ -326,6 +344,9 @@ export const NATIVE = "native";
 // @public
 export function packageName(id: string, names?: ReadonlyMap<string, string>): string;
 
+// @public
+export function pairMoves(chips: readonly DisplayChip[]): (DisplayChip | readonly [Amount, Amount])[];
+
 // @public (undocumented)
 export function parseChart(language: string, body: string, resolve: ChartResolve): Chart | null;
 
@@ -354,8 +375,8 @@ export function placeMoves<S extends {
     view: StepView;
 }>(steps: readonly S[]): S[];
 
-// @public (undocumented)
-export const plural: (count: number, word: string) => string;
+// @public
+export const plural: (count: number, word: string, words?: string) => string;
 
 // @public (undocumented)
 export function portfolioReadDisplay(display: Display, result: unknown, wallets?: readonly PortfolioWalletInfo[]): Display;
@@ -477,6 +498,9 @@ export function replyPrompts(lines: readonly string[]): string[];
 // @public
 export type Rounding = "nearest" | "up" | "down";
 
+// @public
+export function scriptDisplay(result: unknown, display?: Display): Display | undefined;
+
 // @public (undocumented)
 export function selectTaskRuns(events: readonly Event_2[], scope?: "thread" | "turn"): ThreadTaskRuns;
 
@@ -489,6 +513,16 @@ export type SeriesPoint = {
     low?: number;
     vol?: number;
 };
+
+// @public
+export function settleFailures<S extends {
+    view: StepView;
+}>(steps: readonly S[], input?: {
+    running?: boolean;
+    newest?: boolean;
+    recovered?: boolean;
+    later?: readonly StepView[];
+}): S[];
 
 // @public
 export function shiftDecimal(text: string, places: number): string;
@@ -510,6 +544,7 @@ export function stepOutcome(display: Display | undefined, result?: unknown): Ste
 
 // @public
 export type StepView = {
+    tool?: string;
     icon: string;
     title: string;
     chips: readonly DisplayChip[];
@@ -517,8 +552,12 @@ export type StepView = {
     quiet: boolean;
     done: boolean;
     outcome: StepOutcome;
+    note?: string;
     display?: Display;
 };
+
+// @public
+export const subjectOf: (view: Pick<StepView, "chips">) => string;
 
 // @public
 export function sumChips(chips: readonly DisplayChip[]): Amount | undefined;
@@ -530,6 +569,7 @@ export type TaskRunState = {
     callId: string;
     toolName?: string;
     label: string;
+    resumed?: boolean;
     agent: string;
     status: TaskRunStatus;
     startedAt: number;
@@ -595,6 +635,7 @@ export type TraceItem<T extends TraceToolPart = TraceToolPart, R extends TraceRu
     tool: T;
     key: string;
     reads?: T[];
+    tries?: number;
 } | {
     kind: "note";
     text: string;
@@ -676,6 +717,16 @@ export type TraceToolPart = {
     running?: boolean;
     display?: Display;
 };
+
+// @public
+export function unopenedWallet(display: Display, result: unknown): {
+    title: string;
+    chips: DisplayChip[];
+    details: NonNullable<Display["details"]>;
+} | undefined;
+
+// @public
+export const unsigned: (chip: Amount) => Amount;
 
 // @public
 export function walletOf(address: string, wallets: readonly PortfolioWalletInfo[]): PortfolioWalletInfo;

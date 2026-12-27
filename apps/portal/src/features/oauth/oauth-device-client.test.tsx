@@ -71,7 +71,7 @@ describe("device code sheet", () => {
     expect(screen.getByText("AOMI-1234")).toHaveAttribute("data-device-code");
     // Every agent wallet starts at Ask in terminal.
     expect(
-      await screen.findByRole("combobox", { name: "Trading: Ask in terminal" }),
+      await screen.findByRole("button", { name: "Trading: Ask in terminal" }),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -127,7 +127,7 @@ describe("device code sheet", () => {
   it("keeps the picked wallet settings and retries when they didn't save", async () => {
     mocks.saves = [500];
     render(<DeviceSheet />);
-    await screen.findByRole("combobox", { name: "Trading: Ask in terminal" });
+    await screen.findByRole("button", { name: "Trading: Ask in terminal" });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(
       await screen.findByRole("heading", {

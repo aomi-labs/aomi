@@ -2,9 +2,16 @@
 
 import { useContext } from "react";
 import type { ScheduledThreadView, Workflow } from "@aomi-labs/client";
-import { CalendarBlankIcon } from "@/icons/ui-icons";
+import {
+  CalendarBlankIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  PauseIcon,
+  PulseIcon,
+} from "@/icons/ui-icons";
 import { ScheduledContext, useOpenWorkflows } from "./frame";
-import { WorkflowLedger, type StateLabel } from "./ledger";
+import { STATES, type StateLabel } from "@/ui/aomi/states";
+import { WorkflowLedger } from "./ledger";
 import { LoadState } from "./load-state";
 import { Mark } from "./mark";
 import { cadence, requiresDecision, runState, shortTime } from "./model";
@@ -16,20 +23,20 @@ export function scheduleStatus(task: ScheduledThreadView): StateLabel {
   if (run && requiresDecision(run)) return runState(run);
   if (task.paused)
     return { label: "Paused", tone: task.last_error ? "warning" : undefined };
-  if (task.retired === "dead_lettered" || run?.status === "failed")
-    return { label: "Last run failed", tone: "danger" };
-  if (task.last_error)
-    return {
-      label: task.kind === "condition" ? "Check failed" : "Schedule error",
-      tone: "danger",
-    };
-  if (task.retired === "expired") return { label: "Expired" };
+  // The detail page says what broke.
+  if (
+    task.retired === "dead_lettered" ||
+    run?.status === "failed" ||
+    task.last_error
+  )
+    return STATES.failed;
+  if (task.retired === "expired") return STATES.expired;
   if (run && run.status !== "complete") return runState(run);
   if (task.kind === "condition" && !task.retired)
     return { label: "Watching", tone: "accent" };
   if (task.next_run_at != null) return { label: "Scheduled", tone: "accent" };
-  if (run) return { label: "Report ready", tone: "success" };
-  return { label: task.retired ? "Finished" : "Scheduled" };
+  if (run || task.retired) return STATES.done;
+  return { label: "Scheduled" };
 }
 
 /** What still runs comes first, soonest next. */
@@ -48,9 +55,11 @@ function byState(tasks: ScheduledThreadView[]) {
 export function ScheduleList({
   id,
   workflows,
+  tools,
 }: {
   id?: string;
   workflows?: Workflow[];
+  tools: HTMLElement | null;
 }) {
   const { tasks, error, fetching, refresh } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
@@ -67,7 +76,13 @@ export function ScheduleList({
       )}
       <WorkflowLedger
         kind="schedules"
-        filters={["Time", "Condition", "Paused", "Finished"]}
+        tools={tools}
+        filters={[
+          { id: "Time", leading: <ClockIcon /> },
+          { id: "Condition", leading: <PulseIcon /> },
+          { id: "Paused", leading: <PauseIcon /> },
+          { id: "Done", leading: <CheckCircleIcon /> },
+        ]}
         rows={byState(tasks).map((t) => {
           const source = t.kind === "condition" ? "Condition" : "Time";
           const next = !t.paused && !t.retired && t.next_run_at;
@@ -92,12 +107,12 @@ export function ScheduleList({
                 Next <When at={next} due inline />
               </>
             ),
-            time: next ? <When at={next} due /> : "—",
+            time: next ? <When at={next} due /> : "–",
             status: scheduleStatus(t),
             search: [description, source, next && shortTime(next)].join(" "),
-            group: t.retired ? "Finished" : t.paused ? "Paused" : "Active",
+            group: t.retired ? "Done" : t.paused ? "Paused" : "Active",
             filters: t.retired
-              ? ["Finished"]
+              ? ["Done"]
               : t.paused
                 ? [source, "Paused"]
                 : [source],
@@ -107,8 +122,6 @@ export function ScheduleList({
         empty={{
           icon: <CalendarBlankIcon />,
           title: "No schedules yet",
-          description:
-            "Schedule a saved workflow, or ask Aomi to run something at a time or on a condition.",
         }}
       />
     </>

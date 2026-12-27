@@ -37,7 +37,11 @@ describe("transaction network chip", () => {
     [{ cluster: "solana:devnet" }, "Solana Devnet", SolanaIcon],
     [{ cluster: "solana:testnet" }, "Solana Testnet", SolanaIcon],
     [{ cluster: undefined }, "Solana", SolanaIcon],
-    [{ cluster: "localnet", stage: "committed" }, "localnet", SolanaIcon],
+    [
+      { cluster: "localnet", stage: "committed" },
+      "Solana Localnet",
+      SolanaIcon,
+    ],
     [{ family: "evm", chainId: 8453 }, "Base", BaseIcon],
   ])("shows the network for %j as %s", (overrides, label, Icon) => {
     renderTransaction(overrides);
@@ -101,6 +105,23 @@ describe("transaction network chip", () => {
 });
 
 describe("transaction card title", () => {
+  it("keeps the scoped heading on one line, leaving raw details out of the text", () => {
+    const title = "Redeem 139.680899 shares on Jupiter Earn";
+    renderTransaction({
+      label: "Unrelated label\nDo not promote this payload",
+      face: { title },
+      cluster: "mainnet-beta",
+      stage: "committed",
+    });
+    const row = screen.getByTestId("activity-transaction");
+    const heading = row.querySelector("[data-card-title]");
+    expect(heading).toHaveTextContent(title);
+    expect(heading).toHaveClass("truncate");
+    expect(row).not.toHaveTextContent("Unrelated label");
+    expect(row).not.toHaveTextContent("Do not promote");
+    expect(row).toHaveTextContent("Solana");
+  });
+
   it("two_line_label_shows_only_the_title_and_keeps_details_on_hover", () => {
     const label =
       "Aave supply\npool.supply(asset: usdc, amount: 1000000, onBehalfOf: wallet, referralCode: 0); integers in base units";
@@ -144,18 +165,26 @@ describe("ToSignWell cap", () => {
   });
 
   it("past the cap, scrolls the rest inside a focusable box and says how many are below", () => {
-    // jsdom has no layout: 5 rows of 84 px in a 280 px box, at the top.
-    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(420);
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(280);
     render(<ToSignWell max={3}>{cards(5)}</ToSignWell>);
     const well = screen.getByRole("region", {
-      name: "Transactions to sign, in signing order: 5, 3 shown at a time",
+      name: "Transactions to sign, in signing order: 5, up to 3 shown at a time",
     });
     expect(well).toHaveAttribute("tabindex", "0");
     expect(well.className).toMatch(/\boverflow-y-auto\b/);
     // Three rows and a peek of the fourth; the box never grows past that.
-    expect(well.style.maxHeight).toBe(`${3 * 84 + 28}px`);
-    expect(screen.getAllByTestId("activity-transaction")).toHaveLength(5);
+    expect(well.style.maxHeight).toBe(`${3 * 80 + 28}px`);
+    // jsdom has no layout. Model a 268px viewport and five measured rows.
+    const rows = screen.getAllByTestId("activity-transaction");
+    const ends = [80, 160, 240, 320, 400];
+    vi.spyOn(well, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 280, 268),
+    );
+    rows.forEach((row, i) => {
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(0, -well.scrollTop, 280, ends[i]!),
+      );
+    });
+    fireEvent.scroll(well);
     expect(screen.getByRole("button", { name: "+2 more" })).toBeInTheDocument();
     const fade = well.parentElement!.querySelector(
       '[data-scroll-fade="bottom"]',
@@ -163,12 +192,27 @@ describe("ToSignWell cap", () => {
     expect(fade.className).toContain("opacity-100");
 
     // Scrolled to the end: the hint offers the way back, the fade goes.
-    well.scrollTop = 140;
+    well.scrollTop = 132;
     fireEvent.scroll(well);
     expect(
       screen.getByRole("button", { name: "All 5 shown · back to top" }),
     ).toBeInTheDocument();
     expect(fade.className).toContain("opacity-0");
+  });
+
+  it("moves along to the transaction whose turn it is", () => {
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    const view = render(<ToSignWell max={1}>{cards(3)}</ToSignWell>);
+    expect(scrollTo).not.toHaveBeenCalled();
+    view.rerender(
+      <ToSignWell max={1} at={1}>
+        {cards(3)}
+      </ToSignWell>,
+    );
+    expect(scrollTo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ top: 80 }),
+    );
   });
 });
 
@@ -295,7 +339,7 @@ describe("card headings from the host's display", () => {
     ]);
   });
 
-  it("G7: an expired commit reads Not sent in History, never Failed", () => {
+  it("G7: an expired commit reads Expired in History, never Failed", () => {
     const { container } = render(
       <>
         {(["expired", "failed"] as const).map((state) => (
@@ -316,7 +360,7 @@ describe("card headings from the host's display", () => {
       </>,
     );
     const [expired, failed] = [...container.children] as HTMLElement[];
-    expect(expired).toHaveTextContent("Not sent");
+    expect(expired).toHaveTextContent("Expired");
     expect(expired).not.toHaveTextContent("Failed");
     expect(expired!.querySelector(".text-aomi-danger")).toBeNull();
     expect(failed).toHaveTextContent("Failed");
@@ -405,7 +449,85 @@ describe("card headings from the host's display", () => {
     expect(container).not.toHaveTextContent("average");
   });
 
-  it("G9: a commit failed only by its expired dependency reads Not sent", () => {
+  it("paints the commit step red when a sent transaction failed, not Simulate", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "swap",
+          turnId: "turn",
+          family: "evm",
+          label: "Swap",
+          kind: "swap",
+          raw: {},
+          stage: "committed",
+          commit: commit({ state: "failed" }),
+        }}
+        executing={false}
+        current={false}
+      />,
+    );
+    expect(screen.getByText("Commit")).toHaveClass("text-aomi-danger");
+    expect(screen.getByText("Simulate")).not.toHaveClass("text-aomi-danger");
+  });
+
+  it("stops a commit that would fail at Simulate", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "supply",
+          turnId: "turn",
+          family: "evm",
+          label: "Supply",
+          kind: "call",
+          raw: {},
+          stage: "committed",
+          commit: commit({
+            state: "needs_signature",
+            review: {
+              version: 1,
+              revision: 1,
+              digest: "d",
+              legs: [],
+              request: {
+                type: "execute_evm",
+                transactions: [],
+                simulation: { status: "failed" },
+              },
+            } as never,
+          }),
+        }}
+        executing={false}
+        current
+      />,
+    );
+    expect(screen.getByText("Simulate")).toHaveClass("text-aomi-danger");
+    expect(screen.getByText("Commit")).not.toHaveClass("font-medium");
+  });
+
+  it("greys the way a rejected transaction came: only its last stop is red", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "swap",
+          turnId: "turn",
+          family: "evm",
+          label: "Swap",
+          kind: "swap",
+          raw: {},
+          stage: "committed",
+          commit: commit({ state: "rejected" }),
+        }}
+        executing={false}
+        current
+      />,
+    );
+    const card = screen.getByTestId("activity-transaction");
+    expect(card.querySelector("[class*=aomi-accent]")).toBeNull();
+    expect(card.querySelectorAll(".bg-aomi-danger")).toHaveLength(1);
+    expect(screen.getByText("Signed")).toHaveClass("text-aomi-danger");
+  });
+
+  it("G9: a commit failed only by its expired dependency reads Expired", () => {
     const { container } = render(
       <HistoryRow
         transaction={{
@@ -423,12 +545,12 @@ describe("card headings from the host's display", () => {
         }}
       />,
     );
-    expect(container).toHaveTextContent("Not sent");
+    expect(container).toHaveTextContent("Expired");
     expect(container).not.toHaveTextContent("Failed");
     expect(container.querySelector(".text-aomi-danger")).toBeNull();
   });
 
-  it("an expired commit whose wallet request is open reads Unresolved, not Not sent", () => {
+  it("an expired commit whose wallet request is open asks to check the wallet, not Expired", () => {
     const { container } = render(
       <HistoryRow
         transaction={{
@@ -453,8 +575,8 @@ describe("card headings from the host's display", () => {
         }}
       />,
     );
-    expect(container).toHaveTextContent("Unresolved");
-    expect(container).not.toHaveTextContent("Not sent");
+    expect(container).toHaveTextContent("Check your wallet");
+    expect(container).not.toHaveTextContent("Expired");
   });
 
   it("RV-WIDGET2 A7: a leg seen alone keeps its own heading, not its commit's", () => {

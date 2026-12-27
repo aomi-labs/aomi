@@ -1,6 +1,6 @@
 "use client";
 
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatAmount, formatSmallUsd } from "@/lib/format";
 import { ServiceMark, serviceName, networkName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -17,8 +17,6 @@ import {
   ArrowUpIcon,
   ArrowDownIcon,
   BankIcon,
-  CaretDownIcon,
-  CaretUpIcon,
   ChartLineUpIcon,
   ChatCircleIcon,
   HandCoinsIcon,
@@ -35,13 +33,11 @@ import {
 } from "@/icons/ui-icons";
 import { traceIcon } from "@/thread/trace-icons";
 import { BrandMark } from "@/account/account-management/controls";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
-import { LoadingLine } from "@/ui/aomi/loading-pane";
+import { aomiButton } from "@/ui/aomi/button";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
   detailAmount,
-  formatAmount,
   kindLabel,
   activeLeg,
   legLabel,
@@ -65,6 +61,8 @@ import {
   plural,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
+import { FoldCaret } from "@/ui/aomi/fold";
+import { toneText } from "@/ui/aomi/status-pill";
 
 /** One Phosphor icon per kind. */
 const KIND_ICONS: Record<string, IconComponent> = {
@@ -89,13 +87,6 @@ export function KindIcon({
   const Icon = KIND_ICONS[kind] ?? StackIcon;
   return <Icon aria-hidden className={className} />;
 }
-
-export const toneText: Record<Tone, string> = {
-  neutral: "text-aomi-muted",
-  success: "text-aomi-success",
-  warning: "text-aomi-warning-ink",
-  danger: "text-aomi-danger",
-};
 
 /** A token's mark: its icon key, else the generic disc with its symbol. */
 export function TokenMark({
@@ -371,16 +362,15 @@ export function ShowMoreButton({
 }) {
   return (
     <div className="flex justify-center">
-      <AomiButton
-        variant="ghost"
+      <button
+        type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex px-2.5 font-normal"
+        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex h-8 items-center gap-1.5 px-2.5 whitespace-nowrap transition-colors"
       >
         {open ? (
           <>
             <span className="text-aomi-fg font-medium">Show fewer</span>
-            <CaretUpIcon aria-hidden className="size-3 shrink-0" />
           </>
         ) : (
           <>
@@ -403,10 +393,10 @@ export function ShowMoreButton({
                 <span className="tabular-nums">{formatUsd(usd)}</span>
               </>
             )}
-            <CaretDownIcon aria-hidden className="size-3 shrink-0" />
           </>
         )}
-      </AomiButton>
+        <FoldCaret open={open} className="size-3 text-current" />
+      </button>
     </div>
   );
 }
@@ -482,7 +472,7 @@ export function AskButton({
 }
 
 const tileClass =
-  "border-aomi-border bg-aomi-raised hover:bg-aomi-hover focus-visible:ring-aomi-ring rounded-card min-w-0 cursor-pointer border text-left outline-none transition-colors focus-visible:ring-2";
+  "border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft focus-visible:ring-aomi-ring rounded-card min-w-0 cursor-pointer border text-left outline-none transition-colors focus-visible:ring-2";
 
 const summaryIcons = {
   "in pools": WavesIcon,
@@ -555,11 +545,7 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
           >
             <Icon aria-hidden className="text-aomi-muted size-3.5 shrink-0" />
             <span className="text-aomi-fg col-span-2 row-start-1 tabular-nums">
-              {usd === null
-                ? "Not priced"
-                : usd > 0 && usd < 0.01
-                  ? "<$0.01"
-                  : formatUsd(usd)}
+              {usd === null ? "Not priced" : formatSmallUsd(usd)}
             </span>
             <span className="text-aomi-muted">{role}</span>
           </span>
@@ -859,24 +845,4 @@ export function tokenAmount(token: PortfolioToken): string {
   const symbol = token.symbol ? ` ${token.symbol}` : "";
   if (token.amount !== null) return `${formatAmount(token.amount)}${symbol}`;
   return "Amount unknown";
-}
-
-/** A skeleton row while a chain is read. */
-export function SkeletonRow() {
-  return (
-    <div
-      aria-hidden
-      className="flex items-center gap-3 [padding:var(--aomi-row-padding)]"
-    >
-      <span className="bg-aomi-surface-2 size-7 shrink-0 animate-pulse rounded-full" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <LoadingLine className="w-40" />
-        <LoadingLine className="w-24" />
-      </span>
-      <span className="flex flex-col items-end gap-1.5">
-        <LoadingLine className="w-16" />
-        <LoadingLine className="w-10" />
-      </span>
-    </div>
-  );
 }

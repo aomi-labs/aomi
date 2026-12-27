@@ -450,7 +450,7 @@ describe("Composer questions", () => {
       reply({
         route: field_type === "select" ? "fastest" : ["best_price", "fastest"],
       });
-      expect(screen.getByText("Sending…").closest("button")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     },
   );
   it("keeps a legacy selection while folded and resets it on a thread change", () => {
@@ -597,7 +597,7 @@ describe("Composer questions", () => {
       expect(submit).toBeDisabled();
     }
     type("0.000001");
-    await waitFor(() => expect(screen.getByText("<$0.01")).toBeVisible());
+    await waitFor(() => expect(screen.getByText("<$0.0001")).toBeVisible());
     type("0.0000001");
     expect(input).toHaveAccessibleDescription("Up to 6 decimals");
     expect(submit).toBeDisabled();

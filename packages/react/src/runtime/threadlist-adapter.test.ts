@@ -76,7 +76,7 @@ describe("thread title persistence", () => {
       isRemoteThread: () => true,
     });
     expect(adapter.threads).toEqual([
-      { id: "untitled-thread", title: "New Chat", status: "regular" },
+      { id: "untitled-thread", title: "New chat", status: "regular" },
     ]);
   });
 
@@ -93,7 +93,7 @@ describe("thread title persistence", () => {
       isRemoteThread: () => true,
     });
     expect(adapter.threads).toEqual([
-      { id: "pending-thread", title: "New Chat", status: "regular" },
+      { id: "pending-thread", title: "New chat", status: "regular" },
     ]);
     store.updateThreadMetadata("pending-thread", {
       title: "A saved conversation",

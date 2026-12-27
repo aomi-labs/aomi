@@ -1,46 +1,43 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
+import { cn } from "@/lib/cn";
 import { useState, type ReactNode } from "react";
 import type { AomiUserRef, LinkedAuthAccount } from "@/wallet/account/types";
 import {
-  EnvelopeIcon,
-  PencilSimpleIcon,
+  LaptopIcon,
   PlusIcon,
-  SignOutIcon,
   TrashIcon,
+  type IconComponent,
 } from "@/icons/ui-icons";
 import { AccountAvatar } from "../account-avatar";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
+import { CopyButton } from "@/ui/aomi/copy-button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { ListGroup, ListRow, listGroupClass } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { accountDisplayName } from "@/wallet/account-presentation";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 
-import {
-  ActionsMenu,
-  Divider,
-  TextButton,
-  copyText,
-  type MenuItem,
-} from "./controls";
+import { Divider } from "./controls";
 import { SignsWithStrip } from "./signs-with";
 import {
-  AddressRow,
-  LoginRows,
+  AppWalletRow,
+  LoginRow,
   type ManagedWallet,
   type WalletRowHandlers,
 } from "./wallet-rows";
 import { SignInWalletManage } from "./sign-in-wallet-manage";
-import {
-  addressSummary,
-  walletSections,
-  type LoginGroup,
-} from "./wallet-model";
+import { walletGroups, walletSections, type LoginGroup } from "./wallet-model";
 
 type AccountManagementProps = Omit<WalletRowHandlers, "pending"> & {
   user?: AomiUserRef;
+  /** The plan, e.g. "Free", once known. */
+  plan?: string;
+  /** e.g. "Dec 2026". */
+  memberSince?: string;
   /** Session-derived presentation hint; never persisted as account email. */
   displayEmailHint?: string;
   rows: readonly WalletRow[];
@@ -61,6 +58,8 @@ type AccountManagementProps = Omit<WalletRowHandlers, "pending"> & {
 
 export function AccountManagement({
   user,
+  plan,
+  memberSince,
   displayEmailHint,
   rows,
   unlinked,
@@ -81,92 +80,74 @@ export function AccountManagement({
   const { wallets, logins } = walletSections(rows, unlinked, signInMethods);
   const handlers = { pending, onManage: setManaging, ...rowHandlers };
   const visibleName = accountDisplayName(user, displayEmailHint);
-  const walletSummary = addressSummary(rows);
-  const accountDetail =
-    user?.email && user.email !== visibleName
-      ? `${user.email} · ${walletSummary}`
-      : walletSummary;
-
-  const profileItems: MenuItem[] = [];
-  if (onRenameAccount)
-    profileItems.push({
-      label: "Rename",
-      icon: PencilSimpleIcon,
-      onSelect: () =>
-        rename({
-          title: "Rename account",
-          description: "How your account appears in Aomi.",
-          value: user?.displayName ?? "",
-          placeholder: visibleName,
-          maxLength: 64,
-          allowEmpty: true,
-          onSave: async (name) => {
-            await onRenameAccount(name);
-          },
-        }),
-    });
   const email = user?.email;
-  if (email)
-    profileItems.push({
-      label: "Copy email",
-      icon: EnvelopeIcon,
-      onSelect: () => copyText(email),
+  const count = walletGroups(rows.filter((row) => row.linked)).length;
+
+  const renameAccount = () =>
+    rename({
+      title: "Rename account",
+      value: user?.displayName ?? "",
+      placeholder: visibleName,
+      maxLength: 64,
+      allowEmpty: true,
+      onSave: async (name) => {
+        await onRenameAccount?.(name);
+      },
     });
 
   return (
     <div className="aomi-section-stack">
-      {error ? (
-        <div
-          role="alert"
-          className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-control type-control border px-3 py-2"
-        >
-          {error}
-        </div>
-      ) : null}
+      {error ? <Notice>{error}</Notice> : null}
 
-      <section className="aomi-section-body">
-        <SectionHeader title="Profile" size="page" />
-        <ListGroup>
-          <ListRow
-            leading={<AccountAvatar seed={user?.id} size={32} />}
-            title={visibleName}
-            description={accountDetail}
-            trailing={
-              profileItems.length ? (
-                <ActionsMenu
-                  label="Actions for your account"
-                  items={profileItems}
+      <ListGroup>
+        <ListRow
+          leading={<AccountAvatar seed={user?.id} size={36} />}
+          title={
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate">{visibleName}</span>
+              {plan ? <StatusPill>{`${plan} plan`}</StatusPill> : null}
+            </span>
+          }
+          description={[
+            email !== visibleName && email,
+            memberSince && `Member since ${memberSince}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          trailing={
+            <>
+              {email ? <CopyButton value={email} label="Copy email" /> : null}
+              {onRenameAccount ? (
+                <AomiButton
+                  size="sm"
                   disabled={pending !== null}
                   busy={pending === "account:rename"}
-                />
-              ) : null
-            }
-          />
-        </ListGroup>
-      </section>
+                  onClick={renameAccount}
+                >
+                  Rename
+                </AomiButton>
+              ) : null}
+            </>
+          }
+        />
+      </ListGroup>
 
-      <section className="aomi-section-body [&_h3]:shrink-0">
+      <section className="aomi-section-body">
         <SectionHeader
-          title="Wallets & access"
-          size="page"
-          className="flex-wrap sm:flex-nowrap"
-          detail={walletSummary}
+          title="Wallets"
+          count={count || undefined}
           action={
             onAddWallet ? (
-              <button
-                type="button"
-                onClick={onAddWallet}
-                className={aomiButton({ variant: "primary", size: "sm" })}
-              >
+              <AomiButton variant="primary" size="sm" onClick={onAddWallet}>
                 <PlusIcon />
                 Add a wallet
-              </button>
+              </AomiButton>
             ) : undefined
           }
         />
 
         {wallets.length || logins.length || agentWallets ? (
-          <div className={listGroupClass}>
+          <div className={cn(listGroupClass, "@container")}>
             <SignsWithStrip
               rows={rows}
               disabled={pending !== null}
@@ -175,16 +156,13 @@ export function AccountManagement({
             />
             {wallets.length || logins.length ? (
               <>
-                <Divider
-                  title="Sign-in wallets"
-                  detail="You sign with these yourself"
-                />
+                <Divider title="Sign-in wallets" detail="You sign" />
                 <div className="divide-aomi-border divide-y">
-                  {wallets.map((row) => (
-                    <AddressRow key={row.key} row={row} {...handlers} />
+                  {wallets.map((own) => (
+                    <AppWalletRow key={own[0]!.key} rows={own} {...handlers} />
                   ))}
                   {logins.map((group) => (
-                    <LoginRows
+                    <LoginRow
                       key={group.key}
                       group={group}
                       onSignOutProvider={onSignOutProvider}
@@ -199,53 +177,43 @@ export function AccountManagement({
           </div>
         ) : (
           <ListGroup>
-            <EmptyState
-              compact
-              title="No wallets yet"
-              description="Connect or link a wallet to see it here."
-            />
+            <EmptyState compact title="No wallets yet" />
           </ListGroup>
         )}
       </section>
 
       {onSignOut || onDeleteAccount ? (
-        <section className="aomi-section-body">
-          <SectionHeader title="Session" size="page" detail="This device" />
-          <ListGroup>
-            {onSignOut ? (
-              <ListRow
-                leading={
-                  <RowIcon>
-                    <SignOutIcon className="size-4" />
-                  </RowIcon>
-                }
-                title="Sign out"
-                description="End this account session on this device"
-                trailing={<TextButton onClick={onSignOut}>Sign out</TextButton>}
-              />
-            ) : null}
-            {onDeleteAccount ? (
-              <ListRow
-                leading={
-                  <RowIcon danger>
-                    <TrashIcon className="size-4" />
-                  </RowIcon>
-                }
-                title="Delete account"
-                description="Permanently remove the account and free linked access"
-                trailing={
-                  <TextButton
-                    danger
-                    busy={pending === "account:delete"}
-                    onClick={() => void onDeleteAccount()}
-                  >
-                    Delete
-                  </TextButton>
-                }
-              />
-            ) : null}
-          </ListGroup>
-        </section>
+        <ListGroup>
+          {onSignOut ? (
+            <ListRow
+              leading={<RowIcon Icon={LaptopIcon} />}
+              title="This device"
+              description="Signed in"
+              trailing={
+                <AomiButton size="sm" onClick={onSignOut}>
+                  Sign out
+                </AomiButton>
+              }
+            />
+          ) : null}
+          {onDeleteAccount ? (
+            <ListRow
+              leading={<RowIcon Icon={TrashIcon} danger />}
+              title="Delete account"
+              description="Gone for good. Frees its wallets and sign-ins."
+              trailing={
+                <AomiButton
+                  variant="danger"
+                  size="sm"
+                  busy={pending === "account:delete"}
+                  onClick={() => void onDeleteAccount()}
+                >
+                  Delete
+                </AomiButton>
+              }
+            />
+          ) : null}
+        </ListGroup>
       ) : null}
       {dialog}
       {managing ? (
@@ -259,22 +227,21 @@ export function AccountManagement({
   );
 }
 
-function RowIcon({
+const RowIcon = ({
+  Icon,
   danger = false,
-  children,
 }: {
+  Icon: IconComponent;
   danger?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
-        danger
-          ? "bg-aomi-danger-tint text-aomi-danger"
-          : "bg-aomi-surface-2 text-aomi-fg"
-      }`}
-    >
-      {children}
-    </span>
-  );
-}
+}) => (
+  <span
+    className={cn(
+      "flex size-8 shrink-0 items-center justify-center rounded-full",
+      danger
+        ? "bg-aomi-danger-tint text-aomi-danger"
+        : "bg-aomi-surface-2 text-aomi-fg",
+    )}
+  >
+    <Icon className="size-4" />
+  </span>
+);

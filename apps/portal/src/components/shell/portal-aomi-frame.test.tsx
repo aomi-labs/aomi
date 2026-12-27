@@ -161,8 +161,12 @@ vi.mock("@/lib/portal-client-options", () => ({
 
 vi.mock("@aomi-labs/widget/host-composition", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
+  const { AomiButton, Notice } = await vi.importActual<
+    typeof import("@aomi-labs/widget/controls")
+  >("@aomi-labs/widget/controls");
   return {
-    AomiButton: "button",
+    AomiButton,
+    Notice,
     DEFAULT_SIDEBAR_PRODUCTS: [],
     useAomiWalletKit: () => walletKitState.current,
     getBackendUrl: () => backendUrlState.current,
@@ -622,8 +626,7 @@ describe("PortalAomiFrame account bootstrap", () => {
       "aria-busy",
       "false",
     );
-    expect(frame).toHaveClass("aui-suggestions-grid");
-    expect(frame).not.toHaveClass("aui-suggestions-marquee");
+    expect(frame).toHaveClass("aui-suggestions-marquee");
     expect(frame).toHaveAttribute("data-account-session-available", "true");
     expect(frame).toHaveAttribute("data-persist-thread", "false");
     expect(frame).toHaveAttribute("data-display-persistence", "account");
@@ -640,7 +643,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     };
     await show();
     expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("false");
-    fireEvent.click(screen.getByText("Retry"));
+    fireEvent.click(screen.getByText("Try again"));
     expect(refreshAccount).toHaveBeenCalledOnce();
     expect(screen.getByTestId("composer")).toHaveAttribute(
       "data-send-disabled",

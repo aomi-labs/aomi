@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 5.0.14
+
+- Order replayed events by their turn, and acknowledge an action once.
+
 ## 5.0.7
 
 - Expose optional liquidity range and perpetual trade details on portfolio positions.

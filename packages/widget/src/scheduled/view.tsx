@@ -8,7 +8,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { pageLayout } from "@/ui/aomi/page-layout";
 import { ScheduledContext } from "./frame";
-import { Hub } from "./hub";
+import { Hub, WorkflowsTitle } from "./hub";
 import { LoadState } from "./load-state";
 
 function SignInPrompt() {
@@ -17,7 +17,6 @@ function SignInPrompt() {
     <EmptyState
       icon={<FlowArrowIcon />}
       title="Your workflows are private"
-      description="Sign in to manage your private workflows, schedules and runs."
       action={
         <AomiButton variant="primary" onClick={() => openPicker()}>
           Sign in
@@ -40,14 +39,15 @@ export function ScheduledView({
       <div className={pageLayout}>
         {viewer ? (
           <Hub key={viewer} owner={viewer} tab={tab ?? "saved"} id={id} />
+        ) : restoring ? (
+          <>
+            <WorkflowsTitle />
+            <LoadState list what="your workflows" />
+          </>
         ) : (
           <>
-            <h2 className="type-title-page">Workflows</h2>
-            {restoring ? (
-              <LoadState list what="your workflows" />
-            ) : (
-              <SignInPrompt />
-            )}
+            <WorkflowsTitle />
+            <SignInPrompt />
           </>
         )}
       </div>

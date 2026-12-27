@@ -18,7 +18,7 @@ export function Switch({
       aria-checked={checked}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "focus-visible:ring-aomi-ring relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50",
+        "group/switch focus-visible:ring-aomi-ring duration-fast relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
         checked ? "bg-aomi-accent-strong" : "bg-aomi-border",
         className,
       )}
@@ -27,8 +27,11 @@ export function Switch({
       <span
         aria-hidden="true"
         className={cn(
-          "bg-aomi-bg size-3 rounded-full shadow-lift transition-transform duration-fast motion-reduce:transition-none",
-          checked ? "translate-x-3.5" : "translate-x-0.5",
+          // The knob stretches under the finger and as it crosses.
+          "bg-aomi-bg shadow-lift ease-aomi duration-base absolute inset-y-0.5 rounded-full transition-[left,right] motion-reduce:transition-none",
+          checked
+            ? "right-0.5 left-3.5 group-active/switch:left-[11px]"
+            : "right-3.5 left-0.5 group-active/switch:right-[11px]",
         )}
       />
     </button>

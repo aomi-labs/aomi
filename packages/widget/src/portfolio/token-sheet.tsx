@@ -1,7 +1,14 @@
 "use client";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 
-import { formatChange } from "@/lib/format-change";
+import {
+  formatChange,
+  ago,
+  formatAmount,
+  formatDate,
+  formatDateTime,
+  formatPrice,
+} from "@/lib/format";
 import { useEffect, useMemo, useState } from "react";
 import {
   type PriceHistoryResponse,
@@ -15,15 +22,11 @@ import { Fact } from "@/ui/aomi/fact";
 import { BackToHoldings, DetailSheet, DetailBody } from "./detail-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
-import { CopyButton } from "@/account/account-management/controls";
 import {
   deploymentKey,
-  ago,
   isAccountHolding,
   oldest,
   changeTone,
-  formatAmount,
-  formatPrice,
   tokenGroups,
   type TokenGroup,
   type ServiceRow,
@@ -35,8 +38,10 @@ import {
   GroupChains,
   groupAmount,
   tokenTitle,
-  toneText,
 } from "./parts";
+import { CopyButton } from "@/ui/aomi/copy-button";
+import { LoadingLine, loadingIn } from "@/ui/aomi/loading-pane";
+import { toneText } from "@/ui/aomi/status-pill";
 
 const SPANS: { value: PriceHistorySpan; label: string; words: string }[] = [
   { value: "7d", label: "7d", words: "7 days" },
@@ -53,24 +58,9 @@ const sourceName = (source: string) =>
     ? "DefiLlama"
     : source.charAt(0).toUpperCase() + source.slice(1);
 
-const shortDate = (unix: number, year: boolean) =>
-  new Date(unix * 1000).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(year ? { year: "numeric" } : {}),
-  });
-
-/** A hovered point's date: the hour on 7d, the year on 1y. */
+/** A hovered point's date, with the hour on 7d. */
 const pointDate = (unix: number, span: PriceHistorySpan) =>
-  span === "7d"
-    ? new Date(unix * 1000).toLocaleString("en-US", {
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-    : shortDate(unix, span === "1y");
+  span === "7d" ? formatDateTime(unix) : formatDate(unix);
 
 const W = 360;
 const H = 88;
@@ -190,9 +180,10 @@ export function PriceBlock({
         {head}
         <div
           role="status"
-          className="text-aomi-muted type-meta flex h-[148px] items-center justify-center"
+          aria-label="Loading price history"
+          className={loadingIn}
         >
-          Loading price history…
+          <LoadingLine className="rounded-control block h-[148px] w-full" />
         </div>
       </div>
     );
@@ -223,7 +214,6 @@ export function PriceBlock({
   const { prices, high, low, y, line } = chart;
   const change =
     ((compact && point ? point[1] : prices.at(-1)!) / prices[0]! - 1) * 100;
-  const year = current.span === "1y";
   return (
     <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-4"}>
       {compact ? (
@@ -265,7 +255,7 @@ export function PriceBlock({
           <div className="flex items-center justify-between gap-3">
             <span className="type-meta tabular-nums">
               <span className={toneText[changeTone(change)]}>
-                {Number.isFinite(change) ? formatChange(change) : "—"}
+                {Number.isFinite(change) ? formatChange(change) : "–"}
               </span>
               <span className="text-aomi-muted"> in {words(current.span)}</span>
             </span>
@@ -293,11 +283,13 @@ export function PriceBlock({
             className="pointer-events-none block size-full overflow-visible"
           >
             <path
+              className="aui-draw-fill"
               d={`M0,${H} L${line.replaceAll(" ", " L")} L${W},${H} Z`}
               fill="currentColor"
               fillOpacity={0.06}
             />
             <polyline
+              className="aui-draw"
               points={line}
               fill="none"
               stroke="currentColor"
@@ -330,11 +322,11 @@ export function PriceBlock({
         </div>
         {!compact && (
           <div className="text-aomi-muted type-label flex flex-wrap justify-between gap-2 tabular-nums">
-            <span>{shortDate(points[0]![0], year)}</span>
+            <span>{formatDate(points[0]![0])}</span>
             <span>
               High {formatPrice(high)} · Low {formatPrice(low)}
             </span>
-            <span>{shortDate(points.at(-1)![0], year)}</span>
+            <span>{formatDate(points.at(-1)![0])}</span>
           </div>
         )}
       </div>
@@ -446,7 +438,7 @@ export function TokenSheet({
   return (
     <DetailSheet
       kind="token"
-      mark={<GroupMark group={group} className="size-7 shrink-0 self-center" />}
+      mark={<GroupMark group={group} className="size-6 shrink-0" />}
       title={tokenTitle(all)}
       description={all.name && all.name !== all.symbol ? all.name : "Token"}
       wallet={!!holder || !!picked}

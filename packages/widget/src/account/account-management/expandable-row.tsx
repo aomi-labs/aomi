@@ -1,11 +1,10 @@
 import { cn } from "@/lib/cn";
 import { Children, useState, type ReactNode } from "react";
-import { CaretRightIcon } from "@/icons/ui-icons";
-import { rowStart } from "./controls";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
 
 /**
  * A parent row (a login, an agent wallet, Telegram's bots): its mark, name
- * and grey line, then `trailing`. Clicking it shows or hides `children`, each
+ * and grey line, a caret, then `trailing`. Clicking it shows or hides `children`, each
  * under a line; it is open while `defaultOpen` (e.g. it holds the Active
  * address) until you toggle it yourself. Without children nothing expands.
  */
@@ -15,8 +14,8 @@ export function ExpandableRow({
   leading,
   title,
   description,
+  state,
   trailing,
-  onSelect,
   children,
 }: {
   /** What it shows or hides, e.g. "Privy addresses". */
@@ -25,9 +24,10 @@ export function ExpandableRow({
   leading: ReactNode;
   title: ReactNode;
   description: ReactNode;
+  /** Before the caret, e.g. Paused. */
+  state?: ReactNode;
+  /** Its actions, after the caret. */
   trailing?: ReactNode;
-  /** Open a leaf row directly instead of expanding it. */
-  onSelect?: () => void;
   children: ReactNode;
 }) {
   const [toggled, setOpen] = useState<boolean | null>(null);
@@ -37,38 +37,20 @@ export function ExpandableRow({
     <>
       <div
         className={cn(
-          "flex min-h-14 items-center gap-3 pr-3",
-          rowStart(expands),
-          (expands || onSelect) && "hover:bg-aomi-hover transition-colors",
+          "flex min-h-14 items-center gap-2 pr-3 pl-4",
+          expands &&
+            "hover:bg-aomi-hover has-[>[aria-expanded]:focus-visible]:ring-aomi-ring transition-colors has-[>[aria-expanded]:focus-visible]:ring-2 has-[>[aria-expanded]:focus-visible]:ring-inset",
         )}
       >
-        {expands ? (
-          // Sits in the row's edge (`rowStart`), so rows that don't expand
-          // start at the usual edge.
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={`${open ? "Hide" : "Show"} ${label}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              setOpen(!open);
-            }}
-            className="text-aomi-fg focus-visible:ring-aomi-ring rounded-chip -mr-3 flex size-3.5 shrink-0 items-center justify-center outline-none focus-visible:ring-2"
-          >
-            <CaretRightIcon
-              className={cn(
-                "size-3.5 transition-transform motion-reduce:transition-none",
-                open && "rotate-90",
-              )}
-            />
-          </button>
-        ) : null}
         <button
           type="button"
-          tabIndex={onSelect ? 0 : -1}
-          disabled={!expands && !onSelect}
-          onClick={onSelect ?? (() => setOpen(!open))}
-          className="focus-visible:ring-aomi-ring flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 text-left outline-none focus-visible:ring-2 disabled:cursor-default"
+          disabled={!expands}
+          aria-expanded={expands ? open : undefined}
+          aria-label={
+            expands ? `${open ? "Hide" : "Show"} ${label}` : undefined
+          }
+          onClick={() => setOpen(!open)}
+          className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 text-left outline-none disabled:cursor-default"
         >
           {leading}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -77,14 +59,18 @@ export function ExpandableRow({
               {description}
             </span>
           </span>
+          {state}
+          {expands ? <FoldCaret open={open} /> : null}
         </button>
         {trailing}
       </div>
-      {open
-        ? Children.map(children, (child) => (
+      {expands ? (
+        <Fold open={open}>
+          {Children.map(children, (child) => (
             <div className="border-aomi-border border-t">{child}</div>
-          ))
-        : null}
+          ))}
+        </Fold>
+      ) : null}
     </>
   );
 }

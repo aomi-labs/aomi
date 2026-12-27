@@ -4,25 +4,28 @@
 // surface. Privacy: user intents never reach it; args/results are operational
 // payloads.
 
-import { useState } from "react";
-import { LockIcon, XIcon } from "@aomi-labs/widget/icons";
-import { SearchField } from "@aomi-labs/widget/host-composition";
+import { useState, type ReactNode } from "react";
+import { LockIcon } from "@aomi-labs/widget/icons";
 import { PAGE_LIST_MAX_HEIGHT } from "@/components/control-plane/list-panel";
 import {
-  aomiButton,
   dataTable,
   EmptyState,
   NavigationTab,
-  PillDropdown,
-  Tag,
+  Menu,
+  PageBar,
+  PageTools,
+  StatusPill,
+  formatCredits,
+  formatDate,
+  formatMs,
+  formatTime,
+  formatUsd,
+  plural,
+  shortAddress,
+  Fold,
+  FoldCaret,
 } from "@aomi-labs/widget/controls";
-import {
-  clockLabel,
-  creditsToUsd,
-  dayLabel,
-  truncateAddress,
-  usdLabel,
-} from "./format";
+import { creditsToUsd } from "@aomi-labs/internal/operate-format";
 
 type LogRow = Record<string, any>;
 
@@ -90,25 +93,23 @@ function ExpandedDetail({ row }: { row: LogRow }) {
   return (
     <div className="border-aomi-border bg-aomi-surface grid gap-x-6 gap-y-2 border-t px-8 py-3 lg:grid-cols-2">
       <div>
-        <div className="text-aomi-muted mb-1 type-eyebrow">
-          Arguments
-        </div>
-        <pre className="whitespace-pre-wrap type-address leading-5">
+        <div className="text-aomi-muted type-eyebrow mb-1">Arguments</div>
+        <pre className="type-address leading-5 whitespace-pre-wrap">
           {pretty(String(row.args ?? ""))}
         </pre>
       </div>
       <div>
-        <div className="text-aomi-muted mb-1 type-eyebrow">
+        <div className="text-aomi-muted type-eyebrow mb-1">
           {status === "error" ? "Error" : "Result"}
         </div>
         <pre
-          className={`whitespace-pre-wrap type-address leading-5 ${status === "error" ? "text-aomi-danger" : ""}`}
+          className={`type-address leading-5 whitespace-pre-wrap ${status === "error" ? "text-aomi-danger" : ""}`}
         >
           {pretty(String(row.result ?? ""))}
         </pre>
       </div>
       <div className="text-aomi-muted type-meta lg:col-span-2">
-        {row.retries ? `${row.retries} retries · ` : ""}
+        {row.retries ? `${plural(row.retries, "retry", "retries")} · ` : ""}
         {row.threadId ? `${row.threadId} · ` : ""}
         {row.agent}
       </div>
@@ -132,40 +133,32 @@ function PaymentDetail({
     ? details.billing.items
     : [];
   return (
-    <div className="border-aomi-border bg-aomi-surface grid gap-3 border-t px-8 py-3 type-meta sm:grid-cols-3">
+    <div className="border-aomi-border bg-aomi-surface type-meta grid gap-3 border-t px-8 py-3 sm:grid-cols-3">
       <div>
-        <div className="text-aomi-muted type-eyebrow">
-          Amount
-        </div>
-        <div className="mt-1 font-mono">
-          {credits.toFixed(2)} credits · {usdLabel(creditsToUsd(credits))}
+        <div className="text-aomi-muted type-eyebrow">Amount</div>
+        <div className="mt-1 tabular-nums">
+          {formatCredits(credits)} credits · {formatUsd(creditsToUsd(credits))}
         </div>
       </div>
       <div>
-        <div className="text-aomi-muted type-eyebrow">
-          Beneficiary
-        </div>
+        <div className="text-aomi-muted type-eyebrow">Beneficiary</div>
         <div className="mt-1 font-mono" title={String(details.recipient ?? "")}>
-          {truncateAddress(details.recipient) || "—"}
+          {shortAddress(details.recipient ?? "") || "–"}
         </div>
       </div>
       <div>
-        <div className="text-aomi-muted type-eyebrow">
-          Settlement
-        </div>
+        <div className="text-aomi-muted type-eyebrow">Settlement</div>
         <div
           className="mt-1 font-mono"
           title={String(details.receipt_id ?? "")}
         >
-          {truncateAddress(details.receipt_id) ||
-            (settled ? "—" : "awaiting recipient-bucket settlement")}
+          {shortAddress(details.receipt_id ?? "") ||
+            (settled ? "–" : "Not paid out yet")}
         </div>
       </div>
       {billingItems.length ? (
         <div className="sm:col-span-3">
-          <div className="text-aomi-muted type-eyebrow">
-            Priced calls
-          </div>
+          <div className="text-aomi-muted type-eyebrow">Priced calls</div>
           <div className="divide-aomi-border border-aomi-border bg-aomi-raised rounded-card mt-1 divide-y overflow-hidden border">
             {billingItems.map((item, index) => (
               <div
@@ -175,8 +168,8 @@ function PaymentDetail({
                 <span className="truncate font-mono">
                   {item.tool ?? "Priced tool"}
                 </span>
-                <span className="text-aomi-muted shrink-0 font-mono">
-                  {Number(item.credits ?? 0).toFixed(2)} credits
+                <span className="text-aomi-muted shrink-0 tabular-nums">
+                  {formatCredits(Number(item.credits ?? 0))} credits
                 </span>
               </div>
             ))}
@@ -188,6 +181,8 @@ function PaymentDetail({
 }
 
 export function LogRows({
+  repository,
+  onClearRepository,
   rows,
   agents,
   tools,
@@ -196,6 +191,10 @@ export function LogRows({
   openId,
   onToggle,
 }: {
+  /** The page's repository filter. */
+  repository?: ReactNode;
+  /** Set while it is filtered by one. */
+  onClearRepository?: () => void;
   rows: LogRow[];
   agents: string[];
   tools: string[];
@@ -210,7 +209,9 @@ export function LogRows({
     if (
       needle &&
       ![row.tool, row.eventType, row.summary, row.agent].some((text) =>
-        String(text ?? "").toLowerCase().includes(needle),
+        String(text ?? "")
+          .toLowerCase()
+          .includes(needle),
       )
     )
       return false;
@@ -226,66 +227,62 @@ export function LogRows({
 
   return (
     <div className="space-y-3">
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-56 flex-1 sm:max-w-72">
-          <SearchField
-            query={query}
-            onQueryChange={setQuery}
-            label="Search logs"
-            placeholder="Search tool, summary or agent"
-            shortcut={null}
-            clearOnEscape
-          />
-        </div>
-        <PillDropdown
-          label="Filter by agent"
-          prefix="Agent"
-          value={filter.agent ?? ""}
-          onChange={(agent) => onFilterChange({ ...filter, agent: agent || null })}
-          options={[
-            { id: "", label: "All" },
-            ...agents.map((agent) => ({ id: agent, label: agent })),
-          ]}
-        />
-        {tools.length ? (
-          <PillDropdown
-            label="Filter by tool"
-            prefix="Tool"
-            value={filter.tool ?? ""}
-            onChange={(tool) => onFilterChange({ ...filter, tool: tool || null })}
+      <PageBar>
+        <PageTools
+          search={{ label: "Search logs", query, onChange: setQuery }}
+          onClear={
+            query || active || onClearRepository
+              ? () => {
+                  onClearRepository?.();
+                  setQuery("");
+                  onFilterChange(EMPTY_LOGS_PAGE_FILTER);
+                }
+              : undefined
+          }
+        >
+          {repository}
+          <Menu
+            label="Filter by agent"
+            value={filter.agent ?? ""}
+            onChange={(agent) =>
+              onFilterChange({ ...filter, agent: agent || null })
+            }
             options={[
-              { id: "", label: "Any" },
-              ...tools.map((tool) => ({ id: tool, label: tool })),
+              { id: "", label: "All agents" },
+              ...agents.map((agent) => ({ id: agent, label: agent })),
             ]}
           />
-        ) : null}
-        <NavigationTab
-          active={filter.errorsOnly}
-          onClick={() =>
-            onFilterChange({ ...filter, errorsOnly: !filter.errorsOnly })
-          }
-        >
-          Errors only
-        </NavigationTab>
-        <NavigationTab
-          active={filter.paymentsOnly}
-          onClick={() =>
-            onFilterChange({ ...filter, paymentsOnly: !filter.paymentsOnly })
-          }
-        >
-          Partner payments only
-        </NavigationTab>
-        {active ? (
-          <button
-            type="button"
-            onClick={() => onFilterChange(EMPTY_LOGS_PAGE_FILTER)}
-            className={aomiButton({ size: "sm" })}
+          {tools.length ? (
+            <Menu
+              label="Filter by tool"
+              value={filter.tool ?? ""}
+              onChange={(tool) =>
+                onFilterChange({ ...filter, tool: tool || null })
+              }
+              options={[
+                { id: "", label: "Any tool" },
+                ...tools.map((tool) => ({ id: tool, label: tool })),
+              ]}
+            />
+          ) : null}
+          <NavigationTab
+            active={filter.errorsOnly}
+            onClick={() =>
+              onFilterChange({ ...filter, errorsOnly: !filter.errorsOnly })
+            }
           >
-            <XIcon className="size-3" /> Clear filters
-          </button>
-        ) : null}
-      </div>
+            Errors only
+          </NavigationTab>
+          <NavigationTab
+            active={filter.paymentsOnly}
+            onClick={() =>
+              onFilterChange({ ...filter, paymentsOnly: !filter.paymentsOnly })
+            }
+          >
+            Partner payments only
+          </NavigationTab>
+        </PageTools>
+      </PageBar>
 
       {/* Stream: one line per record */}
       <div
@@ -297,8 +294,8 @@ export function LogRows({
         {visible.map((row, position) => {
           const rowId = `${row.eventType ?? "invocation"}-${row.id}`;
           const prev = position > 0 ? visible[position - 1] : null;
-          const day = dayLabel(row.occurredAt);
-          const showDay = !prev || dayLabel(prev.occurredAt) !== day;
+          const day = formatDate(row.occurredAt);
+          const showDay = !prev || formatDate(prev.occurredAt) !== day;
           const payment = paymentSource(row);
           const expandable = isInvocation(row) || payment != null;
           const open = openId === rowId;
@@ -306,8 +303,10 @@ export function LogRows({
           const keyLabel = modelKeyLabel(row);
           return (
             <div key={rowId}>
-              {showDay && day ? (
-                <div className={`${dataTable.group} border-aomi-border sticky top-0 z-10 border-b`}>
+              {showDay ? (
+                <div
+                  className={`${dataTable.group} border-aomi-border sticky top-0 z-10 border-b`}
+                >
                   {day}
                 </div>
               ) : null}
@@ -315,25 +314,34 @@ export function LogRows({
                 onClick={
                   expandable ? () => onToggle(open ? null : rowId) : undefined
                 }
-                className={`grid grid-cols-[8px_66px_150px_1fr] items-baseline gap-x-3 px-4 py-1.5 type-address sm:grid-cols-[8px_66px_150px_60px_1fr_110px] ${
+                className={`type-address grid grid-cols-[8px_66px_150px_1fr_14px] items-baseline gap-x-3 px-4 py-1.5 sm:grid-cols-[8px_66px_150px_60px_1fr_110px_14px] ${
                   expandable ? "hover:bg-aomi-hover cursor-pointer" : ""
                 } ${open ? "bg-aomi-surface" : ""}`}
               >
                 <span
                   className={`size-2 self-center rounded-full ${DOT[status]}`}
                 />
-                <span className="text-aomi-muted">{clockLabel(row.occurredAt)}</span>
-                <span className={expandable ? "text-aomi-fg" : "text-aomi-muted"}>
-                  {isInvocation(row)
-                    ? row.tool
-                    : payment === "partner_settlement"
-                      ? "settlement confirmed"
-                      : payment === "partner_fee"
-                        ? "fee accrued"
-                        : row.eventType}
+                <span className="text-aomi-muted">
+                  {formatTime(Number(row.occurredAt) || null, true)}
                 </span>
+                {expandable ? (
+                  // The row's click, for the keyboard.
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    className="text-aomi-fg rounded-chip text-left"
+                  >
+                    {isInvocation(row)
+                      ? row.tool
+                      : payment === "partner_settlement"
+                        ? "settlement confirmed"
+                        : "fee accrued"}
+                  </button>
+                ) : (
+                  <span className="text-aomi-muted">{row.eventType}</span>
+                )}
                 <span className="text-aomi-muted hidden text-right sm:block">
-                  {row.durationMs != null ? `${row.durationMs}ms` : ""}
+                  {row.durationMs != null ? formatMs(row.durationMs) : ""}
                 </span>
                 <span
                   className={`flex min-w-0 items-center gap-2 ${
@@ -350,24 +358,26 @@ export function LogRows({
                     {row.summary}
                   </span>
                   {keyLabel ? (
-                    <Tag
-                      className="normal-case tracking-normal"
-                      title={`Funded by model key ${keyLabel}`}
-                    >
+                    <StatusPill title={`Funded by model key ${keyLabel}`}>
                       {keyLabel}
-                    </Tag>
+                    </StatusPill>
                   ) : null}
                 </span>
                 <span className="text-aomi-muted hidden truncate text-right sm:block">
                   {row.agent}
                 </span>
+                {expandable ? (
+                  <FoldCaret open={open} className="self-center" />
+                ) : null}
               </div>
-              {open ? (
-                payment ? (
-                  <PaymentDetail row={row} source={payment} />
-                ) : (
-                  <ExpandedDetail row={row} />
-                )
+              {expandable ? (
+                <Fold open={open}>
+                  {payment ? (
+                    <PaymentDetail row={row} source={payment} />
+                  ) : (
+                    <ExpandedDetail row={row} />
+                  )}
+                </Fold>
               ) : null}
             </div>
           );
@@ -380,7 +390,7 @@ export function LogRows({
           />
         ) : null}
       </div>
-      <p className="text-aomi-muted flex items-center gap-1.5 px-0.5 type-meta">
+      <p className="text-aomi-muted type-meta flex items-center gap-1.5 px-0.5">
         <LockIcon className="size-3" aria-hidden />
         User messages and intents are never shown.
       </p>

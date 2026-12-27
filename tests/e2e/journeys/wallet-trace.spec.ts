@@ -108,11 +108,8 @@ test("wallet requests stay together and child runs stay with their turn", async 
       widget.trace.getByText("Asked " + name + " USDC send", { exact: true }),
     ).toBeVisible();
   await expect(
-    widget.trace.getByText("Awaiting approval", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    widget.trace.getByText("Awaiting signature", { exact: true }),
-  ).toHaveCount(4);
+    widget.trace.locator('[data-chip="status"]', { hasText: "To sign" }),
+  ).toHaveCount(5);
   await expect(widget.trace).toContainText(tasks[0]!);
   await widget.trace
     .getByText("Asked Rabby 1 USDC send", { exact: true })

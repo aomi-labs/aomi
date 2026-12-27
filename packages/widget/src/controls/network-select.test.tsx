@@ -217,7 +217,7 @@ describe("NetworkSelect", () => {
     expect(list).toHaveTextContent("Base");
     expect(list).toHaveTextContent("Robinhood Chain");
     expect(list).toHaveTextContent("Solana");
-    expect(screen.getByText("Every network, no switching")).toBeTruthy();
+    expect(screen.getByText("No need to switch networks.")).toBeTruthy();
     expect(screen.queryByRole("option")).toBeNull();
 
     fireEvent.click(screen.getByText("Robinhood Chain"));

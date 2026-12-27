@@ -79,10 +79,7 @@ export function ThreadListSidebar({
       <SidebarRail />
       {walletPosition === "footer" && (
         <SidebarFooter
-          className={cn(
-            "aomi-sidebar-footer m-0 border-0 p-0",
-            sidebarFooterClass,
-          )}
+          className={cn("aomi-sidebar-footer p-0", sidebarFooterClass)}
         >
           <ConnectButton
             className="w-full"

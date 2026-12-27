@@ -77,11 +77,14 @@ the latest action revision and remembers every observed event ID. Replaying
 earlier revisions during Stop or cursor recovery cannot reopen the question.
 
 Start, history, poll, stream and Stop pages share one ordered session ledger.
-Messages from before the ledger have their own ordering. A cursor moves only
-with the latest accepted page. Gaps trigger reads from the last contiguous
-cursor and a changed `stream_epoch` triggers a cursorless replay. A response
-to an action updates its display immediately while the cursor waits for the
-ordered page. These repairs never submit a message or an action.
+The session checks a whole page before it updates the cursor or the view.
+Messages from before the ledger have their own ordering; session copies give
+them stable negative positions so their database IDs cannot collide with
+ledger sequences. A cursor moves only with the latest accepted page. Gaps
+trigger reads from the last contiguous cursor and a changed `stream_epoch`
+triggers a cursorless replay. A response to an action updates its display
+immediately while the cursor waits for the ordered page, and an invalid reply
+leaves the action retryable. These repairs never submit a message or an action.
 
 An interrupted outcome freezes partial text and restores the composer. If
 completion or failure wins the race with Stop, its answer and terminal status
@@ -119,8 +122,9 @@ or flow. The composer owns questions and the commit flow owns approval.
 
 The latest completed answer can end with up to two optional follow-ups.
 After a blank line, use one plain `{{prompt:Compare USDC yields}}` or
-`{{prompt:Compare yields|Compare USDC yields on Base}}` per line.
-The button shows the exact message it sends. Clicking appends that text as
+`{{prompt:Compare yields|Compare USDC yields on Base}}` per line. The full
+message shows under the label when it brings an amount or the label uses other
+words; otherwise it is in the tooltip. Clicking appends the full message as
 a new user message in the current thread. Suggestions stay out of Working,
 earlier answers and pending reviews. They have no wallet privileges.
 

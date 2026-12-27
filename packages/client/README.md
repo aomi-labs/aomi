@@ -13,9 +13,11 @@ already waiting for approval. Always inspect the result before checkout.
 ```ts
 import { Aomi, oauth } from "@aomi-labs/client";
 
-const aomi = new Aomi({ auth: oauth({ clientId, onCode, initial: grants, store }) });
+const aomi = new Aomi({
+  auth: oauth({ clientId, onCode, initial: grants, store }),
+});
 const { wallets, pause_all } = await aomi.account.wallets.agentWallets();
-const wallet = wallets.find(w => w.id === storedWalletId);
+const wallet = wallets.find((w) => w.id === storedWalletId);
 if (!wallet || pause_all) throw new Error("Agent wallet unavailable");
 
 const trader = aomi.withWallet(wallet);
@@ -30,7 +32,7 @@ To switch an existing thread's default, call `aomi.account.wallets.use(wallet,
 { thread: threadId })` outside the pinned client and reopen it.
 
 `aomi.chat(text)` starts a thread and returns a Turn. Iterate `turn.steps()`
-for progress or await the result for its reply, commits and Builds. Code and
+for progress (a script's own tools come before it) or await the result for its reply, commits and Builds. Code and
 chat share `builds` and `singleBuild()`. The latter throws on zero or many.
 
 ### Simulate anonymously
@@ -66,11 +68,11 @@ Share `build.reviewUrl` privately with the intended reviewer only.
 
 ### Choose the payer and signing path
 
-| Caller | Payment for a priced Build | Authority |
-| --- | --- | --- |
-| Anonymous | Inspect the `PaymentRequired.x402` challenge, then explicitly supply `x402(wallet, { network, asset, payTo })` as the method | Retrieve unsigned transactions or hand off for review |
-| REST OAuth | `{ method: "credits", maxPrice: "0.05" }` under a signed grant budget | Retrieve for an external sender or commit for an eligible managed wallet |
-| Server project | `{ method: "project", maxPrice: "0.05" }` within the daily limit | Retrieve only the project's own Builds for external senders |
+| Caller         | Payment for a priced Build                                                                                                   | Authority                                                                |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Anonymous      | Inspect the `PaymentRequired.x402` challenge, then explicitly supply `x402(wallet, { network, asset, payTo })` as the method | Retrieve unsigned transactions or hand off for review                    |
+| REST OAuth     | `{ method: "credits", maxPrice: "0.05" }` under a signed grant budget                                                        | Retrieve for an external sender or commit for an eligible managed wallet |
+| Server project | `{ method: "project", maxPrice: "0.05" }` within the daily limit                                                             | Retrieve only the project's own Builds for external senders              |
 
 For projects, create a key at `/settings/projects` on the Portal. Keep the
 one-time secret server-side and use `new Aomi({ auth: projectKey(key) })`.
@@ -104,12 +106,12 @@ uses it by default).
 Most integrations need nothing: start as a guest and add a credential only when
 a call asks for one.
 
-| Credential      | When you need it                                                  | How to get it                                                                                                                          | How to pass it                                                |
-| --------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| None (guest)    | Default. Guest-safe Agent and Pipeline calls.                     | Nothing to do — the SDK creates an anonymous session on the first request.                                                             | Omit `auth`.                                                  |
+| Credential      | When you need it                                                  | How to get it                                                                                                                          | How to pass it                                                        |
+| --------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| None (guest)    | Default. Guest-safe Agent and Pipeline calls.                     | Nothing to do — the SDK creates an anonymous session on the first request.                                                             | Omit `auth`.                                                          |
 | OAuth client ID | A user signs in your CLI, agent, or server process (device flow). | Register a public device client once — see [Register an OAuth client](#register-an-oauth-client). No secret.                           | `auth: oauth({ clientId: process.env.AOMI_OAUTH_CLIENT_ID, onCode })` |
-| Agent key       | Only for **private** Agents. Public Agents never need one.        | Get it from the Agent's owner. The Aomi team issues the first key to the owner, who can rotate it with `POST /api/account/agent-keys`. | `apiKey` option, CLI `--api-key`, or `AOMI_API_KEY`.          |
-| Account bearer  | Account-scoped calls (credits, Agent keys, linked identities).    | `aomi login`, or your own signed-in session.                                                                                           | `getAccountBearer`, CLI `--account-bearer`.                   |
+| Agent key       | Only for **private** Agents. Public Agents never need one.        | Get it from the Agent's owner. The Aomi team issues the first key to the owner, who can rotate it with `POST /api/account/agent-keys`. | `apiKey` option, CLI `--api-key`, or `AOMI_API_KEY`.                  |
+| Account bearer  | Account-scoped calls (credits, Agent keys, linked identities).    | `aomi login`, or your own signed-in session.                                                                                           | `getAccountBearer`, CLI `--account-bearer`.                           |
 
 If a call fails because of the Agent rather than your credentials, the error
 `code` says why: `agent_not_found` (404), `agent_inactive` (409, the owner has not

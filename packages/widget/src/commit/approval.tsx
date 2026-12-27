@@ -27,6 +27,7 @@ import {
 } from "@/sidebar/activity/transaction-review";
 import { useApprovalAuthority } from "./approval-authority";
 import { useSignHref, useSignUrl } from "./sign-href";
+import { shortAddress } from "@/lib/format";
 
 /**
  * The operation also points the agent wallet's own account at new code
@@ -35,12 +36,10 @@ import { useSignHref, useSignUrl } from "./sign-href";
 export function accountChangeNotices(commit: CommitView): string[] {
   const change = commit.account_change;
   if (!change) return [];
-  const short = (address: string) =>
-    `${address.slice(0, 6)}…${address.slice(-4)}`;
   return [
     change.from
-      ? `This also changes your agent wallet's account code (EIP-7702) from ${short(change.from)} to ${short(change.delegate)}. The wallet runs the new contract from now on.`
-      : `This also turns your agent wallet into a smart account (EIP-7702) running ${short(change.delegate)}. The wallet runs that contract from now on.`,
+      ? `This also changes your agent wallet's account code (EIP-7702) from ${shortAddress(change.from)} to ${shortAddress(change.delegate)}. The wallet runs the new contract from now on.`
+      : `This also turns your agent wallet into a smart account (EIP-7702) running ${shortAddress(change.delegate)}. The wallet runs that contract from now on.`,
   ];
 }
 

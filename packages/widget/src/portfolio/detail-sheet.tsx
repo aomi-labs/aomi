@@ -1,11 +1,11 @@
 "use client";
 
+import { SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { SheetPage, SheetStack } from "@/ui/aomi/sheet-stack";
-import { SheetHeader } from "@/wallet/picker/sheet-parts";
 
 export function BackToHoldings({
   onBack,
@@ -98,12 +98,8 @@ export function DetailSheet({
     >
       <SheetHeader
         onClose={onClose}
-        leading={mark}
-        title={
-          <span className="type-title block leading-tight break-words">
-            {title}
-          </span>
-        }
+        mark={mark}
+        title={title}
         description={description}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-clip">
@@ -111,26 +107,22 @@ export function DetailSheet({
           <div
             key={String(wallet)}
             data-testid={`portfolio-${kind}-sheet`}
-            className="min-h-0 overflow-y-auto px-5 pt-2.5 pb-5 max-sm:px-4"
+            className="min-h-0 overflow-y-auto px-5 pt-2 pb-5 max-sm:px-4"
           >
             {children}
           </div>
         </SheetPage>
       </div>
       {onAsk && (
-        <div
+        <SheetFooter
           data-testid="portfolio-sheet-actions"
-          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-[350px]:gap-1 max-[350px]:px-3 max-sm:px-4 [&>button]:h-[35px] max-[350px]:[&>button]:px-2 max-sm:[&>button]:px-2.5"
+          className="max-sm:gap-1.5 max-sm:px-4 max-sm:[&>button]:px-3"
         >
-          <AomiButton
-            variant="primary"
-            className="mr-auto"
-            onClick={() => onAsk()}
-          >
+          {actions}
+          <AomiButton variant="primary" onClick={() => onAsk()}>
             <ChatCircleIcon className="size-4" /> Ask Aomi
           </AomiButton>
-          {actions}
-        </div>
+        </SheetFooter>
       )}
     </SheetStack>
   );

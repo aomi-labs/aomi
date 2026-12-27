@@ -6,17 +6,11 @@ import type {
 import { formatUsd } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
 import { ArrowRightIcon } from "@/icons/ui-icons";
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatPercent, formatPrice } from "@/lib/format";
 import { LegMark } from "./parts";
 import { Distribution } from "./holdings";
 import { Fact } from "@/ui/aomi/fact";
-import {
-  detailAmount,
-  formatPrice,
-  legSymbol,
-  type perpMarket,
-  rangeState,
-} from "./model";
+import { detailAmount, legSymbol, type perpMarket, rangeState } from "./model";
 
 /** One underlying per share can be quoted only for a single-asset vault. */
 export function Shares({ legs }: { legs: PortfolioLeg[] }) {
@@ -112,7 +106,7 @@ export function PerpOverview({
                 <span className="text-aomi-fg font-medium">
                   {move === 0
                     ? "At mark"
-                    : `${Math.abs(move).toFixed(2)}% ${move < 0 ? "below" : "above"} mark`}
+                    : `${formatPercent(Math.abs(move) / 100)} ${move < 0 ? "below" : "above"} mark`}
                 </span>
               </div>
               <div aria-hidden className="mt-4">
@@ -251,20 +245,11 @@ export function PoolRange({
           ))}
         </div>
       </section>
-      {spot != null && range.liquidity !== "0" && (
-        <p
-          className={cn(
-            "rounded-control px-3 py-2",
-            outside
-              ? "bg-aomi-warning-tint text-aomi-warning-ink"
-              : "bg-aomi-surface-2 text-aomi-muted",
-          )}
-        >
-          {outside && current === upper
-            ? "The price must fall below the upper limit for your liquidity to earn swap fees again."
-            : outside
-              ? `${legSymbol(base)} would need to ${spot < low ? "rise" : "fall"} ${(Math.abs((spot < low ? low : high) / spot - 1) * 100).toFixed(2)}% to reach your range.`
-              : "Your liquidity can earn swap fees while the price is in range."}
+      {spot != null && outside && range.liquidity !== "0" && (
+        <p className="rounded-control bg-aomi-warning-tint text-aomi-warning-ink px-3 py-2">
+          {current === upper
+            ? "Fees resume below the upper price."
+            : `${legSymbol(base)} would need to ${spot < low ? "rise" : "fall"} ${(Math.abs((spot < low ? low : high) / spot - 1) * 100).toFixed(2)}% to reach your range.`}
         </p>
       )}
       <Distribution

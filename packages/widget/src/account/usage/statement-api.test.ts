@@ -175,6 +175,9 @@ describe("statement adapter", () => {
     expect(statement.agents[0]?.name).toBe("Agent 7");
     expect(statement.agents[0]?.model.turns).toBe(250);
     expect(statement.summary.totalUsd).toBe(2.5);
+    // All of it on August 1, in a finished month or up to today.
+    expect(statement.daily[0]).toBe(2.5);
+    expect(statement.daily.slice(1).every((usd) => usd === 0)).toBe(true);
     expect(statement.payment).toMatchObject({
       allowanceAppliedUsd: 1.25,
       creditBankAppliedUsd: 1.25,

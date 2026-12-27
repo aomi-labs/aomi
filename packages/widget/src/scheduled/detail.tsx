@@ -31,7 +31,7 @@ import { useOpenWorkflows } from "./frame";
 import { type Panel } from "./hub";
 import { inputLabel, Instructions } from "./inputs";
 import { Mark } from "./mark";
-import { cadence, permissionLabel } from "./model";
+import { cadence, permissionLabel, runState } from "./model";
 import { PackageNames, whenCondition } from "./plan";
 import { RunRow } from "./receipt";
 import { RemovalMenu } from "./removal-menu";
@@ -50,11 +50,10 @@ export function RemoveWorkflow({
   return (
     <RemovalMenu
       subject="Workflow"
-      verb="Remove"
       items={[edit]}
       description={
         <>
-          Removing <strong className="break-words">{workflow.name}</strong>{" "}
+          Deleting <strong className="break-words">{workflow.name}</strong>{" "}
           cancels its schedules. Past runs stay in Runs.
         </>
       }
@@ -67,8 +66,8 @@ export function RemoveWorkflow({
           if (!removed) throw new Error();
         } catch (error) {
           return error instanceof AomiApiError && error.status === 409
-            ? "This workflow changed. Reopen it before removing it."
-            : "Couldn’t remove the workflow. Refresh and try again.";
+            ? "This workflow changed. Reopen it before deleting it."
+            : "Couldn’t delete the workflow. Refresh and try again.";
         }
         onRemoved();
       }}
@@ -121,7 +120,7 @@ export function Detail({
         />
       }
       actions={
-        <span className="ml-auto flex gap-2">
+        <>
           <AomiButton onClick={() => change({ step: "schedule", item })}>
             <CalendarBlankIcon />
             Schedule
@@ -133,7 +132,7 @@ export function Detail({
             <PlayIcon />
             Run now
           </AomiButton>
-        </span>
+        </>
       }
     >
       {activeRun && (
@@ -144,9 +143,7 @@ export function Detail({
         >
           <span className="min-w-0 flex-1">
             <span className="block font-medium">
-              {activeRun.status === "review"
-                ? "A run is ready to prepare"
-                : "A transaction is waiting for you"}
+              {runState(activeRun).label}
             </span>
             <span className="text-aomi-muted">
               <When at={activeRun.started_at} />

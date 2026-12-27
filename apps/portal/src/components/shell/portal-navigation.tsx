@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo } from "react";
 import { useMatches, useParams, useRouter } from "@tanstack/react-router";
-import {
-  AomiButton,
-  type AomiPage,
-  type WorkflowsTab,
+import type {
+  AomiPage,
+  WorkflowsTab,
 } from "@aomi-labs/widget/host-composition";
 import { useAomiRuntime } from "@aomi-labs/react";
+import { TopNotice } from "@/components/shell/top-notice";
 
 /** The page the URL names. The route tree is the only list of pages. */
 export function usePortalPage(): AomiPage {
@@ -166,7 +166,7 @@ export function ChatUrl({
       if (listLoading || threadListError) return;
       showNotification({
         type: "error",
-        title: "Conversation unavailable",
+        title: "Chat unavailable",
         message:
           "This chat may have been archived or belongs to another account. Start a new chat or choose one from Recent.",
       });
@@ -179,7 +179,8 @@ export function ChatUrl({
     const saved =
       metadata &&
       metadata.status !== "archived" &&
-      (isRemoteThread?.(currentThreadId) ?? metadata.title !== "New Chat")
+      (isRemoteThread?.(currentThreadId) ??
+        metadata.title.toLowerCase() !== "new chat")
         ? currentThreadId
         : null;
     if (saved === thread) return;
@@ -211,10 +212,9 @@ export function ChatUrl({
   ]);
   if (adopting && threadListError && !listLoading)
     return (
-      <div role="alert">
-        Could not verify this conversation.{" "}
-        <AomiButton onClick={refreshAccountData}>Retry</AomiButton>
-      </div>
+      <TopNotice onRetry={refreshAccountData}>
+        Couldn’t check this chat.
+      </TopNotice>
     );
   return null;
 }

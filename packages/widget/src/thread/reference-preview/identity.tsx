@@ -15,15 +15,12 @@ import {
   type TokenDeployment,
   addressKey,
 } from "@aomi-labs/client/trace";
-import {
-  formatAmount,
-  isAccountHolding,
-  tokenGroups,
-  walletTotals,
-} from "@/portfolio/model";
+import { isAccountHolding, tokenGroups, walletTotals } from "@/portfolio/model";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { PriceBlock } from "@/portfolio/token-sheet";
 import { Header, Network, Row, Rows, type Mark } from "./card";
+import { formatAmount } from "@/lib/format";
+import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 
 export function PackageDetail({
   id,
@@ -143,7 +140,8 @@ export function TokenDetail({
                 href={href}
                 title={address}
               >
-                {shortAddress(address)} ↗
+                {shortAddress(address)}{" "}
+                <ArrowSquareOutIcon aria-hidden className="inline size-3" />
               </a>
             ) : (
               shortAddress(address)
@@ -182,7 +180,7 @@ export function NetworkDetail({
     (chain === "solana:mainnet" ? "https://solscan.io" : undefined);
   return (
     <>
-      <Header Icon={Icon} title={name} detail={id ? "Chain " + id : chain} />
+      <Header Icon={Icon} title={name} detail={id ? "Network " + id : chain} />
       <Rows>
         {ticker && (
           <Row label="Gas token">
@@ -200,7 +198,8 @@ export function NetworkDetail({
               target="_blank"
               rel="noopener noreferrer"
             >
-              {new URL(explorer).hostname} ↗
+              {new URL(explorer).hostname}{" "}
+              <ArrowSquareOutIcon aria-hidden className="inline size-3" />
             </a>
           </Row>
         )}
@@ -245,7 +244,7 @@ export function WalletDetail({
         detail={<span title={address}>{shortAddress(address)}</span>}
       />
       {total != null && (
-        <div className="type-title-page mt-2 font-medium tabular-nums tracking-tight">
+        <div className="type-title-page mt-2 font-medium tracking-tight tabular-nums">
           {formatUsd(total)}
           {!!read &&
             (read.unpriced > 0 ||

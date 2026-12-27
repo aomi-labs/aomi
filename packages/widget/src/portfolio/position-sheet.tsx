@@ -19,18 +19,15 @@ import {
 } from "@/icons/ui-icons";
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
-import { CopyButton } from "@/account/account-management/controls";
 import { Fact } from "@/ui/aomi/fact";
 import { DetailSheet, DetailBody } from "./detail-sheet";
 import { PerpScenario } from "./perp-scenario";
 import { PerpOverview, PoolRange, Shares } from "./position-facts";
 import {
-  ago,
   detailAmount,
   healthTone,
   heldAs,
   legLabel,
-  shortKey,
   positionSource,
   positionState,
   perpMarket,
@@ -53,8 +50,10 @@ import {
   PositionDescription,
   LegMark,
   PositionMarkIcon,
-  toneText,
 } from "./parts";
+import { ago, formatPercent } from "@/lib/format";
+import { CopyButton } from "@/ui/aomi/copy-button";
+import { toneText } from "@/ui/aomi/status-pill";
 
 const GROUPS: { title: string; roles: string[]; icon: IconComponent }[] = [
   {
@@ -157,7 +156,7 @@ function Health({ health }: { health: PortfolioHealth }) {
         </>
       )}
       {ratio != null && (
-        <Fact label="Debt / supply">{(ratio * 100).toFixed(1)}%</Fact>
+        <Fact label="Debt / supply">{formatPercent(ratio)}</Fact>
       )}
     </div>
   );
@@ -265,9 +264,7 @@ export function MarketSheet({
       className={
         manyLegs || first.position.range ? "sm:h-[720px]" : "sm:h-[612px]"
       }
-      mark={
-        <PositionMarkIcon row={first} className="size-7 shrink-0 self-center" />
-      }
+      mark={<PositionMarkIcon row={first} className="size-6 shrink-0" />}
       title={<PositionHeading position={first.position} names={names} />}
       description={
         <PositionDescription position={first.position} names={names} />
@@ -483,7 +480,7 @@ function PositionBody({
             <Fact label="Network">{positionPlace(position)}</Fact>
           ) : (
             position.chain && (
-              <Fact label="Chain">
+              <Fact label="Network">
                 <ChainLabel chain={position.chain} />
               </Fact>
             )
@@ -501,7 +498,7 @@ function PositionBody({
           )}
           {position.id && (
             <Fact label="Position ID">
-              <span className="type-address">{shortKey(position.id)}</span>
+              <span className="type-address">{shortAddress(position.id)}</span>
               <CopyButton
                 value={position.id}
                 label="Copy position ID"

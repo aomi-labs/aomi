@@ -9,27 +9,18 @@ import {
   type IconComponent,
   LightningIcon,
   LockIcon,
-  MagnifyingGlassIcon,
   NotePencilIcon,
   SealCheckIcon,
   UserCheckIcon,
 } from "@/icons/ui-icons";
 import { shortAddress, type AomiAskMode } from "@aomi-labs/client";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
+import { SearchField } from "@/ui/aomi/search-field";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { aomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
 import { EmptyState } from "@/ui/aomi/empty-state";
-import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
-import {
-  ControlMenuCheck,
-  ControlMenuTitle,
-  ControlSelectChevron,
-  controlMenuContentClass,
-  controlMenuIconClass,
-  controlMenuItemClass,
-  controlSelectTriggerClass,
-} from "@/controls/control-menu";
+import { Menu, menuTriggerClass } from "@/ui/aomi/menu";
 import { BrandMark } from "@/account/account-management/controls";
 
 /** One wallet of the account, as the wallet view lists it. */
@@ -82,7 +73,7 @@ function askModeOptions(
   return [
     {
       id: "ask_aomi",
-      label: "Ask on Aomi",
+      label: "Ask",
       description: "You approve each action in Aomi",
       Icon: UserCheckIcon,
     },
@@ -96,13 +87,7 @@ function askModeOptions(
   ];
 }
 
-/** The pill the ask mode picker and the fixed ask mode share. */
-const askModePill = cn(
-  controlSelectTriggerClass,
-  "bg-aomi-surface rounded-pill inline-flex shrink-0 items-center",
-);
-
-/** The composer's guard-policy menu, as a row's ask mode picker. */
+/** A row's ask mode picker. */
 export function AskModeSelect({
   wallet,
   client,
@@ -117,84 +102,50 @@ export function AskModeSelect({
   client: string;
   askMode: AomiAskMode;
   portal?: boolean;
-  /** Every action waits for the owner: the ask mode is fixed at Ask on Aomi. */
+  /** Every action waits for the owner: the ask mode is fixed at Ask. */
   askOnly?: boolean;
   disabled?: boolean;
   onChange: (askMode: AomiAskMode) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const options = askModeOptions(client, portal);
   // The first option is the strictest: the picker's default and resting look.
   const [first] = options;
   const current = options.find((option) => option.id === askMode) ?? first;
   if (askOnly)
     return (
-      <span className={cn(askModePill, "pointer-events-none")}>
-        <LockIcon className="h-3 w-3 shrink-0 opacity-60" />
+      <span className={cn(menuTriggerClass(), "pointer-events-none h-7")}>
+        <LockIcon className="size-4 shrink-0" />
         <span className="truncate">{first.label}</span>
       </span>
     );
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          role="combobox"
-          aria-expanded={open}
-          aria-label={`${wallet}: ${current.label}`}
-          disabled={disabled}
-          className={cn(askModePill, askMode !== first.id && "text-aomi-fg")}
-        >
-          <current.Icon
-            className={cn(
-              "h-3 w-3 shrink-0",
-              askMode === first.id && "opacity-60",
-            )}
-          />
+    <Menu
+      label={`${wallet}: ${current.label}`}
+      className="h-7"
+      align="end"
+      disabled={disabled}
+      value={current.id}
+      groups={[
+        {
+          label: `Approvals for ${wallet}`,
+          options: options.map(({ id, label, description, Icon }) => ({
+            id,
+            label,
+            detail: description,
+            leading: <Icon />,
+          })),
+        },
+      ]}
+      trigger={
+        <>
+          <current.Icon className="size-4 shrink-0" />
           <span className="truncate">{current.label}</span>
-          <ControlSelectChevron />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        side="bottom"
-        sideOffset={4}
-        avoidCollisions
-        collisionPadding={8}
-        onOpenAutoFocus={(event) => event.preventDefault()}
-        // Above the sheet it opens in, like the rows' ⋯ menus.
-        className={cn(controlMenuContentClass, "z-popover")}
-      >
-        <ControlMenuTitle>Approvals for {wallet}</ControlMenuTitle>
-        <div className="space-y-0.5">
-          {options.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={item.id === askMode}
-              onClick={() => {
-                setOpen(false);
-                if (item.id !== askMode) onChange(item.id);
-              }}
-              className={controlMenuItemClass}
-            >
-              <span className={controlMenuIconClass}>
-                <item.Icon className="size-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="type-meta block font-medium">
-                  {item.label}
-                </span>
-                <span className="text-aomi-muted type-label block">
-                  {item.description}
-                </span>
-              </span>
-              <ControlMenuCheck selected={item.id === askMode} />
-            </button>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+        </>
+      }
+      onChange={(id) => {
+        if (id !== askMode) onChange(id as AomiAskMode);
+      }}
+    />
   );
 }
 
@@ -202,7 +153,7 @@ export function AskModeSelect({
  * A wallet Aomi holds no key for: every trade is signed in that wallet.
  * Drawn as a small secondary button, but not a control.
  */
-export function FixedAskMode({ brand }: { brand: string }) {
+export function FixedAskMode() {
   return (
     <span
       className={cn(
@@ -211,9 +162,7 @@ export function FixedAskMode({ brand }: { brand: string }) {
       )}
     >
       <NotePencilIcon />
-      <span className="truncate">
-        {/^siw[es]$/i.test(brand) ? "Sign with wallet" : `Sign in ${brand}`}
-      </span>
+      Sign in
     </span>
   );
 }
@@ -344,19 +293,17 @@ export function WalletView({
         }
       />
       {rows.length > SEARCH_FROM ? (
-        <label className="bg-aomi-surface rounded-control flex h-8 items-center gap-[7px] px-2.5">
-          <MagnifyingGlassIcon className="text-aomi-muted size-3.5 shrink-0" />
-          <input
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(0);
-            }}
-            aria-label="Search wallets"
-            placeholder="Search wallets or addresses..."
-            className="placeholder:text-aomi-muted type-control min-w-0 flex-1 bg-transparent outline-none"
-          />
-        </label>
+        <SearchField
+          query={query}
+          onQueryChange={(next) => {
+            setQuery(next);
+            setPage(0);
+          }}
+          label="Search wallets"
+          placeholder="Search wallets or addresses"
+          shortcut={null}
+          clearOnEscape
+        />
       ) : null}
       {kinds.length > 1 ? (
         <Segmented
@@ -401,7 +348,7 @@ export function WalletView({
             descriptionMono={!row.pending}
             trailing={
               row.kind !== "agent" ? (
-                <FixedAskMode brand={row.brand} />
+                <FixedAskMode />
               ) : row.paused ? (
                 <StatusPill>Paused</StatusPill>
               ) : (

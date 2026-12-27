@@ -11,6 +11,15 @@ const FRUITS: Fruit[] = [
   { name: "Cherry", ripe: true, link: true },
 ];
 
+/** Long enough for a search. */
+const ORCHARD: Fruit[] = [
+  ...FRUITS,
+  ...["Damson", "Elder", "Fig", "Grape", "Hazel"].map((name) => ({
+    name,
+    ripe: false,
+  })),
+];
+
 const FILTERS: ListFilter<Fruit>[] = [
   { value: "all", label: "All", match: () => true },
   { value: "ripe", label: "Ripe", match: (fruit) => fruit.ripe },
@@ -48,15 +57,15 @@ const names = () =>
 
 describe("ListPanel", () => {
   it("searches, says when nothing matches, and clears on Escape", () => {
-    render(<Fruits />);
+    render(<Fruits items={ORCHARD} />);
     const search = screen.getByRole("textbox", { name: "Search fruits" });
-    expect(search).toHaveAttribute("placeholder", "Search 3 fruits");
+    expect(search).toHaveAttribute("placeholder", "Search 8 fruits");
     const status = screen.getByRole("status");
-    expect(status).toHaveTextContent("3 fruits");
+    expect(status).toHaveTextContent("8 fruits");
 
     fireEvent.change(search, { target: { value: "an" } });
     expect(names()).toEqual(["Banana"]);
-    expect(status).toHaveTextContent("1 of 3 fruits");
+    expect(status).toHaveTextContent("1 of 8 fruits");
 
     fireEvent.change(search, { target: { value: "kiwi" } });
     expect(screen.queryByRole("list", { name: "Fruits" })).toBeNull();
@@ -64,13 +73,13 @@ describe("ListPanel", () => {
 
     fireEvent.keyDown(search, { key: "Escape" });
     expect(search).toHaveValue("");
-    expect(names()).toHaveLength(3);
+    expect(names()).toHaveLength(8);
   });
 
   it("filters with counts, and searches inside the filter", () => {
-    render(<Fruits />);
+    render(<Fruits items={ORCHARD} />);
     const filter = screen.getByRole("radiogroup", { name: "Show fruits" });
-    expect(within(filter).getByRole("radio", { name: /All 3/ })).toBeChecked();
+    expect(within(filter).getByRole("radio", { name: /All 8/ })).toBeChecked();
     fireEvent.click(within(filter).getByRole("radio", { name: /Ripe 2/ }));
     expect(names()).toEqual(["Apple", "Cherry"]);
     fireEvent.change(screen.getByRole("textbox", { name: "Search fruits" }), {
@@ -84,11 +93,11 @@ describe("ListPanel", () => {
     expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 
-  it("keeps the search hidden on a short list until it reaches searchFrom rows", () => {
-    render(<Fruits searchFrom={9} filters={undefined} />);
+  it("leaves the search out of a list under eight rows", () => {
+    render(<Fruits items={ORCHARD.slice(1)} filters={undefined} />);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
-    expect(names()).toHaveLength(3);
+    expect(names()).toHaveLength(7);
   });
 
   it("shows the quiet empty state in place of the list", () => {
@@ -116,8 +125,6 @@ describe("filterItems", () => {
         (fruit) => fruit.name,
       ),
     ).toEqual(["Cherry"]);
-    expect(filterItems(FRUITS, "", undefined, FILTERS[2])).toEqual([
-      FRUITS[1],
-    ]);
+    expect(filterItems(FRUITS, "", undefined, FILTERS[2])).toEqual([FRUITS[1]]);
   });
 });

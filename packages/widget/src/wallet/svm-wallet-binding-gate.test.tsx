@@ -15,17 +15,14 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
   useAomiRuntime: () => ({ events, sendMessage }),
 }));
 
-vi.mock(
-  "@/wallet/use-svm-wallet-binding",
-  () => ({
-    useSvmWalletBinding: () => ({
-      bind,
-      binding: false,
-      canBind: requiresBinding,
-      requiresBinding,
-    }),
+vi.mock("@/wallet/use-svm-wallet-binding", () => ({
+  useSvmWalletBinding: () => ({
+    bind,
+    binding: false,
+    canBind: requiresBinding,
+    requiresBinding,
   }),
-);
+}));
 
 import { SvmWalletBindingGate } from "./svm-wallet-binding-gate";
 
@@ -51,14 +48,14 @@ describe("SvmWalletBindingGate", () => {
     view.rerender(<SvmWalletBindingGate />);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Bind wallet and retry" }),
+      await screen.findByRole("button", { name: "Link and retry" }),
     );
     expect(
-      screen.getByText(/direct wallet transactions do not require linking/i),
+      screen.getByText("Sign once to link it. No funds move."),
     ).toBeInTheDocument();
     await waitFor(() => expect(bind).toHaveBeenCalledOnce());
     expect(sendMessage).toHaveBeenCalledWith(
-      "Retry the previous Solana transaction now that the wallet is bound.",
+      "Retry the previous Solana transaction now that the wallet is connected.",
     );
   });
 
@@ -72,8 +69,6 @@ describe("SvmWalletBindingGate", () => {
       },
     ];
     render(<SvmWalletBindingGate />);
-    expect(
-      screen.queryByRole("button", { name: "Bind wallet and retry" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Link and retry" })).toBeNull();
   });
 });

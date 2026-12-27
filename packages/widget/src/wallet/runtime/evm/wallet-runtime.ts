@@ -376,7 +376,9 @@ export function useEvmWalletRuntime({
         (candidate) => candidate.uid === connection.uid,
       );
       if (!connector) {
-        throw new Error("Wallet linking requires the target wallet connector");
+        throw new Error(
+          "Connecting a wallet requires the target wallet connector",
+        );
       }
       const walletClient = (await getWalletClientFor({
         connector,
@@ -390,7 +392,7 @@ export function useEvmWalletRuntime({
         } as never)) as `0x${string}`;
       }
       if (!signMessageAsync) {
-        throw new Error("Wallet linking requires an active EVM signer");
+        throw new Error("Connecting a wallet requires an active EVM signer");
       }
       await selectAccount(accountId);
       return (await signMessageAsync({

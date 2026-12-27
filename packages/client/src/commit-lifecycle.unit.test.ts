@@ -272,29 +272,61 @@ describe("commit lifecycle projection", () => {
     });
   });
 
-  it("names a predecessor only when the batch contract identifies one", () => {
-    expect(projectCommitLifecycle({ ...ready, action: null })).toMatchObject({
-      phase: "unavailable",
-      label: "Transaction not ready",
-    });
-    expect(
-      projectCommitLifecycle({
-        ...ready,
-        action: null,
-        batch: {
-          batch_id: "batch",
-          index: 1,
-          ordered_stage_ids: ["evm:0", "evm:1"],
-          ordered_commit_ids: ["first", "commit-1"],
-          sources: [],
-          predecessor_commit_id: "first",
-          review_digest: "digest",
-        },
-      }),
-    ).toMatchObject({
+  it("names a predecessor only for a pending member with a current review", () => {
+    const review = {
+      version: 3,
+      revision: 1,
+      digest: "digest",
+      legs: [],
+      request: { type: "execute_evm" as const, transactions: [] },
+    } as NonNullable<CommitView["review"]>;
+    const member: CommitView = {
+      ...ready,
+      action: null,
+      review,
+      batch: {
+        batch_id: "batch",
+        index: 1,
+        ordered_stage_ids: ["evm:0", "evm:1"],
+        ordered_commit_ids: ["first", "commit-1"],
+        sources: [],
+        predecessor_commit_id: "first",
+        review_digest: "digest",
+      },
+    };
+    expect(projectCommitLifecycle(member)).toMatchObject({
       phase: "waiting_predecessor",
       label: "Waiting for previous transaction",
     });
+    for (const later of [
+      null,
+      { ...review, version: 1 },
+      { ...review, version: 2 },
+    ]) {
+      expect(
+        projectCommitLifecycle({ ...member, review: later }),
+      ).toMatchObject({
+        phase: "unavailable",
+        label: "Review unavailable",
+      });
+    }
+    for (const other of [
+      { batch: null },
+      { atomic: true },
+      { signing_mode: "auto" as const },
+    ]) {
+      expect(projectCommitLifecycle({ ...member, ...other })).toMatchObject({
+        phase: "unavailable",
+        label: "Transaction not ready",
+      });
+    }
+    expect(
+      projectCommitLifecycle({ ...member, review: null, state: "confirmed" })
+        .phase,
+    ).toBe("confirmed");
+    expect(
+      projectCommitLifecycle({ ...member, action: ready.action }).phase,
+    ).toBe("ready");
   });
 
   it("treats explicit failed guards as blockers even after simulation passed", () => {

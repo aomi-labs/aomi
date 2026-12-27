@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/cn";
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState, type ReactNode } from "react";
 import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import type { AomiConnectionKind } from "@aomi-labs/client";
@@ -11,10 +13,9 @@ import {
   ChoiceRow,
   FootnoteLink,
   SheetFootnote,
-  SheetHeader,
 } from "@/wallet/picker/sheet-parts";
-import { CopyButton } from "@/account/account-management/controls";
 import { ConnectionMark } from "./connection-mark";
+import { CopyButton } from "@/ui/aomi/copy-button";
 
 type Agent = {
   name: string;
@@ -63,7 +64,7 @@ const SDK_GUIDE = "https://aomi.dev/docs/reference/sdk";
 /** A value to paste somewhere else, with its copy button. */
 function CopyRow({ value }: { value: string }) {
   return (
-    <div className="rounded-control bg-aomi-surface-2 type-address flex w-full items-center gap-2 py-1 pl-2.5 pr-1">
+    <div className="rounded-control bg-aomi-surface-2 type-address flex w-full items-center gap-2 py-1 pr-1 pl-2.5">
       <span className="min-w-0 flex-1 truncate" title={value}>
         {value}
       </span>
@@ -78,7 +79,7 @@ function GuideLink({ href, children }: { href: string; children: ReactNode }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className={`${aomiButton({ variant: "secondary" })} h-10 w-full`}
+      className={`${aomiButton({ variant: "secondary", size: "lg" })} w-full`}
     >
       {children}
       <ArrowSquareOutIcon />
@@ -110,12 +111,8 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
   if (!app)
     return (
       <SheetStack depth={0} onClose={onClose}>
-        <SheetHeader
-          title="Connect an app"
-          description="Use your account and agent wallet from somewhere else."
-          onClose={onClose}
-        />
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+        <SheetHeader title="Connect an app" onClose={onClose} />
+        <div className={sheetBody}>
           <section className="flex flex-col gap-2">
             <SectionHeader title="AI clients" detail="Over MCP" />
             <ListGroup>{AI_CLIENTS.map(row)}</ListGroup>
@@ -193,7 +190,7 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
         description={screen.description}
         onClose={onClose}
       />
-      <div className="flex flex-col items-center gap-4 px-5 pb-5">
+      <div className={cn(sheetBody, "items-center")}>
         <ConnectionMark kind={app.kind} name={app.name} size={36} />
         {screen.body}
         <SheetFootnote>{screen.footnote}</SheetFootnote>

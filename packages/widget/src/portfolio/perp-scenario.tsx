@@ -2,19 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { formatUsd } from "@aomi-labs/client/trace";
-import { formatChange } from "@/lib/format-change";
+import { ago, formatChange, formatPrice } from "@/lib/format";
 import { Fact } from "@/ui/aomi/fact";
+import { toneText } from "@/ui/aomi/status-pill";
 import {
   positionSource,
-  ago,
   chainReading,
   changeTone,
-  formatPrice,
   FRESH_ENOUGH_MS,
   perpMarket,
   type PositionRow,
 } from "./model";
-import { toneText } from "./parts";
 
 const LIMIT = 20;
 

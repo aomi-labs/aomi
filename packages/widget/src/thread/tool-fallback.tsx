@@ -3,7 +3,7 @@
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { CaretDownIcon, CaretUpIcon, CheckIcon } from "@/icons/ui-icons";
 import { useChatViewFlag } from "@aomi-labs/react";
-import { Button } from "@/ui/button";
+import { AomiButton } from "@/ui/aomi/button";
 
 export const ToolFallback: ToolCallMessagePartComponent = ({
   toolCallId,
@@ -16,21 +16,19 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     true,
   );
   return (
-    <div className="aui-tool-fallback-root mb-4 flex w-full flex-col gap-3 overflow-hidden rounded-card border py-3">
+    <div className="aui-tool-fallback-root rounded-card mb-4 flex w-full flex-col gap-3 overflow-hidden border py-3">
       <div className="aui-tool-fallback-header flex items-center gap-2 px-4">
         <CheckIcon className="aui-tool-fallback-icon size-4" />
         <p className="aui-tool-fallback-title flex-grow">
           Used tool: <b>{toolName}</b>
         </p>
-        <Button
+        <AomiButton
           size="icon-sm"
-          variant="secondary"
-          aria-label={isCollapsed ? "Show tool details" : "Hide tool details"}
-          aria-expanded={!isCollapsed}
+          aria-label={isCollapsed ? "Show" : "Hide"}
           onClick={() => setIsCollapsed(!isCollapsed)}
         >
           {isCollapsed ? <CaretUpIcon /> : <CaretDownIcon />}
-        </Button>
+        </AomiButton>
       </div>
       {!isCollapsed && (
         <div className="aui-tool-fallback-content bg-muted flex flex-col gap-2 border-t pt-2">
@@ -44,7 +42,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
               <p className="aui-tool-fallback-result-header font-semibold">
                 Result:
               </p>
-              <pre className="aui-tool-fallback-result-content whitespace-pre-wrap type-meta">
+              <pre className="aui-tool-fallback-result-content type-meta whitespace-pre-wrap">
                 {typeof result === "string"
                   ? result
                   : JSON.stringify(result, null, 2)}

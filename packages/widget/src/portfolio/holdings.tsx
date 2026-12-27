@@ -9,7 +9,6 @@ import { traceIcon } from "@/thread/trace-icons";
 import { Fact } from "@/ui/aomi/fact";
 import { BackToHoldings } from "./detail-sheet";
 import {
-  formatAmount,
   detailAmount,
   serviceKey,
   type ServiceRow,
@@ -18,7 +17,9 @@ import {
   type PositionRow,
   type TokenGroup,
 } from "./model";
-import { GroupWallets, WalletLabel, toneText } from "./parts";
+import { GroupWallets, WalletLabel } from "./parts";
+import { formatAmount, formatPercent } from "@/lib/format";
+import { toneText } from "@/ui/aomi/status-pill";
 
 type Holder = Pick<PositionRow, "wallet" | "address">;
 
@@ -43,15 +44,6 @@ export function WalletFact({
       )}
     </Fact>
   );
-}
-
-function share(part: number, total: number) {
-  const s = part / total;
-  if (s === 0) return "0%";
-  if (s >= 1 - 1e-9) return "100%";
-  if (s >= 0.9995) return ">99.9%";
-  if (s >= 0.01) return `${(s * 100).toFixed(1).replace(/\.0$/, "")}%`;
-  return "<1%";
 }
 
 type Slice = {
@@ -101,7 +93,8 @@ export function Distribution({
       )}
       <div className="divide-aomi-border-soft divide-y">
         {items.map(({ key, name, subtitle, usd, value, select }) => {
-          const percentage = total && usd !== null ? share(usd, total) : null;
+          const percentage =
+            total && usd !== null ? formatPercent(usd / total) : null;
           if (!select && !subtitle && !value)
             return (
               <div

@@ -995,7 +995,7 @@ describe("ClientSession merges Start, history and live delivery", () => {
     session.close();
   });
 
-  it("keeps historical message ids separate and one durable user echo on mixed/reordered pages", async () => {
+  it("keeps historical message ids separate and one durable user echo on mixed pages", async () => {
     const { session, start } = setup();
     const history: Event = {
       ...user,
@@ -1006,16 +1006,18 @@ describe("ClientSession merges Start, history and live delivery", () => {
       message_key: "earlier",
       content: "Before this conversation",
     };
+    // Pre-ledger rows keep a stable negative position in session copies.
+    const legacyCopy = { ...history, sequence: Number.MIN_SAFE_INTEGER + 6512 };
     start.mockResolvedValueOnce(
-      durable([history, state(2, "processing"), user, user], {
+      durable([history, user, state(2, "processing"), user], {
         started_turn_id: "turn-1",
         cursor: "cursor-2",
       }),
     );
     await session.sendAsync("Explain");
     expect(session.getSnapshot()).toMatchObject({
-      events: [history, user, state(2, "processing")],
-      messages: [history, user],
+      events: [legacyCopy, user, state(2, "processing")],
+      messages: [legacyCopy, user],
       cursor: "cursor-2",
     });
     expect(session.getSnapshot().pendingUserMessage).toBeUndefined();
@@ -1170,10 +1172,9 @@ describe("ClientSession merges Start, history and live delivery", () => {
       .mockResolvedValueOnce(resolution);
     await session.actions.reject("amount", "Stop");
     expect(session.getSnapshot().cursor).toBe("cursor-3");
-    expect(session.getSnapshot().events[1]).toMatchObject({
-      state: "rejected",
-      sequence: 2,
-    });
+    // A positioned reply shows at its own sequence before the stream fills
+    // the events between it and the pending revision.
+    expect(session.getSnapshot().events).toEqual([user, wait, resolution]);
     const resume = state(4, "processing");
     const reply = durable([resume, resolution]);
     vi.spyOn(client.agent, "poll").mockResolvedValue(reply);

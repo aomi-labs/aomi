@@ -1,13 +1,13 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
+import { useTracePackages } from "@/composer/capability-composer/catalog";
 import {
   type PortfolioContextValue,
   useOptionalPortfolio,
 } from "@/portfolio/portfolio-context";
 import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
-import type { TracePackageIcon } from "./trace-icons";
+import { TracePackageUrls, type TracePackageIcon } from "./trace-icons";
 
 /** The Library's packages, so a `package:` icon key draws the icon it shows. */
 export type TraceAttribution = {
@@ -25,7 +25,7 @@ export function TraceAttributionProvider({
 }: {
   children: ReactNode;
 }) {
-  const packages = usePackagePickerItems({ includeInactive: true });
+  const { packages, urls } = useTracePackages();
   const { wallets, inspectService } = useOptionalPortfolio() ?? {};
   const value = useMemo(
     () => ({ packages, wallets, inspectService }),
@@ -33,7 +33,9 @@ export function TraceAttributionProvider({
   );
   return (
     <TraceAttributionContext.Provider value={value}>
-      {children}
+      <TracePackageUrls.Provider value={urls}>
+        {children}
+      </TracePackageUrls.Provider>
     </TraceAttributionContext.Provider>
   );
 }

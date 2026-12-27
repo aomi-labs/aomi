@@ -1,5 +1,9 @@
 # @aomi-labs/cli
 
+## 3.2.4
+
+- Name steps in plain words: a script shows what it did, and a request the wallet never opened says so.
+
 ## 3.2.0
 
 - Preview a program with `aomi pipeline run`. The output includes effects and policy, and omits private recovery capabilities. This command never checks out a Build or signs a transaction.

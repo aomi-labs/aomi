@@ -39,8 +39,8 @@ export function TokenIcon({
   symbol?: string;
   className?: string;
 }) {
-  const url = useIcon(iconUrl);
-  const badge = useIcon(badgeUrl);
+  const { url, loading } = useIcon(iconUrl);
+  const { url: badge } = useIcon(badgeUrl);
   // A verified badge still identifies the service when the asset is unknown.
   const fallback = url
     ? ""
@@ -52,6 +52,7 @@ export function TokenIcon({
       data-token-mark={url ?? "generic"}
       data-token-symbol={fallback || undefined}
       data-token-badge={badge ?? undefined}
+      data-mark-loading={loading}
       className={cn("relative inline-block shrink-0", className)}
     >
       <span

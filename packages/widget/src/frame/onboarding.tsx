@@ -107,7 +107,7 @@ export function SignInOffer({
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
   if (!mode)
     return (
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-4">
         <AomiButton
           variant="primary"
           className="h-10 px-5"
@@ -150,33 +150,36 @@ export function Invite({
     onInvite(event);
   }, [onInvite, event]);
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      <AomiButton
-        variant="primary"
-        className="h-10 px-5"
-        onClick={() => {
-          onInvite("started");
-          openPicker(
-            label
-              ? { purpose: { text: label, plan: planRows(plan) } }
-              : undefined,
-          );
-        }}
-      >
-        {label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
-      </AomiButton>
-      {children}
-      {onDismiss && (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-center gap-2">
         <AomiButton
-          variant="ghost"
+          variant="primary"
+          className="h-10 px-5"
           onClick={() => {
-            onInvite("dismissed");
-            onDismiss();
+            onInvite("started");
+            openPicker(
+              label
+                ? { purpose: { text: label, plan: planRows(plan) } }
+                : undefined,
+            );
           }}
         >
-          Keep exploring
+          {label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
         </AomiButton>
-      )}
+        {onDismiss && (
+          <AomiButton
+            variant="ghost"
+            size="lg"
+            onClick={() => {
+              onInvite("dismissed");
+              onDismiss();
+            }}
+          >
+            Keep exploring
+          </AomiButton>
+        )}
+      </div>
+      {children}
     </div>
   );
 }

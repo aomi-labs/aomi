@@ -32,10 +32,8 @@ export default function DevIndexPage() {
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-10">
         <div className="space-y-3">
           <p className="text-aomi-muted type-eyebrow">Dev</p>
-          <h1 className="type-title-page text-aomi-fg">
-            Feature harnesses
-          </h1>
-          <p className="text-aomi-muted max-w-2xl type-row font-normal">
+          <h1 className="type-title-page text-aomi-fg">Feature harnesses</h1>
+          <p className="text-aomi-muted type-row max-w-2xl font-normal">
             Fixture-driven previews of real pages — no GitHub session or backend
             needed. Not linked from the product shell.
           </p>
@@ -45,33 +43,31 @@ export default function DevIndexPage() {
             <Link
               key={harness.href}
               href={harness.href}
-              className="border-aomi-border bg-aomi-raised hover:bg-aomi-hover rounded-control border px-5 py-4 transition-colors"
+              className="border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft rounded-control border px-5 py-4 transition-colors"
             >
               <div className="text-aomi-fg type-row font-normal">
                 {harness.name}
               </div>
-              <p className="text-aomi-muted mt-1 type-meta leading-5">
+              <p className="text-aomi-muted type-meta mt-1 leading-5">
                 {harness.description}
               </p>
-              <p className="text-aomi-muted mt-2 type-address">
+              <p className="text-aomi-muted type-address mt-2">
                 {harness.href}
               </p>
             </Link>
           ))}
         </div>
         <div className="space-y-2">
-          <p className="text-aomi-muted type-eyebrow">
-            Naming
-          </p>
-          <dl className="text-aomi-muted space-y-1 type-meta leading-5">
+          <p className="text-aomi-muted type-eyebrow">Naming</p>
+          <dl className="text-aomi-muted type-meta space-y-1 leading-5">
             <div className="flex gap-2">
-              <dt className="text-aomi-fg w-36 shrink-0 type-address">
+              <dt className="text-aomi-fg type-address w-36 shrink-0">
                 &lt;feature&gt;-preview
               </dt>
               <dd>Real components over fixture data — interactive, no auth.</dd>
             </div>
             <div className="flex gap-2">
-              <dt className="text-aomi-fg w-36 shrink-0 type-address">
+              <dt className="text-aomi-fg type-address w-36 shrink-0">
                 &lt;feature&gt;-mock
               </dt>
               <dd>
@@ -79,13 +75,13 @@ export default function DevIndexPage() {
               </dd>
             </div>
             <div className="flex gap-2">
-              <dt className="text-aomi-fg w-36 shrink-0 type-address">
+              <dt className="text-aomi-fg type-address w-36 shrink-0">
                 &lt;feature&gt;-e2e
               </dt>
               <dd>Drives real services end to end.</dd>
             </div>
             <div className="flex gap-2">
-              <dt className="text-aomi-fg w-36 shrink-0 type-address">
+              <dt className="text-aomi-fg type-address w-36 shrink-0">
                 &lt;feature&gt;-audit
               </dt>
               <dd>Measurement rig (contrast, perf, coverage).</dd>

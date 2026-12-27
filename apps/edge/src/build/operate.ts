@@ -11,10 +11,7 @@ import type {
   OperatePartnerPayments,
   OperateTransactionCursor,
 } from "@aomi-labs/deploy";
-import {
-  caipChainId,
-  caipChainLabel,
-} from "@aomi-labs/internal/operate-format";
+import { caipChainId } from "@aomi-labs/internal/operate-format";
 import { z } from "zod";
 
 import { EdgeError } from "../kernel/errors";
@@ -72,7 +69,7 @@ function payoutRow(
     updatedAt: event.occurredAt,
     submittedAt: event.occurredAt,
     family: "evm",
-    chainName: caipChainLabel(event.chain) || null,
+    chainName: null,
     fromLabel: null,
     toLabel: "beneficiary",
     valueUsd: `$${event.usd.toFixed(2)}`,
@@ -388,15 +385,21 @@ function keyScope({ session }: Pick<Call<unknown>, "session">) {
 }
 
 const modelKeysTest = endpoint(
-  "operate.model_keys_test", "POST", ops("model-keys/test"), {
+  "operate.model_keys_test",
+  "POST",
+  ops("model-keys/test"),
+  {
     auth: { write: true },
     keys: false,
-    input: z.object({
-      keyId: z.number().int().positive(),
-      agentId: z.number().int().positive().optional(),
-      modelId: z.string().trim().min(1).max(160).optional(),
-    }).refine(input => (input.agentId == null) === (input.modelId == null)),
-    run: call => call.client.testBuilderModelKey({ ...keyScope(call), ...call.input }),
+    input: z
+      .object({
+        keyId: z.number().int().positive(),
+        agentId: z.number().int().positive().optional(),
+        modelId: z.string().trim().min(1).max(160).optional(),
+      })
+      .refine((input) => (input.agentId == null) === (input.modelId == null)),
+    run: (call) =>
+      call.client.testBuilderModelKey({ ...keyScope(call), ...call.input }),
   },
 );
 

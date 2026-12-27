@@ -1,4 +1,5 @@
 "use client";
+import { Notice } from "@/ui/aomi/notice";
 import { useEffect, useReducer, useState } from "react";
 import {
   isMessageCommit,
@@ -122,12 +123,7 @@ function Batch({
     return () => clearTimeout(timer);
   }, [syncing, handle]);
   if (error || state === "invalid") {
-    return (
-      <div role="alert" className="flex items-center justify-between gap-2">
-        Couldn’t verify this request.
-        <AomiButton onClick={retry}>Reload</AomiButton>
-      </div>
-    );
+    return <Notice onRetry={retry}>Couldn’t verify this request.</Notice>;
   }
   if (!handle) return <ReviewLoading />;
   const settled = handle.settlement.done;

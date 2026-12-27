@@ -131,6 +131,28 @@ describe("SettingsModal directory shell", () => {
     );
   });
 
+  it("shows the sections or one of them on a phone, with a way back", () => {
+    render(<SettingsModal onClose={vi.fn()} />);
+    const sections = screen.getByRole("navigation", {
+      name: "Settings sections",
+    }).parentElement!;
+    expect(sections).not.toHaveClass("max-md:hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Safety" }));
+    expect(sections).toHaveClass("max-md:hidden");
+    expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(sections).not.toHaveClass("max-md:hidden");
+    expect(screen.getByRole("button", { name: "Safety" })).toHaveFocus();
+  });
+
+  it("opens a linked section itself on a phone", () => {
+    render(<SettingsModal initialTab="usage" onClose={vi.fn()} />);
+    expect(
+      screen.getByRole("navigation", { name: "Settings sections" })
+        .parentElement,
+    ).toHaveClass("max-md:hidden");
+  });
+
   it("closes from the sidebar control", () => {
     const onClose = vi.fn();
     render(<SettingsModal onClose={onClose} />);

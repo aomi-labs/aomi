@@ -90,3 +90,40 @@ Each run writes a dated directory under `output/playwright/onboarding-local`
 or `output/playwright/onboarding-live`. Open `index.html` beside its WebM files
 and `manifest.json`. Inspect the recordings before sharing. Raw local traces
 stay in the test results and can include session credentials.
+
+## Replaying a synthetic working trace
+
+Use a fresh output directory and a local development Portal. The test only
+accepts a single complete history page. It intercepts the session and account
+APIs, blocks non-GET traffic, web sockets and other origins, and leaves
+pending questions unanswered. The local Portal still serves static resources,
+catalog data and icons. Use synthetic data in a disposable local workspace.
+
+The input JSON contains `session`, `tag`, `which`, `case: {id, prompts}`,
+`wallets: [{id, address, family, label}]` and `restored: [page]`. Wallet IDs
+come from the account fixture that produced the page. A stored event cursor
+may be the public string or the corresponding internal event position.
+
+```bash
+mkdir -m 700 "$output"
+AOMI_TRACE_PLAYWRIGHT_PORT="$local_port" \
+AOMI_TRACE_PLAYWRIGHT_INPUT="$capture" \
+AOMI_TRACE_PLAYWRIGHT_OUTPUT="$output" \
+AOMI_TRACE_PLAYWRIGHT_REVISION="$(git rev-parse HEAD)" \
+pnpm exec playwright test --config tests/e2e/playwright.trace.config.ts
+```
+
+For each viewport, check the saved screenshots and state JSON. A click over a
+visible chip SVG should expand the heading immediately. The test records the
+first attempt and falls back to the title for evidence collection. It fails on
+missed clicks, missing marks, unresolved references or unexpected requests.
+Use the revision of the Portal actually running at the specified port.
+
+For a faster check without Portal, set `AOMI_TRACE_REPLAY_INPUT` and
+`AOMI_TRACE_REPLAY_OUTPUT` to separate existing directories. Run
+`pnpm --filter @aomi-labs/widget test:unit src/thread/trace-replay.test.tsx`.
+Each input JSON supplies `events` and optionally `restoredEvents` for chat,
+or `run` and optionally `liveRuns` for a workflow. This compares the widget
+rendered from captured event prefixes with a fresh mount. Independent
+history is needed to check persistence. The browser test checks actual
+layout and image delivery.

@@ -5,7 +5,6 @@ import {
   plural,
   DUST_USD,
   walletOf,
-  shownAmount,
   formatUsd,
 } from "@aomi-labs/client/trace";
 import {
@@ -25,6 +24,7 @@ import {
   tokenChainLabel,
 } from "@aomi-labs/client";
 import { networkName } from "@/icons/service-mark";
+import { formatAmount, shortAddress } from "@/lib/format";
 
 /**
  * The Portfolio page's view of `GET /v1/portfolio`: every wallet's tokens and
@@ -68,23 +68,6 @@ const knownKind = (kind: string): kind is PortfolioKind => kind in KINDS;
 export const kindLabel = (kind: string) =>
   knownKind(kind) ? KINDS[kind].label : "Position";
 
-/** A quantity by the widget's amount rule: four significant digits. */
-const SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-
-export function formatAmount(amount: number): string {
-  if (!Number.isFinite(amount)) return "?";
-  // A spam token's absurd supply ("3.5e+70") stays short: 3.51 × 10⁷⁰.
-  if (Math.abs(amount) >= 1e15) {
-    const [mantissa, exponent] = amount.toExponential(2).split("e");
-    const power = [...String(Number(exponent))]
-      .map((digit) => SUPERSCRIPT[Number(digit)])
-      .join("");
-    return `${mantissa} × 10${power}`;
-  }
-  const fixed = Math.abs(amount).toFixed(12);
-  return `${amount < 0 ? "-" : ""}${shownAmount(fixed)}`;
-}
-
 /** Leave more precision for fees and receipt conversions in the open sheet. */
 export function detailAmount(value: number): string {
   if (!Number.isFinite(value) || Math.abs(value) >= 1e15)
@@ -98,29 +81,8 @@ export function detailAmount(value: number): string {
 /** Freshness window for stored portfolio reads and position scenarios. */
 export const FRESH_ENOUGH_MS = 60_000;
 
-/** "just now", "2 min ago", "3 h ago", "2 days ago" from Unix seconds. */
-export function ago(unixSeconds: number, now = Date.now()): string {
-  const seconds = Math.max(0, Math.round(now / 1000 - unixSeconds));
-  if (seconds < 45) return "just now";
-  if (seconds < 3_600)
-    return `${Math.max(1, Math.round(seconds / 60))} min ago`;
-  if (seconds < 86_400) return `${Math.round(seconds / 3_600)} h ago`;
-  const days = Math.round(seconds / 86_400);
-  return `${days} ${days === 1 ? "day" : "days"} ago`;
-}
-
-export const shortKey = (value: string) =>
-  value.length > 13 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value;
-
 export const changeTone = (percent: number): Tone =>
   Math.abs(percent) < 0.005 ? "neutral" : percent > 0 ? "success" : "danger";
-
-/** A price as shown: cents from $1, more digits below. */
-export function formatPrice(usd: number): string {
-  if (usd >= 1) return formatUsd(usd);
-  if (usd >= 0.01) return `$${usd.toFixed(4)}`;
-  return `$${usd.toPrecision(3)}`;
-}
 
 /** A position with the wallet that holds it. */
 export type PositionRow = {
@@ -154,7 +116,7 @@ export function oldest(
 }
 
 export const legSymbol = (leg: PortfolioLeg) =>
-  leg.symbol || shortKey(leg.asset);
+  leg.symbol || shortAddress(leg.asset);
 
 // Perps track the market, even when the venue uses a bridged token as its index.
 // Match the mint, never rewrite a wallet balance or an unrelated token's ticker.
@@ -225,7 +187,9 @@ export function heldAs(position: PortfolioPosition): string | null {
   const held = position.legs.filter((leg) => leg.role === "held");
   if (held.length > 0) return held.map(legSymbol).join(", ");
   if (!position.id) return null;
-  return /^\d+$/.test(position.id) ? `#${position.id}` : shortKey(position.id);
+  return /^\d+$/.test(position.id)
+    ? `#${position.id}`
+    : shortAddress(position.id);
 }
 
 function distinctSymbols(legs: readonly PortfolioLeg[]): string[] {
@@ -263,8 +227,19 @@ export function positionTitle(
     case "perp":
       return packageName(position.package, names);
     case "receipt":
-    case "vault":
-      return heldAs(position) ?? assets.join(" / ");
+    case "vault": {
+      // A share nothing names yet: its vault, never its address.
+      const held = position.legs.filter((leg) => leg.role === "held");
+      if (held.length > 0 && held.every((leg) => leg.symbol))
+        return held.map(legSymbol).join(", ");
+      return [
+        packageName(position.package, names),
+        assets.join(" / "),
+        position.kind === "vault" ? "vault" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
     case "claim":
       return `${assets.join(" / ")} to claim`;
     default:
@@ -1334,7 +1309,7 @@ export function coverageDetails(chains: readonly ChainCoverage[]) {
       // Reader notes may contain raw RPC payloads or decoder errors.
       if (row.coverage === "failed") notes.add("Balances unavailable");
       else if (row.coverage === "unread") notes.add("Balances not read");
-      else if (row.balances_only) notes.add("Position readers unavailable");
+      else if (row.balances_only) notes.add("Not supported here");
       else if (row.coverage === "partial")
         notes.add("Some holdings may be missing");
     }
@@ -1382,10 +1357,10 @@ export function readingText(progress: ChainProgress): string | null {
 const chainsPhrase = (ids: readonly string[], what: string) =>
   ids.length === 1
     ? `${tokenChainLabel(ids[0]!)} ${what}`
-    : `${ids.length} chains ${what}`;
+    : `${ids.length} networks ${what}`;
 
 export type CoverageSummary = {
-  /** "Ethereum partly read", "3 chains failed", "Morpho on Base failed",
+  /** "Ethereum partly read", "3 networks failed", "Morpho on Base failed",
    * or null when every chain and package read was full. */
   text: string | null;
   tone: Tone;
@@ -1414,7 +1389,7 @@ export function coverageSummary(
       ? [
           balancesOnly.length === 1
             ? `Balances only on ${tokenChainLabel(balancesOnly[0]!)}`
-            : `Balances only on ${balancesOnly.length} chains`,
+            : `Balances only on ${balancesOnly.length} networks`,
         ]
       : []),
     ...(packages.length === 1

@@ -1,16 +1,27 @@
-import type { ReactNode } from "react";
-import type { AomiAgentPackageResolution, AomiPublicPackage } from "@aomi-labs/client";
+import { cn } from "@aomi-labs/widget";
+import type {
+  AomiAgentPackageResolution,
+  AomiPublicPackage,
+} from "@aomi-labs/client";
 import {
-  PackageSummary,
+  PackageTile,
   RemovedMark,
+  VerificationMark,
   type PackageSummaryRow,
 } from "@aomi-labs/widget/host-composition";
+import { ArrowRightIcon } from "@aomi-labs/widget/icons";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { UrlLink as Link } from "@/components/url-link";
 
 import { Chains } from "./chains";
-import { shortName, type Publisher } from "./client";
-import { Card, EmptyRow, Mono } from "./ui";
+import {
+  agentPackageIds,
+  shortName,
+  type Agent,
+  type Publisher,
+} from "./client";
+import { Card, Cell, Dim, ListHeader, Mono, Row, ROW_LINK } from "./ui";
+import { EmptyState, RowCaret } from "@aomi-labs/widget/controls";
 
 export type AgentPackageRow = PackageSummaryRow & {
   chains: string[];
@@ -61,68 +72,84 @@ export function agentPackageRows(
   ];
 }
 
-const ROW =
-  "rounded-control flex min-h-14 items-center gap-3 px-2.5 py-2 outline-none";
+/** The packages an agent's live release uses, for their names and marks. */
+export const usedPackages = (
+  agent: Agent | undefined,
+  owned: Publisher["packages"],
+  catalog?: Map<string, AomiPublicPackage>,
+) =>
+  agentPackageRows(agentPackageIds(agent?.live?.manifest), [], owned, catalog);
 
-/** A package as a Library row; a link to its Build page when it is the publisher's own. */
-export function PackageItem({
-  row,
-  trailing,
+/** Which release of a package the agent's range picked. */
+function Resolution({
+  resolution,
 }: {
-  row: AgentPackageRow;
-  trailing?: ReactNode;
+  resolution: AomiAgentPackageResolution;
 }) {
-  const body = (
-    <>
-      <PackageSummary
-        row={row}
-        badge={
-          row.removed ? (
-            <RemovedMark />
-          ) : null
-        }
-      />
-      {row.chains.length > 0 && <Chains chains={row.chains} compact />}
-      {row.resolution && (
-        <span
-          className={
-            row.resolution.release === null
-              ? "type-meta text-aomi-danger"
-              : "type-meta"
-          }
-        >
-          {row.resolution.range} →{" "}
-          {row.resolution.release === null
-            ? "no match"
-            : row.resolution.version}
-        </span>
+  const none = resolution.release === null;
+  return (
+    <span
+      className={cn(
+        "type-address flex items-center gap-1.5",
+        none && "text-aomi-danger",
       )}
-      {row.required ? (
-        <span className="type-meta text-aomi-muted shrink-0">Always on</span>
-      ) : null}
-      {trailing ? <span className="shrink-0">{trailing}</span> : null}
+    >
+      <span className={none ? undefined : "text-aomi-muted"}>
+        {resolution.range}
+      </span>
+      <ArrowRightIcon className="size-3 shrink-0" role="img" aria-label="is" />
+      {none ? "No match" : resolution.version}
+    </span>
+  );
+}
+
+/** A package of the agent; a link to its Build page when it is the publisher's own. */
+function PackageRow({ row }: { row: AgentPackageRow }) {
+  const name = (
+    <>
+      {row.display_name} <VerificationMark verified={row.verified} />{" "}
+      {row.removed ? <RemovedMark /> : null}
     </>
   );
-  return row.owned ? (
-    <Link
-      href={`/packages/${shortName(row.id)}`}
-      title={row.id}
-      data-list-row
-      className={`${ROW} hover:bg-aomi-hover focus-visible:ring-aomi-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none`}
+  return (
+    <Row
+      leading={<PackageTile id={row.id} iconUrl={row.icon_url} />}
+      label={
+        row.owned ? (
+          <Link
+            href={`/packages/${shortName(row.id)}`}
+            data-list-row
+            className={ROW_LINK}
+          >
+            {name}
+          </Link>
+        ) : (
+          name
+        )
+      }
+      hint={
+        <span title={row.id}>
+          by {row.id.split("/")[0]}
+          {row.description === row.id ? "" : ` · ${row.description}`}
+        </span>
+      }
     >
-      {body}
-    </Link>
-  ) : (
-    <div title={row.id} className={ROW}>
-      {body}
-    </div>
+      <Cell width={64}>
+        {row.chains.length ? <Chains chains={row.chains} compact /> : null}
+      </Cell>
+      <Cell width={68}>{row.required ? <Dim>Always on</Dim> : null}</Cell>
+      <Cell width={116}>
+        {row.resolution ? <Resolution resolution={row.resolution} /> : null}
+      </Cell>
+      {row.owned ? <RowCaret /> : <span className="w-3.5 shrink-0" />}
+    </Row>
   );
 }
 
 /**
- * The agent's packages as the Library lists them: a search, an always-on /
- * optional filter, and a list that scrolls in place, so the page stays the
- * same height however many packages the agent has.
+ * The agent's packages: a search, an always-on / optional filter, and a list
+ * that scrolls in place, so the page stays the same height however many
+ * packages the agent has.
  */
 export function AgentPackages({
   rows,
@@ -135,22 +162,20 @@ export function AgentPackages({
     <Card
       title="Packages"
       count={rows.length}
-      origin="repo"
       action={
-        base && (
-          <span className="type-meta text-aomi-muted">
+        base ? (
+          <Dim>
             Extends <Mono>{base}</Mono>
-          </span>
-        )
+          </Dim>
+        ) : null
       }
     >
       <ListPanel
         items={rows}
         itemKey={(row) => row.id}
-        renderItem={(row) => <PackageItem row={row} />}
+        renderItem={(row) => <PackageRow row={row} />}
         noun="package"
         label="Agent packages"
-        layout="rows"
         searchText={(row) => [
           row.display_name,
           row.id,
@@ -160,10 +185,31 @@ export function AgentPackages({
         ]}
         filters={[
           { value: "all", label: "All", match: () => true },
-          { value: "required", label: "Always on", match: (row) => row.required },
-          { value: "optional", label: "Optional", match: (row) => !row.required },
+          {
+            value: "required",
+            label: "Always on",
+            match: (row) => row.required,
+          },
+          {
+            value: "optional",
+            label: "Optional",
+            match: (row) => !row.required,
+          },
         ]}
-        empty={<EmptyRow>No packages: Aomi&apos;s own tools only</EmptyRow>}
+        header={
+          <ListHeader
+            title="Package"
+            columns={[
+              { label: "Networks", width: 64 },
+              { width: 68 },
+              { label: "Version", width: 116 },
+            ]}
+            chevron
+          />
+        }
+        empty={
+          <EmptyState compact title="No packages: Aomi’s own tools only" />
+        }
       />
     </Card>
   );

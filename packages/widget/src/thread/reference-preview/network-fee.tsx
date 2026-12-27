@@ -1,18 +1,14 @@
 import { useEffect, useState } from "react";
 import type { PriceHistoryResponse } from "@aomi-labs/client";
 import { gasAsset, gasToken } from "@/controls/network-metadata";
-import { formatUsd, shownAmount } from "@aomi-labs/client/trace";
+import { shownAmount } from "@aomi-labs/client/trace";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { ExactAmount } from "@/ui/exact-amount";
 import { Row } from "./card";
+import { formatWorth } from "@/lib/format";
 
 const hour = 3600;
 const day = 24 * hour;
-
-function feeUsd(value: number) {
-  if (value < 0.0001) return "< $0.0001";
-  return "≈ " + (value < 0.01 ? "$" + value.toFixed(4) : formatUsd(value));
-}
 
 type FeeProps = {
   chain: string;
@@ -76,7 +72,7 @@ export function NetworkFeeValue({ chain, fee, at }: FeeProps) {
   const usd = amount * (point?.[1] ?? 0);
   const shown =
     usd > 0 && Number.isFinite(usd)
-      ? feeUsd(usd)
+      ? formatWorth(usd)
       : match
         ? shownAmount(match[1]) + " " + match[2]
         : fee;

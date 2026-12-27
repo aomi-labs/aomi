@@ -82,7 +82,7 @@ URL. The client starts OAuth and exchanges the returned code. Portal enables
 Allow only after Better Auth verifies the signed request and returns matching
 client metadata. Deny stays available during lookup and retry. A general
 authorization leaves wallet settings alone. The signing service defaults new
-OAuth clients to Ask on Aomi and keeps existing modes, including Instant.
+OAuth clients to Ask and keeps existing modes, including Instant.
 For execution access, expanding Review wallet approvals reads current agent
 wallet modes without saving changes or blocking the decision.
 Agent-specific and Ask-only requests wait for wallet settings to load and save
@@ -148,8 +148,8 @@ capabilities; a session's bearer carries all five.
 | `POST /api/build/packages/:name/releases`        | `POST /api/packages/:name/releases` (`application/x-tar`) | `package:publish` |
 | `GET /api/build/packages/:name/releases`         | `GET /api/packages/:name/releases`                        | none              |
 | `POST /api/build/packages/:name/promote`         | `POST /api/packages/:name/promote`                        | `package:promote` |
-| `POST /api/build/agents/:name/releases`           | `POST /api/agents/:name/releases`                          | `agent:publish`   |
-| `GET /api/build/agents/:name/releases`            | `GET /api/agents/:name/releases`                           | none              |
+| `POST /api/build/agents/:name/releases`          | `POST /api/agents/:name/releases`                         | `agent:publish`   |
+| `GET /api/build/agents/:name/releases`           | `GET /api/agents/:name/releases`                          | none              |
 | `POST /api/build/agents/:name/promote`           | `POST /api/agents/:name/promote`                          | `agent:promote`   |
 | `GET /api/build/publishers/me`                   | `GET /api/publishers/me`                                  | none              |
 | `GET /api/build/agents/:name`                    | `GET /api/agents/:name`                                   | none              |

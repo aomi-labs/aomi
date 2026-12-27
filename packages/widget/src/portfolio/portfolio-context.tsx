@@ -421,7 +421,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const watch = useCallback(
     (input: string) => {
       const address = input.trim();
-      if (!isAddress(address)) return "Enter an Ethereum or Solana address.";
+      if (!isAddress(address)) return "Enter an EVM or SVM address.";
       if (
         addresses.some(
           (own) => normalizeAddress(own) === normalizeAddress(address),

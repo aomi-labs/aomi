@@ -13,10 +13,11 @@ import {
   HistoryRow,
   ToSignWell,
   TransactionCard,
+  waitingForPrevious,
 } from "@/sidebar/activity/transactions";
 
 /** The commit's transactions as the sidebar's cards, in signing order. */
-function commitTransactions(
+export function commitTransactions(
   view: CommitView,
   review: CommitReview,
 ): ActivityTransaction[] {
@@ -96,25 +97,31 @@ export function CommitTransactions({
     <LazyMotion features={domMax}>
       <section aria-label="Transactions" className="w-full">
         <ToSignWell>
-          {transactions.map(({ tx, member }) => (
-            <TransactionCard
-              key={tx.id}
-              transaction={tx}
-              reviewing
-              current
-              executing={[
-                "preparing",
-                "switching_chain",
-                "awaiting_wallet",
-              ].includes(
-                projectCommitLifecycle(
-                  member.view,
-                  member.submissionPhase,
-                  member.recoveryRecord,
-                ).phase,
-              )}
-            />
-          ))}
+          {transactions.map(({ tx, member }) => {
+            const lifecycle = projectCommitLifecycle(
+              member.groupView,
+              member.submissionPhase,
+              member.recoveryRecord,
+            );
+            return (
+              <TransactionCard
+                key={tx.id}
+                transaction={tx}
+                reviewing
+                current
+                waitingFor={waitingForPrevious(
+                  member.groupView,
+                  lifecycle,
+                  member.groupPlan,
+                )}
+                executing={[
+                  "preparing",
+                  "switching_chain",
+                  "awaiting_wallet",
+                ].includes(lifecycle.phase)}
+              />
+            );
+          })}
         </ToSignWell>
       </section>
     </LazyMotion>

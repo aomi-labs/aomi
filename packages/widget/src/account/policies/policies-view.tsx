@@ -1,6 +1,6 @@
 "use client";
 
-import { EntitySearch } from "@/ui/aomi/entity-picker";
+import { SearchField } from "@/ui/aomi/search-field";
 import { cn } from "@/lib/cn";
 import {
   useEffect,
@@ -33,7 +33,7 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { Segmented } from "@/ui/aomi/segmented";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { Switch } from "@/ui/aomi/switch";
-import { SheetAlert } from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import {
   dayFromToday,
   periodLine,
@@ -52,6 +52,8 @@ import {
   type RemovedPolicy,
   type WalletPolicies,
 } from "./policy-model";
+import { Fold } from "@/ui/aomi/fold";
+import { STATES } from "@/ui/aomi/states";
 
 export const INPUT =
   "border-aomi-border bg-aomi-raised focus-visible:ring-aomi-ring rounded-control type-control h-8 border px-2 outline-none focus-visible:ring-1";
@@ -186,10 +188,10 @@ export function WalletPolicyCard({
               Stopped by the agent until 00:00 UTC
             </p>
           ) : null}
-          {error ? <SheetAlert>{error}</SheetAlert> : null}
+          {error ? <Notice>{error}</Notice> : null}
           <SwitchLine
-            label="Only allow transfers to linked wallet"
-            detail="Transfers go only to wallets linked to your account."
+            label="Only allow transfers to your wallets"
+            detail="Transfers go only to wallets in your account."
             checked={wallet.linkedOnly}
             disabled={saving}
             onChange={onLinkedOnly}
@@ -207,7 +209,7 @@ export function WalletPolicyCard({
           />
         </div>
 
-        {adding ? (
+        <Fold open={adding}>
           <PolicyPicker
             catalog={catalog}
             providers={providers}
@@ -216,7 +218,7 @@ export function WalletPolicyCard({
             onRetry={onRetryCatalog}
             onAdd={onAdd}
           />
-        ) : null}
+        </Fold>
 
         {wallet.policies.map((policy) => (
           <PolicyRow
@@ -429,7 +431,7 @@ export function PolicyRow({
               disabled={deploy.disabled || deploy.busy}
               onClick={deploy.run}
             >
-              {deploy.busy ? "Waiting for wallet…" : "Sign to deploy"}
+              {deploy.busy ? STATES.signing.label : "Sign to deploy"}
             </AomiButton>
           ) : null}
         </span>
@@ -448,7 +450,7 @@ export function PolicyRow({
         <p className="type-meta text-aomi-muted">{deploy.hint}</p>
       ) : null}
       {enforcement.deploy && deploy?.error ? (
-        <SheetAlert>{deploy.error}</SheetAlert>
+        <Notice>{deploy.error}</Notice>
       ) : null}
     </div>
   );
@@ -516,7 +518,7 @@ export function RemovedPolicyRow({
               onClick={takeOff.run}
             >
               {takeOff.busy
-                ? "Waiting for wallet…"
+                ? STATES.signing.label
                 : enforcement.send
                   ? "Send revocation"
                   : "Sign to take off"}
@@ -534,7 +536,7 @@ export function RemovedPolicyRow({
         <p className="type-meta text-aomi-muted">{takeOff.hint}</p>
       ) : null}
       {enforcement.deploy && takeOff?.error ? (
-        <SheetAlert>{takeOff.error}</SheetAlert>
+        <Notice>{takeOff.error}</Notice>
       ) : null}
     </div>
   );
@@ -543,7 +545,7 @@ export function RemovedPolicyRow({
 type Segment = "token" | "chain" | "to";
 const SEGMENT_LABEL: Record<Segment, string> = {
   token: "Token",
-  chain: "Chain",
+  chain: "Network",
   to: "To",
 };
 
@@ -573,7 +575,7 @@ export function PickChip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "rounded-pill type-label focus-visible:ring-aomi-ring inline-flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5 tabular-nums leading-none outline-none transition-colors focus-visible:ring-2",
+        "rounded-pill type-label focus-visible:ring-aomi-ring inline-flex max-w-full min-w-0 items-center gap-1.5 px-2.5 py-1.5 leading-none tabular-nums transition-colors outline-none focus-visible:ring-2",
         selected
           ? "bg-aomi-accent-subtle text-aomi-accent-strong"
           : "bg-aomi-surface text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg",
@@ -696,7 +698,7 @@ export function PolicyPicker({
 
   const add = () => {
     if (!symbol || chains.length === 0 || !to) {
-      setError("Fill in the token, amount, chain and to.");
+      setError("Fill in the token, amount, network and to.");
       setOpen(!symbol ? "token" : chains.length === 0 ? "chain" : "to");
       return;
     }
@@ -721,7 +723,7 @@ export function PolicyPicker({
   const applyAddress = () => {
     const value = address.trim();
     if (chains.length === 0) {
-      setError("Pick the token and chain first.");
+      setError("Pick the token and network first.");
       return;
     }
     if (!chains.every((entry) => validAddress(entry.asset, value))) {
@@ -795,7 +797,7 @@ export function PolicyPicker({
             <button
               type="button"
               onClick={onRetry}
-              className={aomiButton({ size: "sm" })}
+              className="hover:text-aomi-fg underline underline-offset-2"
             >
               Try again
             </button>
@@ -803,7 +805,13 @@ export function PolicyPicker({
         </p>
       ) : open === "token" ? (
         <>
-          <EntitySearch label="tokens" query={query} onChange={setQuery} />
+          <SearchField
+            label="Search tokens"
+            placeholder="Search tokens"
+            query={query}
+            onQueryChange={setQuery}
+            shortcut={null}
+          />
           <div className="flex flex-wrap gap-1.5">
             {shownTokens.map((entry) => (
               <PickChip
@@ -830,10 +838,12 @@ export function PolicyPicker({
         token ? (
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="w-full">
-              <EntitySearch
-                label="chains"
+              <SearchField
+                label="Search networks"
+                placeholder="Search networks"
                 query={chainQuery}
-                onChange={searchChains}
+                onQueryChange={searchChains}
+                shortcut={null}
               />
             </div>
             {token.chains
@@ -868,10 +878,12 @@ export function PolicyPicker({
         )
       ) : open === "to" ? (
         <>
-          <EntitySearch
-            label="protocols"
+          <SearchField
+            label="Search protocols"
+            placeholder="Search protocols"
             query={appQuery}
-            onChange={searchApps}
+            onQueryChange={searchApps}
+            shortcut={null}
           />
           <div
             role="group"
@@ -926,7 +938,7 @@ export function PolicyPicker({
             </div>
           ) : (
             <p className="type-meta text-aomi-muted">
-              One address can’t be used across these chains.
+              One address can’t be used across these networks.
             </p>
           )}
         </>
@@ -1093,7 +1105,6 @@ export function PolicyAuthorityPicker({
     >
       <SectionHeader
         title="Policy change authority"
-        size="page"
         className="px-0"
         action={
           <Segmented
@@ -1154,7 +1165,7 @@ export function PolicyAuthorityPicker({
                     })
                   }
                   className={cn(
-                    "hover:bg-aomi-hover focus-visible:ring-aomi-ring flex items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2",
+                    "hover:bg-aomi-hover focus-visible:ring-aomi-ring flex items-center gap-3 px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2",
                     selected && "bg-aomi-accent-subtle",
                   )}
                 >
@@ -1207,65 +1218,5 @@ export function PolicyAuthorityPicker({
         </div>
       ) : null}
     </div>
-  );
-}
-
-/** Connection and policy counts, each linking to its tab. */
-export function WalletPolicySummary({
-  connections,
-  policies,
-  onConnections,
-  onPolicies,
-}: {
-  connections: number;
-  /** Null while the wallet's policies are being read. */
-  policies: number | null;
-  onConnections: () => void;
-  onPolicies: () => void;
-}) {
-  const row = (
-    title: string,
-    count: number | null,
-    detail: string,
-    action: string,
-    onClick: () => void,
-  ) => (
-    <div className="flex flex-col gap-1 px-3.5 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="type-control flex items-baseline gap-2">
-          {title}
-          <span className="type-meta text-aomi-muted tabular-nums">
-            {count}
-          </span>
-        </p>
-        <button
-          type="button"
-          onClick={onClick}
-          className="type-meta text-aomi-fg inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
-        >
-          {action}
-          <ArrowRightIcon className="size-3" />
-        </button>
-      </div>
-      <p className="type-meta text-aomi-muted">{detail}</p>
-    </div>
-  );
-  return (
-    <ListGroup data-wallet-policy-summary>
-      {row(
-        "Connections",
-        connections,
-        "Agent connections with access to this wallet: MCP, CLI, Telegram and web. It is always reachable from aomi.chat.",
-        "Manage in Connections",
-        onConnections,
-      )}
-      {row(
-        "Policies",
-        policies,
-        "Spending limits and where money may go. Managed by Aomi, optionally enforced on chain.",
-        "Manage in Policies",
-        onPolicies,
-      )}
-    </ListGroup>
   );
 }

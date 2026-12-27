@@ -420,6 +420,39 @@ describe("traceFromEvents", () => {
     ]);
   });
 
+  it("keeps the labels of a step its wallet callback redraws", () => {
+    const base = { turn_id: "turn-1", occurred_at: 1 };
+    const references = { "out:t1/x0": { entity: "asset:USDC" } };
+    const [item] = traceFromEvents([
+      {
+        ...base,
+        type: "message",
+        sender: "agent",
+        event_id: "e-1",
+        sequence: 1,
+        content: "",
+        tool_call_id: "call-a",
+        tool_name: "evm_commit_txs",
+        tool_result: ["evm_commit_txs", "{}"],
+        display: { title: { done: "Requested" }, chips: [], references },
+      },
+      {
+        ...base,
+        turn_id: "callback",
+        type: "tool_complete",
+        id: "call-a",
+        event_id: "e-2",
+        sequence: 2,
+        tool_name: "evm_commit_txs",
+        result: { status: "success" },
+        display: { title: { done: "Deposited" }, chips: [] },
+      },
+    ] as unknown as Event[]);
+    expect(item).toMatchObject({
+      tool: { display: { title: { done: "Deposited" }, references } },
+    });
+  });
+
   it("keeps a call running until it completes, also when paging a saved output", () => {
     const base = { turn_id: "turn-1", occurred_at: 1 };
     const update = (call: string, tool: string, sequence: number) => ({
@@ -533,29 +566,85 @@ describe("code tool calls", () => {
       occurred_at: 101,
     }) as Event;
 
-  it("drops only a compile error after a later tool succeeds", () => {
-    const invalid = {
+  const rejected = (id: string, value: unknown) =>
+    ({
       ...result(true),
-      tool_call_id: "bad",
-      event_id: "bad",
+      tool_call_id: id,
+      event_id: id,
       sequence: 0,
-      tool_result: [
-        "Checked data",
-        JSON.stringify({ error: { code: "invalid_program" } }),
-      ],
+      tool_result: ["Checked data", JSON.stringify(value)],
+    }) as Event;
+  const draft = { error: { code: "invalid_program", phase: "draft" } };
+
+  it("never shows a draft, even before a retry or when the turn stops", () => {
+    const start = {
+      type: "tool_update",
+      tool_name: "run_code",
+      call_id: "bad",
+      id: "p",
     } as Event;
-    expect(traceFromEvents([invalid])).toHaveLength(1);
-    expect(traceFromEvents([invalid, phase(1)])).toHaveLength(2);
-    expect(traceFromEvents([invalid, phase(1, false)])).toHaveLength(2);
-    expect(traceFromEvents([invalid, phase(1, true)])).toMatchObject([
-      { key: "code:read:1" },
-    ]);
-    const runtime = {
-      ...result(true),
-      tool_call_id: "bad",
-      sequence: 0,
+    const prefix = [start, rejected("bad", draft), rejected("bad2", draft)];
+    for (let i = 1; i <= prefix.length; i++)
+      expect(traceFromEvents(prefix.slice(0, i))).toEqual([]);
+    for (const ok of [undefined, true, false])
+      expect(traceFromEvents([...prefix, phase(1, ok)])).toMatchObject([
+        { key: "code:read:1" },
+      ]);
+    expect(traceFromEvents([...prefix, result(false)])).toEqual([]);
+  });
+
+  it("shows the tools a script called, never the script", () => {
+    for (const value of [
+      { status: "completed" },
+      { steps: [], staged_count: 1 },
+      { error: { code: "timeout" } },
+      { error: { code: "invalid_program" } },
+      { error: { code: "program_check_failed" }, steps: [{ ok: false }] },
+    ]) {
+      const script = rejected("read", value);
+      expect(traceFromEvents([script])).toEqual([]);
+      expect(traceFromEvents([phase(1, true), script])).toMatchObject([
+        { key: "code:read:1" },
+      ]);
+    }
+  });
+
+  it("says when a script threw prepared transactions away, without its code", () => {
+    for (const value of [
+      { error: { code: "program_drafts_discarded" } },
+      { ...draft, step_discarded: [{ ids: [1] }] },
+      { status: "completed", step_discarded: [{ ids: [1] }] },
+    ]) {
+      const [step, discard] = traceFromEvents([
+        phase(1, false),
+        {
+          ...rejected("read", value),
+          tool_arguments: { code: "await tools.evm_stage_tx()" },
+        } as Event,
+      ]);
+      expect(step).toMatchObject({ key: "code:read:1" });
+      expect(discard).toMatchObject({
+        key: "read",
+        tool: {
+          display: { title: { done: "Prepared transactions were discarded" } },
+        },
+      });
+      expect(JSON.stringify(discard)).not.toMatch(
+        /evm_stage_tx|step_discarded/,
+      );
+    }
+  });
+
+  it("ignores delayed parent progress after a finished calculation", () => {
+    const late = {
+      type: "tool_update",
+      tool_name: "run_code",
+      call_id: "read",
+      id: "p",
     } as Event;
-    expect(traceFromEvents([runtime, phase(1, true)])).toHaveLength(2);
+    expect(traceFromEvents([result(false), late])).toEqual(
+      traceFromEvents([result(false)]),
+    );
   });
 
   it("keeps the previous group stable as live prose is persisted before its code result", () => {
@@ -640,16 +729,5 @@ describe("code tool calls", () => {
     expect(traceFromEvents([...calls, result()])[0]).toMatchObject({
       tool: { codeTopic: "Checked balances" },
     });
-  });
-
-  it("keeps arithmetic, compilation errors and failed checks, with one diagnostic per failure", () => {
-    expect(traceFromEvents([result()])).toMatchObject([
-      { tool: { toolName: "run_code" } },
-    ]);
-    expect(traceFromEvents([result(true)])).toHaveLength(1);
-    expect(traceFromEvents([phase(0, true), result(true)])).toHaveLength(2);
-    expect(traceFromEvents([phase(0, false), result(true)])).toMatchObject([
-      { tool: { toolName: "evm_call", result: { is_error: true } } },
-    ]);
   });
 });

@@ -1,26 +1,27 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState } from "react";
-import { CaretDownIcon } from "@/icons/ui-icons";
 import type { AomiAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { Divider } from "@/account/account-management/controls";
-import { plural } from "@/account/account-management/wallet-model";
 import { AgentWalletRow, type AgentWalletActions } from "./agent-wallet-row";
 import {
-  SHOWN_AGENT_WALLETS,
   holdsFunds,
   shownWallets,
   walletCapabilities,
   walletRows,
 } from "./agent-wallet-model";
 import { useRefreshWallets } from "./use-refresh-wallets";
+import { plural } from "@/lib/format";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
+import { LiveRows } from "@/ui/aomi/live-rows";
 
 // Opened on demand, so they (and the QR encoder) load only then.
 const AgentWalletManage = lazy(() =>
@@ -59,7 +60,7 @@ export function AgentWalletsSection({
   rows: readonly WalletRow[];
   /** A wallet-kit step in flight (activating a row). */
   pending: string | null;
-  onActivate?: (row: WalletRow) => void;
+  onActivate?: (rows: WalletRow[]) => void;
 }) {
   const aomi = useShellAomi();
   const query = useDisplayQuery(agentWalletsQuery(aomi, true));
@@ -131,7 +132,7 @@ export function AgentWalletsSection({
     return (
       <div data-agent-wallets>
         <Divider title="Agent wallets" detail="Hosted by Aomi" />
-        <p className="type-control text-aomi-muted px-3.5 py-3">
+        <p className="type-control text-aomi-muted px-4 py-3">
           Couldn’t load your agent wallets.
         </p>
       </div>
@@ -142,11 +143,10 @@ export function AgentWalletsSection({
   const archived = data.wallets.filter(
     (wallet) => wallet.archived_at !== null && wallet.addresses.length > 0,
   );
-  const shown = allOpen
-    ? live
-    : shownWallets(live, (wallet) =>
-        walletRows(wallet, rows).some((row) => row.active),
-      );
+  const shown = shownWallets(live, (wallet) =>
+    walletRows(wallet, rows).some((row) => row.active),
+  );
+  const more = live.filter((wallet) => !shown.includes(wallet));
   const row = (wallet: AomiAgentWallet) => (
     <AgentWalletRow
       key={wallet.id}
@@ -166,43 +166,42 @@ export function AgentWalletsSection({
         title="Agent wallets"
         detail={
           data.pause_all
-            ? "Hosted by Aomi · all paused, nothing signs"
-            : "Hosted by Aomi · choose how each connection signs"
+            ? "All paused, nothing signs"
+            : "Aomi signs, inside your policies"
         }
         action={
           // An account paused as a whole can still resume.
           data.pause_all ? (
-            <button
-              type="button"
+            <AomiButton
+              variant="ghost"
+              size="sm"
+              busy={busy === "agent:all"}
               disabled={pending !== null}
               onClick={resumeAll}
-              className={aomiButton({ size: "sm" })}
             >
-              {busy === "agent:all" ? "Resuming…" : "Resume all"}
-            </button>
+              Resume all
+            </AomiButton>
           ) : undefined
         }
       />
       {error && sheet?.kind !== "manage" ? (
-        <p role="alert" className="type-meta text-aomi-danger px-3.5 pt-2">
-          {error}
-        </p>
+        <Notice className="m-3">{error}</Notice>
       ) : null}
-      {shown.map(row)}
-      {live.length > SHOWN_AGENT_WALLETS ? (
+      <LiveRows>{shown.map(row)}</LiveRows>
+      <Fold open={allOpen && more.length > 0}>{more.map(row)}</Fold>
+      {more.length ? (
         <button
           type="button"
           aria-expanded={allOpen}
           onClick={() => setAllOpen((open) => !open)}
-          className={aomiButton({ size: "sm", className: "mx-auto my-2 flex" })}
+          className="border-aomi-border text-aomi-accent-strong hover:bg-aomi-hover type-control focus-visible:ring-aomi-ring flex min-h-11 w-full items-center justify-center border-t font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
         >
           {allOpen ? "Show fewer" : `Show all ${live.length} agent wallets`}
+          <FoldCaret open={allOpen} className="ml-1.5 text-current" />
         </button>
       ) : null}
       {!live.length ? (
-        <p className="type-control text-aomi-muted px-3.5 py-3">
-          None yet. Create one with Add a wallet.
-        </p>
+        <p className="type-control text-aomi-muted px-4 py-3">None yet</p>
       ) : null}
       {archived.length ? (
         <>
@@ -210,21 +209,16 @@ export function AgentWalletsSection({
             type="button"
             aria-expanded={archivedOpen}
             onClick={() => setArchivedOpen((open) => !open)}
-            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover flex w-full items-baseline gap-2 border-t px-3.5 py-1.5 text-left outline-none"
+            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover focus-visible:ring-aomi-ring flex w-full items-baseline gap-2 border-t px-4 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
           >
             <span className="type-meta text-aomi-fg font-medium">Archived</span>
             <span className="type-meta text-aomi-muted truncate">
               {plural(archived.length, "wallet")} · hidden from chats and
               connections
             </span>
-            <CaretDownIcon
-              className={cn(
-                "text-aomi-muted ml-auto size-3.5 self-center transition-transform",
-                archivedOpen && "rotate-180",
-              )}
-            />
+            <FoldCaret open={archivedOpen} className="ml-auto self-center" />
           </button>
-          {archivedOpen ? archived.map(row) : null}
+          <Fold open={archivedOpen}>{archived.map(row)}</Fold>
         </>
       ) : null}
 
@@ -258,7 +252,7 @@ export function AgentWalletsSection({
         <ConfirmDialog
           open
           title={`Archive "${sheet.wallet.name}"?`}
-          description="It’s hidden from chats and connections, and nothing signs with it. Restore it any time."
+          description="It’s hidden and can’t sign. Restore it any time."
           confirmLabel="Archive"
           onOpenChange={(open) => !open && setSheet(null)}
           onConfirm={() =>

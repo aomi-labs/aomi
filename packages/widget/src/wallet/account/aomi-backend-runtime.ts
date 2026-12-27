@@ -132,84 +132,87 @@ export function useAomiBackendAccountRuntime(input: {
     setStatus("ready");
   }, []);
 
-  const refresh = useCallback(async (background = false) => {
-    if (!input.enabled) return;
-    // Widget mode cannot mint a WST before it has a usable credential source
-    // (provider: host login; wallet: a connected external signer). Treat that
-    // as the normal signed-out state instead of asking the account client for
-    // authorization and surfacing a boot error.
-    if (widgetSignedOut) {
-      refreshInFlight.current = null;
-      setAccount(null);
-      setStatus("ready");
-      return;
-    }
-    // Two mount effects both trigger the initial fetch; coalesce concurrent
-    // calls for the same account and client onto one request.
-    const existing = refreshInFlight.current;
-    if (
-      existing?.accountClient === accountClient &&
-      existing.contextKey === refreshContextKey
-    ) {
-      return existing.promise;
-    }
-    const entry: NonNullable<typeof refreshInFlight.current> = {
-      accountClient,
-      contextKey: refreshContextKey,
-      promise: Promise.resolve(),
-    };
-    const run = (async () => {
-      setStatus((current) => (current === "ready" ? current : "loading"));
-      // Let the entry become visible before invoking the client, including if a
-      // test double or future client implementation throws synchronously.
-      await Promise.resolve();
-      try {
-        const next = await accountClient.getAccount();
-        const latest = latestRefreshContext.current;
-        if (
-          refreshInFlight.current !== entry ||
-          latest.accountClient !== accountClient ||
-          latest.refreshContextKey !== refreshContextKey
-        ) {
-          return;
-        }
-        setAccount(next);
+  const refresh = useCallback(
+    async (background = false) => {
+      if (!input.enabled) return;
+      // Widget mode cannot mint a WST before it has a usable credential source
+      // (provider: host login; wallet: a connected external signer). Treat that
+      // as the normal signed-out state instead of asking the account client for
+      // authorization and surfacing a boot error.
+      if (widgetSignedOut) {
+        refreshInFlight.current = null;
+        setAccount(null);
         setStatus("ready");
-      } catch (error) {
-        const latest = latestRefreshContext.current;
-        if (
-          refreshInFlight.current !== entry ||
-          latest.accountClient !== accountClient ||
-          latest.refreshContextKey !== refreshContextKey
-        ) {
-          return;
-        }
-        if (error instanceof WalletSignInRequiredError) {
-          setAccount(null);
-          setStatus("ready");
-          return;
-        }
-        // Focus may precede network recovery. Keep a confirmed cookie owner
-        // until the next online/focus read, unless the server rejected auth.
-        const transient =
-          !(error instanceof AccountGraphApiError) ||
-          error.status === 408 ||
-          error.status === 429 ||
-          error.status >= 500;
-        setStatus((current) =>
-          background && transient && current === "ready" ? current : "error",
-        );
-        setErrorVersion((version) => version + 1);
-      } finally {
-        if (refreshInFlight.current === entry) {
-          refreshInFlight.current = null;
-        }
+        return;
       }
-    })();
-    entry.promise = run;
-    refreshInFlight.current = entry;
-    return run;
-  }, [accountClient, input.enabled, refreshContextKey, widgetSignedOut]);
+      // Two mount effects both trigger the initial fetch; coalesce concurrent
+      // calls for the same account and client onto one request.
+      const existing = refreshInFlight.current;
+      if (
+        existing?.accountClient === accountClient &&
+        existing.contextKey === refreshContextKey
+      ) {
+        return existing.promise;
+      }
+      const entry: NonNullable<typeof refreshInFlight.current> = {
+        accountClient,
+        contextKey: refreshContextKey,
+        promise: Promise.resolve(),
+      };
+      const run = (async () => {
+        setStatus((current) => (current === "ready" ? current : "loading"));
+        // Let the entry become visible before invoking the client, including if a
+        // test double or future client implementation throws synchronously.
+        await Promise.resolve();
+        try {
+          const next = await accountClient.getAccount();
+          const latest = latestRefreshContext.current;
+          if (
+            refreshInFlight.current !== entry ||
+            latest.accountClient !== accountClient ||
+            latest.refreshContextKey !== refreshContextKey
+          ) {
+            return;
+          }
+          setAccount(next);
+          setStatus("ready");
+        } catch (error) {
+          const latest = latestRefreshContext.current;
+          if (
+            refreshInFlight.current !== entry ||
+            latest.accountClient !== accountClient ||
+            latest.refreshContextKey !== refreshContextKey
+          ) {
+            return;
+          }
+          if (error instanceof WalletSignInRequiredError) {
+            setAccount(null);
+            setStatus("ready");
+            return;
+          }
+          // Focus may precede network recovery. Keep a confirmed cookie owner
+          // until the next online/focus read, unless the server rejected auth.
+          const transient =
+            !(error instanceof AccountGraphApiError) ||
+            error.status === 408 ||
+            error.status === 429 ||
+            error.status >= 500;
+          setStatus((current) =>
+            background && transient && current === "ready" ? current : "error",
+          );
+          setErrorVersion((version) => version + 1);
+        } finally {
+          if (refreshInFlight.current === entry) {
+            refreshInFlight.current = null;
+          }
+        }
+      })();
+      entry.promise = run;
+      refreshInFlight.current = entry;
+      return run;
+    },
+    [accountClient, input.enabled, refreshContextKey, widgetSignedOut],
+  );
 
   // An explicit cookie change (including another tab) needs a post-change read.
   const refreshSession = useCallback(
@@ -280,7 +283,7 @@ export function useAomiBackendAccountRuntime(input: {
     input.widgetAuth?.mode === "wallet"
       ? async () => {
           if (!accountSessionProvider)
-            throw new Error("Select this wallet before linking it");
+            throw new Error("Select this wallet before connecting it");
           await accountSessionProvider.signIn();
         }
       : undefined;

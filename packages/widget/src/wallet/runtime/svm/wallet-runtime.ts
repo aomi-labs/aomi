@@ -187,8 +187,8 @@ function hasSelectedSvmWallet(wallet: SafeSvmWalletState): boolean {
 }
 
 /**
- * Keep the standard Solana wallet-adapter source available when an auth
- * provider also contributes embedded Solana wallets. Provider adapters augment
+ * Keep the standard SVM wallet-adapter source available when an auth
+ * provider also contributes embedded SVM wallets. Provider adapters augment
  * the generic source; they never replace it.
  */
 export function useMergedSvmWallet(
@@ -231,7 +231,7 @@ export function useMergedSvmWallet(
     (walletName: SvmWalletName) => {
       const name = String(walletName);
       if (externalNames.has(name) === embeddedNames.has(name))
-        throw new Error("Choose an available Solana wallet.");
+        throw new Error("Choose an available SVM wallet.");
       if (externalNames.has(name)) {
         setSelectedSource("external");
         external.select?.(walletName);
@@ -428,7 +428,7 @@ export function useSvmWalletRuntime({
         !walletName ||
         !wallet.wallets.some((entry) => entry.adapter.name === walletName)
       ) {
-        throw new Error("Choose an available Solana wallet.");
+        throw new Error("Choose an available SVM wallet.");
       }
       registryStore.dispatch({
         type: "svm/connect-requested",

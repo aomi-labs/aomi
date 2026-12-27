@@ -13,11 +13,9 @@ import {
 import { AomiButton } from "@/ui/aomi/button";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { listGroupClass } from "@/ui/aomi/list-group";
-import {
-  SheetAlert,
-  SheetHeader,
-  WaitingButton,
-} from "@/wallet/picker/sheet-parts";
+import { WaitingButton } from "@/wallet/picker/sheet-parts";
+import { SheetHeader } from "@/ui/aomi/aomi-sheet";
+import { Notice } from "@/ui/aomi/notice";
 import { useAomiWalletKit } from "@/wallet/context";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { utf8ToBase64 } from "@/wallet/account/encoding";
@@ -28,12 +26,13 @@ import {
   sameWallet,
   timeUntil,
 } from "./policy-format";
+import { STATES } from "@/ui/aomi/states";
 
 /** The client a policy change is read and decided with. */
 export type PolicyClient = { account: Pick<AccountTransport, "policy"> };
 
 const familyName = (family: AomiPolicyAdminWallet["family"]) =>
-  family === "evm" ? "EVM" : "Solana";
+  family === "evm" ? "EVM" : "SVM";
 
 /** The address connected here for a wallet family, if any. */
 export const connectedAddress = (
@@ -223,7 +222,7 @@ export function PolicyChangeCard({
             `Only ${walletName(signer, kit)} can approve this. Aomi can't.`}
         </p>
       ) : null}
-      {error ? <SheetAlert>{error}</SheetAlert> : null}
+      {error ? <Notice>{error}</Notice> : null}
       {stale ? (
         <div
           role="alert"
@@ -272,7 +271,7 @@ export function PolicyChangeCard({
         >
           {signer
             ? busy === "approve"
-              ? "Waiting for wallet…"
+              ? STATES.signing.label
               : "Sign in wallet"
             : busy === "approve"
               ? "Approving…"
@@ -409,7 +408,7 @@ export function PolicyChangePanel({
   } else if (state.change.state === "awaiting_admin") {
     const { change } = state;
     header = {
-      title: "Review policy change",
+      title: "Rule change",
       description: change.proposed_by.startsWith("agent:")
         ? "Aomi asks to change this wallet's policies."
         : "You asked to change this wallet's policies.",

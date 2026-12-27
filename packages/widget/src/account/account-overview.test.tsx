@@ -11,7 +11,6 @@ import { act, render, screen } from "@testing-library/react";
 
 import {
   creditAllowanceFromPosition,
-  formatAllowanceSummary,
   useAccountOverview,
   useAccountOverviewStore,
 } from "@/account/account-overview";
@@ -99,12 +98,6 @@ describe("account overview", () => {
     expect(screen.getByText("none")).toBeTruthy();
     act(() => store.seedAccountOverview({ user: { user_id: "acct-b" } }));
     expect(screen.getByText("none")).toBeTruthy();
-  });
-});
-
-describe("formatAllowanceSummary", () => {
-  it("formats the sidebar allowance copy", () => {
-    expect(formatAllowanceSummary(80, 500)).toBe("420 left · 80/500 used");
   });
 });
 

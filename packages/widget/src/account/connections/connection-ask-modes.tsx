@@ -1,8 +1,7 @@
 "use client";
 
-import { AomiButton } from "@/ui/aomi/button";
 import { useContext } from "react";
-import { ArrowRightIcon } from "@/icons/ui-icons";
+import { CaretRightIcon } from "@/icons/ui-icons";
 import type {
   AomiAccountConnection,
   AomiAgentWallet,
@@ -12,10 +11,13 @@ import type {
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
-import { SheetAlert } from "@/wallet/picker/sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
 import { useShellAomi } from "@/account/transport";
 import { connectionsQuery } from "@/account/account-queries";
-import { SettingsNavContext } from "@/account/settings-events";
+import {
+  requestSettingsOpen,
+  SettingsNavContext,
+} from "@/account/settings-events";
 import { ConnectionMark } from "./connection-mark";
 import { connectionTitle, KIND_LABEL } from "./connections-settings";
 import { useAccessWrite } from "./use-access-write";
@@ -37,23 +39,20 @@ const connectionLine = (connection: AomiAccountConnection) => {
 
 /**
  * A wallet's "Who can use it": every connection, three a page, each with its
- * ask mode on an agent wallet (`agentWallet`), or the fixed "Sign in <brand>"
- * for a wallet Aomi has no key for. Ask mode changes save at once.
+ * ask mode on an agent wallet (`agentWallet`), or the fixed "Sign in" for a
+ * wallet Aomi has no key for. Ask mode changes save at once.
  */
 export function ConnectionAskModes({
   agentWallet,
-  brand,
   disabled = false,
   onClose,
   onPoliciesFiled,
 }: {
   /** The agent wallet whose ask modes this sets; omitted, the ask modes are fixed. */
   agentWallet?: AomiAgentWallet;
-  /** The wallet app a fixed ask mode signs in. */
-  brand?: string;
   disabled?: boolean;
-  /** Close the sheet before "Manage in Connections" moves the page. */
-  onClose?: () => void;
+  /** Close the sheet before "Connections" moves the page. */
+  onClose: () => void;
   /** Instant needed the admin wallet's signature: the change waits in these rules. */
   onPoliciesFiled?: (policies: AomiWalletPolicies) => void;
 }) {
@@ -87,33 +86,32 @@ export function ConnectionAskModes({
     <section className="flex flex-col gap-2">
       <SectionHeader
         title="Who can use it"
-        size="page"
-        count={<span className="normal-nums">{rows.length}</span>}
+        count={rows.length}
         action={
-          rows.length > PAGE_SIZE ? (
+          <>
             <Pager
               page={page}
               pageSize={PAGE_SIZE}
               total={rows.length}
               onPage={setPage}
             />
-          ) : goTo && onClose ? (
-            <AomiButton
+            <button
+              type="button"
               onClick={() => {
                 onClose();
-                goTo("connections");
+                (goTo ?? requestSettingsOpen)("connections");
               }}
-              className="type-meta text-aomi-fg h-auto gap-1 px-3 py-1 outline-none focus-visible:ring-2"
+              className="type-control text-aomi-muted hover:text-aomi-fg rounded-chip flex items-center gap-1 outline-none focus-visible:ring-2"
             >
-              Manage in Connections
-              <ArrowRightIcon className="size-3.5" />
-            </AomiButton>
-          ) : undefined
+              Connections
+              <CaretRightIcon className="size-3" />
+            </button>
+          </>
         }
       />
-      {error ? <SheetAlert>{error}</SheetAlert> : null}
+      {error ? <Notice>{error}</Notice> : null}
       {connections.isError && allowed && (
-        <SheetAlert>Couldn’t load connection settings.</SheetAlert>
+        <Notice>Couldn’t load connection settings.</Notice>
       )}
       {shown.length ? (
         <ListGroup>
@@ -160,7 +158,7 @@ export function ConnectionAskModes({
                       }}
                     />
                   ) : (
-                    <FixedAskMode brand={brand ?? "the wallet"} />
+                    <FixedAskMode />
                   )
                 }
               />

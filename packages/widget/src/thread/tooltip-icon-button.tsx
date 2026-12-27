@@ -1,13 +1,13 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { ComponentPropsWithRef, forwardRef } from "react";
+import { forwardRef } from "react";
 import { Slottable } from "@radix-ui/react-slot";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
-import { Button } from "@/ui/button";
+import { AomiButton, type AomiButtonProps } from "@/ui/aomi/button";
 
-export type TooltipIconButtonProps = ComponentPropsWithRef<typeof Button> & {
+export type TooltipIconButtonProps = AomiButtonProps & {
   tooltip: string;
   side?: "top" | "bottom" | "left" | "right";
 };
@@ -19,19 +19,19 @@ export const TooltipIconButton = forwardRef<
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button
+        <AomiButton
           variant="ghost"
           size="icon"
           {...rest}
           className={cn(
-            "aui-button-icon rounded-full size-6 p-1",
+            "aui-button-icon rounded-control size-6 p-1",
             className,
           )}
           ref={ref}
         >
           <Slottable>{children}</Slottable>
           <span className="aui-sr-only sr-only">{tooltip}</span>
-        </Button>
+        </AomiButton>
       </TooltipTrigger>
       <TooltipContent side={side}>{tooltip}</TooltipContent>
     </Tooltip>

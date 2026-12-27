@@ -15,8 +15,7 @@ import {
 import { WarningIcon } from "@/icons/ui-icons";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import type { TransactionSafetyMode } from "@aomi-labs/client";
-import { Button } from "@/ui/button";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useAomiWalletKit } from "@/wallet/context";
 import {
@@ -31,16 +30,11 @@ import {
 } from "@/account/policy/use-thread-transaction-safety";
 import { requestSettingsOpen } from "@/account/settings-events";
 import {
-  ControlMenuCheck,
-  ControlMenuTitle,
-  ControlSelectChevron,
-  controlMenuContentClass,
-  controlMenuIconClass,
-  controlMenuItemClass,
-  composerSelectLabelClass,
-  composerSelectTriggerClass,
-  controlSelectTriggerClass,
-} from "./control-menu";
+  MenuCaret,
+  MenuLabel,
+  MenuRow,
+  menuTriggerClass,
+} from "@/ui/aomi/menu";
 
 export type SafetySelectProps = { className?: string };
 
@@ -156,16 +150,15 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
         rememberedDefault(storage),
     );
     return (
-      <Button
+      <button
         type="button"
-        variant="ghost"
         aria-disabled="true"
         aria-busy={signedIn}
         aria-label={`Guard policy: ${level.label}`}
         title={signedIn ? undefined : "Sign in to change the guard policy"}
         className={cn(
-          controlSelectTriggerClass,
-          "w-auto cursor-default justify-start hover:bg-transparent",
+          menuTriggerClass("ghost"),
+          "cursor-default hover:bg-transparent",
           !signedIn && "opacity-60",
           level.danger && "text-aomi-danger hover:text-aomi-danger",
           className,
@@ -184,8 +177,8 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
             {level.label}
           </span>
         </div>
-        <ControlSelectChevron />
-      </Button>
+        <MenuCaret />
+      </button>
     );
   }
 
@@ -202,8 +195,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
     void safety.select(mode);
   };
   const choose = (mode: TransactionSafetyMode) => {
-    if (mode === "yolo" && safety.mode !== "yolo")
-      setConfirming(true);
+    if (mode === "yolo" && safety.mode !== "yolo") setConfirming(true);
     else apply(mode);
   };
 
@@ -217,15 +209,14 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
       }}
     >
       <PopoverTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="ghost"
           role="combobox"
           aria-expanded={open}
           aria-label={`Guard policy: ${level?.label ?? "Unavailable"}`}
           disabled={safety.busy}
           className={cn(
-            composerSelectTriggerClass,
+            menuTriggerClass("ghost"),
             (!level || level.danger) &&
               "text-aomi-danger hover:text-aomi-danger",
             className,
@@ -243,30 +234,30 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
               <WarningIcon className="h-3 w-3 shrink-0" />
             )}
             <span
-              className={
-                level && !level.danger ? composerSelectLabelClass : "truncate"
-              }
+              className={cn(
+                "truncate",
+                !(level && !level.danger) && "font-medium",
+              )}
             >
               {level?.label ?? "Unavailable"}
             </span>
           </div>
-          <ControlSelectChevron />
-        </Button>
+          <MenuCaret />
+        </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         side="bottom"
         sideOffset={4}
         avoidCollisions
-        collisionPadding={8}
-        className={controlMenuContentClass}
+        className="w-[280px] p-1.5"
       >
         {!level ? (
           <>
-            <ControlMenuTitle>Guard policy</ControlMenuTitle>
+            <MenuLabel>Guard policy</MenuLabel>
             <p
               role="alert"
-              className="text-aomi-danger break-words px-2.5 type-meta"
+              className="text-aomi-danger type-meta px-2.5 break-words"
             >
               {safety.error ?? "Could not load this chat's safety level."}
             </p>
@@ -287,7 +278,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
           <div
             role="group"
             aria-labelledby="aomi-yolo-confirm-title"
-            className="px-2.5 pb-0.5 pt-1"
+            className="px-2.5 pt-1 pb-0.5"
           >
             <p
               id="aomi-yolo-confirm-title"
@@ -295,7 +286,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
             >
               {YOLO_CONFIRM_TITLE}
             </p>
-            <p className="text-aomi-muted mt-1 type-meta">
+            <p className="text-aomi-muted type-meta mt-1">
               {YOLO_CONFIRM_BODY}
             </p>
             <div className="mt-3 flex justify-end gap-1.5">
@@ -317,60 +308,37 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
           </div>
         ) : (
           <>
-            <ControlMenuTitle>Guard policy</ControlMenuTitle>
+            <MenuLabel>Guard policy</MenuLabel>
             {locked && (
-              <p className="text-aomi-muted px-2.5 pb-1.5 type-label">
+              <p className="text-aomi-muted type-label px-2.5 pb-1.5">
                 Set after your first message
               </p>
             )}
             <div className="space-y-0.5">
               {TRANSACTION_SAFETY_LEVELS.map((item) => (
-                <button
+                <MenuRow
                   key={item.id}
-                  type="button"
                   aria-pressed={item.id === level.id}
                   disabled={safety.busy || locked}
                   onClick={() => choose(item.id)}
-                  className={cn(
-                    controlMenuItemClass,
-                    "hover:bg-aomi-hover disabled:opacity-50 disabled:hover:bg-transparent",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      controlMenuIconClass,
-                      item.danger && "text-aomi-danger",
-                    )}
-                  >
-                    <item.Icon className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        "block type-meta font-medium",
-                        item.danger && "text-aomi-danger",
-                      )}
-                    >
-                      {item.label}
-                    </span>
-                    <span className="text-aomi-muted block type-label">
-                      {item.description}
-                    </span>
-                  </span>
-                  <ControlMenuCheck selected={item.id === level.id} />
-                </button>
+                  leading={<item.Icon />}
+                  label={item.label}
+                  detail={item.description}
+                  checked={item.id === level.id}
+                  danger={item.danger}
+                />
               ))}
             </div>
             {safety.error && (
               <p
                 role="alert"
-                className="text-aomi-danger break-words px-2.5 pt-1.5 type-label"
+                className="text-aomi-danger type-label px-2.5 pt-1.5 break-words"
               >
                 {safety.error}
               </p>
             )}
             {accountLevel && (
-              <div className="border-aomi-border mt-1.5 flex items-center gap-2 border-t px-2.5 pb-0.5 pt-2 type-meta">
+              <div className="border-aomi-border type-meta mt-1.5 flex items-center gap-2 border-t px-2.5 pt-2 pb-0.5">
                 <span className="text-aomi-muted min-w-0 flex-1 truncate">
                   New chats start on {accountLevel.label}
                 </span>
@@ -380,7 +348,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
                     setOpen(false);
                     requestSettingsOpen("policy");
                   }}
-                  className={aomiButton({ size: "sm" })}
+                  className="text-aomi-accent-strong hover:text-aomi-fg shrink-0 font-medium transition-colors"
                 >
                   Change
                 </button>

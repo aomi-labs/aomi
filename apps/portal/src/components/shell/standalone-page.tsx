@@ -7,6 +7,7 @@ import {
   LoadingPane,
   SheetFootnote,
   SheetHeader,
+  sheetBody,
   useAomiWalletKit,
   useWalletPicker,
   WalletPicker,
@@ -37,7 +38,7 @@ export function StandalonePage(props: {
           <Link
             to="/"
             aria-label="Aomi"
-            className="absolute left-5 top-4 text-[17px]"
+            className="absolute top-4 left-5 text-[17px]"
           >
             <AomiLogo />
           </Link>
@@ -94,10 +95,11 @@ function Gate({
         description={purpose.text}
         onClose={() => window.location.assign("/")}
       />
-      <div className="flex flex-col gap-4 px-5 pb-5">
+      <div className={sheetBody}>
         <AomiButton
           variant="primary"
-          className="h-10 w-full"
+          size="lg"
+          className="w-full"
           onClick={() =>
             failed ? void kit.refreshAccount?.() : openPicker({ purpose })
           }

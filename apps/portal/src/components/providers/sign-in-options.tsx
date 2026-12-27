@@ -4,6 +4,7 @@ import { WalletSignInOptionsContext } from "@aomi-labs/widget/host-composition";
 const descriptions: Record<string, string> = {
   email: "We send you a one-time code",
   wallet: "Choose a wallet to sign in",
+  privy: "Through Privy",
 };
 
 const labels = {
@@ -11,7 +12,7 @@ const labels = {
   email: "Continue with email",
   retry: "Retry loading sign-in methods",
   wallet: "Use a wallet",
-  privy: "Privy",
+  privy: "Email or social",
   back: "Other sign-in methods",
 };
 

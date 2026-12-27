@@ -16,6 +16,7 @@ import {
   normalizeSolanaCluster,
   summarizeSimulation,
 } from "@aomi-labs/client";
+import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { bridgeStatus } from "./bridge";
 import { selectTaskRuns } from "@aomi-labs/react";
 import { svmTransactionLabel } from "./transaction-label";
@@ -161,7 +162,15 @@ export function serviceAssetChip(
 
 /** Approval and external execution can finish at different times. This
  * line only describes effects that the service acknowledged. */
-export function receiptStatus(tx: ActivityTransaction) {
+export function receiptStatus(tx: ActivityTransaction):
+  | (StateLabel & {
+      executed?: {
+        amount: string;
+        asset: NonNullable<ReturnType<typeof serviceAssetChip>>;
+        detail?: string;
+      };
+    })
+  | undefined {
   const receipt = tx.commit?.service_receipt;
   if (
     tx.commit?.state !== "confirmed" ||
@@ -170,14 +179,11 @@ export function receiptStatus(tx: ActivityTransaction) {
     !tx.location
   )
     return;
-  if (receipt.status === "not_dispatched")
-    return { word: "Not sent", tone: "muted" as const };
+  if (receipt.status === "not_dispatched") return STATES.notSent;
   if (receipt.outcome === "rejected")
-    return { word: "Rejected", tone: "danger" as const };
-  if (receipt.outcome === "pending")
-    return { word: "Pending", tone: "muted" as const };
-  if (receipt.outcome !== "applied")
-    return { word: "Unconfirmed", tone: "muted" as const };
+    return { ...STATES.rejected, tone: "danger" as const };
+  if (receipt.outcome === "pending") return { label: "Pending" };
+  if (receipt.outcome !== "applied") return { label: "Unconfirmed" };
   const shown = record(receipt.presentation);
   const label = string(shown?.label);
   const quantity = record(shown?.quantity);
@@ -192,8 +198,8 @@ export function receiptStatus(tx: ActivityTransaction) {
       )
     : undefined;
   return {
-    word: label && label.length <= 32 ? label : "Completed",
-    tone: "done" as const,
+    label: label && label.length <= 32 ? label : "Completed",
+    tone: "success" as const,
     // A suggested size in the review is never evidence of execution.
     executed:
       asset &&

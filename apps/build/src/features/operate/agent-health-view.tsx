@@ -3,7 +3,7 @@
 // honest no-data state rather than substituted example values.
 
 import { ArrowLeftIcon, ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
-import type { AgentFixture, TxRecord } from "@/features/operate/fixtures";
+import type { AgentFixture } from "@/features/operate/fixtures";
 
 import type { ObservabilityWindow } from "./client";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
@@ -13,10 +13,16 @@ import {
   EmptyState,
   Segmented,
   StatusPill,
-  statusTone,
-  Tag,
   type StatusTone,
+  ago,
+  formatCount,
+  formatCredits,
+  formatDuration,
+  formatTime,
+  plural,
+  RowCaret,
 } from "@aomi-labs/widget/controls";
+import { TransactionStatus } from "./tx-rows";
 
 const WINDOW_SECONDS = {
   "1h": 3600,
@@ -25,12 +31,8 @@ const WINDOW_SECONDS = {
   "30d": 2592000,
 };
 
-function ago(seconds: number): string {
-  if (seconds === 0) return "Now";
-  if (seconds >= 86400) return `${Number((seconds / 86400).toFixed(1))}d ago`;
-  if (seconds >= 3600) return `${Number((seconds / 3600).toFixed(1))}h ago`;
-  return `${Math.round(seconds / 60)}m ago`;
-}
+/** A chart's time axis: how long before now. */
+const before = (seconds: number) => ago(-seconds, 0);
 
 function BarChart({
   series,
@@ -42,7 +44,7 @@ function BarChart({
   if (!series.some((item) => item.values.length)) {
     return (
       <div
-        className="text-aomi-muted flex items-center justify-center type-meta"
+        className="text-aomi-muted type-meta flex items-center justify-center"
         style={{ height }}
       >
         No data in this window.
@@ -96,7 +98,7 @@ export function LatencyChart({
   if (!samples.length) {
     return (
       <div
-        className="text-aomi-muted flex items-center justify-center type-meta"
+        className="text-aomi-muted type-meta flex items-center justify-center"
         style={{ height }}
       >
         No latency samples in the selected {window} window.
@@ -125,7 +127,7 @@ export function LatencyChart({
       className="relative"
       style={{ height }}
       role="img"
-      aria-label={`P95 turn latency: ${samples.length} sample${samples.length === 1 ? "" : "s"} in the selected ${window} window`}
+      aria-label={`P95 turn latency: ${plural(samples.length, "sample")} in the selected ${window} window`}
     >
       <svg
         viewBox={`0 0 100 ${height}`}
@@ -137,6 +139,7 @@ export function LatencyChart({
         {segments.map((segment, index) =>
           segment.length > 1 ? (
             <polyline
+              className="aui-draw"
               key={index}
               points={segment.map(({ x, y }) => `${x},${y}`).join(" ")}
               fill="none"
@@ -152,7 +155,7 @@ export function LatencyChart({
         const { x, y } = point(value, index);
         const secondsAgo =
           ((values.length - 1 - index) * WINDOW_SECONDS[window]) / 24;
-        const label = `${ago(secondsAgo)}: ${value.toFixed(1)} s`;
+        const label = `${before(secondsAgo)}: ${formatDuration(value)}`;
         return (
           <span
             key={index}
@@ -221,14 +224,6 @@ const AGENT_TONE: Record<string, StatusTone> = {
   inactive: "neutral",
 };
 
-function clockOf(tx: TxRecord): string {
-  // Live rows carry ISO timestamps; fixture rows carry locale strings
-  // ("7/15/2026, 5:47:58 PM"). Render a short clock for both.
-  if (tx.time.includes("T")) return `${tx.time.slice(11, 16)} UTC`;
-  const clock = tx.time.split(", ")[1] ?? tx.time;
-  return clock.replace(/(\d+:\d+):\d+ (AM|PM)/, "$1 $2");
-}
-
 export function AgentHealthView({
   agent,
   displayName,
@@ -276,15 +271,15 @@ export function AgentHealthView({
         badges={
           <>
             {example ? (
-              <Tag title="Live data for this view isn't connected yet — showing example data.">
+              <StatusPill title="Live data for this view isn't connected yet — showing example data.">
                 Example data
-              </Tag>
+              </StatusPill>
             ) : null}
             <StatusPill dot tone={AGENT_TONE[meta.status] ?? "neutral"}>
               {String(meta.status).replace(/_/g, " ")}
             </StatusPill>
             {meta.families.map((family) => (
-              <Tag key={family}>{family}</Tag>
+              <StatusPill key={family}>{family}</StatusPill>
             ))}
           </>
         }
@@ -292,8 +287,8 @@ export function AgentHealthView({
           <p>
             {[
               meta.releaseTag &&
-                `${meta.releaseTag} · SDK ${meta.sdkVersion ?? "—"}`,
-              meta.repo !== "—" && meta.repo,
+                `${meta.releaseTag} · SDK ${meta.sdkVersion ?? "–"}`,
+              meta.repo !== "–" && meta.repo,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -337,21 +332,21 @@ export function AgentHealthView({
             return (
               <div key={stage.label} className="flex items-center">
                 {i > 0 ? (
-                  <div className="text-aomi-muted px-3 text-center type-meta">
+                  <div className="text-aomi-muted type-meta px-3 text-center">
                     <div>→</div>
-                    <div>{prev ? `${conv}%` : "—"}</div>
+                    <div>{prev ? `${conv}%` : "–"}</div>
                   </div>
                 ) : null}
-                <div className="bg-aomi-surface-2 min-w-28 rounded-control px-4 py-3 text-center">
+                <div className="bg-aomi-surface-2 rounded-control min-w-28 px-4 py-3 text-center">
                   <div className="type-title-page tabular-nums">
-                    {stage.value ?? "—"}
+                    {formatCount(stage.value)}
                   </div>
                   <div className="text-aomi-muted type-meta">{stage.label}</div>
                 </div>
               </div>
             );
           })}
-          <div className="text-aomi-muted ml-auto flex flex-col justify-center pl-4 type-meta">
+          <div className="text-aomi-muted type-meta ml-auto flex flex-col justify-center pl-4">
             {detail.funnelNote.map((note) => (
               <div key={note}>{note}</div>
             ))}
@@ -377,12 +372,13 @@ export function AgentHealthView({
         <Panel
           title={`Activity · ${window}`}
           right={
-            <span className="text-aomi-muted flex items-center gap-3 type-meta">
+            <span className="text-aomi-muted type-meta flex items-center gap-3">
               <span className="flex items-center gap-1">
-                <span className="size-2 rounded-control bg-aomi-success" /> chats
+                <span className="rounded-control bg-aomi-success size-2" />{" "}
+                chats
               </span>
               <span className="flex items-center gap-1">
-                <span className="bg-aomi-accent size-2 rounded-control" /> tool
+                <span className="bg-aomi-accent rounded-control size-2" /> tool
                 calls
               </span>
             </span>
@@ -397,9 +393,9 @@ export function AgentHealthView({
               { values: detail.chatsHourly, className: "fill-aomi-success" },
             ]}
           />
-          <div className="text-aomi-muted mt-1 flex justify-between type-label">
+          <div className="text-aomi-muted type-label mt-1 flex justify-between">
             {[1, 0.75, 0.5, 0.25, 0]
-              .map((fraction) => ago(seconds * fraction))
+              .map((fraction) => before(seconds * fraction))
               .map((label) => (
                 <span key={label}>{label}</span>
               ))}
@@ -407,29 +403,34 @@ export function AgentHealthView({
         </Panel>
         <Panel
           title="P95 turn latency"
-          right={<span className="text-aomi-muted type-meta">seconds · {window}</span>}
+          right={
+            <span className="text-aomi-muted type-meta">
+              seconds · {window}
+            </span>
+          }
         >
           <LatencyChart values={detail.p95Hourly} window={window} />
-          <div className="text-aomi-muted mt-1 flex justify-between type-label">
-            <span>{ago((seconds * 23) / 24)}</span>
+          <div className="text-aomi-muted type-label mt-1 flex justify-between">
+            <span>{before((seconds * 23) / 24)}</span>
             <span>
               peak{" "}
               {latencySamples.length
-                ? `${Math.max(...latencySamples).toFixed(1)} s`
-                : "—"}
+                ? formatDuration(Math.max(...latencySamples))
+                : "–"}
             </span>
             <span>Now</span>
           </div>
-          <p className="text-aomi-muted mt-2 type-meta">
-            {latencySamples.length} sample
-            {latencySamples.length === 1 ? "" : "s"} · Gaps mean no
+          <p className="text-aomi-muted type-meta mt-2">
+            {plural(latencySamples.length, "sample")} · Gaps mean no
             measurements.
           </p>
         </Panel>
         <Panel
           title="Credits per day"
           right={
-            <span className="text-aomi-muted type-meta">7d · from usage ledger</span>
+            <span className="text-aomi-muted type-meta">
+              7d · from usage ledger
+            </span>
           }
         >
           <BarChart
@@ -440,11 +441,11 @@ export function AgentHealthView({
               },
             ]}
           />
-          <div className="text-aomi-muted mt-1 flex justify-between type-label">
-            <span>{detail.creditsDaily.days[0] ?? "—"}</span>
+          <div className="text-aomi-muted type-label mt-1 flex justify-between">
+            <span>{detail.creditsDaily.days[0] ?? "–"}</span>
             <span>
-              {detail.creditsDaily.days.at(-1) ?? "—"} ·{" "}
-              {detail.creditsDaily.values.at(-1) ?? "—"}
+              {detail.creditsDaily.days.at(-1) ?? "–"} ·{" "}
+              {formatCredits(detail.creditsDaily.values.at(-1))}
             </span>
           </div>
         </Panel>
@@ -456,50 +457,67 @@ export function AgentHealthView({
         title={`Tools · ${window}`}
         right={
           <span className="text-aomi-muted type-meta">
-            {detail.toolsSummary} · click a row to open its trace in Logs
+            {detail.toolsSummary}
           </span>
         }
       >
-          <table className={dataTable.table}>
-            <thead className={dataTable.head}>
-              <tr>
-                <th className={dataTable.th}>Tool</th>
-                <th className={dataTable.th}>Calls</th>
-                <th className={dataTable.th}>Errors</th>
-                <th className={dataTable.th}>Error rate</th>
-                <th className={dataTable.th}>P95</th>
-                <th className={dataTable.th}>Last error</th>
-              </tr>
-            </thead>
-            <tbody className={dataTable.body}>
-              {detail.tools.length ? (
-                detail.tools.map((row) => (
-                  <tr
-                    key={row.tool}
-                    onClick={() => onOpenTrace(row.tool)}
-                    className={dataTable.rowInteractive}
+        <table className={dataTable.table}>
+          <thead className={dataTable.head}>
+            <tr>
+              <th className={dataTable.th}>Tool</th>
+              <th className={`${dataTable.th} text-right`}>Calls</th>
+              <th className={`${dataTable.th} text-right`}>Errors</th>
+              <th className={`${dataTable.th} text-right`}>Error rate</th>
+              <th className={`${dataTable.th} text-right`}>P95</th>
+              <th className={dataTable.th}>Last error</th>
+              <th className={`${dataTable.th} w-12`} />
+            </tr>
+          </thead>
+          <tbody className={dataTable.body}>
+            {detail.tools.length ? (
+              detail.tools.map((row) => (
+                <tr
+                  key={row.tool}
+                  onClick={() => onOpenTrace(row.tool)}
+                  className={dataTable.rowInteractive}
+                >
+                  <td className={`${dataTable.td} type-address`}>
+                    {/* The row's click, for the keyboard. */}
+                    <button type="button" className="rounded-chip text-left">
+                      {row.tool}
+                    </button>
+                  </td>
+                  <td className={`${dataTable.td} text-right tabular-nums`}>
+                    {formatCount(row.calls)}
+                  </td>
+                  <td className={`${dataTable.td} text-right tabular-nums`}>
+                    {formatCount(row.errors)}
+                  </td>
+                  <td
+                    className={`${dataTable.td} text-right font-medium tabular-nums ${row.bad ? "text-aomi-danger" : ""}`}
                   >
-                    <td className={`${dataTable.td} type-address`}>{row.tool}</td>
-                    <td className={dataTable.td}>{row.calls ?? "—"}</td>
-                    <td className={dataTable.td}>{row.errors ?? "—"}</td>
-                    <td
-                      className={`${dataTable.td} font-medium ${row.bad ? "text-aomi-danger" : ""}`}
-                    >
-                      {row.errorRate}
-                    </td>
-                    <td className={dataTable.td}>{row.p95}</td>
-                    <td className={`${dataTable.td} text-aomi-muted type-meta`}>{row.last}</td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={6} className="p-0">
-                    <EmptyState compact title="No tool calls in this window" />
+                    {row.errorRate}
+                  </td>
+                  <td className={`${dataTable.td} text-right tabular-nums`}>
+                    {row.p95}
+                  </td>
+                  <td className={`${dataTable.td} text-aomi-muted type-meta`}>
+                    {row.last}
+                  </td>
+                  <td className={dataTable.td}>
+                    <RowCaret />
                   </td>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={7} className="p-0">
+                  <EmptyState compact title="No tool calls in this window" />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </Panel>
 
       {/* Transactions + right column */}
@@ -508,52 +526,57 @@ export function AgentHealthView({
           table
           title="Recent transactions"
           right={
-            <span className="text-aomi-muted type-meta">
-              {detail.fees24h} · click a row to open it in Transactions
-            </span>
+            <span className="text-aomi-muted type-meta">{detail.fees24h}</span>
           }
         >
           {recentTx.length ? (
-              <table className={dataTable.table}>
-                <thead className={dataTable.head}>
-                  <tr>
-                    <th className={dataTable.th}>Time</th>
-                    <th className={dataTable.th}>Action</th>
-                    <th className={dataTable.th}>Chain</th>
-                    <th className={dataTable.th}>Status</th>
-                    <th className={dataTable.th}>Fee</th>
-                    <th className={dataTable.th}>Platform fee</th>
+            <table className={dataTable.table}>
+              <thead className={dataTable.head}>
+                <tr>
+                  <th className={dataTable.th}>Time</th>
+                  <th className={dataTable.th}>Action</th>
+                  <th className={dataTable.th}>Network</th>
+                  <th className={dataTable.th}>Status</th>
+                  <th className={`${dataTable.th} text-right`}>Fee</th>
+                  <th className={`${dataTable.th} text-right`}>Platform fee</th>
+                  <th className={`${dataTable.th} w-12`} />
+                </tr>
+              </thead>
+              <tbody className={dataTable.body}>
+                {recentTx.map((tx) => (
+                  <tr
+                    key={tx.id}
+                    onClick={() => onOpenTx(tx.id)}
+                    className={dataTable.rowInteractive}
+                  >
+                    <td className={`${dataTable.td} text-aomi-muted type-meta`}>
+                      {formatTime(tx.time)}
+                    </td>
+                    <td className={`${dataTable.td} max-w-64`}>
+                      <button
+                        type="button"
+                        className="rounded-chip block max-w-full truncate text-left"
+                      >
+                        {tx.description || "Transaction"}
+                      </button>
+                    </td>
+                    <td className={dataTable.td}>{tx.chain}</td>
+                    <td className={dataTable.td}>
+                      <TransactionStatus status={tx.status} />
+                    </td>
+                    <td className={`${dataTable.td} text-right tabular-nums`}>
+                      {tx.txFee ?? "–"}
+                    </td>
+                    <td className={`${dataTable.td} text-right tabular-nums`}>
+                      {tx.platformFee ?? "–"}
+                    </td>
+                    <td className={dataTable.td}>
+                      <RowCaret />
+                    </td>
                   </tr>
-                </thead>
-                <tbody className={dataTable.body}>
-                  {recentTx.map((tx) => (
-                    <tr
-                      key={tx.id}
-                      onClick={() => onOpenTx(tx.id)}
-                      className={dataTable.rowInteractive}
-                    >
-                      <td className={`${dataTable.td} text-aomi-muted type-meta`}>
-                        {clockOf(tx)}
-                      </td>
-                      <td className={`${dataTable.td} max-w-64 truncate`}>
-                        {tx.description}
-                      </td>
-                      <td className={dataTable.td}>{tx.chain}</td>
-                      <td className={dataTable.td}>
-                        <StatusPill tone={statusTone(tx.status)}>
-                          {tx.status}
-                        </StatusPill>
-                      </td>
-                      <td className={`${dataTable.td} type-address`}>
-                        {tx.txFee ?? "—"}
-                      </td>
-                      <td className={`${dataTable.td} type-address`}>
-                        {tx.platformFee ?? "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                ))}
+              </tbody>
+            </table>
           ) : (
             <EmptyState
               compact
@@ -565,7 +588,7 @@ export function AgentHealthView({
 
         <div className="flex flex-col gap-2">
           <Panel title="Lifecycle">
-            <dl className="space-y-1.5 type-row font-normal">
+            <dl className="type-row space-y-1.5 font-normal">
               {detail.lifecycle.map(([k, v]) => (
                 <div key={k} className="flex justify-between">
                   <dt className="text-aomi-muted">{k}</dt>
@@ -575,21 +598,25 @@ export function AgentHealthView({
             </dl>
           </Panel>
           <Panel title="Past deployments">
-            <div className="space-y-2 type-row font-normal">
+            <div className="type-row space-y-2 font-normal">
               {detail.releases.length ? (
                 detail.releases.map((release) => (
                   <div
                     key={release.id ?? release.tag}
                     className="flex items-center justify-between gap-2"
                   >
-                    <span className="min-w-0 truncate type-address">
+                    <span className="type-address min-w-0 truncate">
                       {release.tag}
                     </span>
-                    <span className="text-aomi-muted type-meta">{release.when}</span>
+                    <span className="text-aomi-muted type-meta">
+                      {release.when}
+                    </span>
                     {release.current ? (
                       <StatusPill tone="success">current</StatusPill>
                     ) : (
-                      <span className="text-aomi-muted type-meta">{release.note}</span>
+                      <span className="text-aomi-muted type-meta">
+                        {release.note}
+                      </span>
                     )}
                   </div>
                 ))
@@ -615,14 +642,14 @@ export function AgentHealthView({
             recentEvents.map((entry) => (
               <div
                 key={`${entry.at}-${entry.eventType}`}
-                className="flex items-baseline justify-between gap-3 type-row font-normal"
+                className="type-row flex items-baseline justify-between gap-3 font-normal"
               >
                 <span
                   className={`min-w-0 truncate ${entry.status === "error" ? "text-aomi-danger" : ""}`}
                 >
                   {entry.summary}
                 </span>
-                <span className="text-aomi-muted shrink-0 type-meta">
+                <span className="text-aomi-muted type-meta shrink-0">
                   {entry.eventType} · {entry.at}
                 </span>
               </div>

@@ -10,7 +10,7 @@ import {
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
 import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { StackIcon, WalletIcon } from "@/icons/ui-icons";
-import { EntityPicker } from "@/ui/aomi/entity-picker";
+import { Menu } from "@/ui/aomi/menu";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
 import { useAomiWalletKit } from "@/wallet/context";
 import { agentWalletsQuery } from "@/account/account-queries";
@@ -168,7 +168,7 @@ export function InputFields({
               onInput={onInput}
             />
           ) : i.type === "wallet" && !wallets.length ? (
-            <p className="type-meta">Link a wallet to use {i.name}.</p>
+            <p className="type-meta">Add a wallet to use {i.name}.</p>
           ) : i.type === "wallet" ? (
             <WalletField
               label={i.name}
@@ -195,11 +195,16 @@ export function InputFields({
               <div className="type-meta text-aomi-muted mb-1.5">
                 {inputLabel(i.name)}
               </div>
-              <EntityPicker
-                name={i.name}
-                label="chains"
-                icon={<StackIcon size={16} />}
-                placeholder="Choose network"
+              <Menu
+                look="field"
+                label={i.name}
+                search="chains"
+                placeholder={
+                  <>
+                    <StackIcon size={16} />
+                    Choose network
+                  </>
+                }
                 options={networks}
                 value={values[i.name] ?? ""}
                 onChange={(v) => onInput(i.name, v)}
@@ -236,12 +241,17 @@ export function WalletField({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="type-meta text-aomi-muted">{inputLabel(label)}</div>
-      <EntityPicker
-        name={label}
-        label="wallets"
+      <Menu
+        look="field"
+        label={label}
+        search="wallets"
         options={wallets}
-        icon={<WalletIcon size={16} />}
-        placeholder="Choose wallet"
+        placeholder={
+          <>
+            <WalletIcon size={16} />
+            Choose wallet
+          </>
+        }
         value={value}
         onChange={onChange}
       />
