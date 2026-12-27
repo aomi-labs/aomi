@@ -220,15 +220,18 @@ export function TransactionReview({
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
-  // A safety finding and a simulation warning can name the same risk.
+  const simulationFailed =
+    simulation?.status === "failed" ||
+    simulation?.guards.some((guard) => guard.status === "failed");
+  // The facts below say what the rules ask, unless it would fail anyway.
+  const asks = simulationFailed ? [] : (rules?.asks ?? []);
+  // A safety finding, a simulation warning and an ask can name the same risk.
   const warnings = [
     ...new Set([
       ...(request.transactionSafety?.assessment.findings ?? []).flatMap(
-        // The card already names a limited approval and its amount, and the
-        // rules already ask about a critical finding.
+        // The card already names a limited approval and its amount.
         (finding) =>
           finding.severity !== "info" &&
-          !(rules && finding.severity === "critical") &&
           finding.code !== "bounded_approval_exposure"
             ? finding.message
             : [],
@@ -240,10 +243,7 @@ export function TransactionReview({
           : []
         : visibleSimulationWarnings(simulation)),
     ]),
-  ];
-  const simulationFailed =
-    simulation?.status === "failed" ||
-    simulation?.guards.some((guard) => guard.status === "failed");
+  ].filter((warning) => !asks.some(({ detail }) => detail === warning));
   // The server's answer wins: it may allow a request whose simulation failed.
   const blocked =
     !recoveringExistingAttempt &&

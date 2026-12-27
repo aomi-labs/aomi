@@ -439,15 +439,22 @@ export class AccountRulesTransport {
     limits: readonly AomiRuleLimitUse[],
   ): Promise<AomiRulesChangeResult> {
     const held = await this.get(agentWalletId);
-    const now = held.rules.find(({ rule }) => rule.id === allow.id)?.rule;
+    // An ended rule covers nothing, so the review did not count it.
+    const now = held.rules.find(
+      ({ rule: { id, until } }) =>
+        id === allow.id && (until === undefined || until > Date.now() / 1000),
+    )?.rule;
     const reviewed = limits.find((line) => line.rule === allow.id);
-    if (Number(now?.limit?.amount ?? 0) !== Number(reviewed?.limit ?? 0))
+    if (
+      Boolean(now) !== Boolean(reviewed) ||
+      now?.limit?.amount !== reviewed?.limit
+    )
       throw new AomiApiError(
         409,
         RULE_ERROR_CODES.changed,
         "The rules changed since this request was reviewed",
       );
-    return this.save(held, now?.limit ? { ...now, limit: allow.limit } : allow);
+    return this.save(held, now ? { ...now, limit: allow.limit } : allow);
   }
 
   private write(

@@ -107,12 +107,13 @@ export function useApprovalStep() {
 /**
  * Saves the rule that lets `commit` go, for the agent wallet that signs it,
  * then runs `approve`. Only where that rule answers everything asked. One that
- * can't be saved says why and leaves the card open; a limit changed since the
- * review was drawn has it drawn again.
+ * can't be saved says why and leaves the card open. Once the rules moved, the
+ * review's own rule is no longer the one to save, so only `approve` is left.
  */
 function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   const aomi = useShellAomi();
   const agents = useDisplayQuery(agentWalletsQuery(aomi));
+  const [moved, setMoved] = useState(false);
   const { asks = [], limits = [] } = commit.rules ?? {};
   const allow = asks.length === 1 ? asks[0]!.allow : undefined;
   // A commit names its signer, not its agent wallet.
@@ -120,7 +121,7 @@ function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   const wallet = agents.data?.wallets.find((entry) =>
     entry.addresses.some(({ address }) => address.toLowerCase() === signer),
   );
-  if (!allow || !wallet || commit.state !== "awaiting_approval")
+  if (!allow || !wallet || moved || commit.state !== "awaiting_approval")
     return undefined;
   return async () => {
     try {
@@ -134,11 +135,12 @@ function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
     } catch (caught) {
       const code = rulesErrorCode(caught);
       if (code === "login_stale") throw caught;
-      if (code === "rules_changed")
-        throw new CommitStaleError(
-          "commit_version_conflict",
-          "The rules changed",
+      if (code === "rules_changed") {
+        setMoved(true);
+        throw new Error(
+          "Your rules changed since this was checked. Nothing was saved.",
         );
+      }
       throw new Error(
         rulesFailure(caught, "Couldn't save the rule. Try again."),
       );

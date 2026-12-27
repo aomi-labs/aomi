@@ -74,6 +74,8 @@ function useWalletRules(aomi: Aomi, id: string | undefined) {
   const [failed, setFailed] = useState(false);
   const [reads, setReads] = useState(0);
   const latest = useRef(0);
+  const wanted = useRef(id);
+  wanted.current = id;
   useEffect(() => {
     if (!id) return;
     const read = ++latest.current;
@@ -92,6 +94,7 @@ function useWalletRules(aomi: Aomi, id: string | undefined) {
     failed,
     reload: useCallback(() => setReads((count) => count + 1), []),
     set: useCallback((next: AomiWalletRules) => {
+      if (next.agent_wallet_id !== wanted.current) return;
       latest.current += 1;
       setRules(next);
     }, []),
@@ -239,6 +242,8 @@ export function RulesSettings({
       setForm(null);
       if (status !== "unchanged") setNotice("Saved");
     } catch (caught) {
+      // The form holds a rule as it was: it starts again from what is there now.
+      if (rulesErrorCode(caught) === "rules_changed") setForm(null);
       setError(
         rulesErrorCode(caught) === "login_stale" ? (
           <>

@@ -338,8 +338,13 @@ describe("TransactionReview labels", () => {
 
   const drain = "This gives a stranger your whole balance.";
   it("names a critical finding once: as a warning, or as what the rules ask", () => {
+    const base = transactions(1) as Extract<
+      WalletActionRequest,
+      { type: "execute_evm" }
+    >;
     const request = {
-      ...transactions(1),
+      ...base,
+      simulation: { ...base.simulation, warnings: [drain] },
       transactionSafety: {
         assessment: {
           coverage: "supported",
@@ -352,9 +357,12 @@ describe("TransactionReview labels", () => {
         authority: { eligibility: "eligible", reasonCode: "authority_valid" },
       },
     } as unknown as WalletActionRequest;
-    show(request);
-    expect(screen.getAllByText(drain)).toHaveLength(1);
-    cleanup();
+    // No rules, or rules that do not ask about it.
+    for (const rules of [undefined, { asks: [], limits: [] }]) {
+      show(request, { rules });
+      expect(screen.getAllByText(drain)).toHaveLength(1);
+      cleanup();
+    }
     show(request, {
       rules: {
         asks: [{ reason: "warning", title: "Warning", detail: drain }],

@@ -29,14 +29,15 @@ The SDK's `aomi.account.rules` reads and writes them:
 
 | Call                                          | Route                                              |
 | --------------------------------------------- | -------------------------------------------------- |
-| `get`, `change`, `revise`, `save`, `remove`   | `GET`/`POST /v1/account/agent-wallets/:id/rules`   |
+| `get`, `change`, `save`, `remove`, `allow`    | `GET`/`POST /v1/account/agent-wallets/:id/rules`   |
 | `history`                                     | `GET /v1/account/agent-wallets/:id/rules/history`  |
 | `catalog`                                     | `GET /v1/account/rules/catalog`                    |
 | `getChange`, `approveChange`, `declineChange` | `/v1/account/rule-changes/:id[/approve\|/decline]` |
 
-A write sends the full new list with the `revision` it read; `revise` reads
-again and retries once on `rules_changed`. `save` puts a rule in place of the
-one with its `id`, or adds it. Every signed-in connection reads rules. Only the
+A write sends the full new list with the `revision` it read, and fails with
+`rules_changed` when the rules moved since. `save` puts a rule in place of the
+one with its `id`, or adds it, in the rules as read. `allow` saves the rule a
+review offered, while the limit it raises is still the one reviewed. Every signed-in connection reads rules. Only the
 owner's own session (the Portal or a key-signed CLI session, `OWNER_SESSION` in
 `packages/account/src/policy.ts`) writes them. An OAuth `aomi:act` client
 proposes a change with `POST …/rules/propose`.
@@ -50,9 +51,9 @@ ten minutes. Each line of a change carries its `text`, whether it `loosens`, and
 the rule `before` and `after` it. The change card has one row per rule with the
 value before → after (amber when it gives more), and Decline and Approve rule
 change. It appears on `/rules/:id` and, when the agent filed the change, in the
-chat's To sign group. Only there is it laid out like a transaction to sign: with
-its steps (Proposed, Approve, Active), the wallet, and the exact lines behind
-"Rule checked".
+chat's To sign group. The wallet and the exact lines follow, behind "Rule
+checked", open when the change gives the agent more. In chat its steps
+(Proposed, Approve, Active) are on top.
 
 Settings › Rules has no approval step: a change the owner makes there is
 approved by saving it. It is written over the rules on screen: when they moved
@@ -79,8 +80,8 @@ buttons are Reject / Send transaction, or Reject / Approve once with an ask:
 approving once lets this commit through and changes no rule. When it is the only
 ask, its `allow` becomes a button ("Raise to 270 USDC a day", "Always allow this
 address") that saves the rule, approves the resulting change, then approves the
-commit. A limit changed since the review was drawn is not raised: the card is
-drawn again. A rule that can't be saved leaves nothing waiting; the card says
+commit. A limit changed since the review is not raised: the card says so and leaves
+Approve once. A rule that can't be saved leaves nothing waiting; the card says
 why and stays open. An MCP or OAuth session that approves a commit that asks gets 403
 `commit_approval_forbidden`. A simulation's `positions` appear under "What
 changes", and the balance rows of a position's own tokens are hidden.

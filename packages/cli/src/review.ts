@@ -137,7 +137,12 @@ export class Card {
       if (finding.severity !== "info") this.lines.push(`! ${finding.message}`);
     this.lines.push(...this.asks.map((line) => `! ${line}`));
     if (!this.whole) this.lines.push("! Review this on the sign page");
-    this.lines = [...metaLines(view), ...this.lines].map(plain);
+    // A finding, a simulation warning and an ask can name the same risk.
+    this.lines = [...metaLines(view), ...this.lines]
+      .map(plain)
+      .filter(
+        (line, at, all) => !line.startsWith("! ") || all.indexOf(line) === at,
+      );
   }
 
   /** `all 3` for a batch. */
@@ -269,9 +274,9 @@ export class Card {
             }`,
       );
     for (const change of simulation.positions ?? []) {
-      const delta = positionDelta(change) ?? "?";
+      const delta = positionDelta(change) ?? this.missing("?");
       this.lines.push(
-        `${change.side === "debt" ? "debt" : "position"} ${change.label}: ${delta.startsWith("-") ? "" : "+"}${delta} ${change.symbol ?? ""}`,
+        `${change.side === "debt" ? "debt" : "position"} ${change.label}: ${/^\d/.test(delta) ? "+" : ""}${delta} ${change.symbol ?? ""}`,
       );
     }
     this.lines.push(

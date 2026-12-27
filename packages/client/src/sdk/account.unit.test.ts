@@ -376,7 +376,10 @@ describe("aomi.account", () => {
             rules([any, { ...uni, limit: { amount: "50", per: "day" } }]),
           ),
         )
-        .mockReturnValueOnce(Response.json(rules([any]))),
+        .mockReturnValueOnce(Response.json(rules([any])))
+        .mockReturnValueOnce(
+          Response.json(rules([{ ...any, until: 4_000_000_000 }])),
+        ),
       "POST /v1/account/agent-wallets/aw_1/rules": () =>
         Response.json({ status: "waiting", rules: rules([any, named]) }),
     });
@@ -399,9 +402,13 @@ describe("aomi.account", () => {
       rules: [any, { ...named, limit: raised.limit }],
       revision: 2,
     });
-    // Lowered or removed since: nothing is written.
+    // Lowered or removed since, or a grant added where there was none:
+    // nothing is written.
     for (const _ of ["lowered", "removed"])
       await expect(allow()).rejects.toMatchObject({ code: "rules_changed" });
+    await expect(
+      aomi.account.rules.allow("aw_1", any, []),
+    ).rejects.toMatchObject({ code: "rules_changed" });
     expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
   });
 
