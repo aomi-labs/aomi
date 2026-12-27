@@ -113,8 +113,8 @@ export type AomiWalletRules = {
   /** Unix seconds while the agent stopped the wallet. */
   stopped_until: number | null;
   pending: AomiRuleChange | null;
-  /** The caller's own connection's ask mode on this wallet. */
-  ask_mode: AomiAskMode;
+  /** The caller's own connection's ask mode on this wallet; only on a read. */
+  ask_mode?: AomiAskMode;
 };
 
 /** A field left out keeps its current value. `rules` is the full new list. */
@@ -246,19 +246,20 @@ export function positionDelta(
 }
 
 /**
- * The words of the button that saves an ask's `allow`: `Raise to 270 USDC a
- * day` over a rule, `Allow this address` for a new one, else `Allow this`.
+ * The words of the button that saves an ask's `allow` for good: `Raise to 270
+ * USDC a day` over a rule, else `Always allow this address` or `Always allow
+ * this`.
  */
 export function allowLabel(ask: AomiRuleAsk, symbol?: string): string | null {
   const rule = ask.allow;
   if (!rule) return null;
-  if (ask.reason === "new_address") return "Allow this address";
+  if (ask.reason === "new_address") return "Always allow this address";
   if (ask.reason === "over_rule" && rule.limit)
     return `Raise to ${rule.limit.amount} ${rule.symbol ?? symbol ?? ""} ${perWords(rule.limit.per)}`.replace(
       /\s+/g,
       " ",
     );
-  return "Allow this";
+  return "Always allow this";
 }
 
 /** `rules` with `rule` in place of the one with its id, or added. */
@@ -340,7 +341,7 @@ export function parseWalletRules(value: unknown): AomiWalletRules {
     }),
     stopped_until: numberOrNull(record.stopped_until),
     pending: asRecord(record.pending) ? parseRuleChange(record.pending) : null,
-    ask_mode: askModeOf(record.ask_mode),
+    ...(record.ask_mode ? { ask_mode: askModeOf(record.ask_mode) } : {}),
   };
 }
 
@@ -415,49 +416,48 @@ export class AccountRulesTransport {
   }
 
   /**
-   * Change the rules from what they are now: read, `build` the request,
-   * write it at the revision read; once more when they moved meanwhile.
+   * Add `rule` to the rules as read in `held`, or put it in place of the one
+   * with its id. Fails with `rules_changed` when they moved since.
    */
-  async revise(
+  save(held: AomiWalletRules, rule: AomiRule) {
+    return this.write(held, (rules) => withRule(rules, rule));
+  }
+
+  /** Remove the rule with this id from the rules as read in `held`. */
+  remove(held: AomiWalletRules, id: string) {
+    return this.write(held, (rules) => withoutRule(rules, id));
+  }
+
+  /**
+   * Save the rule that lets a reviewed request go: a new one, or the limit the
+   * request went over (one of the review's `limits`), raised. Fails with
+   * `rules_changed` when that limit is no longer the one reviewed.
+   */
+  async allow(
     agentWalletId: string,
-    build: (held: AomiWalletRules) => AomiRulesChangeRequest,
+    allow: AomiRule,
+    limits: readonly AomiRuleLimitUse[],
   ): Promise<AomiRulesChangeResult> {
-    for (let attempt = 0; ; attempt += 1) {
-      const held = await this.get(agentWalletId);
-      try {
-        return await this.change(agentWalletId, {
-          ...build(held),
-          revision: held.revision,
-        });
-      } catch (error) {
-        if (
-          attempt > 0 ||
-          !(error instanceof AomiApiError) ||
-          error.code !== RULE_ERROR_CODES.changed
-        )
-          throw error;
-      }
-    }
+    const held = await this.get(agentWalletId);
+    const now = held.rules.find(({ rule }) => rule.id === allow.id)?.rule;
+    const reviewed = limits.find((line) => line.rule === allow.id);
+    if (Number(now?.limit?.amount ?? 0) !== Number(reviewed?.limit ?? 0))
+      throw new AomiApiError(
+        409,
+        RULE_ERROR_CODES.changed,
+        "The rules changed since this request was reviewed",
+      );
+    return this.save(held, now?.limit ? { ...now, limit: allow.limit } : allow);
   }
 
-  /** Add `rule`, or put it in place of the one with its id. */
-  save(agentWalletId: string, rule: AomiRule) {
-    return this.revise(agentWalletId, (held) => ({
-      rules: withRule(
-        held.rules.map((view) => view.rule),
-        rule,
-      ),
-    }));
-  }
-
-  /** Remove the rule with this id. */
-  remove(agentWalletId: string, id: string) {
-    return this.revise(agentWalletId, (held) => ({
-      rules: withoutRule(
-        held.rules.map((view) => view.rule),
-        id,
-      ),
-    }));
+  private write(
+    held: AomiWalletRules,
+    edit: (rules: AomiRule[]) => AomiRule[],
+  ) {
+    return this.change(held.agent_wallet_id, {
+      rules: edit(held.rules.map(({ rule }) => rule)),
+      revision: held.revision,
+    });
   }
 
   /**

@@ -472,7 +472,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
           { value: "no", label: "Cancel" },
           {
             value: "yes",
-            label: `${{ approve: "Approve", sign: "Sign", reject: "Reject" }[action]}${card.scope}`,
+            label: `${{ approve: card.asks.length ? "Approve once" : "Approve", sign: "Sign", reject: "Reject" }[action]}${card.scope}`,
             description: `with ${short(card.view.signer)}`,
           },
         ],
@@ -1148,7 +1148,10 @@ function commitBox(card: Card, local: boolean, width: number): string[] {
         ...(!card.whole
           ? []
           : approves
-            ? [key("a", "Approve"), key("r", "Reject")]
+            ? [
+                key("a", card.asks.length ? "Approve once" : "Approve"),
+                key("r", "Reject"),
+              ]
             : [...(local ? [key("s", "Sign")] : []), key("r", "Reject")]),
         key("o", "Open sign page"),
       ].join("   "),

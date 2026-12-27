@@ -34,6 +34,7 @@ import { useAomiSession, type AomiSessionStatus } from "./aomi-session-bridge";
 /** Tab ids are stable deep-link keys. */
 import {
   SettingsNavContext,
+  type OpenSettings,
   type RuleFocus,
   type SettingsTab,
 } from "./settings-events";
@@ -167,7 +168,7 @@ export function SettingsModal({
   initialTab?: SettingsTab;
   /** The open tab, for a host that keeps it in its URL. */
   tab?: SettingsTab;
-  onTabChange?: (tab: SettingsTab) => void;
+  onTabChange?: OpenSettings;
   /** The wallet the Rules tab opens on. */
   ruleFocus?: RuleFocus;
   accountOnly?: boolean;
@@ -177,6 +178,7 @@ export function SettingsModal({
     accountOnly ? "account" : initialTab,
   );
   const tab = controlled ?? own;
+  const [focus, setFocus] = useState(ruleFocus);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) onClose();
@@ -188,9 +190,10 @@ export function SettingsModal({
   const adapter = useAomiWalletKit();
   const [visited, setVisited] = useState<SettingsTab[]>([tab]);
   if (!visited.includes(tab)) setVisited([...visited, tab]);
-  const selectTab = (next: SettingsTab) => {
+  const selectTab: OpenSettings = (next, on) => {
     setOwn(next);
-    onTabChange?.(next);
+    if (on) setFocus(on);
+    onTabChange?.(next, on);
   };
   const hadSession = useRef(status === "ready");
   useEffect(() => {
@@ -281,7 +284,7 @@ export function SettingsModal({
               <Suspense
                 fallback={<LoadingRows label="Loading rules" rows={4} />}
               >
-                <RulesSettings active={tab === "rules"} focus={ruleFocus} />
+                <RulesSettings active={tab === "rules"} focus={focus} />
               </Suspense>
             ) : (
               <BillingSettings initialTopUp={initialTopUp} />

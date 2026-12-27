@@ -945,7 +945,7 @@ describe("CommitSignPanel · approvals", () => {
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
   });
 
-  it("shows a request over a rule with Approve once, and raises the rule before approving", async () => {
+  it("shows a request over a rule with Approve once, and raises the rule, then approves both", async () => {
     const rule = {
       id: "spend:app:uniswap:usdc",
       action: "spend",
@@ -965,7 +965,19 @@ describe("CommitSignPanel · approvals", () => {
       pending: null,
       ask_mode: "ask_aomi",
     };
+    const pending = {
+      id: "change-1",
+      agent_wallet_id: "g-1",
+      wallet_name: "Trading",
+      lines: [
+        { text: "200 → 270", loosens: true, before: rule, after: raised },
+      ],
+      state: "awaiting_owner",
+      proposed_by: "portal",
+      expires_at: 4_000_000_000,
+    };
     const saved: unknown[] = [];
+    const order: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -985,7 +997,15 @@ describe("CommitSignPanel · approvals", () => {
         if (path.endsWith("/g-1/rules")) {
           if (init?.method !== "POST") return Response.json(rules);
           saved.push(JSON.parse(String(init.body)));
-          return Response.json({ status: "applied", rules });
+          order.push("save");
+          return Response.json({
+            status: "waiting",
+            rules: { ...rules, pending },
+          });
+        }
+        if (path.endsWith("/rule-changes/change-1/approve")) {
+          order.push("approve change");
+          return Response.json(rules);
         }
         return Response.json({ connections: [] });
       }),
@@ -1033,6 +1053,7 @@ describe("CommitSignPanel · approvals", () => {
     await waitFor(() =>
       expect(saved).toEqual([{ rules: [raised], revision: 3 }]),
     );
+    await waitFor(() => expect(order).toEqual(["save", "approve change"]));
     await waitFor(() =>
       expect(writes.map((write) => write.path)).toEqual([
         expect.stringContaining("/approve"),
@@ -1067,6 +1088,7 @@ describe("CommitSignPanel · approvals", () => {
       pending,
       ask_mode: "ask_client",
     };
+    const declined = vi.fn();
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1089,6 +1111,10 @@ describe("CommitSignPanel · approvals", () => {
           );
         if (path.endsWith("/rule-changes/change-1/approve"))
           return Response.json({ error: "login_stale" }, { status: 403 });
+        if (path.endsWith("/rule-changes/change-1/decline")) {
+          declined();
+          return Response.json({ ...rules, pending: null });
+        }
         return Response.json({ connections: [] });
       }),
     );
@@ -1109,12 +1135,14 @@ describe("CommitSignPanel · approvals", () => {
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Allow this address" }),
+      await screen.findByRole("button", { name: "Always allow this address" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Saving a rule needs a recent sign-in. Sign in again",
     );
     expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
+    // The rule nobody could approve is not left waiting.
+    expect(declined).toHaveBeenCalledOnce();
     expect(writes).toEqual([]);
   });
 

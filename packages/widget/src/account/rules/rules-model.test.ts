@@ -43,9 +43,12 @@ describe("a rule's form", () => {
     expect(
       draftRule({ ...emptyDraft(), token: "usdc", amount: "0" }),
     ).toBeNull();
+    // A comma is a decimal point to some and a thousands mark to others.
+    for (const amount of ["1,5", "1,200"])
+      expect(draftRule({ ...emptyDraft(), token: "usdc", amount })).toBeNull();
     expect(
-      draftRule({ ...emptyDraft(), token: "usdc", amount: "1,200" })?.limit,
-    ).toEqual({ amount: "1200", per: "day" });
+      draftRule({ ...emptyDraft(), token: "usdc", amount: "1.5" })?.limit,
+    ).toEqual({ amount: "1.5", per: "day" });
   });
 
   it("reads as one sentence", () => {
@@ -83,6 +86,10 @@ describe("a rule change", () => {
     ["Raise Aave limit", [line({ before: DAILY, after: raised })]],
     ["Lower Aave limit", [line({ before: raised, after: DAILY })]],
     ["Add Aave rule", [line({ after: DAILY })]],
+    [
+      "Change any app rule",
+      [line({ before: DEFAULT, after: { ...DEFAULT, until: 1_800_000_000 } })],
+    ],
     ["Remove any app rule", [line({ before: DEFAULT })]],
     ["Instant for Claude", [line({ text: "Instant for Claude" })]],
     [

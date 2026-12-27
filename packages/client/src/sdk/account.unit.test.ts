@@ -343,70 +343,66 @@ describe("aomi.account", () => {
     ]);
   });
 
-  it("saves a rule over the one with its id, reading again when the rules moved", async () => {
-    const rules = (revision: number, amount: string) => ({
-      agent_wallet_id: "aw_1",
-      wallet_name: "Trading",
-      revision,
-      rules: [
-        {
-          rule: { id: "any", place: { kind: "any_app" } },
-          label: "Any app",
-          sentence: "Use any token without a limit in any app.",
-          used: "0",
-          held: "0",
-        },
-        {
-          rule: {
-            id: "uni",
-            action: "spend",
-            token: "usdc",
-            limit: { amount, per: "day" },
-            place: { kind: "app", id: "uniswap" },
-          },
-          label: `Uniswap · ${amount} USDC a day`,
-          sentence: "",
-          used: "120",
-          held: "0",
-        },
-      ],
-      stopped_until: null,
-      pending: null,
-      ask_mode: "ask_aomi",
-    });
-    const write = vi
-      .fn()
-      .mockReturnValueOnce(
-        Response.json({ error: "rules_changed" }, { status: 409 }),
-      )
-      .mockReturnValueOnce(
-        Response.json({ status: "waiting", rules: rules(4, "200") }),
-      );
-    const read = vi
-      .fn()
-      .mockReturnValueOnce(Response.json(rules(2, "200")))
-      .mockReturnValueOnce(Response.json(rules(3, "200")));
-    const { aomi, calls } = backend({
-      "GET /v1/account/agent-wallets/aw_1/rules": read,
-      "POST /v1/account/agent-wallets/aw_1/rules": write,
-    });
-    const raised = {
+  it("raises the limit a request went over, and only while it is the one reviewed", async () => {
+    const uni = {
       id: "uni",
       action: "spend" as const,
       token: "usdc",
-      limit: { amount: "270", per: "day" as const },
+      limit: { amount: "200", per: "day" as const },
       place: { kind: "app" as const, id: "uniswap" },
     };
+    const any = { id: "any", place: { kind: "any_app" as const } };
+    const rules = (held: object[]) => ({
+      agent_wallet_id: "aw_1",
+      wallet_name: "Trading",
+      revision: 2,
+      rules: held.map((rule) => ({
+        rule,
+        label: "",
+        sentence: "",
+        used: "0",
+        held: "0",
+      })),
+      stopped_until: null,
+      pending: null,
+    });
+    const named = { ...uni, name: "Swaps" };
+    const { aomi, calls } = backend({
+      "GET /v1/account/agent-wallets/aw_1/rules": vi
+        .fn()
+        .mockReturnValueOnce(Response.json(rules([any, named])))
+        .mockReturnValueOnce(
+          Response.json(
+            rules([any, { ...uni, limit: { amount: "50", per: "day" } }]),
+          ),
+        )
+        .mockReturnValueOnce(Response.json(rules([any]))),
+      "POST /v1/account/agent-wallets/aw_1/rules": () =>
+        Response.json({ status: "waiting", rules: rules([any, named]) }),
+    });
+    const raised = { ...uni, limit: { amount: "270", per: "day" as const } };
+    const reviewed = [
+      {
+        rule: "uni",
+        label: "",
+        symbol: "USDC",
+        limit: "200",
+        used: "120",
+        adds: "150",
+      },
+    ];
+    const allow = () => aomi.account.rules.allow("aw_1", raised, reviewed);
 
-    await expect(
-      aomi.account.rules.save("aw_1", raised),
-    ).resolves.toMatchObject({ status: "waiting" });
-    const sent = calls.at(-1)?.body as { revision: number; rules: unknown[] };
-    expect(sent.revision).toBe(3);
-    expect(sent.rules).toEqual([
-      { id: "any", place: { kind: "any_app" } },
-      raised,
-    ]);
+    await expect(allow()).resolves.toMatchObject({ status: "waiting" });
+    // Only the amount moves: the name given meanwhile stays.
+    expect(calls.at(-1)?.body).toEqual({
+      rules: [any, { ...named, limit: raised.limit }],
+      revision: 2,
+    });
+    // Lowered or removed since: nothing is written.
+    for (const _ of ["lowered", "removed"])
+      await expect(allow()).rejects.toMatchObject({ code: "rules_changed" });
+    expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
   });
 
   it("reads credits and the statement", async () => {

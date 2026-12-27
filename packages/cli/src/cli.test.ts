@@ -1345,6 +1345,7 @@ describe("aomi tx", () => {
             reason: "over_rule",
             title: "Above your rule · 70 USDC over",
             detail: "120 used today · 80 USDC fits now",
+            allow: { id: "spend:app:uniswap:usdc" },
           },
         ],
         limits: [
@@ -1362,7 +1363,7 @@ describe("aomi tx", () => {
     const { code, stderr } = await tx("approve", ...yes);
     expect(code).toBe(3);
     expect(stderr).toContain(
-      "Over your rule: Uniswap · 200 USDC a day\n120 used today, 80 USDC fits now",
+      "! Over your rule: Uniswap · 200 USDC a day\n! 120 used today, 80 USDC fits now",
     );
     expect(stderr).toContain("It asks you: approve it in a terminal");
     expect(wrote()).toEqual([]);
@@ -2062,13 +2063,13 @@ describe("aomi rules", () => {
     },
   );
 
-  it("says the rules changed when the write is refused again after the SDK's one retry", async () => {
+  it("says the rules changed when they moved since it read them, and writes over nothing", async () => {
     routes[paths.write] = () =>
       Response.json({ error: "rules_changed" }, { status: 409 });
     const { code, stderr } = await rules("add", JSON.stringify(raised));
     expect(code).toBe(1);
     expect(stderr).toContain("the rules changed: aomi rules");
-    expect(written()).toHaveLength(2);
+    expect(written()).toHaveLength(1);
   });
 
   it("files a change that gives more, and approves it too with --yes", async () => {
@@ -2099,7 +2100,24 @@ describe("aomi rules", () => {
       requests
         .filter((request) => request.key === paths.propose)
         .map((request) => JSON.parse(request.body)),
-    ).toEqual([{ set: [raised] }, { remove: [ID] }]);
+    ).toEqual([{ set: [raised], remove: [ID] }, { remove: [ID] }]);
+  });
+
+  it("keeps the filed change in --json when --yes can't approve it", async () => {
+    routes[paths.write] = { status: "waiting", rules: waiting };
+    routes[paths.approve] = () =>
+      Response.json({ error: "scope_denied" }, { status: 403 });
+    const { code, stdout } = await rules(
+      "add",
+      JSON.stringify(raised),
+      "--yes",
+      "--json",
+    );
+    expect(code).toBe(3);
+    expect(JSON.parse(stdout)).toMatchObject({
+      status: "waiting",
+      change_id: CHANGE,
+    });
   });
 
   it("removes a rule by id, and refuses one the wallet doesn't hold", async () => {

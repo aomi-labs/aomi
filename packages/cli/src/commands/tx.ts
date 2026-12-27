@@ -19,7 +19,7 @@ import {
   usage,
   type ConnectFlags,
 } from "../context";
-import { askLines, Card } from "../review";
+import { Card } from "../review";
 import { loadState } from "../state";
 
 type Flags = ConnectFlags & { json?: boolean };
@@ -102,9 +102,7 @@ type Decide = Flags & { yes?: boolean; version?: number };
 /** Show the commit; one this card can't show whole is decided on its page. */
 function shown(handle: CommitHandle): Card {
   const card = new Card(handle.view, handle.review);
-  [...card.lines, card.guard, ...askLines(card.view)].forEach((line) =>
-    err(line),
-  );
+  [...card.lines, card.guard].forEach((line) => err(line));
   if (!card.whole)
     throw new CliError(
       `Review this on the sign page: ${card.view.sign_url}`,
@@ -120,7 +118,7 @@ function shown(handle: CommitHandle): Card {
  */
 async function agreed(flags: Decide, verb: string, card: Card): Promise<void> {
   const { version } = card.view;
-  if (verb === "Approve" && askLines(card.view).length) {
+  if (verb === "Approve" && card.asks.length) {
     if (!process.stdin.isTTY)
       throw new CliError(
         `It asks you: approve it in a terminal or at ${card.view.sign_url}`,

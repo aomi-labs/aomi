@@ -299,6 +299,54 @@ describe("a message", () => {
   });
 });
 
+it("shows what the rules ask, and what a debt grows by", () => {
+  const card = new Card(
+    view({
+      rules: {
+        asks: [
+          {
+            reason: "over_rule",
+            title: "Above your rule",
+            detail: "120 used today · 80 USDC fits now",
+            allow: { id: "b" },
+          },
+        ],
+        limits: ["a", "b"].map((rule) => ({
+          rule,
+          label: `Rule ${rule}`,
+          symbol: "USDC",
+          limit: "200",
+          used: "120",
+          adds: "150",
+        })),
+      },
+    }),
+    evm([leg(transfer)], {
+      positions: [
+        {
+          app: "aave",
+          id: "usdc",
+          label: "USDC borrowed",
+          chain: "eip155:8453",
+          side: "debt",
+          asset: USDC,
+          symbol: "USDC",
+          decimals: 6,
+          before: "0",
+          after: "5000000",
+        },
+      ],
+    }),
+  );
+  expect(card.asks).toEqual([
+    "Over your rule: Rule b",
+    "120 used today, 80 USDC fits now",
+  ]);
+  const text = card.lines.join("\n");
+  expect(text).toContain("! Over your rule: Rule b");
+  expect(text).toContain("debt USDC borrowed: +5 USDC");
+});
+
 it("draws nothing a terminal acts on", () => {
   const { text } = open(evm([leg(transfer, "Pay\u001b[2K‮")]));
   expect(text).not.toMatch(/[\u001b‮]/);

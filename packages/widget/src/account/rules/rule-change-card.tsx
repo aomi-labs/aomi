@@ -42,9 +42,9 @@ export const approveOwnChange = (
   });
 
 /**
- * One waiting rule change: each rule before and after, Decline and Approve.
- * In chat it is laid out like a transaction to sign, with its steps, the
- * wallet and the exact lines; `/rules/:id` shows the change alone.
+ * One waiting rule change, laid out like a transaction to sign: each rule
+ * before and after, the wallet, the exact lines (open when they give the agent
+ * more), Decline and Approve. In chat its steps are on top.
  */
 export function RuleChangeCard({
   change,
@@ -120,11 +120,12 @@ export function RuleChangeCard({
 
   const stale = rulesErrorCode(failure) === "login_stale";
   const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
-  const [open, setOpen] = useState(false);
+  const [choice, setOpen] = useState<boolean>();
   const linesId = useId();
   const rows = changeRows(change, catalog);
   const title = changeTitle(change, catalog);
   const loosens = change.lines.some((line) => line.loosens);
+  const open = choice ?? loosens;
   const chains = [...new Set(rows.flatMap((row) => row.rule?.chains ?? []))];
   const label: [string, string] =
     busy === "approve"
@@ -172,55 +173,50 @@ export function RuleChangeCard({
           />
         </div>
       ) : (
-        <div className="flex items-baseline gap-3">
-          {heading}
-          {expiry}
-        </div>
+        <div className="flex">{heading}</div>
       )}
       <ChangeRows rows={rows} catalog={catalog} />
-      {inChat ? (
-        <div className="type-meta flex min-w-0 flex-col">
-          <p className="flex h-7 min-w-0 items-center gap-3 whitespace-nowrap">
-            <span className={factIcon}>
-              <BrandMark brand={AGENT_WALLET} size={16} box={16} />
-            </span>
-            <span
-              className="text-aomi-fg min-w-0 flex-1 truncate font-medium"
-              title={change.wallet_name}
-            >
-              {change.wallet_name}
-            </span>
-            {expiry}
-          </p>
-          <CheckLine
-            checks={{
-              parts: [
-                ["Rule checked", "Checked"],
-                loosens
-                  ? ["Gives the agent more", "More access"]
-                  : ["Gives the agent no more", "No more access"],
-              ],
-              tone: loosens ? "warning" : "success",
-              layers: 3,
-            }}
-            open={open}
-            onToggle={() => setOpen(!open)}
-            controls={linesId}
-          />
-          <Fold open={open} keep>
-            <ul
-              id={linesId}
-              className="text-aomi-muted flex flex-col gap-1 pt-1 pl-9"
-            >
-              {change.lines.map((line, index) => (
-                <li key={index} className="break-words">
-                  {line.text}
-                </li>
-              ))}
-            </ul>
-          </Fold>
-        </div>
-      ) : null}
+      <div className="type-meta flex min-w-0 flex-col">
+        <p className="flex h-7 min-w-0 items-center gap-3 whitespace-nowrap">
+          <span className={factIcon}>
+            <BrandMark brand={AGENT_WALLET} size={16} box={16} />
+          </span>
+          <span
+            className="text-aomi-fg min-w-0 flex-1 truncate font-medium"
+            title={change.wallet_name}
+          >
+            {change.wallet_name}
+          </span>
+          {expiry}
+        </p>
+        <CheckLine
+          checks={{
+            parts: [
+              ["Rule checked", "Checked"],
+              loosens
+                ? ["Gives the agent more", "More access"]
+                : ["Gives the agent no more", "No more access"],
+            ],
+            tone: loosens ? "warning" : "success",
+            layers: 3,
+          }}
+          open={open}
+          onToggle={() => setOpen(!open)}
+          controls={linesId}
+        />
+        <Fold open={open} keep>
+          <ul
+            id={linesId}
+            className="text-aomi-muted flex flex-col gap-1 pt-1 pl-9"
+          >
+            {change.lines.map((line, index) => (
+              <li key={index} className="break-words">
+                {line.text}
+              </li>
+            ))}
+          </ul>
+        </Fold>
+      </div>
       {failure && !stale ? (
         <Notice>{rulesFailure(failure, "Couldn’t do that. Try again.")}</Notice>
       ) : null}

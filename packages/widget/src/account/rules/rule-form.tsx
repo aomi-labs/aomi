@@ -340,9 +340,11 @@ export function RuleForm({
           <p role="status" className="type-control text-aomi-muted mt-3">
             {rule || !per
               ? draftSentence(draft, catalog)
-              : draft.token
-                ? `Enter a limit in ${draft.symbol ?? "the token"}.`
-                : "Enter a limit and pick its token."}
+              : draft.amount.includes(",")
+                ? "Use a point for decimals, like 1.5."
+                : draft.token
+                  ? `Enter a limit in ${draft.symbol ?? "the token"}.`
+                  : "Enter a limit and pick its token."}
           </p>
         </div>
 

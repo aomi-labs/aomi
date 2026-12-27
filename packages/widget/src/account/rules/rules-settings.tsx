@@ -73,16 +73,17 @@ function useWalletRules(aomi: Aomi, id: string | undefined) {
   const [rules, setRules] = useState<AomiWalletRules | null>(null);
   const [failed, setFailed] = useState(false);
   const [reads, setReads] = useState(0);
+  const latest = useRef(0);
   useEffect(() => {
     if (!id) return;
-    let live = true;
+    const read = ++latest.current;
     setFailed(false);
     aomi.account.rules.get(id).then(
-      (next) => live && setRules(next),
-      () => live && setFailed(true),
+      (next) => read === latest.current && setRules(next),
+      () => read === latest.current && setFailed(true),
     );
     return () => {
-      live = false;
+      latest.current += 1;
     };
   }, [aomi, id, reads]);
   const shown = rules?.agent_wallet_id === id ? rules : null;
@@ -90,7 +91,10 @@ function useWalletRules(aomi: Aomi, id: string | undefined) {
     rules: shown,
     failed,
     reload: useCallback(() => setReads((count) => count + 1), []),
-    set: setRules,
+    set: useCallback((next: AomiWalletRules) => {
+      latest.current += 1;
+      setRules(next);
+    }, []),
   };
 }
 
@@ -132,6 +136,9 @@ export function RulesSettings({
     [agents.data],
   );
   const [picked, setPicked] = useState(focus?.wallet);
+  useEffect(() => {
+    if (focus) setPicked(focus.wallet);
+  }, [focus]);
   const wallet =
     wallets.find((one) => one.id === picked) ?? wallets[0] ?? undefined;
   const held = useWalletRules(aomi, wallet?.id);
@@ -141,7 +148,10 @@ export function RulesSettings({
   const [chain, setChain] = useState("");
   const [query, setQuery] = useState("");
   const [app, setApp] = useState("");
-  const [history, setHistory] = useState<AomiRuleHistoryLine[] | null>(null);
+  const [history, setHistory] = useState<
+    AomiRuleHistoryLine[] | "failed" | null
+  >(null);
+  const [historyReads, setHistoryReads] = useState(0);
   const [positions, setPositions] = useState<RulePosition[]>([]);
   const [form, setForm] = useState<RuleDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -162,12 +172,12 @@ export function RulesSettings({
     let live = true;
     aomi.account.rules.history(wallet.id).then(
       (next) => live && setHistory(next),
-      () => live && setHistory([]),
+      () => live && setHistory("failed"),
     );
     return () => {
       live = false;
     };
-  }, [aomi, tab, wallet?.id]);
+  }, [aomi, tab, wallet?.id, historyReads]);
 
   // Take out can name one of the wallet's own positions.
   const addresses = wallet?.addresses.map((one) => one.address).join(",");
@@ -252,14 +262,18 @@ export function RulesSettings({
       setSaving(false);
     }
   };
+  // Written over the rules shown here: ones changed elsewhere since are read
+  // again, not overwritten.
   const save = (rule: AomiRule) =>
+    rules &&
     void run(
-      () => aomi.account.rules.save(wallet.id, rule),
+      () => aomi.account.rules.save(rules, rule),
       "Couldn’t save that rule. Try again.",
     );
   const remove = (id: string) =>
+    rules &&
     void run(
-      () => aomi.account.rules.remove(wallet.id, id),
+      () => aomi.account.rules.remove(rules, id),
       "Couldn’t delete that rule. Try again.",
     );
 
@@ -282,6 +296,7 @@ export function RulesSettings({
         <Menu
           label="Wallet"
           align="end"
+          disabled={saving}
           value={wallet.id}
           trigger={
             <>
@@ -398,7 +413,13 @@ export function RulesSettings({
           <LoadingRows label="Loading rules" />
         )
       ) : tab === "History" ? (
-        <RuleHistory lines={history} />
+        history === "failed" ? (
+          <Notice onRetry={() => setHistoryReads((count) => count + 1)}>
+            Couldn’t load the history.
+          </Notice>
+        ) : (
+          <RuleHistory lines={history} />
+        )
       ) : (
         <div className={dataTable.frame}>
           <table className={dataTable.table}>

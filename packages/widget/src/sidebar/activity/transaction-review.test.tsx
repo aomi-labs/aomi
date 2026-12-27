@@ -336,6 +336,34 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("This contract is new.")).toBeVisible();
   });
 
+  const drain = "This gives a stranger your whole balance.";
+  it("names a critical finding once: as a warning, or as what the rules ask", () => {
+    const request = {
+      ...transactions(1),
+      transactionSafety: {
+        assessment: {
+          coverage: "supported",
+          findings: [
+            { id: "f1", code: "drain", severity: "critical", message: drain },
+          ],
+          limitations: [],
+        },
+        decision: { eligibility: "eligible", reasonCode: "x" },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+      },
+    } as unknown as WalletActionRequest;
+    show(request);
+    expect(screen.getAllByText(drain)).toHaveLength(1);
+    cleanup();
+    show(request, {
+      rules: {
+        asks: [{ reason: "warning", title: "Warning", detail: drain }],
+        limits: [],
+      },
+    });
+    expect(screen.getAllByText(drain)).toHaveLength(1);
+  });
+
   it("limited_coverage_reason_shown_beside_approve", () => {
     const request = transactions(1);
     show({

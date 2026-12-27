@@ -479,9 +479,9 @@ describe("Agent wallets band", () => {
             }),
           )
         : undefined;
-    const opened: string[] = [];
+    const opened: unknown[] = [];
     const listen = (event: Event) =>
-      opened.push((event as CustomEvent<string>).detail);
+      opened.push((event as CustomEvent<unknown>).detail);
     window.addEventListener("aomi:open-settings", listen);
     try {
       await renderSection();
@@ -500,14 +500,14 @@ describe("Agent wallets band", () => {
         ),
       ).toBe(true);
       fireEvent.click(rules);
-      expect(opened).toEqual(["rules"]);
+      expect(opened).toEqual([["rules", { wallet: "g-trading" }]]);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       fireEvent.click(
         within(await manage("Trading")).getByRole("button", {
           name: "Connections",
         }),
       );
-      expect(opened).toEqual(["rules", "connections"]);
+      expect(opened.at(-1)).toEqual(["connections"]);
 
       fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
       const archived = await manage("Old");

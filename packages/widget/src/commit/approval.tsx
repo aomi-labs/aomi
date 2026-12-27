@@ -105,27 +105,40 @@ export function useApprovalStep() {
 }
 
 /**
- * The first ask's `allow`, saved for the agent wallet that signs `commit`:
- * the rule goes in by its id, approved here, then `approve` runs. A rule that
- * can't be saved says why and leaves the card open.
+ * Saves the rule that lets `commit` go, for the agent wallet that signs it,
+ * then runs `approve`. Only where that rule answers everything asked. One that
+ * can't be saved says why and leaves the card open; a limit changed since the
+ * review was drawn has it drawn again.
  */
 function useAllow(commit: CommitView, approve: () => Promise<unknown>) {
   const aomi = useShellAomi();
   const agents = useDisplayQuery(agentWalletsQuery(aomi));
-  const allow = commit.rules?.asks[0]?.allow;
+  const { asks = [], limits = [] } = commit.rules ?? {};
+  const allow = asks.length === 1 ? asks[0]!.allow : undefined;
   // A commit names its signer, not its agent wallet.
   const signer = commit.signer.toLowerCase();
   const wallet = agents.data?.wallets.find((entry) =>
     entry.addresses.some(({ address }) => address.toLowerCase() === signer),
   );
-  if (!allow || !wallet) return undefined;
+  if (!allow || !wallet || commit.state !== "awaiting_approval")
+    return undefined;
   return async () => {
     try {
-      const { status, rules } = await aomi.account.rules.save(wallet.id, allow);
+      const { status, rules } = await aomi.account.rules.allow(
+        wallet.id,
+        allow,
+        limits,
+      );
       if (status === "waiting" && rules.pending)
         await approveOwnChange(aomi, rules.pending);
     } catch (caught) {
-      if (rulesErrorCode(caught) === "login_stale") throw caught;
+      const code = rulesErrorCode(caught);
+      if (code === "login_stale") throw caught;
+      if (code === "rules_changed")
+        throw new CommitStaleError(
+          "commit_version_conflict",
+          "The rules changed",
+        );
       throw new Error(
         rulesFailure(caught, "Couldn't save the rule. Try again."),
       );

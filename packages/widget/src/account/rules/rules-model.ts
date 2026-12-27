@@ -196,7 +196,10 @@ export function changeTitle(
   const place = placeLabel(row.rule.place, catalog).replace(/^Any/, "any");
   if (!after) return `Remove ${place} rule`;
   if (!before) return `Add ${place} rule`;
-  const [from, to] = [before, after].map((rule) => Number(rule.limit?.amount));
+  // No limit on either side: only its name or end changed.
+  const [from, to] = [before, after].map((rule) =>
+    Number(rule.limit?.amount ?? 0),
+  );
   return from === to
     ? `Change ${place} rule`
     : `${to! > from! ? "Raise" : "Lower"} ${place} limit`;
@@ -251,7 +254,7 @@ const AMOUNT = /^\d+(\.\d+)?$/;
 
 /** The draft as a rule to save; null while it is incomplete. */
 export function draftRule(draft: RuleDraft): AomiRule | null {
-  const amount = draft.amount.replace(/,/g, "").trim();
+  const amount = draft.amount.trim();
   if (draft.per && (!draft.token || !AMOUNT.test(amount) || !Number(amount)))
     return null;
   if (draft.place.kind === "address" && !draft.place.address.trim())

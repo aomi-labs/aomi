@@ -24,6 +24,7 @@ import {
   useRuntimeAccount,
   useSettingsOpenRequest,
   type AomiPage,
+  type OpenSettings,
   type SettingsTab,
   type WalletAccountMenuOptions,
   AomiButton,
@@ -187,7 +188,7 @@ function PortalFrameContents({
   signedOut,
   ...chat
 }: {
-  openSettings: (tab: SettingsTab) => void;
+  openSettings: OpenSettings;
   onWalletAccountMenuChange: (
     menu: WalletAccountMenuOptions | undefined,
   ) => void;
@@ -339,14 +340,14 @@ export function PortalAomiFrame() {
   }, [handoffLost, settingsTab, setSearch]);
   const [walletAccountMenu, setWalletAccountMenu] =
     useState<WalletAccountMenuOptions>();
-  const showTab = useCallback(
-    (tab: SettingsTab) => setSearch({ settings: tab, wallet: undefined }),
+  const showTab = useCallback<OpenSettings>(
+    (tab, focus) => setSearch({ settings: tab, wallet: focus?.wallet }),
     [setSearch],
   );
-  const openSettings = useCallback(
-    (tab: SettingsTab) => {
+  const openSettings = useCallback<OpenSettings>(
+    (tab, focus) => {
       setHandoffOwner(null);
-      showTab(tab);
+      showTab(tab, focus);
     },
     [showTab],
   );

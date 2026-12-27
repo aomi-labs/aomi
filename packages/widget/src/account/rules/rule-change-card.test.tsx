@@ -88,6 +88,11 @@ describe("RuleChangePanel", () => {
       "USDCUniswap · a day · Base200 → 400",
     );
     expect(screen.getByText("Review rule change")).toBeTruthy();
+    // It gives the agent more: the server's exact line is there to read.
+    expect(
+      within(card).getByText("Uniswap: 200 → 400 USDC a day"),
+    ).toBeVisible();
+    expect(within(card).getByText("Trading wallet")).toBeTruthy();
     // The steps are for the chat's To sign group only.
     expect(screen.queryByText("Proposed")).toBeNull();
     respond = (method) =>

@@ -224,9 +224,11 @@ export function TransactionReview({
   const warnings = [
     ...new Set([
       ...(request.transactionSafety?.assessment.findings ?? []).flatMap(
-        // The card already names a limited approval and its amount.
+        // The card already names a limited approval and its amount, and the
+        // rules already ask about a critical finding.
         (finding) =>
-          finding.severity === "warning" &&
+          finding.severity !== "info" &&
+          !(rules && finding.severity === "critical") &&
           finding.code !== "bounded_approval_exposure"
             ? finding.message
             : [],
@@ -270,7 +272,13 @@ export function TransactionReview({
   const busy = approving || submitting;
   // What the rules ask first, and the button that saves the rule allowing it.
   const ask = rules?.asks[0];
-  const allow = ask && onAllow && allowLabel(ask, rules.limits[0]?.symbol);
+  const allow =
+    ask &&
+    onAllow &&
+    allowLabel(
+      ask,
+      rules.limits.find((line) => line.rule === ask.allow?.id)?.symbol,
+    );
   const sending = busy && !rejecting;
   const busyLabel = pendingLabel ?? STATES.signing.label;
   const split = Boolean(onApproveAll && batchProgress && !busy);
@@ -827,8 +835,7 @@ function ReviewFacts({
   const [choice, setOpen] = useState<boolean>();
   // What a rule asks about is there to read at once.
   const open = choice ?? (pro || Boolean(rules?.asks.length));
-  // The rules judged the whole request, the guard's findings included.
-  const reasons = rules ? [] : (coverage?.split(" · ").filter(Boolean) ?? []);
+  const reasons = coverage?.split(" · ").filter(Boolean) ?? [];
   const checks = rules
     ? ruleChecks(rules, check === "unavailable")
     : reviewChecks(check, coverage ? "limited" : guard);

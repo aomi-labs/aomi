@@ -148,6 +148,7 @@ export { useSettings } from "./account/use-settings";
 export {
   requestSettingsOpen,
   useSettingsOpenRequest,
+  type OpenSettings,
 } from "./account/settings-events";
 
 // Frame pieces and primitives

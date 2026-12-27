@@ -1,18 +1,19 @@
 "use client";
 
 import { useContext, useEffect, useState } from "react";
-import type { AomiWalletRules } from "@aomi-labs/client";
+import { ruleChangePath, type AomiWalletRules } from "@aomi-labs/client";
 import {
   requestSettingsOpen,
   SettingsNavContext,
 } from "@/account/settings-events";
 import { useShellAomi } from "@/account/transport";
+import { useApprovalAuthority } from "@/commit/approval-authority";
 import { ScrollIcon } from "@/icons/ui-icons";
 import { ActionRow } from "@/ui/aomi/action-row";
 import { tabRules } from "./rules-model";
 
 /** An agent wallet's Manage sheet: how many rules it has, a change that waits
- * for the owner, and the way to Settings › Rules. */
+ * for the owner (the row then opens it), and the way to Settings › Rules. */
 export function RulesRow({
   walletId,
   onClose,
@@ -22,6 +23,7 @@ export function RulesRow({
 }) {
   const aomi = useShellAomi();
   const goTo = useContext(SettingsNavContext);
+  const authority = useApprovalAuthority();
   const [rules, setRules] = useState<AomiWalletRules | null>(null);
   useEffect(() => {
     let live = true;
@@ -49,8 +51,10 @@ export function RulesRow({
       }
       step
       onClick={() => {
+        if (rules?.pending && authority)
+          return window.location.assign(ruleChangePath(rules.pending.id));
         onClose();
-        (goTo ?? requestSettingsOpen)("rules");
+        (goTo ?? requestSettingsOpen)("rules", { wallet: walletId });
       }}
     />
   );

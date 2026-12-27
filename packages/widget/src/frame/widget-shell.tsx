@@ -10,7 +10,10 @@ import { ShellNavigationContext } from "@/ui/link";
 import { StatementView } from "@/account/usage/statement-view";
 import { PackagesModal } from "@/library/packages-modal";
 import { SettingsModal, type SettingsTab } from "@/account/settings-modal";
-import { useSettingsOpenRequest } from "@/account/settings-events";
+import {
+  useSettingsOpenRequest,
+  type RuleFocus,
+} from "@/account/settings-events";
 
 /** Optional controls on the Portal-equivalent embedded shell. */
 export type AomiWidgetFeatures = {
@@ -35,6 +38,7 @@ export function WidgetShell({
 }) {
   const wallet = useAomiWalletKit();
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
+  const [ruleFocus, setRuleFocus] = useState<RuleFocus>();
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [statementOpen, setStatementOpen] = useState(false);
   const openSettings = useCallback(() => setSettingsTab("general"), []);
@@ -44,8 +48,10 @@ export function WidgetShell({
   });
   useEffect(() => onAccountMenuChange(menu), [menu, onAccountMenuChange]);
   // In-chat controls deep-link into Settings.
-  useSettingsOpenRequest((tab) => {
-    if (features?.settings !== false) setSettingsTab(tab);
+  useSettingsOpenRequest((tab, focus) => {
+    if (features?.settings === false) return;
+    setRuleFocus(focus);
+    setSettingsTab(tab);
   });
   return (
     <ShellNavigationContext.Provider
@@ -74,6 +80,7 @@ export function WidgetShell({
           key={settingsTab}
           accountOnly={features?.settings === false}
           initialTab={settingsTab}
+          ruleFocus={ruleFocus}
           onClose={() => setSettingsTab(null)}
         />
       ) : null}

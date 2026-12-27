@@ -42,7 +42,7 @@ const BUDGET =
 const SIGN = "Aomi can sign and send trades within your wallet rules.";
 const ACT = [
   READ,
-  "Chat with Aomi, change wallet settings and request rule changes.",
+  "Chat with Aomi and change wallet settings. It can tighten your wallet rules; loosening them asks you.",
   BUDGET,
 ];
 

@@ -1,6 +1,7 @@
 import {
   CHAIN_NAMES,
   isMessageReview,
+  positionDelta,
   reviewEligibility,
   type CommitRefView,
   type CommitReview,
@@ -31,9 +32,7 @@ export function askLines(view: CommitRefView): string[] {
   return (view.rules?.asks ?? []).flatMap((ask) => {
     const over =
       ask.reason === "over_rule" &&
-      view.rules!.limits.find(
-        (line) => Number(line.used) + Number(line.adds) > Number(line.limit),
-      );
+      view.rules!.limits.find((line) => line.rule === ask.allow?.id);
     return [
       over ? `Over your rule: ${over.label}` : ask.title,
       ...(ask.detail ? [ask.detail.replaceAll(" · ", ", ")] : []),
@@ -111,6 +110,8 @@ function payloadLines(payload: Payload): string[] {
 export class Card {
   readonly lines: string[] = [];
   readonly guard: string;
+  /** What the wallet's rules ask; approving lets it through once. */
+  readonly asks: string[];
   /** How many commits the decision is for. */
   readonly count: number;
   whole = true;
@@ -120,6 +121,7 @@ export class Card {
     review: CommitReview | undefined,
   ) {
     this.guard = guardLine(review);
+    this.asks = askLines(view);
     this.count = view.batch?.ordered_commit_ids.length ?? 1;
     if (this.count > 1) this.lines.push(`Decides all ${this.count}, in order`);
     // A local key signs a batch one by one, at versions and fees not set yet.
@@ -133,6 +135,7 @@ export class Card {
     }
     for (const finding of review?.transactionSafety?.assessment.findings ?? [])
       if (finding.severity !== "info") this.lines.push(`! ${finding.message}`);
+    this.lines.push(...this.asks.map((line) => `! ${line}`));
     if (!this.whole) this.lines.push("! Review this on the sign page");
     this.lines = [...metaLines(view), ...this.lines].map(plain);
   }
@@ -265,6 +268,12 @@ export class Card {
                     : this.amount(approval, approval.amount, svm)
             }`,
       );
+    for (const change of simulation.positions ?? []) {
+      const delta = positionDelta(change) ?? "?";
+      this.lines.push(
+        `${change.side === "debt" ? "debt" : "position"} ${change.label}: ${delta.startsWith("-") ? "" : "+"}${delta} ${change.symbol ?? ""}`,
+      );
+    }
     this.lines.push(
       `Simulation ${simulation.status}`,
       ...simulation.warnings.map((warning) => `! ${warning}`),

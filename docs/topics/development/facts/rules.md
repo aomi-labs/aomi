@@ -55,8 +55,9 @@ its steps (Proposed, Approve, Active), the wallet, and the exact lines behind
 "Rule checked".
 
 Settings › Rules has no approval step: a change the owner makes there is
-approved by saving it. When the sign-in is too old, the change is dropped and
-the form says why.
+approved by saving it. It is written over the rules on screen: when they moved
+meanwhile nothing is saved and they are read again. When the sign-in is too
+old, the change is dropped and the form says why.
 
 ## Settings › Rules
 
@@ -71,20 +72,21 @@ offers the wallet's Portfolio positions.
 ## To sign
 
 A parked commit carries `rules: {asks, limits}`. The card's check line says
-"Checks passed · Within rules", or the first ask's title in amber. It opens on
-its own when there is an ask or a limit, and shows each limit it counts against
-as `label  used+adds / limit` over a bar of used, added and over. The buttons
-are Reject / Send transaction, or Reject / Approve once with an ask: approving once lets this
-commit through and changes no rule. An ask's `allow` becomes a button ("Raise
-to 270 USDC a day", "Allow this address") that saves the rule, approves the
-resulting change, then approves the
-commit. A rule that can't be saved leaves nothing waiting; the card says why and
-stays open. An MCP or OAuth session that approves a commit that asks gets 403
+"Checks passed · Within rules", or the first ask's title in amber. It is open
+when there is an ask and folded otherwise, and shows each limit it counts
+against as `label  used+adds / limit` over a bar of used, added and over. The
+buttons are Reject / Send transaction, or Reject / Approve once with an ask:
+approving once lets this commit through and changes no rule. When it is the only
+ask, its `allow` becomes a button ("Raise to 270 USDC a day", "Always allow this
+address") that saves the rule, approves the resulting change, then approves the
+commit. A limit changed since the review was drawn is not raised: the card is
+drawn again. A rule that can't be saved leaves nothing waiting; the card says
+why and stays open. An MCP or OAuth session that approves a commit that asks gets 403
 `commit_approval_forbidden`. A simulation's `positions` appear under "What
 changes", and the balance rows of a position's own tokens are hidden.
 
-`aomi tx approve` prints the asks (`Over your rule: Uniswap · 200 USDC a day`,
-then what is used and what fits) and asks `Approve once? [y/N]`. Outside a
+`aomi tx review`, `aomi tx approve` and the terminal chat's card print the asks (`Over your rule: Uniswap · 200 USDC a day`,
+then what is used and what fits). `aomi tx approve` asks `Approve once? [y/N]`. Outside a
 terminal it exits 3 with the asks and approves nothing, even with `--yes`.
 `aomi rules` lists, adds, removes, shows history and approves or declines
 changes.

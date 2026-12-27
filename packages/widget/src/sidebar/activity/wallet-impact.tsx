@@ -289,7 +289,7 @@ function PositionEffect({ change }: { change: AomiPositionChange }) {
       testId="position-effect"
       mark={<AssetMark symbol={change.symbol ?? undefined} />}
       title={change.symbol ?? change.label}
-      line={change.label}
+      line={change.side === "debt" ? `Debt · ${change.label}` : change.label}
       network={network}
       tone="neutral"
     >

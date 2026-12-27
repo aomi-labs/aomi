@@ -217,7 +217,9 @@ async function report(
       rules = await aomi.account.rules.approveChange(filed.id);
       status = "applied";
     } catch (error) {
-      refusal(error, changeUrl(flags, filed.id));
+      // It stays filed: say so, with where the owner approves it.
+      if (!notOwner(error)) refusal(error, changeUrl(flags, filed.id));
+      asked = true;
     }
   if (flags.json)
     json({ status, ...(filed ? { change_id: filed.id } : {}), rules });
@@ -261,12 +263,14 @@ export async function add(flags: WriteFlags, input?: string): Promise<void> {
     );
   const aomi = await connect(flags);
   const walletId = await walletOf(aomi, flags);
+  const held = await aomi.account.rules.get(walletId);
+  const replaces = held.rules.some((view) => view.rule.id === rule.id);
   await report(
     flags,
     aomi,
     walletId,
-    () => aomi.account.rules.save(walletId, rule),
-    { set: [rule] },
+    () => aomi.account.rules.save(held, rule),
+    { set: [rule], ...(replaces ? { remove: [rule.id!] } : {}) },
   );
 }
 
@@ -281,7 +285,7 @@ export async function remove(flags: WriteFlags, id: string) {
     flags,
     aomi,
     walletId,
-    () => aomi.account.rules.remove(walletId, id),
+    () => aomi.account.rules.remove(held, id),
     { remove: [id] },
   );
 }
