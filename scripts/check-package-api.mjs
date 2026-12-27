@@ -144,7 +144,7 @@ for (const directory of packages) {
         gzipBytes += gzipSync(source).length;
         for (const match of source
           .toString()
-          .matchAll(/(?:from\s+|import\s*)["']([^"']+)["']/g)) {
+          .matchAll(/(?:from|import)\s*["']([^"']+)["']/g)) {
           if (match[1].startsWith(".")) visit(resolve(dirname(file), match[1]));
           else externals.add(match[1]);
         }
