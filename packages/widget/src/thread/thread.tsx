@@ -716,7 +716,7 @@ const ThreadSuggestions: FC = () => {
                 {(topic || context) && (
                   <span className="aui-idea-info type-address text-aomi-muted">
                     {topic && (
-                      <span className="type-eyebrow text-aomi-accent-strong">
+                      <span className="type-eyebrow text-aomi-accent-strong font-sans">
                         {topic}
                       </span>
                     )}
