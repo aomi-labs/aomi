@@ -75,7 +75,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <main className="p-8">
       <meta name="robots" content="noindex" />
-      <h1>Page not found</h1>
+      <h1 className="type-title-page">Page not found</h1>
     </main>
   ),
 });

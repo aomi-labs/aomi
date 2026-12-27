@@ -3,6 +3,7 @@
 // transfers, revert reason) light up when the confirmation watcher ships.
 // EVM/SVM vocabulary flexes on the row's `family`.
 
+import { cn } from "@aomi-labs/widget";
 import { Fragment } from "react";
 import { PAGE_LIST_MAX_HEIGHT } from "@/components/control-plane/list-panel";
 import {
@@ -56,7 +57,10 @@ function CopyBtn({ value }: { value: string }) {
         event.stopPropagation();
         void navigator.clipboard?.writeText(value);
       }}
-      className="text-aomi-muted hover:bg-aomi-hover rounded-full size-5 items-center justify-center ml-1.5 inline-flex align-middle"
+      className={cn(
+        aomiButton({ size: "icon-sm", variant: "ghost" }),
+        "text-aomi-muted hover:bg-aomi-hover ml-1.5 size-5 align-middle",
+      )}
       aria-label="Copy"
     >
       <CopyIcon className="size-3" />

@@ -1,5 +1,6 @@
 "use client";
 
+import { AomiButton } from "@/ui/aomi/button";
 import { formatWalletAddress } from "./identity";
 
 export function DisconnectConfirmDialog({
@@ -53,22 +54,22 @@ export function DisconnectConfirmDialog({
           {description}
         </p>
         <div className="mt-5 flex justify-end gap-2.5">
-          <button
-            type="button"
+          <AomiButton
+            variant="ghost"
             onClick={onCancel}
             disabled={busy}
-            className="text-aomi-fg hover:bg-aomi-hover h-9 rounded-full px-3.5 type-control font-medium transition-colors disabled:opacity-50"
+            className="text-aomi-fg hover:bg-aomi-hover h-9"
           >
             Cancel
-          </button>
-          <button
-            type="button"
+          </AomiButton>
+          <AomiButton
+            variant="danger"
             onClick={onConfirm}
             disabled={busy}
-            className="bg-aomi-action-danger-bg text-aomi-action-danger-fg hover:bg-aomi-action-danger-hover h-9 rounded-full px-3.5 type-meta font-semibold transition-colors disabled:opacity-50"
+            className="h-9 type-meta font-semibold disabled:bg-aomi-action-danger-bg disabled:text-aomi-action-danger-fg disabled:opacity-50"
           >
             {busy ? busyLabel : actionLabel}
-          </button>
+          </AomiButton>
         </div>
       </div>
     </div>

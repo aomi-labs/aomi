@@ -135,14 +135,15 @@ export function AgentWalletWithdraw({
       onClose={onClose}
       leading={
         back ? (
-          <button
-            type="button"
+          <AomiButton
+            variant="ghost"
+            size="icon-sm"
             aria-label="Back"
             onClick={back}
-            className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+            className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex"
           >
             <CaretLeftIcon className="size-4" />
-          </button>
+          </AomiButton>
         ) : undefined
       }
     />

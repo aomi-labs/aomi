@@ -34,7 +34,7 @@ import {
 } from "@/icons/ui-icons";
 import { traceIcon } from "@/thread/trace-icons";
 import { BrandMark } from "@/account/account-management/controls";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
@@ -293,11 +293,11 @@ export function ShowMoreButton({
 }) {
   return (
     <div className="flex justify-center">
-      <button
-        type="button"
+      <AomiButton
+        variant="ghost"
         aria-expanded={open}
         onClick={onToggle}
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex h-8 items-center gap-1.5 px-2.5 whitespace-nowrap transition-colors"
+        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex px-2.5 font-normal"
       >
         {open ? (
           <>
@@ -328,7 +328,7 @@ export function ShowMoreButton({
             <CaretDownIcon aria-hidden className="size-3 shrink-0" />
           </>
         )}
-      </button>
+      </AomiButton>
     </div>
   );
 }

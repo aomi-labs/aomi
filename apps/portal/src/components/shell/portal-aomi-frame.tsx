@@ -12,6 +12,7 @@ import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import { usePortalOnboarding } from "./use-onboarding";
 import {
+  AomiButton,
   DEFAULT_SIDEBAR_PRODUCTS,
   getBackendUrl,
   HeaderControls,
@@ -433,7 +434,7 @@ export function PortalAomiFrame() {
       {identity.kind === "error" && (
         <div role="alert">
           Could not verify your session.{" "}
-          <button onClick={() => void refreshAccount?.()}>Retry</button>
+          <AomiButton onClick={() => void refreshAccount?.()}>Retry</AomiButton>
         </div>
       )}
       {handoffMismatch && (
@@ -443,13 +444,13 @@ export function PortalAomiFrame() {
         >
           Your Aomi account changed while opening this page. Return to the
           Fuzzer and choose an account again before adding credits.
-          <button
-            type="button"
-            className="ml-3 rounded-pill bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover px-3 py-1 type-control"
+          <AomiButton
+            size="sm"
+            className="ml-3 h-auto py-1"
             onClick={() => setHandoffMismatch(false)}
           >
             Dismiss
-          </button>
+          </AomiButton>
         </div>
       )}
       <div data-testid="portal-frame-content" className="h-full w-full">

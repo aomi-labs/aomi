@@ -1,3 +1,5 @@
+import { cn } from "@aomi-labs/widget";
+import { aomiButton } from "@aomi-labs/widget/controls";
 import { MoonIcon, SunIcon } from "@aomi-labs/widget/icons";
 import { useSyncExternalStore } from "react";
 
@@ -31,10 +33,14 @@ export function ColorThemeToggle({ className }: { className?: string }) {
       onClick={() => saveColorTheme(nextTheme)}
       aria-label={label}
       title={label}
-      className={`inline-flex size-8 items-center justify-center rounded-full hover:bg-aomi-hover ${className ?? ""}`}
+      className={cn(
+        aomiButton({ size: "icon", variant: "ghost" }),
+        "hover:bg-aomi-hover text-inherit",
+        className,
+      )}
     >
-      <SunIcon className="hidden dark:block" aria-hidden />
-      <MoonIcon className="dark:hidden" aria-hidden />
+      <SunIcon className="hidden size-[1em] dark:block" aria-hidden />
+      <MoonIcon className="size-[1em] dark:hidden" aria-hidden />
     </button>
   );
 }

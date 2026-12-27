@@ -1,5 +1,6 @@
 "use client";
 
+import { AomiButton } from "@/ui/aomi/button";
 import { useContext } from "react";
 import { ArrowRightIcon } from "@/icons/ui-icons";
 import type {
@@ -89,17 +90,16 @@ export function ConnectionAskModes({
               onPage={setPage}
             />
           ) : goTo && onClose ? (
-            <button
-              type="button"
+            <AomiButton
               onClick={() => {
                 onClose();
                 goTo("connections");
               }}
-              className="type-meta text-aomi-fg bg-aomi-action-tonal hover:bg-aomi-action-tonal-hover inline-flex items-center gap-1 rounded-pill px-3 py-1 font-medium outline-none focus-visible:ring-2"
+              className="type-meta text-aomi-fg h-auto gap-1 px-3 py-1 outline-none focus-visible:ring-2"
             >
               Manage in Connections
               <ArrowRightIcon className="size-3.5" />
-            </button>
+            </AomiButton>
           ) : undefined
         }
       />

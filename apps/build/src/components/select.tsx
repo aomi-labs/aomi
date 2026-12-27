@@ -18,9 +18,8 @@ export type SelectOption<T extends string> = {
 };
 
 /**
- * The form select: a control-styled field (36px, hairline, 10px corner, the
- * same as `INPUT`) that opens the shared menu panel with `aomi-menu-row`
- * rows. Filters and pick-one toolbar menus use `PillDropdown` instead.
+ * The form select opens the shared menu from a borderless 36px pill.
+ * Filters and pick-one toolbar menus use `PillDropdown` instead.
  */
 export function Select<T extends string>({
   label,
@@ -43,7 +42,7 @@ export function Select<T extends string>({
       <PopoverTrigger
         aria-label={label}
         className={cn(
-          "bg-aomi-surface text-aomi-fg rounded-pill hover:bg-aomi-hover data-[state=open]:bg-aomi-hover inline-flex h-9 min-w-0 shrink-0 items-center gap-1.5 pl-3 pr-2.5 type-control transition-colors",
+          "bg-aomi-surface text-aomi-fg rounded-pill hover:bg-aomi-hover data-[state=open]:bg-aomi-hover type-control inline-flex h-9 min-w-0 shrink-0 items-center gap-1.5 pr-2.5 pl-3 transition-colors",
           className,
         )}
       >
@@ -53,7 +52,10 @@ export function Select<T extends string>({
         </span>
         <ControlSelectChevron className="size-3.5" />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto min-w-[220px] p-1">
+      <PopoverContent
+        align="start"
+        className="max-h-[var(--radix-popover-content-available-height)] w-auto max-w-[min(24rem,calc(100vw-2rem))] min-w-[220px] overflow-y-auto p-1"
+      >
         <div role="menu" aria-label={label} className="flex flex-col gap-0.5">
           {options.map((option) => (
             <button
@@ -65,7 +67,7 @@ export function Select<T extends string>({
                 onChange(option.value);
                 setOpen(false);
               }}
-              className="aomi-menu-row text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta"
+              className="aomi-menu-row text-aomi-fg type-meta flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left"
             >
               {option.leading}
               <span className="min-w-0 flex-1 truncate">{option.label}</span>

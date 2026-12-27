@@ -391,17 +391,18 @@ export function CreditCheckoutDialog({
   const locked = busy || fundingEvent !== null;
   const back =
     step !== "amount" && !locked ? (
-      <button
-        type="button"
+      <AomiButton
+        variant="ghost"
+        size="icon-sm"
         aria-label="Back"
         onClick={() => {
           setError(null);
           setStep(step === "method" || !bothRails ? "amount" : "method");
         }}
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex"
       >
         <CaretLeftIcon className="size-4" />
-      </button>
+      </AomiButton>
     ) : undefined;
 
   let header: { title: string; description: string };
@@ -498,20 +499,20 @@ export function CreditCheckoutDialog({
           </label>
           <div className="flex flex-wrap justify-center gap-1.5">
             {PRESETS.map((value) => (
-              <button
+              <AomiButton
                 key={value}
-                type="button"
+                variant="ghost"
                 aria-pressed={Number(dollars) === value}
                 onClick={() => setDollars(String(value))}
                 className={cn(
-                  "rounded-pill h-8 px-3 type-meta font-medium transition-colors",
+                  "type-meta px-3",
                   Number(dollars) === value
-                    ? "bg-aomi-accent-subtle"
+                    ? "bg-aomi-accent-subtle hover:bg-aomi-accent-subtle"
                     : "bg-aomi-surface hover:bg-aomi-hover",
                 )}
               >
                 ${value}
-              </button>
+              </AomiButton>
             ))}
           </div>
         </div>
@@ -676,23 +677,23 @@ export function CreditCheckoutDialog({
               className="flex flex-wrap gap-1.5"
             >
               {networks.map((option) => (
-                <button
+                <AomiButton
                   key={option.network}
-                  type="button"
+                  variant="ghost"
                   role="radio"
                   aria-checked={option.network === network}
                   disabled={locked}
                   onClick={() => setNetwork(option.network)}
                   className={cn(
-                    "rounded-control flex h-8 items-center gap-1.5 border px-2.5 type-meta transition-colors disabled:opacity-50",
+                    "rounded-control flex border px-2.5 type-meta font-normal",
                     option.network === network
-                      ? "bg-aomi-accent-subtle font-medium"
+                      ? "bg-aomi-accent-subtle hover:bg-aomi-accent-subtle font-medium"
                       : "bg-aomi-surface hover:bg-aomi-hover",
                   )}
                 >
                   <ChainIcon network={option.network} size={14} />
                   {option.name}
-                </button>
+                </AomiButton>
               ))}
             </div>
           </section>

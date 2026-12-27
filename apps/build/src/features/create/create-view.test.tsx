@@ -34,14 +34,16 @@ vi.mock("@/features/packages/hooks", () => ({
   }),
 }));
 vi.mock("@/features/packages/client", () => ({ publishBundle: vi.fn() }));
-vi.mock("@aomi-labs/widget/host-composition", () => ({
+vi.mock("@aomi-labs/widget/host-composition", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@aomi-labs/widget/host-composition")
+  >()),
   AomiWalletKitProvider: ({ children }: { children: ReactNode }) => children,
   useAomiWalletKit: () => ({
     accountUser: state.user,
     accountGuest: state.guest,
     connect: vi.fn(),
   }),
-  aomiButton: () => "",
   requestWalletPickerOpen: vi.fn(),
 }));
 vi.mock("@aomi-labs/widget/frame", () => ({
@@ -108,6 +110,17 @@ it("saves only a verified conversation while viewing all drafts", async () => {
     expect(readHistory("history-author").active).toBe("remote-1"),
   );
   expect(screen.getByText("Current conversation")).toBeVisible();
+  const picker = screen.getByRole("button", { name: "Saved conversations" });
+  expect(picker).toHaveTextContent("New skill");
+  fireEvent.click(screen.getByRole("button", { name: "New conversation" }));
+  expect(readHistory("history-author").active).toBeUndefined();
+  fireEvent.click(picker);
+  fireEvent.click(
+    await screen.findByRole("menuitemradio", { name: "New skill" }),
+  );
+  await waitFor(() =>
+    expect(readHistory("history-author").active).toBe("remote-1"),
+  );
   list.mockRestore();
 });
 

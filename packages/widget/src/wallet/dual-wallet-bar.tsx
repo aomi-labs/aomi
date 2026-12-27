@@ -2,6 +2,7 @@
 
 import { MarkStack } from "@/icons/mark-stack";
 import { cn } from "@/lib/cn";
+import { aomiButton } from "@/ui/aomi/button";
 import { accountCardClass } from "@/ui/aomi/sidebar-recipes";
 import { Fragment, useEffect, useState, type FC } from "react";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
@@ -264,10 +265,10 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
 
   // A connected account is a sidebar row. Signing in is an action.
   const chipClassName = cn(
-    "inline-flex w-full items-center justify-between gap-2.5 whitespace-nowrap text-left",
     sessionPending || accountMenuEnabled || showWallet
       ? accountCardClass
-      : "rounded-pill bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover px-3 py-2 transition-colors",
+      : aomiButton({ className: "type-body h-auto px-3 py-2 font-normal" }),
+    "inline-flex w-full items-center justify-between gap-2.5 whitespace-nowrap text-left",
     "@container",
     "focus-visible:ring-aomi-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
     className,

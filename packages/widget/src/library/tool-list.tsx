@@ -1,5 +1,6 @@
 "use client";
 
+import { AomiButton } from "@/ui/aomi/button";
 import { useState, type FC } from "react";
 import {
   ArrowDownLeftIcon,
@@ -174,11 +175,10 @@ export const ToolList: FC<{ tools: readonly Tool[]; packageId: string }> = ({
           <Fold open={all}>
             <ul>{rows(tools.slice(limit))}</ul>
           </Fold>
-          <button
-            type="button"
+          <AomiButton
             aria-expanded={all}
             onClick={() => setAll((value) => !value)}
-            className="text-aomi-fg bg-aomi-action-tonal hover:bg-aomi-action-tonal-hover rounded-pill px-3 focus-visible:outline-aomi-ring flex min-h-[34px] w-fit items-center gap-2.5 type-control outline-offset-2 transition-colors focus-visible:outline-2"
+            className="text-aomi-fg focus-visible:outline-aomi-ring flex h-auto min-h-[34px] w-fit gap-2.5 px-3 font-normal outline-offset-2 focus-visible:outline-2"
           >
             <CaretDownIcon
               className={cn(
@@ -187,7 +187,7 @@ export const ToolList: FC<{ tools: readonly Tool[]; packageId: string }> = ({
               )}
             />
             {all ? "Show fewer" : `Show all ${tools.length} tools`}
-          </button>
+          </AomiButton>
         </>
       ) : null}
     </div>

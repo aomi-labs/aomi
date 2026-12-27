@@ -798,7 +798,7 @@ describe("review scenarios, rendered", () => {
     ]);
     fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
     fireEvent.click(firstRow(container).getByText("Checked holdings"));
-    const members = container.querySelector(
+    const members = container.querySelector<HTMLElement>(
       '[data-testid="trace-group-members"]',
     )!;
     expect(members.children[0]).toHaveTextContent("A6 tokens");

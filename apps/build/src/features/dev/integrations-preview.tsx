@@ -5,6 +5,7 @@
 // session or backend. Design iteration happened here before the port; this
 // file now only carries fixtures + the theme switch.
 
+import { aomiButton } from "@aomi-labs/widget/controls";
 import { cn } from "@aomi-labs/widget";
 import { MoonIcon, SunIcon } from "@aomi-labs/widget/icons";
 import { useEffect, useState } from "react";
@@ -197,10 +198,11 @@ function ThemeSwitch() {
           aria-pressed={theme === mode}
           onClick={() => set(mode)}
           className={cn(
-            "flex size-6 items-center justify-center rounded-full transition-colors",
+            aomiButton({ size: "icon-sm", variant: "ghost" }),
+            "size-6",
             theme === mode
-              ? "bg-aomi-segment text-aomi-on-segment"
-              : "text-aomi-muted hover:text-aomi-fg",
+              ? "bg-aomi-segment text-aomi-on-segment hover:bg-aomi-segment"
+              : "text-aomi-muted",
           )}
         >
           <Icon className="size-3.5" aria-hidden />

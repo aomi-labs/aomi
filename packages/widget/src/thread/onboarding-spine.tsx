@@ -14,6 +14,7 @@ import type {
   OpeningTemplate,
   OpeningThesis,
 } from "@/frame/onboarding";
+import { AomiButton } from "@/ui/aomi/button";
 import { ArrowRightIcon } from "@/icons/ui-icons";
 import { AssistantMessageRow } from "./assistant-message-row";
 
@@ -282,10 +283,9 @@ export function SpineQuestion() {
           aria-label={question}
         >
           {options.map((option) => (
-            <button
+            <AomiButton
               key={option.id}
-              type="button"
-              className="group/prompt border-aomi-border bg-aomi-bg hover:border-aomi-accent-strong hover:bg-aomi-accent-subtle focus-visible:outline-aomi-ring rounded-control type-row flex min-h-12 w-full items-center gap-3 border py-2.5 pl-4 pr-3 text-left transition-colors focus-visible:outline-2"
+              className="h-auto min-h-12 w-full gap-3 whitespace-normal py-2.5 pl-4 pr-3 text-left"
               onClick={() => pick(option)}
             >
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -298,19 +298,19 @@ export function SpineQuestion() {
               )}
               <span
                 aria-hidden="true"
-                className="bg-aomi-accent-subtle text-aomi-accent-strong group-hover/prompt:bg-aomi-accent-strong group-hover/prompt:text-aomi-bg grid size-7 shrink-0 place-items-center rounded-full transition-colors"
+                className="text-aomi-muted grid size-7 shrink-0 place-items-center"
               >
                 <ArrowRightIcon className="size-3.5" />
               </span>
-            </button>
+            </AomiButton>
           ))}
-          <button
-            type="button"
-            className="aui-spine-help text-aomi-muted hover:text-aomi-fg focus-visible:outline-aomi-ring rounded-control type-control w-fit px-1 py-1.5 text-left underline-offset-4 transition-colors hover:underline focus-visible:outline-2"
+          <AomiButton
+            variant="ghost"
+            className="aui-spine-help w-fit"
             onClick={help}
           >
             Help me decide
-          </button>
+          </AomiButton>
         </div>
       </AssistantMessageRow>
     </div>
