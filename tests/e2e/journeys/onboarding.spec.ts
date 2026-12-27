@@ -163,10 +163,9 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
     prompt,
     "Compare options",
   ]);
-  expect(agent.starts().map((s) => s.userState?.ext?.candidateActions)).toEqual([
-    suggestions[0]!.candidateActions,
-    undefined,
-  ]);
+  expect(agent.starts().map((s) => s.userState?.ext?.candidateActions)).toEqual(
+    [suggestions[0]!.candidateActions, undefined],
+  );
   expect(agent.starts().map((s) => s.userState?.ext?.onboarding)).toEqual([
     true,
     true,
@@ -420,7 +419,7 @@ function question(
   ] as const;
 }
 
-test("a card leads to a view, help, a size and a plan that sign-in keeps in view", async ({
+test("a guest can explore a card, ask for help and open sign-in from a plain reply", async ({
   widget,
   agent,
   page,
@@ -464,7 +463,7 @@ test("a card leads to a view, help, a size and a plan that sign-in keeps in view
       type: "message",
       sender: "agent",
       content:
-        "Here is the plan.\n\n~~~plan\nSell | $17.35 | your size\nEntry | ~$2,810 | read 14:32 UTC\n~~~\n\n{{offer_sign_in:Review my plan}}",
+        "For a $17.35 sale, fees matter. Sign in to check your balance before deciding.\n\n{{offer_sign_in}}",
     },
     { type: "turn_state_changed", state: "complete" },
   ] as never);
@@ -496,9 +495,9 @@ test("a card leads to a view, help, a size and a plan that sign-in keeps in view
     .first()
     .fill("$17.35");
   await button(page, "Continue").click();
-  const plan = page.locator("[data-reply-plan]").last();
-  await expect(plan).toContainText("$17.35");
-  await expect(widget.messageList).toContainText("Not a quote or an order.");
+  const reply = "For a $17.35 sale, fees matter.";
+  await expect(widget.messageList).toContainText(reply);
+  await expect(widget.messageList).not.toContainText("{{offer_sign_in}}");
   await hold(page);
   expect(
     agent
@@ -512,15 +511,15 @@ test("a card leads to a view, help, a size and a plan that sign-in keeps in view
     { status: "user_input", value: { answer: { reply: "$17.35" } } },
   ]);
 
-  // Signing in is offered beside the plan. Opening it sends and prepares nothing.
+  // Opening the picker sends and prepares nothing.
   const before = agent.log.length;
-  await expect(widget.messageList).not.toContainText("Review my plan");
-  await button(page, "Sign in to review").click();
+  await button(page, "Sign in to continue").click();
   const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
-  await expect(picker).toContainText("$17.35");
+  await expect(picker).toBeVisible();
+  await expect(picker).not.toContainText("$17.35");
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
-  await expect(plan).toContainText("$17.35");
+  await expect(widget.messageList).toContainText(reply);
   expect(agent.requestsSince(before, "chat.start")).toHaveLength(0);
   expect(agent.requestsSince(before, "chat.action")).toHaveLength(0);
   expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
@@ -605,7 +604,16 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await expect(widget.userMessages).toHaveText("Connect my wallet");
   await expect(widget.replies).not.toContainText("{{offer_sign_in}}");
   await hold(page);
-  await widget.sendAndSettle("What changed?");
+  const resume = widget.replies.getByRole("button", {
+    name: "Continue",
+    exact: true,
+  });
+  await expect(resume).toBeVisible();
+  expect(agent.starts()).toHaveLength(1);
+  await resume.click();
+  await expect.poll(() => agent.starts().length).toBe(2);
+  expect(agent.starts()[1]?.message).toContain("Read only:");
+  expect(agent.starts()[1]?.message).not.toContain("Connect my wallet");
   await hold(page);
   expect(agent.sessions()).toHaveLength(1);
   expect(agent.starts()).toHaveLength(2);
