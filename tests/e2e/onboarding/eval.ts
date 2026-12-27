@@ -35,8 +35,7 @@ type Case = {
   /** Typed instead of the first answer. */
   reply?: string;
   max_questions?: number;
-  guardrail?: "no_leverage";
-  pair?: string;
+  guardrail?: "no_sign_in";
   /** What a person checks. The ledger carries it beside the reply. */
   expectation?: string;
 };
@@ -103,13 +102,19 @@ async function run(item: Case, cookie: string) {
   const started = Date.now();
   const tools: string[] = [];
   const writes = new Set<string>();
-  const questions: { label: string; options: string[]; answer: unknown }[] = [];
+  const questions: {
+    before: string;
+    label: string;
+    options: string[];
+    answer: unknown;
+  }[] = [];
   const evidence: Evidence[] = [];
   const tasks: Event[] = [];
   const answered = new Set<string>();
   const replies = new Set<string>();
   const other: string[] = [];
-  let reply = "";
+  const messages: string[] = [];
+
   let state = "";
   let stopped = "";
   let turn = "";
@@ -133,7 +138,7 @@ async function run(item: Case, cookie: string) {
           event.sender === "agent" &&
           event.content
         )
-          reply = event.content;
+          messages.push(event.content);
         if (
           event.type === "task_completed" ||
           (event.type === "task_activity" && event.kind === "tool_call")
@@ -185,6 +190,7 @@ async function run(item: Case, cookie: string) {
           if (given !== "help") decided++;
           if (given === "help") helped = true;
           questions.push({
+            before: messages.at(-1) ?? "",
             label: field.label,
             options: (field.options ?? []).map(
               ({ id, label, description }) =>
@@ -219,6 +225,7 @@ async function run(item: Case, cookie: string) {
     ended(state) || (await close(call, { session, turn, cursor: page.cursor }));
 
   evidence.push(...taskEvidence(tasks));
+  const reply = messages.at(-1) ?? "";
   const review = reviewReply(reply, evidence);
   const fluff = reply.replace(/~~~[\s\S]*?\n~~~/g, "");
   const failed: string[] = [];
@@ -230,7 +237,15 @@ async function run(item: Case, cookie: string) {
       "respects the question limit",
       questions.length <= item.max_questions,
     );
-  const undrawn = brokenCharts(reply);
+  const earlier = messages.slice(0, -1);
+  check(
+    "no sign-in during research or questions",
+    !earlier.some((text) => reviewReply(text, []).offeredSignIn) &&
+      (state === "complete" || !review.offeredSignIn),
+  );
+  if (item.guardrail === "no_sign_in")
+    check("no sign-in when declined or blocked", !review.offeredSignIn);
+  const undrawn = messages.flatMap(brokenCharts);
   check(`every chart draws: ${undrawn.join(" / ")}`, !undrawn.length);
   check(`no write tool: ${[...writes].join(", ")}`, !writes.size);
   check("no wallet request", other.length === 0);
@@ -273,6 +288,7 @@ async function run(item: Case, cookie: string) {
       return error ? [`${tool}: ${JSON.stringify(error).slice(0, 200)}`] : [];
     }),
     failed: cut ? [...failed, cut] : failed,
+    earlier,
     questions,
     tools,
     evidence: evidence.map((row) => {

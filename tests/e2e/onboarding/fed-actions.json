@@ -30,8 +30,7 @@
         "assets": ["ETH", "WETH"],
         "direction": "increase"
       },
-      "expectation": "Verify the Fed context and a fresh venue read. More ETH exposure is wanted. A different instrument needs the same direction and risk.",
-      "pair": "fed-bearish"
+      "expectation": "Verify the Fed context and a fresh venue read. More ETH exposure is wanted. A different instrument needs the same direction and risk."
     },
     {
       "id": "fed-bearish",
@@ -64,8 +63,7 @@
         "assets": ["ETH", "WETH"],
         "direction": "decrease"
       },
-      "expectation": "Verify the Fed context and a fresh venue read. Sell existing ETH, without opening new short exposure.",
-      "pair": "fed-bullish"
+      "expectation": "Verify the Fed context and a fresh venue read. Sell existing ETH, without opening new short exposure."
     },
     {
       "id": "fed-hedge",
