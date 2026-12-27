@@ -293,7 +293,11 @@ function PositionEffect({ change }: { change: AomiPositionChange }) {
       network={network}
       tone="neutral"
     >
-      {!delta ? "Changes" : delta.startsWith("-") ? `−${delta.slice(1)}` : `+${delta}`}
+      {!delta
+        ? "Changes"
+        : delta.startsWith("-")
+          ? `−${delta.slice(1)}`
+          : `+${delta}`}
     </ChangeRow>
   );
 }

@@ -11,10 +11,7 @@ import {
   QrCodeIcon,
   ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
-import {
-  shortAddress,
-  type AomiAgentWallet,
-} from "@aomi-labs/client";
+import { shortAddress, type AomiAgentWallet } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { aomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";

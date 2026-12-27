@@ -162,47 +162,47 @@ const ThreadBody = memo(function ThreadBody({
       routing={controlBarProps.routing}
       initialAgentTag={controlBarProps.initialAgentTag}
     >
-        <TraceAttributionProvider>
-          <LazyMotion features={domMax}>
-            <MotionConfig reducedMotion="user">
-              <ThreadPrimitive.Root
-                data-restoring={restoring || undefined}
-                className="aui-root aui-thread-root bg-aomi-bg text-aomi-fg @container relative flex h-full flex-col data-[restoring]:[&_.animate-in]:animate-none"
-                style={{
-                  ["--thread-max-width" as string]: "45rem",
-                }}
-              >
-                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
-                  <div className="aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]">
-                    {onboarding ? (
-                      <OnboardingSpineProvider>
-                        <PagedTranscript
-                          viewportProps={viewportProps}
-                          onboarding={onboarding}
-                        />
-                      </OnboardingSpineProvider>
-                    ) : (
-                      <ThreadPrimitive.Viewport
-                        {...viewportProps}
-                        data-testid={testIds.messageList}
-                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
-                      >
-                        <Transcript />
-                      </ThreadPrimitive.Viewport>
-                    )}
-                    <ThreadGate />
-                    <DockedComposer
-                      includeWelcome={
-                        canWelcome && !loading && !composerControl.opening
-                      }
-                    />
-                  </div>
-                  {hasRuntime && !onboarding && <ThreadActivity />}
+      <TraceAttributionProvider>
+        <LazyMotion features={domMax}>
+          <MotionConfig reducedMotion="user">
+            <ThreadPrimitive.Root
+              data-restoring={restoring || undefined}
+              className="aui-root aui-thread-root bg-aomi-bg text-aomi-fg @container relative flex h-full flex-col data-[restoring]:[&_.animate-in]:animate-none"
+              style={{
+                ["--thread-max-width" as string]: "45rem",
+              }}
+            >
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
+                <div className="aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]">
+                  {onboarding ? (
+                    <OnboardingSpineProvider>
+                      <PagedTranscript
+                        viewportProps={viewportProps}
+                        onboarding={onboarding}
+                      />
+                    </OnboardingSpineProvider>
+                  ) : (
+                    <ThreadPrimitive.Viewport
+                      {...viewportProps}
+                      data-testid={testIds.messageList}
+                      className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
+                    >
+                      <Transcript />
+                    </ThreadPrimitive.Viewport>
+                  )}
+                  <ThreadGate />
+                  <DockedComposer
+                    includeWelcome={
+                      canWelcome && !loading && !composerControl.opening
+                    }
+                  />
                 </div>
-              </ThreadPrimitive.Root>
-            </MotionConfig>
-          </LazyMotion>
-        </TraceAttributionProvider>
+                {hasRuntime && !onboarding && <ThreadActivity />}
+              </div>
+            </ThreadPrimitive.Root>
+          </MotionConfig>
+        </LazyMotion>
+      </TraceAttributionProvider>
     </CapabilityComposerProvider>
   );
 });
@@ -685,9 +685,7 @@ const ThreadSuggestions: FC = () => {
                 key={prompt}
                 className="aui-idea rounded-card focus-visible:outline-aomi-ring focus-visible:outline-2"
                 aria-label={label}
-                disabled={
-                  busy || sendDisabled || Boolean(hostError)
-                }
+                disabled={busy || sendDisabled || Boolean(hostError)}
                 onClick={() => {
                   onboarding.onSuggestion?.();
                   // A validated template asks its questions first. Without one,

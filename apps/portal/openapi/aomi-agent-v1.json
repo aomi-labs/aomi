@@ -245,6 +245,12 @@
             "type": "string",
             "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
           },
+          "cluster": {
+            "type": "string",
+            "enum": ["solana:mainnet", "solana:devnet"],
+            "default": "solana:mainnet",
+            "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
+          },
           "intent": {
             "type": "string",
             "maxLength": 500,
@@ -539,6 +545,39 @@
             "type": "string",
             "pattern": "^w_[1-9][0-9]*$",
             "description": "Switch the session to this wallet first."
+          },
+          "chain_context": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The wallets this turn acts as, replacing the session's for each family named. Use svm with cluster solana:devnet to work on devnet.",
+            "properties": {
+              "svm": {
+                "type": "object",
+                "required": ["address", "cluster"],
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  },
+                  "cluster": {
+                    "type": "string",
+                    "enum": ["solana:mainnet", "solana:devnet"]
+                  }
+                }
+              },
+              "evm": {
+                "type": "object",
+                "required": ["address", "chainId"],
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  },
+                  "chainId": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
           },
           "client_request_id": {
             "type": "string",
@@ -3129,6 +3168,12 @@
                   "sender": {
                     "type": "string",
                     "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
+                  },
+                  "cluster": {
+                    "type": "string",
+                    "enum": ["solana:mainnet", "solana:devnet"],
+                    "default": "solana:mainnet",
+                    "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
                   },
                   "intent": {
                     "type": "string",
@@ -11234,7 +11279,7 @@
                   "confirmed",
                   "done"
                 ],
-                "description": "Shows failure, refusal, a signature or approval request, a pending step (including an ordered wait), or a signed transaction."
+                "description": "Sent only when it informs: failed, not sent, refused, awaiting a signature or approval, in flight (`pending`, `signed`)."
               },
               "icon": {
                 "type": "string",
@@ -12135,8 +12180,8 @@
         "description": "Better Auth OAuth 2.1 authorization-code/device grants. Access tokens are exact-resource bound; the Portal BFF verifies them and delegates a downscoped internal bearer.",
         "flows": {
           "authorizationCode": {
-            "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
-            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token",
+            "authorizationUrl": "http://localhost:3000/api/auth/oauth2/authorize",
+            "tokenUrl": "http://localhost:3000/api/auth/oauth2/token",
             "scopes": {
               "aomi:read": "Read your Builds, sessions, wallets and their rules",
               "aomi:act": "Everything in aomi:read, plus chat with hosted agents, pay for and retrieve Builds, and tighten or ask to loosen wallet rules",
@@ -12148,19 +12193,19 @@
             }
           }
         },
-        "x-device-authorization-url": "https://aomi.chat/api/auth/device/code",
+        "x-device-authorization-url": "http://localhost:3000/api/auth/device/code",
         "x-aomi-resources": {
-          "agent": "https://aomi.chat/v1/agent",
-          "pipeline": "https://aomi.chat/v1/pipeline",
-          "mcp": "https://aomi.chat/v1/mcp",
-          "agentMcp": "https://aomi.chat/v1/mcp/{publisher}/{name}",
-          "account": "https://aomi.chat/v1/account"
+          "agent": "http://localhost:3000/v1/agent",
+          "pipeline": "http://localhost:3000/v1/pipeline",
+          "mcp": "http://localhost:3000/v1/mcp",
+          "agentMcp": "http://localhost:3000/v1/mcp/{publisher}/{name}",
+          "account": "http://localhost:3000/v1/account"
         }
       },
       "paymentOAuth": {
         "flows": {
           "authorizationCode": {
-            "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
+            "authorizationUrl": "http://localhost:3000/api/auth/oauth2/authorize",
             "scopes": {
               "account:credits:fund": "Fund personal credits",
               "account:credits:read": "Read personal credits",
@@ -12168,7 +12213,7 @@
               "builder:credits:fund": "Fund builder credits",
               "builder:credits:read": "Read builder credits"
             },
-            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token"
+            "tokenUrl": "http://localhost:3000/api/auth/oauth2/token"
           }
         },
         "type": "oauth2"

@@ -498,9 +498,9 @@ export function WalletReview({
         note={signerSwitch.note}
         rejectDisabled={Boolean(
           liveCommit &&
-            !liveCommit.action &&
-            !canRejectUnavailable &&
-            !unanswered,
+          !liveCommit.action &&
+          !canRejectUnavailable &&
+          !unanswered,
         )}
         onDismiss={
           checkingSubmission && !unanswered && liveCommit && onDismiss

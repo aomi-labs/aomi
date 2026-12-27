@@ -280,10 +280,7 @@ function ActivitySidebarContent() {
     ruleChanges.changes.length,
   );
   const waiting = Boolean(
-    pending ||
-    pendingCommit ||
-    scheduled.length ||
-    ruleChanges.changes.length,
+    pending || pendingCommit || scheduled.length || ruleChanges.changes.length,
   );
   useEffect(() => {
     setWorthShowing(hasActivity, waiting);
