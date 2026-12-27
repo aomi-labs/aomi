@@ -51,7 +51,7 @@ function BotFatherGuide({ commands }: { commands: string }) {
               aria-hidden
             />
           </div>
-          <div className="type-label text-[#6d7f8f]">bot</div>
+          <div className="type-label text-[#8596a5]">bot</div>
         </div>
       </div>
       <div className="space-y-2 px-4 py-4">
@@ -76,7 +76,7 @@ function BotFatherGuide({ commands }: { commands: string }) {
             }}
             className={cn(
               aomiButton({ size: "sm" }),
-              "absolute -right-2 -top-2 h-6 gap-1 bg-[#17212b] px-2 type-label font-normal text-white hover:bg-[#1f2c38]",
+              "absolute -right-2 -top-2 h-6 gap-1 bg-[#17212b] px-2 type-label text-white hover:bg-[#1f2c38]",
             )}
           >
             <CopyIcon className="size-2.5" aria-hidden />

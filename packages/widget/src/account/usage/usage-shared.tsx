@@ -491,7 +491,7 @@ export function StatTile({
       <span
         className={`truncate tabular-nums ${
           primary ? "type-title" : "type-section-page"
-        } ${muted ? "text-aomi-muted-soft" : ""}`}
+        } ${muted ? "text-aomi-muted" : ""}`}
       >
         {value}
       </span>

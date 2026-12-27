@@ -74,7 +74,7 @@ function Projects() {
       <a className="type-row underline" href="/">
         Back to Aomi
       </a>
-      <h1 className="mt-8 type-title-page font-semibold">Project keys</h1>
+      <h1 className="mt-8 type-title-page">Project keys</h1>
       <p className="text-muted-foreground mt-3 type-row leading-6">
         Let a backend prepare unsigned transactions for customer wallets.
         Retrieval spends your credits up to each project’s daily limit. Limits
