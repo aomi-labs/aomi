@@ -44,6 +44,7 @@ import {
   selectActivity,
   selectRuleChangeIds,
   selectReviewQueue,
+  selectSigning,
   type ActivityTransaction,
 } from "./model";
 import { WaitingRuleChange, useRuleChanges } from "./rule-changes";
@@ -69,6 +70,16 @@ import { STATES } from "@/ui/aomi/states";
 const ScheduledApproval = lazy(() =>
   import("@/commit/approval").then((module) => ({
     default: module.ScheduledApproval,
+  })),
+);
+const StoppedReview = lazy(() =>
+  import("@/commit/approval").then((module) => ({
+    default: module.StoppedReview,
+  })),
+);
+const SlowSigning = lazy(() =>
+  import("@/commit/approval").then((module) => ({
+    default: module.SlowSigning,
   })),
 );
 
@@ -251,6 +262,12 @@ function ActivitySidebarContent() {
         current={(tx.sequence ?? -Infinity) > turnStart}
         ended={!isRunning && !tx.commit && !tx.action}
         waitingFor={waitingFor}
+        stopped={Boolean(
+          stopped &&
+          commit &&
+          (commit.batch?.batch_id ?? commit.commit_id) ===
+            (stopped.commit.batch?.batch_id ?? stopped.commit.commit_id),
+        )}
         executing={
           Boolean(
             tx.action &&
@@ -298,11 +315,29 @@ function ActivitySidebarContent() {
   // To sign; everything else is History, newest first.
   const isCurrent = (tx: ActivityTransaction) =>
     (tx.sequence ?? -Infinity) > turnStart;
+  // What Aomi signs by itself. One that came to nothing in this turn stays in
+  // To sign, saying why, until it is dismissed.
+  const agentSigning = selectSigning(commits);
+  const stopped = pendingCommit
+    ? undefined
+    : agentSigning.find(
+        ({ commit, trouble }) =>
+          trouble &&
+          !dismissed.includes(commit.commit_id) &&
+          commitController?.review(commit.commit_id) &&
+          transactions.some(
+            (tx) => tx.commit?.commit_id === commit.commit_id && isCurrent(tx),
+          ),
+      );
   // A batch (one commit batch or one wallet request) moves as one: it stays
   // in To sign until every part of it is finished.
   const liveBatches = new Set(
     transactions
-      .filter((tx) => isToSign(tx, isCurrent(tx)))
+      .filter(
+        (tx) =>
+          isToSign(tx, isCurrent(tx)) ||
+          (stopped && tx.commit?.commit_id === stopped.commit.commit_id),
+      )
       .map((tx) => batchKey(tx) ?? tx.id),
   );
   const live = transactions.filter((tx) =>
@@ -322,11 +357,13 @@ function ActivitySidebarContent() {
   const transactionTitle = (
     signing || waiting
       ? STATES.toSign
-      : toSign.some((tx) => tx.commit || tx.action)
-        ? STATES.confirming
-        : toSign.length && !isRunning
-          ? STATES.notSent
-          : STATES.working
+      : stopped
+        ? STATES.notSent
+        : toSign.some((tx) => tx.commit || tx.action)
+          ? STATES.confirming
+          : toSign.length && !isRunning
+            ? STATES.notSent
+            : STATES.working
   ).label;
   // A new wallet request reopens a folded To sign.
   const [signOpen, setSignOpen] = useState(true);
@@ -350,6 +387,27 @@ function ActivitySidebarContent() {
         queue={visibleQueue}
         onDismiss={(id) => setDismissed((current) => [...current, id])}
       />
+      {stopped?.trouble ? (
+        <Suspense fallback={null}>
+          <StoppedReview
+            key={stopped.commit.commit_id}
+            commit={stopped.commit}
+            request={commitController!.review(stopped.commit.commit_id)!}
+            trouble={stopped.trouble}
+            partly={stopped.partly}
+            onReject={() => commitController!.reject(stopped.commit.commit_id)}
+            onDismiss={() =>
+              setDismissed((current) => [...current, stopped.commit.commit_id])
+            }
+          />
+        </Suspense>
+      ) : (
+        agentSigning.map(({ commit }) => (
+          <Suspense key={commit.commit_id} fallback={null}>
+            <SlowSigning commit={commit} />
+          </Suspense>
+        ))
+      )}
       {visibleQueue.length < queue.length && (
         <AomiButton
           variant="ghost"

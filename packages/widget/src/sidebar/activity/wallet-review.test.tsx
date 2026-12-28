@@ -796,7 +796,7 @@ describe("WalletReview", () => {
 
     expect(screen.queryByTestId("action-simulation")).not.toBeInTheDocument();
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
-      "Estimated gas · 21,000 units",
+      "Gas21,000 units",
     );
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
       "−0.000000000000000001 ETH",

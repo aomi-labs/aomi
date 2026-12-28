@@ -24,6 +24,7 @@ import {
   shortAddress,
   normalizeSolanaCluster,
   projectCommitLifecycle,
+  signingTrouble,
   type CommitPresentation,
   type CommitView,
   type GroupPlan,
@@ -36,7 +37,7 @@ import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
 import { faceOf, type ActivityTransaction } from "./model";
 import { PhaseBar } from "./phase-bar";
-import { focusRing } from "./presentation";
+import { commitSent, focusRing } from "./presentation";
 import { tokenChainLabel } from "@/lib/format";
 import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { toneText } from "@/ui/aomi/status-pill";
@@ -46,14 +47,11 @@ import { toneText } from "@/ui/aomi/status-pill";
 export function transactionProgress(tx: ActivityTransaction) {
   const review = tx.commit?.review?.request;
   const step = tx.stage === "staged" ? 0 : tx.stage === "committed" ? 2 : 1;
-  // Commit Service's word, not the browser's: signed once it holds the
-  // signature, or has recorded the transaction the wallet sent.
+  // Commit Service's word, not the browser's: signed once the network took it,
+  // so a signature it refuses never reads as signed.
   const commitSigned =
-    tx.commit?.state === "awaiting_broadcast" ||
-    tx.commit?.state === "submitted" ||
-    tx.commit?.state === "confirmed" ||
-    tx.commit?.wallet_attempt?.state === "reported" ||
-    tx.commit?.wallet_attempt?.state === "observing";
+    tx.commit != null &&
+    (commitSent(tx.commit) || tx.commit.state === "confirmed");
   const result = tx.action?.result;
   const leg =
     result?.status === "submitted"
@@ -318,6 +316,7 @@ export function TransactionCard({
   executing,
   current,
   ended = false,
+  stopped = false,
 }: {
   transaction: ActivityTransaction;
   reviewing?: boolean;
@@ -327,17 +326,24 @@ export function TransactionCard({
   current: boolean;
   /** The turn is over and nobody was asked to sign it. */
   ended?: boolean;
+  /** Its batch came to nothing: at the step with the trouble, else before it
+   * was asked. */
+  stopped?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const { title, label, Icon, mark } = useCardFace(tx);
   const network = networkOf(tx);
-  const { step, signed, rejected, failed, terminal } = transactionProgress(tx);
+  const { step, signed, rejected, terminal, ...progress } =
+    transactionProgress(tx);
+  const stop = stopped && tx.commit ? signingTrouble(tx.commit) : undefined;
+  const trouble = stop === "slow" ? undefined : stop;
+  const failed = progress.failed || Boolean(trouble);
   // An unfinished commit or pending action stays live across turns; staged
   // work that never reached either is live only while its turn is current.
   const active = current || tx.commit != null || tx.action?.state === "pending";
   const unfinished = !signed && !rejected && !failed && !terminal;
   const queued = unfinished && !executing ? waitingFor : undefined;
-  const unsent = ended && unfinished && !executing;
+  const unsent = (ended || stopped) && unfinished && !executing;
   const moving = unfinished && !unsent && !queued && (active || executing);
   const pendingStyle = active && !unsent && !signed && !rejected && !terminal;
   const wrong = rejected || failed;
@@ -346,10 +352,12 @@ export function TransactionCard({
     rejected || signed || (executing && moving)
       ? 3
       : failed
-        ? tx.commit?.state === "failed"
+        ? trouble || tx.commit?.state === "failed"
           ? 2
           : 1
-        : step;
+        : stopped || tx.commit?.failure_code === "commit_dependency_failed"
+          ? 1
+          : step;
   // Refused, failed, expired or never sent: the way it came goes grey.
   const over = wrong || unsent || (terminal && !signed);
   // A message is checked, not simulated: nothing runs on chain. A `signature`
@@ -358,7 +366,13 @@ export function TransactionCard({
   const phases = [
     "Stage",
     tx.kind === "message" ? "Check" : "Simulate",
-    queued ? "Queued" : "Commit",
+    trouble === "no_gas"
+      ? "No gas"
+      : trouble === "no_key"
+        ? "No key"
+        : queued
+          ? "Queued"
+          : "Commit",
     "Signed",
   ]
     .map((name, index) => ({

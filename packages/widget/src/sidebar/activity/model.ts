@@ -8,6 +8,7 @@ import type {
 import {
   isMessageReview,
   normalizeSolanaCluster,
+  signingTrouble,
   summarizeSimulation,
 } from "@aomi-labs/client";
 import { bridgeStatus } from "./bridge";
@@ -70,6 +71,34 @@ export function selectReviewQueue(
       (a, b) =>
         order(a) - order(b) || (a.batch?.index ?? 0) - (b.batch?.index ?? 0),
     );
+}
+
+/** The commit each group Aomi signs by itself is at: its first that has not
+ * landed, with what stops it for good. `partly`: an earlier one did land. */
+export function selectSigning(commits: readonly CommitView[]) {
+  const groups = new Map<string, CommitView[]>();
+  for (const commit of commits) {
+    if (commit.signing_mode !== "auto" && commit.approval?.state !== "approved")
+      continue;
+    const id = commit.batch?.batch_id ?? commit.commit_id;
+    groups.set(id, [...(groups.get(id) ?? []), commit]);
+  }
+  return [...groups.values()].flatMap((members) => {
+    const ordered = members.sort(
+      (a, b) => (a.batch?.index ?? 0) - (b.batch?.index ?? 0),
+    );
+    const at = ordered.findIndex(({ state }) => state !== "confirmed");
+    if (at < 0) return [];
+    const commit = ordered[at]!;
+    const trouble = signingTrouble(commit);
+    return [
+      {
+        commit,
+        trouble: trouble === "slow" ? undefined : trouble,
+        partly: at > 0,
+      },
+    ];
+  });
 }
 
 function record(value: unknown): RecordValue | undefined {

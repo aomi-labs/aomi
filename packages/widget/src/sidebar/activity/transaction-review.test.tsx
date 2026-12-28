@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WalletActionRequest } from "@aomi-labs/client";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { TransactionReview } from "./transaction-review";
-import { simulation } from "./test-fixtures";
+import { simulation, transactionSafety } from "./test-fixtures";
 
 const walletRows = vi.hoisted(() => ({ current: [] as unknown[] }));
 vi.mock("@/wallet/context", async (original) => {
@@ -24,6 +24,7 @@ vi.mock("@/wallet/context", async (original) => {
 });
 
 const SIGNER = "0x1111111111111111111111111111111111111111";
+const SPENDER = "0x2222222222222222222222222222222222222222";
 const transactions = (count: number): WalletActionRequest => ({
   type: "execute_evm",
   transactions: Array.from({ length: count }, (_, index) => ({
@@ -144,7 +145,7 @@ describe("TransactionReview labels", () => {
     expect(screen.queryByRole("button", { name: /Working/ })).toBeNull();
   });
 
-  it("shows the simulated fee in full beside its rounded summary", () => {
+  it("shows the simulated fee in full where the host counts no gas units", () => {
     const request = transactions(1);
     show({
       ...request,
@@ -155,8 +156,7 @@ describe("TransactionReview labels", () => {
         ],
       },
     } as WalletActionRequest);
-    expect(screen.getByText("~0.01235 SOL fee")).toBeInTheDocument();
-    expect(screen.getByText("· simulated 0.012345 SOL")).toBeInTheDocument();
+    expect(screen.getByText("0.012345 SOL")).toBeInTheDocument();
   });
 
   it("shows the host's network fee after the signing wallet: USD when priced, else native", () => {
@@ -372,22 +372,64 @@ describe("TransactionReview labels", () => {
     expect(screen.getAllByText(drain)).toHaveLength(1);
   });
 
-  it("limited_coverage_reason_shown_beside_approve", () => {
-    const request = transactions(1);
-    show({
-      ...request,
-      transactionSafety: {
-        assessment: {
-          version: 1,
-          candidateDigest: "candidate",
-          assessmentDigest: "assessment",
-          registryVersion: "1",
-          state: "complete",
+  it("says how much the guards cover, and what they made sure of in each step", () => {
+    const labelled = (labels: string[], safety: object) => {
+      const request = transactions(labels.length);
+      return {
+        ...request,
+        transactions: (
+          request as Extract<WalletActionRequest, { type: "execute_evm" }>
+        ).transactions.map((tx, index) => ({ ...tx, label: labels[index]! })),
+        transactionSafety: safety,
+      } as WalletActionRequest;
+    };
+    const rows = () =>
+      [
+        ...screen
+          .getByRole("button", { expanded: false })
+          .parentElement!.querySelectorAll("p"),
+      ]
+        .map((row) => row.textContent)
+        .slice(1);
+    show(
+      labelled(
+        ["Approve USDC for Aave", "Supply USDC to Aave\npool(0x1)"],
+        transactionSafety([["Exact amount", "only Aave"], []]),
+      ),
+    );
+    expect(
+      screen.getByRole("button", { name: "Full coverage · Simulation passed" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    // A step no guard put into words is still covered: it says no more.
+    expect(rows()).toEqual(["ApproveExact amount, only Aave", "Supply"]);
+    cleanup();
+
+    show(
+      labelled(
+        ["Send 1 USDC"],
+        transactionSafety([[]], {
+          coverage: "partial",
+          limitations: [
+            {
+              code: "unexpected_recipient",
+              operationIds: ["0"],
+              message: "Goes to an address that is not this wallet",
+            },
+          ],
+        }),
+      ),
+    );
+    screen.getByRole("button", {
+      name: "Partial coverage · Simulation passed",
+    });
+    expect(rows()).toEqual(["SendGoes to an address that is not this wallet"]);
+    cleanup();
+
+    show(
+      labelled(
+        ["0xdeadbeef"],
+        transactionSafety([[]], {
           coverage: "generic",
-          supportedOperationCount: 0,
-          totalOperationCount: 1,
-          checks: [],
-          findings: [],
           limitations: [
             {
               code: "unsupported_operation",
@@ -396,39 +438,128 @@ describe("TransactionReview labels", () => {
                 "This deployment and operation has no supported guard profile",
             },
           ],
-        },
-        decision: {
-          assessmentDigest: "assessment",
-          eligibility: "eligible",
-          reasonCode: "simulation_passed",
-        },
-        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
-        simulationStatus: "passed",
-      },
-    });
-    expect(screen.getByText("Simulation passed")).toBeInTheDocument();
-    // Simulation and coverage share one line; the reason opens on a click.
-    const checks = screen.getByRole("button", {
-      name: /Simulation passed.*Partial coverage/,
-    });
-    expect(checks).toHaveAttribute("aria-expanded", "false");
-    expect(
-      screen.getByText(
-        "This deployment and operation has no supported guard profile",
+        }),
       ),
-    ).not.toBeVisible();
-    fireEvent.click(checks);
-    expect(
-      screen.getByText(
-        "This deployment and operation has no supported guard profile",
-      ),
-    ).toBeVisible();
+    );
+    screen.getByRole("button", { name: "No coverage · Simulation passed" });
+    expect(rows()).toEqual(["ContractNo package knows it"]);
     expect(
       screen.getByRole("button", { name: "Send transaction" }),
     ).toBeEnabled();
+  });
+
+  it("names your own wallet when a send goes there", () => {
+    walletRows.current = [
+      { kind: "agent", family: "evm", address: SPENDER, label: "Test" },
+    ];
+    const request = {
+      ...transactions(1),
+      transactionSafety: transactionSafety([[]], {
+        coverage: "partial",
+        limitations: [
+          {
+            code: "unexpected_recipient",
+            operationIds: ["0"],
+            message: "Goes to an address that is not this wallet",
+          },
+        ],
+      }),
+    } as Extract<WalletActionRequest, { type: "execute_evm" }>;
+    request.transactions[0]!.label = "Send 1 USDC";
+    show(request, {
+      review: {
+        id: "review",
+        revision: 1,
+        request,
+        details: [
+          {
+            label: "Recipient",
+            chip: {
+              kind: "address",
+              chain: "eip155:8453",
+              address: SPENDER,
+              label: "0x2222…2222",
+            },
+          },
+        ] as never,
+      },
+    });
+    walletRows.current = [];
+    expect(screen.getByText("To Test, your agent wallet")).toBeInTheDocument();
+  });
+
+  it("opens by itself only over a limit, and offers to raise it", () => {
+    const limit = (adds: string) => ({
+      rule: "aave",
+      label: "Aave · 0.03 USDC a day",
+      symbol: "USDC",
+      limit: "0.03",
+      used: "0.01",
+      adds,
+    });
+    const safe = {
+      ...transactions(1),
+      transactionSafety: transactionSafety([[]]),
+    } as WalletActionRequest;
+    show(safe, {
+      rules: { asks: [], limits: [limit("0.01")] },
+      onAllow: vi.fn(),
+    });
+    expect(
+      screen.getByRole("button", { name: "Full coverage · Within your rules" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByLabelText("Rules")).toHaveTextContent(
+      "Aave today0.02 of 0.03 USDC",
+    );
     cleanup();
-    show(request);
-    expect(screen.queryByText(/Partial coverage/)).toBeNull();
+
+    const onAllow = vi.fn();
+    const onApprove = vi.fn();
+    const { container } = show(safe, {
+      rules: {
+        asks: [
+          {
+            reason: "over_rule",
+            title: "Above your rule · 0.01 USDC over",
+            detail: "0.02 USDC fits now",
+            allow: {
+              id: "aave",
+              action: "spend",
+              token: "usdc",
+              symbol: "USDC",
+              limit: { amount: "0.04", per: "day" },
+              place: { kind: "app", id: "aave" },
+              since: 1,
+            },
+          },
+        ],
+        // The one it breaks shows; the ones it keeps to do not.
+        limits: [
+          { ...limit("0.03"), rule: "any", label: "Any app · 100 USDC a day" },
+          limit("0.03"),
+        ],
+      },
+      approveLabel: "Approve once",
+      onApprove,
+      onAllow,
+    });
+    expect(
+      screen.getByRole("button", {
+        name: "Full coverage · Over your Aave limit",
+      }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("region", { name: "Rules" }).textContent).toBe(
+      "Aave today0.04 of 0.03 USDCRaising sets it to 0.04 USDC a day.",
+    );
+    // Shares of the whole bar: amounts under 1 still fill it.
+    const shares = [
+      ...container.querySelectorAll<HTMLElement>("[style*='flex']"),
+    ].map((part) => Number(part.style.flexGrow));
+    expect(shares.reduce((sum, share) => sum + share)).toBeCloseTo(100);
+    fireEvent.click(screen.getByRole("button", { name: "Approve once" }));
+    expect(onApprove).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Approve and raise" }));
+    expect(onAllow).toHaveBeenCalledOnce();
   });
 });
 
@@ -485,15 +616,15 @@ describe("TransactionReview labels stay on one line", () => {
   it("names the checks in full and shows the short form when narrow", () => {
     show(transactions(1));
     const checks = screen.getByRole("button", {
-      name: "Simulation passed · No coverage",
+      name: "No coverage · Simulation passed",
     });
-    expect(checks).toHaveAttribute("title", "Simulation passed · No coverage");
+    expect(checks).toHaveAttribute("title", "No coverage · Simulation passed");
     expect(checks.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(within(checks).getByText("Passed")).toHaveAttribute(
       "aria-hidden",
       "true",
     );
-    expect(within(checks).getByText("No guard")).toHaveAttribute(
+    expect(within(checks).getByText("None")).toHaveAttribute(
       "aria-hidden",
       "true",
     );

@@ -1,9 +1,14 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BaseIcon, SolanaIcon } from "@/icons/chain-icons";
 import type { Action, CommitView, Display, Event } from "@aomi-labs/client";
 import { selectActivity, type ActivityTransaction } from "./model";
-import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
+import {
+  HistoryRow,
+  ToSignWell,
+  TransactionCard,
+  transactionProgress,
+} from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
 import { CircleIcon, ListChecksIcon, SignatureIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
@@ -385,6 +390,73 @@ describe("card headings from the host's display", () => {
     );
     expect(screen.getByText("Commit")).toHaveClass("text-aomi-danger");
     expect(screen.getByText("Simulate")).not.toHaveClass("text-aomi-danger");
+  });
+
+  const batchLeg = (patch: Partial<CommitView>) => (
+    <TransactionCard
+      transaction={{
+        id: "supply",
+        turnId: "turn",
+        family: "evm",
+        label: "Supply",
+        kind: "call",
+        raw: {},
+        stage: "committed",
+        commit: commit(patch),
+      }}
+      executing={false}
+      stopped
+      current
+    />
+  );
+
+  it("says No gas where a batch stopped, and leaves its later steps unsent", () => {
+    render(
+      batchLeg({
+        state: "failed",
+        failure_code: "commit_send_insufficient_funds",
+      }),
+    );
+    expect(screen.getByText("No gas")).toHaveClass("text-aomi-danger");
+    cleanup();
+    render(
+      batchLeg({ state: "failed", failure_code: "commit_dependency_failed" }),
+    );
+    expect(screen.queryByText("No gas")).toBeNull();
+    expect(screen.getByText("Commit")).not.toHaveClass("text-aomi-danger");
+    cleanup();
+    // Approved with its batch long ago, but never its turn.
+    render(
+      batchLeg({
+        state: "needs_signature",
+        signing_mode: "auto",
+        approval: {
+          state: "approved",
+          client: "portal",
+          expires_at: 2,
+          approved_at: 1,
+          approved_by: "portal",
+        },
+      }),
+    );
+    expect(screen.getByText("Commit")).not.toHaveClass("text-aomi-danger");
+  });
+
+  it("does not read as signed before the network took it", () => {
+    const at = (state: CommitView["state"]) =>
+      transactionProgress({
+        id: "supply",
+        turnId: "turn",
+        family: "evm",
+        label: "Supply",
+        kind: "call",
+        raw: {},
+        stage: "committed",
+        commit: commit({ state }),
+      }).signed;
+    expect(at("awaiting_broadcast")).toBe(false);
+    expect(at("submitted")).toBe(true);
+    expect(at("confirmed")).toBe(true);
   });
 
   it("stops a commit that would fail at Simulate", () => {

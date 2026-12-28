@@ -10,6 +10,7 @@ import {
   selectLegacyReviewAction,
   selectRuleChangeIds,
   selectReviewQueue,
+  selectSigning,
 } from "./model";
 
 const tx = {
@@ -904,6 +905,48 @@ describe("selectReviewQueue", () => {
     expect(
       queue([lone, member(1), member(0)], false).map((view) => view.commit_id),
     ).toEqual(["lone", "cmt-0", "cmt-1"]);
+  });
+});
+
+describe("selectSigning", () => {
+  const leg = (index: number, patch: Partial<CommitView>) =>
+    ({
+      commit_id: `cmt-${index}`,
+      state: "needs_signature",
+      failure_code: null,
+      approval: { state: "approved", approved_at: Date.now() / 1000 },
+      batch: { batch_id: "batch", index },
+      ...patch,
+    }) as CommitView;
+
+  it("is at the first step that has not landed", () => {
+    const failed = {
+      state: "failed",
+      failure_code: "commit_send_insufficient_funds",
+    } as const;
+    expect(selectSigning([leg(1, failed), leg(0, failed)])).toMatchObject([
+      { commit: { commit_id: "cmt-0" }, trouble: "no_gas", partly: false },
+    ]);
+    expect(
+      selectSigning([leg(0, { state: "confirmed" }), leg(1, failed)]),
+    ).toMatchObject([
+      { commit: { commit_id: "cmt-1" }, trouble: "no_gas", partly: true },
+    ]);
+  });
+
+  it("leaves out what landed, what waits for approval and what the person signs", () => {
+    expect(
+      selectSigning([
+        leg(0, { state: "confirmed", batch: null }),
+        leg(1, { approval: undefined, batch: null }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("is not stopped while it is only slow", () => {
+    expect(
+      selectSigning([leg(0, { failure_code: "commit_rpc_unavailable" })])[0],
+    ).toMatchObject({ trouble: undefined });
   });
 });
 

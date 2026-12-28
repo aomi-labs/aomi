@@ -893,7 +893,7 @@ describe("CommitSignPanel · approvals", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
-  it("shows the sponsorship failure while an approved commit waits for signing", async () => {
+  it("says when signing an approved commit is slow", async () => {
     const waiting = parked({
       state: "needs_signature",
       can_approve: false,
@@ -908,9 +908,9 @@ describe("CommitSignPanel · approvals", () => {
     const { handle, writes } = await open(waiting);
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     expect(
-      await screen.findByRole("button", { name: "Retrying…" }),
+      await screen.findByRole("button", { name: "Signing…" }),
     ).toHaveProperty("disabled", true);
-    expect(screen.getByText(/Gas sponsorship is unavailable/)).toBeTruthy();
+    expect(screen.getByText("Signing is slower than usual")).toBeTruthy();
     expect(writes).toHaveLength(0);
   });
 
@@ -1038,16 +1038,16 @@ describe("CommitSignPanel · approvals", () => {
     // Over a rule: the check line says so, and its limit shows unasked.
     expect(
       await screen.findByRole("button", {
-        name: "Above your rule · 70 USDC over",
+        name: "No coverage · Over your Uniswap limit",
         expanded: true,
       }),
     ).toBeTruthy();
     expect(screen.getByRole("region", { name: "Rules" })).toHaveTextContent(
-      "Uniswap · 200 USDC a day270 / 200120 USDC used today80 USDC fits now",
+      "Uniswap today270 of 200 USDCRaising sets it to 270 USDC a day.",
     );
     expect(screen.getByRole("button", { name: "Approve once" })).toBeTruthy();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Raise to 270 USDC a day" }),
+      await screen.findByRole("button", { name: "Approve and raise" }),
     );
     // The whole list goes back with the raised rule in place of the old one.
     await waitFor(() =>
@@ -1061,7 +1061,7 @@ describe("CommitSignPanel · approvals", () => {
     );
   });
 
-  it("offers to sign in again when the login is too old to save a rule", async () => {
+  it("leaves no rule waiting that nobody could approve", async () => {
     const pending = {
       id: "change-1",
       agent_wallet_id: "g-1",
@@ -1110,7 +1110,7 @@ describe("CommitSignPanel · approvals", () => {
             init?.method === "POST" ? { status: "waiting", rules } : rules,
           );
         if (path.endsWith("/rule-changes/change-1/approve"))
-          return Response.json({ error: "login_stale" }, { status: 403 });
+          return Response.json({ error: "scope_denied" }, { status: 403 });
         if (path.endsWith("/rule-changes/change-1/decline")) {
           declined();
           return Response.json({ ...rules, pending: null });
@@ -1135,12 +1135,11 @@ describe("CommitSignPanel · approvals", () => {
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Always allow this address" }),
+      await screen.findByRole("button", { name: "Always allow" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Saving a rule needs a recent sign-in. Sign in again",
+      "Sign in on Aomi to change rules.",
     );
-    expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
     // The rule nobody could approve is not left waiting.
     expect(declined).toHaveBeenCalledOnce();
     expect(writes).toEqual([]);

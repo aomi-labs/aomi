@@ -38,6 +38,7 @@ import {
   approvalScope,
   validQuantity,
   SaidNetwork,
+  sameAccount,
   focusRing,
 } from "./presentation";
 import {
@@ -101,7 +102,7 @@ function ReviewPager({
 export function ImpactPanel({
   request,
   balanceChanges,
-  approvals,
+  approvals: allowed,
   positions = [],
   details,
   message,
@@ -123,6 +124,9 @@ export function ImpactPanel({
 }) {
   const [page, setPage] = useState(0);
   const size = PAGE_SIZE;
+  const approvals = allowed.filter(
+    (approval) => !spentInBatch(approval, balanceChanges, request),
+  );
   // A position's receipt token moving is the position: its own row, with the
   // token's mark and the app's in its corner, already shows it.
   const moved = new Set(balanceChanges.map(({ asset }) => asset));
@@ -227,6 +231,9 @@ export function ImpactPanel({
               change={entry.value}
               request={request}
               supportedChains={supportedChains}
+              position={positions.find(({ tokens }) =>
+                tokens?.includes(entry.value.asset),
+              )}
               recipient={
                 entry.value.direction === "out" && !entry.value.debt
                   ? recipient
@@ -280,6 +287,35 @@ export function ImpactPanel({
   );
 }
 
+/** An allowance the batch itself uses up: a later step calls the spender, and
+ * at least the whole of it leaves the wallet there. Nothing is left to allow. */
+function spentInBatch(
+  { kind, amount, unlimited, step, asset, spender }: ApprovalChange,
+  changes: readonly BalanceChange[],
+  request: ActionRequest,
+): boolean {
+  if (
+    kind !== "allowance" ||
+    unlimited ||
+    !step ||
+    !/^[1-9]\d*$/.test(amount ?? "")
+  )
+    return false;
+  if (request.type !== "execute_evm") return false;
+  let spent = BigInt(0);
+  for (const change of changes)
+    if (
+      change.direction === "out" &&
+      change.step &&
+      change.step > step &&
+      sameAccount(change.asset, asset) &&
+      sameAccount(request.transactions[change.step - 1]?.to ?? "", spender) &&
+      /^\d+$/.test(change.amount)
+    )
+      spent += BigInt(change.amount);
+  return spent >= BigInt(amount!);
+}
+
 /** A position no token of the wallet stands for: `USDC / Aave · USDC supplied`. */
 function PositionEffect({ change }: { change: AomiPositionChange }) {
   const network = useUnsaid(tokenChainLabel(change.chain));
@@ -306,11 +342,14 @@ function AssetChange({
   change: effect,
   request,
   supportedChains,
+  position,
   recipient,
 }: {
   change: BalanceChange;
   request: ActionRequest;
   supportedChains?: readonly SupportedChain[];
+  /** The position this token stands for. */
+  position?: AomiPositionChange;
   /** Who an outgoing change pays, from the card's `Recipient` detail. */
   recipient?: DisplayChip;
 }) {
@@ -389,11 +428,15 @@ function AssetChange({
     change.name.trim().toLocaleLowerCase() !== symbol.toLocaleLowerCase()
       ? change.name.trim()
       : undefined;
-  const source = change.badge?.startsWith("package:")
-    ? change.badge.slice("package:".length)
-    : undefined;
+  const source =
+    position?.app ??
+    (change.badge?.startsWith("package:")
+      ? change.badge.slice("package:".length)
+      : undefined);
   const underlying =
-    change.debt || recipient ? undefined : underlyingTicker(change);
+    change.debt || recipient
+      ? undefined
+      : (position?.symbol ?? underlyingTicker(change));
   // One short thing: who gets it, how a debt moved, where a deposit sits, or
   // the token's own name.
   const place = recipient
@@ -401,7 +444,7 @@ function AssetChange({
     : change.debt
       ? presentation.verb
       : source
-        ? `In ${packages?.find(({ id }) => id === source)?.label ?? packageName(source)}`
+        ? `In ${packages?.find(({ id }) => id === source || id.endsWith(`/${source}`))?.label ?? packageName(source)}`
         : assetName;
 
   const tone = incoming ? "in" : outgoing ? "out" : "neutral";
