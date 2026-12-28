@@ -365,6 +365,16 @@ export const WorkingTrace: FC<{
     0,
   );
   const foldable = segments.length > 0;
+  /** A row in view is at work, and says so itself. */
+  const stepping =
+    open &&
+    items.some((item) =>
+      item.kind === "agent"
+        ? item.run?.status === "running"
+        : item.kind === "tool"
+          ? !isFinished(item.tool)
+          : item.kind === "read" && !item.parts.every(isFinished),
+    );
   const working = running || waiting;
   const body = useCascade<HTMLDivElement>(open, {
     peel: !working,
@@ -447,8 +457,12 @@ export const WorkingTrace: FC<{
                     {asking ? "Waiting for your input" : STATES.toSign.label}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  // The logo beside it moves; the word doesn't.
-                  <span className="text-aomi-muted">
+                  <span
+                    // One line shimmers: the running step, or this.
+                    className={
+                      stepping ? "text-aomi-muted" : "aui-working-shimmer"
+                    }
+                  >
                     {STATES.working.label}
                   </span>
                 ) : (

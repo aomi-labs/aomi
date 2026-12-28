@@ -3,7 +3,7 @@
 ## 6.0.59
 
 - List sign-in wallets by network: EVM networks, then Solana, each under its networks' logos. A wallet with both, such as Phantom, is in both lists and connects straight from there; the screen that asked for a network is gone.
-- Sway the small ring of the Aomi mark at one calm pace while Aomi works, instead of a lap for each step. The word "Working" beside it no longer shimmers.
+- Sway the small ring of the Aomi mark at one calm pace while Aomi works, instead of a lap for each step.
 - Change the closed line of a group of steps at most once a second. Failures and the opened list show at once.
 
 ## 6.0.58

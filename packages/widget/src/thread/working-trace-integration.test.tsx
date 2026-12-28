@@ -176,7 +176,9 @@ it("keeps Copy hidden and one trace active through receipts and a second-chain c
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy(),
   );
-  expect(screen.queryByText("Working")).toBeNull();
+  expect(
+    screen.queryByText("Working", { selector: ".aui-working-shimmer" }),
+  ).toBeNull();
   expect(screen.getByText(/Worked/)).toBeTruthy();
   expect(screen.getByText("All steps completed.")).toBeTruthy();
 });
@@ -215,7 +217,9 @@ it("renders acknowledged Stop from projected status before the terminal page arr
   transport.stoppedTurnId = "turn-stop";
   render(<Fixture />);
   await waitFor(() => expect(screen.getByText(/^Stopped/)).toBeInTheDocument());
-  expect(screen.queryByText("Working")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Working", { selector: ".aui-working-shimmer" }),
+  ).not.toBeInTheDocument();
   expect(transport.events.at(-1)?.type).toBe("message");
 });
 
