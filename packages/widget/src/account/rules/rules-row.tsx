@@ -2,18 +2,16 @@
 
 import { useContext, useEffect, useState } from "react";
 import { ruleChangePath, type AomiWalletRules } from "@aomi-labs/client";
-import {
-  requestSettingsOpen,
-  SettingsNavContext,
-} from "@/account/settings-events";
+import { CloseSettingsContext } from "@/account/settings-events";
 import { useShellAomi } from "@/account/transport";
 import { useApprovalAuthority } from "@/commit/approval-authority";
+import { useFrameNavigation } from "@/frame/navigation";
 import { ScrollIcon } from "@/icons/ui-icons";
 import { ActionRow } from "@/ui/aomi/action-row";
-import { tabRules } from "./rules-model";
+import { ownRules } from "./rules-model";
 
 /** An agent wallet's Manage sheet: how many rules it has, a change that waits
- * for the owner (the row then opens it), and the way to Settings › Rules. */
+ * for the owner (the row then opens it), and the way to the Rules page. */
 export function RulesRow({
   walletId,
   onClose,
@@ -22,7 +20,8 @@ export function RulesRow({
   onClose: () => void;
 }) {
   const aomi = useShellAomi();
-  const goTo = useContext(SettingsNavContext);
+  const closeSettings = useContext(CloseSettingsContext);
+  const { navigate } = useFrameNavigation();
   const authority = useApprovalAuthority();
   const [rules, setRules] = useState<AomiWalletRules | null>(null);
   useEffect(() => {
@@ -44,17 +43,14 @@ export function RulesRow({
           <span role="status">A change is waiting for approval</span>
         ) : undefined
       }
-      value={
-        rules
-          ? tabRules(rules.rules, "Active", null).length || undefined
-          : undefined
-      }
+      value={rules ? ownRules(rules.rules).length || undefined : undefined}
       step
       onClick={() => {
         if (rules?.pending && authority)
           return window.location.assign(ruleChangePath(rules.pending.id));
         onClose();
-        (goTo ?? requestSettingsOpen)("rules", { wallet: walletId });
+        closeSettings();
+        navigate({ name: "rules", wallet: walletId });
       }}
     />
   );

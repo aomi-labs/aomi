@@ -100,7 +100,7 @@ export function ModalShell({
         onKeyDown={keepFocus}
         aria-labelledby={labelledBy}
         className={cn(
-          "border-aomi-border bg-aomi-raised text-aomi-fg relative h-full w-full overflow-hidden outline-none",
+          "border-aomi-border bg-aomi-raised text-aomi-fg relative h-full w-full overflow-hidden outline-none [--aomi-surface-under:var(--aomi-raised)]",
           liftIn,
           "max-md:pt-[var(--aomi-safe-top,0px)] max-md:pb-[var(--aomi-safe-bottom,0px)]",
           "md:rounded-shell md:shadow-modal md:max-h-[92%] md:max-w-[96%] md:border",

@@ -2,29 +2,12 @@
 
 import { useContext } from "react";
 import type { WorkflowsTab } from "@/frame/navigation";
-import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { FlowArrowIcon } from "@/icons/ui-icons";
-import { AomiButton } from "@/ui/aomi/button";
-import { EmptyState } from "@/ui/aomi/empty-state";
-import { pageLayout } from "@/ui/aomi/page-layout";
+import { PageTitle, pageLayout } from "@/ui/aomi/page-layout";
+import { SignInPrompt } from "@/wallet/picker/sign-in-prompt";
 import { ScheduledContext } from "./frame";
-import { Hub, WorkflowsTitle } from "./hub";
+import { Hub } from "./hub";
 import { LoadState } from "./load-state";
-
-function SignInPrompt() {
-  const { openPicker } = useWalletPicker();
-  return (
-    <EmptyState
-      icon={<FlowArrowIcon />}
-      title="Your workflows are private"
-      action={
-        <AomiButton variant="primary" onClick={() => openPicker()}>
-          Sign in
-        </AomiButton>
-      }
-    />
-  );
-}
 
 export function ScheduledView({
   tab,
@@ -41,13 +24,16 @@ export function ScheduledView({
           <Hub key={viewer} owner={viewer} tab={tab ?? "saved"} id={id} />
         ) : restoring ? (
           <>
-            <WorkflowsTitle />
+            <PageTitle title="Workflows" />
             <LoadState list what="your workflows" />
           </>
         ) : (
           <>
-            <WorkflowsTitle />
-            <SignInPrompt />
+            <PageTitle title="Workflows" />
+            <SignInPrompt
+              icon={<FlowArrowIcon />}
+              title="Your workflows are private"
+            />
           </>
         )}
       </div>

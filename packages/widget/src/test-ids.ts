@@ -26,6 +26,8 @@ export const testIds = {
   newChat: "aomi-new-chat",
   portfolioNav: "aomi-portfolio-nav",
   portfolioPage: "aomi-portfolio-page",
+  rulesNav: "aomi-rules-nav",
+  rulesPage: "aomi-rules-page",
   rename: "aomi-thread-rename",
   renameInput: "aomi-thread-rename-input",
   archive: "aomi-thread-archive",

@@ -1,7 +1,7 @@
 "use client";
 
 import { Notice } from "@/ui/aomi/notice";
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState } from "react";
 import { type Workflow, type WorkflowRun } from "@aomi-labs/client";
 import type { WorkflowsTab } from "@/frame/navigation";
 import {
@@ -18,6 +18,7 @@ import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { AomiButton } from "@/ui/aomi/button";
 import { STATES } from "@/ui/aomi/states";
 import { PageBar } from "@/ui/aomi/page-bar";
+import { PageTitle } from "@/ui/aomi/page-layout";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { useAskWorkflow } from "./ask";
@@ -51,18 +52,6 @@ const tabs = Object.values(TABS);
 const tabIds = Object.fromEntries(
   Object.entries(TABS).map(([id, label]) => [label, id]),
 ) as Record<(typeof tabs)[number], WorkflowsTab>;
-
-/** The page's name over its content, with the page's own buttons. */
-export function WorkflowsTitle({ children }: { children?: ReactNode }) {
-  return (
-    <div className="-mb-2 flex min-h-9 items-center justify-between gap-3">
-      <h1 className="type-display">Workflows</h1>
-      {children ? (
-        <div className="flex shrink-0 items-center gap-1">{children}</div>
-      ) : null}
-    </div>
-  );
-}
 
 /** A form over the open page. It is a draft, so it is not part of the URL. */
 export type Panel =
@@ -268,10 +257,10 @@ export function Hub({
     ) : null;
   return (
     <TraceAttributionProvider>
-      <WorkflowsTitle>
+      <PageTitle title="Workflows">
         <NotificationToggle viewer={owner} />
         <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
-      </WorkflowsTitle>
+      </PageTitle>
       {fresh ? (
         <p className="type-body text-aomi-muted -mt-2">
           Save something you do often, then run it once or on a schedule.

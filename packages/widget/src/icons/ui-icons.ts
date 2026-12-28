@@ -1,5 +1,6 @@
 // Widget interface glyphs use Phosphor Regular. Import individual modules to
 // keep builds small.
+export { AddressBookIcon } from "@phosphor-icons/react/dist/icons/AddressBook";
 export { AppWindowIcon } from "@phosphor-icons/react/dist/icons/AppWindow";
 export { ArchiveIcon } from "@phosphor-icons/react/dist/icons/Archive";
 export { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/icons/ArrowClockwise";

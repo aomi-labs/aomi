@@ -20,6 +20,7 @@ import { transcriptAgent, type AgentRun } from "./working-agent";
 import type { DisplayToolPart } from "./trace-burst";
 import { ReplyPromptsEnabled } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
+import { RuleNote } from "@/account/rules/rule-note";
 import { parseToolResultRecord } from "./tool-result";
 import { questionStep } from "@/composer/question/model";
 import { workLimitNotice } from "./notice-codes";
@@ -512,6 +513,16 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           </div>
         ) : null,
       )}
+      {!live &&
+        content.map((part) =>
+          part.type === "tool-call" &&
+          ["rules_tighten", "rules_propose"].includes(part.toolName) ? (
+            <RuleNote
+              key={part.toolCallId}
+              result={parseToolResultRecord(part)}
+            />
+          ) : null,
+        )}
       {/* A work-limit pause has its own notice with Continue. */}
       {outcome === "failed" && !pausedAtWorkLimit && <TurnFailureFallback />}
     </>

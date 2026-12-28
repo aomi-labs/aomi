@@ -1,14 +1,21 @@
 "use client";
 
 import { Notice } from "@/ui/aomi/notice";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   tokenChainLabel,
   type AomiRule,
   type AomiRuleCatalog,
 } from "@aomi-labs/client";
+import { BrandMark } from "@/account/account-management/controls";
+import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { useNetworkOptions } from "@/controls/network-options";
-import { CaretRightIcon, CoinsIcon, GlobeIcon } from "@/icons/ui-icons";
+import {
+  CaretRightIcon,
+  CoinsIcon,
+  GlobeIcon,
+  type IconComponent,
+} from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import {
@@ -20,7 +27,13 @@ import {
 import { Menu, type MenuOption } from "@/ui/aomi/menu";
 import { fieldClass, fieldLabel, FormField } from "@/ui/aomi/form-field";
 import { Segmented } from "@/ui/aomi/segmented";
-import { PERIODS, PlaceMark, RuleChains, RuleTokenMark } from "./rule-marks";
+import {
+  ACTION_ICONS,
+  PERIODS,
+  PlaceMark,
+  RuleChains,
+  RuleTokenMark,
+} from "./rule-marks";
 import {
   actionsAt,
   actionWords,
@@ -57,33 +70,48 @@ const placeOption = (
   leading: <PlaceMark place={placeOf(id)} />,
 });
 
+/** Segments as wide as their words, so four with icons fit. */
+const segments = "[&>button]:flex-auto [&>button]:px-1.5";
+const withIcon = (Icon: IconComponent, label: string) => (
+  <span className="flex items-center gap-1.5">
+    <Icon aria-hidden className="size-3.5 max-sm:hidden" />
+    {label}
+  </span>
+);
+
 const day = (seconds: number) =>
   new Date(seconds * 1000).toISOString().slice(0, 10);
 
 /**
  * New rule, or a rule being edited: where, on which chains, what the agent
- * may do there, and up to how much how often. "Save rule" saves it; a
- * change that gives the agent more then waits for approval.
+ * may do there, and up to how much how often.
  */
 export function RuleForm({
   onClose,
-  walletName,
+  wallets,
+  wallet,
+  onWallet,
   initial,
   catalog,
   positions,
   saving,
   error,
   onSave,
+  onDelete,
 }: {
   onClose: () => void;
-  walletName: string;
+  wallets: readonly { id: string; name: string }[];
+  wallet: string;
+  onWallet: (wallet: string) => void;
   initial: RuleDraft;
   catalog: AomiRuleCatalog | null;
   /** The wallet's own positions, offered for Take out. */
   positions: readonly RulePosition[];
   saving: boolean;
-  error: ReactNode;
+  error?: string;
   onSave: (rule: AomiRule) => void;
+  /** Deletes the rule being edited. */
+  onDelete: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const [more, setMore] = useState(Boolean(initial.name || initial.until));
@@ -126,7 +154,11 @@ export function RuleForm({
       .map((token) => ({
         id: token.id,
         label: token.symbol,
-        detail: token.name === token.symbol ? undefined : token.name,
+        // One named only by its symbol says where it is instead.
+        detail:
+          token.name && token.name !== token.symbol
+            ? token.name
+            : token.chains.map(tokenChainLabel).join(", "),
         leading: <RuleTokenMark rule={{ token: token.id }} catalog={catalog} />,
       })),
     ...held.map((one) => ({
@@ -168,9 +200,28 @@ export function RuleForm({
         onClose={onClose}
         mark={<PlaceMark place={place} className="size-5" />}
         title={draft.id ? "Edit rule" : "New rule"}
-        description={`${walletName} · Settings`}
       />
       <div data-rule-form className={sheetBody}>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={fieldLabel}>Wallet</span>
+          <Menu
+            look="field"
+            label="Wallet"
+            // A rule stays with its wallet.
+            disabled={Boolean(draft.id)}
+            value={wallet}
+            options={wallets.map(({ id, name }) => ({
+              id,
+              label: name,
+              leading: <BrandMark brand={AGENT_WALLET} size={16} box={16} />,
+            }))}
+            onChange={(id) => {
+              // Positions are the other wallet's.
+              set(outOfPosition);
+              onWallet(id);
+            }}
+          />
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="flex min-w-0 flex-col gap-2">
             <span className={fieldLabel}>Where</span>
@@ -234,6 +285,7 @@ export function RuleForm({
             <Segmented
               label="The agent may"
               fullWidth
+              className={segments}
               value={draft.action}
               onChange={(action) =>
                 set({
@@ -243,7 +295,7 @@ export function RuleForm({
               }
               options={actions.map((value) => ({
                 value,
-                label: actionWords(value),
+                label: withIcon(ACTION_ICONS[value], actionWords(value)),
               }))}
             />
           </div>
@@ -323,17 +375,12 @@ export function RuleForm({
             <Segmented
               label="How often"
               fullWidth
-              className="mt-2.5 [&>button]:flex-auto [&>button]:px-1.5"
+              className={cn("mt-2.5", segments)}
               value={per}
               onChange={(next) => set({ per: next })}
               options={PERIODS.map(({ value, label, Icon }) => ({
                 value,
-                label: (
-                  <span className="flex items-center gap-1.5">
-                    <Icon aria-hidden className="size-3.5 max-sm:hidden" />
-                    {label}
-                  </span>
-                ),
+                label: withIcon(Icon, label),
               }))}
             />
           ) : null}
@@ -395,9 +442,19 @@ export function RuleForm({
         {error ? <Notice>{error}</Notice> : null}
       </div>
       <SheetFooter>
-        <AomiButton disabled={saving} onClick={onClose}>
-          Cancel
-        </AomiButton>
+        {draft.id ? (
+          <AomiButton
+            variant="danger-outline"
+            disabled={saving}
+            onClick={onDelete}
+          >
+            Delete
+          </AomiButton>
+        ) : (
+          <AomiButton disabled={saving} onClick={onClose}>
+            Cancel
+          </AomiButton>
+        )}
         <AomiButton
           variant="primary"
           disabled={saving || !rule}

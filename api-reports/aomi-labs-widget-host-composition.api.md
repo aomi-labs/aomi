@@ -155,6 +155,11 @@ export type AomiPage =
 } | {
     name: "portfolio";
 }
+/** `wallet` shows that agent wallet's rules only. */
+| {
+    name: "rules";
+    wallet?: string;
+}
 /** `id` opens that workflow (`<id>` or `<id>@<version>`), schedule or run. */
 | {
     name: "workflows";
@@ -598,8 +603,8 @@ export function NotificationToaster(): ReactPortal | null;
 // @public (undocumented)
 export function OpenAIIcon(props: SVGProps<SVGSVGElement>): JSX.Element;
 
-// @public
-export type OpenSettings = (tab: SettingsTab, focus?: RuleFocus) => void;
+// @public (undocumented)
+export type OpenSettings = (tab: SettingsTab) => void;
 
 // @public (undocumented)
 export function OutcomeTable(input: {
@@ -687,11 +692,6 @@ export type RuleChangePanelProps = {
 };
 
 // @public
-export type RuleFocus = {
-    wallet: string;
-};
-
-// @public
 export function SearchField(input: {
     query: string;
     onQueryChange: (query: string) => void;
@@ -755,13 +755,12 @@ export function SettingsModal(input: {
     initialTab?: SettingsTab;
     tab?: SettingsTab;
     onTabChange?: OpenSettings;
-    ruleFocus?: RuleFocus;
     accountOnly?: boolean;
     initialTopUp?: boolean;
 }): JSX.Element;
 
 // @public
-export type SettingsTab = "general" | "account" | "connections" | "rules" | "usage";
+export type SettingsTab = "general" | "account" | "connections" | "usage";
 
 // @public
 export const sheetBody = "flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5";
@@ -919,6 +918,8 @@ export const testIds: {
     readonly newChat: "aomi-new-chat";
     readonly portfolioNav: "aomi-portfolio-nav";
     readonly portfolioPage: "aomi-portfolio-page";
+    readonly rulesNav: "aomi-rules-nav";
+    readonly rulesPage: "aomi-rules-page";
     readonly rename: "aomi-thread-rename";
     readonly renameInput: "aomi-thread-rename-input";
     readonly archive: "aomi-thread-archive";

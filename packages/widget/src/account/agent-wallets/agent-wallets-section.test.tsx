@@ -16,6 +16,12 @@ import {
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { AgentWalletsSection } from "./agent-wallets-section";
 
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("@/frame/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frame/navigation")>()),
+  useFrameNavigation: () => ({ page: { name: "chat" }, navigate }),
+}));
+
 const commit = vi.hoisted(() => ({
   approve: vi.fn(async () => undefined),
   refs: [] as string[],
@@ -490,7 +496,7 @@ describe("Agent wallets band", () => {
       const rules = await within(sheet).findByRole("button", {
         name: "Rules 2",
       });
-      // The rules themselves are managed in Settings › Rules.
+      // The rules themselves are managed on the Rules page.
       expect(
         within(sheet).queryByRole("switch", { name: /linked wallet/ }),
       ).toBeNull();
@@ -500,14 +506,17 @@ describe("Agent wallets band", () => {
         ),
       ).toBe(true);
       fireEvent.click(rules);
-      expect(opened).toEqual([["rules", { wallet: "g-trading" }]]);
+      expect(navigate).toHaveBeenCalledWith({
+        name: "rules",
+        wallet: "g-trading",
+      });
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       fireEvent.click(
         within(await manage("Trading")).getByRole("button", {
           name: "Connections",
         }),
       );
-      expect(opened.at(-1)).toEqual(["connections"]);
+      expect(opened).toEqual(["connections"]);
 
       fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
       const archived = await manage("Old");

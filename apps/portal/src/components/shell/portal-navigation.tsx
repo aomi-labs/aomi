@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo } from "react";
-import { useMatches, useParams, useRouter } from "@tanstack/react-router";
+import {
+  useMatches,
+  useParams,
+  useRouter,
+  useSearch,
+} from "@tanstack/react-router";
 import type {
   AomiPage,
   WorkflowsTab,
@@ -11,12 +16,14 @@ import { TopNotice } from "@/components/shell/top-notice";
 export function usePortalPage(): AomiPage {
   const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   const { thread, tab, id } = useParams({ strict: false });
+  const { wallet } = useSearch({ strict: false }) as { wallet?: string };
   return useMemo(() => {
     if (route === "/_app/portfolio") return { name: "portfolio" };
+    if (route === "/_app/rules") return { name: "rules", wallet };
     if (route === "/_app/workflows/{-$tab}/{-$id}")
       return { name: "workflows", tab: tab as WorkflowsTab | undefined, id };
     return { name: "chat", thread };
-  }, [route, thread, tab, id]);
+  }, [route, thread, tab, id, wallet]);
 }
 
 /** Whether the URL is `/start`, New chat with guest onboarding. */
@@ -39,11 +46,19 @@ export function useGoToPage() {
           ...last,
           onboarding: guided ? "1" : undefined,
           show: undefined,
+          wallet: undefined,
+          ...(page.name === "rules" && {
+            wallet: page.wallet,
+            // Its link in a wallet's sheet leaves Settings.
+            settings: undefined,
+          }),
         }),
         replace,
       } as const;
       if (page.name === "portfolio")
         void router.navigate({ to: "/portfolio", ...options });
+      else if (page.name === "rules")
+        void router.navigate({ to: "/rules", ...options });
       else if (page.name === "workflows")
         void router.navigate({
           to: "/workflows/{-$tab}/{-$id}",

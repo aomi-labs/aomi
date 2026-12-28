@@ -52,7 +52,6 @@ const SETTINGS_TABS: readonly SettingsTab[] = [
   "general",
   "account",
   "connections",
-  "rules",
   "usage",
 ];
 
@@ -287,11 +286,6 @@ export function PortalAomiFrame() {
   const requestedTab = params.get("settings") as SettingsTab | null;
   const settingsTab =
     requestedTab && SETTINGS_TABS.includes(requestedTab) ? requestedTab : null;
-  const ruleWallet = params.get("wallet");
-  const ruleFocus = useMemo(
-    () => (ruleWallet ? { wallet: ruleWallet } : undefined),
-    [ruleWallet],
-  );
   const [initialTopUp, setInitialTopUp] = useState(false);
   const [handoffMismatch, setHandoffMismatch] = useState(false);
   const [handoffOwner, setHandoffOwner] = useState<string | null>(null);
@@ -336,20 +330,20 @@ export function PortalAomiFrame() {
   const [walletAccountMenu, setWalletAccountMenu] =
     useState<WalletAccountMenuOptions>();
   const showTab = useCallback<OpenSettings>(
-    (tab, focus) => setSearch({ settings: tab, wallet: focus?.wallet }),
+    (tab) => setSearch({ settings: tab }),
     [setSearch],
   );
   const openSettings = useCallback<OpenSettings>(
-    (tab, focus) => {
+    (tab) => {
       setHandoffOwner(null);
-      showTab(tab, focus);
+      showTab(tab);
     },
     [showTab],
   );
   const closeSettings = useCallback(() => {
     setHandoffOwner(null);
     setInitialTopUp(false);
-    setSearch({ settings: undefined, wallet: undefined });
+    setSearch({ settings: undefined });
   }, [setSearch]);
   const closeLibrary = useCallback(
     () => setSearch({ library: undefined }),
@@ -522,7 +516,6 @@ export function PortalAomiFrame() {
                 tab={settingsTab}
                 onTabChange={showTab}
                 initialTopUp={initialTopUp}
-                ruleFocus={ruleFocus}
                 onClose={closeSettings}
               />
             </OverlayPortal>

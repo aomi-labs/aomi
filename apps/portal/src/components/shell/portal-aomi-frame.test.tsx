@@ -907,12 +907,12 @@ describe("PortalAomiFrame account bootstrap", () => {
     await show();
 
     await act(async () => {
-      settingsOpenRequest.current?.("rules");
+      settingsOpenRequest.current?.("connections");
     });
 
     expect(screen.getByTestId("settings-modal")).toHaveAttribute(
       "data-tab",
-      "rules",
+      "connections",
     );
   });
 

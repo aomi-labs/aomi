@@ -101,7 +101,7 @@ describe("library model", () => {
       lines(
         packageRow({
           prepares: ["evm", "svm"],
-          checked: { actions: [], contracts: 0, evaluator: "svm/jupiter" },
+          checked: { actions: [], contracts: 0 },
           envelope: {
             ...VERIFIED.envelope,
             signatures: [

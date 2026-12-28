@@ -207,7 +207,7 @@ export function ReceiveStep({
   };
   family: WalletFamily;
   onFamily: (family: WalletFamily) => void;
-  onBack: () => void;
+  onBack?: () => void;
   onClose: () => void;
 }) {
   const address = wallet.addresses.find((entry) => entry.family === family);

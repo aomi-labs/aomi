@@ -7,10 +7,14 @@ review_after_days: 30
 sources_of_truth:
   - packages/client/src/account/rules.ts
   - packages/client/src/commit-lifecycle.ts
-  - packages/widget/src/account/rules/rules-settings.tsx
+  - packages/widget/src/account/rules/rules-page.tsx
   - packages/widget/src/account/rules/rule-change-card.tsx
+  - packages/widget/src/account/rules/rule-note.tsx
+  - packages/widget/src/sidebar/activity/transaction-review.tsx
+  - packages/widget/src/sidebar/activity/guard-steps.tsx
   - packages/widget/src/sidebar/activity/rules-check.tsx
   - packages/widget/src/commit/approval.tsx
+  - packages/widget/src/commit/gas.tsx
   - packages/cli/src/commands/rules.ts
 ---
 
@@ -46,8 +50,7 @@ proposes a change with `POST …/rules/propose`.
 
 A write that only takes power away applies at once. One that gives the agent
 more is filed as a **rule change** and waits for the owner, signed in on Aomi or
-in their own Telegram chat. A web approval needs a portal sign-in from the last
-ten minutes. Each line of a change carries its `text`, whether it `loosens`, and
+in their own Telegram chat. Each line of a change carries its `text`, whether it `loosens`, and
 the rule `before` and `after` it. The change card has one row per rule with the
 value before → after (amber when it gives more), and Decline and Approve rule
 change. It appears on `/rules/:id` and, when the agent filed the change, in the
@@ -55,38 +58,74 @@ chat's To sign group. The wallet and the exact lines follow, behind "Rule
 checked", open when the change gives the agent more. In chat its steps
 (Proposed, Approve, Active) are on top.
 
-Settings › Rules has no approval step: a change the owner makes there is
-approved by saving it. It is written over the rules on screen: when they moved
-meanwhile nothing is saved and they are read again. When the sign-in is too
-old, the change is dropped and the form says why.
+The Rules page has no approval step: a change the owner makes there is approved
+by saving it. It is written over the rules on screen: when they moved meanwhile
+nothing is saved and they are read again.
 
-## Settings › Rules
+When the agent changes rules at once (`rules_tighten`, or `rules_propose` with
+`status: applied`), its answer ends with a small card naming the rule and what
+happened, with Undo and Open. It reads the tool result's `changes`, the lines of
+the change. Undo puts the rules back as they were and is offered only to the
+owner's own session, while the wallet still holds what the agent left. A change
+that waits has no such card, only its approval in To sign.
 
-Settings › Rules (`settings=rules`, with `wallet=<id>` to pick the wallet)
-lists one wallet's rules with tabs Active, Near limit (80% or more used),
-No limit and History, a search and an app filter. A row shows the app's logo,
-the rule, its limit, chains and what it used, with any held part, and edits or
-deletes it. New rule offers Take out and
-Borrow only at an app whose catalog `actions` include them; Take out also
-offers the wallet's Portfolio positions.
+## The Rules page
+
+Rules is a page of the frame (`{ name: "rules", wallet? }`), at `/rules` in the
+Portal with `?wallet=<id>` to pick a wallet; `/rules/:id` is a rule change. It
+lists the rules of every agent wallet that has some, one group per wallet, or
+of the picked one, with the tabs Rules and History and a search. A row shows the
+app or address, what the agent may do, the limit, the chains and what it used,
+and opens the rule to edit or delete. The two rules without a limit that every
+wallet starts from are not rows: the group's heading says them as "Otherwise:
+apps go ahead, sends ask", and its menu changes them. While no wallet has a rule
+the page offers three to start from. A form offers Take out and Borrow only at
+an app whose catalog `actions` include them; Take out also offers the wallet's
+Portfolio positions.
 
 ## To sign
 
-A parked commit carries `rules: {asks, limits}`. The card's check line says
-"Checks passed · Within rules", or the first ask's title in amber. It is open
-when there is an ask and folded otherwise, and shows each limit it counts
-against as `label  used+adds / limit` over a bar of used, added and over. The
-buttons are Reject / Send transaction, or Reject / Approve once with an ask:
-approving once lets this commit through and changes no rule. When it is the only
-ask, its `allow` becomes a button ("Raise to 270 USDC a day", "Always allow this
-address") that saves the rule, approves the resulting change, then approves the
-commit. A limit changed since the review is not raised: the card says so and leaves
-Approve once. A rule that can't be saved leaves nothing waiting; the card says
-why and stays open. An MCP or OAuth session that approves a commit that asks gets 403
-`commit_approval_forbidden`. A simulation's `positions` appear under "What
-changes", and the balance rows of a position's own tokens are hidden.
+The card has one check line with two parts. The first is what the guards cover,
+from `assessment.coverage`: "Full coverage", "Partial coverage" or "No
+coverage". The second is the rules: "Within your rules", what a request asks
+("Over your Aave limit", "New address"), or "Simulation passed" where no rules
+apply. The line is open when there is an ask and folded otherwise. It opens to
+the limit the request counts against, one row per step with what its guards made
+sure of (a check's `says`) or what they leave out, and the gas. A send to one of
+the person's own wallets says so.
 
-`aomi tx review`, `aomi tx approve` and the terminal chat's card print the asks (`Over your rule: Uniswap · 200 USDC a day`,
+The buttons are Reject / Send transaction. With an ask they are one split
+button, Approve once and Approve and raise (or Always allow), over Reject:
+approving once lets this commit through and changes no rule. The second half is
+there when it is the only ask: it saves the ask's `allow`, approves the
+resulting change, then approves the commit. A limit changed since the review is
+not raised: the card says so and leaves Approve once. A rule that can't be saved
+leaves nothing waiting; the card says why and stays open. An MCP or OAuth
+session that approves a commit that asks gets 403 `commit_approval_forbidden`.
+
+A simulation's `positions` appear under "What changes", and the receipt tokens
+that stand for a position carry its token and app. An allowance the batch itself
+uses up is not listed.
+
+An agent wallet that can't pay for an ordinary EVM transaction shows "Needs ETH
+on Base for gas" with Add ETH in place of Send. Smart-account and Solana
+transactions may be sponsored, so they show nothing.
+
+An approved commit reads as signed only once the network took it. One that came
+to nothing stays in To sign as "Not sent" with the reason until it is dismissed
+or a new turn starts:
+
+| `failure_code`                   | The card                                        |
+| -------------------------------- | ----------------------------------------------- |
+| `commit_send_insufficient_funds` | "Test has no ETH on Base", with Add ETH         |
+| `commit_wallet_key_missing`      | "Test's key is missing"; Dismiss rejects it     |
+| `commit_invalid_payload`         | "Aomi can't sign with Test right now", as above |
+
+Any other code before the commit ends, or 30 seconds without a signature, shows
+"Signing is slower than usual".
+
+`aomi tx review`, `aomi tx approve` and the terminal chat's card use the same
+words for coverage and print the asks (`Over your Uniswap limit: 200 USDC a day`,
 then what is used and what fits). `aomi tx approve` asks `Approve once? [y/N]`. Outside a
 terminal it exits 3 with the asks and approves nothing, even with `--yes`.
 `aomi rules` lists, adds, removes, shows history and approves or declines

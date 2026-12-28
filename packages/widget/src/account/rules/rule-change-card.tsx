@@ -22,8 +22,6 @@ import { Fold } from "@/ui/aomi/fold";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { Notice } from "@/ui/aomi/notice";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
-import { useAomiWalletKit } from "@/wallet/context";
-import { signOutAndDisconnect } from "@/wallet/account/sign-out";
 import { ChainStack, RuleTokenMark } from "./rule-marks";
 import { changeRows, changeTitle, type ChangeRowView } from "./rules-model";
 import { rulesErrorCode, rulesFailure, timeUntil } from "./rules-format";
@@ -63,7 +61,6 @@ export function RuleChangeCard({
   inChat?: boolean;
   className?: string;
 }) {
-  const kit = useAomiWalletKit();
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [, tick] = useState(0);
@@ -118,13 +115,13 @@ export function RuleChangeCard({
     }
   };
 
-  const stale = rulesErrorCode(failure) === "login_stale";
   const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
   const [choice, setOpen] = useState<boolean>();
   const linesId = useId();
   const rows = changeRows(change, catalog);
   const title = changeTitle(change, catalog);
   const loosens = change.lines.some((line) => line.loosens);
+  const tone = loosens ? "warning" : "success";
   const open = choice ?? loosens;
   const chains = [...new Set(rows.flatMap((row) => row.rule?.chains ?? []))];
   const label: [string, string] =
@@ -192,12 +189,15 @@ export function RuleChangeCard({
         <CheckLine
           checks={{
             parts: [
-              ["Rule checked", "Checked"],
+              { full: "Rule checked", short: "Checked", tone },
               loosens
-                ? ["Gives the agent more", "More access"]
-                : ["Gives the agent no more", "No more access"],
+                ? { full: "Gives the agent more", short: "More access", tone }
+                : {
+                    full: "Gives the agent no more",
+                    short: "No more access",
+                    tone,
+                  },
             ],
-            tone: loosens ? "warning" : "success",
             layers: 3,
           }}
           open={open}
@@ -217,26 +217,8 @@ export function RuleChangeCard({
           </ul>
         </Fold>
       </div>
-      {failure && !stale ? (
+      {failure ? (
         <Notice>{rulesFailure(failure, "Couldn’t do that. Try again.")}</Notice>
-      ) : null}
-      {stale ? (
-        <Notice
-          tone="warning"
-          action={
-            <AomiButton
-              variant="primary"
-              size="sm"
-              onClick={() =>
-                void signOutAndDisconnect(kit).catch(() => undefined)
-              }
-            >
-              Sign in again
-            </AomiButton>
-          }
-        >
-          For a rule change, sign in again.
-        </Notice>
       ) : null}
       <footer
         className={cn(
@@ -349,7 +331,7 @@ const DECIDED: Record<
   },
   superseded: {
     title: "Replaced by a newer change",
-    detail: "Open Rules in Settings to see what is waiting now.",
+    detail: "Open Rules to see what is waiting now.",
   },
 };
 

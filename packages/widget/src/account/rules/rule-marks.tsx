@@ -11,17 +11,21 @@ import {
   ArrowsLeftRightIcon,
   CalendarDotIcon,
   CalendarDotsIcon,
-  FileCodeIcon,
+  AddressBookIcon,
   GlobeIcon,
+  HandCoinsIcon,
   InfinityIcon,
   PaperPlaneTiltIcon,
   SquaresFourIcon,
+  TrayArrowDownIcon,
+  TrayArrowUpIcon,
   VaultIcon,
   type IconComponent,
 } from "@/icons/ui-icons";
 import { MarkStack } from "@/icons/mark-stack";
 import { cn } from "@/lib/cn";
 import { traceIcon } from "@/thread/trace-icons";
+import type { DraftAction } from "./rules-model";
 
 const PLACE_ICONS: Record<
   Exclude<AomiRulePlace["kind"], "app">,
@@ -29,8 +33,17 @@ const PLACE_ICONS: Record<
 > = {
   any_app: SquaresFourIcon,
   position: VaultIcon,
-  address: FileCodeIcon,
+  address: AddressBookIcon,
   any_address: PaperPlaneTiltIcon,
+};
+
+/** What the agent does: money out of the wallet, back in, borrowed or sent. */
+export const ACTION_ICONS: Record<DraftAction, IconComponent> = {
+  any: InfinityIcon,
+  spend: TrayArrowUpIcon,
+  take_out: TrayArrowDownIcon,
+  borrow: HandCoinsIcon,
+  send: PaperPlaneTiltIcon,
 };
 
 /** Where a rule applies: the app's own logo, else one icon per kind of place. */

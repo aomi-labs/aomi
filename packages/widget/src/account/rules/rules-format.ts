@@ -36,7 +36,6 @@ const FAILURES: Record<string, string> = {
   rules_changed: "The rules changed. Review them again.",
   rules_change_pending:
     "A change is already waiting. Approve or decline it first.",
-  login_stale: "For a rule change, sign in again.",
   scope_denied: "Sign in on Aomi to change rules.",
   owner_session_required: "Sign in on Aomi to change rules.",
   guest_account: "Sign in on Aomi to change rules.",

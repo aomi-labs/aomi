@@ -13,7 +13,6 @@ import {
 import {
   CreditCardIcon,
   PlugsIcon,
-  ScrollIcon,
   SlidersHorizontalIcon,
   UserCircleIcon,
 } from "@/icons/ui-icons";
@@ -33,9 +32,9 @@ import { BillingSettings } from "@/account/usage/billing-settings";
 import { useAomiSession, type AomiSessionStatus } from "./aomi-session-bridge";
 /** Tab ids are stable deep-link keys. */
 import {
+  CloseSettingsContext,
   SettingsNavContext,
   type OpenSettings,
-  type RuleFocus,
   type SettingsTab,
 } from "./settings-events";
 
@@ -50,13 +49,8 @@ const ConnectionsSettings = lazy(() =>
     default: module.ConnectionsSettings,
   })),
 );
-const RulesSettings = lazy(() =>
-  import("@/account/rules/rules-settings").then((module) => ({
-    default: module.RulesSettings,
-  })),
-);
 
-export type { RuleFocus, SettingsTab };
+export type { SettingsTab };
 
 const NAV: {
   id: SettingsTab;
@@ -77,11 +71,6 @@ const NAV: {
     id: "connections",
     label: "Connections",
     Icon: PlugsIcon,
-  },
-  {
-    id: "rules",
-    label: "Rules",
-    Icon: ScrollIcon,
   },
   {
     id: "usage",
@@ -162,15 +151,12 @@ export function SettingsModal({
   onTabChange,
   accountOnly = false,
   initialTopUp = false,
-  ruleFocus,
 }: {
   onClose: () => void;
   initialTab?: SettingsTab;
   /** The open tab, for a host that keeps it in its URL. */
   tab?: SettingsTab;
   onTabChange?: OpenSettings;
-  /** The wallet the Rules tab opens on. */
-  ruleFocus?: RuleFocus;
   accountOnly?: boolean;
   initialTopUp?: boolean;
 }) {
@@ -178,7 +164,6 @@ export function SettingsModal({
     accountOnly ? "account" : initialTab,
   );
   const tab = controlled ?? own;
-  const [focus, setFocus] = useState(ruleFocus);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) onClose();
@@ -190,10 +175,9 @@ export function SettingsModal({
   const adapter = useAomiWalletKit();
   const [visited, setVisited] = useState<SettingsTab[]>([tab]);
   if (!visited.includes(tab)) setVisited([...visited, tab]);
-  const selectTab: OpenSettings = (next, on) => {
+  const selectTab: OpenSettings = (next) => {
     setOwn(next);
-    if (on) setFocus(on);
-    onTabChange?.(next, on);
+    onTabChange?.(next);
   };
   const hadSession = useRef(status === "ready");
   useEffect(() => {
@@ -280,12 +264,6 @@ export function SettingsModal({
               >
                 <ConnectionsSettings active={tab === "connections"} />
               </Suspense>
-            ) : id === "rules" ? (
-              <Suspense
-                fallback={<LoadingRows label="Loading rules" rows={4} />}
-              >
-                <RulesSettings active={tab === "rules"} focus={focus} />
-              </Suspense>
             ) : (
               <BillingSettings initialTopUp={initialTopUp} />
             )}
@@ -349,9 +327,11 @@ export function SettingsModal({
           />
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
-              <ModalToolsContext.Provider value={tools}>
-                {renderContent()}
-              </ModalToolsContext.Provider>
+              <CloseSettingsContext.Provider value={onClose}>
+                <ModalToolsContext.Provider value={tools}>
+                  {renderContent()}
+                </ModalToolsContext.Provider>
+              </CloseSettingsContext.Provider>
             </SettingsNavContext.Provider>
           </div>
         </section>

@@ -53,12 +53,6 @@ vi.mock("@/account/connections/connections-settings", () => ({
   ConnectionsSettings: () => <div>Connections content</div>,
 }));
 
-vi.mock("@/account/rules/rules-settings", () => ({
-  RulesSettings: ({ active }: { active?: boolean }) => (
-    <div data-active={String(active)}>Rules content</div>
-  ),
-}));
-
 describe("SettingsModal directory shell", () => {
   afterEach(() => {
     session.status = "ready";
@@ -105,35 +99,18 @@ describe("SettingsModal directory shell", () => {
     expect(screen.getByText("Billing content")).toBeTruthy();
   });
 
-  it("keeps Rules active only while the section is selected", async () => {
-    render(<SettingsModal onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Rules" }));
-    expect(screen.getByRole("heading", { name: "Rules" })).toBeTruthy();
-    expect(await screen.findByText("Rules content")).toHaveAttribute(
-      "data-active",
-      "true",
-    );
-    // A visited tab stays mounted behind the next one.
-    fireEvent.click(screen.getByRole("button", { name: "Connections" }));
-    expect(await screen.findByText("Connections content")).toBeTruthy();
-    expect(screen.getByText("Rules content")).toHaveAttribute(
-      "data-active",
-      "false",
-    );
-  });
-
   it("shows the sections or one of them on a phone, with a way back", () => {
     render(<SettingsModal onClose={vi.fn()} />);
     const sections = screen.getByRole("navigation", {
       name: "Settings sections",
     }).parentElement!;
     expect(sections).not.toHaveClass("max-md:hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Rules" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connections" }));
     expect(sections).toHaveClass("max-md:hidden");
     expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(sections).not.toHaveClass("max-md:hidden");
-    expect(screen.getByRole("button", { name: "Rules" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Connections" })).toHaveFocus();
   });
 
   it("opens a linked section itself on a phone", () => {

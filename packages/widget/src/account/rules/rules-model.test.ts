@@ -4,11 +4,14 @@ import {
   actionsAt,
   changeRows,
   changeTitle,
+  defaultsLabel,
   draftOf,
   draftRule,
   draftSentence,
   emptyDraft,
-  tabRules,
+  ownRules,
+  ruleDefaults,
+  withDefault,
 } from "./rules-model";
 
 const DEFAULT: AomiRule = { id: "r1", place: { kind: "any_app" } };
@@ -21,8 +24,8 @@ const DAILY: AomiRule = {
   chains: ["eip155:8453"],
 };
 
-const view = (rule: AomiRule, used = "0") =>
-  ({ rule, used, held: "0", sentence: "" }) as AomiRuleView;
+const view = (rule: AomiRule) =>
+  ({ rule, used: "0", held: "0", sentence: "" }) as AomiRuleView;
 
 describe("a rule's form", () => {
   it.each([DEFAULT, DAILY])("saves an untouched rule as it was", (rule) => {
@@ -101,18 +104,44 @@ describe("a rule change", () => {
   });
 });
 
-describe("tabRules", () => {
-  const views = [view(DEFAULT), view(DAILY, "400")];
+describe("a wallet's defaults", () => {
+  const sends: AomiRule = {
+    id: "r3",
+    action: "send",
+    place: { kind: "any_address" },
+  };
 
-  it("sorts rules by how close they are to a limit", () => {
-    const ids = (tab: "Active" | "Near limit" | "No limit") =>
-      tabRules(views, tab, null).map((one) => one.rule.id);
-    expect(ids("Active")).toEqual(["r1", "r2"]);
-    expect(ids("Near limit")).toEqual(["r2"]);
-    expect(ids("No limit")).toEqual(["r1"]);
+  it("are not among the rules someone set", () => {
+    const views = [view(DEFAULT), view(sends), view(DAILY)];
+    expect(ownRules(views).map(({ rule }) => rule.id)).toEqual(["r2"]);
+    expect(ruleDefaults(views)).toEqual({ apps: true, sends: true });
   });
 
-  it("keeps rules for every chain when one is picked", () => {
-    expect(tabRules(views, "Active", "eip155:1")).toEqual([views[0]]);
+  it("no longer count once a rule has ended", () => {
+    const views = [
+      view({ ...DEFAULT, until: 50 }),
+      view({ ...DAILY, until: 50 }),
+    ];
+    expect(ownRules(views, 100)).toEqual([]);
+    expect(ruleDefaults(views, 100).apps).toBe(false);
+  });
+
+  it("change without touching the other rules", () => {
+    const off = withDefault([DEFAULT, DAILY], "apps", false);
+    expect(off).toEqual([DAILY]);
+    const on = withDefault(off, "sends", true);
+    expect(on[0]).toBe(DAILY);
+    expect(ruleDefaults(on.map((rule) => view(rule)))).toEqual({
+      apps: false,
+      sends: true,
+    });
+  });
+
+  it.each([
+    ["always ask", { apps: false, sends: false }],
+    ["always go ahead", { apps: true, sends: true }],
+    ["apps go ahead, sends ask", { apps: true, sends: false }],
+  ])("read as %s", (label, defaults) => {
+    expect(defaultsLabel(defaults)).toBe(label);
   });
 });

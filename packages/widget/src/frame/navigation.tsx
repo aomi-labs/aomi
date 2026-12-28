@@ -17,6 +17,8 @@ export type AomiPage =
   /** `thread` is the saved chat the person picked. Without one it is New chat. */
   | { name: "chat"; thread?: string }
   | { name: "portfolio" }
+  /** `wallet` shows that agent wallet's rules only. */
+  | { name: "rules"; wallet?: string }
   /** `id` opens that workflow (`<id>` or `<id>@<version>`), schedule or run. */
   | { name: "workflows"; tab?: WorkflowsTab; id?: string };
 

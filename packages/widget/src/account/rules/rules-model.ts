@@ -1,7 +1,6 @@
 import {
   tokenChainLabel,
   perWords,
-  ruleUse,
   shortAddress,
   type AomiRule,
   type AomiRuleAction,
@@ -13,37 +12,70 @@ import {
   type PortfolioWallet,
 } from "@aomi-labs/client";
 
-export const RULE_TABS = [
-  "Active",
-  "Near limit",
-  "No limit",
-  "History",
-] as const;
-export type RuleTab = (typeof RULE_TABS)[number];
-
 /** A limit at least this used is near it. */
 export const NEAR = 0.8;
 
-const ended = (view: AomiRuleView, now: number) =>
-  view.rule.until !== undefined && view.rule.until <= now;
+/** What the wallet's agent may do where no rule says otherwise. */
+export type RuleDefaults = {
+  /** Apps go ahead without asking. */
+  apps: boolean;
+  /** So do sends to any address. */
+  sends: boolean;
+};
 
-/** The rules a tab lists, on `chain` (null: every chain). */
-export function tabRules(
+const bare = (rule: AomiRule) => !rule.token && !rule.limit;
+/** The two rules without a limit that stand for a wallet's defaults. */
+const DEFAULT_RULES: Record<keyof RuleDefaults, (rule: AomiRule) => boolean> = {
+  apps: (rule) => bare(rule) && !rule.action && rule.place.kind === "any_app",
+  sends: (rule) => bare(rule) && rule.place.kind === "any_address",
+};
+
+const inForce = (view: AomiRuleView, now: number) =>
+  view.rule.until === undefined || view.rule.until > now;
+
+/** The rules someone set: in force, and not a default. */
+export const ownRules = (
   views: readonly AomiRuleView[],
-  tab: Exclude<RuleTab, "History">,
-  chain: string | null,
   now = Date.now() / 1000,
-): AomiRuleView[] {
-  return views.filter(
+): AomiRuleView[] =>
+  views.filter(
     (view) =>
-      !ended(view, now) &&
-      (!chain ||
-        !view.rule.chains?.length ||
-        view.rule.chains.includes(chain)) &&
-      (tab === "Active" ||
-        (tab === "No limit" ? !view.rule.limit : (ruleUse(view) ?? 0) >= NEAR)),
+      inForce(view, now) &&
+      !Object.values(DEFAULT_RULES).some((is) => is(view.rule)),
   );
+
+export function ruleDefaults(
+  views: readonly AomiRuleView[],
+  now = Date.now() / 1000,
+): RuleDefaults {
+  const live = views.filter((view) => inForce(view, now));
+  return {
+    apps: live.some(({ rule }) => DEFAULT_RULES.apps(rule)),
+    sends: live.some(({ rule }) => DEFAULT_RULES.sends(rule)),
+  };
 }
+
+/** `rules` with one default set to go ahead (`on`) or to ask. */
+export function withDefault(
+  rules: readonly AomiRule[],
+  key: keyof RuleDefaults,
+  on: boolean,
+): AomiRule[] {
+  const rest = rules.filter((rule) => !DEFAULT_RULES[key](rule));
+  if (!on) return rest;
+  return [
+    ...rest,
+    key === "apps"
+      ? { place: { kind: "any_app" } }
+      : { action: "send", place: { kind: "any_address" } },
+  ];
+}
+
+/** `apps go ahead, sends ask`, or `always ask`. */
+export const defaultsLabel = ({ apps, sends }: RuleDefaults) =>
+  apps === sends
+    ? `always ${apps ? "go ahead" : "ask"}`
+    : `apps ${apps ? "go ahead" : "ask"}, sends ${sends ? "go ahead" : "ask"}`;
 
 /** What a rule lets the agent do; `any` is everything an app does. */
 export type DraftAction = AomiRuleAction | "any";
@@ -56,6 +88,11 @@ const ACTION_WORDS: Record<DraftAction, string> = {
   send: "Send",
 };
 export const actionWords = (action: DraftAction) => ACTION_WORDS[action];
+
+/** What a rule is about; only sends reach an address. */
+export const ruleAction = ({ action, place }: AomiRule): DraftAction =>
+  action ??
+  (place.kind === "address" || place.kind === "any_address" ? "send" : "any");
 
 /** `Uniswap`, `steakUSDC`, `0x9a1b…0c07`, `Any app`. */
 export function placeLabel(
@@ -107,6 +144,23 @@ export const tokenLabel = ({
 }: Pick<AomiRule, "token" | "symbol">) =>
   symbol ??
   (token ? shortAddress(token.slice(token.indexOf("/") + 1)) : "Any token");
+
+/** The rule as a row reads: `Aave · 5 USDC a day`. */
+export function ruleTitle(
+  rule: AomiRule,
+  catalog: AomiRuleCatalog | null,
+): string {
+  const { name, place, action, limit } = rule;
+  const verb =
+    action === "take_out" || action === "borrow"
+      ? `${ACTION_WORDS[action].toLowerCase()} `
+      : "";
+  return `${name ?? placeLabel(place, catalog)} · ${verb}${
+    limit
+      ? `${limit.amount} ${tokenLabel(rule)} ${perWords(limit.per)}`
+      : `${tokenLabel(rule)}, no limit`
+  }`;
+}
 
 /** One rule a change touches, or one wallet setting (`rule: null`). */
 export type ChangeRowView = {
@@ -222,25 +276,48 @@ export type RuleDraft = {
   until?: number;
 };
 
-export const emptyDraft = (): RuleDraft => ({
+const draft = (preset: Partial<RuleDraft>): RuleDraft => ({
   place: { kind: "any_app" },
   chains: [],
   action: "spend",
   amount: "",
   per: "day",
   name: "",
+  ...preset,
 });
+
+export const emptyDraft = () => draft({});
+
+const usdc = (amount: string) => ({ token: "usdc", symbol: "USDC", amount });
+/** The rules the empty page offers to start from. */
+export const RULE_STARTS: { name: string; hint: string; draft: RuleDraft }[] = [
+  {
+    name: "Cap an app",
+    hint: "At most 50 USDC a day on Aave.",
+    draft: draft({ place: { kind: "app", id: "aave" }, ...usdc("50") }),
+  },
+  {
+    name: "Cap every transaction",
+    hint: "At most 100 USDC each, in any app.",
+    draft: draft({ per: "transaction", ...usdc("100") }),
+  },
+  {
+    name: "Trust an address",
+    hint: "Send up to 100 USDC a day there without asking.",
+    draft: draft({
+      place: { kind: "address", address: "" },
+      action: "send",
+      ...usdc("100"),
+    }),
+  },
+];
 
 export function draftOf(rule: AomiRule): RuleDraft {
   return {
     id: rule.id,
     place: rule.place,
     chains: rule.chains ?? [],
-    action:
-      rule.action ??
-      (rule.place.kind === "address" || rule.place.kind === "any_address"
-        ? "send"
-        : "any"),
+    action: ruleAction(rule),
     token: rule.token,
     symbol: rule.symbol,
     amount: rule.limit?.amount ?? "",

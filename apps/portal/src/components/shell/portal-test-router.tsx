@@ -52,6 +52,7 @@ export async function mountPortal(Frame: ComponentType) {
         page("start"),
         page("chat/$thread"),
         page("portfolio"),
+        page("rules"),
         page("workflows/{-$tab}/{-$id}"),
       ]),
     ]),

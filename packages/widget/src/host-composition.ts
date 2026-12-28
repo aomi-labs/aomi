@@ -91,11 +91,7 @@ export { useSvmWalletBinding } from "./wallet/use-svm-wallet-binding";
 
 // Account, settings and Library
 export { ShellTransportProvider } from "./account/transport";
-export {
-  SettingsModal,
-  type RuleFocus,
-  type SettingsTab,
-} from "./account/settings-modal";
+export { SettingsModal, type SettingsTab } from "./account/settings-modal";
 export type { AomiPage, WorkflowsTab } from "./frame/navigation";
 export { HeaderControls } from "./frame/header-controls";
 export { useAccountSnapshot } from "./account/account-snapshot";
