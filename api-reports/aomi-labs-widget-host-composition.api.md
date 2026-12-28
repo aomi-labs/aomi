@@ -703,6 +703,7 @@ export function SearchField(input: {
 
 // @public
 export function SectionHeader(input: {
+    mark?: ReactNode;
     title: string;
     as?: "h2" | "h3";
     id?: string;

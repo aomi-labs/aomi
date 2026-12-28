@@ -3,7 +3,6 @@
 import { cn } from "@/lib/cn";
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
-import { ListGroup } from "@/ui/aomi/list-group";
 import { useAomiWalletKit } from "@/wallet/context";
 import { shortAddress } from "@aomi-labs/client";
 import type { SheetState, SheetTarget } from "./sheet-machine";
@@ -12,39 +11,10 @@ import { Notice } from "@/ui/aomi/notice";
 import {
   AddressChip,
   BrandMark,
-  ChoiceRow,
   FootnoteLink,
   SheetFootnote,
   WaitingButton,
 } from "./sheet-parts";
-
-/** Phantom and other two-chain wallets: one row in the list, the chain after. */
-export function ChainStep({ brand, flow }: { brand: string; flow: SheetFlow }) {
-  return (
-    <>
-      <SheetHeader
-        mark={<BrandMark brand={brand} />}
-        title={brand}
-        description="Which network do you want to use?"
-        onClose={flow.close}
-      />
-      <div className={sheetBody}>
-        <ListGroup>
-          <ChoiceRow
-            title="EVM"
-            description="Ethereum, Base, Arbitrum and other EVM networks"
-            onClick={() => flow.pickChain("evm")}
-          />
-          <ChoiceRow
-            title="SVM"
-            description="Solana"
-            onClick={() => flow.pickChain("svm")}
-          />
-        </ListGroup>
-      </div>
-    </>
-  );
-}
 
 type WalletStepState = Extract<
   SheetState,

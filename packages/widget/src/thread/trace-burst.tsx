@@ -1,6 +1,6 @@
 "use client";
 
-import { type FC, useEffect, useMemo, useRef } from "react";
+import { type FC, useEffect, useMemo, useReducer, useRef } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
@@ -259,10 +259,35 @@ export const RowView: FC<{
   );
 };
 
+/** How long the closed line keeps a step before it names another. */
+const LINE_HOLD_MS = 1000;
+
+/** The line to show. Calls that land together would run through it faster than
+ * anyone reads, so a line that is `held` stays for a second and then goes to
+ * the newest. A change to the step it already names always shows. */
+function useHeldLine<T extends { lineId: string }>(line: T, held: boolean): T {
+  const last = useRef({ line, at: Date.now() });
+  const [, wake] = useReducer((n: number) => n + 1, 0);
+  const wait =
+    held && line.lineId !== last.current.line.lineId
+      ? last.current.at + LINE_HOLD_MS - Date.now()
+      : 0;
+  useEffect(() => {
+    if (wait > 0) {
+      const timer = setTimeout(wake, wait);
+      return () => clearTimeout(timer);
+    }
+    if (line.lineId !== last.current.line.lineId) last.current.at = Date.now();
+    last.current.line = line;
+  });
+  return wait > 0 ? last.current.line : line;
+}
+
 /** One burst of tool calls, one step or many: a header that opens into its
  * steps. Closed, it shows the newest row that came to something on one line
  * (icon, title, the pills that fit), each new step rolling in, and how many
- * steps there are. */
+ * steps there are. It changes step at most once a second; the open list never
+ * waits. */
 export const TraceBurst: FC<{
   viewKey: string;
   items: readonly BurstItem[];
@@ -323,16 +348,23 @@ export const TraceBurst: FC<{
       ? first.tool.codeTopic
       : view.title;
   const chips = open ? [] : withoutRepeats(view.chips, said);
+  const failed = view.outcome === "failed";
+  const line = useHeldLine(
+    {
+      lineId: key,
+      heading,
+      icon: view.icon,
+      failed,
+      chips,
+      count: steps.length,
+      running: live && !open && !view.done,
+    },
+    live && !open && !failed,
+  );
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
       <TraceLine
-        lineId={key}
-        heading={heading}
-        icon={view.icon}
-        failed={view.outcome === "failed"}
-        chips={chips}
-        count={steps.length}
-        running={live && !open && !view.done}
+        {...line}
         open={open}
         animate={animate}
         onToggle={() => {
