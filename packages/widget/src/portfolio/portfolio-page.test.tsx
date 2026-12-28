@@ -769,7 +769,7 @@ describe("wallet observation coverage", () => {
       expect(dialog).toHaveTextContent("Partial data for MetaMask");
       expect(dialog).toHaveTextContent("Oldest price");
       expect(dialog).not.toHaveTextContent(
-        /Balances just now|successful balance read|RPC response|ABI decode/,
+        /Balances (just now|\d)|RPC response|ABI decode/,
       );
       expect(dialog).toHaveTextContent(
         coverage === "failed" ? "Balances unavailable" : "Balances not read",
@@ -808,9 +808,7 @@ describe("wallet observation coverage", () => {
       render(<PortfolioPage />);
       click("Balance details");
       const dialog = screen.getByRole("dialog");
-      expect(dialog).toHaveTextContent(
-        "Oldest successful balance read 5 min ago",
-      );
+      expect(dialog).toHaveTextContent("Balances 5 min ago");
       expect(dialog).toHaveTextContent("Ethereum failed");
     },
   );

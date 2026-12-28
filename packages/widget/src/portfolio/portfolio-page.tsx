@@ -925,7 +925,7 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
       </div>
     ) : null;
   const times = [
-    balancesAt && "Oldest successful balance read " + ago(balancesAt, now),
+    balancesAt && "Balances " + ago(balancesAt, now),
     quotedAt && "Oldest price " + ago(quotedAt, now),
   ].filter(Boolean);
   return (
