@@ -3148,6 +3148,8 @@ export interface components {
       state: "complete" | "unavailable";
       evidenceIds: string[];
       ruleVersion: string;
+      /** @description What this check made sure of, in a few words. */
+      says?: string;
     };
     GuardFinding: {
       id: string;

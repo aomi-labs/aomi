@@ -127,6 +127,44 @@ function coverageLimit({
   );
 }
 
+/** The wallet couldn't pay the network fee. */
+const NO_GAS = "commit_send_insufficient_funds";
+
+/** Codes no later try can change: the key is gone, or the signer or the chain
+ * answered something nobody can act on (a 404 among them). */
+const NO_KEY = "commit_wallet_key_missing";
+const UNSIGNABLE = "commit_invalid_payload";
+
+/** How long signing after an approval may take before the UI says so. */
+const SLOW_SIGNING_SECONDS = 30;
+
+/**
+ * What keeps an approved agent-wallet commit from going out. `no_gas` ended
+ * it. `no_key` and `unsignable` never end well, so the UI stops waiting there
+ * and offers to drop it. `slow` is still being tried.
+ */
+export type SigningTrouble = "no_gas" | "no_key" | "unsignable" | "slow";
+
+export function signingTrouble(
+  view: CommitView,
+  now = Date.now() / 1000,
+): SigningTrouble | undefined {
+  const code = view.failure_code;
+  if (view.state === "failed")
+    return code === NO_GAS ? "no_gas" : code === NO_KEY ? "no_key" : undefined;
+  if (
+    view.state !== "needs_signature" ||
+    (view.signing_mode !== "auto" && view.approval?.state !== "approved")
+  )
+    return undefined;
+  if (code === NO_KEY) return "no_key";
+  if (code === UNSIGNABLE) return "unsignable";
+  const approvedAt = view.approval?.approved_at;
+  return code || (approvedAt && now - approvedAt > SLOW_SIGNING_SECONDS)
+    ? "slow"
+    : undefined;
+}
+
 /** The wallet was asked and its answer never came back (the page reloaded,
  * say): no hash and no accepted batch, so the owner may still reject it. */
 export function isWalletAttemptUnanswered(
@@ -185,9 +223,11 @@ export function projectCommitLifecycle(
         view.failure_code === "wallet_not_submitted" ||
         view.failure_code === "wallet_calls_offchain_failure_400"
           ? "Your wallet refused the request · nothing was sent"
-          : view.failure_code
-            ? `Transaction failed: ${view.failure_code}`
-            : "Transaction failed",
+          : signingTrouble(view) === "no_gas"
+            ? "The wallet can’t pay the network fee · nothing was sent"
+            : view.failure_code
+              ? `Transaction failed: ${view.failure_code}`
+              : "Transaction failed",
       transactionId,
     };
   if (view.state === "expired")

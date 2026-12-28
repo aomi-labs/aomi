@@ -484,6 +484,8 @@ export {
   RULE_ERROR_CODES,
   RULE_PERS,
   allowLabel,
+  askName,
+  limitName,
   fromBaseUnits,
   perWords,
   positionDelta,

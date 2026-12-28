@@ -427,11 +427,6 @@ export const PORTAL_SESSION = "portal_session";
  */
 export const OWNER_SESSION = "owner_session";
 
-/**
- * How recent a portal sign-in must be to approve a rule change.
- */
-export const FRESH_LOGIN_SECONDS = 10 * 60;
-
 export type Route = {
   path: RegExp;
   /** Names the route in logs; an account route's handler is found by it. */
@@ -453,11 +448,6 @@ export type Route = {
   challengeScopes?: readonly string[];
   /** Approving lets Aomi sign with an agent wallet: never a guest or an embedded widget. */
   approve?: true;
-  /**
-   * The session, cookie or bearer, must have signed in within
-   * `FRESH_LOGIN_SECONDS`; else 403 `login_stale`.
-   */
-  freshLogin?: true;
   /** backend: a /v1 name for a backend /api route, `[the /v1 prefix, the backend's]`. */
   rewrite?: readonly [string, string];
 };
@@ -681,7 +671,7 @@ export const ROUTES: readonly Route[] = [
   wallets(
     /^\/v1\/account\/rule-changes\/[^/]+\/approve$/,
     { POST: OWNER_SESSION },
-    { operation: "account.rules", freshLogin: true },
+    { operation: "account.rules" },
   ),
   wallets(
     /^\/v1\/account\/rule-changes\/[^/]+\/decline$/,

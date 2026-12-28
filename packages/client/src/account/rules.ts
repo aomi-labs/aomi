@@ -186,8 +186,6 @@ export const RULE_ERROR_CODES = {
   /** The rules moved since they were read: read again and retry. */
   changed: "rules_changed",
   changePending: "rules_change_pending",
-  /** Approving needs a recent sign-in. */
-  loginStale: "login_stale",
 } as const;
 
 /** Every REST path of the rules client. */
@@ -260,6 +258,32 @@ export function allowLabel(ask: AomiRuleAsk, symbol?: string): string | null {
       " ",
     );
   return "Always allow this";
+}
+
+const PER_LATELY: Record<AomiRulePer, string> = {
+  transaction: "per transaction",
+  day: "today",
+  week: "this week",
+  total: "in total",
+};
+
+/** A limit line's place and window, from its label: `Aave · 200 USDC a day`
+ * is `Aave` and `Aave today`. */
+export function limitName({ label }: Pick<AomiRuleLimitUse, "label">) {
+  const [place = label] = label.split(" · ");
+  const per = RULE_PERS.find((per) => label.endsWith(PER_WORDS[per]));
+  return { place, name: per ? `${place} ${PER_LATELY[per]}` : place };
+}
+
+/** What an ask is about, in a few words: `Over your Aave limit`, else its
+ * title without what follows the dot (`New address`). */
+export function askName(rules: AomiCommitRules, ask: AomiRuleAsk): string {
+  if (ask.reason !== "over_rule") return ask.title.split(" · ")[0]!;
+  const line = rules.limits.find(({ rule }) => rule === ask.allow?.id);
+  const place = line && limitName(line).place;
+  return place && place !== "Any app"
+    ? `Over your ${place} limit`
+    : "Over your limit";
 }
 
 /** `rules` with `rule` in place of the one with its id, or added. */
@@ -512,10 +536,7 @@ export class AccountRulesTransport {
     );
   }
 
-  /**
-   * Approve a waiting change. The session must have signed in within the last
-   * 10 minutes (403 `login_stale`).
-   */
+  /** Approve a waiting change. */
   async approveChange(changeId: string): Promise<AomiWalletRules> {
     return parseWalletRules(
       await this.request("POST", rulePaths.approve(changeId), { body: {} }),

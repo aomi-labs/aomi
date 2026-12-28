@@ -9,7 +9,6 @@
  */
 import {
   agentMcpName,
-  FRESH_LOGIN_SECONDS,
   ROUTES,
   type Method,
   type Need,
@@ -106,9 +105,12 @@ function mayApprove(principal: Exclude<Principal, { kind: "none" }>): boolean {
   return principal.kind !== "widget" && !principal.guest;
 }
 
+/** How recent a sign-in must be to change a developer project. */
+const FRESH_LOGIN_SECONDS = 10 * 60;
+
 /** A sign-in within `FRESH_LOGIN_SECONDS`; one with no readable creation time is stale. */
 function signedInRecently(
-  principal: Extract<Principal, { kind: "cookie" | "session_bearer" }>,
+  principal: Extract<Principal, { kind: "cookie" }>,
   now: number,
 ): boolean {
   const created = principal.session.session?.createdAt;
@@ -328,14 +330,6 @@ async function serve(
       { code: "commit_approval_forbidden", status: 403 },
       { status: 403 },
     );
-  // An approval is only as strong as the login: an old session signs in again. A session sent as a
-  // bearer is the cookie's own token, so it gets no exemption.
-  if (
-    row.freshLogin &&
-    (principal.kind === "cookie" || principal.kind === "session_bearer") &&
-    !signedInRecently(principal, ctx.now())
-  )
-    return Response.json({ error: "login_stale" }, { status: 403 });
   const authMs = Date.now() - started;
   const refusal = isRunCall(call) && "accountId" in principal && (await admitRun(ctx.env, request, principal));
   if (refusal) return runRateLimited(refusal, { rpc: call!, signIn: resource && protectedResourceMetadataUrl(resource) });

@@ -2114,46 +2114,15 @@ describe("portal surface: wallet rules", () => {
     expect(seen).toHaveLength(1);
   });
 
-  it("asks an old portal sign-in to sign in again before a click approves", async () => {
-    account.sessionAgeMs = 10 * 60_000 + 1_000;
-    const stale = await approve({ cookie: "session=user" }, {});
-    expect([stale.status, await stale.json()]).toEqual([
-      403,
-      { error: "login_stale" },
-    ]);
-    // No creation time on the session row reads as stale, never as fresh.
-    account.sessionAgeMs = null;
-    expect((await approve({ cookie: "session=user" }, {})).status).toBe(403);
-    expect(seen).toHaveLength(0);
-  });
-
-  it("lets a sign-in within ten minutes approve with a click", async () => {
-    account.sessionAgeMs = 9 * 60_000;
-    expect((await approve({ cookie: "session=user" }, {})).status).toBe(200);
-    expect(seen).toHaveLength(1);
-  });
-
-  it("holds a session sent as a bearer to the same recent sign-in", async () => {
-    // The bearer is the cookie's own token, so an old one gets no way round.
+  it("decides and files a change at any age of sign-in", async () => {
     account.sessionAgeMs = 24 * 60 * 60_000;
-    const stale = await approve({ authorization: "Bearer user" }, {});
-    expect([stale.status, await stale.json()]).toEqual([
-      403,
-      { error: "login_stale" },
-    ]);
-    expect(seen).toHaveLength(0);
-    account.sessionAgeMs = 9 * 60_000;
+    expect((await approve({ cookie: "session=user" }, {})).status).toBe(200);
     expect((await approve({ authorization: "Bearer user" }, {})).status).toBe(
       200,
     );
-    expect(seen).toHaveLength(1);
-  });
-
-  it("declines and files a change at any age of sign-in", async () => {
-    account.sessionAgeMs = 24 * 60 * 60_000;
     expect((await call("portal user", "POST", "/v1/account/rule-changes/ch-1/decline")).status).toBe(200);
     expect((await call("portal user", "POST", "/v1/account/agent-wallets/g-1/rules")).status).toBe(200);
-    expect(seen).toHaveLength(2);
+    expect(seen).toHaveLength(4);
   });
 
   it.each([

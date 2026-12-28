@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CommitView } from "./commits";
-import { projectCommitLifecycle, reviewEligibility } from "./commit-lifecycle";
+import {
+  projectCommitLifecycle,
+  reviewEligibility,
+  signingTrouble,
+} from "./commit-lifecycle";
 
 const ready: CommitView = {
   version: 1,
@@ -36,6 +40,50 @@ const ready: CommitView = {
     },
   },
 };
+
+describe("what keeps an approved commit from going out", () => {
+  const approved = (approved_at: number, patch: Partial<CommitView> = {}) =>
+    ({
+      ...ready,
+      approval: { state: "approved", approved_at },
+      ...patch,
+    }) as CommitView;
+
+  it.each([
+    [undefined, "needs_signature", null],
+    ["slow", "needs_signature", "commit_paymaster_data_unavailable"],
+    ["no_key", "needs_signature", "commit_wallet_key_missing"],
+    ["unsignable", "needs_signature", "commit_invalid_payload"],
+    ["no_key", "failed", "commit_wallet_key_missing"],
+    ["no_gas", "failed", "commit_send_insufficient_funds"],
+    [undefined, "failed", "execution_reverted"],
+  ] as const)("is %s when %s with %s", (trouble, state, failure_code) => {
+    expect(signingTrouble(approved(100, { state, failure_code }), 110)).toBe(
+      trouble,
+    );
+  });
+
+  it("is slow once signing takes longer than it should", () => {
+    expect(signingTrouble(approved(100), 131)).toBe("slow");
+  });
+
+  it("is nothing for a commit the person signs", () => {
+    expect(
+      signingTrouble({ ...ready, failure_code: "commit_invalid_payload" }),
+    ).toBeUndefined();
+  });
+
+  it("says a wallet without gas sent nothing", () => {
+    expect(
+      projectCommitLifecycle(
+        approved(100, {
+          state: "failed",
+          failure_code: "commit_send_insufficient_funds",
+        }),
+      ).label,
+    ).toBe("The wallet can’t pay the network fee · nothing was sent");
+  });
+});
 
 describe("commit lifecycle projection", () => {
   it("keeps terminal chain outcome separate from assistant recovery", () => {

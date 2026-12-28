@@ -392,8 +392,6 @@ export interface AomiPackageChecks {
   actions: string[];
   /** How many contracts and programs they are on, over every chain. */
   contracts: number;
-  /** The builtin evaluators that check it too, e.g. `svm/jupiter` or `evm/lido, evm/uniswap`. */
-  evaluator?: string;
 }
 
 /** Toolchain and component imports recorded by build-core when it packed a release. */

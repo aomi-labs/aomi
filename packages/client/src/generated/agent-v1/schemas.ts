@@ -1140,6 +1140,10 @@ export const agentSchemas = {
       ruleVersion: {
         type: "string",
       },
+      says: {
+        type: "string",
+        description: "What this check made sure of, in a few words.",
+      },
     },
   },
   GuardFinding: {

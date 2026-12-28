@@ -1609,7 +1609,6 @@ export interface AomiPackageCatalog {
 export interface AomiPackageChecks {
     actions: string[];
     contracts: number;
-    evaluator?: string;
 }
 
 // @public
@@ -2123,6 +2122,9 @@ export const arcTestnet: {
     serializers?: viem.ChainSerializers<undefined, viem.TransactionSerializable> | undefined;
     verifyHash?: ((client: viem.Client, parameters: viem.VerifyHashActionParameters) => Promise<viem.VerifyHashActionReturnType>) | undefined;
 };
+
+// @public
+export function askName(rules: AomiCommitRules, ask: AomiRuleAsk): string;
 
 // @public
 export const asksConsent: (row: AomiPackage) => boolean;
@@ -3087,6 +3089,12 @@ export function isUnboundWalletError(error: unknown): boolean;
 // @public
 export function isWalletAttemptUnanswered(view: CommitView, recovery?: CommitRecoveryRecord): boolean;
 
+// @public
+export function limitName(input: Pick<AomiRuleLimitUse, "label">): {
+    place: string;
+    name: string;
+};
+
 // @public (undocumented)
 export type LinkBot = {
     bot_id: string;
@@ -3937,7 +3945,6 @@ export const RULE_ERROR_CODES: {
     readonly changeNotOpen: "rules_change_not_open";
     readonly changed: "rules_changed";
     readonly changePending: "rules_change_pending";
-    readonly loginStale: "login_stale";
 };
 
 // @public (undocumented)
@@ -4192,6 +4199,12 @@ export type SignableCommit = components["schemas"]["SignableCommit"];
 
 // @public
 export function signatureLines(signatures: readonly AomiPackageSignature[]): string[];
+
+// @public
+export type SigningTrouble = "no_gas" | "no_key" | "unsignable" | "slow";
+
+// @public (undocumented)
+export function signingTrouble(view: CommitView, now?: number): SigningTrouble | undefined;
 
 // @public (undocumented)
 export interface SimContext {
