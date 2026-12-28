@@ -39,7 +39,8 @@ const test = base.extend({
         },
       });
     });
-    await page.goto("/");
+    // The agent fixture signs a guest in, so this browser is a known one.
+    await page.goto("/start?show=1");
     const widget = new WidgetPage(page);
     await widget.ready();
     await at(page, 0);
@@ -65,7 +66,7 @@ async function at(page: Page, index: number, total = index + 1) {
 }
 
 // Only request the bare browser fixture. The agent fixture seeds a guest cookie.
-test("a first visit without a session opens guided home", async ({ page }) => {
+test("onboarding opens at /start for a new browser, once", async ({ page }) => {
   expect(
     await (await page.request.get("/api/auth/get-session")).json(),
   ).toBeNull();
@@ -75,7 +76,12 @@ test("a first visit without a session opens guided home", async ({ page }) => {
   await page.route("**/api/onboarding*", (route) =>
     route.fulfill({ status: 503 }),
   );
+  const paged = page.locator("[data-page][data-pages]");
   await page.goto("/");
+  await expect(button(page, "Open Library")).toBeVisible();
+  await expect(paged).toHaveCount(0);
+  // Opening the app does not use up the invitation.
+  await page.goto("/start?utm_source=x");
   await at(page, 0);
   await expect(button(page, "Sign in")).toBeVisible();
   // Use Edge's real guest bootstrap and its account-scoped fake upstream.
@@ -88,14 +94,18 @@ test("a first visit without a session opens guided home", async ({ page }) => {
   );
   await widget.sendAndSettle("First", "Controlled reply for First");
   await guest;
-  await expect(page).toHaveURL(/\/chat\/.+\?onboarding=1$/);
+  await expect(page).toHaveURL(/\/chat\/.+\?utm_source=x&onboarding=1$/);
   const chat = page.url();
   await widget.sendAndSettle("Second", "Controlled reply for Second");
   await expect(page).toHaveURL(chat);
   await at(page, 2);
   await button(page, "New chat").click();
-  await expect(page).toHaveURL(/\/\?onboarding=0$/);
-  await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/\?utm_source=x$/);
+  await expect(paged).toHaveCount(0);
+  await page.context().clearCookies({ name: /session_token/ });
+  await page.goto("/start?utm_source=y");
+  await expect(page).toHaveURL(/\/\?utm_source=y$/);
+  await expect(paged).toHaveCount(0);
 });
 
 test("refreshing ideas keeps the same guest, selecting one and following up advance once", async ({
@@ -392,7 +402,7 @@ test("a saved guided thread reopens guided and New chat exits", async ({
   await widget.ready();
   await at(page, 1);
   await button(page, "New chat").click();
-  await expect(page).toHaveURL(/\/\?onboarding=0$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
   expect(agent.starts()).toHaveLength(1);
 });
@@ -447,13 +457,13 @@ test("wallet login returns the same thread to vertical chat without replaying th
       await other.route("**/api/onboarding*", (route) =>
         route.fulfill({ status: 503 }),
       );
-      await other.goto(portal + "/?onboarding=1");
+      await other.goto(portal + "/start");
       await expect(button(other, "Open account menu")).toBeVisible();
       await page.bringToFront();
       await signOutThroughUi(page);
       for (const tab of [page, other]) {
         await expect(tab).toHaveURL(portal + "/");
-        await at(tab, 0);
+        await expect(tab.locator("[data-page][data-pages]")).toHaveCount(0);
       }
       expect(agent.starts()).toHaveLength(2);
     } finally {
@@ -475,7 +485,7 @@ test("a failed opening request falls back to the composer and opting out restore
   await at(page, 0);
   await widget.sendAndSettle("Use free text");
   await at(page, 1);
-  await page.goto("/?onboarding=0");
+  await page.goto("/");
   await widget.ready();
   await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
   await widget.sendAndSettle("Plain chat");

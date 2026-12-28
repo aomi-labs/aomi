@@ -333,6 +333,29 @@ describe("wallet sheet", () => {
     expect(linkWallet).not.toHaveBeenCalled();
   });
 
+  it("allows retry after linked wallet selection fails without relinking", async () => {
+    const linkWallet = vi.fn();
+    const selectAccount = vi.fn().mockRejectedValueOnce(new Error("offline"));
+    render(
+      <Harness
+        initial={baseKit({
+          accountUser: { id: "acct-1" },
+          wallets: [rabbyRow(MAIN, { state: "ready", linked: true })],
+          selectAccount,
+          linkWallet,
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByText("Rabby"));
+    await screen.findByText("Couldn’t select Rabby. Try again.");
+    fireEvent.click(screen.getByText("Rabby"));
+    await waitFor(() =>
+      expect(screen.queryByText("Add a wallet")).not.toBeInTheDocument(),
+    );
+    expect(selectAccount).toHaveBeenCalledTimes(2);
+    expect(linkWallet).not.toHaveBeenCalled();
+  });
+
   it("reconnects an embedded address through its own provider", () => {
     const connectSocial = vi.fn(async () => undefined);
     const key = `evm:${MAIN}`;

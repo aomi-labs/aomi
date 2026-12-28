@@ -3733,6 +3733,12 @@ export type PortfolioUpdate = PortfolioResponse | {
 
 // @public
 export type PortfolioWallet = {
+    observation?: {
+        revision: string;
+        state: "fresh" | "partial" | "stale" | "unsupported" | "confirmed_zero";
+        observed_at: number | null;
+        fresh_until: number | null;
+    };
     wallet: string;
     family: string;
     chains: PortfolioChain[];
@@ -4354,7 +4360,7 @@ export function summarizeSimulation(value: unknown): {
 } | undefined;
 
 // @public (undocumented)
-export const SUPPORTED_CHAIN_IDS: (1 | 10 | 56 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 43114 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 999 | 31337)[];
+export const SUPPORTED_CHAIN_IDS: (10 | 1 | 56 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 43114 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 999 | 31337)[];
 
 // @public (undocumented)
 export const SUPPORTED_CHAINS: readonly [{

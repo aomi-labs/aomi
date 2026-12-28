@@ -16,14 +16,11 @@ import type {
   PortfolioTokenChoice,
 } from "@aomi-labs/client";
 import { addressKey } from "@aomi-labs/client/trace";
-import { hasHoldings, keepKnown } from "./model";
+import { FRESH_ENOUGH_MS, hasHoldings, keepKnown } from "./model";
 import { apiLoader } from "./source";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */
 const REFRESH_EVERY_MS = 30_000;
-
-/** A stored answer this young is shown without starting a fresh read. */
-const FRESH_ENOUGH_MS = 60_000;
 
 /** While a fresh read lands in stages, what is stored is re-read this often. */
 export const STAGE_POLL_MS = 1_500;
@@ -38,13 +35,18 @@ const staging = (response: PortfolioResponse | null) =>
  * `FRESH_ENOUGH_MS`. */
 const freshEnough = (response: PortfolioResponse | null) =>
   !!response?.wallets.length &&
-  response.wallets.every((wallet) =>
-    wallet.chains.every(
-      (chain) =>
-        (chain.coverage === "full" ||
-          (chain.coverage === "partial" && chain.balances_only)) &&
-        Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
-    ),
+  response.wallets.every(
+    (wallet) =>
+      (!wallet.observation ||
+        (["fresh", "confirmed_zero"].includes(wallet.observation.state) &&
+          wallet.observation.fresh_until != null &&
+          Math.floor(Date.now() / 1000) <= wallet.observation.fresh_until)) &&
+      wallet.chains.every(
+        (chain) =>
+          (chain.coverage === "full" ||
+            (chain.coverage === "partial" && chain.balances_only)) &&
+          Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
+      ),
   );
 
 export type PortfolioStatus = "idle" | "loading" | "ready" | "failed";
@@ -214,9 +216,18 @@ export function usePortfolioReads({
     let confirmed = false;
     for (const commit of commits ?? []) {
       const before = commitStates.current.get(commit.commit_id);
-      if (commit.state === "confirmed" && before && before !== "confirmed")
+      const settled =
+        commit.state === "confirmed" &&
+        commit.continuation?.state === "completed";
+      const state = settled ? "settled" : commit.state;
+      if (
+        before &&
+        commit.state === "confirmed" &&
+        before !== state &&
+        before !== "settled"
+      )
         confirmed = true;
-      commitStates.current.set(commit.commit_id, commit.state);
+      commitStates.current.set(commit.commit_id, state);
     }
     if (!confirmed) return;
     reset(active.current.key, true);

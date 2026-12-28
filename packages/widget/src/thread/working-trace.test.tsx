@@ -470,6 +470,14 @@ describe("WorkingTrace", () => {
     }
   });
 
+  it("stops announcing an unfinished step as running when its turn stops", () => {
+    const step = view({ done: false });
+    const row = render(<ToolStepRow view={step} active animate={false} />);
+    expect(row.getByText("Working")).toBeInTheDocument();
+    row.rerender(<ToolStepRow view={step} active={false} animate={false} />);
+    expect(row.queryByText("Working")).not.toBeInTheDocument();
+  });
+
   it("shows every chip the host sends, in its order, and a waiting marker", () => {
     const { getByText, queryByText, container } = render(
       <ToolStepRow

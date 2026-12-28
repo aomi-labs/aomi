@@ -137,6 +137,14 @@ React chat widget and for first-party host composition.
   known holdings until the replacement arrives. Manual refresh has a 30-second
   cooldown. A confirmed transaction triggers a fresh read even during cooldown.
   Signed-in users keep watched addresses in account-scoped widget storage.
+- When the API supplies a wallet observation, the page identifies stale,
+  partial and unsupported wallets beside the known total. Retained positions
+  stay visible. Fresh balances and confirmed zeros age after `fresh_until`
+  (Unix seconds), even when the poll revision stays unchanged. An incomplete
+  empty read cannot establish that the wallet holds nothing.
+- Lending cards round the health factor to two decimals. Health details
+  show up to four decimals. When only a debt-to-supply ratio is available,
+  the card labels it separately.
 - The wallet and chain filters apply to the total, sections and hidden tokens.
   Known net worth includes priced balances and fully priced positions, including
   dust. The summary shows categories over $1, up to three per row. Vaults
@@ -145,9 +153,11 @@ React chat widget and for first-party host composition.
   explains that it includes only priced amounts. These can come from
   positions excluded from net worth.
   Balance details groups excluded holdings separately from included
-  dust and shows the oldest balance and price observations in view. Expand
-  the status row to see each network once, with affected wallet counts
-  and distinct errors. Balances only means inventory completed without
+  dust and shows the oldest successful balance read and oldest price
+  separately. Position timestamps and failed or unread inventory never
+  supply the balance time. Expand the status row to see each network once,
+  affected wallet counts and coverage messages without raw reader errors.
+  Balances only means inventory completed without
   position readers. Those balances use the normal freshness window. Unpriced debt and
   failed refreshes stay visible beside the total. Both Portfolio settings and the footer open
   Hidden tokens. Only counts travel with the initial response.
@@ -192,7 +202,14 @@ React chat widget and for first-party host composition.
   equity and excludes the individual legs from net worth. Net
   P&L is equity less posted collateral, with the percentage relative to
   collateral. Liquidation distance is measured from the mark price.
-  The underlying token symbol remains in Details.
+  The underlying token symbol remains in Details alongside the read source,
+  block and chain coverage when available.
+- What if estimates a single perpetual trade’s linear P&L change from its
+  signed underlying quantity times the change in mark price. Quantity already
+  reflects leverage. The slider changes no holdings, equity or drafts. It
+  excludes fees, funding and liquidation. Estimates require a priced position,
+  full chain coverage, no reported reader failure, a valid quantity and mark,
+  and a position update within the portfolio’s one-minute freshness window.
 - All, Tokens and Positions filter both layouts. Filter holdings combines
   token, protocol, wallet and chain choices. Wallet and chain mirror the header.
   Token and protocol narrow the lists and their subtotals. Matching positions
@@ -305,10 +322,21 @@ The Portal's `/sign/:ref` page reads the commit and loads the review sheet's cod
 
 ## Guest conversation layout
 
-Visitors and confirmed guests see the guided layout at Portal home. New chat
-uses `?onboarding=0`. A saved guided conversation carries `?onboarding=1` on
-its thread link. Unmarked threads, agent links and signed-in accounts use
-the ordinary vertical transcript. The flag selects presentation only.
+Portal home (`/`) is the ordinary home for everyone. The guided layout opens
+only at `/start`, for visitors and guests. A conversation started there carries
+`?onboarding=1` on its thread link. New chat, sign-in and sign-out go to `/`.
+Unmarked threads, agent links and signed-in accounts use the ordinary vertical
+transcript. The flag selects presentation only.
+
+The Edge (`apps/edge/src/portal/start.ts`) decides who reaches `/start`. A
+browser it knows gets a 302 to `/` with the query kept. It knows a browser by
+any Better Auth session cookie, whether or not the session is still valid, or
+by `aomi-seen` (`__Host-` prefixed on HTTPS, `HttpOnly`, value `1`, 400 days,
+renewed on every page load). The Edge sets `aomi-seen` when a response starts a
+session, which covers sign-in and a guest's first message, and when the page
+posts to `/start` because someone left onboarding. Opening `/` does not
+set it for a new browser. It survives sign-out. `/start?show=1` skips the check
+and opens the guided page for a signed-in account too.
 
 Portal slides two rows of prompts across the signed-in welcome screen with `aui-suggestions-marquee`, which embeds can use too. They pause under the pointer and wrap in place for keyboard focus and reduced motion.
 
