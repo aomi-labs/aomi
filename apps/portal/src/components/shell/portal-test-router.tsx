@@ -49,6 +49,7 @@ export async function mountPortal(Frame: ComponentType) {
           getParentRoute: () => app,
           beforeLoad: Home.options.beforeLoad as () => void,
         }),
+        page("start"),
         page("chat/$thread"),
         page("portfolio"),
         page("workflows/{-$tab}/{-$id}"),

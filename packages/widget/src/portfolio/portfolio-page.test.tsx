@@ -748,15 +748,18 @@ describe("stored portfolio", () => {
         "$160.00",
       );
       expect(opens("portfolio-positions")).toHaveLength(2);
+      expect(screen.queryByText(/data for/)).toBeNull();
+      click("Balance details");
       if (state !== "fresh")
         expect(
           screen.getByText(
             state === "partial"
-              ? "Partial wallet data for Loan"
-              : "Stale wallet data for Loan",
+              ? "Partial data for Loan"
+              : "Stale data for Loan",
           ),
         ).toBeVisible();
-      else expect(screen.queryByText(/wallet data for/)).toBeNull();
+      else expect(screen.queryByText(/data for/)).toBeNull();
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
       fireEvent.click(opens("portfolio-positions")[1]);
       const sheet = screen.getByTestId("portfolio-position-sheet");
       expect(sheet).toHaveTextContent(
@@ -813,18 +816,17 @@ describe("wallet observation coverage", () => {
       };
       api = { wallets: FIXTURE_WALLETS.slice(0, 1) };
       render(<PortfolioPage />);
-      expect(
-        screen.getByText("Partial wallet data for MetaMask"),
-      ).toBeVisible();
+      expect(screen.queryByText(/data for/)).toBeNull();
       expect(screen.getByTestId("portfolio-total")).toHaveTextContent(
         "$31,710.58",
       );
       click("Balance details");
       fireEvent.click(screen.getByTestId("portfolio-freshness"));
       const dialog = screen.getByRole("dialog");
+      expect(dialog).toHaveTextContent("Partial data for MetaMask");
       expect(dialog).toHaveTextContent("Oldest price");
       expect(dialog).not.toHaveTextContent(
-        /Balances just now|successful balance read|RPC response|ABI decode/,
+        /Balances (just now|\d)|RPC response|ABI decode/,
       );
       expect(dialog).toHaveTextContent(
         coverage === "failed" ? "Balances unavailable" : "Balances not read",
@@ -863,9 +865,7 @@ describe("wallet observation coverage", () => {
       render(<PortfolioPage />);
       click("Balance details");
       const dialog = screen.getByRole("dialog");
-      expect(dialog).toHaveTextContent(
-        "Oldest successful balance read 5 min ago",
-      );
+      expect(dialog).toHaveTextContent("Balances 5 min ago");
       expect(dialog).toHaveTextContent("Ethereum failed");
     },
   );
@@ -895,9 +895,43 @@ describe("wallet observation coverage", () => {
     render(<PortfolioPage />);
     expect(screen.getByTestId("portfolio-total")).toHaveTextContent("$0.00");
     act(() => vi.advanceTimersByTime(61_000));
-    expect(screen.getByText("Stale wallet data for MetaMask")).toBeVisible();
     expect(screen.getByText("Holdings unavailable")).toBeVisible();
     expect(screen.queryByTestId("portfolio-total")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Balance details"));
+    expect(screen.getByText("Stale data for MetaMask")).toBeVisible();
+  });
+
+  it("names the wallets of one problem on one line in Balance details", () => {
+    data = {
+      wallets: response.wallets.slice(0, 2).map((wallet) => ({
+        ...wallet,
+        observation: {
+          revision: "partial",
+          state: "partial",
+          observed_at: 1,
+          fresh_until: null,
+        },
+      })),
+    };
+    const names = FIXTURE_WALLETS.slice(0, 2).map((wallet) => wallet.name);
+    const view = render(<PortfolioPage />);
+    expect(screen.queryByText(/data for/)).toBeNull();
+    click("Balance details");
+    expect(screen.getByText(/data for/)).toHaveTextContent(
+      "Partial data for " + names.join(", "),
+    );
+    view.unmount();
+    api = {
+      wallets: FIXTURE_WALLETS.slice(0, 2).map((wallet) => ({
+        ...wallet,
+        name: "Rabby",
+      })),
+    };
+    render(<PortfolioPage />);
+    click("Balance details");
+    expect(screen.getByText(/data for/)).toHaveTextContent(
+      /^Partial data for Rabby 0x\S+, Rabby 0x\S+$/,
+    );
   });
 });
 

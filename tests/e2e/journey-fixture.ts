@@ -96,15 +96,14 @@ export const test = base.extend<
       contentType: "application/json",
     });
   },
-  widget: async ({ page, agent: _agent, guestOwner }, use) => {
+  widget: async ({ page, agent: _agent }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(() => {
       if (window.self !== window.top) return;
       localStorage.setItem("aomi-cookie-consent", "declined");
     });
-    // These journeys exercise ordinary chat. The onboarding suite opens home.
-    await page.goto(guestOwner.kind === "cookie" ? "/?onboarding=0" : "/");
+    await page.goto("/");
     const widget = new WidgetPage(page);
     await widget.ready();
     await use(widget);

@@ -155,36 +155,47 @@ export function PortfolioPage() {
   return <PortfolioContents />;
 }
 
-/** A stored response can age even if the next poll is unchanged. */
+/**
+ * One line per problem, naming its wallets. A stored response can age even if
+ * the next poll is unchanged.
+ */
 function useObservationWarnings(view: PortfolioView | null) {
   const [, tick] = useState(0);
   const now = Math.floor(Date.now() / 1000);
   let next = Infinity;
-  const warnings = (view?.observations ?? []).flatMap(
-    ({ wallet, address, observation }) => {
-      const { state, fresh_until } = observation;
-      if (
-        (state === "fresh" || state === "confirmed_zero") &&
-        fresh_until != null &&
-        fresh_until >= now
-      ) {
-        next = Math.min(next, fresh_until + 1);
-        return [];
-      }
-      const reason =
-        state === "unsupported"
-          ? "Holdings unavailable"
-          : state === "partial"
-            ? "Partial wallet data"
-            : "Stale wallet data";
-      return [
-        {
-          address,
-          text: reason + " for " + (wallet.name || shortAddress(address)),
-        },
-      ];
-    },
-  );
+  const problems = new Map<string, Map<string, string>>();
+  const observations = view?.observations ?? [];
+  for (const { wallet, address, observation } of observations) {
+    const { state, fresh_until } = observation;
+    if (
+      (state === "fresh" || state === "confirmed_zero") &&
+      fresh_until != null &&
+      fresh_until >= now
+    ) {
+      next = Math.min(next, fresh_until + 1);
+      continue;
+    }
+    const problem =
+      state === "unsupported"
+        ? "Holdings unavailable"
+        : state === "partial"
+          ? "Partial data"
+          : "Stale data";
+    const { id, name } = wallet;
+    const shared = observations.some(
+      (other) => other.wallet.id !== id && other.wallet.name === name,
+    );
+    const names = problems.get(problem) ?? new Map<string, string>();
+    problems.set(
+      problem,
+      names.set(
+        id,
+        name && !shared
+          ? name
+          : `${name ?? ""} ${shortAddress(address)}`.trim(),
+      ),
+    );
+  }
   useEffect(() => {
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(
@@ -193,7 +204,9 @@ function useObservationWarnings(view: PortfolioView | null) {
     );
     return () => clearTimeout(timer);
   }, [next]);
-  return warnings;
+  return [...problems].map(
+    ([problem, names]) => problem + " for " + [...names.values()].join(", "),
+  );
 }
 
 function PortfolioContents() {
@@ -736,7 +749,7 @@ function PageHeader({
   onOpenHidden,
 }: {
   view: PortfolioView | null;
-  warnings: ReturnType<typeof useObservationWarnings>;
+  warnings: string[];
   hidden: InventoryCounts | null;
   chains: ChainValue[];
   wallets: PortfolioWalletInfo[];
@@ -773,7 +786,12 @@ function PageHeader({
         <div className="text-aomi-muted type-meta flex items-center gap-1">
           <span>{incomplete ? "Known net worth" : "Net worth"}</span>
           {view && hidden ? (
-            <BalanceDetails view={view} hidden={hidden} onOpen={onOpenHidden} />
+            <BalanceDetails
+              view={view}
+              warnings={warnings}
+              hidden={hidden}
+              onOpen={onOpenHidden}
+            />
           ) : null}
         </div>
         <div className="flex min-w-0 items-center gap-2">
@@ -809,16 +827,6 @@ function PageHeader({
           </AomiButton>
         </div>
         {view && <PortfolioSummary totals={view.breakdown} />}
-        {warnings.map(({ address, text }) => (
-          <p
-            key={address}
-            role="status"
-            title={address}
-            className="type-meta text-aomi-warning-ink"
-          >
-            {text}
-          </p>
-        ))}
         {tests && (
           <p className="type-meta text-aomi-muted">
             Testnet balances are excluded from net worth.
@@ -901,10 +909,12 @@ const chainUsd = (usd: number) => formatUsd(usd, usd >= 100);
 
 function BalanceDetails({
   view,
+  warnings,
   hidden,
   onOpen,
 }: {
   view: PortfolioView;
+  warnings: string[];
   hidden: InventoryCounts;
   onOpen: (tab: HiddenTab) => void;
 }) {
@@ -966,6 +976,11 @@ function BalanceDetails({
         <div className="px-2.5 py-2">
           <div className="type-row mb-1">Balance details</div>
           <FreshnessLine view={view} />
+          {warnings.map((text) => (
+            <p key={text} className="type-meta text-aomi-warning-ink mt-1">
+              {text}
+            </p>
+          ))}
         </div>
         {rows.length > 0 && (
           <>
@@ -1031,7 +1046,7 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
       </div>
     ) : null;
   const times = [
-    balancesAt && "Oldest successful balance read " + ago(balancesAt, now),
+    balancesAt && "Balances " + ago(balancesAt, now),
     quotedAt && "Oldest price " + ago(quotedAt, now),
   ].filter(Boolean);
   return (

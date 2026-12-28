@@ -33,6 +33,7 @@ import type { PortalContext } from "./context";
 import { projects } from "./projects";
 import { opening } from "./opening";
 import { portalError } from "./errors";
+import { answerStart, markPage, markSession } from "./start";
 import { callScopes, describeToolAuth, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
 import {
@@ -504,6 +505,8 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
   }
   if (ctx.env.AGENT_MCP_HOST && (pathname === "/v1/mcp" || pathname.startsWith("/v1/mcp/")))
     return new Response(null, { status: 404 });
+  const start = pathname === "/start" ? answerStart(request) : null;
+  if (start) return start;
   if (pathname === "/api/onboarding") return opening(request, ctx);
   if (pathname === "/api/developer/projects") {
     try {
@@ -519,7 +522,7 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
     }
   }
   const account = await handleAuthRequest(request, ctx);
-  if (account) return account;
+  if (account) return markSession(request, account);
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);
   const catalogKind = PUBLIC_CATALOG.exec(pathname)?.[1];
   if (catalogKind) return catalog(request, catalogKind, ctx);
@@ -527,7 +530,10 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
     return publicIcon(request, ctx.env, ctx.fetchImpl, "portal");
   const rows = ROUTES.filter((row) => row.path.test(pathname));
   if (rows.length) return served(rows, request, ctx);
-  const page = await passThrough(request, ctx.upstreamOrigin, ctx.fetchImpl, "portal", ctx.env.PORTAL_PAGES);
+  const page = markPage(
+    request,
+    await passThrough(request, ctx.upstreamOrigin, ctx.fetchImpl, "portal", ctx.env.PORTAL_PAGES),
+  );
   // Build embeds the chat page in a project's Chat tab; no other page is framed.
   return pathname === "/" ? withFrameAncestors(page, config(ctx.env).build.hosts) : page;
 }

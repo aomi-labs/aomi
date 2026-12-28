@@ -9,6 +9,7 @@ import {
   EthereumIcon,
   SolanaIcon,
   getChainIcon,
+  mainNetworks,
 } from "@aomi-labs/widget/host-composition";
 
 const SHORT_FAMILY = { evm: "All EVM", svm: "All Solana" };
@@ -43,7 +44,7 @@ export function Chains({
           : "inline-flex flex-wrap items-center justify-end gap-x-3 gap-y-1"
       }
     >
-      {chains.map((name) => {
+      {mainNetworks(chains, (name) => name).map((name) => {
         const { label, Icon } = chainView(name);
         if (compact && !wildcardFamily(name))
           return Icon ? (
