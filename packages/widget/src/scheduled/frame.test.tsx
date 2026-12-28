@@ -932,7 +932,7 @@ it("keeps the approved revision visible after editing a scheduled workflow", asy
   expect(await screen.findByText(/Instructions · v2/)).toBeTruthy();
 });
 
-it("reuses just the program from the same version and requires fresh bindings at review", async () => {
+it("reuses a condition only for the version and input values it was written for", async () => {
   openWorkflows(
     {
       ...workflow,
@@ -953,15 +953,16 @@ it("reuses just the program from the same version and requires fresh bindings at
     .mockResolvedValue({ id: "new-watch" });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
-  fireEvent.click(await screen.findByText("Use condition"));
+  const enter = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  expect(screen.queryByText("Use condition")).toBeNull();
+  enter("amount", "100");
+  fireEvent.click(screen.getByText("Use condition"));
   expect(screen.getByText("When Balance is positive")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("note"), {
-    target: { value: "w_123" },
-  });
-  expect(screen.getByLabelText("amount")).toHaveValue("");
-  fireEvent.change(screen.getByLabelText("amount"), {
-    target: { value: "42.50" },
-  });
+  enter("amount", "42.50");
+  expect(screen.queryByText("When Balance is positive")).toBeNull();
+  enter("amount", "100");
+  enter("note", "w_123");
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
   expect(screen.getByText("When Balance is positive")).toBeTruthy();
@@ -970,7 +971,7 @@ it("reuses just the program from the same version and requires fresh bindings at
     "false",
   );
   expect(screen.getByText("w_123")).toBeVisible();
-  expect(screen.getByText("42.50")).toBeTruthy();
+  expect(screen.getByText("100")).toBeTruthy();
   fireEvent.click(await screen.findByText("Save schedule"));
   await screen.findByRole("alert");
   fireEvent.click(screen.getByText("Save schedule"));
@@ -983,7 +984,7 @@ it("reuses just the program from the same version and requires fresh bindings at
     expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(workflow.id, {
       version: 2,
       run: "main",
-      inputs: { amount: "42.50", note: "w_123" },
+      inputs: { amount: "100", note: "w_123" },
       request_id: expect.any(String),
       condition: {
         program: conditionJob.condition_program,
@@ -1293,7 +1294,7 @@ it("offers only an active Instant signer for the package in the script and keeps
   openWorkflows({
     ...workflow,
     ...script,
-    runs: [{ ...script.runs[0], digests: { "example/service": "sha256" } }],
+    runs: [{ ...script.runs[0], packages: ["example/service"] }],
   });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
@@ -1352,6 +1353,11 @@ it.each(["Time", "Condition"])(
       ],
     });
     runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
+    const watch = {
+      ...conditionJob,
+      condition_program: "return tools.isFunded(inputs.wallet)",
+      inputs: { wallet: "w_6" },
+    };
     openWorkflows(
       {
         ...workflow,
@@ -1363,16 +1369,16 @@ it.each(["Time", "Condition"])(
           },
         ],
       },
-      [conditionJob],
+      [watch],
     );
     fireEvent.click(await screen.findByText(workflow.name));
     fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
+    fireEvent.click(screen.getByRole("button", { name: "wallet" }));
+    fireEvent.click(await screen.findByText("Savings"));
     if (trigger === "Condition") {
       fireEvent.click(await screen.findByText("Use condition"));
       fireEvent.click(screen.getByRole("radio", { name: "Once" }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "wallet" }));
-    fireEvent.click(await screen.findByText("Savings"));
     await waitFor(() =>
       expect(screen.getByRole("radio", { name: "Instant" })).toBeEnabled(),
     );
@@ -1398,8 +1404,8 @@ it.each(["Time", "Condition"])(
           ...(trigger === "Condition"
             ? {
                 condition: {
-                  program: conditionJob.condition_program,
-                  summary: conditionJob.condition_summary,
+                  program: watch.condition_program,
+                  summary: watch.condition_summary,
                   recurring: false,
                 },
               }
@@ -1982,7 +1988,7 @@ const treasury = {
       file: "hedge.ts",
       about: "Prepares the SOL short",
       can_trade: true,
-      digests: { "aomi/drift": "sha256" },
+      packages: ["aomi/drift"],
     },
   ],
 };
@@ -2051,7 +2057,7 @@ it("edits one instructions run and keeps the rest of its workflow", async () => 
         { path: "check.md", text: "Report every position" },
         ...treasury.files.slice(1),
       ],
-      runs: [treasury.runs[0], { ...treasury.runs[1], digests: undefined }],
+      runs: treasury.runs,
     }),
   );
 });

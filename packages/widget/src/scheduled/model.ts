@@ -26,10 +26,6 @@ export const runKind = ({ file }: Pick<WorkflowEntry, "file">) =>
 export const runText = (workflow: Workflow, run: WorkflowEntry) =>
   workflow.files.find(({ path }) => path === run.file)!.text;
 
-/** A script's packages are the ones its save pinned. */
-export const runPackages = ({ packages, digests = {} }: WorkflowEntry) =>
-  packages.length ? packages : Object.keys(digests);
-
 /** A run's name, where its workflow has another one. */
 export const runName = (name?: string | null, workflow?: Workflow) =>
   name && (workflow?.runs ?? [{ name: MAIN }]).some((run) => run.name !== name)

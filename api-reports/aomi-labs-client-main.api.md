@@ -5391,9 +5391,7 @@ export type WorkflowBinding = {
 };
 
 // @public (undocumented)
-export type WorkflowDraft = Pick<Workflow, "name" | "description" | "files"> & {
-    runs: Omit<WorkflowEntry, "digests">[];
-} & ({
+export type WorkflowDraft = Pick<Workflow, "name" | "description" | "files" | "runs"> & ({
     id?: never;
     version?: never;
 } | Pick<Workflow, "id" | "version">);
@@ -5406,7 +5404,6 @@ export type WorkflowEntry = {
     inputs: WorkflowInput[];
     packages: string[];
     can_trade: boolean;
-    digests?: Record<string, string>;
 };
 
 // @public

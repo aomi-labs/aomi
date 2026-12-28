@@ -269,7 +269,8 @@ Schedules pin the reviewed binding and run at a time or when a read-only
 condition first evaluates to true. A recurring condition re-arms after a false
 observation. Aomi composes the condition in chat. The schedule shows a
 plain summary, the last observed value and the program behind View code. It can
-be reused with a new binding for the same run and workflow version.
+be reused for the same run and workflow version while the inputs its program
+reads keep their values.
 A review-each-run script runs when the schedule fires and leaves a simulated
 transaction to sign. Review-each-run instructions wait until the viewer starts
 the run. Only eligible agent wallets can opt into automatic runs.

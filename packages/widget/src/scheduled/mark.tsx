@@ -10,7 +10,7 @@ import {
 } from "@/icons/ui-icons";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
-import { mainRun, runKind, runPackages } from "./model";
+import { mainRun, runKind } from "./model";
 import { RegistryAsset } from "./quantity";
 
 const kinds = {
@@ -39,7 +39,7 @@ export function Mark({
   kind?: ScheduledThreadView["action_kind"];
 }) {
   const { packages: catalog } = useTraceAttribution();
-  const id = workflow?.runs.flatMap(runPackages)[0];
+  const id = workflow?.runs.flatMap((run) => run.packages)[0];
   const known = !catalog?.length || catalog.some((item) => item.id === id);
   const asset = workflow?.runs
     .flatMap((run) => run.inputs)

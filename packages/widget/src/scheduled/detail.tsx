@@ -40,7 +40,6 @@ import {
   purpose,
   runKind,
   runName,
-  runPackages,
   runState,
 } from "./model";
 import { PackageNames, whenCondition } from "./plan";
@@ -140,7 +139,7 @@ export function Detail({
   const main = mainRun(item);
   const script = runKind(main) === "script";
   const several = item.runs.length > 1;
-  const packages = [...new Set(item.runs.flatMap(runPackages))];
+  const packages = [...new Set(item.runs.flatMap((run) => run.packages))];
   const open = useOpenWorkflows();
   // The run in progress already has its own row at the top.
   const recent = runs.filter((r) => r.thread_id !== activeRun?.thread_id);

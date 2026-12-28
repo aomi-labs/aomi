@@ -22,7 +22,6 @@ import { useAomiWalletKit } from "@/wallet/context";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { type ChosenToken, TokenField, useWorkflowNetworks } from "./assets";
 import { inputLabel } from "./inputs";
-import { runPackages } from "./model";
 import { WorkflowAmount, WorkflowOptions, deployment } from "./quantity";
 
 type Networks = ReturnType<typeof useWorkflowNetworks>;
@@ -53,10 +52,9 @@ export function useLaunchWallets(scriptsCanSign: boolean, run: WorkflowEntry) {
         ]
       : [];
   });
-  const packages = runPackages(run);
   const checkAccess =
     scriptsCanSign &&
-    (packages.length > 0 || rows.some((row) => row.kind === "agent"));
+    (run.packages.length > 0 || rows.some((row) => row.kind === "agent"));
   const access = useDisplayQuery({
     ...agentWalletsQuery({ account }, true),
     enabled: checkAccess,
@@ -96,7 +94,7 @@ export function useLaunchWallets(scriptsCanSign: boolean, run: WorkflowEntry) {
       d.ask_only ||
       d.status !== "active" ||
       d.expires_at_ms <= Date.now() ||
-      !packages.includes(d.package)
+      !run.packages.includes(d.package)
     )
       continue;
     const owner = wallets.find(

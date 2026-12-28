@@ -42,7 +42,6 @@ import {
   permissionLabel,
   runKind,
   runOf,
-  runPackages,
   runTitle,
 } from "./model";
 import { PackageNames, repeats, TriggerIcon, whenCondition } from "./plan";
@@ -53,6 +52,13 @@ import {
   useScheduleForm,
 } from "./schedule-fields";
 import { When } from "./when";
+
+/** Schedules store a wallet's id, a form its address. */
+const isWallet = (
+  { id, row }: ReturnType<typeof useLaunchWallets>["wallets"][number],
+  value: string,
+) =>
+  matchesWalletAddress(id, value) || walletRef(row.linkedWalletId!) === value;
 
 export function Launch({
   workflow,
@@ -77,9 +83,8 @@ export function Launch({
 }) {
   const { account } = useAomiRuntime();
   const networks = useWorkflowNetworks();
-  const { inputs, can_trade: transactions } = run;
+  const { inputs, packages, can_trade: transactions } = run;
   const script = runKind(run) === "script";
-  const packages = runPackages(run);
   const name = runTitle(workflow.name, run.name, workflow);
   const scriptsCanSign = scheduled && transactions && script;
   const {
@@ -96,11 +101,7 @@ export function Launch({
       // The token picker needs a current deployment, including its decimals.
       if (!last || input.type === "token") continue;
       if (input.type === "wallet") {
-        const wallet = wallets.find(
-          (w) =>
-            matchesWalletAddress(w.id, last) ||
-            walletRef(w.row.linkedWalletId!) === last,
-        );
+        const wallet = wallets.find((w) => isWallet(w, last));
         if (wallet) initial[input.name] = wallet.id;
       } else initial[input.name] = last;
     }
@@ -113,7 +114,7 @@ export function Launch({
   }, []);
   const launch = useRef<{ key: string; id: string }>(undefined);
   const form = useScheduleForm();
-  const { frequency, date, time, day, reuse, repeat } = form;
+  const { frequency, date, time, day, repeat } = form;
   const [automatic, setAutomatic] = useState(false);
   const [review, setReview] = useState<WorkflowSchedule>();
   const [error, setError] = useState(""),
@@ -128,8 +129,18 @@ export function Launch({
       runOf(workflow, t.workflow_run) === run &&
       t.kind === "condition" &&
       !!t.condition_program &&
-      !!t.condition_summary,
+      !!t.condition_summary &&
+      // Its summary states the values it was written for.
+      inputs.every(({ name, type }) => {
+        if (!t.condition_program!.includes(name)) return true;
+        const value = values[name];
+        const last = t.inputs?.[name];
+        return type === "wallet" && last
+          ? wallets.some((w) => w.id === value && isWallet(w, last))
+          : value === last;
+      }),
   );
+  const reuse = previous.find((t) => t.id === form.reuse?.id);
   const sources = inputs.filter((i) => i.role === "source");
   const signers = available.filter((w) =>
     sources.every((i) => values[i.name] === w.row.address),
@@ -390,7 +401,7 @@ export function Launch({
             <section className="flex flex-col gap-3">
               <h3 className="font-medium">When to run</h3>
               <ScheduleFields
-                form={form}
+                form={{ ...form, reuse }}
                 previous={previous}
                 compose={() => ask(`Run “${name}” on a condition with`)}
               />

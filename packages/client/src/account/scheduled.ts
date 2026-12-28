@@ -87,12 +87,10 @@ export type WorkflowEntry = {
   file: string;
   about: string;
   inputs: WorkflowInput[];
-  /** What the agent of an instructions run starts with. Empty for a script. */
+  /** What an agent starts with. The server decides this for a script. */
   packages: string[];
   /** The server decides this for a script. */
   can_trade: boolean;
-  /** The releases the server saved it with. Never sent back. */
-  digests?: Record<string, string>;
 };
 export type Workflow = {
   id: string;
@@ -105,9 +103,11 @@ export type Workflow = {
   updated_at: number;
 };
 
-export type WorkflowDraft = Pick<Workflow, "name" | "description" | "files"> & {
-  runs: Omit<WorkflowEntry, "digests">[];
-} & ({ id?: never; version?: never } | Pick<Workflow, "id" | "version">);
+export type WorkflowDraft = Pick<
+  Workflow,
+  "name" | "description" | "files" | "runs"
+> &
+  ({ id?: never; version?: never } | Pick<Workflow, "id" | "version">);
 export type WorkflowPermission = "read" | "ask" | "prepare" | "automatic";
 export type WorkflowBinding = {
   version: number;

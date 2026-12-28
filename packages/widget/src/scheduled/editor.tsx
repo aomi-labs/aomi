@@ -152,10 +152,7 @@ export function Write({
       files: item
         ? item.files.map((f) => (f.path === file.path ? file : f))
         : [file],
-      runs: (item?.runs ?? [run]).map((r) => ({
-        ...(r.name === run.name ? run : r),
-        digests: undefined,
-      })),
+      runs: (item?.runs ?? [run]).map((r) => (r.name === run.name ? run : r)),
     };
     try {
       done(
