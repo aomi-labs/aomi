@@ -75,8 +75,8 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
       >
         {live ? (
           <>
-            <LivingMark state="work" step={steps.length} />
-            <span role="status" className="aui-working-shimmer font-medium">
+            <LivingMark state="work" />
+            <span role="status" className="font-medium">
               Working
             </span>
             <Elapsed start={run?.preparing_at ?? run?.started_at ?? start} />

@@ -5,7 +5,7 @@ import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { useWalletPicker, type SheetPurpose } from "./wallet-picker-context";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { ChooseStep } from "./choose-step";
-import { ChainStep, WalletStep } from "./wallet-step";
+import { WalletStep } from "./wallet-step";
 import { MergeStep } from "./merge-step";
 
 // Only "Add a wallet" opens it, so it loads only then. The list stays up until
@@ -37,7 +37,7 @@ export function WalletPicker({
 
   return (
     <SheetStack
-      depth={sheet.step === "choose" ? 0 : sheet.step === "chain" ? 1 : 2}
+      depth={sheet.step === "choose" ? 0 : 1}
       onClose={flow.close}
       backdrop={backdrop}
     >
@@ -50,8 +50,6 @@ export function WalletPicker({
             sheet.mode === "sign-in" ? (currentPurpose ?? purpose) : undefined
           }
         />
-      ) : sheet.step === "chain" ? (
-        <ChainStep brand={sheet.brand} flow={flow} />
       ) : sheet.step === "agent" ? (
         <NewAgentWalletStep onDone={flow.close} onClose={flow.close} />
       ) : sheet.step === "merge" ? (

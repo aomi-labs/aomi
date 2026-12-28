@@ -308,30 +308,8 @@ export function useSheetFlow(
   );
 
   const pick = useCallback(
-    (choice: WalletChoice) => {
-      if (choice.families.length > 1) {
-        dispatch({
-          type: "pick",
-          wallet: choice.id,
-          brand: choice.label,
-          families: choice.families,
-        });
-        return;
-      }
-      void connectAndSign(choice, choice.families[0]!);
-    },
-    [connectAndSign, dispatch],
-  );
-
-  const pickChain = useCallback(
-    (family: WalletFamily) => {
-      const current = sheetRef.current;
-      if (current.step !== "chain") return;
-      const choice = buildWalletChoices(kitRef.current).find(
-        (candidate) => candidate.id === current.wallet,
-      );
-      if (choice) void connectAndSign(choice, family);
-    },
+    (choice: WalletChoice, family: WalletFamily) =>
+      void connectAndSign(choice, family),
     [connectAndSign],
   );
 
@@ -506,7 +484,6 @@ export function useSheetFlow(
       },
       newAgentWallet: () => startTransition(() => dispatch({ type: "agent" })),
       pick,
-      pickChain,
       pickSocial,
       sign,
       merge: () => runMerge("merge"),
@@ -525,7 +502,6 @@ export function useSheetFlow(
       handleRequest,
       open,
       pick,
-      pickChain,
       pickSocial,
       runMerge,
       sign,

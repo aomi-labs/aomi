@@ -882,40 +882,6 @@ describe("WorkingTrace", () => {
     expect(header).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("reflects new live burst steps immediately without artificial dwell", () => {
-    const first = buildTraceItems([tool("tool-1", "get_chain_context")], []);
-    const second = buildTraceItems(
-      [
-        tool("tool-1", "get_chain_context"),
-        {
-          ...tool("tool-2", "get_block_number"),
-          display: {
-            icon: "glyph:search",
-            tier: 1,
-            title: {
-              source: "model",
-              running: "Checking block number",
-              done: "Checked block number",
-            },
-            chips: [],
-          } satisfies Display,
-        },
-      ],
-      [],
-    );
-    const { container, rerender } = render(
-      <WorkingTrace running items={first} />,
-    );
-    const line = container.querySelector<HTMLButtonElement>(
-      ".aui-trace-burst > button",
-    )!;
-    expect(line).not.toHaveTextContent("2 steps");
-
-    rerender(<WorkingTrace running items={second} />);
-    expect(line).toHaveTextContent(/block number/i);
-    expect(line).toHaveTextContent("2 steps");
-  });
-
   it("does not read Swap innerHTML on 1s clock ticks while running", () => {
     vi.useFakeTimers();
     // jsdom has no motion, so Swap would take its reduced-motion branch that

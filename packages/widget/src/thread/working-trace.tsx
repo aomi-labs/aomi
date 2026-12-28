@@ -365,16 +365,6 @@ export const WorkingTrace: FC<{
     0,
   );
   const foldable = segments.length > 0;
-  /** A row in view is at work, and says so itself. */
-  const stepping =
-    open &&
-    items.some((item) =>
-      item.kind === "agent"
-        ? item.run?.status === "running"
-        : item.kind === "tool"
-          ? !isFinished(item.tool)
-          : item.kind === "read" && !item.parts.every(isFinished),
-    );
   const working = running || waiting;
   const body = useCascade<HTMLDivElement>(open, {
     peel: !working,
@@ -399,7 +389,7 @@ export const WorkingTrace: FC<{
       ? "done"
       : "idle";
   })();
-  useRowMark(mark, stepCount);
+  useRowMark(mark);
 
   return (
     <div
@@ -436,12 +426,7 @@ export const WorkingTrace: FC<{
                 : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
-            <LivingMark
-              state={mark}
-              step={stepCount}
-              size={18}
-              className="md:hidden"
-            />
+            <LivingMark state={mark} size={18} className="md:hidden" />
             <span
               className={cn(
                 "duration-slow ease-aomi block min-w-0 shrink-0 transition-[opacity,translate] motion-reduce:transition-none",
@@ -462,12 +447,8 @@ export const WorkingTrace: FC<{
                     {asking ? "Waiting for your input" : STATES.toSign.label}
                   </span>
                 ) : leaving || outcome === "running" ? (
-                  <span
-                    // One thing moves: the running step, or this.
-                    className={
-                      stepping ? "text-aomi-muted" : "aui-working-shimmer"
-                    }
-                  >
+                  // The logo beside it moves; the word doesn't.
+                  <span className="text-aomi-muted">
                     {STATES.working.label}
                   </span>
                 ) : (

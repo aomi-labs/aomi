@@ -11,16 +11,14 @@ import {
 import { AomiMark } from "@/ui/aomi-mark";
 import { LivingMark, type MarkState } from "@/ui/living-mark";
 
-type RowState = { state: MarkState; step: number };
-const REST: RowState = { state: "idle", step: 0 };
-const RowMark = createContext<((mark: RowState) => void) | undefined>(
+const RowMark = createContext<((state: MarkState) => void) | undefined>(
   undefined,
 );
 
 /** The row's mark acts out what the turn inside it is doing. */
-export function useRowMark(state: MarkState, step: number) {
+export function useRowMark(state: MarkState) {
   const show = useContext(RowMark);
-  useEffect(() => show?.({ state, step }), [show, state, step]);
+  useEffect(() => show?.(state), [show, state]);
 }
 
 /** Reserve the avatar gutter only while a mobile reader pulls a turn right. */
@@ -35,7 +33,7 @@ export function AssistantMessageRow({
     null,
   );
   const [offset, setOffset] = useState(0);
-  const [mark, setMark] = useState(REST);
+  const [mark, setMark] = useState<MarkState>("idle");
   const reset = () => {
     start.current = null;
     setOffset(0);
@@ -83,7 +81,7 @@ export function AssistantMessageRow({
     >
       {showMark && (
         <>
-          <LivingMark {...mark} className="mt-px hidden md:block" />
+          <LivingMark state={mark} className="mt-px hidden md:block" />
           {/* A working line carries its own mark on phones. */}
           <span
             className="pointer-events-none absolute top-0.5 left-0 group-has-[.aui-working-trace_.aui-living-mark]/row:hidden md:hidden"
