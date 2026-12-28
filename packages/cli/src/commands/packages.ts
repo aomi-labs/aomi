@@ -55,8 +55,8 @@ export function packageState(row: AomiPackage): string {
 function checkedLine({ checked, verified }: AomiPackage): string | undefined {
   if (!checked || !verified) return undefined;
   const { actions, contracts } = checked;
-  if (!actions.length) return "checked by a built-in guard";
-  return `checked: ${actions.join(", ")} on ${contracts} contract${contracts === 1 ? "" : "s"}`;
+  const calls = actions.length ? `: ${actions.join(", ")}` : "";
+  return `checked${calls} on ${contracts} contract${contracts === 1 ? "" : "s"}`;
 }
 
 /** What the live release may reach, in the words the person approves. */
@@ -225,7 +225,8 @@ async function turnOn(
   let accept: true | undefined;
   if (asksConsent(row)) {
     const review = packageReview(row);
-    if (review.unreadable) throw new CliError(`${row.id}: ${review.unreadable}`);
+    if (review.unreadable)
+      throw new CliError(`${row.id}: ${review.unreadable}`);
     for (const line of notice(row, review.scope)) err(line);
     if (!flags.yes) {
       if (!process.stdin.isTTY)
@@ -254,7 +255,9 @@ export async function on(
 }
 
 /** Add a private package with its code. An unverified one asks before it turns on. */
-export async function activate(flags: Flags & { yes?: boolean }): Promise<void> {
+export async function activate(
+  flags: Flags & { yes?: boolean },
+): Promise<void> {
   const code = (await readSecret("Code: ")).trim();
   const aomi = await connect(flags);
   const row = await aomi.account.packages
