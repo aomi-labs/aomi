@@ -360,3 +360,49 @@ describe("commit lifecycle projection", () => {
     ).toBeUndefined();
   });
 });
+
+describe("a message refused before signing", () => {
+  const CHANGED =
+    "Your account, its permission or the market changed · nothing was signed";
+  const failed = (failure_code: string | null, signature?: string) =>
+    ({
+      ...ready,
+      state: "failed",
+      failure_code,
+      signature,
+      action: {
+        kind: "sign",
+        review_digest: "digest",
+        payload: { kind: "evm_message" },
+      },
+    }) as unknown as CommitView;
+
+  it.each([
+    ["commit_managed_authority_stale", undefined, CHANGED],
+    ["commit_managed_action_changed", undefined, CHANGED],
+    ["commit_authority_revoked", undefined, CHANGED],
+    [
+      "commit_wallet_paused",
+      undefined,
+      "This wallet is paused. Nothing was signed.",
+    ],
+    [
+      "commit_wallet_no_access",
+      undefined,
+      "This connection can't use this wallet. Nothing was signed.",
+    ],
+    [
+      "commit_managed_authority_stale",
+      "0xsig",
+      "Signature failed: commit_managed_authority_stale",
+    ],
+    ["commit_wallet_paused", "0xsig", "Signature failed: commit_wallet_paused"],
+    ["some_new_code", undefined, "Signature failed: some_new_code"],
+    [null, undefined, "Signature failed"],
+  ])("%s (signature %s) reads %j", (code, signature, label) => {
+    expect(projectCommitLifecycle(failed(code, signature))).toEqual({
+      phase: "failed",
+      label,
+    });
+  });
+});

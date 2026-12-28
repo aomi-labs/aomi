@@ -14,6 +14,7 @@ import {
   CommitStaleError,
   isMessageCommit,
   verifiedMessageAction,
+  WALLET_REFUSALS,
   type AomiPolicyChangeRequest,
   type CommitHandle,
   type CommitView,
@@ -51,14 +52,6 @@ export function approveLabel(commit: CommitView): string {
   return legs > 1 ? `Approve ${legs} transactions` : "Approve transaction";
 }
 
-/** Why the agent wallet may not sign; Settings changes it. */
-const REFUSALS: Record<string, string> = {
-  commit_wallet_paused: "This wallet is paused. Nothing was signed.",
-  commit_wallet_archived: "This wallet is archived. Nothing was signed.",
-  commit_wallet_no_access:
-    "This connection can't use this wallet. Nothing was signed.",
-};
-
 /** A wallet policy refused the commit; `details.rule.message` says which and why. */
 const isPolicyRefusal = (error: unknown): error is AomiApiError =>
   error instanceof AomiApiError && error.code.startsWith("commit_rule_");
@@ -93,7 +86,9 @@ function approvalError(error: unknown): string {
     return "Expired · nothing was signed";
   if (isPolicyRefusal(error)) return policyMessage(error);
   if (error instanceof AomiApiError)
-    return REFUSALS[error.code] ?? "Couldn't approve right now. Try again.";
+    return (
+      WALLET_REFUSALS[error.code] ?? "Couldn't approve right now. Try again."
+    );
   return error instanceof Error ? error.message : "The request failed";
 }
 

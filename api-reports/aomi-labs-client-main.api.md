@@ -5225,6 +5225,9 @@ export const WALLET_ERROR_CODES: {
     readonly portalSessionRequired: "portal_session_required";
 };
 
+// @public
+export const WALLET_REFUSALS: Readonly<Record<string, string>>;
+
 // @public (undocumented)
 export type WalletActionRequest = Exclude<ActionRequest, {
     type: "user_input";
