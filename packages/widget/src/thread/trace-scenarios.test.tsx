@@ -1034,6 +1034,64 @@ describe("review scenarios, rendered", () => {
     expect(view.getByText("Checked ETH balance")).toBeTruthy();
   });
 
+  it("holds the closed line for a second when calls land together", () => {
+    vi.useFakeTimers();
+    try {
+      const names = ["account", "access", "market", "limits"];
+      const parts = names.map((name, i) =>
+        part(String(i), step("Checked", name, { icon: "glyph:search" })),
+      );
+      const view = renderParts(parts.slice(0, 1), true);
+      const show = (count: number, running = true) =>
+        view.rerender(
+          <WorkingTrace
+            running={running}
+            outcome={running ? undefined : "complete"}
+            items={buildTraceItems(parts.slice(0, count), [])}
+          />,
+        );
+      const header = () =>
+        view.container.querySelector<HTMLElement>(".aui-trace-burst > button")!;
+      const says = () => titleOf(header()).textContent;
+      show(2);
+      act(() => vi.advanceTimersByTime(300));
+      show(3);
+      act(() => vi.advanceTimersByTime(300));
+      expect(says()).toBe("Checked account");
+      // The second is up: straight to the newest.
+      act(() => vi.advanceTimersByTime(400));
+      expect(says()).toBe("Checked market");
+      expect(header()).toHaveTextContent("3 steps");
+      // Opened, it hides nothing.
+      show(4);
+      expect(says()).toBe("Checked market");
+      fireEvent.click(header());
+      expect(says()).toBe("Checked limits");
+      expect(header()).toHaveTextContent("4 steps");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows a failure on the closed line at once", () => {
+    const read = part("0", step("Checked", "account"));
+    const failed = part(
+      "1",
+      step("Saved", "workflow", {
+        tier: 1,
+        icon: "glyph:workflow",
+        chips: [BASE, status("failed", "Failed")],
+      }),
+      { result: { error: { code: "tool_call_failed" } } },
+    );
+    const view = renderParts([read], true);
+    view.rerender(
+      <WorkingTrace running items={buildTraceItems([read, failed], [])} />,
+    );
+    const line = view.container.querySelector(".aui-trace-burst > button")!;
+    expect(titleOf(line)).toHaveTextContent("workflow");
+  });
+
   it("P7: the closed header is the newest step's own row, each new step rolling in", () => {
     vi.useFakeTimers();
     try {
@@ -1054,8 +1112,8 @@ describe("review scenarios, rendered", () => {
           items={buildTraceItems([...first, part("2", found)], [])}
         />,
       );
-      expect(header()).toHaveTextContent("2 steps");
       act(() => vi.advanceTimersByTime(1_000));
+      expect(header()).toHaveTextContent("2 steps");
       expect(titleOf(header())).toHaveTextContent("Found USDC");
       expect(pillsOf(header())).toEqual(["Base", "USDC"]);
       expect(header()).toHaveTextContent("2 steps");

@@ -275,6 +275,15 @@ export function walletContinuationPending(
         candidate.turn_id === callbackId,
     );
     if (
+      wallet?.commits?.some(
+        (commit) =>
+          callbackId === callbackTurn(commit) &&
+          (commit.continuation?.state === "exhausted" ||
+            commit.continuation?.state === "assistant_recovery_required"),
+      )
+    )
+      return false;
+    if (
       !callbackState &&
       wallet?.commits?.some(
         (commit) =>
@@ -331,6 +340,7 @@ export function logicalTurnRunning(
             | undefined
         )?.aomiContinuationTurnIds
       : undefined;
+  if (state === "interrupted" || state === "failed") return false;
   return (
     state === "processing" ||
     state === "awaiting_action" ||
@@ -560,6 +570,12 @@ function projectVisibleEvents(
       continue;
     }
 
+    // Admission may precede the tool's display. Keep the same assistant
+    // row while the wallet is waiting and when its receipt arrives.
+    if (event.type === "commit_admitted") {
+      assistantTurn(event, index);
+      continue;
+    }
     // Context steps and typed tool progress.
     const entry = tracePart(event);
     if (entry) {
@@ -580,12 +596,10 @@ function projectVisibleEvents(
       const segmented =
         entry.message.id !== `turn:${root}` || entry.closedAt !== undefined;
       const callbackTurns = continuationTurnIds.get(root);
-      const callbackTerminalStates = Object.fromEntries(
+      const callbackStates = Object.fromEntries(
         (callbackTurns ?? []).flatMap((turnId) => {
           const state = terminalTurns.get(turnId)?.state;
-          return state && ["complete", "failed", "interrupted"].includes(state)
-            ? [[turnId, state]]
-            : [];
+          return state ? [[turnId, state]] : [];
         }),
       );
       return {
@@ -619,8 +633,8 @@ function projectVisibleEvents(
                   ...(callbackTurns
                     ? { aomiContinuationTurnIds: callbackTurns }
                     : {}),
-                  ...(Object.keys(callbackTerminalStates).length
-                    ? { aomiContinuationTurnStates: callbackTerminalStates }
+                  ...(Object.keys(callbackStates).length
+                    ? { aomiContinuationTurnStates: callbackStates }
                     : {}),
                   ...(noticeCodes.has(root)
                     ? { aomiNoticeCode: noticeCodes.get(root) }
@@ -633,7 +647,9 @@ function projectVisibleEvents(
     })
     .filter(
       (message) =>
-        typeof message.content === "string" || message.content.length > 0,
+        typeof message.content === "string" ||
+        message.content.length > 0 ||
+        Boolean(message.metadata?.custom?.aomiContinuationTurnIds),
     );
 }
 

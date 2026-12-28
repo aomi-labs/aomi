@@ -9,8 +9,11 @@ import {
   useRef,
   useState,
   type ReactNode,
+  lazy,
+  Suspense,
 } from "react";
 import type {
+  Event,
   PortfolioResponse,
   PortfolioInventoryQuery,
   PortfolioInventory,
@@ -22,6 +25,7 @@ import type {
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
 import { validIdentifier } from "@/thread/explorer-links";
+import { ServiceMark } from "@/icons/service-mark";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { useAomi } from "@/account/transport";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -35,7 +39,10 @@ import {
   usePackagePickerItems,
   walletPickerItems,
 } from "@/composer/capability-composer/catalog";
-import { requestCapabilityMention } from "@/composer/capability-composer/model";
+import {
+  requestCapabilityMention,
+  type PickerItem,
+} from "@/composer/capability-composer/model";
 import {
   heldTokenItem,
   positionPickerItem,
@@ -47,13 +54,18 @@ import {
 import {
   portfolioView,
   positionGroups,
+  tokenGroups,
   type PortfolioView,
   type PositionRow,
   type TokenGroup,
 } from "./model";
+import type { ServiceReference } from "./service-reference";
 import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 
+const ServiceDetail = lazy(() => import("./service-detail"));
+
 export type PortfolioContextValue = {
+  inspectService?: (target: ServiceReference) => void;
   /** The account's wallets, then watched
    * addresses. */
   wallets: PortfolioWalletInfo[];
@@ -138,6 +150,39 @@ const isAddressList = (value: unknown): value is string[] =>
  * The Portfolio page's state for one frame: the last read of every wallet and the "Ask Aomi" hand-off into a new chat. The composer
  * reads the same positions for "$".
  */
+// Both live events and replayed messages can carry the same receipt.
+// A status transition matters. Re-reading that status does not.
+function receiptKey(event?: Event) {
+  if (!event) return;
+  let result: unknown;
+  if (event.type === "tool_complete") result = event.result;
+  else if (event.type === "message" && event.tool_result) {
+    try {
+      result = JSON.parse(event.tool_result[1]);
+    } catch {
+      return;
+    }
+  }
+  if (result && typeof result === "object" && "receipt" in result)
+    result = result.receipt;
+  if (
+    !result ||
+    typeof result !== "object" ||
+    !("portfolio_changed" in result) ||
+    result.portfolio_changed !== true ||
+    !("request_id" in result) ||
+    !("status" in result)
+  )
+    return;
+  if (
+    typeof result.request_id !== "string" ||
+    typeof result.status !== "string" ||
+    ["rejected", "not_dispatched"].includes(result.status)
+  )
+    return;
+  return result.request_id + ":" + result.status;
+}
+
 export function PortfolioProvider({ children }: { children: ReactNode }) {
   const account = useAomiDisplayCache()?.scope.account;
   const widget = useWidgetStorage();
@@ -186,6 +231,19 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   );
   const { page, navigate } = useFrameNavigation();
   const open = page.name === "portfolio";
+  const [detail, setDetail] = useState<ServiceReference>();
+  // Settlements and explicit receipt lookups report the same invalidation.
+  // Never infer effects from the tool's name.
+  const [openedAt] = useState(() => Math.floor(Date.now() / 1000));
+  const serviceReceipt = useMemo(() => {
+    const events = runtime?.events ?? [];
+    for (let i = events.length - 1; i >= 0; i--) {
+      const event = events[i];
+      if (event.occurred_at < openedAt) continue;
+      const key = receiptKey(event);
+      if (key) return key;
+    }
+  }, [runtime?.events, openedAt]);
   const {
     data,
     status,
@@ -202,14 +260,21 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     client: aomi.raw,
     scope,
     addresses,
-    open,
+    open: open || !!detail,
     commits: runtime?.commits,
+    serviceReceipt,
   });
   const opened = useRef(onOpen);
   opened.current = onOpen;
   useEffect(() => {
     if (open) opened.current();
   }, [open, scope]);
+  const threadId = runtime?.currentThreadId;
+  const lastThread = useRef(threadId);
+  useEffect(() => {
+    if (lastThread.current !== threadId) setDetail(undefined);
+    lastThread.current = threadId;
+  }, [threadId]);
 
   const packageItems = usePackagePickerItems();
   // The read's own display names win over the picker's list, which only
@@ -239,12 +304,38 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       walletId?: string,
     ) => {
       if (!runtime) return;
-      const rows = Array.isArray(selection) ? selection : selection.rows;
-      const tags = Array.isArray(selection)
-        ? positionGroups(selection).map((market) =>
-            positionPickerItem(market, packageNames),
-          )
-        : [heldTokenItem(selection)];
+      const rows = Array.isArray(selection)
+        ? selection
+        : [...selection.rows, ...selection.serviceRows];
+      const tags: PickerItem[] = [];
+      if (Array.isArray(selection)) {
+        for (const market of positionGroups(selection))
+          tags.push(positionPickerItem(market, packageNames));
+      } else {
+        const chainGroup = tokenGroups(selection.rows)[0];
+        if (chainGroup) tags.push(heldTokenItem(chainGroup));
+        for (const { location } of selection.serviceRows) {
+          const id = location.package;
+          if (tags.some((tag) => tag.kind === "package" && tag.id === id))
+            continue;
+          tags.push({
+            key: "package:" + id,
+            kind: "package",
+            id,
+            label: location.name,
+            searchText: location.name,
+            Icon: ({ className }) => (
+              <ServiceMark location={location} className={className} />
+            ),
+          });
+        }
+        if (!chainGroup && !text) {
+          const symbol = /^[A-Za-z0-9._-]{1,24}$/.test(selection.symbol)
+            ? selection.symbol + " "
+            : "";
+          text = `Check the ${symbol}balance on`;
+        }
+      }
       const tag = tags[0];
       if (!tag) return;
       // A group can have only one eligible holding. Only an explicit wallet
@@ -356,8 +447,16 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [forget, saveWatches, watched],
   );
 
+  const inspectService = useCallback(
+    (target: ServiceReference) => {
+      onOpen();
+      setDetail(target);
+    },
+    [onOpen],
+  );
   const value = useMemo<PortfolioContextValue>(
     () => ({
+      inspectService,
       all,
       wallets,
       data,
@@ -382,6 +481,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       ask,
       history,
       canRefresh,
+      inspectService,
       all,
       data,
       load,
@@ -406,6 +506,16 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   return (
     <PortfolioContext.Provider value={value}>
       {children}
+      {detail && (
+        <Suspense fallback={null}>
+          <ServiceDetail
+            target={detail}
+            portfolio={value}
+            accounts={all?.accounts ?? []}
+            onClose={() => setDetail(undefined)}
+          />
+        </Suspense>
+      )}
     </PortfolioContext.Provider>
   );
 }

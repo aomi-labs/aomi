@@ -9,6 +9,7 @@ import {
 } from "@/account/account-management/wallet-model";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
 import { mainNetworks } from "@/controls/network-metadata";
+import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { StackIcon, WalletIcon } from "@/icons/ui-icons";
 import { Menu } from "@/ui/aomi/menu";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
@@ -21,7 +22,7 @@ import { WorkflowAmount, WorkflowOptions, deployment } from "./quantity";
 type Networks = ReturnType<typeof useWorkflowNetworks>;
 
 /** Input choices and signing authorization are independent. */
-export function useLaunchWallets(scriptsCanSign: boolean) {
+export function useLaunchWallets(scriptsCanSign: boolean, workflow: Workflow) {
   const { account } = useAomiRuntime();
   const kit = useAomiWalletKit();
   const rows = kit.wallets.filter((w) => w.linked && w.linkedWalletId);
@@ -46,34 +47,66 @@ export function useLaunchWallets(scriptsCanSign: boolean) {
         ]
       : [];
   });
+  const packages = workflow.packages ?? Object.keys(workflow.digests ?? {});
   const checkAccess =
-    scriptsCanSign && rows.some((row) => row.kind === "agent");
+    scriptsCanSign &&
+    (packages.length > 0 || rows.some((row) => row.kind === "agent"));
   const access = useDisplayQuery({
-    ...agentWalletsQuery({ account }),
+    ...agentWalletsQuery({ account }, true),
     enabled: checkAccess,
     staleTime: 0,
   });
-  const signers =
+  const authorized =
     !checkAccess ||
     access.isError ||
     access.isFetching ||
     access.data?.pause_all
       ? []
-      : wallets.filter(
-          ({ row }) =>
-            row.kind === "agent" &&
-            access.data?.wallets.some(
-              (w) =>
-                !w.paused &&
-                !w.archived_at &&
-                w.connections.some(
-                  (c) => c.key === "portal" && c.ask_mode === "instant",
-                ) &&
-                w.addresses.some(
-                  (a) => a.wallet_id === walletRef(row.linkedWalletId!),
-                ),
+      : (access.data?.wallets ?? []).filter(
+          (w) =>
+            !w.paused &&
+            !w.archived_at &&
+            w.connections.some(
+              (c) => c.key === "portal" && c.ask_mode === "instant",
             ),
         );
+  // A scoped key can sign only for its owner and package. Never list that
+  // key as a funding address or a destination for an unrelated workflow.
+  const signers = wallets.filter(
+    ({ row }) =>
+      row.kind === "agent" &&
+      authorized.some(
+        (w) =>
+          !w.delegation &&
+          w.addresses.some(
+            (a) => a.wallet_id === walletRef(row.linkedWalletId!),
+          ),
+      ),
+  );
+  for (const wallet of authorized) {
+    const d = wallet.delegation;
+    if (
+      !d ||
+      d.ask_only ||
+      d.status !== "active" ||
+      d.expires_at_ms <= Date.now() ||
+      !packages.includes(d.package)
+    )
+      continue;
+    const owner = wallets.find(
+      (w) =>
+        w.row.family === "evm" && w.id.toLowerCase() === d.owner.toLowerCase(),
+    );
+    if (!owner) continue;
+    signers.push({
+      ...owner,
+      id: "delegation:" + wallet.id,
+      label: serviceName(d),
+      keywords: d.name + " " + owner.id,
+      leading: <ServiceMark location={d} className="size-4" />,
+      detail: "Owner " + shortAddress(owner.id),
+    });
+  }
   return { wallets, signers, checking: checkAccess && access.isFetching };
 }
 

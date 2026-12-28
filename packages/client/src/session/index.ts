@@ -521,13 +521,14 @@ export class ClientSession {
     const page = await this.sync();
     // An older history completion cannot settle a still-unacknowledged send.
     if (this.isSubmitting || this.startOperation?.uncertain) return;
-    if (this.isTerminal()) this.finish();
+    if (this.isTerminal() && !this.hasWalletWait()) this.finish();
     else if (this.turnState && this.shouldFollowTurn()) this.startStreaming();
     if (page.has_more) this.startStreaming();
   }
 
   private shouldFollowTurn(): boolean {
-    if (this.turnState !== "awaiting_action") return true;
+    if (this.turnState !== "awaiting_action" || this.hasWalletWait())
+      return true;
     // The question can precede its explanation, or be answered or expire
     // elsewhere. Follow it on both a fast start page and a history read.
     const lastAction = this.events.findLast(
@@ -536,6 +537,36 @@ export class ClientSession {
     return (
       lastAction?.type === "action" && lastAction.request.type === "user_input"
     );
+  }
+
+  private hasWalletWait(turnId = this.turnId): boolean {
+    if (
+      !turnId ||
+      this.acknowledgedInterrupts.has(turnId) ||
+      (this.turnId === turnId && this.turnState === "failed")
+    )
+      return false;
+    return this.events.some((event) => {
+      if (
+        event.type !== "commit_admitted" ||
+        !event.wait ||
+        event.turn_id !== turnId
+      )
+        return false;
+      const callback = "broadcast-terminal:" + event.operation_id;
+      const delivery = this.commits
+        .all()
+        .find((view) => view.commit_id === event.commit_id)
+        ?.continuation?.state;
+      return (
+        delivery !== "assistant_recovery_required" &&
+        delivery !== "exhausted" &&
+        !this.events.some(
+          (item) =>
+            item.type === "turn_state_changed" && item.turn_id === callback,
+        )
+      );
+    });
   }
 
   startStreaming(): void {
@@ -1526,6 +1557,9 @@ export class ClientSession {
   private hasTerminalAnswer(): boolean {
     const turnId = this.terminalTurnId;
     if (!turnId) return false;
+    // A producer can complete a page before its callback starts. Earlier
+    // narration is not a terminal answer to a waiting wallet operation.
+    if (this.hasWalletWait(turnId)) return false;
     if (turnId.startsWith("broadcast-terminal:")) {
       const latestState = this.events.findLast(
         (event) =>

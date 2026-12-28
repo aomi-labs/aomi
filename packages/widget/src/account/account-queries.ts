@@ -10,12 +10,16 @@ import type {
  * The agent wallets the user manages, archived ones included, and pause-all.
  * Kept under the `account-wallets` resource with every wallet list.
  */
-export const agentWalletsQuery = (aomi: {
-  account: AccountTransport;
-}): DisplayQuery<AomiAgentWallets> => ({
+export const agentWalletsQuery = (
+  aomi: {
+    account: AccountTransport;
+  },
+  includeDelegations = false,
+): DisplayQuery<AomiAgentWallets> => ({
   resource: "account-wallets",
-  parameters: ["agent"],
-  fetcher: (signal) => aomi.account.wallets.agentWallets({ signal }),
+  parameters: [includeDelegations ? "manage" : "agent"],
+  fetcher: (signal) =>
+    aomi.account.wallets.agentWallets({ signal, includeDelegations }),
 });
 
 /** Every wallet the account has, one entry per address. */

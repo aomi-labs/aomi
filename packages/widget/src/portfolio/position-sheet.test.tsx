@@ -160,7 +160,7 @@ describe("position sheet", () => {
     expect(sheet.getByText("Position equity")).toBeVisible();
     expect(sheet.getByText("$100.00")).toBeVisible();
     expect(sheet.queryByText("$102.00")).toBeNull();
-    expect(sheet.queryByText("By network")).toBeNull();
+    expect(sheet.queryByText("Held on")).toBeNull();
     expect(sheet.queryByRole("button", { name: "Margin" })).toBeNull();
     expect(sheet.getByText("15.7% above mark")).toBeVisible();
     expect(sheet.getByText("(−10.00%)")).toBeVisible();
@@ -300,6 +300,35 @@ describe("position sheet", () => {
     expect(screen.getByText("partial")).toBeVisible();
   });
 
+  it("renders service holdings without requiring a market or a chain", () => {
+    const sheet = openPosition({
+      chain: undefined,
+      contract: undefined,
+      location: { package: "example/earn", name: "Earn", network: "mainnet" },
+      package: "example/earn",
+      kind: "staked",
+      usd: null,
+      known_usd: 0,
+      legs: [
+        {
+          ...aave.position.legs[0]!,
+          role: "staked",
+          asset: "eth",
+          symbol: "ETH",
+          icon: "token:eth",
+          raw: "1.25",
+          amount: 1.25,
+          sign: 0,
+          usd: null,
+        },
+      ],
+    });
+    expect(sheet.getAllByText("1.25 ETH")[0]).toBeVisible();
+    expect(sheet.getByText("In the position")).toBeVisible();
+    expect(sheet.queryByText("Unrealized P&L")).toBeNull();
+    expect(sheet.queryByText("Chain")).toBeNull();
+  });
+
   it("names the market on the tile, keeping the bridged token in Details", () => {
     const position = {
       ...aave.position,
@@ -321,7 +350,7 @@ describe("position sheet", () => {
           asset: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
           symbol: "ETH.portal",
           sign: 0,
-          amount: 0.1,
+          amount: 0.12345,
         },
       ],
     };
@@ -337,12 +366,12 @@ describe("position sheet", () => {
     expect(screen.getByRole("button", { name: "Open ETH long" })).toBeVisible();
     expect(screen.getByText("Long")).toBeVisible();
     expect(screen.getByText("5×")).toBeVisible();
-    expect(screen.getByText("0.1 ETH")).toBeVisible();
+    expect(screen.getByText("0.12345 ETH")).toBeVisible();
     expect(screen.getByText("+$5.00")).toBeVisible();
     expect(screen.queryByText(/portal/)).toBeNull();
     tile.unmount();
     const sheet = openPosition(position);
-    expect(sheet.getByText("Unavailable")).toBeVisible();
+    expect(sheet.queryByText("Est. liquidation price")).toBeNull();
     expect(sheet.queryByText(/away/)).toBeNull();
     fireEvent.click(sheet.getByRole("button", { name: "Details" }));
     expect(sheet.getByText("ETH.portal")).toBeVisible();
@@ -360,7 +389,7 @@ describe("position sheet", () => {
     );
     const sheet = screen.getByTestId("portfolio-position-sheet");
     expect(within(sheet).getByText("$5,980.85")).toBeTruthy();
-    expect(within(sheet).getByText("By network")).toBeVisible();
+    expect(within(sheet).getByText("Held on")).toBeVisible();
     expect(within(sheet).getByText("Ethereum")).toBeVisible();
     expect(within(sheet).getByText("100%")).toBeVisible();
     expect(within(sheet).getByText("Health 1.62").className).toContain(

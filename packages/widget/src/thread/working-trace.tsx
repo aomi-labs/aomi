@@ -208,12 +208,12 @@ export const WorkingTrace: FC<{
   }
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || waiting) return;
     const update = () => setClockMs(Date.now());
     update();
     const timer = setInterval(update, 1_000);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, waiting]);
 
   // The open interval is server-stamped but measured against this clock. Read
   // the offset off the newest event as it lands (delivery lag is seconds); a
@@ -278,9 +278,9 @@ export const WorkingTrace: FC<{
           (item.kind === "tool" && item.tool.result !== undefined ? 1 : 0)),
     0,
   );
-  const lastNews = useRef({ news: -1, at: Date.now() });
-  if (lastNews.current.news !== news)
-    lastNews.current = { news, at: Date.now() };
+  const lastNews = useRef({ news: -1, waiting, at: Date.now() });
+  if (lastNews.current.news !== news || lastNews.current.waiting !== waiting)
+    lastNews.current = { news, waiting, at: Date.now() };
   const quiet =
     running &&
     !leaving &&
@@ -399,7 +399,7 @@ export const WorkingTrace: FC<{
       ? "done"
       : "idle";
   })();
-  useRowMark(mark, stepCount);
+  useRowMark(mark);
 
   return (
     <div
@@ -436,12 +436,7 @@ export const WorkingTrace: FC<{
                 : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
-            <LivingMark
-              state={mark}
-              step={stepCount}
-              size={18}
-              className="md:hidden"
-            />
+            <LivingMark state={mark} size={18} className="md:hidden" />
             <span
               className={cn(
                 "duration-slow ease-aomi block min-w-0 shrink-0 transition-[opacity,translate] motion-reduce:transition-none",
@@ -463,7 +458,7 @@ export const WorkingTrace: FC<{
                   </span>
                 ) : leaving || outcome === "running" ? (
                   <span
-                    // One thing moves: the running step, or this.
+                    // One line shimmers: the running step, or this.
                     className={
                       stepping ? "text-aomi-muted" : "aui-working-shimmer"
                     }

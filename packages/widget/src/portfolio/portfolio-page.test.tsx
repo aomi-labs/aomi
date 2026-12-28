@@ -231,7 +231,7 @@ describe("one lending market in two wallets", () => {
     click(/^MetaMask/);
     const holdings = screen.getByRole("region", { name: "Holdings" });
     await waitFor(() =>
-      expect(within(holdings).getByText("By network")).toBeVisible(),
+      expect(within(holdings).getByText("Held on")).toBeVisible(),
     );
     expect(within(holdings).getByText("Base")).toBeVisible();
     expect(within(holdings).getByText("100%")).toBeVisible();
@@ -606,7 +606,7 @@ describe("holdings filters", () => {
     render(<PortfolioPage />);
     click("Filter holdings");
     choose("Wallet", /^MetaMask/);
-    choose("Network", /^Ethereum/);
+    choose("Held on", /^Ethereum/);
     expect(
       screen.getByRole("button", { name: "Choose wallet" }),
     ).toHaveTextContent("MetaMask");
@@ -623,7 +623,8 @@ describe("holdings filters", () => {
 });
 
 // Backend WalletView envelopes with poll_revision. The portfolio_clock test uses
-// stored database rows and a fixture ReaderHost.
+// stored database rows and a fixture ReaderHost. The Market snapshots come from
+// service_accounts_publish_whole_and_survive_a_failed_read (in-memory testnet).
 describe("stored portfolio", () => {
   afterEach(() => {
     data = response;
@@ -659,6 +660,62 @@ describe("stored portfolio", () => {
     expect(data.wallets.map((w) => w.wallet)).toEqual(wallets);
     expect(data.revision).toBeTruthy();
   }
+
+  it.each(["service", "service-failed"])(
+    "keeps testnet equity separate from position size and P&L (%s)",
+    async (state) => {
+      const owner = "0x00000000000000000000000000000000000ad071";
+      await replay(state, [owner]);
+      const inspectService = vi.fn();
+      api = {
+        wallets: [{ id: owner, name: "Trading", addresses: [owner] }],
+        inspectService,
+      };
+      expect(data.wallets[0].total_usd).toBe(0);
+      // A loss on the venue, with size and margin only from `perp`.
+      const pnl = state === "service" ? "+$1.00" : "-$16.43";
+      if (state !== "service")
+        data.wallets[0].packages[0].positions[0].perp!.unrealized_pnl_usd =
+          -16.43;
+      render(<PortfolioPage />);
+      expect(screen.queryByTestId("portfolio-total")).toBeNull();
+      const balances = within(
+        screen.getByRole("list", { name: "Account balances" }),
+      );
+      expect(balances.getByText("$10.00")).toBeVisible();
+      if (state === "service-failed") {
+        expect(balances.getByText("Last read")).toBeVisible();
+        expect(screen.getByText(/Couldn’t refresh/)).toBeVisible();
+      }
+      fireEvent.click(balances.getByRole("button"));
+      expect(inspectService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          owner,
+          account: "7",
+          network: "testnet",
+          package: "example/market",
+        }),
+      );
+      expect(opens("portfolio-positions")).toHaveLength(1);
+      fireEvent.click(opens("portfolio-positions")[0]);
+      const sheet = within(screen.getByTestId("portfolio-position-sheet"));
+      expect(sheet.getByText("1 ETH")).toBeVisible();
+      expect(screen.getByTestId("portfolio-position-sheet")).toHaveTextContent(
+        /Position size\s*Unrealized P&L\s*\$100\.00/,
+      );
+      expect(sheet.getByText(pnl)).toBeVisible();
+      expect(sheet.getByText("$10.00")).toBeVisible();
+      expect(sheet.getByText("Margin used")).toBeVisible();
+      expect(
+        within(screen.getByRole("dialog")).getByText("Market · Testnet"),
+      ).toBeVisible();
+      expect(sheet.queryByText("Est. liquidation price")).toBeNull();
+      expect(sheet.queryByText(/No valuation/)).toBeNull();
+      fireEvent.click(sheet.getByRole("button", { name: "Details" }));
+      expect(sheet.getByText("7")).toBeVisible();
+      expect(sheet.queryByText("Contract")).toBeNull();
+    },
+  );
 
   it.each(["fresh", "stale", "partial"])(
     "renders the %s wallet snapshot",
@@ -875,6 +932,73 @@ describe("wallet observation coverage", () => {
     expect(screen.getByText(/data for/)).toHaveTextContent(
       /^Partial data for Rabby 0x\S+, Rabby 0x\S+$/,
     );
+  });
+});
+
+describe("service portfolio", () => {
+  afterEach(() => {
+    data = response;
+  });
+  it("shows a funded flat test account as tokens without creating a position or a dollar total", () => {
+    data = {
+      wallets: [
+        {
+          ...emptyFixtureWallet(response.wallets[0]!),
+          services: [
+            {
+              location: {
+                name: "Market",
+                package: "example/service",
+                network: "testnet",
+              },
+              coverage: "full",
+              updated_at: 10,
+              accounts: [
+                {
+                  id: "123",
+                  label: null,
+                  holdings: [
+                    {
+                      symbol: "USDC",
+                      asset: "usdc",
+                      amount: "10000",
+                      available: null,
+                      id: "native",
+                    },
+                    {
+                      symbol: "LIT",
+                      asset: null,
+                      amount: "1000000",
+                      available: "1000000",
+                      id: "other",
+                    },
+                  ],
+                  usd: null,
+                  unpriced: 0,
+                  equity_usd: "9985",
+                  available_usd: "9736",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    render(<PortfolioPage />);
+    expect(
+      screen.getByText("Testnet balances are excluded from net worth."),
+    ).toBeVisible();
+    expect(screen.queryByTestId("portfolio-total")).toBeNull();
+    expect(screen.getByText("$9,985.00")).toBeVisible();
+    expect(screen.getByText("$9,736.00 available")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open USDC · Testnet" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open LIT · Testnet" }),
+    ).toBeVisible();
+    expect(screen.queryByTestId("portfolio-positions")).toBeNull();
+    expect(screen.queryByText("Account equity")).toBeNull();
   });
 });
 

@@ -32,11 +32,24 @@ let runtime: {
     commit_id: string;
     state: string;
     continuation?: { state: string };
+    service_receipt?: {
+      request_id: string;
+      status: string;
+      portfolio_changed: boolean;
+    };
+  }[];
+  events?: {
+    event_id: string;
+    type: string;
+    tool_name: string;
+    result: unknown;
+    occurred_at: number;
   }[];
 } = {
   commits: [],
 };
 
+vi.mock("./service-detail", () => ({ default: () => null }));
 vi.mock("./source", async (original) => ({
   ...(await original<typeof import("./source")>()),
   apiLoader: () => (addresses: string[], read: PortfolioRead) =>
@@ -98,9 +111,11 @@ const answer = (
 
 let ctx: PortfolioContextValue;
 let go: (name: "portfolio" | "chat") => void;
+let page: string;
 function Probe() {
   ctx = usePortfolio();
-  const { navigate } = useFrameNavigation();
+  const { navigate, page: current } = useFrameNavigation();
+  page = current.name;
   go = (name) => navigate({ name });
   return null;
 }
@@ -500,6 +515,54 @@ describe("when the stored answer is enough", () => {
     },
   );
 
+  it("refreshes once per settlement revision even with no signing transition", async () => {
+    const view = mount();
+    act(() => ctx.watch(A));
+    act(() => go("portfolio"));
+    await settle(calls[0], answer([A], "full"));
+    let seq = 0;
+    const rerender = (
+      tool_name: string,
+      request_id = "one",
+      status = "filled",
+      age = 0,
+    ) => {
+      runtime = {
+        commits: [],
+        events: [
+          {
+            type: "tool_complete",
+            event_id: String(++seq),
+            tool_name,
+            result: {
+              request_id,
+              status,
+              portfolio_changed: tool_name === "check_receipt",
+            },
+            occurred_at: Date.now() / 1000 - age,
+          },
+        ],
+      };
+      view.rerender(tree());
+    };
+    rerender("unrelated_submit");
+    expect(calls).toHaveLength(1);
+    rerender("check_receipt");
+    expect(calls[1]).toMatchObject({
+      stored: false,
+      confirmed: true,
+      addresses: [A],
+    });
+    // Another thread, then a receipt-only poll of the first trade.
+    rerender("check_receipt", "old", "filled", 120);
+    rerender("check_receipt", "absent", "not_dispatched");
+    rerender("check_receipt");
+    expect(calls).toHaveLength(2);
+    rerender("check_receipt", "two", "pending");
+    rerender("check_receipt", "two", "filled");
+    expect(calls).toHaveLength(4);
+  });
+
   it("refreshes again when an already signed action settles without a model tool", async () => {
     const signed = { commit_id: "a", state: "confirmed" };
     const update = await openWith([
@@ -511,6 +574,23 @@ describe("when the stored answer is enough", () => {
       confirmed: true,
       addresses: [A],
     });
+  });
+
+  it("refreshes once per status of a commit's own receipt", async () => {
+    const receipt = (status: string) => [
+      {
+        commit_id: "r",
+        state: "confirmed",
+        service_receipt: { request_id: "r", status, portfolio_changed: true },
+      },
+    ];
+    const update = await openWith([{ commit_id: "r", state: "submitted" }]);
+    update(receipt("filled"));
+    expect(calls[1]).toMatchObject({ stored: false, confirmed: true });
+    update(receipt("filled"));
+    expect(calls).toHaveLength(2);
+    update(receipt("closed"));
+    expect(calls).toHaveLength(3);
   });
 
   it("reads fresh after a transaction of this chat confirms", async () => {
@@ -614,6 +694,30 @@ describe("a fresh read landing in stages", () => {
     expect(calls[3]).toMatchObject({ stored: true, revision: "r2" });
     await settle(calls[3], { ...at([A], "done"), revision: "r3" });
     expect(ctx.updating).toBe(false);
+  });
+
+  it("finishes a staged read opened from a chat trace without opening Portfolio", async () => {
+    mount();
+    act(() => ctx.watch(A));
+    act(() =>
+      ctx.inspectService?.({
+        kind: "account",
+        package: "example/service",
+        network: "testnet",
+        owner: A,
+        label: "Example",
+      }),
+    );
+    expect(page).toBe("chat");
+    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[1], at([A], "first_page", "PARTIAL"));
+    expect(ctx.updating).toBe(true);
+    await tick();
+    expect(calls[2]).toMatchObject({ stored: true, addresses: [A] });
+    await settle(calls[2], at([A], "done", "DONE"));
+    expect(ctx.updating).toBe(false);
+    await tick();
+    expect(calls).toHaveLength(3);
   });
 
   it("re-reads stored while stages land and stops once the read is done", async () => {

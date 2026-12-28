@@ -82,7 +82,7 @@ export function Launch({
     wallets,
     signers: available,
     checking,
-  } = useLaunchWallets(scriptsCanSign);
+  } = useLaunchWallets(scriptsCanSign, workflow);
   const [tokens, setTokens] = useState<Record<string, ChosenToken>>({});
   const [values, setValues] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
@@ -132,9 +132,12 @@ export function Launch({
   );
   const sources = workflow.inputs.filter((i) => i.role === "source");
   const signers = available.filter((w) =>
-    sources.every((i) => values[i.name] === w.id),
+    sources.every((i) => values[i.name] === w.row.address),
   );
   const [signer, setSigner] = useState("");
+  const delegated = signers.find(
+    (w) => w.id === review?.wallet && w.id !== w.row.address,
+  );
   const setInputValue = (name: string, value: string) => {
     const next = { ...values, [name]: value };
     // A symbol on the old network must not authorize its namesake on the new one.
@@ -353,7 +356,17 @@ export function Launch({
             )}
             {review.permission === "automatic" && review.wallet && (
               <Fact label="Signing wallet">
-                <SignerLabel address={review.wallet} />
+                {delegated ? (
+                  <span
+                    className="inline-flex items-center gap-1.5"
+                    title={delegated.row.address}
+                  >
+                    {delegated.leading}
+                    {delegated.label} {delegated.detail}
+                  </span>
+                ) : (
+                  <SignerLabel address={review.wallet} />
+                )}
               </Fact>
             )}
             {review.permission !== "read" && (

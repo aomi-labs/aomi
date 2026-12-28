@@ -17,6 +17,8 @@ sources_of_truth:
   - packages/widget/src/thread/reference-preview/labels.tsx
   - packages/client/src/session/index.ts
   - packages/client/src/session/ledger.ts
+  - packages/react/src/runtime/message-projection.ts
+  - packages/widget/src/thread/assistant-turn-parts.tsx
   - packages/client/src/session/conversation.ts
   - packages/react/src/runtime/message-actions.ts
   - tests/e2e/journeys/edit-rerun-stop.spec.ts
@@ -47,6 +49,15 @@ then records a durable `branch` event listing the removed message keys and turns
 followed by the new user message and the new answer. `SessionSnapshot.events`
 keeps the full ledger for receipts and audit; `SessionSnapshot.messages` and
 `projectConversationEvents` give the active conversation, also after reload.
+
+The host records `commit_admitted` with its turn, operation, commit and
+initial prompt. A wallet signature or in-app approval parks the turn in
+`awaiting_action`. The open trace shows the same yellow marker as user input
+and excludes time waiting on the user. Commit views supply the current prompt.
+The receipt resumes the original trace, including when a callback requests
+another signature. A tool topic labels the card. Only the host review
+describes the action being signed.
+
 A rerun also hides wallet callbacks owned by the removed turns, including
 callbacks that arrive later. The raw ledger still holds the receipts.
 Branch events from the first release kept the user message with replaced text;

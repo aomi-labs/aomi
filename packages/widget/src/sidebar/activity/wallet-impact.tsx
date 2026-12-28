@@ -1,9 +1,14 @@
 "use client";
 import { cn } from "@/lib/cn";
+import { ServiceMark } from "@/icons/service-mark";
+import { serviceAssetChip } from "./model";
 import { type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
+  AomiServiceLocation,
+  MessageActionReview,
+  MessageActionEffect,
   Display,
   DisplayChip,
   MessageReview,
@@ -42,7 +47,12 @@ import {
 import { normalizeSolanaCluster, shortAddress } from "@aomi-labs/client";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
-import { addressKey, groupedExact, packageName } from "@aomi-labs/client/trace";
+import {
+  addressKey,
+  groupedExact,
+  packageName,
+  shownAmount,
+} from "@aomi-labs/client/trace";
 import { formatDateTime, tokenChainLabel } from "@/lib/format";
 
 // A stable page keeps the same entries when a label expands or the rail resizes.
@@ -98,7 +108,9 @@ export function ImpactPanel({
   balanceChanges,
   approvals,
   details,
+  chips,
   message,
+  action,
   supportedChains,
   failed,
 }: {
@@ -108,8 +120,10 @@ export function ImpactPanel({
   /** The commit card's decoded details, which name approved spenders and a
    * plain send's recipient. */
   details?: Display["details"];
+  chips?: Display["chips"];
   /** A message commit's decoded rows, in place of simulated changes. */
   message?: MessageReview;
+  action?: MessageActionReview;
   supportedChains?: readonly SupportedChain[];
   failed: boolean;
 }) {
@@ -119,15 +133,26 @@ export function ImpactPanel({
     | { type: "balance"; value: BalanceChange }
     | { type: "approval"; value: ApprovalChange }
     | { type: "message"; value: MessageReviewRow }
-  > = message
-    ? message.rows.map((value) => ({ type: "message" as const, value }))
-    : [
-        ...balanceChanges.map((value) => ({
-          type: "balance" as const,
-          value,
-        })),
-        ...approvals.map((value) => ({ type: "approval" as const, value })),
-      ];
+    | {
+        type: "effect";
+        value: MessageActionEffect;
+        location: AomiServiceLocation;
+      }
+  > = action
+    ? action.effects.map((value) => ({
+        type: "effect" as const,
+        value,
+        location: action.location,
+      }))
+    : message
+      ? message.rows.map((value) => ({ type: "message" as const, value }))
+      : [
+          ...balanceChanges.map((value) => ({
+            type: "balance" as const,
+            value,
+          })),
+          ...approvals.map((value) => ({ type: "approval" as const, value })),
+        ];
   // Only reorder a paged summary. Preserve relative order within each
   // group and never change the request, its payload or signing order.
   const permission = (row: (typeof entries)[number]) =>
@@ -140,25 +165,29 @@ export function ImpactPanel({
   const shown = entries.slice(safePage * size, safePage * size + size);
   const elsewhere =
     entries.filter(permission).length - shown.filter(permission).length;
-  const heading = message
-    ? messageHeading(message)
-    : balanceChanges.length && approvals.length
-      ? "Wallet changes"
-      : balanceChanges.length
-        ? "Balance changes"
-        : approvals.length
-          ? "Permission changes"
-          : "Wallet changes";
+  const heading = action
+    ? actionHeading(action)
+    : message
+      ? messageHeading(message)
+      : balanceChanges.length && approvals.length
+        ? "Wallet changes"
+        : balanceChanges.length
+          ? "Balance changes"
+          : approvals.length
+            ? "Permission changes"
+            : "Wallet changes";
   // The review already says it would fail; there is nothing to list.
   if (failed && !entries.length) return null;
-  const recipient = details?.find(({ label }) => label === "Recipient")?.chip;
+  const recipient = action
+    ? undefined
+    : details?.find(({ label }) => label === "Recipient")?.chip;
   const move = (direction: -1 | 1) =>
     setPage((current) => (current + direction + pages) % pages);
 
   return (
     <section
       aria-label={message ? "Message impact" : "Simulated wallet impact"}
-      data-change-count={balanceChanges.length}
+      data-change-count={action?.effects.length ?? balanceChanges.length}
       data-approval-count={approvals.length}
       className="flex min-w-0 flex-col"
     >
@@ -225,6 +254,20 @@ export function ImpactPanel({
               request={request}
               spender={spenderChip(details, entry.value)}
             />
+          ) : entry.type === "effect" ? (
+            <ActionEffect
+              key={`${entry.value.kind}-${safePage}-${index}`}
+              effect={entry.value}
+              icon={
+                serviceAssetChip(
+                  chips,
+                  entry.location,
+                  entry.value.asset,
+                  entry.value.symbol,
+                )?.icon
+              }
+              location={entry.location}
+            />
           ) : (
             <MessageEffect
               key={`${entry.value.kind}-${safePage}-${index}`}
@@ -234,7 +277,7 @@ export function ImpactPanel({
             />
           ),
         )}
-        {shown.length === 0 ? (
+        {shown.length === 0 && !action ? (
           <div className="flex items-start gap-3 py-2">
             <span className="border-aomi-border bg-aomi-raised text-aomi-muted flex size-6 shrink-0 items-center justify-center rounded-full border">
               <InfoIcon className="size-3.5" />
@@ -256,6 +299,11 @@ export function ImpactPanel({
           </div>
         ) : null}
       </div>
+      {action?.terms && (
+        <p className="type-meta text-aomi-fg px-1 break-words">
+          {action.terms}
+        </p>
+      )}
     </section>
   );
 }
@@ -762,6 +810,62 @@ function allowanceTime(
   return never ? "no expiry" : `until ${formatDateTime(seconds)}`;
 }
 
+function actionHeading({ action, effects }: MessageActionReview) {
+  if (effects.some((effect) => effect.estimated)) return "Estimated changes";
+  if (effects.length) return "Account changes";
+  return action === "authorize" || action === "revoke"
+    ? "Permission changes"
+    : "Request details";
+}
+
+/** Exposure and reserved funds are neutral. Only a balance delta is a credit or debit. */
+function ActionEffect({
+  location,
+  effect,
+  icon,
+}: {
+  icon?: string;
+  location: AomiServiceLocation;
+  effect: MessageActionEffect;
+}) {
+  const { amount, symbol, label, estimated } = effect;
+  const exact = amount.replace(/^[+-]/, "");
+  const sign = !/[1-9]/.test(exact) ? "" : amount.startsWith("-") ? "−" : "+";
+  const line = `${label} · ${location.name}`;
+  return (
+    <ChangeRow
+      testId="action-effect"
+      mark={
+        <span className="flex size-8 shrink-0 items-center justify-center">
+          <ServiceMark
+            location={location}
+            icon={icon}
+            symbol={symbol}
+            className="size-6"
+          />
+        </span>
+      }
+      title={symbol}
+      line={line}
+      lineTitle={line}
+      tone={
+        effect.kind !== "balance" || !sign
+          ? "neutral"
+          : sign === "+"
+            ? "in"
+            : "out"
+      }
+      valueLabel={`${estimated ? "Estimated " : ""}${label} ${sign}${exact} ${symbol}`}
+    >
+      <ExactAmount
+        sign={`${estimated ? "≈ " : ""}${sign}`}
+        shown={exact.length > 12 ? shownAmount(exact) : groupedExact(exact)}
+        exact={exact}
+      />
+    </ChangeRow>
+  );
+}
+
 /** One row of what a message signature allows, in the trade rows' layout. */
 function MessageEffect({
   row,
@@ -772,6 +876,8 @@ function MessageEffect({
   row: MessageReviewRow;
   tokens: MessageReview["tokens"];
 }) {
+  // Only a verified action may project effects.
+  if (row.kind === "action") return null;
   if (row.kind === "sell" || row.kind === "receive") {
     const incoming = row.kind === "receive";
     return (

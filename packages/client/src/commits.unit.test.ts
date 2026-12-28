@@ -123,6 +123,27 @@ const historicalExternal: CommitView = {
 };
 
 describe("Commit view surfaces", () => {
+  it("keeps a settled action receipt when the signed version is replayed", () => {
+    const controller = new CommitController({} as AomiClient, "thread");
+    const approved: CommitView = { ...submitted, state: "confirmed" };
+    const applied = {
+      request_id: approved.commit_id,
+      outcome: "applied",
+      presentation: { label: "Filled" },
+    };
+    const unknown = {
+      ...approved,
+      service_receipt: { request_id: approved.commit_id, outcome: "unknown" },
+    };
+    controller.ingest(approved);
+    controller.ingest(unknown);
+    expect(controller.all()[0].service_receipt?.outcome).toBe("unknown");
+    controller.ingest({ ...approved, service_receipt: applied });
+    controller.ingest(unknown);
+    controller.ingest(approved);
+    expect(controller.all()[0].service_receipt).toEqual(applied);
+    controller.close();
+  });
   it("merges newer callback delivery without changing equal-version chain or review data", () => {
     const controller = new CommitController({} as AomiClient, "thread");
     const pending: CommitView = {

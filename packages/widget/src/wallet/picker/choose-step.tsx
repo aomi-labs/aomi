@@ -9,11 +9,8 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { useAomiWalletKit } from "@/wallet/context";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { useApprovalAuthority } from "@/commit/approval-authority";
-import {
-  buildWalletChoices,
-  familiesText,
-  type WalletChoice,
-} from "./wallet-options";
+import { FamilyMark } from "@/icons/family-mark";
+import { buildWalletChoices } from "./wallet-options";
 import type { SheetMode } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
 import type { SheetPurpose } from "./wallet-picker-context";
@@ -21,7 +18,12 @@ import { AomiMark } from "@/ui/aomi-mark";
 import { Notice } from "@/ui/aomi/notice";
 import { BrandMark, ChoiceRow } from "./sheet-parts";
 
-/** One list: an agent wallet, social sign-in, then installed wallets and the rest. */
+const FAMILIES = [
+  { family: "evm", title: "EVM networks" },
+  { family: "svm", title: "Solana" },
+] as const;
+
+/** An agent wallet and social sign-in, then each family's wallets, installed first. */
 export function ChooseStep({
   mode,
   error,
@@ -81,16 +83,26 @@ export function ChooseStep({
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
   const agent = mode === "add" && !kit.accountGuest && approvalAuthority;
-  const walletRow = (choice: WalletChoice) => (
-    <ChoiceRow
-      key={choice.id}
-      leading={<BrandMark brand={choice.id} iconUrl={choice.iconUrl} />}
-      title={choice.label}
-      description={choice.description}
-      detail={familiesText(choice.families)}
-      onClick={() => flow.pick(choice)}
-    />
-  );
+  // Phantom has both families, so it is in both lists: the heading says which.
+  const wallets = FAMILIES.map(({ family, title }) => {
+    const rows = choices.filter((choice) => choice.options[family]);
+    return rows.length ? (
+      <section key={family} aria-label={title} className="flex flex-col gap-2">
+        <SectionHeader mark={<FamilyMark family={family} />} title={title} />
+        <ListGroup>
+          {rows.map((choice) => (
+            <ChoiceRow
+              key={choice.id}
+              leading={<BrandMark brand={choice.id} iconUrl={choice.iconUrl} />}
+              title={choice.label}
+              description={choice.description}
+              onClick={() => flow.pick(choice, family)}
+            />
+          ))}
+        </ListGroup>
+      </section>
+    ) : null;
+  });
 
   return (
     <>
@@ -145,23 +157,18 @@ export function ChooseStep({
             {google.label}
           </AomiButton>
         )}
+        {wallet && alternatives.length ? (
+          <section className="flex flex-col gap-2">
+            <SectionHeader title="Other ways to sign in" />
+            <ListGroup>{alternatives.map(choiceRow)}</ListGroup>
+          </section>
+        ) : null}
         {wallet ? (
-          <>
-            {alternatives.length ? (
-              <section className="flex flex-col gap-2">
-                <SectionHeader title="Other ways to sign in" />
-                <ListGroup>{alternatives.map(choiceRow)}</ListGroup>
-              </section>
-            ) : null}
-            <section className="flex flex-col gap-2">
-              <SectionHeader title="Wallets" detail="Optional" />
-              <ListGroup>
-                {choiceRow(wallet)}
-                {choices.map(walletRow)}
-              </ListGroup>
-            </section>
-          </>
-        ) : agent || alternatives.length || choices.length ? (
+          <section className="flex flex-col gap-2">
+            <SectionHeader title="Wallets" detail="Optional" />
+            <ListGroup>{choiceRow(wallet)}</ListGroup>
+          </section>
+        ) : agent || alternatives.length ? (
           <ListGroup>
             {agent ? (
               <ChoiceRow
@@ -175,14 +182,23 @@ export function ChooseStep({
                 }
                 title="New agent wallet"
                 description="No extension needed"
-                detail="EVM/SVM"
+                detail={
+                  <span
+                    role="img"
+                    aria-label="Solana and EVM networks"
+                    className="flex items-center gap-2"
+                  >
+                    <FamilyMark family="svm" />
+                    <FamilyMark family="evm" />
+                  </span>
+                }
                 onClick={flow.newAgentWallet}
               />
             ) : null}
             {alternatives.map(choiceRow)}
-            {choices.map(walletRow)}
           </ListGroup>
         ) : null}
+        {wallets}
       </div>
     </>
   );

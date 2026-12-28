@@ -66,7 +66,7 @@ export function ReviewCaption({ run }: { run: WorkflowRun }) {
   if (!count) return null;
   return (
     <span className="tabular-nums">
-      {plural(count, "transaction")}
+      {plural(count, "request")}
       {expiry && " · " + expiry}
     </span>
   );

@@ -16,6 +16,7 @@ import { RollingNumber } from "./rolling-number";
  * It never repeats the name of the page it is on.
  */
 export function SectionHeader({
+  mark,
   title,
   as: Heading = "h3",
   id,
@@ -25,6 +26,8 @@ export function SectionHeader({
   action,
   className,
 }: {
+  /** A logo before the title. */
+  mark?: ReactNode;
   title: string;
   as?: "h2" | "h3";
   id?: string;
@@ -45,6 +48,7 @@ export function SectionHeader({
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
+        {mark}
         <Heading id={id} className="type-section max-w-full shrink-0 truncate">
           {title}
         </Heading>

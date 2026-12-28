@@ -12,7 +12,12 @@ import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { Divider } from "@/account/account-management/controls";
 import { AgentWalletRow, type AgentWalletActions } from "./agent-wallet-row";
-import { holdsFunds, shownWallets, walletRows } from "./agent-wallet-model";
+import {
+  holdsFunds,
+  shownWallets,
+  walletCapabilities,
+  walletRows,
+} from "./agent-wallet-model";
 import { useRefreshWallets } from "./use-refresh-wallets";
 import { plural } from "@/lib/format";
 import { Fold, FoldCaret } from "@/ui/aomi/fold";
@@ -58,7 +63,7 @@ export function AgentWalletsSection({
   onActivate?: (rows: WalletRow[]) => void;
 }) {
   const aomi = useShellAomi();
-  const query = useDisplayQuery(agentWalletsQuery(aomi));
+  const query = useDisplayQuery(agentWalletsQuery(aomi, true));
   const refresh = useRefreshWallets();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +85,7 @@ export function AgentWalletsSection({
       const code = (cause as { code?: string }).code ?? "";
       setError(
         code === "agent_wallet_busy"
-          ? "A trade from this wallet is still in flight. Archive it once that settles."
+          ? "This wallet has an action in progress. Try again once it settles."
           : (ERRORS[code] ?? "Couldn’t save that. Try again."),
       );
       return false;
@@ -98,7 +103,7 @@ export function AgentWalletsSection({
   const resumeAll = () =>
     void run("agent:all", () => aomi.account.wallets.pauseAll(false));
   const archive = async (wallet: AomiAgentWallet) => {
-    if (pending) return;
+    if (pending || !walletCapabilities(wallet).archive) return;
     setBusy(`agent:${wallet.id}`);
     const balances = await Promise.all(
       wallet.addresses.map(({ family }) =>
@@ -112,13 +117,17 @@ export function AgentWalletsSection({
   };
 
   const actions: AgentWalletActions = {
-    onManage: (wallet) => setSheet({ kind: "manage", wallet }),
+    onManage: (wallet) => {
+      setError(null);
+      setSheet({ kind: "manage", wallet });
+    },
     onRename: (wallet, name) => update(wallet, { name }),
     onPause: (wallet, paused) => void update(wallet, { paused }),
     onArchive: (wallet, archived) =>
       void (archived ? archive(wallet) : update(wallet, { archived: false })),
   };
 
+  if (!data && !query.isError) return null;
   if (!data)
     return (
       <div data-agent-wallets>
@@ -149,10 +158,7 @@ export function AgentWalletsSection({
       {...actions}
     />
   );
-  const current = sheet
-    ? (data.wallets.find((wallet) => wallet.id === sheet.wallet.id) ??
-      sheet.wallet)
-    : undefined;
+  const current = data.wallets.find((wallet) => wallet.id === sheet?.wallet.id);
 
   return (
     <div data-agent-wallets data-paused={data.pause_all || undefined}>
@@ -178,7 +184,9 @@ export function AgentWalletsSection({
           ) : undefined
         }
       />
-      {error ? <Notice className="m-3">{error}</Notice> : null}
+      {error && sheet?.kind !== "manage" ? (
+        <Notice className="m-3">{error}</Notice>
+      ) : null}
       <LiveRows>{shown.map(row)}</LiveRows>
       <Fold open={allOpen && more.length > 0}>{more.map(row)}</Fold>
       {more.length ? (
@@ -218,6 +226,8 @@ export function AgentWalletsSection({
         {sheet?.kind === "manage" && current ? (
           <AgentWalletManage
             wallet={current}
+            rows={rows}
+            error={error}
             pausedAll={data.pause_all}
             pending={pending !== null}
             onClose={() => setSheet(null)}
@@ -225,9 +235,12 @@ export function AgentWalletsSection({
             onRename={actions.onRename}
             onPause={(paused) => actions.onPause(current, paused)}
             onArchive={(archive) => actions.onArchive(current, archive)}
+            onDisconnect={() => void update(current, { disconnect: true })}
           />
         ) : null}
-        {sheet?.kind === "withdraw" && current ? (
+        {sheet?.kind === "withdraw" &&
+        current &&
+        walletCapabilities(current).funds ? (
           <AgentWalletWithdraw
             wallet={current}
             rows={rows}
