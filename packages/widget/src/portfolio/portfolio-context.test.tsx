@@ -27,7 +27,13 @@ type Call = PortfolioRead & {
 
 let calls: Call[] = [];
 let owner: string | null = null;
-let runtime: { commits: { commit_id: string; state: string }[] } = {
+let runtime: {
+  commits: {
+    commit_id: string;
+    state: string;
+    continuation?: { state: string };
+  }[];
+} = {
   commits: [],
 };
 
@@ -98,14 +104,14 @@ function Probe() {
   go = (name) => navigate({ name });
   return null;
 }
-const mount = () =>
-  render(
-    <FrameNavigationProvider>
-      <PortfolioProvider>
-        <Probe />
-      </PortfolioProvider>
-    </FrameNavigationProvider>,
-  );
+const tree = () => (
+  <FrameNavigationProvider>
+    <PortfolioProvider>
+      <Probe />
+    </PortfolioProvider>
+  </FrameNavigationProvider>
+);
+const mount = () => render(tree());
 
 /** Settles `call` and lets the provider act on it. */
 const settle = async (call: Call | undefined, response: PortfolioUpdate) => {
@@ -113,6 +119,19 @@ const settle = async (call: Call | undefined, response: PortfolioUpdate) => {
 };
 
 const A = "0x00000000000000000000000000000000000000a1";
+
+/** Opens Portfolio for `A` with `commits`; the result swaps them in. */
+const openWith = async (commits: typeof runtime.commits) => {
+  runtime = { commits };
+  const view = mount();
+  act(() => ctx.watch(A));
+  act(() => go("portfolio"));
+  await settle(calls[0], answer([A], "full"));
+  return (next: typeof runtime.commits) => {
+    runtime = { commits: next };
+    view.rerender(tree());
+  };
+};
 const B = "0x00000000000000000000000000000000000000b2";
 
 beforeEach(() => {
@@ -250,13 +269,7 @@ describe("portfolio reads across wallet changes", () => {
     const view = mount();
     const switchTo = (account: string | null) => {
       owner = account;
-      view.rerender(
-        <FrameNavigationProvider>
-          <PortfolioProvider>
-            <Probe />
-          </PortfolioProvider>
-        </FrameNavigationProvider>,
-      );
+      view.rerender(tree());
     };
     expect(ctx.watch("not a wallet")).toMatch(/address/);
     expect(ctx.watch("A".repeat(32))).toMatch(/address/);
@@ -405,13 +418,7 @@ describe("when the stored answer is enough", () => {
     expect(ctx.status).toBe("loading");
     kit.isReady = true;
     kit.accountStatus = "loading";
-    view.rerender(
-      <FrameNavigationProvider>
-        <PortfolioProvider>
-          <Probe />
-        </PortfolioProvider>
-      </FrameNavigationProvider>,
-    );
+    view.rerender(tree());
     expect(ctx.status).toBe("loading");
     kit.accountStatus = "ready";
     act(() => ctx.watch(A));
@@ -422,6 +429,25 @@ describe("when the stored answer is enough", () => {
     await settle(calls[1], answer([A], "full"));
     expect(ctx.status).toBe("ready");
   });
+
+  it.each(["partial", "stale", "fresh"] as const)(
+    "refreshes a %s observation with an expired row despite recent chain reads",
+    async (state) => {
+      mount();
+      act(() => ctx.watch(A));
+      act(() => go("portfolio"));
+      const stored = answer([A], "full", 5);
+      const now = Math.floor(Date.now() / 1000);
+      stored.wallets[0]!.observation = {
+        revision: "retained",
+        state,
+        observed_at: now - 61,
+        fresh_until: now - 1,
+      };
+      await settle(calls[0], stored);
+      expect(calls[1]).toMatchObject({ stored: false, addresses: [A] });
+    },
+  );
 
   it("reads fresh behind a young but partial stored answer", async () => {
     mount();
@@ -458,13 +484,7 @@ describe("when the stored answer is enough", () => {
       if (phase === "fresh") await settle(calls[0], answer([A], "partial"));
       const old = calls.at(-1)!;
       runtime = { commits: [{ commit_id: "receipt", state: "confirmed" }] };
-      view.rerender(
-        <FrameNavigationProvider>
-          <PortfolioProvider>
-            <Probe />
-          </PortfolioProvider>
-        </FrameNavigationProvider>,
-      );
+      view.rerender(tree());
       const confirmed = calls.at(-1)!;
       expect(old.signal?.aborted).toBe(true);
       expect(confirmed).toMatchObject({
@@ -480,6 +500,19 @@ describe("when the stored answer is enough", () => {
     },
   );
 
+  it("refreshes again when an already signed action settles without a model tool", async () => {
+    const signed = { commit_id: "a", state: "confirmed" };
+    const update = await openWith([
+      { ...signed, continuation: { state: "pending" } },
+    ]);
+    update([{ ...signed, continuation: { state: "completed" } }]);
+    expect(calls[1]).toMatchObject({
+      stored: false,
+      confirmed: true,
+      addresses: [A],
+    });
+  });
+
   it("reads fresh after a transaction of this chat confirms", async () => {
     runtime = { commits: [{ commit_id: "c1", state: "submitted" }] };
     const view = mount();
@@ -489,13 +522,7 @@ describe("when the stored answer is enough", () => {
     expect(calls).toHaveLength(1);
     act(() => go("chat"));
     runtime = { commits: [{ commit_id: "c1", state: "confirmed" }] };
-    view.rerender(
-      <FrameNavigationProvider>
-        <PortfolioProvider>
-          <Probe />
-        </PortfolioProvider>
-      </FrameNavigationProvider>,
-    );
+    view.rerender(tree());
     act(() => go("portfolio"));
     expect(calls[1]).toMatchObject({ addresses: [A], stored: false });
   });

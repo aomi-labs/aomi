@@ -197,6 +197,13 @@ export type PortfolioPackage = {
 
 /** One wallet's portfolio. */
 export type PortfolioWallet = {
+  /** Whole-wallet evidence, independent of pricing and the poll revision. */
+  observation?: {
+    revision: string;
+    state: "fresh" | "partial" | "stale" | "unsupported" | "confirmed_zero";
+    observed_at: number | null;
+    fresh_until: number | null;
+  };
   /** The address read. */
   wallet: string;
   /** `evm` or `svm`. */
