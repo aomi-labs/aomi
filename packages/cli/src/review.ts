@@ -1,4 +1,5 @@
 import {
+  askName,
   CHAIN_NAMES,
   isMessageReview,
   positionDelta,
@@ -25,7 +26,7 @@ type Asset = {
 
 /**
  * What the wallet's rules ask about the commit, as the owner reads it:
- * `Over your rule: Uniswap · 200 USDC a day`, then what is used and what fits.
+ * `Over your Uniswap limit: 200 USDC a day`, then what is used and what fits.
  * Empty when it is within the rules.
  */
 export function askLines(view: CommitRefView): string[] {
@@ -34,7 +35,9 @@ export function askLines(view: CommitRefView): string[] {
       ask.reason === "over_rule" &&
       view.rules!.limits.find((line) => line.rule === ask.allow?.id);
     return [
-      over ? `Over your rule: ${over.label}` : ask.title,
+      over
+        ? `${askName(view.rules!, ask)}: ${over.label.replace(/^.*? · /, "")}`
+        : ask.title,
       ...(ask.detail ? [ask.detail.replaceAll(" · ", ", ")] : []),
     ].map(plain);
   });
@@ -47,10 +50,8 @@ export function guardLine(review: CommitReview | undefined): string {
   if (eligibility?.state === "blocked") return `Blocked: ${reason}`;
   if (eligibility?.state === "unresolved") return `Not cleared: ${reason}`;
   const coverage = review?.transactionSafety?.assessment.coverage;
-  if (!coverage) return "Guard coverage not reported";
-  return coverage === "supported"
-    ? "Covered by guards"
-    : `Partly covered: ${reason}`;
+  if (coverage === "supported") return "Full coverage";
+  return coverage === "partial" ? `Partial coverage: ${reason}` : "No coverage";
 }
 
 /** The commit itself: where it stands, its chain and who signs. */

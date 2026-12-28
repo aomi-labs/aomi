@@ -339,11 +339,11 @@ it("shows what the rules ask, and what a debt grows by", () => {
     }),
   );
   expect(card.asks).toEqual([
-    "Over your rule: Rule b",
+    "Over your Rule b limit: Rule b",
     "120 used today, 80 USDC fits now",
   ]);
   const text = card.lines.join("\n");
-  expect(text).toContain("! Over your rule: Rule b");
+  expect(text).toContain("! Over your Rule b limit: Rule b");
   expect(text).toContain("debt USDC borrowed: +5 USDC");
 });
 

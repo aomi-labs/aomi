@@ -185,7 +185,7 @@ sign page. If the card cannot show everything, only `o` is available. If a
 commit changes, the CLI shows it again for review.
 
 A commit over the wallet's rules prints what it asks, such as
-`Over your rule: Uniswap · 200 USDC a day` and what is used and what fits,
+`Over your Uniswap limit: 200 USDC a day` and what is used and what fits,
 then `Approve once? [y/N]`. Approving it once changes no rule. Outside a
 terminal, `aomi tx approve` exits 3 with the asks and approves nothing, even
 with `--yes`.

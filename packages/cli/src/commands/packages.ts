@@ -54,8 +54,8 @@ export function packageState(row: AomiPackage): string {
 /** What its guards check, never more than they do; none when nothing is. */
 function checkedLine({ checked, verified }: AomiPackage): string | undefined {
   if (!checked || !verified) return undefined;
-  const { actions, contracts, evaluator } = checked;
-  if (!actions.length) return `checked by ${evaluator ?? "a built-in guard"}`;
+  const { actions, contracts } = checked;
+  if (!actions.length) return "checked by a built-in guard";
   return `checked: ${actions.join(", ")} on ${contracts} contract${contracts === 1 ? "" : "s"}`;
 }
 

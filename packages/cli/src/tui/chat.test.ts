@@ -326,7 +326,7 @@ describe("a commit that waits for you", () => {
     expect(drawn()).toContain("00bb, amount: 2000000)");
     expect(drawn()).not.toContain("to: wallet");
     expect(drawn()).toContain("- send 2 USDC [2K (0x833589fCD6eDb6E08f4c");
-    expect(drawn()).toContain("Partly covered: The spender is not known");
+    expect(drawn()).toContain("Partial coverage: The spender is not known");
     await close();
   });
 

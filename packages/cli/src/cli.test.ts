@@ -1254,7 +1254,7 @@ describe("aomi tx", () => {
     expect(stdout).toContain(
       `! allow ${SPENDER} to spend unlimited USDC (${USDC})`,
     );
-    expect(stdout).toContain("Guard coverage not reported");
+    expect(stdout).toContain("No coverage");
     expect(JSON.parse((await tx("review", "--json")).stdout)).toMatchObject({
       version: 1,
       whole: true,
@@ -1363,7 +1363,7 @@ describe("aomi tx", () => {
     const { code, stderr } = await tx("approve", ...yes);
     expect(code).toBe(3);
     expect(stderr).toContain(
-      "! Over your rule: Uniswap · 200 USDC a day\n! 120 used today, 80 USDC fits now",
+      "! Over your Uniswap limit: 200 USDC a day\n! 120 used today, 80 USDC fits now",
     );
     expect(stderr).toContain("It asks you: approve it in a terminal");
     expect(wrote()).toEqual([]);
