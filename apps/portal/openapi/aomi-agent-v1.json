@@ -245,12 +245,6 @@
             "type": "string",
             "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
           },
-          "cluster": {
-            "type": "string",
-            "enum": ["solana:mainnet", "solana:devnet"],
-            "default": "solana:mainnet",
-            "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
-          },
           "intent": {
             "type": "string",
             "maxLength": 500,
@@ -265,6 +259,12 @@
             "type": "string",
             "maxLength": 160,
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          },
+          "cluster": {
+            "type": "string",
+            "enum": ["solana:mainnet", "solana:devnet"],
+            "default": "solana:mainnet",
+            "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
           }
         }
       },
@@ -546,6 +546,11 @@
             "pattern": "^w_[1-9][0-9]*$",
             "description": "Switch the session to this wallet first."
           },
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          },
           "chain_context": {
             "type": "object",
             "additionalProperties": false,
@@ -578,11 +583,6 @@
                 }
               }
             }
-          },
-          "client_request_id": {
-            "type": "string",
-            "maxLength": 160,
-            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
         },
         "additionalProperties": false
@@ -3169,12 +3169,6 @@
                     "type": "string",
                     "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
                   },
-                  "cluster": {
-                    "type": "string",
-                    "enum": ["solana:mainnet", "solana:devnet"],
-                    "default": "solana:mainnet",
-                    "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
-                  },
                   "intent": {
                     "type": "string",
                     "maxLength": 500,
@@ -3184,6 +3178,12 @@
                     "type": "string",
                     "maxLength": 128,
                     "description": "Signed-in runs only: optional session id (ses_… or thread id) from a prior aomi_chat or aomi_commit so related runs and chats share one thread."
+                  },
+                  "cluster": {
+                    "type": "string",
+                    "enum": ["solana:mainnet", "solana:devnet"],
+                    "default": "solana:mainnet",
+                    "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
                   }
                 }
               }
@@ -6780,6 +6780,10 @@
           "session_id": {
             "type": "string"
           },
+          "stream_epoch": {
+            "type": "string",
+            "description": "Generation of the event cursor. Refresh from the beginning when it changes. Cursors remain opaque."
+          },
           "cursor": {
             "type": "string"
           },
@@ -6823,10 +6827,6 @@
                 "type": "string"
               }
             }
-          },
-          "stream_epoch": {
-            "type": "string",
-            "description": "Generation of the event cursor. Refresh from the beginning when it changes. Cursors remain opaque."
           }
         }
       },
@@ -6854,6 +6854,10 @@
             "type": "integer",
             "minimum": 1
           },
+          "legacy": {
+            "type": "boolean",
+            "description": "A message recorded before the event ledger. These precede its sequence 1 and use a separate ordering."
+          },
           "turn_id": {
             "type": ["string", "null"]
           },
@@ -6867,10 +6871,6 @@
           },
           "type": {
             "type": "string"
-          },
-          "legacy": {
-            "type": "boolean",
-            "description": "A message recorded before the event ledger. These precede its sequence 1 and use a separate ordering."
           }
         }
       },
@@ -10516,7 +10516,7 @@
           },
           "says": {
             "type": "string",
-            "description": "What this check made sure of, in a few words."
+            "description": "What the check made sure of, in a few words"
           }
         }
       },
