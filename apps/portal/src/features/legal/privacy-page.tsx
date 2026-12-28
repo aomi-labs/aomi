@@ -17,7 +17,7 @@ export function PrivacyPolicy() {
           Privacy Policy
         </h1>
         <p className="text-muted-foreground mb-12 type-row font-normal">
-          Last Updated: March 16, 2026
+          Last Updated: December 28, 2026
         </p>
 
         <div className="prose prose-neutral dark:prose-invert max-w-none">
