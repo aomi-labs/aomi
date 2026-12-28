@@ -158,6 +158,7 @@ export {
 export { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 export { EthereumIcon, SolanaIcon } from "./icons/chain-icons";
 export { getChainIcon } from "./icons/chain-map";
+export { mainNetworks } from "./controls/network-metadata";
 export {
   DEFAULT_SIDEBAR_PRODUCTS,
   ProductSwitcher,

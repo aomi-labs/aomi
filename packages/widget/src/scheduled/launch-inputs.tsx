@@ -8,6 +8,7 @@ import {
   walletName,
 } from "@/account/account-management/wallet-model";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
+import { mainNetworks } from "@/controls/network-metadata";
 import { StackIcon, WalletIcon } from "@/icons/ui-icons";
 import { Menu } from "@/ui/aomi/menu";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
@@ -101,6 +102,7 @@ export function InputFields({
   onInput: (name: string, value: string) => void;
   onToken: (name: string, value: string, symbol: ChosenToken) => void;
 }) {
+  const main = new Set(mainNetworks(networks, (n) => n.label));
   const amountNetworks = new Set(
     workflow.inputs
       .map((i) => deployment(i, values)?.split("/")[0])
@@ -172,7 +174,9 @@ export function InputFields({
                     Choose network
                   </>
                 }
-                options={networks}
+                options={networks.filter(
+                  (n) => main.has(n) || n.id === values[i.name],
+                )}
                 value={values[i.name] ?? ""}
                 onChange={(v) => onInput(i.name, v)}
               />
