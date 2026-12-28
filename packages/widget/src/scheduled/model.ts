@@ -3,10 +3,44 @@ import type {
   ScheduledRun,
   ScheduledThreadView,
   Workflow,
+  WorkflowEntry,
   WorkflowRun,
 } from "@aomi-labs/client";
 import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { formatDate, formatDuration, formatTime } from "@/lib/format";
+import { runLabel } from "./inputs";
+
+const MAIN = "main";
+
+/** The run a schedule, receipt or shortcut names. */
+export const runOf = (workflow?: Workflow, name?: string | null) =>
+  workflow?.runs.find((run) => run.name === (name ?? MAIN));
+
+/** What a workflow starts with, and what stands for it in lists. */
+export const mainRun = (workflow: Workflow) =>
+  runOf(workflow) ?? workflow.runs[0]!;
+
+export const runKind = ({ file }: Pick<WorkflowEntry, "file">) =>
+  file.endsWith(".ts") ? "script" : "instructions";
+
+export const runText = (workflow: Workflow, run: WorkflowEntry) =>
+  workflow.files.find(({ path }) => path === run.file)!.text;
+
+/** A script's packages are the ones its save pinned. */
+export const runPackages = ({ packages, digests = {} }: WorkflowEntry) =>
+  packages.length ? packages : Object.keys(digests);
+
+/** A run's name, where its workflow has another one. */
+export const runName = (name?: string | null, workflow?: Workflow) =>
+  name && (workflow?.runs ?? [{ name: MAIN }]).some((run) => run.name !== name)
+    ? runLabel(name)
+    : undefined;
+
+export const runTitle = (
+  title: string,
+  name?: string | null,
+  workflow?: Workflow,
+) => [title, runName(name, workflow)].filter(Boolean).join(" · ");
 
 export function matchesWalletAddress(address: string, value: string) {
   const family = address.startsWith("0x") ? "evm" : "svm";
@@ -75,13 +109,17 @@ export const sources = {
   schedule: "Schedule",
 };
 
+/** What a run does with the wallet. */
+export const purpose = (run: WorkflowEntry) =>
+  run.can_trade ? "Prepares transactions" : "Report, read only";
+
 /** How a run or schedule's permission reads everywhere in Workflows. */
 export const permissionLabel = (mode: string) =>
   mode === "read" ? "Read only" : mode === "automatic" ? "Instant" : "Ask";
 
 /** What an ask-first schedule leaves for the person. */
-export const askFirst = ({ kind }: Pick<Workflow, "kind">) =>
-  kind === "script"
+export const askFirst = (run: WorkflowEntry) =>
+  runKind(run) === "script"
     ? "A simulated transaction will wait for your signature."
     : "You start each run, then review the transaction.";
 

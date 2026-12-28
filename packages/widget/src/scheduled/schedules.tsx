@@ -14,7 +14,13 @@ import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { WorkflowLedger } from "./ledger";
 import { LoadState } from "./load-state";
 import { Mark } from "./mark";
-import { cadence, requiresDecision, runState, shortTime } from "./model";
+import {
+  cadence,
+  requiresDecision,
+  runState,
+  runTitle,
+  shortTime,
+} from "./model";
 import { TriggerIcon } from "./plan";
 import { When } from "./when";
 
@@ -84,6 +90,7 @@ export function ScheduleList({
           { id: "Done", leading: <CheckCircleIcon /> },
         ]}
         rows={byState(tasks).map((t) => {
+          const workflow = workflows?.find((w) => w.id === t.workflow_id);
           const source = t.kind === "condition" ? "Condition" : "Time";
           const next = !t.paused && !t.retired && t.next_run_at;
           const description =
@@ -92,14 +99,10 @@ export function ScheduleList({
               : (cadence(t) ?? "");
           return {
             id: t.id,
-            name: t.intent || "Untitled schedule",
-            mark: (
-              <Mark
-                workflow={workflows?.find((w) => w.id === t.workflow_id)}
-                packages={t.workflow_id ? undefined : t.condition_packages}
-                kind={t.action_kind}
-              />
-            ),
+            name:
+              runTitle(t.intent, t.workflow_run, workflow) ||
+              "Untitled schedule",
+            mark: <Mark workflow={workflow} kind={t.action_kind} />,
             icon: <TriggerIcon kind={t.kind} size={14} />,
             description,
             detail: next && (

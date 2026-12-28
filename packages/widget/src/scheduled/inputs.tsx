@@ -38,6 +38,9 @@ export function inputLabel(name: string) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+/** A run's name as a label. */
+export const runLabel = (name: string) => inputLabel(name.replaceAll("-", " "));
+
 export function InputTag({ input }: { input: WorkflowInput }) {
   return (
     <Chip

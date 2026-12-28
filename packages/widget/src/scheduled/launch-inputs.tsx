@@ -1,6 +1,11 @@
 "use client";
 
-import { type Workflow, shortAddress, walletRef } from "@aomi-labs/client";
+import {
+  type WorkflowEntry,
+  type WorkflowInput,
+  shortAddress,
+  walletRef,
+} from "@aomi-labs/client";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -17,12 +22,13 @@ import { useAomiWalletKit } from "@/wallet/context";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { type ChosenToken, TokenField, useWorkflowNetworks } from "./assets";
 import { inputLabel } from "./inputs";
+import { runPackages } from "./model";
 import { WorkflowAmount, WorkflowOptions, deployment } from "./quantity";
 
 type Networks = ReturnType<typeof useWorkflowNetworks>;
 
 /** Input choices and signing authorization are independent. */
-export function useLaunchWallets(scriptsCanSign: boolean, workflow: Workflow) {
+export function useLaunchWallets(scriptsCanSign: boolean, run: WorkflowEntry) {
   const { account } = useAomiRuntime();
   const kit = useAomiWalletKit();
   const rows = kit.wallets.filter((w) => w.linked && w.linkedWalletId);
@@ -47,7 +53,7 @@ export function useLaunchWallets(scriptsCanSign: boolean, workflow: Workflow) {
         ]
       : [];
   });
-  const packages = workflow.packages ?? Object.keys(workflow.digests ?? {});
+  const packages = runPackages(run);
   const checkAccess =
     scriptsCanSign &&
     (packages.length > 0 || rows.some((row) => row.kind === "agent"));
@@ -115,7 +121,7 @@ export type Wallets = ReturnType<typeof useLaunchWallets>["wallets"];
 export function InputFields({
   scheduled,
   onIssue,
-  workflow,
+  inputs,
   values,
   wallets,
   networks,
@@ -124,7 +130,7 @@ export function InputFields({
   onInput,
   onToken,
 }: {
-  workflow: Workflow;
+  inputs: WorkflowInput[];
   scheduled: boolean;
   onIssue: (name: string, issue?: string) => void;
   values: Record<string, string>;
@@ -137,9 +143,7 @@ export function InputFields({
 }) {
   const main = new Set(mainNetworks(networks, (n) => n.label));
   const amountNetworks = new Set(
-    workflow.inputs
-      .map((i) => deployment(i, values)?.split("/")[0])
-      .filter(Boolean),
+    inputs.map((i) => deployment(i, values)?.split("/")[0]).filter(Boolean),
   );
   const walletId = (name: string) => {
     const linked = wallets.find((w) => w.id === values[name])?.row
@@ -148,7 +152,7 @@ export function InputFields({
   };
   return (
     <div className="grid gap-3">
-      {workflow.inputs.map((i) => (
+      {inputs.map((i) => (
         <div key={i.name} className="min-w-0">
           {i.type === "amount" ? (
             <WorkflowAmount
@@ -164,7 +168,7 @@ export function InputFields({
           ) : i.type === "split" || i.type === "choice" ? (
             <WorkflowOptions
               input={i}
-              total={workflow.inputs.find((t) => t.name === i.total?.input)}
+              total={inputs.find((t) => t.name === i.total?.input)}
               values={values}
               tokens={tokens}
               onInput={onInput}

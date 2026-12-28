@@ -10,6 +10,7 @@ import {
 } from "@/icons/ui-icons";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
+import { mainRun, runKind, runPackages } from "./model";
 import { RegistryAsset } from "./quantity";
 
 const kinds = {
@@ -32,18 +33,17 @@ export function KindIcon({
 /** The first package's logo, else the workflow's own token, else its kind. */
 export function Mark({
   workflow,
-  packages = workflow?.packages,
-  kind = workflow?.kind,
+  kind = workflow && runKind(mainRun(workflow)),
 }: {
-  workflow?: Pick<Workflow, "kind" | "packages" | "inputs">;
-  packages?: string[];
+  workflow?: Workflow;
   kind?: ScheduledThreadView["action_kind"];
 }) {
   const { packages: catalog } = useTraceAttribution();
-  const id = packages?.[0];
+  const id = workflow?.runs.flatMap(runPackages)[0];
   const known = !catalog?.length || catalog.some((item) => item.id === id);
-  const asset = workflow?.inputs.find((i) => typeof i.asset === "string")
-    ?.asset as string | undefined;
+  const asset = workflow?.runs
+    .flatMap((run) => run.inputs)
+    .find((i) => typeof i.asset === "string")?.asset as string | undefined;
   const Package = id && known && traceIcon("package:" + id, catalog);
   const glyph = <KindIcon kind={kind} size={20} />;
   return (

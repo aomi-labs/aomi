@@ -2,7 +2,11 @@
 
 import { Notice } from "@/ui/aomi/notice";
 import { useContext, useState, type ReactNode } from "react";
-import { type Workflow, type WorkflowRun } from "@aomi-labs/client";
+import {
+  type Workflow,
+  type WorkflowEntry,
+  type WorkflowRun,
+} from "@aomi-labs/client";
 import type { WorkflowsTab } from "@/frame/navigation";
 import {
   ArrowsClockwiseIcon,
@@ -33,8 +37,11 @@ import {
   dayLabel,
   duration,
   fullTime,
+  mainRun,
   needsYou,
+  runOf,
   runState,
+  runTitle,
   sources,
 } from "./model";
 import { Mark } from "./mark";
@@ -66,9 +73,14 @@ export function WorkflowsTitle({ children }: { children?: ReactNode }) {
 
 /** A form over the open page. It is a draft, so it is not part of the URL. */
 export type Panel =
-  | { step: "write"; item?: Workflow }
-  | { step: "schedule"; item: Workflow }
-  | { step: "launch"; item: Workflow; previous?: WorkflowRun };
+  | { step: "write"; item?: undefined }
+  | { step: "write" | "schedule"; item: Workflow; run: WorkflowEntry }
+  | {
+      step: "launch";
+      item: Workflow;
+      run: WorkflowEntry;
+      previous?: WorkflowRun;
+    };
 
 const sourceIcons = {
   manual: PlayIcon,
@@ -154,7 +166,11 @@ export function Hub({
       setNotice("schedules/");
       open("schedules");
     } else if (panel?.item) {
-      setPending({ job: jobId, name: panel.item.name });
+      const { item, run } = panel;
+      setPending({
+        job: jobId,
+        name: runTitle(item.name, run.name, item),
+      });
       setPanel(undefined);
     }
     refresh();
@@ -178,7 +194,7 @@ export function Hub({
   const sheet =
     panel?.step === "write" ? (
       <Write
-        initial={panel.item}
+        initial={panel.item && panel}
         back={() => setPanel(undefined)}
         close={close}
         done={(item) => {
@@ -190,6 +206,7 @@ export function Hub({
     ) : panel ? (
       <Launch
         workflow={panel.item}
+        run={panel.run}
         schedules={active}
         scheduled={panel.step === "schedule"}
         previousRun={panel.step === "launch" ? panel.previous : undefined}
@@ -211,11 +228,13 @@ export function Hub({
         workflow={(run) => workflow(run?.workflow_id)}
         restart={(run) => {
           const item = workflow(run.workflow_id);
-          return item && item.version === run.workflow_version
-            ? () => setPanel({ step: "launch", item, previous: run })
+          const entry = runOf(item, run.workflow_run);
+          return item && entry && item.version === run.workflow_version
+            ? () =>
+                setPanel({ step: "launch", item, run: entry, previous: run })
             : undefined;
         }}
-        name={pending?.name ?? receipt?.name ?? "Workflow run"}
+        name={pending?.name ?? "Workflow run"}
         runs={runs}
         select={(run) => open("runs", run.thread_id)}
         ask={ask}
@@ -322,7 +341,9 @@ export function Hub({
           workflows={data.workflows}
           tasks={active}
           runs={runs}
-          launch={(item) => setPanel({ step: "launch", item })}
+          launch={(item) =>
+            setPanel({ step: "launch", item, run: mainRun(item) })
+          }
           ask={ask}
           view={view}
           tools={tools}
@@ -346,10 +367,11 @@ export function Hub({
             const Icon = sourceIcons[r.source];
             const status = runState(r);
             const source = r.test ? "Test run" : sources[r.source];
+            const item = workflow(r.workflow_id);
             return {
               id: r.thread_id,
-              name: r.name,
-              mark: <Mark workflow={workflow(r.workflow_id)} kind={r.kind} />,
+              name: runTitle(r.name, r.workflow_run, item),
+              mark: <Mark workflow={item} kind={r.kind} />,
               description: <When at={r.started_at} />,
               source,
               icon: <Icon size={16} />,

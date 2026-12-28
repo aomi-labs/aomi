@@ -8,6 +8,7 @@ import {
   ReceiptIcon,
 } from "@/icons/ui-icons";
 import { ScheduledContext, useOpenWorkflows } from "./frame";
+import { runTitle } from "./model";
 import { useWorkflows } from "./use-workflows";
 
 /** A schedule, workflow or run referenced in a chat reply. */
@@ -48,7 +49,17 @@ function OwnedLink({
     if (missing) refresh();
   }, [missing, refresh]);
   const wf = kind === "workflow" && data?.workflows.find((w) => w.id === id);
-  const name = task ? task.intent : wf ? wf.name : run ? run.name : null;
+  const name = task
+    ? runTitle(task.intent, task.workflow_run)
+    : wf
+      ? wf.name
+      : run
+        ? runTitle(
+            run.name,
+            run.workflow_run,
+            data?.workflows.find((w) => w.id === run.workflow_id),
+          )
+        : null;
   const Icon = task ? ClockIcon : wf ? FlowArrowIcon : ReceiptIcon;
   if (!name) {
     const pending = kind === "schedule" ? !tasks : isLoading;

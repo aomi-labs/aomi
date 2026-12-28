@@ -20,6 +20,7 @@ import { activityItems, stepView } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 import { plural } from "@/lib/format";
 import { STATES } from "@/ui/aomi/states";
+import { runLabel } from "@/scheduled/inputs";
 
 /**
  * A delegated child agent, as one row of the working trace.
@@ -184,6 +185,14 @@ const toStatus = (value: unknown): TaskRunStatus | undefined => {
   }
 };
 
+/** The saved workflow's name, with the run started when that is not `main`. */
+const workflowLabel = (tool?: ToolCallMessagePart, live?: string) => {
+  const name =
+    asText(asRecord(tool?.result)?.workflow_name) || live || "Run workflow";
+  const run = asText(readArgs(tool, "", undefined)?.run);
+  return run && run !== "main" ? `${name} · ${runLabel(run)}` : name;
+};
+
 /** The public transcript records per-child status and counts, never private answers. */
 export function transcriptAgent(
   agentId: string,
@@ -238,7 +247,7 @@ export function transcriptAgent(
     startedAt: 0,
     steps,
     label: workflow
-      ? (asText(batch?.workflow_name) ?? "Run workflow")
+      ? workflowLabel(tool)
       : (asText(readArgs(tool, agentId, run)?.label) ?? ""),
     stagedCount: asCount(result?.staged_count),
   };
@@ -451,9 +460,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   const live = status === "running";
   const taskName = asText(run?.label) || fallback.label;
   const label = workflow
-    ? asText(asRecord(tool?.result)?.workflow_name) ||
-      taskName ||
-      "Run workflow"
+    ? workflowLabel(tool, asText(run?.label))
     : taskName
       ? taskName + (run?.resumed && !run.earlier?.length ? " · resumed" : "")
       : "Subagent";

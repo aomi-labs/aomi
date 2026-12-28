@@ -31,8 +31,10 @@ export type ScheduledThreadView = {
   inline_text?: string | null;
   workflow_id?: string | null;
   workflow_version?: number | null;
+  /** Which of the workflow's runs it starts. */
+  workflow_run?: string | null;
   inputs?: Record<string, string>;
-  permission?: string;
+  permission?: WorkflowPermission;
   manual?: boolean;
   id: string;
   user_id: string;
@@ -52,7 +54,6 @@ export type ScheduledThreadView = {
   /** The condition in plain words. Older schedules have none. */
   condition_summary?: string | null;
   condition_program?: string | null;
-  condition_packages?: string[];
   condition_recurring?: boolean | null;
   last_checked_at?: number | null;
   /** What the last check read, for example "4.32 USDC". */
@@ -77,36 +78,49 @@ export type WorkflowInput = {
   options?: string[];
   total?: { input: string };
 };
+/** A `.ts` file is a script, a `.md` file instructions for an agent. */
+export type WorkflowFile = { path: string; text: string };
+/** One thing in a workflow that can be started. */
+export type WorkflowEntry = {
+  name: string;
+  /** The path of the file it starts. */
+  file: string;
+  about: string;
+  inputs: WorkflowInput[];
+  /** What the agent of an instructions run starts with. Empty for a script. */
+  packages: string[];
+  /** The server decides this for a script. */
+  can_trade: boolean;
+  /** The releases the server saved it with. Never sent back. */
+  digests?: Record<string, string>;
+};
 export type Workflow = {
   id: string;
   version: number;
   name: string;
   description: string;
-  kind: "instructions" | "script";
-  intent?: "report" | "transaction";
-  body: string;
-  inputs: WorkflowInput[];
-  packages?: string[];
-  digests?: Record<string, string>;
+  /** A file that no run names holds code the others import. */
+  files: WorkflowFile[];
+  runs: WorkflowEntry[];
   updated_at: number;
 };
 
-export type WorkflowDraft = Omit<
-  Workflow,
-  "id" | "version" | "updated_at" | "digests"
-> &
-  ({ id?: never; version?: never } | Pick<Workflow, "id" | "version">);
+export type WorkflowDraft = Pick<Workflow, "name" | "description" | "files"> & {
+  runs: Omit<WorkflowEntry, "digests">[];
+} & ({ id?: never; version?: never } | Pick<Workflow, "id" | "version">);
+export type WorkflowPermission = "read" | "ask" | "prepare" | "automatic";
 export type WorkflowBinding = {
   version: number;
+  /** The run to start. Defaults to `main`. */
+  run?: string | null;
   inputs: Record<string, string>;
-  /** Explicit signer for automatic schedules only. Wallet inputs go in inputs. */
-  wallet?: string;
-  permission: "ask" | "automatic" | "read";
   /** Repeat the same id on a retry, so one launch or schedule is created once. */
   request_id?: string;
 };
-export type WorkflowSchedule = WorkflowBinding &
-  (
+export type WorkflowSchedule = WorkflowBinding & {
+  /** Signs a script's transactions without asking. Wallet inputs go in inputs. */
+  automatic_signer?: string;
+} & (
     | {
         trigger_at: number;
         recurrence_seconds?: number;
@@ -117,7 +131,6 @@ export type WorkflowSchedule = WorkflowBinding &
         condition: {
           program: string;
           summary: string;
-          packages?: string[];
           recurring?: boolean;
         };
         trigger_at?: never;
@@ -127,7 +140,7 @@ export type WorkflowSchedule = WorkflowBinding &
   );
 export type WorkflowRun = ScheduledRun & {
   job_id: string;
-  kind?: Workflow["kind"] | "notify" | null;
+  kind?: "instructions" | "script" | "notify" | null;
   /** The prior batch ended before any wallet or submission attempt. */
   can_prepare_again?: boolean;
   transactions?: {
@@ -158,10 +171,12 @@ export type WorkflowRun = ScheduledRun & {
   } | null;
   workflow_id?: string | null;
   workflow_version?: number | null;
+  /** Which of the workflow's runs was started. */
+  workflow_run?: string | null;
   name: string;
   inputs: Record<string, string>;
   /** Absent for a plain scheduled run, which follows the wallet's own signing mode. */
-  permission?: string | null;
+  permission?: WorkflowPermission | null;
   source: "chat" | "manual" | "schedule";
   steps: {
     index?: number;
