@@ -21,12 +21,14 @@ import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { DetailSheet, DetailBody } from "./detail-sheet";
+import { PerpScenario } from "./perp-scenario";
 import { PerpOverview, PoolRange, Shares } from "./position-facts";
 import {
   detailAmount,
   healthTone,
   heldAs,
   legLabel,
+  positionSource,
   positionState,
   perpMarket,
   positionAmount,
@@ -53,7 +55,11 @@ import { CopyButton } from "@/ui/aomi/copy-button";
 import { toneText } from "@/ui/aomi/status-pill";
 
 const GROUPS: { title: string; roles: string[]; icon: IconComponent }[] = [
-  { title: "Supplied", roles: ["supplied", "collateral"], icon: TrayArrowDownIcon },
+  {
+    title: "Supplied",
+    roles: ["supplied", "collateral"],
+    icon: TrayArrowDownIcon,
+  },
   { title: "Borrowed", roles: ["borrowed"], icon: TrayArrowUpIcon },
   { title: "Ready to claim", roles: ["claimable"], icon: HandCoinsIcon },
   {
@@ -116,7 +122,10 @@ function Health({ health }: { health: PortfolioHealth }) {
         <>
           <Fact label="Health factor">
             <span className={cn("type-section-page tabular-nums", tone)}>
-              {factor.toFixed(2)}
+              {factor.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 4,
+              })}
             </span>
           </Fact>
           <div aria-hidden="true">
@@ -329,7 +338,7 @@ function PositionBody({
   const { kind, health, range, perp } = position;
   const market = perpMarket(position);
   const [tab, setTab] = useState<
-    "Holdings" | "Health" | "Range" | "Overview" | "Details"
+    "Holdings" | "Health" | "Range" | "Overview" | "What if" | "Details"
   >(range && kind === "concentrated" ? "Range" : "Holdings");
   const facts =
     kind === "lending" &&
@@ -341,7 +350,7 @@ function PositionBody({
         : null;
   const overview = perp && market;
   const active =
-    tab === "Details" || tab === facts
+    tab === "Details" || tab === facts || (tab === "What if" && kind === "perp")
       ? tab
       : overview
         ? "Overview"
@@ -418,8 +427,8 @@ function PositionBody({
         <SectionTabs
           label="Position"
           items={
-            overview
-              ? ["Overview", "Details"]
+            kind === "perp"
+              ? [overview ? "Overview" : "Holdings", "What if", "Details"]
               : facts
                 ? ["Holdings", facts, "Details"]
                 : ["Holdings", "Details"]
@@ -451,6 +460,7 @@ function PositionBody({
       {active === "Overview" && overview && (
         <PerpOverview quote={perp} market={market} />
       )}
+      {active === "What if" && <PerpScenario row={row} />}
       {active === "Details" && (
         <div className="divide-aomi-border-soft divide-y pt-1">
           <WalletFact holder={row} onBack={onBack} />
@@ -487,10 +497,18 @@ function PositionBody({
             />
           </Fact>
           <Fact label="Source">
-            {position.source === "api" ? "Protocol API" : "Read on chain"}
+            {positionSource(position.source)}
             {position.basis === "market" ? " · market prices" : ""}
           </Fact>
-          <Fact label="Updated">{ago(position.updated_at)}</Fact>
+          {position.block != null && (
+            <Fact label="Block">{position.block}</Fact>
+          )}
+          {row.chainRead && (
+            <Fact label="Chain coverage">{row.chainRead.coverage}</Fact>
+          )}
+          <Fact label="Updated">
+            {position.updated_at > 0 ? ago(position.updated_at) : "Unknown"}
+          </Fact>
           {quote != null && <Fact label="Oldest quote">{ago(quote)}</Fact>}
         </div>
       )}

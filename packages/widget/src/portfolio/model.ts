@@ -73,11 +73,15 @@ export function detailAmount(value: number): string {
   });
 }
 
+/** Freshness window for stored portfolio reads and position scenarios. */
+export const FRESH_ENOUGH_MS = 60_000;
+
 export const changeTone = (percent: number): Tone =>
   Math.abs(percent) < 0.005 ? "neutral" : percent > 0 ? "success" : "danger";
 
 /** A position with the wallet that holds it. */
 export type PositionRow = {
+  chainRead?: PortfolioChain;
   position: PortfolioPosition;
   wallet: PortfolioWalletInfo;
   address: string;
@@ -115,6 +119,14 @@ const perpMarkets = new Map([
   ["7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "ETH"],
   ["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "BTC"],
 ]);
+
+export function positionSource(source: string) {
+  return source === "api"
+    ? "Protocol API"
+    : source === "chain"
+      ? "Read on chain"
+      : "Unknown source";
+}
 
 export function perpMarket(position: PortfolioPosition) {
   if (position.kind !== "perp") return null;
@@ -514,8 +526,7 @@ export type TokenGroup = {
 };
 
 /** The group a token joins; a read without one joins nothing. */
-const groupOf = (token: PortfolioToken) =>
-  token.group || `${token.chain}/${token.address}`;
+const groupOf = (token: PortfolioToken) => token.group || deploymentKey(token);
 
 const addAmount = (a: number | null, b: number | null) =>
   a === null || b === null ? null : a + b;
@@ -573,15 +584,25 @@ function marketLegs(wallets: PositionGroup["wallets"]) {
   return [...legs.values()].sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
 }
 
-export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
-  const markets = new Map<string, PositionGroup["wallets"]>();
+function groupRows<T>(rows: readonly T[], keyOf: (row: T) => string) {
+  const groups = new Map<string, [T, ...T[]]>();
   for (const row of rows) {
-    const key = marketKey(row);
-    const members = markets.get(key);
+    const key = keyOf(row);
+    const members = groups.get(key);
     if (members) members.push(row);
-    else markets.set(key, [row]);
+    else groups.set(key, [row]);
   }
-  return [...markets]
+  return [...groups];
+}
+
+function pricedFirst(a: Pick<Holding, "usd">, b: Pick<Holding, "usd">) {
+  return a.usd === null || b.usd === null
+    ? Number(a.usd === null) - Number(b.usd === null)
+    : b.usd - a.usd;
+}
+
+export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
+  return groupRows(rows, marketKey)
     .map(([group, wallets]) => ({
       group,
       wallets,
@@ -591,11 +612,7 @@ export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
       ),
       legs: marketLegs(wallets),
     }))
-    .sort((a, b) =>
-      a.usd === null || b.usd === null
-        ? Number(a.usd === null) - Number(b.usd === null)
-        : b.usd - a.usd,
-    );
+    .sort(pricedFirst);
 }
 
 export function positionTotals(rows: PositionRow[]) {
@@ -642,56 +659,45 @@ function holdings<T extends Holding>(
 /** Valued balances joined into one group per asset, largest first, an
  * unpriced group last. */
 export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
-  const by = new Map<string, TokenRow[]>();
-  for (const row of rows) {
-    const id = groupOf(row.token);
-    const group = by.get(id);
-    if (group) group.push(row);
-    else by.set(id, [row]);
-  }
-  const groups = [...by].map(([group, own]): TokenGroup => {
-    const sorted = [...own].sort(
-      (a, b) => (b.token.usd ?? 0) - (a.token.usd ?? 0),
-    );
-    const listed = sorted.filter(
-      ({ token }) => token.usd === null || token.usd >= DUST_USD,
-    );
-    const shown = listed.length ? listed : sorted;
-    const first = (pick: (token: PortfolioToken) => string | null) =>
-      sorted.map(({ token }) => pick(token)).find(Boolean) ?? null;
-    const priced = sorted.every(({ token }) => token.usd !== null);
-    return {
-      group,
-      symbol: first((token) => token.symbol) ?? "?",
-      name: first((token) => token.name),
-      icon: first((token) => token.icon),
-      amount: sorted.reduce<number | null>(
-        (sum, { token }) => addAmount(sum, token.amount),
-        0,
-      ),
-      usd: priced
-        ? sorted.reduce((sum, { token }) => sum + (token.usd ?? 0), 0)
-        : null,
-      price: sorted.find(({ token }) => token.price)?.token.price ?? null,
-      rows: sorted,
-      chains: holdings<ChainHolding>(
-        shown,
-        ({ token }) => token.chain,
-        ({ token }) => ({ chain: token.chain }),
-      ),
-      wallets: holdings<WalletHolding>(
-        shown,
-        ({ wallet }) => wallet.id,
-        ({ wallet, address }) => ({ wallet, address }),
-      ),
-      dust: sorted.length - shown.length,
-    };
-  });
-  return groups.sort((a, b) =>
-    a.usd === null || b.usd === null
-      ? Number(a.usd === null) - Number(b.usd === null)
-      : b.usd - a.usd,
+  const groups = groupRows(rows, (row) => groupOf(row.token)).map(
+    ([group, sorted]): TokenGroup => {
+      sorted.sort((a, b) => (b.token.usd ?? 0) - (a.token.usd ?? 0));
+      const listed = sorted.filter(
+        ({ token }) => token.usd === null || token.usd >= DUST_USD,
+      );
+      const shown = listed.length ? listed : sorted;
+      const first = (pick: (token: PortfolioToken) => string | null) =>
+        sorted.map(({ token }) => pick(token)).find(Boolean) ?? null;
+      const priced = sorted.every(({ token }) => token.usd !== null);
+      return {
+        group,
+        symbol: first((token) => token.symbol) ?? "?",
+        name: first((token) => token.name),
+        icon: first((token) => token.icon),
+        amount: sorted.reduce<number | null>(
+          (sum, { token }) => addAmount(sum, token.amount),
+          0,
+        ),
+        usd: priced
+          ? sorted.reduce((sum, { token }) => sum + (token.usd ?? 0), 0)
+          : null,
+        price: sorted.find(({ token }) => token.price)?.token.price ?? null,
+        rows: sorted,
+        chains: holdings<ChainHolding>(
+          shown,
+          ({ token }) => token.chain,
+          ({ token }) => ({ chain: token.chain }),
+        ),
+        wallets: holdings<WalletHolding>(
+          shown,
+          ({ wallet }) => wallet.id,
+          ({ wallet, address }) => ({ wallet, address }),
+        ),
+        dust: sorted.length - shown.length,
+      };
+    },
   );
+  return groups.sort(pricedFirst);
 }
 
 /** A group's deployments as the composer tags a token: `<chain>/<address>`. */
@@ -700,6 +706,11 @@ export const groupDeployments = (group: TokenGroup) => [
 ];
 
 export type PortfolioView = {
+  observations: {
+    address: string;
+    wallet: PortfolioWalletInfo;
+    observation: NonNullable<PortfolioWallet["observation"]>;
+  }[];
   /** Valued tokens, one group per asset. */
   tokens: TokenGroup[];
   positions: PositionRow[];
@@ -723,6 +734,8 @@ export type PortfolioView = {
   /** Priced legs by category, including dust and partially priced positions. */
   breakdown: PositionBreakdown;
   chains: ChainCoverage[];
+  /** Oldest successful balance observation, independent of position reads. */
+  balancesAt: number | null;
   updatedAt: number | null;
 };
 
@@ -734,6 +747,7 @@ export function portfolioView(
   filter: PortfolioFilter,
 ): PortfolioView {
   const view: PortfolioView = {
+    observations: [],
     tokens: [],
     positions: [],
     assets: 0,
@@ -751,6 +765,7 @@ export function portfolioView(
     dustPositions: [],
     breakdown: new Map(),
     chains: [],
+    balancesAt: null,
     updatedAt: null,
   };
   const inChain = (chain: string) =>
@@ -760,13 +775,26 @@ export function portfolioView(
     const wallet = walletOf(read.wallet, wallets);
     if (filter.wallet !== "all" && wallet.id !== filter.wallet) continue;
     const row = { wallet, address: read.wallet };
+    if (read.observation)
+      view.observations.push({ ...row, observation: read.observation });
+    const readBalances = new Set<string>();
     for (const chain of read.chains) {
       if (!inChain(chain.chain)) continue;
+      if (
+        chain.updated_at > 0 &&
+        (chain.coverage === "full" ||
+          (chain.coverage === "partial" && chain.balances_only))
+      ) {
+        readBalances.add(chain.chain);
+        view.balancesAt = oldest([view.balancesAt, chain.updated_at]);
+      }
       view.chains.push({ ...chain, wallet });
       view.updatedAt = oldest([view.updatedAt, chain.updated_at]);
     }
     for (const token of read.tokens.valued) {
       if (!inChain(token.chain)) continue;
+      if (readBalances.has(token.chain))
+        view.balancesAt = oldest([view.balancesAt, token.updated_at]);
       view.updatedAt = oldest([view.updatedAt, token.updated_at]);
       view.quotedAt = oldest([view.quotedAt, token.price?.observed_at]);
       if (token.usd !== null) {
@@ -782,7 +810,13 @@ export function portfolioView(
         const summary = addPosition(view.breakdown, position);
         view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
         const list = summary.dust ? view.dustPositions : view.positions;
-        list.push({ position, ...row });
+        list.push({
+          position,
+          ...row,
+          chainRead: read.chains.find(
+            (chain) => chain.chain === position.chain,
+          ),
+        });
         if (position.usd === null) {
           view.unpriced += 1;
           if (missingDebtPrice(position)) view.unpricedDebt += 1;
@@ -1111,25 +1145,15 @@ export function coverageDetails(chains: readonly ChainCoverage[]) {
         affected.add(row.wallet.id);
         packageFailure = true;
         notes.add(
-          [
-            pkg.name ?? packageName(pkg.package),
-            pkg.note ?? "Position read failed",
-          ].join(" · "),
+          `${pkg.name ?? packageName(pkg.package)} · Position read failed`,
         );
       }
-      if (row.balances_only) {
-        notes.add("Not supported here");
-      } else {
-        for (const part of row.note?.split("; ") ?? []) {
-          if (!part || part === "inventory incomplete, retry on next visit")
-            continue;
-          if (part === "no position readers loaded for this chain") {
-            notes.add("Not supported here");
-          } else if (part.includes("HTTP 403")) {
-            notes.add("Provider denied access (HTTP 403)");
-          } else notes.add(part);
-        }
-      }
+      // Reader notes may contain raw RPC payloads or decoder errors.
+      if (row.coverage === "failed") notes.add("Balances unavailable");
+      else if (row.coverage === "unread") notes.add("Balances not read");
+      else if (row.balances_only) notes.add("Not supported here");
+      else if (row.coverage === "partial")
+        notes.add("Some holdings may be missing");
     }
     if (!affected.size) return [];
     const label = progress.reading.includes(id)

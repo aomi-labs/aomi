@@ -35,6 +35,8 @@ embedded address that is not attested is a mismatch and must reauthenticate; it
 never falls back to challenge-linking. Linked embedded wallets whose provider
 is not mounted remain visible with an explanation and Unlink, but no dead-end
 Connect action. Guests may operate connected external wallets only.
+If selecting a linked wallet fails, the picker returns to wallet choices for
+a retry without asking for another ownership signature.
 
 Solana v1 signing requires the connected account's Wallet Standard
 `solana:signTransaction` feature to support v1. The widget rechecks the
@@ -53,6 +55,9 @@ while an explicit successful Link records that wallet as the selection.
 Authorization and bind requests name the exact operating signer. A mode stays pending until the existing backend permit commit
 succeeds; no UI availability check replaces backend linked-owner, exact-wallet,
 expiry, or version checks.
+
+An explicit EIP-712 domain chain must match the prepared signing chain, and a
+string or hex chain id is signed as a number so that it stays in the domain.
 
 ## Widget library 3.0
 

@@ -23,7 +23,62 @@ import { RemoveWorkflow } from "./detail";
 import { WorkflowLink } from "./workflow-link";
 import { nextTrigger } from "./schedule-fields";
 import { ScheduledView } from "./view";
+import { Report } from "./receipt";
 import { ReportCard, ScheduledCard } from "./cards";
+
+// Delivered summary from the saved_releases synthetic venue replay.
+it("renders the delivered exposure report with its account and position breakdown", async () => {
+  const summary = [
+    "## Afternoon exposure · 16:00 UTC",
+    "",
+    "Synthetic arithmetic example · Complete report",
+    "",
+    "Hyperliquid (0) — current · as of 2026-12-26T15:14:29.504Z  ",
+    "Lighter (7) — current · received 2026-12-26T15:14:30.582Z",
+    "",
+    "| Venue | Asset | Size | Entry ($) | Mark ($) | Gross ($) | P&L ($) |",
+    "|---|---|---:|---:|---:|---:|---:|",
+    "| Hyperliquid | ETH | 1.5 | 3100 | 3180 | 4770 | 120 |",
+    "| Lighter | ETH | -1 | 3200 | 3181 | 3181 | 19 |",
+    "| Lighter | SOL | 20 | 150 | 148 | 2960 | -40 |",
+    "",
+    "Gross $10911 · Signed $4549 · Unrealized P&L $99",
+    "",
+    "Account equity · $17345.67",
+    "ETH · 0.5 units · $1589",
+    "SOL · 20 units · $2960",
+  ].join("\n");
+  const { container } = render(<Report run={{ summary }} />);
+  expect(
+    await screen.findByRole("heading", {
+      name: "Afternoon exposure · 16:00 UTC",
+    }),
+  ).toBeVisible();
+  const table = within(screen.getByRole("table"));
+  expect(table.getAllByRole("columnheader")).toHaveLength(7);
+  const rows = table.getAllByRole("row").slice(1);
+  expect(
+    rows.map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ),
+  ).toEqual([
+    ["Hyperliquid", "ETH", "1.5", "3100", "3180", "4770", "120"],
+    ["Lighter", "ETH", "-1", "3200", "3181", "3181", "19"],
+    ["Lighter", "SOL", "20", "150", "148", "2960", "-40"],
+  ]);
+  for (const label of [
+    "Synthetic arithmetic example · Complete report",
+    "Hyperliquid (0) — current · as of",
+    "Lighter (7) — current · received",
+    "Gross $10911 · Signed $4549 · Unrealized P&L $99",
+    "Account equity · $17345.67",
+    "ETH · 0.5 units · $1589",
+    "SOL · 20 units · $2960",
+  ])
+    expect(container).toHaveTextContent(label);
+});
 
 const runtime = vi.hoisted(() => ({
   currentThreadId: "chat",

@@ -16,6 +16,7 @@ sources_of_truth:
   - packages/widget/src/thread/reference-preview/movement.ts
   - packages/widget/src/thread/reference-preview/labels.tsx
   - packages/client/src/session/index.ts
+  - packages/client/src/session/ledger.ts
   - packages/client/src/session/conversation.ts
   - packages/react/src/runtime/message-actions.ts
   - tests/e2e/journeys/edit-rerun-stop.spec.ts
@@ -63,16 +64,16 @@ Reopening a turn waiting for user input resumes its stream so that expiry
 and answers from other tabs reach the composer. The session displays only
 the latest action revision and remembers every observed event ID. Replaying
 earlier revisions during Stop or cursor recovery cannot reopen the question.
-Unknown events still have to arrive in sequence. The session checks a whole
-page before it updates the cursor or the view. Older conversations can start
-with messages from before the event ledger. The transport preserves their
-positive database IDs and wire positions. Session copies use stable negative
-positions for this prefix, so those IDs cannot collide with ledger sequences.
 
-An action result can carry the new revision without a ledger position.
-The session immediately shows the result at the pending action's position
-and keeps the stream cursor. The matching ledger event then supplies the
-durable position and timestamp. An invalid reply leaves the action retryable.
+Start, history, poll, stream and Stop pages share one ordered session ledger.
+The session checks a whole page before it updates the cursor or the view.
+Messages from before the ledger have their own ordering; session copies give
+them stable negative positions so their database IDs cannot collide with
+ledger sequences. A cursor moves only with the latest accepted page. Gaps
+trigger reads from the last contiguous cursor and a changed `stream_epoch`
+triggers a cursorless replay. A response to an action updates its display
+immediately while the cursor waits for the ordered page, and an invalid reply
+leaves the action retryable. These repairs never submit a message or an action.
 
 An interrupted outcome freezes partial text and restores the composer. If
 completion or failure wins the race with Stop, its answer and terminal status

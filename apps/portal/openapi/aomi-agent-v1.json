@@ -6985,6 +6985,10 @@
                 "type": "string"
               }
             }
+          },
+          "stream_epoch": {
+            "type": "string",
+            "description": "Generation of the event cursor. Refresh from the beginning when it changes. Cursors remain opaque."
           }
         }
       },
@@ -7025,6 +7029,10 @@
           },
           "type": {
             "type": "string"
+          },
+          "legacy": {
+            "type": "boolean",
+            "description": "A message recorded before the event ledger. These precede its sequence 1 and use a separate ordering."
           }
         }
       },

@@ -171,6 +171,7 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       required: ["session_id", "cursor", "events", "has_more"],
       additionalProperties: false,
       properties: {
+        stream_epoch: { type: "string" },
         events: {
           type: "array",
           items: { $ref: "#/components/schemas/ConcreteEvent" },

@@ -47,6 +47,7 @@ import {
 import {
   portfolioView,
   positionGroups,
+  type PortfolioView,
   type PositionRow,
   type TokenGroup,
 } from "./model";
@@ -69,6 +70,7 @@ export type PortfolioContextValue = {
   /** Re-reads now; `false` while the last one is under 30 s old. */
   refresh: () => boolean;
   canRefresh: boolean;
+  all: PortfolioView | null;
   /** Every position and every valued token group, for the "$" picker. */
   positions: PositionRow[];
   tokens: TokenGroup[];
@@ -356,6 +358,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<PortfolioContextValue>(
     () => ({
+      all,
       wallets,
       data,
       status: restoring ? "loading" : status,
@@ -379,6 +382,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       ask,
       history,
       canRefresh,
+      all,
       data,
       load,
       packageNames,

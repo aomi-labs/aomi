@@ -148,9 +148,50 @@ export function PortfolioPage() {
   return <PortfolioContents />;
 }
 
+/** A stored response can age even if the next poll is unchanged. */
+function useObservationWarnings(view: PortfolioView | null) {
+  const [, tick] = useState(0);
+  const now = Math.floor(Date.now() / 1000);
+  let next = Infinity;
+  const warnings = (view?.observations ?? []).flatMap(
+    ({ wallet, address, observation }) => {
+      const { state, fresh_until } = observation;
+      if (
+        (state === "fresh" || state === "confirmed_zero") &&
+        fresh_until != null &&
+        fresh_until >= now
+      ) {
+        next = Math.min(next, fresh_until + 1);
+        return [];
+      }
+      const reason =
+        state === "unsupported"
+          ? "Holdings unavailable"
+          : state === "partial"
+            ? "Partial wallet data"
+            : "Stale wallet data";
+      return [
+        {
+          address,
+          text: reason + " for " + (wallet.name || shortAddress(address)),
+        },
+      ];
+    },
+  );
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(
+      () => tick((n) => n + 1),
+      Math.max(0, next * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [next]);
+  return warnings;
+}
+
 function PortfolioContents() {
   const portfolio = usePortfolio();
-  const { data, status, packageNames } = portfolio;
+  const { data, status, packageNames, all } = portfolio;
   const [filter, setFilter] = useState(allHoldings);
   const [query, setQuery] = useState("");
   const [layout, setLayout] = useState<Layout>("cards");
@@ -159,10 +200,6 @@ function PortfolioContents() {
   const [openedToken, setOpenedToken] = useState<string | null>(null);
   const [hiddenTab, setHiddenTab] = useState<HiddenTab | null>(null);
   // Keep the list of choices stable while filters narrow the results.
-  const all = useMemo(
-    () => (data ? portfolioView(data, portfolio.wallets, allHoldings) : null),
-    [data, portfolio.wallets],
-  );
   const options = useMemo(
     () => holdingOptions(all, packageNames),
     [all, packageNames],
@@ -175,6 +212,7 @@ function PortfolioContents() {
         : all,
     [data, portfolio.wallets, wallet, chain, all],
   );
+  const warnings = useObservationWarnings(view);
   const chains = useMemo(() => {
     const values = portfolio.data
       ? chainValues(portfolio.data, portfolio.wallets, filter.wallet)
@@ -261,6 +299,7 @@ function PortfolioContents() {
     >
       <div className={PAGE_LAYOUT}>
         <PageHeader
+          warnings={warnings}
           view={view}
           hidden={counts}
           wallets={shownWallets}
@@ -320,7 +359,11 @@ function PortfolioContents() {
             }
           />
         ) : !view ? null : !view.tokens.length && !view.positions.length ? (
-          <EmptyPortfolio wallets={scopedWallets} view={view} />
+          <EmptyPortfolio
+            incomplete={warnings.length > 0}
+            wallets={scopedWallets}
+            view={view}
+          />
         ) : !tokens.length && !positions.length ? (
           <p className="text-aomi-muted type-meta text-center">
             {section === "All"
@@ -589,6 +632,7 @@ const isEmpty = (view: PortfolioView) =>
 const stillReading = (view: PortfolioView) => view.chains.some(chainReading);
 
 function PageHeader({
+  warnings,
   view,
   hidden,
   chains,
@@ -599,6 +643,7 @@ function PageHeader({
   onOpenHidden,
 }: {
   view: PortfolioView | null;
+  warnings: ReturnType<typeof useObservationWarnings>;
   hidden: InventoryCounts | null;
   chains: ChainValue[];
   wallets: PortfolioWalletInfo[];
@@ -614,7 +659,8 @@ function PageHeader({
     !!(view && !portfolio.refreshFailed && stillReading(view));
   const incomplete =
     view &&
-    (view.unpriced > 0 ||
+    (warnings.length > 0 ||
+      view.unpriced > 0 ||
       view.chains.some((chain) => chain.coverage !== "full"));
   const unknown =
     view &&
@@ -664,6 +710,16 @@ function PageHeader({
           </AomiButton>
         </div>
         {view && <PortfolioSummary totals={view.breakdown} />}
+        {warnings.map(({ address, text }) => (
+          <p
+            key={address}
+            role="status"
+            title={address}
+            className="type-meta text-aomi-warning-ink"
+          >
+            {text}
+          </p>
+        ))}
         {view && view.unpricedDebt > 0 ? (
           <p className="type-meta text-aomi-danger">
             {plural(view.unpricedDebt, "position")} with unpriced debt
@@ -848,7 +904,7 @@ function BalanceDetails({
 
 function FreshnessLine({ view }: { view: PortfolioView }) {
   const { updating, refreshFailed } = usePortfolio();
-  const { updatedAt, quotedAt, chains } = view;
+  const { balancesAt, quotedAt, chains } = view;
   const coverage = coverageSummary(chains);
   const progress = chainProgress(chains);
   const reading = refreshFailed ? null : readingText(progress);
@@ -867,7 +923,7 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
       </div>
     ) : null;
   const times = [
-    updatedAt && "Balances " + ago(updatedAt, now),
+    balancesAt && "Oldest successful balance read " + ago(balancesAt, now),
     quotedAt && "Oldest price " + ago(quotedAt, now),
   ].filter(Boolean);
   return (
@@ -1413,11 +1469,13 @@ function LoadingSections() {
 }
 
 function EmptyPortfolio({
+  incomplete,
   wallets,
   view,
 }: {
   wallets: PortfolioWalletInfo[];
   view: PortfolioView;
+  incomplete: boolean;
 }) {
   const runtime = useOptionalAomiRuntime();
   const { navigate } = useFrameNavigation();
@@ -1427,6 +1485,7 @@ function EmptyPortfolio({
     return <EmptyState icon={<EyeSlashIcon />} title="No listed holdings" />;
   }
   if (
+    incomplete ||
     portfolio.refreshFailed ||
     view.chains.some((chain) => chain.coverage !== "full")
   ) {
