@@ -18,6 +18,7 @@ import {
   http,
   parseTransaction,
   recoverMessageAddress,
+  recoverTypedDataAddress,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base, mainnet } from "viem/chains";
@@ -70,6 +71,27 @@ describe("viemSigner", () => {
     expect(
       await recoverMessageAddress({
         message: "hello",
+        signature: signature as `0x${string}`,
+      }),
+    ).toBe(account.address);
+  });
+
+  it("binds a hex-encoded signing chain to the same domain as its numeric id", async () => {
+    const account = privateKeyToAccount(key);
+    const signer = viemSigner(
+      createWalletClient({ account, chain: base, transport: http() }),
+    );
+    const typedData = {
+      domain: { name: "Example", chainId: "0x2105" },
+      types: { Authorize: [{ name: "delegate", type: "address" }] },
+      primaryType: "Authorize",
+      message: { delegate: to },
+    };
+    const signature = await signer.signTypedData!({ typedData, chainId: 8453 });
+    expect(
+      await recoverTypedDataAddress({
+        ...typedData,
+        domain: { ...typedData.domain, chainId: 8453 },
         signature: signature as `0x${string}`,
       }),
     ).toBe(account.address);

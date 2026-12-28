@@ -284,8 +284,20 @@ function CatalogOwnedLabel({
   const address =
     ref.owner ??
     wallet?.walletAddresses?.[wallet.walletIds!.indexOf(id.slice(7))];
-  if (!name)
-    return <span className="text-aomi-muted">Reference unavailable</span>;
+  const position = id.startsWith("position:");
+  if (!name) {
+    const loading =
+      position && (portfolio?.updating || portfolio?.status === "loading");
+    return (
+      <span className="text-aomi-muted">
+        {loading
+          ? "Loading position…"
+          : position
+            ? "No matching live position"
+            : "Reference unavailable"}
+      </span>
+    );
+  }
   if (wallet && address)
     return (
       <Preview
@@ -301,7 +313,15 @@ function CatalogOwnedLabel({
           <Header
             Icon={ref.Icon}
             title={name}
-            detail={ref.chain ? <Network chain={ref.chain} /> : "Wallet"}
+            detail={
+              ref.chain ? (
+                <Network chain={ref.chain} />
+              ) : position ? (
+                "Position"
+              ) : (
+                "Wallet"
+              )
+            }
           />
           {ref.holding && (
             <div

@@ -1,3 +1,5 @@
+import { asRecord } from "./internal/record";
+import { parseChainId } from "./wallet-utils";
 import type { AomiClient } from "./client";
 import { isAomiError } from "./api-error";
 import { normalizeEvmWalletTarget } from "./wallet/target";
@@ -401,6 +403,19 @@ function payloadMatchesCommit(
 ): boolean {
   if (payload.kind === "svm_transaction" || payload.kind === "svm_message")
     return commit.chain_family === "svm" && payload.signer === commit.signer;
+  // If the EIP-712 domain names a chain, it must agree with the prepared
+  // signing chain before asking the wallet to switch or sign.
+  if (
+    payload.kind === "evm_message" &&
+    payload.message.format === "typed_data"
+  ) {
+    const domain = asRecord(payload.message.typed_data.domain);
+    if (
+      domain?.chainId !== undefined &&
+      parseChainId(domain.chainId) !== payload.chain_id
+    )
+      return false;
+  }
   return (
     commit.chain_family === "evm" &&
     payload.signer.toLowerCase() === commit.signer.toLowerCase() &&
