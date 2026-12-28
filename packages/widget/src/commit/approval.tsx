@@ -11,10 +11,10 @@ import {
   AomiApiError,
   CommitApprovalForbiddenError,
   CommitExpiredError,
+  commitRefusal,
   CommitStaleError,
   isMessageCommit,
   verifiedMessageAction,
-  WALLET_REFUSALS,
   type AomiPolicyChangeRequest,
   type CommitHandle,
   type CommitView,
@@ -87,7 +87,7 @@ function approvalError(error: unknown): string {
   if (isPolicyRefusal(error)) return policyMessage(error);
   if (error instanceof AomiApiError)
     return (
-      WALLET_REFUSALS[error.code] ?? "Couldn't approve right now. Try again."
+      commitRefusal(error.code) ?? "Couldn't approve right now. Try again."
     );
   return error instanceof Error ? error.message : "The request failed";
 }

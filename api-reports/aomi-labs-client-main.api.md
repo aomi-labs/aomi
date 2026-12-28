@@ -2956,6 +2956,9 @@ export type CommitRecoveryStore = {
 };
 
 // @public
+export function commitRefusal(code?: string | null): string | undefined;
+
+// @public
 export type CommitRefView = CommitView & Omit<Schemas["CommitRefView"], keyof Schemas["CommitView"]>;
 
 // @public
@@ -5224,9 +5227,6 @@ export const WALLET_ERROR_CODES: {
     readonly threadBusy: "thread_busy";
     readonly portalSessionRequired: "portal_session_required";
 };
-
-// @public
-export const WALLET_REFUSALS: Readonly<Record<string, string>>;
 
 // @public (undocumented)
 export type WalletActionRequest = Exclude<ActionRequest, {

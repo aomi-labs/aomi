@@ -11,13 +11,23 @@ import type {
 } from "./commits";
 import type { TransactionSafetyAssessment } from "./transaction-safety";
 
-/** Why Commit Service refused the wallet before anything was signed. */
-export const WALLET_REFUSALS: Readonly<Record<string, string>> = {
+const WALLET_REFUSALS: Readonly<Record<string, string>> = {
   commit_wallet_paused: "This wallet is paused. Nothing was signed.",
   commit_wallet_archived: "This wallet is archived. Nothing was signed.",
   commit_wallet_no_access:
     "This connection can't use this wallet. Nothing was signed.",
 };
+
+/** Why Commit Service refused before anything was signed, when it is final.
+ * A service action's code names no single cause. */
+export function commitRefusal(code?: string | null): string | undefined {
+  if (!code || code === "commit_managed_service_unavailable") return undefined;
+  if (Object.hasOwn(WALLET_REFUSALS, code)) return WALLET_REFUSALS[code];
+  return code.startsWith("commit_managed_") ||
+    code === "commit_authority_revoked"
+    ? "Your account, its permission or the market changed · nothing was signed"
+    : undefined;
+}
 
 export type CommitPresentation = {
   phase:
@@ -356,25 +366,15 @@ function projectMessageLifecycle(
             ? "Cancelled · nothing was signed"
             : "Request rejected",
       };
-    case "failed": {
-      const code = view.failure_code;
-      // A service action refused before signing names no single cause.
-      const managed =
-        code?.startsWith("commit_managed_") ||
-        code === "commit_authority_revoked";
-      const unsigned = !view.signature && code;
+    case "failed":
       return {
         phase: "failed",
         label:
-          unsigned && Object.hasOwn(WALLET_REFUSALS, unsigned)
-            ? WALLET_REFUSALS[unsigned]!
-            : unsigned && managed
-              ? "Your account, its permission or the market changed · nothing was signed"
-              : code
-                ? `Signature failed: ${code}`
-                : "Signature failed",
+          (!view.signature && commitRefusal(view.failure_code)) ||
+          (view.failure_code
+            ? `Signature failed: ${view.failure_code}`
+            : "Signature failed"),
       };
-    }
     case "expired":
       return { phase: "expired", label: "Expired · nothing was signed" };
     case "awaiting_approval":

@@ -57,4 +57,13 @@ describe("an approve the service couldn't check", () => {
     const waiting = { state: "awaiting_approval" } as CommitView;
     expect(projectCommitLifecycle(waiting).phase).toBe("awaiting_approval");
   });
+
+  it("says a final refusal is over instead of asking to try again", async () => {
+    const stale = new AomiApiError(409, "commit_managed_authority_stale", "x");
+    const { result } = renderHook(() => useApprovalStep());
+    await act(() => result.current.run(() => Promise.reject(stale)));
+    expect(result.current.error).toBe(
+      "Your account, its permission or the market changed · nothing was signed",
+    );
+  });
 });
