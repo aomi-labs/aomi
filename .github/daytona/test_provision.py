@@ -1,9 +1,11 @@
+import sys
+import time
 import unittest
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
 from provision import (LABEL, MAX_LAUNCH_FAILURES, SEED_DISK_PERCENT, SEED_GENERATIONS, SEED_LABEL,
-                       Provisioner, admit, queued, seed_parent, settled)
+                       Provisioner, Runner, admit, queued, seed_parent, settled, submission_key)
 
 REPO = "aomi-labs/product-mono"
 SEED = ".github/workflows/ci-daytona-seed.yml"
@@ -105,6 +107,348 @@ class Settling(unittest.TestCase):
     def test_settles_when_only_its_jobs_are_running(self):
         self.assertTrue(settled(run(), [job(B8, "completed"), job(LABEL, "in_progress")], LABEL))
         self.assertTrue(settled(run(status="completed"), [job(LABEL, "queued")], LABEL))
+
+
+# CI policy tests intentionally run without installing or contacting Daytona.
+# These doubles expose only the SDK types/calls used by the shared provisioner.
+class ConnectionError(Exception):
+    pass
+
+
+class ClientTimeoutError(Exception):
+    pass
+
+
+class RequestTimeoutError(Exception):
+    pass
+
+
+class InternalServerError(Exception):
+    pass
+
+
+class ServiceUnavailableError(Exception):
+    pass
+
+
+class ConflictError(Exception):
+    pass
+
+
+class NotFoundError(Exception):
+    pass
+
+
+class Launch(unittest.TestCase):
+    def setUp(self):
+        api = ModuleType("daytona.v2")
+        errors = ModuleType("daytona.v2.errors")
+        for error in (ConnectionError, ClientTimeoutError, RequestTimeoutError, InternalServerError,
+                      ServiceUnavailableError, ConflictError, NotFoundError):
+            setattr(errors, error.__name__, error)
+        api.Resources = lambda **kwargs: kwargs
+        api.errors = errors
+        daytona = ModuleType("daytona")
+        daytona.v2 = api
+        modules = patch.dict(sys.modules, {"daytona": daytona, "daytona.v2": api, "daytona.v2.errors": errors})
+        modules.start()
+        self.addCleanup(modules.stop)
+        self.github, self.daytona = Mock(), Mock()
+        self.github.call.return_value = {"runner": {"id": 7}, "encoded_jit_config": "fixture"}
+        self.github.runners.return_value = {}
+        self.daytona.search.return_value = SimpleNamespace(items=[], total=0)
+        args = SimpleNamespace(run_id=1, attempt=1, runner_group=None, image="fixture-image")
+        self.p = Provisioner(self.github, self.daytona, args, REPO, "jobs")
+        self.addCleanup(self.p.pool.shutdown)
+        self.p.seeds = Mock(return_value=[])
+        self.p.delete_token = Mock(return_value="fixture-token")
+        self.p.stop_launches.wait = Mock(return_value=False)  # no retry sleep
+        self.runner = Runner("dt-1-1-1")
+        self.p.runners[self.runner.name] = self.runner
+
+    def sandbox(self, state="queued", name=None, labels=None, forked_from=None):
+        box = Mock(id="fixture-sandbox", state=state, labels=labels or {}, forked_from=forked_from)
+        box.name = name or self.runner.name
+        box.wait.side_effect = lambda *, until, timeout: setattr(box, "state", until)
+        box.start.side_effect = lambda **kwargs: setattr(box, "state", "started")
+        box.process.run.return_value = SimpleNamespace(exit_code=0, stderr="")
+        return box
+
+    def parent(self, name="seed"):
+        return Mock(id=name, labels={"generation": "1", "disk": "20"})
+
+    def jit_calls(self):
+        return [c for c in self.github.call.call_args_list if c.args and c.args[0] == "POST"]
+
+    def test_create_uncertain_replays_same_key_and_args_then_registers(self):
+        box = self.sandbox()
+        self.daytona.create.side_effect = [ConnectionError("response lost"), box]
+        self.p.launch(self.runner)
+        a, b = self.daytona.create.call_args_list
+        self.assertEqual(a, b)
+        self.assertEqual(a.kwargs["idempotency_key"], submission_key("dt-1-1-1", "create"))
+        self.assertEqual(a.kwargs["resources"]["memory_mib"], 32 * 1024)
+        self.assertIs(self.runner.sandbox, box)
+        self.assertFalse(self.runner.launching)
+        self.assertEqual(len(self.jit_calls()), 1)
+        box.delete.assert_not_called()
+
+    def test_fork_uncertain_replays_same_source_key_and_bounded_start(self):
+        box, parent = self.sandbox(), self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.side_effect = [ClientTimeoutError(), box]
+        self.p.launch(self.runner)
+        a, b = parent.fork.call_args_list
+        self.assertEqual(a, b)
+        self.assertEqual(a.kwargs["idempotency_key"], submission_key("dt-1-1-1", "fork", "seed"))
+        self.p.seeds.assert_called_once()
+        box.start.assert_called_once()
+        start = box.start.call_args.kwargs
+        self.assertLessEqual(start["timeout"], 30)
+        self.assertGreater(start["queue_timeout_seconds"], 0)
+        self.assertLessEqual(start["queue_timeout_seconds"], 570)
+        self.assertEqual(len(self.jit_calls()), 1)
+
+    def test_ambiguous_fork_then_not_found_does_not_reselect_or_cold_create(self):
+        parent = self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.side_effect = [ConnectionError(), NotFoundError()]
+        with patch("provision.time.sleep"):
+            self.p.launch(self.runner)
+        self.p.seeds.assert_called_once()
+        self.daytona.create.assert_not_called()
+        self.assertTrue(self.runner.uncertain)
+        self.assertIn(self.runner.name, self.p.unresolved)
+        self.assertTrue(self.p.stop_launches.is_set())
+        self.assertEqual(self.jit_calls(), [])
+
+    def test_definite_missing_parent_can_reselect_before_any_uncertainty(self):
+        box, old, new = self.sandbox(), self.parent("old"), self.parent("new")
+        self.p.seeds.side_effect = [[old], [new]]
+        old.fork.side_effect = NotFoundError()
+        new.fork.return_value = box
+        self.p.launch(self.runner)
+        old.fork.assert_called_once()
+        new.fork.assert_called_once()
+        self.assertEqual(old.fork.call_args.kwargs["idempotency_key"], submission_key("dt-1-1-1", "fork", "old"))
+        self.assertEqual(new.fork.call_args.kwargs["idempotency_key"], submission_key("dt-1-1-1", "fork", "new"))
+        self.daytona.create.assert_not_called()
+        self.assertEqual(len(self.jit_calls()), 1)
+
+    def test_fork_conflict_does_not_change_parent_or_fall_back_to_create(self):
+        parent = self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.side_effect = ConflictError()
+        with patch("provision.time.sleep"):
+            self.p.launch(self.runner)
+        self.p.seeds.assert_called_once()
+        parent.fork.assert_called_once()
+        self.daytona.create.assert_not_called()
+        self.assertTrue(self.runner.uncertain)
+        self.assertTrue(self.p.stop_launches.is_set())
+
+    def test_submission_keys_are_stable_bounded_and_distinct(self):
+        create = submission_key(self.runner.name, "create")
+        self.assertEqual(create, submission_key(self.runner.name, "create"))
+        fork = submission_key(self.runner.name, "fork", "seed")
+        self.assertNotEqual(create, fork)
+        self.assertNotEqual(fork, submission_key(self.runner.name, "fork", "other"))
+        self.assertLessEqual(len(submission_key(self.runner.name, "fork", "p" * 256)), 256)
+
+    def test_accepted_fork_failed_wait_deletes_known_handle(self):
+        box, parent = self.sandbox("error"), self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.return_value = box
+        box.wait.side_effect = RuntimeError("terminal")
+        self.p.launch(self.runner)
+        self.assertIs(self.runner.sandbox, box)
+        box.delete.assert_called_once_with(timeout=60)
+        box.start.assert_not_called()
+        self.assertEqual(self.jit_calls(), [])
+
+    def test_start_client_timeout_observes_accepted_start_without_resubmitting(self):
+        box, parent = self.sandbox(), self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.return_value = box
+        box.start.side_effect = RequestTimeoutError()
+        self.p.launch(self.runner)
+        box.start.assert_called_once()
+        self.assertEqual([c.kwargs["until"] for c in box.wait.call_args_list], ["stopped", "started"])
+        self.assertEqual(len(self.jit_calls()), 1)
+
+    def test_fork_terminal_start_does_not_submit_start_again(self):
+        box, parent = self.sandbox(), self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.return_value = box
+        box.start.side_effect = ConflictError("terminal")
+        self.p.launch(self.runner)
+        box.start.assert_called_once()
+        box.delete.assert_called_once_with(timeout=60)
+        self.assertEqual(self.jit_calls(), [])
+
+    def test_cancel_during_create_saves_late_handle_and_deletes_without_jit(self):
+        box = self.sandbox()
+        def accepted(*args, **kwargs):
+            self.p.stop()
+            return box
+        self.daytona.create.side_effect = accepted
+        self.p.launch(self.runner)
+        self.assertIs(self.runner.sandbox, box)
+        box.delete.assert_called_once_with(timeout=60)
+        self.assertEqual(self.jit_calls(), [])
+
+    def test_cancel_during_queued_start_deletes_known_handle_without_jit(self):
+        box, parent = self.sandbox(), self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.return_value = box
+        def cancelled(**kwargs):
+            self.p.stop()
+            raise RequestTimeoutError()
+        box.start.side_effect = cancelled
+        self.p.launch(self.runner)
+        box.start.assert_called_once()
+        box.delete.assert_called_once_with(timeout=60)
+        self.assertEqual(self.jit_calls(), [])
+
+    def test_cancel_before_jit_authorization_does_not_register(self):
+        box = self.sandbox()
+        self.daytona.create.return_value = box
+        self.p.delete_token.side_effect = lambda *args: self.p.stop()
+        self.p.launch(self.runner)
+        self.assertEqual(self.jit_calls(), [])
+        box.delete.assert_called_once_with(timeout=60)
+
+    def test_wait_timeout_retries_observation_not_create(self):
+        box = self.sandbox()
+        self.daytona.create.return_value = box
+        box.wait.side_effect = [RequestTimeoutError(), None]
+        box.state = "started"
+        self.p.launch(self.runner)
+        self.daytona.create.assert_called_once()
+        self.assertEqual(box.wait.call_count, 2)
+        self.assertEqual(len(self.jit_calls()), 1)
+
+    def test_uncertain_create_late_exact_owned_sandbox_is_deleted(self):
+        box = self.sandbox(labels={"aomi-ci": "runner", "repo": "product-mono", "run": "1",
+                                   "attempt": "1", "mode": "jobs"})
+        self.daytona.create.side_effect = ConnectionError()
+        self.daytona.search.side_effect = [SimpleNamespace(items=[]), SimpleNamespace(items=[box])]
+        with patch("provision.time.sleep"):
+            self.p.launch(self.runner)
+        self.assertEqual(self.daytona.create.call_count, 3)
+        box.delete.assert_called_once_with(timeout=60)
+        self.assertFalse(self.p.stop_launches.is_set())
+        self.assertEqual(self.p.unresolved, {})
+        self.assertEqual(self.jit_calls(), [])
+
+    def test_uncertain_foreign_exact_name_is_never_deleted_and_fences_admission(self):
+        box = self.sandbox(labels={"aomi-ci": "runner", "repo": "foreign"})
+        self.daytona.create.side_effect = ConnectionError()
+        self.daytona.search.return_value = SimpleNamespace(items=[box])
+        self.p.launch(self.runner)
+        box.delete.assert_not_called()
+        self.assertTrue(self.p.stop_launches.is_set())
+        self.assertIn(self.runner.name, self.p.unresolved)
+        self.p.reserve()
+        self.assertEqual(self.daytona.create.call_count, 3)
+
+    def test_uncertain_fork_needs_exact_name_and_matching_source_without_conflicting_labels(self):
+        parent = self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.side_effect = ConnectionError()
+        owned = self.sandbox(forked_from=parent.id)
+        lookalike = self.sandbox(name=self.runner.name + "0", forked_from=parent.id)
+        self.daytona.search.return_value = SimpleNamespace(items=[lookalike, owned])
+        self.p.launch(self.runner)
+        owned.delete.assert_called_once_with(timeout=60)
+        lookalike.delete.assert_not_called()
+        self.assertFalse(self.p.stop_launches.is_set())
+
+    def test_uncertain_fork_with_conflicting_owner_is_not_deleted(self):
+        parent = self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.side_effect = ConnectionError()
+        foreign = self.sandbox(forked_from=parent.id, labels={"repo": "foreign"})
+        self.daytona.search.return_value = SimpleNamespace(items=[foreign])
+        self.p.launch(self.runner)
+        foreign.delete.assert_not_called()
+        self.assertTrue(self.p.stop_launches.is_set())
+
+    def test_recovered_handle_is_retained_when_deletion_fails(self):
+        box = self.sandbox(labels={"aomi-ci": "runner", "repo": "product-mono", "run": "1",
+                                   "attempt": "1", "mode": "jobs"})
+        self.daytona.create.side_effect = ConnectionError()
+        self.daytona.search.return_value = SimpleNamespace(items=[box])
+        box.delete.side_effect = [RequestTimeoutError(), None]
+        self.p.launch(self.runner)
+        self.assertEqual(self.p.unresolved[self.runner.name].recovered, [box])
+        self.daytona.search.reset_mock()
+        self.daytona.search.return_value = SimpleNamespace(items=[])
+        self.p.retire(self.runner)
+        self.daytona.search.assert_not_called()
+        self.assertEqual(box.delete.call_count, 2)
+        self.assertNotIn(self.runner.name, self.p.unresolved)
+
+    def test_unknown_submission_error_is_treated_as_uncertain(self):
+        self.daytona.create.side_effect = ValueError("unexpected response")
+        with patch("provision.time.sleep"):
+            self.p.launch(self.runner)
+        self.assertTrue(self.runner.uncertain)
+        self.assertTrue(self.p.stop_launches.is_set())
+        self.assertIn(self.runner.name, self.p.unresolved)
+
+    def test_delete_error_retains_cleanup_identity_and_fences_admission(self):
+        box = self.sandbox()
+        self.daytona.create.return_value = box
+        box.wait.side_effect = RuntimeError("terminal")
+        box.delete.side_effect = RequestTimeoutError()
+        self.p.launch(self.runner)
+        self.assertIs(self.p.unresolved[self.runner.name].sandbox, box)
+        self.assertTrue(self.p.stop_launches.is_set())
+
+    def test_capacity_includes_queued_and_local_unseen_without_double_count(self):
+        visible = self.sandbox()
+        self.runner.sandbox = visible
+        unseen = Runner("dt-1-1-2", launching=False, sandbox=Mock(id="not-yet-indexed"))
+        self.p.runners[unseen.name] = unseen
+        self.daytona.search.return_value = SimpleNamespace(items=[visible], total=1)
+        self.assertEqual(self.p.active_sandboxes(), 2)
+        self.assertIn("queued", self.daytona.search.call_args.kwargs["states"])
+
+    def test_completed_seed_still_seals_successful_runner(self):
+        self.p.mode = "seed"
+        self.p.label = SEED_LABEL
+        self.runner.launching = False
+        self.runner.sandbox = self.sandbox("started")
+        self.github.runners.return_value = {self.runner.name: {"status": "online", "busy": False}}
+        self.github.call.side_effect = [run(path=SEED, event="push", branch="main", status="completed"),
+                                        {"jobs": [job(SEED_LABEL, "completed") | {
+                                            "runner_name": self.runner.name, "conclusion": "success"}]}]
+        with patch("provision.time.monotonic", side_effect=[0, 3600, 3600]), \
+                patch.object(self.p, "seal", return_value=True) as seal:
+            self.assertEqual(self.p.serve(), 0)
+        seal.assert_called_once_with(self.runner)
+        self.assertNotIn(self.runner.name, self.p.runners)
+
+    def test_overdue_offline_runner_is_retired_only_after_launch_returns(self):
+        self.runner.created = time.monotonic() - 1000
+        self.runner.ready_at = time.monotonic() - 1000
+        self.runner.launching = False
+        self.github.runners.return_value = {self.runner.name: {"status": "offline", "busy": False}}
+        self.github.call.side_effect = [run(), {"jobs": [job(LABEL)]}, run(status="completed")]
+        with patch("provision.time.sleep"), patch.object(self.p, "retire") as retire:
+            self.assertEqual(self.p.serve(), 0)
+            self.p.pool.shutdown(wait=True)
+        retire.assert_called_once_with(self.runner)
+        self.daytona.create.assert_not_called()
+
+    def test_aged_launch_is_not_retired_by_main_loop(self):
+        self.runner.created = time.monotonic() - 1000
+        self.github.call.side_effect = [run(), {"jobs": [job(LABEL)]}, run(status="completed")]
+        with patch("provision.time.sleep"), patch.object(self.p, "retire") as retire:
+            self.assertEqual(self.p.serve(), 0)
+        retire.assert_not_called()
+        self.daytona.create.assert_not_called()
 
 
 if __name__ == "__main__":
