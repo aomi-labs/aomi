@@ -856,11 +856,25 @@ describe("wallet observation coverage", () => {
         },
       })),
     };
-    render(<PortfolioPage />);
+    const names = FIXTURE_WALLETS.slice(0, 2).map((wallet) => wallet.name);
+    const view = render(<PortfolioPage />);
     expect(screen.queryByText(/data for/)).toBeNull();
     click("Balance details");
-    expect(screen.getAllByText(/data for/)).toHaveLength(1);
-    expect(screen.getByText(/^Partial data for .+, .+/)).toBeVisible();
+    expect(screen.getByText(/data for/)).toHaveTextContent(
+      "Partial data for " + names.join(", "),
+    );
+    view.unmount();
+    api = {
+      wallets: FIXTURE_WALLETS.slice(0, 2).map((wallet) => ({
+        ...wallet,
+        name: "Rabby",
+      })),
+    };
+    render(<PortfolioPage />);
+    click("Balance details");
+    expect(screen.getByText(/data for/)).toHaveTextContent(
+      /^Partial data for Rabby 0x\S+, Rabby 0x\S+$/,
+    );
   });
 });
 

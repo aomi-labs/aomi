@@ -156,8 +156,9 @@ function useObservationWarnings(view: PortfolioView | null) {
   const [, tick] = useState(0);
   const now = Math.floor(Date.now() / 1000);
   let next = Infinity;
-  const wallets = new Map<string, Set<string>>();
-  for (const { wallet, address, observation } of view?.observations ?? []) {
+  const problems = new Map<string, Map<string, string>>();
+  const observations = view?.observations ?? [];
+  for (const { wallet, address, observation } of observations) {
     const { state, fresh_until } = observation;
     if (
       (state === "fresh" || state === "confirmed_zero") &&
@@ -173,8 +174,20 @@ function useObservationWarnings(view: PortfolioView | null) {
         : state === "partial"
           ? "Partial data"
           : "Stale data";
-    const names = wallets.get(problem) ?? new Set();
-    wallets.set(problem, names.add(wallet.name || shortAddress(address)));
+    const { id, name } = wallet;
+    const shared = observations.some(
+      (other) => other.wallet.id !== id && other.wallet.name === name,
+    );
+    const names = problems.get(problem) ?? new Map<string, string>();
+    problems.set(
+      problem,
+      names.set(
+        id,
+        name && !shared
+          ? name
+          : `${name ?? ""} ${shortAddress(address)}`.trim(),
+      ),
+    );
   }
   useEffect(() => {
     if (!Number.isFinite(next)) return;
@@ -184,8 +197,8 @@ function useObservationWarnings(view: PortfolioView | null) {
     );
     return () => clearTimeout(timer);
   }, [next]);
-  return [...wallets].map(
-    ([problem, names]) => problem + " for " + [...names].join(", "),
+  return [...problems].map(
+    ([problem, names]) => problem + " for " + [...names.values()].join(", "),
   );
 }
 
