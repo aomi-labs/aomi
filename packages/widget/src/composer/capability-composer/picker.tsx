@@ -1,4 +1,5 @@
 "use client";
+import { serviceName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import { cn } from "@/lib/cn";
 import { MenuLabel, MenuRowBody, menuRowClass } from "@/ui/aomi/menu";
@@ -124,18 +125,24 @@ export function TokenRowBody({
 }
 
 /** A "$" row for a portfolio position: its mark, title and "kind ·
- * package · value", its chain's mark at the end. No noun pill: the group
- * label says it. */
+ * package · value", with its location at the end. */
 function PositionRowBody({ item }: { item: PickerItem }) {
-  const Chain = traceIcon(`chain:${item.position!.chain}`);
+  const { chain, location } = item.position!;
+  const Place = traceIcon(
+    location ? `package:${location.package}` : `chain:${chain}`,
+  );
   return (
     <MenuRowBody
       label={item.label}
       detail={item.description}
       leading={<item.Icon />}
       trailing={
-        <span title={tokenChainLabel(item.position!.chain)}>
-          <Chain className="size-3" />
+        <span
+          title={
+            location ? serviceName(location) : tokenChainLabel(chain ?? "")
+          }
+        >
+          <Place className="size-3" />
         </span>
       }
     />

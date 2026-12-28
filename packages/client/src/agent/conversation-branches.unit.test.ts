@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Event, MessageEvent } from "./types";
 import {
   conversationMessages,
+  projectCommitEvent,
   projectConversationEvents,
 } from "../session/conversation";
 
@@ -56,6 +57,62 @@ const branch: Event = {
 };
 
 describe("durable conversation branches", () => {
+  it("links the host admission and ignores package JSON and display icons", () => {
+    const owners = new Map<string, string>();
+    const event: MessageEvent = {
+      ...message(5, "selected", "agent", ""),
+      tool_name: "lighter_connect",
+      tool_result: [
+        "Sign",
+        JSON.stringify({
+          status: "pending_approval",
+          commits: [
+            {
+              commit_id: "a",
+              review: {
+                request: { type: "sign", executionKind: "evm_message" },
+              },
+            },
+          ],
+        }),
+      ],
+    };
+    projectCommitEvent(event, owners);
+    expect(owners.size).toBe(0);
+    event.display = {
+      icon: "glyph:sign",
+      tier: 1,
+      title: { source: "model", running: "Connecting", done: "Connected" },
+      chips: [],
+    };
+    // An empty controller would throw if this path attempted to ingest.
+    projectCommitEvent(event, owners, {} as never);
+    expect(owners.size).toBe(0);
+    projectCommitEvent(
+      {
+        ...event,
+        type: "commit_admitted",
+        commit_id: "a",
+        operation_id: "a",
+        wait: "signature",
+      },
+      owners,
+    );
+    expect(owners.get("broadcast-terminal:a")).toBe("selected");
+    projectCommitEvent(
+      {
+        ...event,
+        turn_id: "later",
+        tool_result: [
+          "Receipt",
+          JSON.stringify({ commit_id: "b", status: "success" }),
+        ],
+      },
+      owners,
+    );
+    expect(owners.size).toBe(1);
+  });
+
   it("removes a wallet callback and its late events only with the replaced turn", () => {
     const callback = "broadcast-terminal:old-batch";
     const events = [

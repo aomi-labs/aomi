@@ -1,3 +1,5 @@
+import type { AomiServiceLocation } from "@aomi-labs/client";
+import { ServiceMark } from "@/icons/service-mark";
 import { cn } from "@/lib/cn";
 import {
   DotsThreeIcon,
@@ -22,7 +24,7 @@ export function BrandMark({
   box = 32,
   dim = false,
 }: {
-  brand: string;
+  brand: string | AomiServiceLocation;
   dot?: "on" | "off";
   /** Greyed out, e.g. a paused wallet. */
   dim?: boolean;
@@ -30,7 +32,8 @@ export function BrandMark({
   box?: number;
 }) {
   const agent = brand === AGENT_WALLET;
-  const key = agent ? null : resolveWalletBrandKey(brand);
+  const key =
+    agent || typeof brand !== "string" ? null : resolveWalletBrandKey(brand);
   return (
     <span
       className={cn(
@@ -40,7 +43,14 @@ export function BrandMark({
       style={{ width: box, height: box }}
       data-wallet-brand={agent ? "agent" : (key ?? undefined)}
     >
-      {agent ? (
+      {typeof brand !== "string" ? (
+        <span
+          className={cn("flex", dim && "opacity-40")}
+          style={{ width: size, height: size }}
+        >
+          <ServiceMark location={brand} className="size-full" />
+        </span>
+      ) : agent ? (
         <AomiMark size={Math.max(12, size - 2)} className="text-aomi-fg" />
       ) : key ? (
         <WalletMark name={key} size={size} />

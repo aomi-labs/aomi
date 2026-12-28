@@ -5,7 +5,7 @@ import type { CommitHandle, CommitReview, CommitView } from "@aomi-labs/client";
 import { isMessageReview, projectCommitLifecycle } from "@aomi-labs/client";
 import {
   faceOf,
-  messageChainId,
+  messageCard,
   type ActivityTransaction,
 } from "@/sidebar/activity/model";
 import { svmTransactionLabel } from "@/sidebar/activity/transaction-label";
@@ -51,11 +51,7 @@ export function commitTransactions(
               ...base,
               id: `commit:${view.commit_id}`,
               family: view.chain_family,
-              label: review.description || "Sign message",
-              kind: "message",
-              ...(view.chain_family === "svm"
-                ? { cluster: view.chain_ref }
-                : { chainId: messageChainId(view) }),
+              ...messageCard(review, view),
             },
           ]
         : [];

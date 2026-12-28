@@ -1875,7 +1875,7 @@ describe("portal surface: the backend bearer says who is calling", () => {
 
 describe("portal surface: wallets, agent wallets and connection ask modes", () => {
   const READS = ["/v1/account/wallets", "/v1/account/agent-wallets", "/v1/account/agent-wallets/g-1/balances"];
-  const WRITES = [
+  const PORTAL_ONLY = [
     ["POST", "/v1/account/agent-wallets/g-1/withdraw"],
     ["PUT", "/v1/account/pause-all"],
     ["PUT", "/v1/account/connection-settings/portal"],
@@ -1915,7 +1915,7 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
     },
   );
 
-  it.each(WRITES)(
+  it.each(PORTAL_ONLY)(
     "lets only a signed-in portal session %s %s",
     async (method, path) => {
       const ok = await call("portal user", method, path);
@@ -1938,7 +1938,7 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
           { error: "portal_session_required" },
         ]);
       }
-      // An OAuth grant never reaches a portal-only write.
+      // An OAuth grant never reaches a Portal-only route.
       expect((await call("OAuth user", method, path)).status).toBe(401);
       expect(seen).toHaveLength(1);
     },

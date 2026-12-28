@@ -65,7 +65,7 @@ function askModeOptions(
       {
         id: "ask_client",
         label: "Ask",
-        description: "You approve each trade",
+        description: "You approve each action",
         Icon: UserCheckIcon,
       },
       instant,
@@ -74,13 +74,13 @@ function askModeOptions(
     {
       id: "ask_aomi",
       label: "Ask",
-      description: "You approve each trade in Aomi",
+      description: "You approve each action in Aomi",
       Icon: UserCheckIcon,
     },
     {
       id: "ask_client",
       label: `Ask in ${client}`,
-      description: `${client} can approve its own trades`,
+      description: `${client} can approve its own actions`,
       Icon: SealCheckIcon,
     },
     instant,
@@ -102,7 +102,7 @@ export function AskModeSelect({
   client: string;
   askMode: AomiAskMode;
   portal?: boolean;
-  /** Every trade waits for the owner: the ask mode is fixed at Ask. */
+  /** Every action waits for the owner: the ask mode is fixed at Ask. */
   askOnly?: boolean;
   disabled?: boolean;
   onChange: (askMode: AomiAskMode) => void;
@@ -127,7 +127,7 @@ export function AskModeSelect({
       value={current.id}
       groups={[
         {
-          label: `Trades from ${wallet}`,
+          label: `Approvals for ${wallet}`,
           options: options.map(({ id, label, description, Icon }) => ({
             id,
             label,

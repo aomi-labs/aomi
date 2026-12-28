@@ -26,7 +26,7 @@ function walletViewRows(
   entries: readonly AomiAccountWallet[],
 ): WalletViewRow[] {
   const rows: WalletViewRow[] = agents
-    .filter((wallet) => wallet.archived_at === null)
+    .filter((wallet) => wallet.archived_at === null && !wallet.delegation)
     .map((wallet) => ({
       id: wallet.id,
       name: wallet.name,

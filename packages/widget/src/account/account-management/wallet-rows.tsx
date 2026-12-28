@@ -9,7 +9,7 @@ import {
   SlidersHorizontalIcon,
   TrashIcon,
 } from "@/icons/ui-icons";
-import { shortAddress } from "@aomi-labs/client";
+import { shortAddress, type AomiServiceLocation } from "@aomi-labs/client";
 import { aomiButton } from "@/ui/aomi/button";
 import { CopiedIcon } from "@/ui/aomi/copy-button";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
@@ -97,11 +97,20 @@ export function WalletLine({
   pending,
   onActivate,
   onVerify,
+  onSelect,
+  detail,
+  title,
 }: Pick<WalletRowHandlers, "pending" | "onActivate" | "onVerify"> & {
   rows: WalletRow[];
   name: string;
-  brand: string;
+  brand: string | AomiServiceLocation;
   email?: string;
+  /** Open the row, e.g. a service account's Manage sheet, instead of using it. */
+  onSelect?: () => void;
+  /** Shown in place of the addresses. */
+  detail?: ReactNode;
+  /** Shown in place of the name, which still labels its buttons. */
+  title?: string;
   /** Before the buttons, e.g. Paused. */
   state?: ReactNode;
   /** Greys the mark, e.g. a paused wallet. */
@@ -118,12 +127,16 @@ export function WalletLine({
     busy ||
     rows.some((row) => row.activating || pending?.endsWith(`:${row.key}`));
   const step = rest.map(pendingHint).find(Boolean);
-  const click = unlinked
-    ? onVerify
-    : !active && rest.length && onActivate
-      ? () => onActivate(rest)
-      : undefined;
-  const short = rows.length === 1 ? ` ${shortAddress(rows[0]!.address)}` : "";
+  const click = onSelect
+    ? onSelect
+    : unlinked
+      ? onVerify
+      : !active && rest.length && onActivate
+        ? () => onActivate(rest)
+        : undefined;
+  // A detail line replaces the addresses, so labels name the wallet only.
+  const short =
+    !detail && rows.length === 1 ? ` ${shortAddress(rows[0]!.address)}` : "";
   // Part of a wallet: the other family may already use another one.
   const uses: MenuItem[] =
     rows.length > 1 && onActivate
@@ -156,7 +169,7 @@ export function WalletLine({
         <button
           type="button"
           data-row-main
-          aria-label={`${unlinked ? "Verify" : "Use"} ${name}${short}`}
+          aria-label={`${onSelect ? "Manage" : unlinked ? "Verify" : "Use"} ${name}${short}`}
           disabled={locked}
           onClick={click}
           className="absolute inset-0 outline-none disabled:cursor-default"
@@ -173,11 +186,12 @@ export function WalletLine({
           }
         />
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="type-row truncate">{name}</span>
+          <span className="type-row truncate">{title ?? name}</span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-0.5">
-            {rows.map((row) => (
-              <Address key={row.key} row={row} tagged={rows.length > 1} />
-            ))}
+            {detail ??
+              rows.map((row) => (
+                <Address key={row.key} row={row} tagged={rows.length > 1} />
+              ))}
             {email ? (
               <span className="type-meta text-aomi-muted truncate">
                 {email}
@@ -203,7 +217,7 @@ export function WalletLine({
           >
             Verify
           </button>
-        ) : click ? (
+        ) : click && !onSelect ? (
           <span
             data-hint
             className="type-meta text-aomi-muted hidden items-center gap-0.5 whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-has-[[data-row-main]:focus-visible]:opacity-100 pointer-fine:inline-flex"
