@@ -1,4 +1,8 @@
-import { CHAINS_BY_ID, normalizeSolanaCluster } from "@aomi-labs/client";
+import {
+  CHAINS_BY_ID,
+  isTestnetChain,
+  normalizeSolanaCluster,
+} from "@aomi-labs/client";
 import {
   gnosis,
   katana,
@@ -7,6 +11,21 @@ import {
   worldchain,
   zkSync,
 } from "viem/chains";
+
+/**
+ * The networks a list shows: main networks only, unless there are no others.
+ * A testnet appears where it is in use (a transaction, a chosen network) or
+ * searched for, never as one more entry to read past.
+ */
+export function mainNetworks<T>(
+  networks: readonly T[],
+  name: (network: T) => string,
+): T[] {
+  const main = networks.filter(
+    (network) => !isTestnetChain({ id: 0, name: name(network) }),
+  );
+  return main.length ? main : [...networks];
+}
 
 // Additional package and explorer networks. These do not enable wallet
 // execution. A network with no single known fee token gets no gas label.

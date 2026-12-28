@@ -1,9 +1,9 @@
 // The edge Worker in front of a Portal under browser test, the way Cloudflare
 // routes it in production: the Worker (apps/edge under `wrangler dev --local`)
 // answers the portal host's /api/*, /v1/* and /.well-known/* paths, sign-in
-// included, against the test database; every other path reaches the portal's
-// pages directly. One public origin, host-only cookies, the Worker as the only
-// server.
+// included, against the test database, and serves `/` and `/start`; every other
+// path reaches the portal's pages directly. One public origin, host-only
+// cookies, the Worker as the only server.
 import { spawn, type ChildProcess } from "node:child_process";
 import {
   createServer,
@@ -21,11 +21,12 @@ import { BROWSER_TEST_AUTH_SECRET } from "./portal-env";
 
 export const EDGE_ROOT = fileURLToPath(new URL("../../apps/edge/", import.meta.url));
 
-/** The portal-host paths Cloudflare routes to the Worker (each environment's EDGE_ROUTES). */
+/** The paths this router sends to the Worker. Hosted environments send it the whole host. */
 export const EDGE_PORTAL_PATHS: readonly RegExp[] = [
   /^\/api(?:\/|$)/,
   /^\/v1(?:\/|$)/,
   /^\/\.well-known(?:\/|$)/,
+  /^\/(?:start)?$/,
 ];
 
 export function routedToEdge(pathname: string): boolean {

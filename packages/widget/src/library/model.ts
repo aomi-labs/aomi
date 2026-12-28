@@ -1,3 +1,4 @@
+import { mainNetworks } from "@/controls/network-metadata";
 import { tagIcon } from "@/icons/tag-icons";
 import type {
   AomiPackage,
@@ -277,12 +278,15 @@ function ordered(ids: Iterable<string>, order: Record<string, unknown>) {
   );
 }
 
-/** The network filter: the chains this host serves, as the rows name them
- * (the host keeps only served ones). A wildcard row adds no row of its own:
- * it counts under each served chain of its family. */
+/** The network filter: the main networks this host serves, as the rows name
+ * them (the host keeps only served ones). A wildcard row adds no row of its
+ * own: it counts under each served chain of its family. */
 export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
-  const named = rows.flatMap((row) =>
-    row.chains.filter((name) => !wildcardFamily(name)).map(packageChainKey),
+  const named = mainNetworks(
+    rows.flatMap((row) =>
+      row.chains.filter((name) => !wildcardFamily(name)).map(packageChainKey),
+    ),
+    (name) => name,
   );
   // A Solana wildcard alone still offers Solana (mainnet) to filter by.
   const solana =
