@@ -19,16 +19,27 @@ export function usePortalPage(): AomiPage {
   }, [route, thread, tab, id]);
 }
 
-/** Goes to a page and keeps the query, such as `?agent=`. */
+/** Whether the URL is `/start`, New chat with guest onboarding. */
+export function useOnStart() {
+  return useMatches({
+    select: (matches) => matches.at(-1)?.routeId === "/_app/start",
+  });
+}
+
+/**
+ * Goes to a page and keeps the query, such as `?agent=`. Only a chat started
+ * in onboarding is `guided`; every other move leaves onboarding.
+ */
 export function useGoToPage() {
   const router = useRouter();
   return useCallback(
-    (page: AomiPage, replace = false, onboarding?: "0" | "1") => {
+    (page: AomiPage, replace = false, guided = false) => {
       const options = {
-        search:
-          onboarding === undefined
-            ? true
-            : (last: object) => ({ ...last, onboarding }),
+        search: (last: object) => ({
+          ...last,
+          onboarding: guided ? "1" : undefined,
+          show: undefined,
+        }),
         replace,
       } as const;
       if (page.name === "portfolio")
@@ -67,7 +78,7 @@ export function useSetSearch() {
 
 /** The chat a path names, `null` for New chat, `undefined` for another page. */
 function chatIn(path: string) {
-  if (path === "/") return null;
+  if (path === "/" || path === "/start") return null;
   const id = /^\/chat\/([^/]+)\/?$/.exec(path)?.[1];
   return id && decodeURIComponent(id);
 }
@@ -188,7 +199,7 @@ export function ChatUrl({
     go(
       { name: "chat", thread: saved ?? undefined },
       true,
-      saved && guided ? "1" : undefined,
+      Boolean(saved && guided),
     );
   }, [
     ready,

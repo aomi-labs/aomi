@@ -84,6 +84,11 @@ export function PrivacyPolicy() {
               </a>{" "}
               or your browser&apos;s privacy settings.
             </p>
+            <p className="text-muted-foreground mt-3">
+              We also set a cookie that remembers this browser has used Aomi, so
+              the introduction for new visitors is not shown again. It holds no
+              identifier and lasts up to 400 days after your last visit.
+            </p>
           </section>
 
           <section className="mb-10">

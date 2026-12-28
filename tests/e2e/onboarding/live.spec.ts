@@ -10,7 +10,7 @@ async function open(widget: WidgetPage) {
   await page.addInitScript(() =>
     localStorage.setItem("aomi-cookie-consent", "declined"),
   );
-  await page.goto("/?onboarding=1");
+  await page.goto("/start");
   await widget.ready();
   await expect(widget.messageList).toHaveAttribute("data-page", "0", {
     timeout: 15_000,

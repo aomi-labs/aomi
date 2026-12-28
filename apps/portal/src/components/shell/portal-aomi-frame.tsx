@@ -34,6 +34,7 @@ import { OverlayPortal } from "@/components/shell/overlay-portal";
 import {
   ChatUrl,
   useGoToPage,
+  useOnStart,
   usePortalPage,
   useSetSearch,
   type OpenedChat,
@@ -129,17 +130,6 @@ function PortalHeaderControls({
 type Identity =
   | NonNullable<ReturnType<typeof useRuntimeAccount>>
   | { kind: "resolving" | "error" | "visitor" };
-type Entry = "home" | "new" | "guided-thread" | "thread" | "other";
-
-function entryFor(
-  page: AomiPage,
-  agent: ReturnType<typeof useRequestedAgentConfig>,
-  flag: string | null,
-): Entry {
-  if (page.name !== "chat" || agent.agent || agent.locked) return "other";
-  if (page.thread) return flag === "1" ? "guided-thread" : "thread";
-  return flag === "0" ? "new" : "home";
-}
 
 // Tabs exchange invalidations only. Each reads its own same-origin session.
 function usePortalSession(identity: Identity) {
@@ -259,14 +249,19 @@ export function PortalAomiFrame() {
         ? { kind: "resolving" }
         : (account ?? { kind: "visitor" });
   usePortalSession(identity);
-  const flag = params.get("onboarding");
-  const entry = entryFor(page, requestedAgent, flag);
+  // Onboarding opens only at `/start` and stays with the chat started there.
+  // `/` is the ordinary home for everyone.
+  const start = useOnStart();
+  const forced = start && params.get("show") === "1";
   const eligible = identity.kind === "visitor" || identity.kind === "guest";
   const guided =
-    (entry === "home" || entry === "guided-thread") &&
-    (eligible || (flag === "1" && identity.kind === "resolving"));
+    page.name === "chat" &&
+    !requestedAgent.agent &&
+    !requestedAgent.locked &&
+    (start || (!!page.thread && params.get("onboarding") === "1")) &&
+    (eligible || identity.kind === "resolving" || forced);
   const onboarding = usePortalOnboarding(
-    guided && eligible,
+    guided && identity.kind !== "resolving",
     identity.kind === "user",
   );
   const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
@@ -406,6 +401,12 @@ export function PortalAomiFrame() {
     [],
   );
   const { revision, clearThreadUrl } = accountFrameScope;
+  // Signing in at `/start` ends onboarding there, `show=1` or not.
+  const signedInAtStart =
+    start && identity.kind === "user" && (!forced || revision > 0);
+  useEffect(() => {
+    if (signedInAtStart) go({ name: "chat" }, true);
+  }, [signedInAtStart, go]);
   const leaveLinkedChat = useEffectEvent(() => {
     if (eligible) void router.replace("/");
     else if (page.name === "chat" && page.thread) go({ name: "chat" }, true);
@@ -461,15 +462,14 @@ export function PortalAomiFrame() {
           products={DEFAULT_SIDEBAR_PRODUCTS}
           portfolio="api"
           page={page}
-          onPageChange={(next) =>
-            go(
-              next,
-              false,
-              next.name === "chat" && !next.thread && eligible
-                ? "0"
-                : undefined,
-            )
-          }
+          onPageChange={(next) => {
+            if (guided)
+              void fetch("/api/onboarding", {
+                method: "POST",
+                keepalive: true,
+              }).catch(() => {});
+            go(next);
+          }}
           apiKeyPersistence="session"
           width="100%"
           height="100%"
