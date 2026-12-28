@@ -20,7 +20,7 @@ import { activityItems, stepView } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 import { plural } from "@/lib/format";
 import { STATES } from "@/ui/aomi/states";
-import { runLabel } from "@/scheduled/inputs";
+import { runTitle } from "@/scheduled/model";
 
 /**
  * A delegated child agent, as one row of the working trace.
@@ -189,8 +189,7 @@ const toStatus = (value: unknown): TaskRunStatus | undefined => {
 const workflowLabel = (tool?: ToolCallMessagePart, live?: string) => {
   const name =
     asText(asRecord(tool?.result)?.workflow_name) || live || "Run workflow";
-  const run = asText(readArgs(tool, "", undefined)?.run);
-  return run && run !== "main" ? `${name} · ${runLabel(run)}` : name;
+  return runTitle(name, asText(readArgs(tool, "", undefined)?.run));
 };
 
 /** The public transcript records per-child status and counts, never private answers. */
