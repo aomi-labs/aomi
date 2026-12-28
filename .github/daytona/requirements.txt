@@ -1,2 +1,2 @@
-daytona==2.4.1
+daytona==2.20.0
 httpx==0.29.0
