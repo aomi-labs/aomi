@@ -81,7 +81,7 @@ it("marks a browser when a session starts, not when one ends", async () => {
 });
 
 it("marks a browser that leaves onboarding", async () => {
-  const response = await open("/api/onboarding", undefined, "POST");
+  const response = await open("/start", undefined, "POST");
   expect(response.status).toBe(204);
   expect(response.headers.get("set-cookie")).toContain(SEEN);
 });

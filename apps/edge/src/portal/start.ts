@@ -15,8 +15,12 @@ function known(request: Request): boolean {
   return SEEN.test(cookies) || SESSION.test(cookies);
 }
 
-/** Sends a known browser to the app with its query kept. `show=1` opens onboarding anyway. */
-export function skipStart(request: Request): Response | null {
+/**
+ * Sends a known browser to the app with its query kept; null opens onboarding.
+ * `show=1` opens it anyway. The page posts here when someone leaves it.
+ */
+export function answerStart(request: Request): Response | null {
+  if (request.method === "POST") return markSeen(request, new Response(null, { status: 204 }));
   const { searchParams, search } = new URL(request.url);
   if (searchParams.get("show") === "1" || !known(request)) return null;
   return new Response(null, {
@@ -25,7 +29,7 @@ export function skipStart(request: Request): Response | null {
   });
 }
 
-export function markSeen(request: Request, response: Response): Response {
+function markSeen(request: Request, response: Response): Response {
   const secure = new URL(request.url).protocol === "https:";
   const marked = new Response(response.body, response);
   appendCookie(

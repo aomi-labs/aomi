@@ -464,7 +464,7 @@ export function PortalAomiFrame() {
           page={page}
           onPageChange={(next) => {
             if (guided)
-              void fetch("/api/onboarding", {
+              void fetch("/start", {
                 method: "POST",
                 keepalive: true,
               }).catch(() => {});

@@ -346,7 +346,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     await waitFor(() => expect(frame.dataset.guided).toBe("false"));
     expect(location.pathname + location.search).toBe("/?utm_source=x");
     expect(left).toHaveBeenCalledWith(
-      "/api/onboarding",
+      "/start",
       expect.objectContaining({ method: "POST" }),
     );
   });

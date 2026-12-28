@@ -334,7 +334,7 @@ any Better Auth session cookie, whether or not the session is still valid, or
 by `aomi-seen` (`__Host-` prefixed on HTTPS, `HttpOnly`, value `1`, 400 days,
 renewed on every page load). The Edge sets `aomi-seen` when a response starts a
 session, which covers sign-in and a guest's first message, and when the page
-posts to `/api/onboarding` because someone left onboarding. Opening `/` does not
+posts to `/start` because someone left onboarding. Opening `/` does not
 set it for a new browser. It survives sign-out. `/start?show=1` skips the check
 and opens the guided page for a signed-in account too.
 
