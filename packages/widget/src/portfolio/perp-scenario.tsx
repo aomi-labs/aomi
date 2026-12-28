@@ -10,7 +10,6 @@ import {
   chainReading,
   changeTone,
   FRESH_ENOUGH_MS,
-  perpMarket,
   type PositionRow,
 } from "./model";
 
@@ -36,9 +35,7 @@ function unavailableReason({ position, chainRead }: PositionRow, now: number) {
 
 export function PerpScenario({ row }: { row: PositionRow }) {
   const { position } = row;
-  const market = perpMarket(position);
-  const mark = position.perp?.mark_usd;
-  const amount = market?.leg.amount;
+  const { market, side, size, mark_usd: mark } = position.perp ?? {};
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -50,9 +47,6 @@ export function PerpScenario({ row }: { row: PositionRow }) {
   const reason = knownTime
     ? unavailableReason(row, now)
     : "Position freshness is unknown.";
-  const ambiguous =
-    position.legs.filter((leg) => leg.role === "long" || leg.role === "short")
-      .length !== 1;
   return (
     <section className="type-meta flex flex-col gap-3 pt-4 tabular-nums">
       <h3 className="type-row">What if the mark price changes?</h3>
@@ -65,22 +59,20 @@ export function PerpScenario({ row }: { row: PositionRow }) {
           {reason} Refresh the portfolio to try again.
         </p>
       ) : !market ||
-        ambiguous ||
-        amount == null ||
-        amount <= 0 ||
+        size == null ||
+        size <= 0 ||
         mark == null ||
         mark <= 0 ||
-        !Number.isFinite(amount * mark) ||
+        !Number.isFinite(size * mark) ||
         !Number.isFinite(mark * (1 + LIMIT / 100)) ? (
         <p className="text-aomi-muted">
-          A single long or short with a known quantity and mark price is
-          required.
+          A known quantity and mark price are required.
         </p>
       ) : (
         <PriceShock
-          symbol={market.symbol}
+          symbol={market}
           mark={mark}
-          units={market.leg.role === "short" ? -amount : amount}
+          units={side === "short" ? -size : size}
         />
       )}
     </section>

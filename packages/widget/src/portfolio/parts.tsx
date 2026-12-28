@@ -42,12 +42,14 @@ import {
   activeLeg,
   legLabel,
   legSymbol,
-  perpMarket,
+  perpLeverage,
+  perpSize,
   serviceKey,
   type ChainValue,
   positionState,
   positionTitle,
   positionTotals,
+  usdOrDash,
   type PositionBreakdown,
   type PositionGroup,
   type PositionRow,
@@ -124,10 +126,10 @@ export function PositionMarkIcon({
   row: PositionRow;
   className?: string;
 }) {
+  const { location, perp, icon } = row.position;
+  if (perp && !location)
+    return <TokenMark icon={icon} symbol={perp.market} className={className} />;
   const Mark = positionMark(row.position);
-  const market = perpMarket(row.position);
-  if (!row.position.location && market?.leg && row.position.perp)
-    return <LegMark leg={market.leg} className={className} />;
   return <Mark aria-hidden className={className} />;
 }
 
@@ -135,13 +137,14 @@ export function PositionHeading({
   position,
   names,
 }: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
-  const market = perpMarket(position);
-  if (!market || !position.perp) return positionTitle(position, names);
-  const long = market.leg.role === "long";
+  const { perp } = position;
+  if (!perp) return positionTitle(position, names);
+  const long = perp.side === "long";
+  const leverage = perpLeverage(perp);
   const Arrow = long ? ArrowUpIcon : ArrowDownIcon;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {market.symbol}
+      {perp.market ?? positionTitle(position, names)}
       <span
         className={cn(
           "type-label inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 font-medium",
@@ -152,7 +155,7 @@ export function PositionHeading({
       >
         <Arrow aria-hidden className="size-3.5" />
         {long ? "Long" : "Short"}
-        {market.leverage != null && <span>{market.leverage}×</span>}
+        {leverage !== null && <span>{leverage}×</span>}
       </span>
     </span>
   );
@@ -165,10 +168,11 @@ export function PerpPnl({
   quote: PortfolioPerp;
   detailed?: boolean;
 }) {
+  const { collateral_usd: collateral, equity_usd: equity } = quote;
   const pnl =
     quote.unrealized_pnl_usd ??
-    (quote.equity_usd != null ? quote.equity_usd - quote.collateral_usd : null);
-  if (pnl === null) return null;
+    (equity != null && collateral !== null ? equity - collateral : null);
+  if (pnl === null) return detailed ? "–" : null;
   return (
     <span
       className={cn(
@@ -180,8 +184,8 @@ export function PerpPnl({
         {pnl >= 0.005 && "+"}
         {formatUsd(pnl)}
       </span>
-      {detailed && quote.collateral_usd > 0 && (
-        <span>({formatChange((100 * pnl) / quote.collateral_usd)})</span>
+      {detailed && collateral !== null && collateral > 0 && (
+        <span>({formatChange((100 * pnl) / collateral)})</span>
       )}
       {!detailed && <span>P&amp;L</span>}
     </span>
@@ -557,18 +561,18 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
 
 function PositionBalances({ group }: { group: PositionGroup }) {
   const { position } = group.wallets[0];
-  const market = perpMarket(position);
-  if (market && position.perp) {
+  const { perp } = position;
+  if (perp) {
     return (
       <div className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 items-center justify-between gap-1 border-t pt-3 tabular-nums @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:flex-col @[40rem]:items-start @[40rem]:border-0 @[40rem]:pt-0">
         <span className="type-row truncate">
-          {market.amount == null
-            ? "Size unavailable"
-            : `${detailAmount(market.amount)} ${market.symbol}`}
+          {perpSize(perp) ?? "Size unavailable"}
         </span>
-        <span className="text-aomi-muted">
-          {formatUsd(position.perp.size_usd)} size
-        </span>
+        {perp.size_usd !== null && (
+          <span className="text-aomi-muted">
+            {formatUsd(perp.size_usd)} size
+          </span>
+        )}
       </div>
     );
   }
@@ -699,7 +703,7 @@ export function PositionTile({
         )}
         <span className="type-section tabular-nums">
           {exposure
-            ? formatUsd(exposure.collateral_usd)
+            ? usdOrDash(exposure.collateral_usd)
             : group.usd === null
               ? "Not priced"
               : formatUsd(group.usd)}

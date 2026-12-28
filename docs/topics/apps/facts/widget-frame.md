@@ -206,9 +206,11 @@ React chat widget and for first-party host composition.
   even when one side has a zero balance. A tick gives an approximate price.
 - Vault Holdings shows shares and the amount per share for a single
   underlying asset. Only the underlying contributes to the total.
-- A quoted perpetual trade opens on Overview. The direction badge shows
-  size divided by collateral. The API sets the position value to the quoted
-  equity and excludes the individual legs from net worth. Net
+- A perpetual trade's market, side and size come from the API, not from its
+  legs. One with a dollar size or collateral opens on Overview. A missing
+  price or amount shows a dash, and nothing is derived from it. The direction
+  badge shows size divided by collateral. The API sets the position value to
+  the quoted equity and excludes the individual legs from net worth. Net
   P&L is equity less posted collateral, with the percentage relative to
   collateral. Liquidation distance is measured from the mark price.
   The underlying token symbol remains in Details alongside the read source,

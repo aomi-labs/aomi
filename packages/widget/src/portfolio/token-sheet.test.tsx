@@ -90,6 +90,9 @@ describe("service holdings", () => {
       kind: "perp",
       legs: [{ ...base.legs[0]!, role: "long", amount: 2, symbol: "ETH" }],
       perp: {
+        market: "ETH",
+        side: "long" as const,
+        size: 2,
         size_usd: 4000,
         collateral_usd: 200,
         mark_usd: 2000,

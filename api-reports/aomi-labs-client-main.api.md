@@ -4015,12 +4015,15 @@ export type PortfolioPackageCoverage = {
 
 // @public
 export type PortfolioPerp = {
-    size_usd: number;
-    collateral_usd: number;
+    market: string | null;
+    side: "long" | "short";
+    size: number | null;
+    size_usd: number | null;
+    collateral_usd: number | null;
     equity_usd?: number;
     unrealized_pnl_usd?: number;
-    entry_usd: number;
-    mark_usd: number;
+    entry_usd: number | null;
+    mark_usd: number | null;
     liquidation_usd: number | null;
 };
 

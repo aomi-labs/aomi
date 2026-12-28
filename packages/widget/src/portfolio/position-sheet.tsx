@@ -30,7 +30,6 @@ import {
   legLabel,
   positionSource,
   positionState,
-  perpMarket,
   positionPlace,
   positionAmount,
   isAccountHolding,
@@ -38,6 +37,7 @@ import {
   positionVerbs,
   verbPhrase,
   valueLegs,
+  usdOrDash,
   type PositionRow,
   type PositionGroup,
 } from "./model";
@@ -83,18 +83,8 @@ function groupTitle(kind: string, title: string) {
   return title;
 }
 
-function LegRow({
-  kind,
-  leg,
-  size,
-}: {
-  kind: string;
-  leg: PortfolioLeg;
-  size?: number;
-}) {
+function LegRow({ kind, leg }: { kind: string; leg: PortfolioLeg }) {
   const symbol = leg.symbol ?? shortAddress(leg.asset);
-  const usd =
-    leg.role === "long" || leg.role === "short" ? (size ?? leg.usd) : leg.usd;
   return (
     <div className="flex items-center gap-2.5 py-2.5 sm:py-2">
       <LegMark leg={leg} className="size-4 shrink-0" />
@@ -108,7 +98,7 @@ function LegRow({
         </div>
       </div>
       <span className="type-row tabular-nums">
-        {usd === null ? "Not priced" : formatUsd(usd)}
+        {leg.usd === null ? "Not priced" : formatUsd(leg.usd)}
       </span>
     </div>
   );
@@ -162,15 +152,7 @@ function Health({ health }: { health: PortfolioHealth }) {
   );
 }
 
-function Assets({
-  kind,
-  legs,
-  size,
-}: {
-  kind: string;
-  legs: PortfolioLeg[];
-  size?: number;
-}) {
+function Assets({ kind, legs }: { kind: string; legs: PortfolioLeg[] }) {
   const groups = GROUPS.map((group) => ({
     ...group,
     legs: legs
@@ -192,7 +174,7 @@ function Assets({
           </h3>
           <div className="divide-aomi-border divide-y">
             {legs.map((leg, index) => (
-              <LegRow key={index} kind={kind} leg={leg} size={size} />
+              <LegRow key={index} kind={kind} leg={leg} />
             ))}
           </div>
         </section>
@@ -337,7 +319,10 @@ function PositionBody({
 }) {
   const { position } = row;
   const { kind, health, range, perp } = position;
-  const market = perpMarket(position);
+  // A venue may give a trade no leg, or track its market with a bridged token.
+  const underlying = position.legs.find(
+    (leg) => leg.role === "long" || leg.role === "short",
+  );
   const location = position.location;
   const [tab, setTab] = useState<
     "Holdings" | "Health" | "Range" | "Overview" | "What if" | "Details"
@@ -350,7 +335,9 @@ function PositionBody({
       : kind === "concentrated" && range
         ? "Range"
         : null;
-  const overview = perp && market;
+  // Without a dollar amount the legs say more.
+  const overview =
+    perp && (perp.size_usd ?? perp.collateral_usd) !== null ? perp : null;
   const active =
     tab === "Details" || tab === facts || (tab === "What if" && kind === "perp")
       ? tab
@@ -380,7 +367,7 @@ function PositionBody({
       }
       value={
         overview && location
-          ? formatUsd(perp.size_usd)
+          ? usdOrDash(overview.size_usd)
           : positionAmount(position)
       }
       sideLabel={
@@ -389,7 +376,7 @@ function PositionBody({
       side={
         overview ? (
           <div className="type-meta ml-auto text-right">
-            <PerpPnl quote={perp} detailed />
+            <PerpPnl quote={overview} detailed />
           </div>
         ) : (
           state &&
@@ -457,7 +444,7 @@ function PositionBody({
             />
           )}
           <div className="border-aomi-border-soft border-t">
-            <Assets kind={kind} legs={position.legs} size={perp?.size_usd} />
+            <Assets kind={kind} legs={position.legs} />
             {kind === "vault" && <Shares legs={position.legs} />}
           </div>
         </>
@@ -470,7 +457,7 @@ function PositionBody({
         <PoolRange range={range} legs={position.legs} />
       )}
       {active === "Overview" && overview && (
-        <PerpOverview quote={perp} market={market} />
+        <PerpOverview quote={overview} service={!!location} />
       )}
       {active === "What if" && <PerpScenario row={row} />}
       {active === "Details" && (
@@ -488,9 +475,9 @@ function PositionBody({
           <Fact label="Protocol">
             {location?.name ?? packageName(position.package, names)}
           </Fact>
-          {market?.leg && (
+          {underlying && (
             <Fact label="Underlying token">
-              {market.leg.symbol ?? shortAddress(market.leg.asset)}
+              {underlying.symbol ?? shortAddress(underlying.asset)}
             </Fact>
           )}
           {held && position.legs.some((leg) => leg.role === "held") && (
