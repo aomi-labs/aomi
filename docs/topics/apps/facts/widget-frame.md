@@ -137,8 +137,8 @@ React chat widget and for first-party host composition.
   known holdings until the replacement arrives. Manual refresh has a 30-second
   cooldown. A confirmed transaction triggers a fresh read even during cooldown.
   Signed-in users keep watched addresses in account-scoped widget storage.
-- When the API supplies a wallet observation, the page identifies stale,
-  partial and unsupported wallets beside the known total. Retained positions
+- When the API supplies a wallet observation, Balance details names the stale,
+  partial and unsupported wallets, one line per problem. Retained positions
   stay visible. Fresh balances and confirmed zeros age after `fresh_until`
   (Unix seconds), even when the poll revision stays unchanged. An incomplete
   empty read cannot establish that the wallet holds nothing.

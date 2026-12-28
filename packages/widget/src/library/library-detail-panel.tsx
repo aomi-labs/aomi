@@ -18,6 +18,7 @@ import {
   TrashIcon,
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
+import { mainNetworks } from "@/controls/network-metadata";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
@@ -84,7 +85,8 @@ function Lines({
 }
 
 /** The chains it works on, as chips with their marks. */
-export function ChainsSection({ chains }: { chains: readonly string[] }) {
+export function ChainsSection(props: { chains: readonly string[] }) {
+  const chains = mainNetworks(props.chains, (name) => name);
   if (chains.length === 0) return null;
   return (
     <Section
@@ -305,7 +307,11 @@ export function LibraryDetailPanel({
         <div className="flex flex-1 flex-col gap-6 px-6 pt-1 pb-6">
           <header>
             <div className="flex items-start gap-3 pr-8">
-              <PackageTile id={row.id} iconUrl={packageIconUrl(row)} size="detail" />
+              <PackageTile
+                id={row.id}
+                iconUrl={packageIconUrl(row)}
+                size="detail"
+              />
               <div className="flex min-w-0 flex-col gap-0.5 pt-0.5">
                 <h2 className="type-title [overflow-wrap:anywhere]">
                   {row.display_name}
@@ -335,9 +341,7 @@ export function LibraryDetailPanel({
               <LockIcon className="text-aomi-muted size-4 shrink-0" />
               <div>
                 <span className="font-medium">Private package</span>
-                <p className="text-aomi-muted mt-1">
-                  Added with a code.
-                </p>
+                <p className="text-aomi-muted mt-1">Added with a code.</p>
               </div>
             </div>
           )}
