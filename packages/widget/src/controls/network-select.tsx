@@ -19,8 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { useAomiWalletKit } from "@/wallet/context";
-import { evmNetworkDescription } from "./network-metadata";
-import { plural } from "@/lib/format";
+import { evmNetworkDescription, mainNetworks } from "./network-metadata";
 
 export type NetworkSelectProps = {
   className?: string;
@@ -38,7 +37,6 @@ type Network = {
   Icon?: GlyphIcon;
   /** One-letter mark when no brand icon exists. */
   fallback: string;
-  isTestnet: boolean;
 };
 
 /** Logos shown in the closed pill; the rest live in the popover. */
@@ -80,7 +78,6 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         Icon: getChainIcon(chain.id),
         // One letter: two do not fit the 16–18 px circle at the label size.
         fallback: (chain.nativeCurrency?.symbol ?? chain.name).slice(0, 1),
-        isTestnet: chain.testnet === true,
       })),
       ...solanaNetworks.map((network) => ({
         key: `solana:${network.id}`,
@@ -88,13 +85,11 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         description: "L1 · SOL",
         Icon: SolanaIcon,
         fallback: "S",
-        isTestnet: network.cluster !== "solana:mainnet",
       })),
     ],
     [evmChains, solanaNetworks],
   );
-  const mainnets = networks.filter((network) => !network.isTestnet);
-  const shown = mainnets.length > 0 ? mainnets : networks;
+  const shown = mainNetworks(networks, (network) => network.name);
   // The pill always ends on Solana, when supported, so both families show.
   const solana = shown.find((network) => network.key.startsWith("solana:"));
   const stack = solana
@@ -105,7 +100,6 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         solana,
       ]
     : shown.slice(0, STACK_SIZE);
-  const testnetCount = networks.length - mainnets.length;
   const marks = stack.map((network) => (
     <span
       key={network.key}
@@ -211,11 +205,6 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
             </li>
           ))}
         </ul>
-        {testnetCount > 0 && mainnets.length > 0 && (
-          <p className="border-aomi-border-soft text-aomi-muted type-label border-t px-4 py-2">
-            Plus {plural(testnetCount, "testnet")} for trying things out.
-          </p>
-        )}
       </PopoverContent>
     </Popover>
   );

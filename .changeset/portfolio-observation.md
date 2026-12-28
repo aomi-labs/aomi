@@ -3,9 +3,9 @@
 "@aomi-labs/widget": patch
 ---
 
-Portfolio shows stale, partial and unsupported wallets beside the known total,
+Portfolio names stale, partial and unsupported wallets in Balance details,
 dates balances by the oldest successful read, and keeps raw reader errors out of
-coverage messages. A perpetual position's sheet adds a read-only What if price
+coverage messages. Network lists leave out testnets. A perpetual position's sheet adds a read-only What if price
 scenario.
 
 Chat sessions keep one ordered event ledger across Start, history, poll, stream

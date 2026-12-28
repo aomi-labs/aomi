@@ -549,6 +549,9 @@ export function LoadingPane(input: {
 }): JSX.Element;
 
 // @public
+export function mainNetworks<T>(networks: readonly T[], name: (network: T) => string): T[];
+
+// @public
 export function MarkStack(input: {
     marks: readonly ReactNode[];
     limit?: number;
