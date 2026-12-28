@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { ExtUserProvider } from "@aomi-labs/react";
 import type { AomiWalletKit } from "@/wallet/types";
@@ -139,28 +140,50 @@ function Harness({
 }
 
 describe("wallet sheet", () => {
-  it("lists every way in at once, installed wallets first, with Phantom once", () => {
+  it("lists every way in at once, each network's wallets together", () => {
     render(<Harness initial={baseKit()} />);
     expect(screen.getByText("Sign in to Aomi")).toBeInTheDocument();
-    expect(
-      screen
+    const rows = (group: string) =>
+      within(screen.getByRole("region", { name: group }))
         .getAllByRole("button")
-        .map((row) => row.textContent)
-        .filter((text) => /Privy|Rabby|Phantom|WalletConnect/.test(text ?? "")),
-    ).toEqual([
-      "PrivyEmail, Google, X or Apple",
-      "RabbyInstalledEVM",
-      "PhantomInstalledEVM/SVM",
-      "WalletConnectScan with a phone walletEVM",
-    ]);
-    expect(screen.getAllByText("Phantom")).toHaveLength(1);
-    expect(screen.getByText("EVM/SVM")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Phantom"));
+        .map((row) => row.textContent);
     expect(
-      screen.getByText("Which network do you want to use?"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Solana")).toBeInTheDocument();
+      screen.getByRole("button", { name: /Privy/ }).closest("section"),
+    ).toBeNull();
+    expect(rows("EVM networks")).toEqual([
+      "RabbyInstalled",
+      "PhantomInstalled",
+      "WalletConnectScan with a phone wallet",
+    ]);
+    expect(rows("Solana")).toEqual(["PhantomInstalled"]);
+  });
+
+  it.each([
+    ["EVM networks", "connectEvmWallet"],
+    ["Solana", "connectSolanaWallet"],
+  ] as const)(
+    "connects Phantom on %s straight from its list",
+    (group, call) => {
+      const connect = {
+        connectEvmWallet: vi.fn(async () => {}),
+        connectSolanaWallet: vi.fn(async () => {}),
+      };
+      render(<Harness initial={baseKit(connect)} />);
+      fireEvent.click(
+        within(screen.getByRole("region", { name: group })).getByText(
+          "Phantom",
+        ),
+      );
+      expect(screen.getByText("Check Phantom")).toBeInTheDocument();
+      for (const [name, spy] of Object.entries(connect))
+        expect(spy).toHaveBeenCalledTimes(name === call ? 1 : 0);
+    },
+  );
+
+  it("has no Solana list without a Solana wallet", () => {
+    render(<Harness initial={baseKit({ solanaWallets: [] })} />);
+    expect(screen.getByRole("region", { name: "EVM networks" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Solana" })).toBeNull();
   });
 
   it("adds a New agent wallet row on top when adding, which names and creates one", async () => {

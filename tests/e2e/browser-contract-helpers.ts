@@ -169,17 +169,13 @@ export async function signInThroughUi(
           response.request().method() === "POST",
       );
   await picker
+    .getByRole("region", {
+      name: input.family === "evm" ? "EVM networks" : "Solana",
+    })
     .getByRole("button", {
       name: input.family === "evm" ? /^MetaMask\b/ : /^Phantom\b/,
     })
     .click();
-  const chainPicker = page.getByRole("dialog", {
-    name: "Phantom",
-    exact: true,
-  });
-  if (input.family === "svm" && (await chainPicker.isVisible())) {
-    await chainPicker.getByRole("button", { name: /^SVM\b/ }).click();
-  }
   const signing = page.getByRole("dialog", { name: /^Check / });
   if (input.rejectSignatures) {
     await expect(signing).toBeVisible();
