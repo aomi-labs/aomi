@@ -10,6 +10,10 @@ import {
   useReplySend,
 } from "@/thread/reply-prompts";
 
+// Navigation is local to the current transcript and never posts a chat turn.
+export const GuidedQuestionSlot = createContext<HTMLElement | null>(null);
+export const ExploreIdeas = createContext<(() => void) | null>(null);
+
 export type Onboarding = {
   headline?: string;
   suggestions: readonly {
@@ -75,9 +79,9 @@ export function SignInOffer({ others = "" }: { others?: string }) {
   const blocked = useContext(ReplySendBlocked);
   const send = useReplySend();
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
-  if (!enabled || blocked || dismissed || (!mode && account?.kind !== "user"))
-    return null;
+  if (!enabled || blocked || (!mode && account?.kind !== "user")) return null;
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
+  if (dismissed) return mode ? quiet : null;
   if (!mode) {
     if (!send) return null;
     return (
@@ -117,7 +121,7 @@ export function Invite({
     onInvite(event);
   }, [onInvite, event]);
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
+    <div className="aui-guest-invite mt-4 flex flex-wrap items-center gap-2">
       <AomiButton
         variant="primary"
         className="h-10 px-5"

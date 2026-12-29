@@ -546,9 +546,11 @@ export const WorkingTrace: FC<{
 
 export const RenderedText = memo(function RenderedText({
   text: source,
+  foldDetails = false,
   streaming = false,
 }: {
   text: string;
+  foldDetails?: boolean;
   streaming?: boolean;
 }) {
   const text = useStreamingReply(source, streaming);
@@ -576,7 +578,7 @@ export const RenderedText = memo(function RenderedText({
       text={text}
       isRunning={streaming && !!text && idleText !== text}
     >
-      <MarkdownText reply />
+      <MarkdownText reply foldDetails={foldDetails} />
     </TextMessagePartProvider>
   );
 });

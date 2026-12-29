@@ -37,7 +37,11 @@ function resolvePlainLabels(node: Node) {
 
 /** Parse only text leaves and completed, bounded fences. No raw HTML pass,
  * no SVG from the model, no rewriting inside URLs or code samples. */
-export function remarkReply({ running = false, notes = false } = {}) {
+export function remarkReply({
+  running = false,
+  notes = false,
+  foldDetails = false,
+} = {}) {
   return (tree: Node, file: { value: unknown }) => {
     if (notes) return resolvePlainLabels(tree);
     const source = String(file.value);
@@ -137,6 +141,26 @@ export function remarkReply({ running = false, notes = false } = {}) {
     const prompts = takeReplyPrompts(tree, source);
     visit(tree);
     resolvePlainLabels(tree);
+    // Fold only the explanation. Keep the account benefit (last paragraph)
+    // and all verified top-level actions visible outside the disclosure.
+    if (foldDetails && tree.children?.length) {
+      const body = tree.children;
+      const benefit =
+        offer && body.at(-1)?.type === "paragraph" ? body.pop() : undefined;
+      tree.children = body.length
+        ? [
+            {
+              type: "guidedDetails",
+              data: {
+                hName: "div",
+                hProperties: { "data-guided-details": "" },
+              },
+              children: body,
+            },
+          ]
+        : [];
+      if (benefit) tree.children.push(benefit);
+    }
     if (offer && !running)
       tree.children!.push({
         type: "offerSignIn",

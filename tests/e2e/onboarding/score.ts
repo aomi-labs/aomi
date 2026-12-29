@@ -1,3 +1,4 @@
+import { guidedResult } from "../../../packages/widget/src/frame/guided-result";
 import { replyFacts } from "../../../packages/client/src/references";
 import { parseChart } from "../../../packages/client/src/trace/chart";
 import { plainReplyLabels } from "../../../packages/client/src/trace/labels";
@@ -111,6 +112,7 @@ export function reviewReply(reply: string, evidence: readonly Evidence[]) {
   // Preserve the actual copy, even when it fails to name a benefit.
   const body = offer ? text.slice(0, offer.index) : text;
   return {
+    guidedStatus: guidedResult(reply)?.status,
     hasAnswer: !!body.trim(),
     offeredSignIn: !!offer,
     invitationContext: offer

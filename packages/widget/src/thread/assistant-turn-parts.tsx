@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useRef } from "react";
+import { type FC, useContext, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -18,7 +18,10 @@ import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
 import { transcriptAgent, type AgentRun } from "./working-agent";
 import type { DisplayToolPart } from "./trace-burst";
-import { ReplyPromptsEnabled } from "./reply-prompts";
+import { ExploreIdeas, useOnboarding } from "@/frame/onboarding";
+import { GuidedOutcome, GuidedWorking } from "@/frame/guided";
+import { guidedResult } from "@/frame/guided-result";
+import { ReplyPromptsEnabled, ReplySendBlocked } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
 import { parseToolResultRecord } from "./tool-result";
 import { questionStep } from "@/composer/question/model";
@@ -339,6 +342,7 @@ export function turnParts({
 export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   sending = false,
 }) => {
+  const guided = useOnboarding();
   const messageId = useMessage((s) => s.id);
   const metadata = useMessage(
     (s) => s.metadata?.custom as TurnMetadata | undefined,
@@ -419,6 +423,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   );
   return (
     <>
+      {guided && live && isLast && !waiting && <GuidedWorking />}
       {(hasTrace || waitingForInput || leaving) && (
         <WorkingTrace
           key={traceKey}
@@ -481,7 +486,13 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                 !runtime?.pendingActions?.length
               }
             >
-              <RenderedText text={part.text} />
+              {guided &&
+              index === answerParts.length - 1 &&
+              outcome === "complete" ? (
+                <GuestAnswer text={part.text} />
+              ) : (
+                <RenderedText text={part.text} />
+              )}
             </ReplyPromptsEnabled.Provider>
           </div>
         ) : null,
@@ -497,3 +508,41 @@ const TurnFailureFallback: FC = () => (
     This run failed before it could finish.
   </p>
 );
+
+// The model may omit a suggestion or even the summary. Keep a local exit
+// on the last settled turn without guessing an intent or sending anything.
+function GuestAnswer({ text }: { text: string }) {
+  const explore = useContext(ExploreIdeas);
+  const enabled = useContext(ReplyPromptsEnabled);
+  const blocked = useContext(ReplySendBlocked);
+  const result = guidedResult(text);
+  const exit = enabled && !blocked && explore && (
+    <AomiButton
+      className="aui-more-ideas"
+      variant="ghost"
+      size="sm"
+      onClick={explore}
+    >
+      Try another idea
+    </AomiButton>
+  );
+  if (!result)
+    return (
+      <>
+        <RenderedText text={text} />
+        {exit}
+      </>
+    );
+  return (
+    <div data-guided-result={result.status}>
+      <GuidedOutcome
+        status={result.status}
+        headline={result.headline}
+        facts={result.facts}
+      >
+        {result.details && <RenderedText text={result.details} foldDetails />}
+        {exit}
+      </GuidedOutcome>
+    </div>
+  );
+}

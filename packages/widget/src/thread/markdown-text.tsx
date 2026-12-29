@@ -45,9 +45,11 @@ const EMPTY_EXPLORER_LINKS = new Map<string, string | null>();
 
 const MarkdownTextImpl = ({
   reply = false,
+  foldDetails = false,
   replyTools,
 }: {
   reply?: boolean;
+  foldDetails?: boolean;
   replyTools?: readonly TraceToolPart[];
   text?: string;
 }) => {
@@ -66,9 +68,17 @@ const MarkdownTextImpl = ({
   >(
     () =>
       reply
-        ? [remarkGfm, [remarkReply, { running }], [remarkExplorerLinks, links]]
-        : [remarkGfm, [remarkReply, { notes: true }], [remarkExplorerLinks, links]],
-    [links, reply, running],
+        ? [
+            remarkGfm,
+            [remarkReply, { running, foldDetails }],
+            [remarkExplorerLinks, links],
+          ]
+        : [
+            remarkGfm,
+            [remarkReply, { notes: true }],
+            [remarkExplorerLinks, links],
+          ],
+    [links, reply, running, foldDetails],
   );
   const body = (
     <MarkdownDisplay remarkPlugins={remarkPlugins} smooth={!reply} />
@@ -148,6 +158,13 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   div: ({ children, ...props }) => {
+    if ((props as Record<string, unknown>)["data-guided-details"] !== undefined)
+      return (
+        <details className="aui-guided-details">
+          <summary>View details and sources</summary>
+          {children}
+        </details>
+      );
     const offer = (props as Record<string, string | undefined>)[
       "data-offer-sign-in"
     ];

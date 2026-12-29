@@ -118,7 +118,7 @@ vi.mock("@/portfolio/portfolio-context", () => ({
 }));
 import { LazyMotion, domMax } from "motion/react";
 import { QuestionDock } from "./question-dock";
-import { OnboardingContext } from "@/frame/onboarding";
+import { GuidedQuestionSlot, OnboardingContext } from "@/frame/onboarding";
 import { questionStep } from "./model";
 import { splitShares } from "@aomi-labs/client/viem";
 
@@ -813,7 +813,8 @@ describe("Help for a guest's choice", () => {
       </OnboardingContext.Provider>,
     );
   };
-  const help = () => screen.queryAllByRole("button", { name: /Help me decide/ });
+  const help = () =>
+    screen.queryAllByRole("button", { name: /Help me decide/ });
 
   it("adds it when the agent left it out, as a typed reply without a choice", async () => {
     guided(choice("Pepe", "BasedPepe"));
@@ -850,5 +851,101 @@ describe("Help for a guest's choice", () => {
     cleanup();
     open(choice("Pepe"));
     expect(help()).toHaveLength(0);
+  });
+});
+
+describe("Full-page guest controls", () => {
+  function page(request: UserInputRequest) {
+    runtimeState.pendingActions = [pending(request)];
+    const slot = document.createElement("div");
+    document.body.append(slot);
+    const tree = () => (
+      <OnboardingContext.Provider
+        value={{
+          suggestions: [],
+          refresh: vi.fn(),
+          onAdvance: vi.fn(),
+          onInvite: vi.fn(),
+        }}
+      >
+        <GuidedQuestionSlot.Provider value={slot}>
+          {panel()}
+        </GuidedQuestionSlot.Provider>
+      </OnboardingContext.Provider>
+    );
+    const view = render(tree());
+    return {
+      next: (next: UserInputRequest) => {
+        runtimeState.pendingActions = [{ ...pending(next), id: "act-2" }];
+        view.rerender(tree());
+      },
+      remove: () => slot.remove(),
+    };
+  }
+  it("replaces a submitted Help question with live choices", async () => {
+    const form = {
+      ...formRequest,
+      fields: [
+        {
+          name: "view",
+          label: "Your view?",
+          field_type: "select" as const,
+          required: true,
+          options: [
+            { id: "up", label: "Higher" },
+            { id: "down", label: "Lower" },
+            { id: "help", label: "Help me decide" },
+          ],
+        },
+      ],
+    };
+    const p = page(form);
+    try {
+      click("Help me decide");
+      click("Continue");
+      await waitFor(() => reply({ view: "help" }));
+      p.next({ ...form, call_id: "follow-up" });
+      click("Lower");
+      expect(screen.getByRole("button", { name: "Lower" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      click("Continue");
+      await waitFor(() =>
+        expect(runtimeState.respondToAction).toHaveBeenLastCalledWith("act-2", {
+          status: "user_input",
+          value: { view: "down" },
+        }),
+      );
+    } finally {
+      p.remove();
+    }
+  });
+  it("lets a guest override the slider with an exact decimal and checks its limit", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const p = page({
+      ...formRequest,
+      fields: [
+        {
+          name: "size",
+          label: "How much?",
+          field_type: "amount",
+          required: true,
+          quantity: { token: "USDC", decimals: 6, max: "100" },
+        },
+      ],
+    });
+    try {
+      fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
+      const entry = screen.getByLabelText(/Exact amount/);
+      expect(entry).toHaveValue("100");
+      fireEvent.change(entry, { target: { value: "101" } });
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+      fireEvent.change(entry, { target: { value: "73.410003" } });
+      click("Continue");
+      await waitFor(() => reply({ size: "73.410003" }));
+    } finally {
+      p.remove();
+    }
   });
 });

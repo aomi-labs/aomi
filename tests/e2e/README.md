@@ -95,7 +95,10 @@ matches its source, asset, unit and time, and whether an invitation offered
 a real account benefit. An answer can be complete without a trade, an amount
 or a sign-in invitation. For trades, verify the guest's direction and exact
 amount against the venue read, including network, fees and limits.
-Use each case's `expectation` as a review guide.
+Use each case's `expectation` as a review guide. The two guided journeys
+`guided-usdc` and `guided-xrp` additionally check the same summary format
+as the widget and an invitation to continue with an account check. Review
+the actual benefit and limits against the reads.
 It never signs in or answers an approval. Name case IDs to run a few.
 A question the case has no words for ends the case, and the runner interrupts
 that turn. It stops when a turn stays open or a guest limit is reached; it does

@@ -113,3 +113,13 @@ test("only complete fields from the matching finished child count as evidence", 
   ])
     assert.deepEqual(taskEvidence(events), []);
 });
+
+test("reports the status only when the widget can draw the result", () => {
+  const result =
+    "<!-- outcome:partial -->\n## Check exposure\n- $5 budget\n- No match\n\nSign in to check holdings.\n\n{{offer_sign_in}}";
+  assert.equal(reviewReply(result, []).guidedStatus, "partial");
+  assert.equal(
+    reviewReply(result.replace("No match", "{{out:t1/r0}}"), []).guidedStatus,
+    undefined,
+  );
+});

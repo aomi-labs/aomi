@@ -113,7 +113,7 @@ async function generate(ctx: PortalContext, send: Send): Promise<Opening> {
   // The batch ends before its oldest figure turns an hour old.
   const oldest = Math.min(...ideas.map(({ observedAt }) => observedAt));
   return {
-    headline: "What’s your take this week?",
+    headline: "What’s on your mind this week?",
     suggestions: ideas.map(({ card }) => card),
     generatedAt: new Date(now).toISOString(),
     expiresAt: new Date(Math.min(now + TTL_MS, oldest + HOUR)).toISOString(),

@@ -3,7 +3,6 @@
 import { cn } from "@/lib/cn";
 import {
   ArrowDownIcon,
-  ArrowRightIcon,
   ArrowsClockwiseIcon,
   ArrowsLeftRightIcon,
   ArrowUpIcon,
@@ -107,7 +106,10 @@ import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
 import { OnboardingAmbient } from "@/frame/onboarding-ambient";
 import { sceneOf } from "@/frame/onboarding-scene";
+import { Stories } from "@/frame/guided/scene";
 import {
+  GuidedQuestionSlot,
+  ExploreIdeas,
   ideaMessage,
   useOnboarding,
   type Onboarding,
@@ -145,6 +147,8 @@ const ThreadBody = memo(function ThreadBody({
 }) {
   const loading = useThread((thread) => thread.isLoading);
   const onboarding = useOnboarding();
+  const started = useThread((state) => state.messages.length > 0);
+  const [questionSlot, setQuestionSlot] = useState<HTMLDivElement | null>(null);
   const { restoring, viewportProps } = useChatScroll(
     loading,
     isReviewingAction,
@@ -172,11 +176,18 @@ const ThreadBody = memo(function ThreadBody({
                 }}
               >
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
-                  <div className="aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]">
+                  <div
+                    data-light={onboarding ? (started ? "1" : "0") : undefined}
+                    className={cn(
+                      onboarding && "aomi-guided-page",
+                      "aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]",
+                    )}
+                  >
                     {onboarding ? (
                       <PagedTranscript
                         viewportProps={viewportProps}
                         onboarding={onboarding}
+                        questionRef={setQuestionSlot}
                       />
                     ) : (
                       <ThreadPrimitive.Viewport
@@ -188,11 +199,13 @@ const ThreadBody = memo(function ThreadBody({
                       </ThreadPrimitive.Viewport>
                     )}
                     <ThreadGate />
-                    <DockedComposer
-                      includeWelcome={
-                        canWelcome && !loading && !composerControl.opening
-                      }
-                    />
+                    <GuidedQuestionSlot.Provider value={questionSlot}>
+                      <DockedComposer
+                        includeWelcome={
+                          canWelcome && !loading && !composerControl.opening
+                        }
+                      />
+                    </GuidedQuestionSlot.Provider>
                   </div>
                   {hasRuntime && !onboarding && <ThreadActivity />}
                 </div>
@@ -229,9 +242,11 @@ function FollowUpGate({ children }: { children: React.ReactNode }) {
 function PagedTranscript({
   viewportProps,
   onboarding,
+  questionRef,
 }: {
   viewportProps: ReturnType<typeof useChatScroll>["viewportProps"];
   onboarding: Onboarding;
+  questionRef: (node: HTMLDivElement | null) => void;
 }) {
   const { onAdvance } = onboarding;
   const { navigate: goToPage } = useFrameNavigation();
@@ -350,8 +365,28 @@ function PagedTranscript({
   return (
     <>
       <OnboardingAmbient index={index} scene={scene} />
-      <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
-        <AomiLogo className="type-title md:type-title-page" />
+      <header className="relative flex shrink-0 items-center gap-1 px-5 py-3 md:px-9 md:py-5">
+        <div className="mr-auto flex items-center gap-2">
+          <AomiLogo className="type-title md:type-title-page" />
+          {index > 0 && (
+            <AomiButton
+              variant="ghost"
+              size="sm"
+              onClick={() => select(index - 1)}
+            >
+              Back
+            </AomiButton>
+          )}
+          {index < latest && (
+            <AomiButton
+              variant="ghost"
+              size="sm"
+              onClick={() => select(latest)}
+            >
+              Latest
+            </AomiButton>
+          )}
+        </div>
         <ThreadListPrimitive.New asChild>
           <AomiButton
             variant="ghost"
@@ -362,8 +397,8 @@ function PagedTranscript({
           </AomiButton>
         </ThreadListPrimitive.New>
         <AomiButton
-          variant="secondary"
-          className="col-start-3 h-10 justify-self-end px-4"
+          variant="ghost"
+          className="h-10 px-4"
           onClick={() => {
             onboarding.onInvite("started");
             requestWalletPickerOpen();
@@ -432,15 +467,26 @@ function PagedTranscript({
             </div>
             <div className="aui-exchange" ref={exchange}>
               {answer && <AnswerBubble answer={answer} />}
-              <FollowUpGate>
-                {page.messages.map((i) => (
-                  <ThreadPrimitive.Unstable_MessageById
-                    key={messages[i]!.id}
-                    messageId={messages[i]!.id}
-                    components={MESSAGE_COMPONENTS}
-                  />
-                ))}
-              </FollowUpGate>
+              <ExploreIdeas.Provider
+                value={
+                  index === latest
+                    ? () => {
+                        onboarding.refresh();
+                        select(0);
+                      }
+                    : null
+                }
+              >
+                <FollowUpGate>
+                  {page.messages.map((i) => (
+                    <ThreadPrimitive.Unstable_MessageById
+                      key={messages[i]!.id}
+                      messageId={messages[i]!.id}
+                      components={MESSAGE_COMPONENTS}
+                    />
+                  ))}
+                </FollowUpGate>
+              </ExploreIdeas.Provider>
               {request && (
                 <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
                   <AssistantMessageRow showMark>
@@ -449,6 +495,9 @@ function PagedTranscript({
                 </div>
               )}
             </div>
+            {index === latest && (
+              <div ref={questionRef} className="aui-question-slot" />
+            )}
             <div className="aui-paged-spacer" />
           </div>
         )}
@@ -572,17 +621,14 @@ const ThreadWelcome: FC = () => {
   if (onboarding)
     return (
       <section className="aui-ideas" aria-labelledby="aui-ideas-title">
-        {onboarding.suggestions.length > 0 && (
-          <p className="aui-ideas-kicker type-eyebrow text-aomi-muted mb-3">
-            Ideas from today’s markets
-          </p>
-        )}
-        <h1
-          id="aui-ideas-title"
-          className="type-title-page text-balance [overflow-wrap:anywhere]"
-        >
-          {onboarding.headline ?? "What do you want to do today?"}
+        <h1 id="aui-ideas-title" className="aui-ideas-title">
+          {onboarding.headline ?? "What’s on your mind this week?"}
         </h1>
+        <p className="aui-ideas-note">
+          {onboarding.suggestions.length > 0
+            ? "Pick a story. Aomi helps you decide what to do about it."
+            : "Tell Aomi what you’re thinking. It helps you decide what to do."}
+        </p>
         <ThreadSuggestions />
       </section>
     );
@@ -641,21 +687,12 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
   </div>
 );
 
-// From a first-timer's question to a pro's one-liner. Tapping fills the
-// composer so the person can edit before sending.
-const INTENT_RAIL: readonly string[] = [
+// Ways in that need no news. Tapping one fills the composer so the person can
+// edit it before sending.
+const STARTERS: readonly string[] = [
   "What’s in my wallet?",
-  "Swap $100 of ETH to USDC",
-  "Long SOL 3x, stop at $195",
   "Earn on my idle USDC",
-  "Bet BTC tops $110k this month",
-  "Short an ETH perp to hedge my spot",
   "Is this token safe?",
-  "Buy $50 of NVDA stock token",
-  "Loop wstETH on Aave to 2x",
-  "Move my USDC from Arbitrum to Base",
-  "DCA $25 into SOL every Monday",
-  "Sell half if SOL hits $240",
 ];
 
 const ThreadSuggestions: FC = () => {
@@ -668,120 +705,138 @@ const ThreadSuggestions: FC = () => {
   const busy = useThread(
     (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
   );
+  const sky = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(-1);
+  const stories = onboarding?.suggestions.length ?? 0;
   if (onboarding)
     return (
       <div className="aui-ideas-deck">
-        <div className="aui-ideas-cards">
-          {onboarding.suggestions.map(
-            ({ label, prompt, topic, context, source, url, candidateActions }) => (
-              <div
-                key={prompt}
-                className="aui-idea rounded-card bg-aomi-raised border-aomi-border duration-fast border transition-colors"
-              >
-                <button
-                  type="button"
-                  className="aui-idea-open"
-                  aria-label={label}
-                  disabled={
-                    busy || sendDisabled || safety?.busy || Boolean(hostError)
-                  }
-                  onClick={async () => {
-                    if (safety?.hasHeld() && !(await safety.commitHeld()))
-                      return;
-                    onboarding.onSuggestion?.();
-                    thread.append({
-                      role: "user",
-                      runConfig: {
-                        custom: { aomiCandidateActions: candidateActions },
-                      },
-                      content: [
-                        {
-                          type: "text",
-                          text: ideaMessage({
-                            label,
-                            prompt,
-                            context,
-                            source,
-                            url,
-                          }),
-                        },
-                      ],
-                    });
-                  }}
+        {/* Each story is one bundle of lines and one pearl. They are there from
+            the first moment, whether or not today's stories have arrived. */}
+        <Stories
+          anchor={sky}
+          active={active < stories ? active : -1}
+          count={Math.max(3, stories)}
+        />
+        <div ref={sky} className="aui-ideas-sky" aria-hidden="true" />
+        {stories > 0 && (
+          <div
+            key={onboarding.suggestions[0]!.prompt}
+            className="aui-ideas-cards"
+          >
+            {onboarding.suggestions.map(
+              (
+                {
+                  label,
+                  prompt,
+                  topic,
+                  context,
+                  source,
+                  url,
+                  candidateActions,
+                },
+                index,
+              ) => (
+                <div
+                  key={prompt}
+                  className="aui-idea"
+                  onPointerEnter={() => setActive(index)}
+                  onPointerLeave={() => setActive(-1)}
+                  onFocus={() => setActive(index)}
+                  onBlur={() => setActive(-1)}
                 >
-                  {(topic || context) && (
-                    <span className="aui-idea-info type-address text-aomi-muted">
-                      {topic && (
-                        <span className="aui-idea-topic type-eyebrow text-aomi-fg font-sans">
-                          {topic}
-                        </span>
+                  <button
+                    type="button"
+                    className="aui-idea-open"
+                    aria-label={label}
+                    disabled={
+                      busy || sendDisabled || safety?.busy || Boolean(hostError)
+                    }
+                    onClick={async () => {
+                      if (safety?.hasHeld() && !(await safety.commitHeld()))
+                        return;
+                      onboarding.onSuggestion?.();
+                      thread.append({
+                        role: "user",
+                        runConfig: {
+                          custom: { aomiCandidateActions: candidateActions },
+                        },
+                        content: [
+                          {
+                            type: "text",
+                            text: ideaMessage({
+                              label,
+                              prompt,
+                              context,
+                              source,
+                              url,
+                            }),
+                          },
+                        ],
+                      });
+                    }}
+                  >
+                    <span className="aui-idea-text">
+                      <span className="aui-idea-title">{label}</span>
+                      {prompt !== label && (
+                        <span className="aui-idea-prompt">{prompt}</span>
                       )}
-                      <span>{context}</span>
                     </span>
-                  )}
-                  <span className="aui-idea-title type-section-page text-balance [overflow-wrap:anywhere]">
-                    {label}
-                  </span>
-                  {prompt !== label && (
-                    <span className="type-meta text-aomi-muted">{prompt}</span>
-                  )}
-                </button>
-                <div className="aui-idea-info type-address text-aomi-muted">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    {source}
-                    {source && url && " · "}
-                    {url && (
-                      <a
-                        className="hover:text-aomi-fg relative underline underline-offset-2"
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        aria-label={`Read the story: ${label}`}
-                      >
-                        {new URL(url).hostname.replace(/^www\./, "")}
-                      </a>
+                    {(context || topic) && (
+                      <span className="aui-idea-figure">
+                        {context ?? topic}
+                      </span>
                     )}
-                  </span>
-                  <ArrowRightIcon className="size-5" />
+                  </button>
+                  {(source || url) && (
+                    <p className="aui-idea-source">
+                      {source}
+                      {source && url && " · "}
+                      {url && (
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow"
+                          aria-label={`Read the story: ${label}`}
+                        >
+                          {new URL(url).hostname.replace(/^www\./, "")}
+                        </a>
+                      )}
+                    </p>
+                  )}
                 </div>
-              </div>
-            ),
-          )}
-        </div>
-        {onboarding.loading && (
-          <p role="status" className="type-meta text-aomi-muted mb-6">
-            Reading today’s markets. You can ask anything meanwhile.
-          </p>
+              ),
+            )}
+          </div>
         )}
-        <AomiButton
-          className="h-10 px-4"
-          variant="secondary"
+        {stories === 0 && (
+          <div className="aui-ideas-wait">
+            <p role="status">
+              {onboarding.loading
+                ? "Reading today’s markets. You can ask anything meanwhile."
+                : "Today’s stories didn’t load. You can still ask anything."}
+            </p>
+            <div role="group" aria-label="More ways to start">
+              {STARTERS.map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  onClick={() => composerRuntime.setText(text)}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <button
+          type="button"
+          className="aui-ideas-refresh"
           onClick={onboarding.refresh}
           disabled={busy || onboarding.loading}
         >
           <ArrowsClockwiseIcon /> New ideas
-        </AomiButton>
-        <div
-          className="aui-intent-rail"
-          role="group"
-          aria-label="More ways to start"
-        >
-          <div className="aui-intent-track">
-            {[0, 1].map((copy) =>
-              INTENT_RAIL.map((text) => (
-                <AomiButton
-                  key={`${copy}-${text}`}
-                  className="h-11 px-4"
-                  tabIndex={copy ? -1 : undefined}
-                  aria-hidden={copy ? true : undefined}
-                  onClick={() => composerRuntime.setText(text)}
-                >
-                  {text}
-                </AomiButton>
-              )),
-            )}
-          </div>
-        </div>
+        </button>
       </div>
     );
   const suggestionRows = [

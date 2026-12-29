@@ -15,7 +15,11 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
-import { OnboardingContext, CONTINUE_REQUEST } from "@/frame/onboarding";
+import {
+  ExploreIdeas,
+  OnboardingContext,
+  CONTINUE_REQUEST,
+} from "@/frame/onboarding";
 
 vi.mock("@/frame/runtime-account", () => ({
   useRuntimeAccount: () => state.account,
@@ -324,4 +328,90 @@ it("rejects a hidden direction change in a named sign-in action", async () => {
   render(<Fixture source={"Done.\n\n{{offer_sign_in:Review\u202eplan}}"} />);
   await screen.findByText("Done.");
   expect(screen.queryByRole("button", { name: /Review/ })).toBeNull();
+});
+
+const resultSource = (status: string) =>
+  [
+    "<!-- outcome:" + status + " -->",
+    "## Check your XRP exposure first",
+    "- Keep the $5 budget unchanged.",
+    "- No matching market was verified.",
+    "",
+    "Market lookup details.",
+    "",
+    "Sign in to check holdings across connected wallets.",
+    "",
+    "{{prompt:See XRP price}}",
+    "{{offer_sign_in}}",
+  ].join("\n");
+
+it.each(["found", "partial", "blocked", "failed"])(
+  "keeps a safe next step on a %s result",
+  async (status) => {
+    state.account = { kind: "guest", id: "g" };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const explore = vi.fn();
+    const context = {
+      suggestions: [],
+      refresh: vi.fn(),
+      onAdvance: vi.fn(),
+      onInvite: vi.fn(),
+    };
+    const tree = (stale: boolean) => (
+      <OnboardingContext.Provider value={context}>
+        <ExploreIdeas.Provider value={explore}>
+          <Fixture source={resultSource(status)} stale={stale} />
+        </ExploreIdeas.Provider>
+      </OnboardingContext.Provider>
+    );
+    const { rerender } = render(tree(false));
+    expect(
+      await screen.findByRole("heading", {
+        name: "Check your XRP exposure first",
+      }),
+    ).toBeVisible();
+    expect(screen.getByText("Keep the $5 budget unchanged.")).toBeVisible();
+    expect(screen.getByText("No matching market was verified.")).toBeVisible();
+    expect(
+      screen.getByText("Market lookup details.").closest("details"),
+    ).not.toBeNull();
+    expect(screen.getByText(/Sign in to check holdings/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Sign in to continue" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep exploring" }));
+    expect(screen.getByRole("button", { name: "See XRP price" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Try another idea" }));
+    expect(explore).toHaveBeenCalledOnce();
+    expect(onNew).not.toHaveBeenCalled();
+    rerender(tree(true));
+    expect(
+      screen.queryByRole("button", { name: "Try another idea" }),
+    ).toBeNull();
+  },
+);
+
+it("leaves an exit on plain answers without inventing account benefits", async () => {
+  state.account = { kind: "guest", id: "g" };
+  render(
+    <OnboardingContext.Provider
+      value={{
+        suggestions: [],
+        refresh: vi.fn(),
+        onAdvance: vi.fn(),
+        onInvite: vi.fn(),
+      }}
+    >
+      <ExploreIdeas.Provider value={vi.fn()}>
+        <Fixture source="A market was not verified." />
+      </ExploreIdeas.Provider>
+    </OnboardingContext.Provider>,
+  );
+  expect(
+    await screen.findByRole("button", { name: "Try another idea" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Sign in to continue" }),
+  ).toBeNull();
 });

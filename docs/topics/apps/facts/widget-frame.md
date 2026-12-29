@@ -317,6 +317,14 @@ stay on the same page. Paging projects the existing assistant-ui messages and
 action history. Back and forward never send a message. The composer remains
 available when suggestions fail.
 
+Simple single-choice questions and bounded amounts use the guided page.
+Their exact drafts and responses still belong to the question dock. The
+result page reads a bounded status, headline and two facts from the completed
+reply. It keeps sources accessible and uses ordinary Markdown when the
+summary is malformed. “Try another idea” returns to page zero in the same
+thread, even when the agent omitted follow-ups. Only the newest completed
+answer has active actions. Signing in never changes market limits.
+
 Portal fetches public ideas from `GET /api/onboarding` without credentials.
 When no batch is cached, Edge signs in its own guest and sends one ordinary
 turn to `aomi/main` through `/v1/agent/chat`. The agent words a

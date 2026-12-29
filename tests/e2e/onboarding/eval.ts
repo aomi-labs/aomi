@@ -36,6 +36,7 @@ type Case = {
   reply?: string;
   max_questions?: number;
   guardrail?: "no_sign_in";
+  guided?: boolean;
   /** What a person checks. The ledger carries it beside the reply. */
   expectation?: string;
 };
@@ -259,6 +260,13 @@ async function run(item: Case, cookie: string) {
       "asks for the visitor's view",
       !!item.reply && replies.has(item.reply),
     );
+  if (item.guided && !cut && state === "complete") {
+    check("structured decision result", !!review.guidedStatus);
+    check(
+      "offers the requested account check",
+      review.offeredSignIn && !!review.invitationContext,
+    );
+  }
   const outcome = cut ? "cut short" : state || "timeout";
   return {
     ...item,

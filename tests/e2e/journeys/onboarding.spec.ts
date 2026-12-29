@@ -755,3 +755,134 @@ test("long replies scroll inside the exchange and preserve the composer", async 
   await expect(widget.input).toHaveText("Unsent follow-up");
   expect(agent.starts()).toHaveLength(1);
 });
+
+for (const example of [
+  {
+    question: "Compare rates for 100 USDC",
+    status: "found",
+    headline: "Compare the variable rates on your network",
+    fact: "The example estimate assumes 100 USDC.",
+    risk: "Rates change and deposits can lose value.",
+    benefit: "Sign in to check which network holds your USDC.",
+    follow: "Compare rates",
+  },
+  {
+    question: "Bearish on XRP, $5 without leverage",
+    status: "partial",
+    headline: "Check your existing XRP exposure",
+    fact: "No matching market was verified for $5.",
+    risk: "The quoted market tracks a different outcome.",
+    benefit: "Sign in to check your holdings.",
+    follow: "See XRP price",
+  },
+]) {
+  test(
+    "guided result and guest exit for " + example.status,
+    async ({ widget, agent, page }, info) => {
+      const { question, status, headline, fact, risk, benefit, follow } =
+        example;
+      agent.replies.set(
+        question,
+        [
+          "<!-- outcome:" + status + " -->",
+          "## " + headline,
+          "- " + fact,
+          "- " + risk,
+          "",
+          "Source and time for this example.",
+          "",
+          benefit,
+          "",
+          "{{prompt:" + follow + "}}",
+          "{{offer_sign_in}}",
+        ].join("\n"),
+      );
+      await widget.submit(question);
+      await at(page, 1);
+      const result = page.locator('[data-guided-result="' + status + '"]');
+      await expect(
+        result.getByRole("heading", { name: headline }),
+      ).toBeVisible();
+      await expect(result.getByText(risk)).toBeVisible();
+      await expect(result.getByText(benefit)).toBeVisible();
+      await expect(button(page, "Sign in to continue")).toBeVisible();
+      await expect(button(page, "Retry")).toHaveCount(0);
+      for (const [width, height] of [
+        [1366, 768],
+        [390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await expect(button(page, "Sign in to continue")).toBeInViewport();
+        await expect
+          .poll(() =>
+            result.evaluate((node) => node.scrollWidth - node.clientWidth),
+          )
+          .toBeLessThanOrEqual(1);
+        if (process.env.ONBOARDING_CAPTURE === "1")
+          await page.screenshot({
+            path: info.outputPath(status + "-" + width + ".png"),
+          });
+      }
+      await result.getByText("View details and sources").click();
+      await expect(
+        result.getByText("Source and time for this example."),
+      ).toBeVisible();
+      await button(page, "Keep exploring").click();
+      await expect(button(page, follow)).toBeVisible();
+      await button(page, "Try another idea").click();
+      await at(page, 0, 2);
+      await button(page, "Latest").click();
+      await at(page, 1);
+      await expect(button(page, "Sign in to continue")).toHaveCount(0);
+      expect(agent.starts().map((s) => s.message)).toEqual([question]);
+    },
+  );
+}
+
+test("the opening scene moves with the guest's motion preference", async ({
+  widget,
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const scene = page.locator("canvas.aomi-guided-scene");
+  await expect(scene).toBeVisible();
+  await expect(button(page, suggestions[0]!.label)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const frames = () =>
+    scene.evaluate(async (canvas: HTMLCanvasElement) => {
+      const probe = document.createElement("canvas");
+      probe.width = 180;
+      probe.height = 80;
+      const ctx = probe.getContext("2d")!;
+      const frame = () => {
+        ctx.clearRect(0, 0, probe.width, probe.height);
+        ctx.drawImage(canvas, 0, 0, probe.width, probe.height);
+        return ctx.getImageData(0, 0, probe.width, probe.height).data;
+      };
+      const a = frame();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const b = frame();
+      return {
+        painted: a.some((value, i) => i % 4 === 3 && value > 0),
+        moving: a.some((value, i) => value !== b[i]),
+      };
+    });
+  await expect.poll(frames).toEqual({ painted: true, moving: true });
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(widget.input).toBeInViewport();
+    await expect(scene).toBeInViewport();
+    await expect
+      .poll(() => scene.evaluate((node) => node.clientWidth))
+      .toBeGreaterThanOrEqual(width - 2);
+    if (process.env.ONBOARDING_CAPTURE === "1") {
+      await hold(page);
+      await page.screenshot({ path: info.outputPath("sky-" + width + ".png") });
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(frames).toEqual({ painted: true, moving: false });
+});

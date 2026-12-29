@@ -1,34 +1,87 @@
+/* The first page: the question on top, the lines through the middle, the
+   stories and the message box at the bottom. */
 .aui-ideas {
-  width: min(100%, 70rem);
-  margin: auto;
-  padding-block: 1.5rem;
+  flex: 1 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: clamp(0rem, 9dvh - 3.5rem, 4.5rem);
   text-align: center;
-  flex: none;
+  color: var(--guided-ink);
   container-type: inline-size;
 }
-.aui-ideas-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 1rem;
-  margin-block: 2rem;
+.aui-ideas-title {
+  margin: 0;
+  max-width: 24em;
+  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
+  font-weight: 400;
+  font-size: clamp(2rem, min(5.2cqi, 8.6dvh), 5.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-/* One card, two targets: the idea's button covers the card, and the story link
+.aui-ideas-note {
+  margin: clamp(0.5rem, 1.6dvh, 1rem) auto 0;
+  max-width: 38rem;
+  font-size: clamp(1rem, 1.35cqi, 1.3125rem);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.aui-ideas-deck {
+  flex: 1 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.aui-ideas-sky {
+  flex: 1 0 clamp(6.5rem, 17.5dvh, 14rem);
+  max-height: 22rem;
+  width: 100%;
+  margin-block: auto;
+}
+.aui-ideas-cards {
+  flex: none;
+  width: 100%;
+  max-width: 43rem;
+  border-radius: 1.5rem;
+  overflow: clip;
+  text-align: left;
+  background: var(--guided-paper);
+  color: #18181b;
+  animation: aui-ideas-in 0.7s both;
+}
+/* Hidden for the first moment, so a tap meant for what was here before cannot
+   land on a story that has just arrived. */
+@keyframes aui-ideas-in {
+  0%,
+  45% {
+    visibility: hidden;
+    opacity: 0;
+  }
+  46% {
+    visibility: visible;
+    opacity: 0;
+  }
+}
+/* One row, two targets: the idea's button covers the row, and the story link
    sits above it. */
 .aui-idea {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  text-align: left;
-  padding: clamp(1rem, 2cqi, 1.5rem);
-  min-height: clamp(10.5rem, 18cqi, 12.5rem);
-  gap: 0.625rem;
+  padding: clamp(0.625rem, 1.5dvh, 1rem) 1.75rem;
+  transition: background-color 0.2s;
+}
+.aui-idea + .aui-idea {
+  border-top: 1px solid #e8e3da;
 }
 .aui-idea-open {
-  flex: 1;
+  width: 100%;
   display: flex;
-  flex-direction: column;
-  gap: inherit;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 1.5rem;
   text-align: left;
   outline: none;
 }
@@ -36,15 +89,15 @@
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
   cursor: pointer;
 }
 .aui-idea:has(.aui-idea-open:focus-visible) {
-  outline: var(--aomi-ring-width) solid var(--aomi-ring);
-  outline-offset: var(--aomi-ring-offset);
+  outline: 3px solid #18181b;
+  outline-offset: -3px;
+  border-radius: 1.5rem;
 }
 .aui-idea:has(.aui-idea-open:enabled):hover {
-  background: var(--aomi-hover);
+  background: #edf2f9;
 }
 .aui-idea:has(.aui-idea-open:disabled) {
   opacity: 0.65;
@@ -52,28 +105,137 @@
 .aui-idea-open:disabled::after {
   cursor: default;
 }
-.aui-idea-info {
+.aui-idea-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aui-idea-title {
+  display: block;
+  font-size: clamp(1rem, 1.25cqi, 1.1875rem);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.aui-idea-prompt {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #434a59;
+}
+.aui-idea-figure {
+  flex: none;
+  max-width: 45%;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: #343a47;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.aui-idea-source {
+  margin: 0.125rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: #565d6d;
+  overflow-wrap: anywhere;
+}
+.aui-idea-source a {
+  position: relative;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.aui-idea-source a:hover {
+  color: #18181b;
+}
+.aui-idea-source a:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 2px;
+}
+
+/* No stories yet, or none today. Clear glass in the same place. */
+.aui-ideas-wait {
+  flex: none;
   width: 100%;
+  max-width: 43rem;
+  min-height: clamp(9.5rem, 24dvh, 14rem);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1.5px solid rgb(255 252 246 / 0.55);
+  border-radius: 1.5rem;
+  background: rgb(36 68 107 / 0.16);
+}
+.aui-ideas-wait p {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.aui-ideas-wait [role="group"] {
+  display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  justify-content: center;
+  gap: 0.5rem;
 }
-.aui-idea-info svg {
-  color: var(--aomi-fg);
+.aui-ideas-wait button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+  border-radius: 1.375rem;
+  background: var(--guided-paper);
+  color: #18181b;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
 }
-@container (max-width: 47rem) {
-  .aui-ideas-cards {
-    grid-template-columns: 1fr;
-    gap: 0.6rem;
-    margin-block: 1rem;
-  }
+.aui-ideas-wait button:hover {
+  background: #edf2f9;
+}
+.aui-ideas-refresh {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: 1.375rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+}
+.aui-ideas-refresh:hover:enabled {
+  background: rgb(255 252 246 / 0.14);
+}
+.aui-ideas-refresh:disabled {
+  visibility: hidden;
+}
+:is(.aui-ideas-wait button, .aui-ideas-refresh):focus-visible {
+  outline: 3px solid var(--guided-ink);
+  outline-offset: 2px;
+}
+@container (max-width: 34rem) {
   .aui-idea {
-    min-height: 0;
-    gap: 0.45rem;
-    padding: 0.85rem 1rem;
+    padding-inline: 1.25rem;
   }
+  .aui-idea-open {
+    flex-direction: column;
+  }
+  .aui-idea-figure {
+    max-width: none;
+    text-align: left;
+    font-size: 0.875rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aui-ideas-cards {
+    animation: none;
+  }
+}
+/* This page has its own sky. */
+.aomi-guided-page:has(.aui-ideas) .aomi-ambient {
+  visibility: hidden;
 }
 
 /* Paged onboarding: the thread so far sits above, the newest exchange stays
@@ -121,40 +283,170 @@
   --aomi-bg: var(--aomi-g0);
 }
 
-/* The intent rail: one slow row from first-timer to pro. */
-.aui-intent-rail {
-  width: 100vw;
-  margin: 1.75rem calc(50% - 50vw) 0;
-  overflow: hidden;
-  mask-image: linear-gradient(
-    90deg,
-    transparent,
-    black 12%,
-    black 88%,
-    transparent
-  );
+/* The guided surface always uses dark ink on the pale part of the sky.
+   Scope the colours so the ordinary chat and wallet sheets keep their theme. */
+.aui-chat-column.aomi-guided-page {
+  --aomi-fg: #18181b;
+  --aomi-muted: #323c4b;
+  --aomi-bg: #fffcf6;
+  --aomi-raised: #fffcf6;
+  --aomi-well: #fffcf6;
+  --aomi-border: #b7c5d6;
+  --aomi-hover: #edf2f9;
+  --aomi-action-primary: #18181b;
+  --aomi-action-primary-hover: #33333a;
+  --aomi-action-ink: #fffcf6;
+  --aomi-action-tonal: #fffcf6;
+  --aomi-action-tonal-ink: #18181b;
+  --aomi-action-ghost-hover: rgb(255 252 246 / 0.4);
 }
-.aui-intent-track {
-  display: flex;
-  gap: 0.625rem;
-  width: max-content;
-  padding-block: 2px;
+.aomi-guided-page .aomi-ambient {
+  background: transparent;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .aui-intent-track {
-    animation: aui-intent-drift 150s linear infinite;
+/* Lines are always white on the sky, and the dot grid belongs to the old one. */
+.aomi-guided-page .aomi-horizon {
+  color: #fffcf6;
+}
+.aomi-guided-page .aomi-dots {
+  display: none;
+}
+.aomi-guided-page:has(.aomi-guided) .aomi-ambient {
+  visibility: hidden;
+}
+.aomi-guided-page .aui-paged:has(.aomi-guided) {
+  width: min(100%, 76rem);
+  --thread-max-width: 76rem;
+}
+.aui-paged:has(.aomi-guided) .aui-history {
+  visibility: hidden;
+}
+.aui-paged:has(.aomi-guided) .aui-assistant-message-row > svg {
+  display: none;
+}
+.aui-paged:has(.aomi-guided) .aui-assistant-message-footer {
+  justify-content: center;
+}
+.aui-guided-form {
+  text-align: center;
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 1rem;
+}
+.aui-guided-form input {
+  max-width: 13rem;
+  border-radius: 0.5rem;
+  background: var(--aomi-bg);
+  padding: 0.5rem;
+}
+.aui-guided-form .aomi-guided-option[aria-pressed="true"] {
+  background: #d7e7fa;
+  box-shadow: inset 0 0 0 2px #285682;
+}
+.aui-guided-details {
+  margin-bottom: 0.75rem;
+  text-align: left;
+}
+.aui-guided-details > summary {
+  cursor: pointer;
+  text-align: center;
+  text-decoration: underline;
+}
+.aui-guided-details[open] {
+  background: var(--aomi-bg);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.aomi-guided-body .aui-md > div {
+  justify-content: center;
+}
+.aomi-guided-body .aui-md {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .aomi-guided-page > header {
+    padding-inline: 0.5rem;
   }
-  .aui-intent-rail:is(:hover, :focus-within) .aui-intent-track {
-    animation-play-state: paused;
+  .aomi-guided-page > header > div:has(button) > :first-child {
+    display: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .aui-intent-rail {
-    overflow-x: auto;
+
+/* Reserve room for the guest's actions above the fixed composer. */
+.aomi-guided-page .aomi-guided {
+  gap: clamp(0.75rem, 2.5dvh, 2rem);
+  padding-block: 0.75rem;
+}
+.aomi-guided-page .aomi-guided-result {
+  width: clamp(4.5rem, 15dvh, 12rem);
+}
+.aomi-guided-page .aomi-guided-title {
+  font-size: clamp(1.5rem, min(5cqi, 5dvh), 4.5rem);
+}
+.aomi-guided-page .aomi-guided-body {
+  gap: 0.25rem;
+}
+.aui-paged:has(.aomi-guided) .aui-exchange {
+  padding-block: 0;
+}
+.aui-paged:has(.aomi-guided) .aui-assistant-message-root {
+  padding-block: 0.25rem;
+}
+.aomi-guided-body .aui-md > div[role="group"] {
+  padding-bottom: 0;
+}
+@media (max-width: 500px) {
+  .aomi-guided-page .aomi-guided {
+    padding-inline: 0;
+  }
+  .aomi-guided-page .aomi-guided-facts {
+    font-size: 0.9375rem;
+    gap: 0.375rem;
   }
 }
-@keyframes aui-intent-drift {
-  to {
-    transform: translateX(-50%);
-  }
+/* The bar takes the page's own ink, white on blue and dark once it pales. */
+.aomi-guided-page > header,
+.aomi-guided-page > header button {
+  color: var(--guided-ink);
+}
+.aomi-guided-page > header button:hover {
+  background: rgb(255 252 246 / 0.16);
+}
+.aomi-guided-page .aui-user-message-content,
+.aomi-guided-page .aui-composer-root {
+  color: var(--aomi-fg);
+  --aomi-surface: #fffcf6;
+}
+.aomi-guided-page .aui-user-message-content {
+  background: #fffcf6;
+}
+.aomi-guided-page .aui-composer-root {
+  border-radius: 1.875rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-block: 0.375rem;
+}
+.aomi-guided-page .aui-composer-action-wrapper {
+  margin-block: 0;
+}
+.aomi-guided-page .aui-composer-input {
+  min-height: 0;
+}
+.aomi-guided-page
+  .aui-composer-root
+  > :last-child:not(.aui-composer-action-wrapper) {
+  grid-column: 1 / -1;
+}
+/* Show alternatives once the guest chooses to keep exploring. */
+.aomi-guided-body .aui-guest-invite [role="group"],
+.aomi-guided-body:has(.aui-guest-invite) .aui-more-ideas {
+  display: none;
+}
+.aomi-guided-body [role="group"] {
+  align-items: center;
+}
+.aomi-guided-page .aui-exchange:has(.aomi-guided) .aui-user-message-content {
+  max-height: 4.5rem;
+  overflow: auto;
 }
