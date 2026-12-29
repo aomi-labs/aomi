@@ -5,6 +5,7 @@ import {
   useAomiRuntime,
   useAuthEndpoints,
   useDisplayQuery,
+  type DisplayCache,
   type DisplayQuery,
 } from "@aomi-labs/react";
 import {
@@ -42,6 +43,18 @@ export function publicPackageQuery(
   };
 }
 
+/** The rows this account read last, in any chat. */
+function lastCatalog(cache: DisplayCache, accountUserId: string) {
+  return cache.client
+    .getQueryCache()
+    .findAll({
+      queryKey: cache.key("account-packages", ["library", accountUserId]),
+      predicate: (query) => query.state.data !== undefined,
+    })
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0]?.state
+    .data as AomiPackageCatalog | undefined;
+}
+
 /**
  * A signed-in account reads its own rows, with choices and keys. A guest reads
  * the public catalog: listed packages only, nothing tied to an account.
@@ -58,8 +71,15 @@ export function usePackageCatalog(accountUserId?: string, threadId?: string) {
     enabled: !signedIn,
   });
   const query = signedIn ? account : guest;
+  // Most chats share one agent, so another chat's rows stand in while this
+  // chat's own load. The server checks every change against this chat.
+  const catalog =
+    account.data ??
+    (signedIn && cache && !account.error
+      ? lastCatalog(cache, accountUserId)
+      : undefined);
   const rows: readonly AomiPublicPackage[] | null = signedIn
-    ? (account.data?.packages ?? null)
+    ? (catalog?.packages ?? null)
     : (guest.data ?? null);
   const failure: LoadFailure | null = query.error
     ? signedIn
@@ -68,7 +88,7 @@ export function usePackageCatalog(accountUserId?: string, threadId?: string) {
     : null;
   return {
     rows,
-    agent: account.data?.agent.display_name ?? "Your agent",
+    agent: catalog?.agent.display_name ?? "Your agent",
     failure,
     // A choice or a key is the account's: every chat's rows are old after one,
     // and "@" reads them.

@@ -23,7 +23,6 @@ import { useShellTransport } from "@/account/transport";
 import { useAccountOverview } from "@/account/account-overview";
 import { requestCapabilityMention } from "@/composer/capability-composer/model";
 import { useAomiWalletKit } from "@/wallet/context";
-import { LoadingRows } from "@/ui/aomi/loading-pane";
 import { AomiButton } from "@/ui/aomi/button";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import {
@@ -34,6 +33,11 @@ import {
 } from "@/ui/aomi/modal-shell";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { LibraryDetailPanel } from "./library-detail-panel";
+import {
+  LibraryDetailLoading,
+  LibraryListLoading,
+  LibraryNetworksLoading,
+} from "./library-loading";
 import { PackageNotice } from "./package-notice";
 import { AddWithCodeSheet, ConnectSheet } from "./package-sheets";
 import { usePackageCatalog } from "./use-package-catalog";
@@ -135,7 +139,9 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
   // reads every row, so a package that leaves the view after a change stays.
   const selected =
     rows.find((row) => row.id === selectedId) ?? groups[0]?.rows[0] ?? null;
-  const inspector = selected !== null && desktop;
+  const loading = loaded === null && !failure;
+  // Open while loading too, so the list keeps its width when the rows arrive.
+  const inspector = desktop && (loading || selected !== null);
 
   /**
    * One write, for the account whose screen asked for it. Another tab can sign
@@ -292,7 +298,6 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     signedIn && group === "verified" && view === "all"
       ? "More packages"
       : GROUP_TITLES[group](agent);
-  const loading = loaded === null && !failure;
   const count = (predicate: (row: AomiPublicPackage) => boolean) =>
     failure
       ? undefined
@@ -380,6 +385,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
               {views.filter((item) => !quickView(item)).map(viewButton)}
             </ModalNav>
           )}
+          {loading ? <LibraryNetworksLoading /> : null}
           <FilterNav
             title="Networks"
             label="Library networks"
@@ -458,13 +464,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
               onRetry={() => void refetch()}
             />
           ) : loading ? (
-            <LoadingRows
-              label="Loading library"
-              rows={7}
-              flat
-              mark="size-9 rounded-control"
-              className="mt-4"
-            />
+            <LibraryListLoading />
           ) : groups.length === 0 ? (
             <EmptyList />
           ) : (
@@ -501,6 +501,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         </div>
       </main>
 
+      {loading && inspector ? <LibraryDetailLoading /> : null}
       {selected && (inspector || mobileDetailOpen) ? (
         <div
           /* z-10: local stacking, the phone detail view over the list. */

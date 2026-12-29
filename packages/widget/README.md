@@ -4,8 +4,18 @@
 import { AomiWidget } from "@aomi-labs/widget";
 import "@aomi-labs/widget/styles.css";
 
-<AomiWidget agentId="YOUR_HOSTED_APP_ID" />;
+<AomiWidget
+  agent="publisher/name"
+  welcomeTitle="How can we help?"
+  placeholder="Ask a question…"
+  suggestions={["Show my recent activity"]}
+/>;
 ```
+
+The three text settings are optional. `welcomeTitle` sets the empty chat heading.
+`placeholder` applies to the first message and replies. Each entry in
+`suggestions` is a button that sends that text. Pass `[]` to hide the buttons.
+Omit these props to keep the default heading, prompts and suggestions.
 
 The default API is `https://aomi.chat`. Set `baseUrl` explicitly for a local
 backend or another deployment. `agent` identifies the hosted agent by its `publisher/name` slug.

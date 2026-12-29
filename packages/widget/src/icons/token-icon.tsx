@@ -39,13 +39,13 @@ export function TokenIcon({
   symbol?: string;
   className?: string;
 }) {
-  const { url, loading } = useIcon(iconUrl);
+  const { url, style, loading } = useIcon(iconUrl);
   const { url: badge } = useIcon(badgeUrl);
   // A verified badge still identifies the service when the asset is unknown.
   const fallback = url
     ? ""
     : [...(symbol?.trim() || "?")].slice(0, GENERIC_SIZE.length - 1).join("");
-  const main = maskStyle(url ?? genericMark(fallback));
+  const main = style ?? maskStyle(genericMark(fallback));
   return (
     <span
       aria-hidden="true"
@@ -53,7 +53,7 @@ export function TokenIcon({
       data-token-symbol={fallback || undefined}
       data-token-badge={badge ?? undefined}
       data-mark-loading={loading}
-      className={cn("relative inline-block shrink-0", className)}
+      className={cn("relative inline-block size-4 shrink-0", className)}
     >
       <span
         className="absolute inset-0 bg-current"

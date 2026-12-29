@@ -76,7 +76,9 @@ vi.mock("@/composer/capability-composer/catalog", () => ({
 vi.mock("@/composer/capability-composer/input", () => ({
   CapabilityMentionInput: ({
     reply,
+    placeholder,
   }: {
+    placeholder?: string;
     reply?: import("@/composer/question/question-dock").QuestionReply;
   }) =>
     reply ? (
@@ -86,7 +88,7 @@ vi.mock("@/composer/capability-composer/input", () => ({
         onChange={(e) => reply.setText(e.target.value)}
       />
     ) : (
-      <ComposerPrimitive.Input />
+      <ComposerPrimitive.Input placeholder={placeholder} />
     ),
 }));
 vi.mock("./assistant-turn-parts", () => ({
@@ -136,11 +138,17 @@ function Fixture({
   messages = history,
   loading = false,
   sendDisabled = false,
+  welcome,
 }: {
   api: AomiRuntimeApi | null;
   messages?: ThreadMessageLike[];
   loading?: boolean;
   sendDisabled?: boolean;
+  welcome?: {
+    welcomeTitle?: string;
+    suggestions?: string[];
+    placeholder?: string;
+  };
 }) {
   const native = useExternalStoreRuntime({
     messages,
@@ -154,8 +162,8 @@ function Fixture({
     native.thread.composer.setText("Ready draft");
   }, [native]);
   const composer = useMemo(
-    () => <AomiFrame.Composer sendDisabled={sendDisabled} />,
-    [sendDisabled],
+    () => <AomiFrame.Composer sendDisabled={sendDisabled} {...welcome} />,
+    [sendDisabled, welcome],
   );
   return (
     <AomiRuntimeApiProvider value={api}>
@@ -210,6 +218,44 @@ const pendingResponse = (): ThreadMessageLike[] => [
 ];
 
 describe("thread rendering under live runtime updates", () => {
+  it("keeps the defaults and lets hosts replace or hide welcome prompts", () => {
+    const view = render(<Fixture api={null} messages={[]} />);
+    expect(view.getByText("What should happen on-chain?")).toBeVisible();
+    expect(
+      view.getByPlaceholderText("Ask Aomi to swap, bridge, send, or deploy…"),
+    ).toBeVisible();
+    expect(
+      view.getByRole("button", {
+        name: "Swap 0.5 ETH to USDC at the best rate",
+      }),
+    ).toBeVisible();
+    view.rerender(
+      <Fixture
+        api={null}
+        messages={[]}
+        welcome={{
+          welcomeTitle: "Need help?",
+          placeholder: "Ask us…",
+          suggestions: ["Show my activity"],
+        }}
+      />,
+    );
+    expect(view.getByText("Need help?")).toBeVisible();
+    expect(view.getByPlaceholderText("Ask us…")).toBeVisible();
+    expect(
+      view.getByRole("button", { name: "Show my activity" }),
+    ).toBeVisible();
+    expect(view.queryByText("Swap 0.5 ETH to USDC")).toBeNull();
+    view.rerender(
+      <Fixture api={null} messages={[]} welcome={{ suggestions: [] }} />,
+    );
+    expect(
+      view.container.querySelector(".aui-thread-welcome-suggestions"),
+    ).toBeNull();
+    view.rerender(<Fixture api={null} welcome={{ placeholder: "Ask us…" }} />);
+    expect(view.getByPlaceholderText("Ask us…")).toBeVisible();
+  });
+
   it("renders the first guest exchange while the native message store synchronizes", async () => {
     const onboarding = {
       suggestions: [],

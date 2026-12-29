@@ -9,28 +9,7 @@ import { ArrowRightIcon } from "@/icons/ui-icons";
 import { formatChange, formatPercent, formatPrice } from "@/lib/format";
 import { LegMark } from "./parts";
 import { Distribution } from "./holdings";
-import { Fact } from "@/ui/aomi/fact";
 import { detailAmount, legSymbol, type perpMarket, rangeState } from "./model";
-
-/** One underlying per share can be quoted only for a single-asset vault. */
-export function Shares({ legs }: { legs: PortfolioLeg[] }) {
-  const held = legs.find((leg) => leg.role === "held");
-  if (!held?.amount) return null;
-  const assets = legs.filter((leg) => leg.role === "underlying");
-  const unit = legSymbol(held);
-  return (
-    <div className="border-aomi-border-soft mt-2 border-t pt-2 tabular-nums">
-      <Fact label="Shares held">
-        {detailAmount(held.amount)} {unit}
-      </Fact>
-      {assets.length === 1 && assets[0].amount != null && (
-        <Fact label={`1 ${unit}`}>
-          {detailAmount(assets[0].amount / held.amount)} {legSymbol(assets[0])}
-        </Fact>
-      )}
-    </div>
-  );
-}
 
 export function PerpOverview({
   quote,
