@@ -17,6 +17,7 @@ import {
   isMessageCommit,
   isTerminalCommit,
   projectCommitLifecycle,
+  verifiedMessageAction,
   type AomiAccountConnection,
   type CommitHandle,
   type CommitRefView,
@@ -469,7 +470,7 @@ export function CommitSignPanel({
         <CommitTransactions
           handle={handle}
           review={review}
-          history={!message}
+          history={!message || Boolean(verifiedMessageAction(review))}
         />
       ) : (
         <StatusPill tone="success" dot>

@@ -38,6 +38,7 @@ import { resolveWalletBrandKey } from "@/wallet/wallet-brands";
 import { BrandMark } from "@/account/account-management/controls";
 import {
   AGENT_WALLET,
+  sameAccount,
   walletName,
 } from "@/account/account-management/wallet-model";
 import { ImpactPanel } from "./wallet-impact";
@@ -121,10 +122,6 @@ export type TransactionReviewData = Pick<Action, "id" | "revision"> & {
 };
 
 type WalletChip = Extract<Display["chips"][number], { kind: "wallet" }>;
-
-/** One account by its chain's rules: an EVM address in any case. */
-const sameAccount = (a: string, b: string) =>
-  a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
 
 /** The button's word for an action on a service. It is always ours, never
  * the package's. */
@@ -214,18 +211,20 @@ export function TransactionReview({
   onReject: () => void;
 }) {
   const reviewRef = useRef<HTMLElement>(null);
-  // The earliest deadline of the group: past it no leg may be sent, and no
-  // service takes the signature.
-  const service = isMessageReview(review.request)
-    ? verifiedMessageAction(review.request) &&
-      (review.request.expiresAt ?? review.request.messageReview?.expires_at)
-    : undefined;
+  // The earliest deadline of the group: past it no leg may be sent.
   const deadlines =
     review.request.type === "execute_evm"
       ? review.request.transactions.flatMap((tx) => tx.expires_at ?? [])
-      : typeof service === "number"
-        ? [service]
-        : [];
+      : [];
+  // A message commit: its decoded rows and its check stand in for the
+  // simulation; nothing runs on chain.
+  const message = isMessageReview(review.request) ? review.request : undefined;
+  const messageDeadline = message?.messageReview?.expires_at;
+  if (messageDeadline != null) deadlines.push(messageDeadline);
+  if (message?.expiresAt) {
+    const timestamp = Date.parse(message.expiresAt);
+    if (Number.isFinite(timestamp)) deadlines.push(timestamp / 1000);
+  }
   const expiresAt =
     deadlines.length && !recoveringExistingAttempt
       ? Math.min(...deadlines)
@@ -248,9 +247,6 @@ export function TransactionReview({
   if (request.type === "user_input") return null;
   const simulation = request.type === "sign" ? undefined : request.simulation;
   const eligibility = reviewEligibility(request);
-  // A message commit: its decoded rows and its check stand in for the
-  // simulation; nothing runs on chain.
-  const message = isMessageReview(request) ? request : undefined;
   // `null` when the message claims an action the host could not verify.
   const serviceAction = verifiedMessageAction(message);
   const messageReview: MessageReview | undefined = message
@@ -409,7 +405,9 @@ export function TransactionReview({
         {pro && request.type === "execute_evm" ? (
           <CallList transactions={request.transactions} />
         ) : null}
-        {expiresAt !== undefined ? (
+        {message && expired ? (
+          <p role="status">Request expired. Ask for a fresh one.</p>
+        ) : !message && expiresAt !== undefined ? (
           <QuoteExpiry key={review.id} expiresAt={expiresAt} className="mt-3" />
         ) : null}
         {/* The exact signed payload, always: rows summarize it, they never
@@ -430,7 +428,7 @@ export function TransactionReview({
                 <ActionDetails
                   action={serviceAction}
                   request={request}
-                  expires={message?.expiresAt ?? messageReview?.expires_at}
+                  expires={expiresAt}
                 />
               ) : null}
               {message ? (
@@ -647,8 +645,8 @@ function ActionDetails({
 }: {
   action: MessageActionReview;
   request: Extract<ActionRequest, { type: "sign" }>;
-  /** Unix seconds, or an ISO date. */
-  expires?: number | string;
+  /** Unix seconds. */
+  expires?: number;
 }) {
   const rows = [
     ["Service", serviceName(action.location)],
@@ -866,6 +864,7 @@ function ReviewFacts({
         ? ["Simulation passed", "Passed"]
         : ["Simulation unavailable", "Unavailable"]
     : undefined;
+  const caution = shownGuard === "limited" || shownGuard === "inconclusive";
   const guardLabel: [string, string] | undefined =
     shownGuard === "inconclusive"
       ? ["Check inconclusive", "Inconclusive"]
@@ -938,7 +937,7 @@ function ReviewFacts({
             "flex min-w-0 items-center gap-3",
             check === "unavailable" || !(checkLabel ?? guardLabel)
               ? "text-aomi-muted"
-              : shownGuard === "limited"
+              : caution
                 ? "text-aomi-fg"
                 : check || shownGuard === "full"
                   ? "text-aomi-success"

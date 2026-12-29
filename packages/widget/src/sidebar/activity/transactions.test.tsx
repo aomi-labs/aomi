@@ -46,7 +46,7 @@ describe("transaction network chip", () => {
   ])("shows the network for %j as %s", (overrides, label, Icon) => {
     renderTransaction(overrides);
 
-    const chip = screen.getByTitle(label).parentElement;
+    const chip = screen.getByTitle(label);
     expect(chip).toHaveTextContent(label);
     expect(chip?.querySelector("svg")?.outerHTML).toBe(
       render(<Icon className="size-3 shrink-0" />).container.innerHTML,
@@ -67,7 +67,7 @@ describe("transaction network chip", () => {
   it("keeps the generic fallback for an unknown EVM chain", () => {
     renderTransaction({ family: "evm", chainId: 999999 });
 
-    const chip = screen.getByTitle("Chain 999999").parentElement;
+    const chip = screen.getByTitle("Chain 999999");
     expect(chip).toHaveTextContent("Chain 999999");
     expect(hasIcon(chip, CircleIcon)).toBe(true);
   });
@@ -410,6 +410,32 @@ describe("card headings from the host's display", () => {
     );
     expect(screen.getByLabelText(/^Example/)).toBeVisible();
     expect(container.querySelector("a")).toBeNull();
+  });
+
+  it("names the exchange once in a card, so its title fits", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "key",
+          turnId: "turn",
+          family: "evm",
+          label: "Authorize Example",
+          kind: "message",
+          raw: {},
+          stage: "committed",
+          location: {
+            package: "example/service",
+            name: "Example",
+            network: "testnet",
+          },
+          commit: commit({ state: "needs_signature" }),
+        }}
+        executing={false}
+        current={false}
+      />,
+    );
+    expect(screen.getByText("Authorize Example")).toBeInTheDocument();
+    expect(screen.getByTitle("Example Testnet")).toHaveTextContent(/^Testnet$/);
   });
 
   it("paints the commit step red when a sent transaction failed, not Simulate", () => {

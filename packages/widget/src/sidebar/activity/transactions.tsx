@@ -283,13 +283,16 @@ function NetworkMark({ network }: { network: Network }) {
   );
 }
 
-function NetworkPill({ network }: { network: Network }) {
+/** Where it runs. An exchange the title already names is not named again, so
+ * the title keeps its room. */
+function NetworkPill({ network, title }: { network: Network; title: string }) {
+  const { name, location } = network;
+  const said = location && title.includes(location.name);
+  const text = said ? name.slice(location.name.length).trim() : name;
   return (
-    <StatusPill className="max-w-[128px] rounded-full font-normal">
+    <StatusPill className="max-w-[128px] rounded-full font-normal" title={name}>
       <NetworkMark network={network} />
-      <span className="truncate" title={network.name}>
-        {network.name}
-      </span>
+      {text && <span className="truncate">{text}</span>}
     </StatusPill>
   );
 }
@@ -420,7 +423,7 @@ export function TransactionCard({
         >
           {title}
         </span>
-        {network ? <NetworkPill network={network} /> : null}
+        {network ? <NetworkPill network={network} title={title} /> : null}
       </div>
       {/* One line through the stops, from the row's first pixel to its last. */}
       <ol
@@ -541,9 +544,11 @@ export function HistoryRow({
       : failed
         ? STATES.failed
         : confirmed
-          ? bridge
-            ? { ...STATES.confirmed, label: "Source confirmed" }
-            : STATES.confirmed
+          ? tx.kind === "message"
+            ? { ...STATES.confirmed, label: "Signed" }
+            : bridge
+              ? { ...STATES.confirmed, label: "Source confirmed" }
+              : STATES.confirmed
           : signed
             ? STATES.confirming
             : unresolved

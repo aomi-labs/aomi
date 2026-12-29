@@ -1,5 +1,5 @@
 import { formatDateTime } from "@/lib/format";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
   CommitReview,
@@ -97,6 +97,18 @@ describe("message commit review", () => {
       screen.getByRole("button", { name: "Full message" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign message" })).toBeEnabled();
+  });
+
+  it.each(["request", "review"])("blocks an expired %s deadline", (source) => {
+    const request = actionReview();
+    if (source === "request") request.expiresAt = "2020-01-01T00:00:00Z";
+    else request.messageReview!.expires_at = 1_577_836_800;
+    show(request);
+    expect(screen.getByText(/Request expired/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Sign / })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Reject request" }),
+    ).toBeEnabled();
   });
 
   it("reads Permit2's never-expiring allowance as no expiry", () => {
@@ -581,12 +593,6 @@ describe("message commit card", () => {
     expect(screen.getByText("Request expires")).toBeVisible();
     expect(screen.getByText(formatDateTime(1_800_000_000))).toBeVisible();
     expect(screen.getByText(/"chainId": 1337/)).toBeVisible();
-
-    cleanup();
-    request.messageReview!.expires_at = 1_700_000_000;
-    show(request);
-    expect(screen.queryByRole("button", { name: /^Sign/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Reject/ })).toBeVisible();
   });
 
   it("shows permission terms before an owner signs, with no fake balance changes", () => {
