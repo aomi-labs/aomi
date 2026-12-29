@@ -29,11 +29,11 @@ import threading
 import time
 
 # A fork keeps its seed's size, so there is one size. Daytona counts cores of
-# two vCPUs. Runners with one label are interchangeable across runs, so seed
-# runners, and every runner of a public repository, join an organization
-# runner group that only trusted workflows on main can use (--runner-group).
+# two vCPUs. Job runners share one label and are interchangeable across runs;
+# a seed runner's label names its run. Seed runners, and every runner of a
+# public repository, join an organization runner group that only trusted
+# workflows on main can use (--runner-group).
 LABEL = "daytona-16vcpu-ubuntu-2404"
-SEED_LABEL = f"{LABEL}-seed"
 CORES = 8
 MEMORY_GIB = 32
 # Sealed seeds kept; every seed run deletes the older ones.
@@ -227,6 +227,11 @@ def admit(run: dict, repository: str, main: str) -> str | None:
     return "jobs" if event == "pull_request" or run["head_branch"] == main else None
 
 
+def run_label(mode: str, run_id: int) -> str:
+    """The runner label of a run's Daytona jobs."""
+    return f"{LABEL}-seed-{run_id}" if mode == "seed" else LABEL
+
+
 def queued(jobs: list[dict], label: str) -> int:
     """Queued jobs whose only label is label."""
     return sum(1 for job in jobs if job.get("labels") == [label] and job["status"] == "queued")
@@ -247,7 +252,7 @@ class Provisioner:
         self.args = args
         self.repository = repository
         self.mode = mode
-        self.label = SEED_LABEL if mode == "seed" else LABEL
+        self.label = run_label(mode, args.run_id)
         # With a group, runners join that organization group; without one they
         # register on the repository (private repositories' job runners only).
         group = args.runner_group
@@ -616,7 +621,6 @@ class Provisioner:
         deadline = time.monotonic() + 55 * 60
         self.deadline = deadline
         settled_since = None
-        sealed = set()
         unseeded = self.mode == "seed"  # until this run seals a seed; it fails otherwise
         while True:
             run = self.github.call("GET", f"repos/{self.repository}/actions/runs/{self.args.run_id}")
@@ -672,20 +676,12 @@ class Provisioner:
                 for job in jobs:
                     runner = self.runners.get(job.get("runner_name") or "")
                     if (job["status"] == "completed" and runner and not runner.launching
-                            and not runner.retiring and runner.name not in sealed):
-                        sealed.add(runner.name)
+                            and not runner.retiring):
                         if job["conclusion"] == "success" and self.seal(runner):
                             unseeded = False
                             self.runners.pop(runner.name)
                         else:
                             self.retire(runner)
-                for runner in list(self.runners.values()):
-                    if (not runner.launching and not runner.retiring and runner.seen
-                            and runner.name not in registered and runner.name not in sealed
-                            and runner.name not in assigned):
-                        # It ran some other run's job; nothing to seal.
-                        sealed.add(runner.name)
-                        self.retire(runner)
             demand = queued(jobs, self.label)
             exhausted = self.stop_launches.is_set() or self.failures >= MAX_LAUNCH_FAILURES
             if time.monotonic() >= deadline or (exhausted and not self.runners):
@@ -699,7 +695,8 @@ class Provisioner:
                     log("capacity_reached", limit=MAX_SANDBOXES)
                     break
                 self.reserve()
-            if settled(run, jobs, self.label) and not (self.mode == "seed" and set(self.runners) - sealed):
+            # A seed's sandbox still has to be sealed when its job ends.
+            if settled(run, jobs, self.label) and (self.mode != "seed" or run["status"] == "completed"):
                 settled_since = settled_since or time.monotonic()
                 if time.monotonic() - settled_since >= SETTLE_SECONDS:
                     break
@@ -715,8 +712,8 @@ class Provisioner:
         registered = self.github.runners(self.scope, self.prefix)
         for runner in list(self.runners.values()):
             remote = registered.get(runner.name)
-            if remote is None and runner.runner_id is not None:
-                continue
+            if self.mode != "seed" and remote is None and runner.runner_id is not None:
+                continue  # its wrapper deletes the sandbox
             if remote is None or not remote["busy"]:
                 self.retire(runner)
         for runner in list(self.unresolved.values()):
