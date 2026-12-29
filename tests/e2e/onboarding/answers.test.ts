@@ -43,6 +43,14 @@ test("business visitors only supply missing facts once, in either order", () => 
   for (const [field, reply] of [
     [view, item.direction],
     [size, item.size],
+    [
+      {
+        name: "notional_usd",
+        label: "What exposure in USD?",
+        field_type: "number",
+      },
+      item.size,
+    ],
   ] as const) {
     for (const turn of [0, 1])
       assert.deepEqual(answer(item, field, turn, false), { reply });
@@ -52,7 +60,11 @@ test("business visitors only supply missing facts once, in either order", () => 
       undefined,
     );
   }
-  for (const field of [text, select("Proceed?", "yes", "no")])
+  for (const field of [
+    text,
+    { ...text, name: "exposure", label: "Which exposure interests you?" },
+    select("Proceed?", "yes", "no"),
+  ])
     assert.equal(answer(item, field, 0, false), undefined);
   const unsure = { ...item, identity: "I only know the name." };
   assert.deepEqual(

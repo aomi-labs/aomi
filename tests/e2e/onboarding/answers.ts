@@ -71,7 +71,7 @@ export function answer(
   // Only volunteer an explicitly scripted fact, once. Never infer consent,
   // token identity, exposure or direction from the order of options.
   if (visitor.baseline) {
-    const question = `${field.name} ${field.label}`;
+    const question = `${field.name.replaceAll("_", " ")} ${field.label}`;
     let reply: string | null | undefined;
     if (
       asksIdentity(field) ||
