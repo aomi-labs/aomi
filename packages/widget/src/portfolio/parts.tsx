@@ -144,7 +144,8 @@ export function PositionHeading({
       {perp.market ?? positionTitle(position, names)}
       <span
         className={cn(
-          "type-label inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 font-medium",
+          // A popup sets its title in serif; the badge is the same everywhere.
+          "type-label inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 font-sans font-medium tracking-normal",
           long
             ? "bg-aomi-success-tint text-aomi-success"
             : "bg-aomi-danger-tint text-aomi-danger",

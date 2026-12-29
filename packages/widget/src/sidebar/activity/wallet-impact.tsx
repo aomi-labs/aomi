@@ -279,8 +279,13 @@ export function ImpactPanel({
             />
           ),
         )}
-        {shown.length === 0 && action ? (
-          <p className="type-meta text-aomi-fg py-1 wrap-anywhere">
+        {action?.terms ? (
+          <p
+            className={cn(
+              "type-meta py-1 wrap-anywhere",
+              shown.length ? "text-aomi-muted" : "text-aomi-fg",
+            )}
+          >
             {action.terms}
           </p>
         ) : shown.length === 0 ? (

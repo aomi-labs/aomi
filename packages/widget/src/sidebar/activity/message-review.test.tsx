@@ -1,6 +1,6 @@
 import { formatDateTime } from "@/lib/format";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   CommitReview,
   CommitView,
@@ -9,6 +9,7 @@ import type {
   MessageReview,
 } from "@aomi-labs/client";
 import { actionReview } from "@/test/message-action";
+import { setDetailLevel } from "@/ui/aomi/detail-level";
 import { TransactionReview } from "./transaction-review";
 import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
 import { selectActivity } from "./model";
@@ -65,6 +66,8 @@ const openMessage = () => {
 };
 
 const rows = () => screen.getAllByTestId("message-effect");
+
+afterEach(() => setDetailLevel("essential"));
 
 describe("message commit review", () => {
   it("shows a Permit2 allowance with its spender, limit and expiry", () => {
@@ -580,14 +583,15 @@ describe("message commit card", () => {
         expect.stringContaining("/api/packages/demo%2Fservice/icon"),
       );
     }
-    expect(screen.queryByText(/Worst price/)).toBeNull();
+    expect(screen.getByText("Worst price $1,504.28")).toBeVisible();
     expect(screen.queryByText(/transaction fee|gas|network fee/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Order details" })).toBeNull();
+    act(() => setDetailLevel("pro"));
     expect(screen.queryByText("Agent key")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Order details" }));
     expect(screen.getByText("Agent key")).toBeVisible();
     expect(screen.getByText(SIGNER)).toBeVisible();
     expect(screen.getByText("007")).toBeVisible();
-    expect(screen.getByText("Worst price $1,504.28")).toBeVisible();
     expect(screen.getByText("Request expires")).toBeVisible();
     expect(screen.getByText(formatDateTime(1_800_000_000))).toBeVisible();
     expect(screen.getByText(/"chainId": 1337/)).toBeVisible();

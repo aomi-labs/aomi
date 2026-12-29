@@ -16,6 +16,7 @@ import {
   type WorkflowRun,
 } from "@aomi-labs/client";
 import { actionReview } from "@/test/message-action";
+import { setDetailLevel } from "@/ui/aomi/detail-level";
 import { reviewState, RunReview } from "@/scheduled/run-review";
 import { confirmedEffects } from "@/scheduled/settlement";
 import { CommitSignPanel } from "./commit-sign-panel";
@@ -182,6 +183,7 @@ beforeEach(() => {
   signTransaction.mockClear();
 });
 afterEach(() => {
+  setDetailLevel("essential");
   vi.unstubAllGlobals();
   handle?.close();
   handle = undefined;
@@ -210,6 +212,7 @@ describe("CommitSignPanel", () => {
       "data-wallet-brand",
       "metamask",
     );
+    act(() => setDetailLevel("pro"));
     fireEvent.click(screen.getByRole("button", { name: "Order details" }));
     expect(screen.getByText("Agent key").nextSibling).toHaveTextContent(signer);
     expect(line).not.toHaveTextContent("Aomi");

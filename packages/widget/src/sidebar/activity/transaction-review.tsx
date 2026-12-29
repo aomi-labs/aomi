@@ -410,9 +410,10 @@ export function TransactionReview({
         ) : !message && expiresAt !== undefined ? (
           <QuoteExpiry key={review.id} expiresAt={expiresAt} className="mt-3" />
         ) : null}
-        {/* The exact signed payload, always: rows summarize it, they never
-          replace it (a long message's text row is cut short). */}
-        {request.type === "sign" && (
+        {/* The exact signed payload: rows summarize it, they never replace it
+          (a long message's text row is cut short). Essential leaves it out
+          only for an action the host verified, whose terms are above. */}
+        {request.type === "sign" && (pro || !serviceAction) && (
           <div className="type-meta text-aomi-muted mt-3">
             <Disclosure
               className="w-fit"
@@ -650,8 +651,6 @@ function ActionDetails({
 }) {
   const rows = [
     ["Service", serviceName(action.location)],
-    // Without effects the terms are the review itself, above.
-    ["Terms", action.effects.length ? action.terms : undefined],
     ["Account", action.account],
     ["Owner", action.owner],
     ["Agent key", action.signer === "delegate" ? request.signer : undefined],
