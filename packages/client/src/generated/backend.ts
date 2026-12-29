@@ -234,10 +234,7 @@ export interface components {
     WorkflowMaximum: {
       balanceOf: components["schemas"]["WorkflowInputRef"];
     };
-    /**
-     * @description One document of [`runs`], for the API contract. The SQL below builds it and
-     *     parts of it are stored receipts, so it is never read back into this type.
-     */
+    /** @description One run of a workflow or schedule, with its steps and transactions. */
     WorkflowRun: {
       thread_id: string;
       job_id: string;

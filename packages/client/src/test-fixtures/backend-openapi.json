@@ -5732,7 +5732,7 @@
           "data",
           "steps"
         ],
-        "description": "One document of [`runs`], for the API contract. The SQL below builds it and\nparts of it are stored receipts, so it is never read back into this type."
+        "description": "One run of a workflow or schedule, with its steps and transactions."
       },
       "WorkflowKind": {
         "type": "string",
