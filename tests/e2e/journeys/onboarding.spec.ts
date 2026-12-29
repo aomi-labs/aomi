@@ -34,13 +34,16 @@ const sent = (card: (typeof suggestions)[number] & { url?: string }) =>
     `Figure: ${card.context} · ${card.source}`,
   ].join("\n\n");
 
+function declineCookies() {
+  if (window.self !== window.top) return;
+  localStorage.setItem("aomi-cookie-consent", "declined");
+}
+
 const test = base.extend({
   widget: async ({ page, agent: _agent }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() =>
-      localStorage.setItem("aomi-cookie-consent", "declined"),
-    );
+    await page.addInitScript(declineCookies);
     await page.route("**/api/onboarding*", async (route) => {
       await route.fulfill({
         json: {
@@ -81,9 +84,7 @@ test("a first visit without a session opens guided home", async ({ page }) => {
   expect(
     await (await page.request.get("/api/auth/get-session")).json(),
   ).toBeNull();
-  await page.addInitScript(() =>
-    localStorage.setItem("aomi-cookie-consent", "declined"),
-  );
+  await page.addInitScript(declineCookies);
   await page.route("**/api/onboarding*", (route) =>
     route.fulfill({ status: 503 }),
   );
