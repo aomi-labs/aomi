@@ -7,7 +7,7 @@ describe("Landing sitemap", () => {
     const response = GET();
     const body = await response.text();
     expect(response.headers.get("content-type")).toBe(
-      "agent/xml; charset=utf-8",
+      "application/xml; charset=utf-8",
     );
     expect(response.headers.get("cache-control")).toBe(
       "public, max-age=0, must-revalidate",
@@ -21,7 +21,7 @@ describe("Landing sitemap", () => {
     );
     expect(body).toContain("<loc>https://aomi.dev/agents/build.md</loc>");
     expect(body).toContain("<loc>https://aomi.dev/research/");
-    expect(body).toContain("<loc>https://aomi.dev/examples/</loc>");
+    expect(body).not.toContain("<loc>https://aomi.dev/examples/</loc>");
     expect(body).toContain("<loc>https://aomi.dev/examples/metamask</loc>");
     expect(body).toContain(
       "<loc>https://aomi.dev/playground/configurator</loc>",
@@ -29,7 +29,26 @@ describe("Landing sitemap", () => {
     expect(body).toContain(
       "<changefreq>monthly</changefreq>\n<priority>0.7</priority>",
     );
-    expect(body).toMatch(/<lastmod>\d{4}-\d\d-\d\dT[^<]+Z<\/lastmod>/);
+    expect(body).not.toContain("<lastmod>");
+    for (const path of [
+      "/blog",
+      "/research",
+      "/contact",
+      "/playground",
+      "/playground/",
+    ]) {
+      expect(body).not.toContain(`<loc>https://aomi.dev${path}</loc>`);
+    }
+    expect(body).toContain(
+      "<loc>https://aomi.dev/research/introducing-the-aomi-task-api</loc>",
+    );
+    expect(body).toContain(
+      "<loc>https://aomi.dev/research/auth-across-two-worlds</loc>",
+    );
+    expect(body).toContain("<loc>https://aomi.dev/blog/agentic-fuzzer</loc>");
+    expect(body).not.toContain(
+      "<loc>https://aomi.dev/blog/introducing-the-aomi-task-api</loc>",
+    );
     expect(body).not.toContain("/docs/build");
   });
 });
