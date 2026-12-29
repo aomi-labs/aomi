@@ -188,4 +188,81 @@ describe("walletCapabilities", () => {
       ],
     });
   });
+
+  describe("typed-data Actions on a chain the wallet has no network for", () => {
+    const signer = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const typed = (chainId: number) => ({
+      kind: "evm_typed_data" as const,
+      typed_data: {
+        domain: { name: "Exchange", chainId },
+        types: { Agent: [{ name: "source", type: "string" }] },
+        primaryType: "Agent",
+        message: { source: "a" },
+      },
+    });
+    const personal = { kind: "evm_personal" as const, message: "0x01" };
+    const request = (
+      chainId: number,
+      payloads: (ReturnType<typeof typed> | typeof personal)[],
+    ) => ({
+      type: "sign" as const,
+      requestId: "order",
+      chainFamily: "evm" as const,
+      executionKind: "message",
+      signer,
+      chainId,
+      description: "Place an order",
+      payloads,
+    });
+    const setup = () => {
+      const switchChain = vi.fn(async (chainId: number) => {
+        if (chainId !== 10) throw new Error(`cannot switch to ${chainId}`);
+      });
+      const signTypedData = vi.fn(async () => "0xtyped");
+      const signMessage = vi.fn(async () => "0xpersonal");
+      const wallet = {
+        address: signer,
+        chainId: 1,
+        supportsChain: (chainId: number) => chainId === 1 || chainId === 10,
+        switchChain,
+        signTypedData,
+        signMessage,
+      };
+      const { sign } = walletCapabilities({ evm: wallet });
+      return { sign: sign!, switchChain, signTypedData, signMessage };
+    };
+
+    it("signs without switching", async () => {
+      const { sign, switchChain, signTypedData } = setup();
+      const payload = typed(1337);
+      await expect(sign(request(1337, [payload]), signal)).resolves.toEqual({
+        status: "signed",
+        outputs: [{ id: "payload_1", signature: "0xtyped" }],
+      });
+      expect(switchChain).not.toHaveBeenCalled();
+      expect(signTypedData).toHaveBeenCalledWith({
+        typedData: payload.typed_data,
+        chainId: 1337,
+      });
+    });
+
+    it("still switches to a network the wallet has", async () => {
+      const { sign, switchChain } = setup();
+      await sign(request(10, [typed(10)]), signal);
+      expect(switchChain).toHaveBeenCalledWith(10);
+    });
+
+    it.each([
+      ["a personal message", [personal]],
+      ["a personal message beside typed data", [typed(1337), personal]],
+      ["a domain on another chain", [typed(1)]],
+    ])("still fails for %s", async (_, payloads) => {
+      const { sign, signTypedData, signMessage } = setup();
+      await expect(sign(request(1337, payloads), signal)).rejects.toThrow(
+        "cannot switch to 1337",
+      );
+      expect(signTypedData).not.toHaveBeenCalled();
+      expect(signMessage).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -3127,6 +3127,122 @@ describe("message commits", () => {
     second.controller.close();
   });
 
+  describe("a typed-data domain on a chain the wallet has no network for", () => {
+    const domainOnly = (
+      domain: Record<string, unknown> = { chainId: 1337 },
+    ) => {
+      const view = message({
+        format: "typed_data",
+        typed_data: { ...typedData, domain: { name: "Exchange", ...domain } },
+      });
+      if (
+        view.action?.kind !== "sign" ||
+        view.action.payload.kind !== "evm_message"
+      )
+        throw new Error("Missing test payload");
+      view.action.payload.chain_id = 1337;
+      view.chain_ref = "1337";
+      return { view, payload: view.action.payload };
+    };
+    const unlisted = () => ({
+      address: signer,
+      supportsChain: (chainId: number) => chainId === 8453,
+      switchChain: vi.fn(async (chainId: number) => {
+        throw new Error(`cannot switch to network ${chainId}`);
+      }),
+    });
+
+    it("signs without switching, with the payload unchanged", async () => {
+      const { view, payload } = domainOnly();
+      const signPreparedMessage = vi.fn(async () => "0xsigned");
+      const prepared = { ...unlisted(), signPreparedMessage };
+      await expect(
+        commitCapabilities({ evm: prepared }).sign!(view, payload),
+      ).resolves.toEqual(["0xsigned"]);
+      expect(signPreparedMessage).toHaveBeenCalledWith(payload);
+      expect(prepared.switchChain).not.toHaveBeenCalled();
+
+      // The embedded Privy wallet has no prepared-message signer.
+      const signTypedData = vi.fn(async () => "0xsigned");
+      const plain = { ...unlisted(), signTypedData };
+      await expect(
+        commitCapabilities({ evm: plain }).sign!(view, payload),
+      ).resolves.toEqual(["0xsigned"]);
+      expect(signTypedData).toHaveBeenCalledWith({
+        typedData: {
+          ...typedData,
+          domain: { name: "Exchange", chainId: 1337 },
+        },
+        chainId: 1337,
+      });
+      expect(plain.switchChain).not.toHaveBeenCalled();
+    });
+
+    it("leaves the commit retryable when the wallet refuses the domain", async () => {
+      const { view } = domainOnly();
+      const signPreparedMessage = vi
+        .fn(async () => "0xsigned")
+        .mockRejectedValueOnce(
+          new Error(
+            'Provided chainId "1337" must match the active chainId "8453"',
+          ),
+        );
+      const wallet = { ...unlisted(), signPreparedMessage };
+      const { controller, posts } = run(view, wallet);
+      await expect(controller.execute(view.commit_id)).rejects.toThrow(
+        "must match the active chainId",
+      );
+      expect(posts).toEqual([]);
+      expect(controller.canExecute(view)).toBe(true);
+      await expect(controller.execute(view.commit_id)).resolves.toMatchObject({
+        state: "confirmed",
+      });
+      expect(posts).toHaveLength(1);
+      controller.close();
+    });
+
+    it("still switches when the wallet has the network", async () => {
+      const view = message({ format: "typed_data", typed_data: typedData });
+      if (view.action?.kind !== "sign") throw new Error("Missing test payload");
+      const switchChain = vi.fn(async () => undefined);
+      const wallet = {
+        ...unlisted(),
+        switchChain,
+        signPreparedMessage: vi.fn(async () => "0xsigned"),
+      };
+      await commitCapabilities({ evm: wallet }).sign!(
+        view,
+        view.action.payload,
+      );
+      expect(switchChain).toHaveBeenCalledWith(8453);
+    });
+
+    it("still fails when the domain names no chain", async () => {
+      const { view, payload } = domainOnly({});
+      const signPreparedMessage = vi.fn(async () => "0xsigned");
+      const wallet = { ...unlisted(), signPreparedMessage };
+      await expect(
+        commitCapabilities({ evm: wallet }).sign!(view, payload),
+      ).rejects.toThrow("cannot switch to network 1337");
+      expect(signPreparedMessage).not.toHaveBeenCalled();
+    });
+
+    it("still fails for a transaction", async () => {
+      const payload = { ...externalPayload, chain_id: 1337 };
+      const view: CommitView = {
+        ...external,
+        chain_ref: "1337",
+        action: { kind: "sign", payload },
+      };
+      const signTransaction = vi.fn(async () => "0xsigned");
+      const wallet = { ...unlisted(), signTransaction };
+      await expect(
+        commitCapabilities({ evm: wallet }).sign!(view, payload),
+      ).rejects.toThrow("cannot switch to network 1337");
+      expect(signTransaction).not.toHaveBeenCalled();
+    });
+  });
+
   it("refuses to sign with a different connected address", async () => {
     const view = message({ format: "personal", message: "hello" });
     const signPreparedMessage = vi.fn(async () => "0xsigned");

@@ -555,4 +555,31 @@ describe("Privy signer readiness", () => {
       "123456789012345678901234567890",
     );
   });
+  it("signs a domain chain with no network through the embedded provider unchanged", async () => {
+    fixture.providerRequest.mockResolvedValueOnce("0xsignature");
+    const typedData = {
+      domain: {
+        name: "Exchange",
+        version: "1",
+        chainId: 1337,
+        verifyingContract: "0x0000000000000000000000000000000000000000",
+      },
+      types: { Agent: [{ name: "source", type: "string" }] },
+      primaryType: "Agent",
+      message: { source: "a" },
+    };
+    const execution = mount();
+    await expect(
+      execution.evm.signTypedData!({
+        signer: EOA,
+        typed_data: typedData,
+        chainId: 1337,
+      }),
+    ).resolves.toEqual({ signature: "0xsignature" });
+    expect(fixture.providerRequest).toHaveBeenCalledOnce();
+    const [{ method, params }] = fixture.providerRequest.mock.calls[0]!;
+    expect(method).toBe("eth_signTypedData_v4");
+    expect(params[0]).toBe(EOA);
+    expect(JSON.parse(params[1])).toEqual(typedData);
+  });
 });
