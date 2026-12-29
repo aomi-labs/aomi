@@ -135,6 +135,12 @@ beforeEach(() => {
             { workflow_id: "wf_1", retired: null },
             { workflow_id: "wf_1", retired: "completed" },
             { workflow_id: "wf_2", retired: null },
+            {
+              id: "job",
+              workflow_id: "wf_2",
+              retired: "completed",
+              manual: true,
+            },
           ] as ScheduledThreadView[],
       },
     },
@@ -512,6 +518,12 @@ describe("schedule", () => {
     expect(code).toBe(3);
     expect(stderr).toContain("/workflows/schedules");
   });
+});
+
+it("lists schedules without the workflows that ran once", async () => {
+  const { stdout } = await cli("schedules", "--json");
+  expect(stdout.trim().split("\n")).toHaveLength(3);
+  expect(stdout).not.toContain('"job"');
 });
 
 it("asks before removing, and says which schedules go too", async () => {

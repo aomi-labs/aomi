@@ -565,7 +565,10 @@ const timing = (item: ScheduledThreadView) =>
 
 export async function schedules(flags: Flags): Promise<void> {
   const aomi = await connect(flags);
-  const rows = await explained(aomi.workflows.schedules.list());
+  // Running a workflow once makes one too; `aomi workflows` shows those.
+  const rows = (await explained(aomi.workflows.schedules.list())).filter(
+    (item) => !item.manual,
+  );
   if (flags.json) return rows.forEach((item) => json(item));
   if (!rows.length) return out("No schedules");
   print([
