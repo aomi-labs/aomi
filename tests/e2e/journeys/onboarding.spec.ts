@@ -240,7 +240,7 @@ Illustrative swap only.`,
   ).toBe(true);
 });
 
-test("a tool update and a two-field question advance only when the answer is submitted", async ({
+test("a tool update and a three-field question advance only when the answer is submitted", async ({
   widget,
   agent,
   page,
@@ -275,6 +275,14 @@ test("a tool update and a two-field question advance only when the answer is sub
           { id: "later", label: "Next year" },
         ],
       },
+      {
+        name: "zone",
+        label: "Which time zone?",
+        description: "The summary runs at 9:00 in this time zone.",
+        field_type: "text",
+        placeholder: "Type a time zone, like CET",
+        required: true,
+      },
     ],
   };
   agent.appendTurnEvents(id, [
@@ -306,7 +314,16 @@ test("a tool update and a two-field question advance only when the answer is sub
   await button(page, "Anytime").click();
   await at(page, 1);
   expect(agent.requestsSince(0, "chat.action")).toHaveLength(0);
-  await button(page, "Continue").click();
+  await button(page, "Next").click();
+  // A typed answer has one button, and the cursor is already in the input.
+  await expect(button(page, "Continue")).toHaveCount(0);
+  await expect(widget.stop).toBeVisible();
+  if (test.info().project.name !== "mobile")
+    await expect(widget.input).toBeFocused();
+  await widget.input.pressSequentially("CET");
+  await expect(widget.stop).toHaveCount(0);
+  await hold(page);
+  await button(page, "Submit answer").click();
   await expect(
     widget.replies.filter({ hasText: "Thanks, I have your preferences." }),
   ).toBeVisible();
@@ -318,7 +335,7 @@ test("a tool update and a two-field question advance only when the answer is sub
       type: "action",
       result: {
         status: "user_input",
-        value: { chain: "base", term: "flexible" },
+        value: { chain: "base", term: "flexible", zone: "CET" },
       },
     }),
   );

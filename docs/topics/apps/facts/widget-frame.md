@@ -260,7 +260,10 @@ React chat widget and for first-party host composition.
   token address match the saved token. Unknown tokens show initials.
   Sent and restored position tags show the logo of the saved package.
   Older tags without a package keep the generic position glyph.
-- Composer questions keep the action buttons visible as choices scroll.
+- A question answered by typing has no buttons of its own: the composer takes
+  the cursor (not on touch), and Stop turns into Send once there is something
+  to send.
+- Other composer questions keep the action buttons visible as choices scroll.
   Fades show which edges have more content. Token options and slider units
   use registry marks. A symbol alone must have one exact match. Chain,
   package, wallet and position options use the same IDs as composer tags.

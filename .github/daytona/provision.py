@@ -78,6 +78,9 @@ SUBMISSION_ATTEMPTS = 3
 ASSIGN_SECONDS = 60
 # Failed attempts with queued work trigger the separate recovery job.
 MAX_LAUNCH_FAILURES = 5
+# Daytona answers these while a fork it accepted is still settling. The SDK
+# retries only SANDBOX_TRANSITION_IN_PROGRESS, so these two are retried here.
+SETTLING_CONFLICTS = ("sandbox is pending, not startable", "a fork of this sandbox is already in progress")
 DAYTONA_API = "https://api.daytona.com"
 GITHUB_API = "https://api.github.com"
 
@@ -339,6 +342,23 @@ class Provisioner:
                 runner.uncertain = False
                 return sandbox
 
+    def settling(self, runner: Runner, operation):
+        """Repeat operation while Daytona refuses it only because a fork is still settling."""
+        from daytona.v2.errors import ConflictError
+
+        while True:
+            try:
+                return operation()
+            except ConflictError as error:
+                if not any(text in str(error) for text in SETTLING_CONFLICTS):
+                    raise
+                try:
+                    left = self.remaining(runner)
+                except TimeoutError:
+                    raise error from None
+                log("conflict_retry", runner=runner.name, error=str(error)[:120])
+                self.stop_launches.wait(min(2, left))
+
     def wait_ready(self, runner: Runner, sandbox, state: str, timeout: float) -> None:
         from daytona.v2.errors import RequestTimeoutError
 
@@ -367,10 +387,11 @@ class Provisioner:
                     return None
                 runner.fork_parent = parent.id
                 try:
-                    sandbox = self.submit(runner, lambda: parent.fork(
+                    # The same parent and key on every repeat: one fork at most.
+                    sandbox = self.settling(runner, lambda: self.submit(runner, lambda: parent.fork(
                         name=runner.name, memory=False, wait_seconds=0,
                         idempotency_key=submission_key(runner.name, "fork", parent.id),
-                    ))
+                    )))
                     break
                 except NotFoundError as error:
                     # Only a definite missing parent permits reselection. The
@@ -439,16 +460,19 @@ class Provisioner:
                 # left unlabelled.
                 sandbox.set_labels(labels)
                 sandbox.update_lifecycle_policy(**lifecycle)
-                left = self.remaining(runner)
-                # Server queue expiration precedes the total launch budget.
-                # A short initial SDK wait lets cancellation reach cleanup;
-                # if the accepted start is still progressing, only observe it.
-                if left <= 31:
-                    raise TimeoutError("not enough time for sandbox start")
-                try:
-                    sandbox.start(timeout=min(30, left), queue_timeout_seconds=int(left - 30))
-                except RequestTimeoutError:
-                    self.wait_ready(runner, sandbox, "started", left)
+                def start():
+                    left = self.remaining(runner)
+                    # Server queue expiration precedes the total launch budget.
+                    # A short initial SDK wait lets cancellation reach cleanup;
+                    # if the accepted start is still progressing, only observe it.
+                    if left <= 31:
+                        raise TimeoutError("not enough time for sandbox start")
+                    try:
+                        sandbox.start(timeout=min(30, left), queue_timeout_seconds=int(left - 30))
+                    except RequestTimeoutError:
+                        self.wait_ready(runner, sandbox, "started", left)
+
+                self.settling(runner, start)
             else:
                 # A captured base image sets the disk size.
                 runner.fork_parent = None

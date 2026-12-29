@@ -151,6 +151,41 @@ test("rejected widget origins receive a readable 403 without credentials", async
   expect(rejectedResponse.headers()["access-control-allow-origin"]).toBe("*");
 });
 
+test("a refused first guest turn keeps the draft without creating another guest", async ({
+  page,
+}) => {
+  let guests = 0;
+  let starts = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/auth/guest"
+    )
+      guests++;
+  });
+  await page.route(`${portalOrigin}/v1/agent/chat`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    starts++;
+    await route.fulfill({
+      status: 401,
+      headers: {
+        "access-control-allow-origin": consumerOrigin,
+        "access-control-allow-credentials": "true",
+      },
+      json: { error: { code: "invalid_token" } },
+    });
+  });
+  await page.goto(consumerOrigin, { waitUntil: "domcontentloaded" });
+  const input = page.getByRole("textbox", { name: "Message input" });
+  await input.fill("Keep my question");
+  await expect(input).toHaveCSS("outline-style", "none");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Sign in to chat with this agent")).toBeVisible();
+  await expect(input).toHaveText("Keep my question");
+  expect(guests).toBe(1);
+  expect(starts).toBe(1);
+});
+
 test("anonymous widget renews an expired session after the first 401", async ({
   page,
 }) => {

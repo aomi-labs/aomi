@@ -22,7 +22,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { DetailSheet, DetailBody } from "./detail-sheet";
 import { PerpScenario } from "./perp-scenario";
-import { PerpOverview, PoolRange, Shares } from "./position-facts";
+import { PerpOverview, PoolRange } from "./position-facts";
 import {
   detailAmount,
   healthTone,
@@ -445,7 +445,6 @@ function PositionBody({
           )}
           <div className="border-aomi-border-soft border-t">
             <Assets kind={kind} legs={position.legs} />
-            {kind === "vault" && <Shares legs={position.legs} />}
           </div>
         </>
       )}

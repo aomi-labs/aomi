@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const kit = vi.hoisted(() => ({
   provider: vi.fn(),
+  composer: vi.fn<(_props: unknown) => null>(() => null),
 }));
 
 vi.mock("./aomi-frame", () => ({
@@ -25,7 +26,7 @@ vi.mock("./aomi-frame", () => ({
         {props.children}
       </div>
     ),
-    Composer: () => null,
+    Composer: kit.composer,
   },
 }));
 vi.mock("./widget-shell", () => ({ WidgetShell: () => null }));
@@ -50,6 +51,7 @@ import { AomiWidget, privyAuth, type AomiWidgetProps } from "./aomi-widget";
 afterEach(() => {
   cleanup();
   kit.provider.mockClear();
+  kit.composer.mockClear();
 });
 
 describe("AomiWidget props", () => {
@@ -85,6 +87,16 @@ describe("AomiWidget props", () => {
     expect(screen.getByTestId("widget-root").dataset.target).toBe(
       JSON.stringify({ agent: "aomi/main" }),
     );
+  });
+
+  it("passes the host welcome settings to the composer", () => {
+    const welcome = {
+      welcomeTitle: "Need help?",
+      placeholder: "Ask us…",
+      suggestions: [],
+    };
+    render(<AomiWidget {...welcome} />);
+    expect(kit.composer.mock.calls.at(-1)?.[0]).toMatchObject(welcome);
   });
 
   it("creates every thread for the configured agent", () => {

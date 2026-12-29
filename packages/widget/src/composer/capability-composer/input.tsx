@@ -33,7 +33,8 @@ import {
   type TriggerChar,
   type TriggerRange,
 } from "./editor-dom";
-import { tokenSearchChain, useTokenSearch } from "./tokens";
+import { tokenSearchChain, usePrepareTokens, useTokenSearch } from "./tokens";
+import { usePreloadMarks } from "@/icons/package-mark";
 import { splitCapabilityText } from "@/thread/capability-message-text";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { dollarPickerGroups } from "./positions";
@@ -173,6 +174,14 @@ export const CapabilityMentionInput: FC<{
   useEffect(() => {
     if (picking) loadPortfolio?.();
   }, [loadPortfolio, picking]);
+
+  // Marks load when tagging is near, never with the page.
+  const prepareTokens = usePrepareTokens();
+  const preloadMarks = usePreloadMarks();
+  const tagging = hintsEnabled && trigger === "@" && query !== null;
+  useEffect(() => {
+    if (tagging) preloadMarks(items.map(({ iconUrl }) => iconUrl));
+  }, [items, preloadMarks, tagging]);
 
   useEffect(() => () => retainMentions([]), [retainMentions]);
 
@@ -375,6 +384,19 @@ export const CapabilityMentionInput: FC<{
     syncEditor,
     value,
   ]);
+
+  // An empty input has no text to restore above, so it takes the cursor here.
+  // Not on touch, where it would open the keyboard, nor from another field.
+  useEffect(() => {
+    if (
+      autoFocus &&
+      !window.matchMedia?.("(pointer: coarse)").matches &&
+      !document.activeElement?.matches(
+        "input, textarea, select, [contenteditable=true]",
+      )
+    )
+      editorRef.current?.focus();
+  }, [autoFocus]);
 
   useEffect(() => {
     if (capabilityPickerRequest === 0 || !hintsEnabled || isDisabled) return;
@@ -678,7 +700,10 @@ export const CapabilityMentionInput: FC<{
               // Never React's to fill, so text typed early is no mismatch.
               suppressHydrationWarning
               dangerouslySetInnerHTML={EMPTY}
-              onFocus={prepareGuestSession}
+              onFocus={() => {
+                prepareGuestSession();
+                if (hintsEnabled) prepareTokens();
+              }}
               onPointerDown={prepareGuestSession}
               onInput={() => {
                 prepareGuestSession();
