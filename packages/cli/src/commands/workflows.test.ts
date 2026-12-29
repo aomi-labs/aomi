@@ -116,6 +116,7 @@ beforeEach(() => {
   stored = workflow;
   snapshots = [];
   fake.aomi = {
+    auth: { mode: "oauth" },
     workflows: {
       ...calls,
       list: async () => ({
@@ -518,6 +519,13 @@ describe("schedule", () => {
     expect(code).toBe(3);
     expect(stderr).toContain("/workflows/schedules");
   });
+});
+
+it("sends someone who is not signed in to aomi login", async () => {
+  fake.aomi = { auth: { mode: "guest" } };
+  const { code, stderr } = await cli();
+  expect(code).toBe(3);
+  expect(stderr).toContain("Not signed in: aomi login");
 });
 
 it("lists schedules without the workflows that ran once", async () => {

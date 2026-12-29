@@ -41,6 +41,14 @@ type Flags = ConnectFlags & { json?: boolean };
 type Starting = Flags & { run?: string; input?: string[] };
 type Following = Flags & { follow?: boolean };
 
+/** Workflows belong to an account. */
+async function signedIn(flags: Flags): Promise<Aomi> {
+  const aomi = await connect(flags);
+  if (aomi.auth.mode === "guest")
+    throw new CliError("Not signed in: aomi login", 3);
+  return aomi;
+}
+
 const MANIFEST = "workflow.json";
 /** The server's own rule: a plain name, so no path can leave the folder. */
 const FILE = /^[\w-]+\.(ts|md)$/;
@@ -81,7 +89,7 @@ const printRuns = (runs: WorkflowRun[]) =>
 
 /** `aomi workflows`: what is saved, then what ran last. */
 export async function list(flags: Flags): Promise<void> {
-  const aomi = await connect(flags);
+  const aomi = await signedIn(flags);
   const { workflows, runs } = await explained(aomi.workflows.list());
   if (flags.json) {
     workflows.forEach((item) => json({ type: "workflow", ...item }));
@@ -108,7 +116,7 @@ const inputText = (input: WorkflowInput) =>
   `${input.name} (${input.options?.join(" | ") ?? [input.role, input.type].filter(Boolean).join(" ")})`;
 
 export async function show(flags: Flags, id: string): Promise<void> {
-  const workflow = await saved(await connect(flags), id);
+  const workflow = await saved(await signedIn(flags), id);
   if (flags.json) return json(workflow);
   out(`${plain(workflow.name)}  ${workflow.id} · v${workflow.version}`);
   if (workflow.description) out(workflow.description);
@@ -145,7 +153,7 @@ export async function pull(
   id: string,
   given?: string,
 ): Promise<void> {
-  const workflow = await saved(await connect(flags), id);
+  const workflow = await saved(await signedIn(flags), id);
   const slug = workflow.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const dir = given ?? (slug.replace(/^-|-$/g, "") || "workflow");
   const files = [
@@ -206,7 +214,7 @@ export function readFolder(dir: string): WorkflowDraft {
 /** Create the folder's workflow, or save it as the next version. */
 export async function save(flags: Flags, dir = "."): Promise<void> {
   const draft = readFolder(dir);
-  const aomi = await connect(flags);
+  const aomi = await signedIn(flags);
   if (draft.id !== undefined) {
     const { version } = await saved(aomi, draft.id);
     if (version !== draft.version)
@@ -367,7 +375,7 @@ export async function run(
   flags: Starting & Following & { test?: boolean },
   id: string,
 ): Promise<void> {
-  const aomi = await connect(flags);
+  const aomi = await signedIn(flags);
   const bound = binding(flags, await saved(aomi, id));
   const job = await explained(
     aomi.workflows.run(id, { ...bound, test: flags.test }),
@@ -381,7 +389,7 @@ export async function runs(
   flags: Following & { limit?: number },
   id?: string,
 ): Promise<void> {
-  const aomi = await connect(flags);
+  const aomi = await signedIn(flags);
   if (id && flags.follow !== false) return explained(follow(aomi, flags, id));
   if (id) {
     const run = await explained(aomi.workflows.runs.get(id));
@@ -396,7 +404,7 @@ export async function runs(
 }
 
 export async function prepare(flags: Following, thread: string): Promise<void> {
-  const aomi = await connect(flags);
+  const aomi = await signedIn(flags);
   await explained(aomi.workflows.runs.prepare(thread), refusals(flags));
   started(flags, thread);
   if (flags.follow !== false) await follow(aomi, flags, thread);
@@ -534,7 +542,7 @@ export async function schedule(
   id: string,
 ): Promise<void> {
   const when = parseSchedule(flags);
-  const aomi = await connect(flags);
+  const aomi = await signedIn(flags);
   const bound = binding(flags, await saved(aomi, id));
   const body: WorkflowSchedule = { ...bound, ...when };
   const made = await explained(
@@ -564,7 +572,7 @@ const timing = (item: ScheduledThreadView) =>
       : "once";
 
 export async function schedules(flags: Flags): Promise<void> {
-  const aomi = await connect(flags);
+  const aomi = await signedIn(flags);
   // Running a workflow once makes one too; `aomi workflows` shows those.
   const rows = (await explained(aomi.workflows.schedules.list())).filter(
     (item) => !item.manual,
@@ -593,7 +601,7 @@ export async function schedules(flags: Flags): Promise<void> {
 export const change =
   (how: "pause" | "resume" | "remove") =>
   async (flags: Flags, id: string): Promise<void> => {
-    const { schedules } = (await connect(flags)).workflows;
+    const { schedules } = (await signedIn(flags)).workflows;
     const result = await explained<void | { deleted: boolean }>(
       schedules[how](id),
       refusals(flags),
@@ -610,7 +618,7 @@ export async function remove(
   flags: Flags & { yes?: boolean },
   id: string,
 ): Promise<void> {
-  const aomi = await connect(flags);
+  const aomi = await signedIn(flags);
   const [workflow, all] = await Promise.all([
     saved(aomi, id),
     explained(aomi.workflows.schedules.list()),
