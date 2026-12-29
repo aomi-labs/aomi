@@ -283,12 +283,12 @@ function NetworkMark({ network }: { network: Network }) {
   );
 }
 
-/** Where it runs. An exchange the title already names is not named again, so
- * the title keeps its room. */
+/** Where it runs. An exchange's mark already names it, so a test network says
+ * only which, and a title that names the exchange is not repeated. */
 function NetworkPill({ network, title }: { network: Network; title: string }) {
   const { name, location } = network;
-  const said = location && title.includes(location.name);
-  const text = said ? name.slice(location.name.length).trim() : name;
+  const rest = location && name.slice(location.name.length).trim();
+  const text = rest || (location && title.includes(location.name) ? "" : name);
   return (
     <StatusPill className="max-w-[128px] rounded-full font-normal" title={name}>
       <NetworkMark network={network} />

@@ -537,9 +537,7 @@ describe("message commit card", () => {
     );
     const card = within(screen.getByTestId("activity-transaction"));
     expect(card.getByText("Open ETH long")).toBeVisible();
-    expect(card.getByTitle("Example Testnet")).toHaveTextContent(
-      "Example Testnet",
-    );
+    expect(card.getByTitle("Example Testnet")).toHaveTextContent(/^Testnet$/);
     expect(card.queryByText(/Chain 1337|transfer/)).toBeNull();
     render(<HistoryRow transaction={tx} />);
     expect(
