@@ -36,11 +36,11 @@ LABEL = "daytona-16vcpu-ubuntu-2404"
 SEED_LABEL = f"{LABEL}-seed"
 CORES = 8
 MEMORY_GIB = 32
-# Sealed seeds kept; older ones are deleted once a new one is sealed.
+# Sealed seeds kept; every seed run deletes the older ones.
 SEED_KEEP = 2
 # Daytona caps a lifetime at a day, and a start re-arms it: a sealed seed's
 # lifetime stops it, which it already is. Jobs ignore a seed older than
-# SEED_MAX_AGE_SECONDS and boot the base image cold; the next seal deletes it.
+# SEED_MAX_AGE_SECONDS and boot the base image cold.
 SEED_LIFETIME_SECONDS = 86400
 SEED_MAX_AGE_SECONDS = 7 * 86400
 # A seed this full is not sealed: a PR job's fork needs the rest of the disk.
@@ -607,14 +607,6 @@ class Provisioner:
             return False
         log("seed_sealed", runner=runner.name, sandbox=sandbox.id, disk_percent=disk,
             seal_s=round(time.monotonic() - started, 1))
-        # A search may not list the seed just labelled yet. A fork outlives
-        # its deleted seed, and a fork in progress retries on the next seed.
-        older = [seed for seed in self.seeds(self.args.image) if seed.id != sandbox.id]
-        keep = {sandbox.id} | {seed.id for seed in older[:SEED_KEEP - 1]}
-        for old in self.seeds(base=None):
-            if old.id not in keep:
-                old.delete(timeout=60)
-                log("seed_deleted", sandbox=old.id, run=old.labels.get("run"))
         return True
 
     def serve(self) -> int:
@@ -743,12 +735,20 @@ class Provisioner:
         # Best effort: the next provisioner sweeps again.
         cutoff = datetime.now(timezone.utc) - timedelta(seconds=LIFETIME_SECONDS + 600)
         try:
-            for sandbox in self.daytona.search(name_prefix="dt-", created_end_at=cutoff, limit=100).items:
-                if (sandbox.labels or {}).get("aomi-ci") != "seed":
-                    sandbox.delete(timeout=60)
-                    log("orphan_sandbox_deleted", sandbox=sandbox.id, name=sandbox.name)
+            stale = [s for s in self.daytona.search(name_prefix="dt-", created_end_at=cutoff, limit=100).items
+                     if (s.labels or {}).get("aomi-ci") != "seed"]
+            if self.mode == "seed":
+                # A fork outlives its deleted seed, and a fork in progress retries on the next one.
+                stale += self.seeds(base=None)[SEED_KEEP:]
         except Exception as error:
-            log("orphan_sweep_failed", error=type(error).__name__)
+            log("sweep_failed", error=type(error).__name__)
+            return
+        for sandbox in stale:
+            try:
+                sandbox.delete(timeout=60)
+                log("stale_sandbox_deleted", sandbox=sandbox.id, name=sandbox.name)
+            except Exception as error:
+                log("sweep_failed", sandbox=sandbox.id, error=type(error).__name__)
 
 
 def main() -> int:

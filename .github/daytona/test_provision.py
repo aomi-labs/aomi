@@ -450,19 +450,21 @@ class Launch(unittest.TestCase):
         self.assertIn("queued", self.daytona.search.call_args.kwargs["states"])
 
     def serve_seed(self, disk=SEED_DISK_PERCENT - 1, status="completed", conclusion="success"):
-        """serve() a seed run until it settles or its deadline passes: the exit code and the sandbox."""
+        """serve() a seed run and finish() it: the exit code and the sandbox."""
         self.p.mode, self.p.label = "seed", SEED_LABEL
         box = self.sandbox("started")
         box.process.run.return_value = SimpleNamespace(exit_code=0, stderr="", stdout=str(disk))
         self.p.runners[self.runner.name] = Runner(self.runner.name, launching=False, sandbox=box)
-        self.github.runners.return_value = {self.runner.name: {"status": "online", "busy": False}}
+        self.github.runners.return_value = {self.runner.name: {"status": "online", "busy": status == "in_progress"}}
         current = run(path=SEED, event="push", branch="main", status=status)
         jobs = {"jobs": [job(SEED_LABEL, status) | {"runner_name": self.runner.name, "conclusion": conclusion}]}
         self.github.call.side_effect = lambda method, path, **_: jobs if "/jobs?" in path else current
         clock = [0.0]
         with patch("provision.time.sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds)), \
                 patch("provision.time.monotonic", lambda: clock[0]):
-            return self.p.serve(), box
+            code = self.p.serve()
+        self.p.finish()
+        return code, box
 
     def test_seed_boots_the_base_image_even_when_a_seed_exists(self):
         self.p.mode, parent = "seed", self.parent()
@@ -496,6 +498,16 @@ class Launch(unittest.TestCase):
                 self.assertEqual(code, 1)
                 box.set_labels.assert_not_called()
                 self.assertEqual(box.delete.called, deleted)
+
+    def test_failed_deletion_of_an_old_seed_keeps_the_new_one_and_the_sweep_going(self):
+        newest, kept, stuck, old, orphan = (Mock(id=name, labels={}) for name in ("new", "kept", "stuck", "old", "orphan"))
+        stuck.delete.side_effect = InternalServerError()
+        self.p.seeds.return_value = [newest, kept, stuck, old]
+        self.daytona.search.return_value = SimpleNamespace(items=[orphan], total=0)
+        code, box = self.serve_seed()
+        self.assertEqual(code, 0)
+        for sandbox, deleted in [(box, False), (newest, False), (kept, False), (stuck, True), (old, True), (orphan, True)]:
+            self.assertEqual(sandbox.delete.called, deleted, sandbox.id)
 
     def test_overdue_offline_runner_is_retired_only_after_launch_returns(self):
         self.runner.created = time.monotonic() - 1000
