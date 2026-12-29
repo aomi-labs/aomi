@@ -315,7 +315,7 @@ describe("Delegated agent wallets", () => {
   it("defaults to Ask and confirms Instant for this service without changing other wallets", async () => {
     list.wallets = [trading, delegated()];
     await renderSection();
-    fireEvent.click(screen.getByText("Example Testnet"));
+    fireEvent.click(screen.getByRole("button", { name: "Manage Example" }));
     const sheet = await screen.findByRole("dialog");
     const mode = await within(sheet).findByRole("button", { name: /: Ask$/ });
     await waitFor(() => expect(mode).toBeEnabled());
