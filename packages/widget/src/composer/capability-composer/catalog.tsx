@@ -110,6 +110,7 @@ export function packagePickerItems(
   const byId = new Map(rows.map((row) => [row.id, row]));
   return packageMentions(rows).map(({ id, label, description, searchText }) => {
     const row = byId.get(id)!;
+    const iconUrl = packageIconUrl(row);
     return {
       key: `package:${id}`,
       kind: "package",
@@ -118,7 +119,8 @@ export function packagePickerItems(
       description,
       fullDescription: row.description,
       searchText,
-      Icon: packageIcon(packageIconUrl(row)),
+      Icon: packageIcon(iconUrl),
+      iconUrl,
     };
   });
 }
