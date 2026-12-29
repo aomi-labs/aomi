@@ -20,8 +20,12 @@ const OriginContext = createContext("");
  * Aomi origin, so a widget embedded on a partner's page loads it from Aomi,
  * not from that page. Any other URL is used as given.
  */
-export function useHostAsset(url?: string | null): string | null {
-  const origin = useContext(OriginContext);
+export const useHostAsset = (url?: string | null): string | null =>
+  hostAsset(useHostOrigin(), url);
+
+export const useHostOrigin = () => useContext(OriginContext);
+
+export function hostAsset(origin: string, url?: string | null): string | null {
   if (!url) return null;
   return url.startsWith("/") && !url.startsWith("//") ? origin + url : url;
 }
