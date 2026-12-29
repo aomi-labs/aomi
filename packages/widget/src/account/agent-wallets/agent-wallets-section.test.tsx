@@ -286,8 +286,8 @@ describe("Delegated agent wallets", () => {
     list.wallets = [trading, delegated()];
     await renderSection();
     const row = parent("g-service");
-    expect(row).toHaveTextContent("Example · Testnet");
-    expect(row).toHaveTextContent(`Owner ${shortAddress(SOLO)} · Account 007`);
+    expect(row).toHaveTextContent("Example Testnet");
+    expect(row).toHaveTextContent(`Trades for ${shortAddress(SOLO)}`);
     expect(row).not.toHaveTextContent(/Connected|Setup pending/);
     expect(row.querySelector("[data-package-icon]")).toHaveAttribute(
       "data-package-icon",
@@ -298,11 +298,9 @@ describe("Delegated agent wallets", () => {
     fireEvent.click(within(menu).getByText("Manage"));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText("Who can use it")).toBeInTheDocument();
-    expect(within(sheet).getByText(SOLO)).toBeInTheDocument();
-    expect(within(sheet).getByText(EVM)).toBeInTheDocument();
-    expect(
-      within(sheet).getByText("This key can publish updates."),
-    ).toBeInTheDocument();
+    expect(sheet).toHaveTextContent(`${shortAddress(SOLO)} · until `);
+    expect(sheet).not.toHaveTextContent(EVM);
+    expect(within(sheet).queryByRole("link")).toBeNull();
     expect(
       within(sheet).queryByText(
         /Receive|Send|Withdraw|Policies|Rename|Archive|Claude Code|Checking/,
@@ -317,13 +315,12 @@ describe("Delegated agent wallets", () => {
   it("defaults to Ask and confirms Instant for this service without changing other wallets", async () => {
     list.wallets = [trading, delegated()];
     await renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Manage Example" }));
+    fireEvent.click(screen.getByText("Example Testnet"));
     const sheet = await screen.findByRole("dialog");
-    const mode = within(sheet).getByRole("button", { name: "Example: Ask" });
+    const mode = await within(sheet).findByRole("button", { name: /: Ask$/ });
     await waitFor(() => expect(mode).toBeEnabled());
-    expect(mode).toHaveTextContent("Ask");
     fireEvent.click(mode);
-    fireEvent.click(screen.getByText("Instant"));
+    fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
     expect(await screen.findByText(/can sign on Example/)).toBeInTheDocument();
     expect(writes()).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
@@ -348,7 +345,7 @@ describe("Delegated agent wallets", () => {
     await renderSection();
     const sheet = await manage("Example");
     expect(
-      within(sheet).queryByRole("button", { name: /^Example: / }),
+      within(sheet).queryByRole("button", { name: /: (Ask|Instant)$/ }),
     ).toBeNull();
     expect(within(sheet).getByText("Ask")).toBeInTheDocument();
     list.wallets = [trading, delegated({ ask_only: true }, true)];
@@ -375,9 +372,9 @@ describe("Delegated agent wallets", () => {
       list.wallets = [trading, delegated({ status })];
       await renderSection();
       const sheet = await manage("Example");
-      expect(sheet).toHaveTextContent("Ask Aomi to finish authorizing");
+      expect(sheet).toHaveTextContent("Ask Aomi to finish connecting");
       expect(
-        within(sheet).queryByRole("button", { name: /^Example: / }),
+        within(sheet).queryByRole("button", { name: /: (Ask|Instant)$/ }),
       ).toBeNull();
       expect(
         within(sheet).getByRole("switch", { name: "Pause Example" }),
@@ -399,7 +396,7 @@ describe("Delegated agent wallets", () => {
     const sheet = await manage("Example");
     expect(within(sheet).queryByRole("switch")).toBeNull();
     expect(
-      within(sheet).queryByRole("button", { name: /^Example: / }),
+      within(sheet).queryByRole("button", { name: /: (Ask|Instant)$/ }),
     ).toBeNull();
     expect(within(sheet).getByRole("link")).toHaveAttribute(
       "href",
@@ -418,9 +415,11 @@ describe("Delegated agent wallets", () => {
     const sheet = await manage("Example");
     fireEvent.click(within(sheet).getByText("Disconnect"));
     const confirm = await screen.findByRole("alertdialog");
-    expect(confirm).toHaveTextContent("Revoke the key separately on Example");
+    expect(confirm).toHaveTextContent(
+      "keeps its access until you revoke it on Example",
+    );
     expect(
-      within(confirm).getByRole("link", { name: "Manage access on Example" }),
+      within(confirm).getByRole("link", { name: "Open Example" }),
     ).toHaveAttribute("href", "https://example.com/keys");
     list.wallets = [trading, delegated({ status: "disabled" })];
     fireEvent.click(
@@ -436,10 +435,10 @@ describe("Delegated agent wallets", () => {
       ]),
     );
     expect(
-      await within(sheet).findByText(/Aomi has stopped signing/),
+      await within(sheet).findByText(/Aomi no longer signs/),
     ).toBeInTheDocument();
     expect(
-      within(sheet).queryByRole("button", { name: /^Example: / }),
+      within(sheet).queryByRole("button", { name: /: (Ask|Instant)$/ }),
     ).toBeNull();
     expect(
       within(sheet).queryByRole("button", { name: "Disconnect" }),

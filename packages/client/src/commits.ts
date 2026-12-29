@@ -346,7 +346,11 @@ function mergeCommitView(
 const needsCommitRefresh = (view: CommitView): boolean =>
   !isTerminalCommit(view) ||
   view.continuation?.state === "pending" ||
-  view.continuation?.state === "retrying";
+  view.continuation?.state === "retrying" ||
+  awaitsReceipt(view);
+/** Signed and delivered, and the service has not settled it yet. */
+const awaitsReceipt = (view: CommitView): boolean =>
+  view.service_receipt?.outcome === "pending";
 
 function commitReview(value: unknown): CommitReview | undefined {
   try {
@@ -1840,9 +1844,16 @@ export class CommitController {
           .map(async (view) => {
             const { commit_id } = view;
             try {
-              await this.checkWalletOutcome(
-                needsCommitRefresh(view) ? await this.refresh(commit_id) : view,
-              );
+              const next = needsCommitRefresh(view)
+                ? await this.refresh(commit_id)
+                : view;
+              await this.checkWalletOutcome(next);
+              // The host reads an open receipt every 30 seconds at most.
+              if (awaitsReceipt(next))
+                this.retries.set(commit_id, {
+                  delay: 1000,
+                  after: Date.now() + 15_000,
+                });
             } catch {
               if (this.closed) return;
               const previous = this.retries.get(commit_id);

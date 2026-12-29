@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "@/lib/cn";
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
@@ -19,6 +20,7 @@ import {
   isMessageReview,
   verifiedMessageAction,
   reviewEligibility,
+  serviceName,
   shortAddress,
 } from "@aomi-labs/client";
 import { ArrowSquareOutIcon, GasPumpIcon, WalletIcon } from "@/icons/ui-icons";
@@ -36,10 +38,8 @@ import { resolveWalletBrandKey } from "@/wallet/wallet-brands";
 import { BrandMark } from "@/account/account-management/controls";
 import {
   AGENT_WALLET,
-  sameAccount,
   walletName,
 } from "@/account/account-management/wallet-model";
-import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { ImpactPanel } from "./wallet-impact";
 import {
   type SupportedChain,
@@ -50,6 +50,7 @@ import {
 } from "./presentation";
 import { Disclosure, Fold, FoldCaret } from "@/ui/aomi/fold";
 import { STATES } from "@/ui/aomi/states";
+import { formatDateTime } from "@/lib/format";
 
 /** The panel's one decision: 40 px high, with every button's corner. Labels
  * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
@@ -121,7 +122,12 @@ export type TransactionReviewData = Pick<Action, "id" | "revision"> & {
 
 type WalletChip = Extract<Display["chips"][number], { kind: "wallet" }>;
 
-/** Always show the verified title and terms. Keep button text app-owned. */
+/** One account by its chain's rules: an EVM address in any case. */
+const sameAccount = (a: string, b: string) =>
+  a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
+
+/** The button's word for an action on a service. It is always ours, never
+ * the package's. */
 export function actionNoun(action: string): string {
   switch (action) {
     case "order":
@@ -208,20 +214,18 @@ export function TransactionReview({
   onReject: () => void;
 }) {
   const reviewRef = useRef<HTMLElement>(null);
-  // The earliest deadline of the group: past it no leg may be sent.
+  // The earliest deadline of the group: past it no leg may be sent, and no
+  // service takes the signature.
+  const service = isMessageReview(review.request)
+    ? verifiedMessageAction(review.request) &&
+      (review.request.expiresAt ?? review.request.messageReview?.expires_at)
+    : undefined;
   const deadlines =
     review.request.type === "execute_evm"
       ? review.request.transactions.flatMap((tx) => tx.expires_at ?? [])
-      : [];
-  // A message commit: its decoded rows and its check stand in for the
-  // simulation; nothing runs on chain.
-  const message = isMessageReview(review.request) ? review.request : undefined;
-  const messageDeadline = message?.messageReview?.expires_at;
-  if (messageDeadline != null) deadlines.push(messageDeadline);
-  if (message?.expiresAt) {
-    const timestamp = Date.parse(message.expiresAt);
-    if (Number.isFinite(timestamp)) deadlines.push(timestamp / 1000);
-  }
+      : typeof service === "number"
+        ? [service]
+        : [];
   const expiresAt =
     deadlines.length && !recoveringExistingAttempt
       ? Math.min(...deadlines)
@@ -244,6 +248,10 @@ export function TransactionReview({
   if (request.type === "user_input") return null;
   const simulation = request.type === "sign" ? undefined : request.simulation;
   const eligibility = reviewEligibility(request);
+  // A message commit: its decoded rows and its check stand in for the
+  // simulation; nothing runs on chain.
+  const message = isMessageReview(request) ? request : undefined;
+  // `null` when the message claims an action the host could not verify.
   const serviceAction = verifiedMessageAction(message);
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
@@ -401,9 +409,7 @@ export function TransactionReview({
         {pro && request.type === "execute_evm" ? (
           <CallList transactions={request.transactions} />
         ) : null}
-        {message && expired ? (
-          <p role="status">Request expired. Ask for a fresh one.</p>
-        ) : !message && expiresAt !== undefined ? (
+        {expiresAt !== undefined ? (
           <QuoteExpiry key={review.id} expiresAt={expiresAt} className="mt-3" />
         ) : null}
         {/* The exact signed payload, always: rows summarize it, they never
@@ -420,42 +426,13 @@ export function TransactionReview({
                     : "Signing request"
               }
             >
-              {serviceAction && (
-                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                  <dt>Service</dt>
-                  <dd>{serviceName(serviceAction.location)}</dd>
-                  {serviceAction.account && (
-                    <>
-                      <dt>Account</dt>
-                      <dd className="break-all">{serviceAction.account}</dd>
-                    </>
-                  )}
-                  <dt>Owner</dt>
-                  <dd className="type-address break-all">
-                    {serviceAction.owner}
-                  </dd>
-                  {serviceAction.signer === "delegate" && (
-                    <>
-                      <dt>Agent key</dt>
-                      <dd className="type-address break-all">
-                        {request.signer}
-                      </dd>
-                    </>
-                  )}
-                  {expiresAt !== undefined && (
-                    <>
-                      <dt>Request expires</dt>
-                      <dd>{new Date(expiresAt * 1000).toLocaleString()}</dd>
-                    </>
-                  )}
-                  {request.broadcaster && (
-                    <>
-                      <dt>Submitted by</dt>
-                      <dd>{request.broadcaster}</dd>
-                    </>
-                  )}
-                </dl>
-              )}
+              {serviceAction ? (
+                <ActionDetails
+                  action={serviceAction}
+                  request={request}
+                  expires={message?.expiresAt ?? messageReview?.expires_at}
+                />
+              ) : null}
               {message ? (
                 message.payloads.map((payload, index) => {
                   const decoded = messageText(payload);
@@ -662,6 +639,41 @@ function CallList({
     </section>
   );
 }
+/** The fine print of an action on a service. */
+function ActionDetails({
+  action,
+  request,
+  expires,
+}: {
+  action: MessageActionReview;
+  request: Extract<ActionRequest, { type: "sign" }>;
+  /** Unix seconds, or an ISO date. */
+  expires?: number | string;
+}) {
+  const rows = [
+    ["Service", serviceName(action.location)],
+    // Without effects the terms are the review itself, above.
+    ["Terms", action.effects.length ? action.terms : undefined],
+    ["Account", action.account],
+    ["Owner", action.owner],
+    ["Agent key", action.signer === "delegate" ? request.signer : undefined],
+    ["Request expires", expires && formatDateTime(expires)],
+    ["Submitted by", request.broadcaster],
+  ];
+  return (
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+      {rows.map(([name, value]) =>
+        value ? (
+          <Fragment key={name}>
+            <dt>{name}</dt>
+            <dd className="text-aomi-fg wrap-anywhere">{value}</dd>
+          </Fragment>
+        ) : null,
+      )}
+    </dl>
+  );
+}
+
 function SigningRequestMetadata({
   request,
 }: {
@@ -854,7 +866,6 @@ function ReviewFacts({
         ? ["Simulation passed", "Passed"]
         : ["Simulation unavailable", "Unavailable"]
     : undefined;
-  const caution = shownGuard === "limited" || shownGuard === "inconclusive";
   const guardLabel: [string, string] | undefined =
     shownGuard === "inconclusive"
       ? ["Check inconclusive", "Inconclusive"]
@@ -869,11 +880,10 @@ function ReviewFacts({
     [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
   const rows = useAomiWalletKit().wallets;
   const one = signers.length === 1 ? signers[0]! : undefined;
-  const delegate = action?.signer === "delegate" ? action : undefined;
-  const brand = one
-    ? signerBrand(delegate?.owner ?? one, rows, wallets)
-    : undefined;
-  const expandable = Boolean(gas || action || reasons.length);
+  // A trading key signs for its owner; the details name the key.
+  const wallet = (action?.signer === "delegate" && action.owner) || one;
+  const brand = wallet ? signerBrand(wallet, rows, wallets) : undefined;
+  const expandable = Boolean(gas || reasons.length);
   return (
     <div className="type-meta flex min-w-0 flex-col">
       {signers.length > 0 || networkFee ? (
@@ -881,38 +891,8 @@ function ReviewFacts({
         // address), then the network fee. The fee never shrinks: the address
         // drops characters first, then the name ellipsizes.
         <p className="flex h-7 min-w-0 items-center gap-3 whitespace-nowrap">
-          {one && delegate ? (
-            <>
-              <span
-                className="flex min-w-0 items-center gap-1.5"
-                title={`Agent key ${one}`}
-              >
-                <ServiceMark
-                  location={delegate.location}
-                  className="size-3.5"
-                />
-                <span
-                  className="min-w-0 truncate font-medium"
-                  aria-label={`Signing wallet ${delegate.location.name} · ${one}`}
-                >
-                  {delegate.location.name}
-                </span>
-              </span>
-              <span
-                className="text-aomi-muted ml-auto flex shrink-0 items-center gap-1 tabular-nums"
-                title={`Owner ${delegate.owner}`}
-              >
-                Owner
-                <BrandMark brand={brand ?? ""} size={14} box={14} />
-                <span
-                  aria-label={`Owner ${brand ?? "wallet"} ${delegate.owner}`}
-                >
-                  {shortAddress(delegate.owner)}
-                </span>
-              </span>
-            </>
-          ) : one ? (
-            <Signer address={one} brand={brand} />
+          {wallet ? (
+            <Signer address={wallet} brand={brand} />
           ) : signers.length ? (
             <>
               <span className={factIcon}>
@@ -958,7 +938,7 @@ function ReviewFacts({
             "flex min-w-0 items-center gap-3",
             check === "unavailable" || !(checkLabel ?? guardLabel)
               ? "text-aomi-muted"
-              : caution
+              : shownGuard === "limited"
                 ? "text-aomi-fg"
                 : check || shownGuard === "full"
                   ? "text-aomi-success"
@@ -992,12 +972,12 @@ function ReviewFacts({
             {!checkLabel && !guardLabel ? "Details" : null}
           </span>
         </span>
-        {expandable && (
+        {expandable ? (
           <FoldCaret
             open={open}
             className="group-hover/facts:text-aomi-fg ml-auto size-3"
           />
-        )}
+        ) : null}
       </button>
       <Fold open={open} keep>
         <div
@@ -1025,13 +1005,7 @@ function ReviewFacts({
               })}
             </ul>
           ) : null}
-          {action && (
-            <p>
-              Checked the signing request for {serviceName(action.location)}
-              {action.account && ` · Account ${action.account}`}.
-            </p>
-          )}
-          {gas && (
+          {gas ? (
             <p className="flex items-center gap-1.5">
               <GasPumpIcon className="size-3.5 shrink-0" />
               {gas}
@@ -1039,7 +1013,7 @@ function ReviewFacts({
                 <span className="type-figure">· simulated {fee}</span>
               ) : null}
             </p>
-          )}
+          ) : null}
         </div>
       </Fold>
     </div>

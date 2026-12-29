@@ -238,11 +238,10 @@ function readWallet(
   const record = asRecord(value);
   if (!record) throw invalid("wallet must be an object");
   const agent = asRecord(record.agent);
-  // Unknown states and old scoped keys must never become funded wallets.
-  if (record.trading != null) return null;
   const delegation = includeDelegations
     ? parseDelegation(record.delegation)
     : undefined;
+  // A key in an unknown state must never become a funded wallet.
   if (record.delegation != null && !delegation) return null;
   return {
     ...(delegation && { delegation }),

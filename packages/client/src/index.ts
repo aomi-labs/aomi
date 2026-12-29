@@ -408,6 +408,10 @@ export {
   packageChainFamily,
   packageChainKey,
   packageChainLabel,
+  chainService,
+  isTestnetService,
+  serviceChain,
+  serviceName,
   tokenChainLabel,
   wildcardFamily,
 } from "./package-chains";

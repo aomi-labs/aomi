@@ -5,7 +5,9 @@ import {
   type CommitRefView,
   type CommitReview,
   type MessageCommitReview,
+  type MessageActionReview,
   type MessageReviewRow,
+  verifiedMessageAction,
 } from "@aomi-labs/client";
 import { formatUnits, hexToBytes, isHex, parseUnits } from "viem";
 import { evmCall, svmCall } from "./calls";
@@ -56,6 +58,16 @@ function metaLines(view: CommitRefView): string[] {
     value ? [`${label.padEnd(11)}  ${value.trim()}`] : [],
   );
 }
+
+/** A service action: what it does, where, on whose account and its terms. */
+const actionLines = (action: MessageActionReview): string[] => [
+  `${action.location.name} ${action.location.network} for ${action.owner}${action.account ? `, account ${action.account}` : ""}`,
+  `${action.action}${action.terms ? `: ${action.terms}` : ""}`,
+  ...action.effects.map(
+    ({ amount, symbol, label }) =>
+      `${/^[+-]/.test(amount) ? "" : "+"}${amount} ${symbol} ${label}`,
+  ),
+];
 
 /** Text as signed, with what a screen hides or reorders written out. */
 const visible = (text: string) =>
@@ -161,7 +173,11 @@ export class Card {
   private message(review: Extract<CommitReview, { type: "sign" }>) {
     const { messageReview: message } = review;
     if (!isMessageReview(review) || !review.payloads.length) this.missing();
-    const row = (entry: MessageReviewRow): string => {
+    const action = verifiedMessageAction(review);
+    if (action === null) this.missing();
+    const row = (
+      entry: Exclude<MessageReviewRow, MessageActionReview>,
+    ): string => {
       if (entry.kind === "text") return entry.text;
       if (entry.kind === "sign_in")
         return `Sign in to ${entry.domain}${entry.statement ? `: ${entry.statement}` : ""}`;
@@ -177,7 +193,10 @@ export class Card {
     };
     this.lines.push(
       review.description,
-      ...(message?.rows ?? []).map(row),
+      ...(action ? actionLines(action) : []),
+      ...(message?.rows ?? []).flatMap((entry) =>
+        entry.kind === "action" ? [] : [row(entry)],
+      ),
       ...(message?.warning ? [`! ${message.warning}`] : []),
       ...(message?.expires_at ? [`Expires ${date(message.expires_at)}`] : []),
       "You sign:",

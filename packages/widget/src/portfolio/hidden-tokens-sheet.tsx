@@ -374,9 +374,7 @@ export function HiddenTokensSheet({
           </div>
           <MetaLine>
             {[
-              row.position.chain && (
-                <ChainLabel key="chain" chain={row.position.chain} />
-              ),
+              <ChainLabel key="chain" chain={row.position.chain} />,
               <WalletLabel
                 key="wallet"
                 wallet={row.wallet}

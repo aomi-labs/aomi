@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { formatDateTime } from "@/lib/format";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
   CommitReview,
@@ -96,18 +97,6 @@ describe("message commit review", () => {
       screen.getByRole("button", { name: "Full message" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign message" })).toBeEnabled();
-  });
-
-  it.each(["request", "review"])("blocks an expired %s deadline", (source) => {
-    const request = actionReview();
-    if (source === "request") request.expiresAt = "2020-01-01T00:00:00Z";
-    else request.messageReview!.expires_at = 1_577_836_800;
-    show(request);
-    expect(screen.getByText(/Request expired/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Sign / })).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Reject request" }),
-    ).toBeEnabled();
   });
 
   it("reads Permit2's never-expiring allowance as no expiry", () => {
@@ -536,13 +525,13 @@ describe("message commit card", () => {
     );
     const card = within(screen.getByTestId("activity-transaction"));
     expect(card.getByText("Open ETH long")).toBeVisible();
-    expect(card.getByTitle("Example · Testnet")).toHaveTextContent(
-      "Example· testnet",
+    expect(card.getByTitle("Example Testnet")).toHaveTextContent(
+      "Example Testnet",
     );
     expect(card.queryByText(/Chain 1337|transfer/)).toBeNull();
     render(<HistoryRow transaction={tx} />);
     expect(
-      screen.getByRole("img", { name: "Example · Testnet" }),
+      screen.getByRole("img", { name: "Example Testnet" }),
     ).toBeInTheDocument();
 
     show(
@@ -562,8 +551,8 @@ describe("message commit card", () => {
     );
     expect(panel.getByText("Estimated changes")).toBeVisible();
     const [position, margin] = panel.getAllByTestId("action-effect");
-    expect(position).toHaveTextContent("ETHLong 20× · Example+3.3238");
-    expect(margin).toHaveTextContent("USDCMargin used · Example≈ +248.75");
+    expect(position).toHaveTextContent("ETHLong 20×+3.3238");
+    expect(margin).toHaveTextContent("USDCMargin used248.75");
     expect(
       margin.querySelector(".text-aomi-danger, .text-aomi-success"),
     ).toBeNull();
@@ -581,18 +570,23 @@ describe("message commit card", () => {
         expect.stringContaining("/api/packages/demo%2Fservice/icon"),
       );
     }
-    expect(panel.getByText(/Up to \$1,504.28 per ETH/)).toBeVisible();
+    expect(screen.queryByText(/Worst price/)).toBeNull();
     expect(screen.queryByText(/transaction fee|gas|network fee/i)).toBeNull();
     expect(screen.queryByText("Agent key")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Order details/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Order details" }));
     expect(screen.getByText("Agent key")).toBeVisible();
     expect(screen.getByText(SIGNER)).toBeVisible();
     expect(screen.getByText("007")).toBeVisible();
+    expect(screen.getByText("Worst price $1,504.28")).toBeVisible();
     expect(screen.getByText("Request expires")).toBeVisible();
-    expect(
-      screen.getByText(new Date(1_800_000_000_000).toLocaleString()),
-    ).toBeVisible();
+    expect(screen.getByText(formatDateTime(1_800_000_000))).toBeVisible();
     expect(screen.getByText(/"chainId": 1337/)).toBeVisible();
+
+    cleanup();
+    request.messageReview!.expires_at = 1_700_000_000;
+    show(request);
+    expect(screen.queryByRole("button", { name: /^Sign/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Reject/ })).toBeVisible();
   });
 
   it("shows permission terms before an owner signs, with no fake balance changes", () => {

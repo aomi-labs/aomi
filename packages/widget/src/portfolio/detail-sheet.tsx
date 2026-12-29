@@ -79,7 +79,7 @@ export function DetailSheet({
   onAsk,
   onClose,
 }: {
-  kind: "token" | "position" | "account";
+  kind: "token" | "position";
   className?: string;
   mark: ReactNode;
   title: ReactNode;

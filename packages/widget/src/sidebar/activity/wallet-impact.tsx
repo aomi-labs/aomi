@@ -120,9 +120,11 @@ export function ImpactPanel({
   /** The commit card's decoded details, which name approved spenders and a
    * plain send's recipient. */
   details?: Display["details"];
+  /** The commit card's pills, which carry each reviewed asset's mark. */
   chips?: Display["chips"];
   /** A message commit's decoded rows, in place of simulated changes. */
   message?: MessageReview;
+  /** A verified action on a service, in place of the message's rows. */
   action?: MessageActionReview;
   supportedChains?: readonly SupportedChain[];
   failed: boolean;
@@ -277,7 +279,11 @@ export function ImpactPanel({
             />
           ),
         )}
-        {shown.length === 0 && !action ? (
+        {shown.length === 0 && action ? (
+          <p className="type-meta text-aomi-fg py-1 wrap-anywhere">
+            {action.terms}
+          </p>
+        ) : shown.length === 0 ? (
           <div className="flex items-start gap-3 py-2">
             <span className="border-aomi-border bg-aomi-raised text-aomi-muted flex size-6 shrink-0 items-center justify-center rounded-full border">
               <InfoIcon className="size-3.5" />
@@ -299,11 +305,6 @@ export function ImpactPanel({
           </div>
         ) : null}
       </div>
-      {action?.terms && (
-        <p className="type-meta text-aomi-fg px-1 break-words">
-          {action.terms}
-        </p>
-      )}
     </section>
   );
 }
@@ -818,7 +819,8 @@ function actionHeading({ action, effects }: MessageActionReview) {
     : "Request details";
 }
 
-/** Exposure and reserved funds are neutral. Only a balance delta is a credit or debit. */
+/** Exposure and reserved funds are neutral. Only a balance delta is a credit
+ * or debit. */
 function ActionEffect({
   location,
   effect,
@@ -830,24 +832,28 @@ function ActionEffect({
 }) {
   const { amount, symbol, label, estimated } = effect;
   const exact = amount.replace(/^[+-]/, "");
-  const sign = !/[1-9]/.test(exact) ? "" : amount.startsWith("-") ? "−" : "+";
-  const line = `${label} · ${location.name}`;
+  // Margin is set aside, not received.
+  const sign = !/[1-9]/.test(exact)
+    ? ""
+    : amount.startsWith("-")
+      ? "−"
+      : effect.kind === "margin"
+        ? ""
+        : "+";
   return (
     <ChangeRow
       testId="action-effect"
       mark={
-        <span className="flex size-8 shrink-0 items-center justify-center">
-          <ServiceMark
-            location={location}
-            icon={icon}
-            symbol={symbol}
-            className="size-6"
-          />
-        </span>
+        <ServiceMark
+          location={location}
+          icon={icon}
+          symbol={symbol}
+          className="size-6"
+        />
       }
       title={symbol}
-      line={line}
-      lineTitle={line}
+      line={label}
+      lineTitle={label}
       tone={
         effect.kind !== "balance" || !sign
           ? "neutral"
@@ -858,7 +864,7 @@ function ActionEffect({
       valueLabel={`${estimated ? "Estimated " : ""}${label} ${sign}${exact} ${symbol}`}
     >
       <ExactAmount
-        sign={`${estimated ? "≈ " : ""}${sign}`}
+        sign={sign}
         shown={exact.length > 12 ? shownAmount(exact) : groupedExact(exact)}
         exact={exact}
       />
@@ -876,7 +882,7 @@ function MessageEffect({
   row: MessageReviewRow;
   tokens: MessageReview["tokens"];
 }) {
-  // Only a verified action may project effects.
+  // Only a verified action may show effects.
   if (row.kind === "action") return null;
   if (row.kind === "sell" || row.kind === "receive") {
     const incoming = row.kind === "receive";
