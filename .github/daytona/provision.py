@@ -697,11 +697,12 @@ class Provisioner:
                         # It ran some other run's job; nothing to seal.
                         handled.add(runner.name)
                         self.retire(runner)
-            # A seed job that succeeded, or outlives this process, without a
-            # seal leaves jobs on an older seed: fail so that it is seen.
+            # A seed job that ran without failing, and has no seal, leaves
+            # jobs on an older seed: fail so that it is seen. GitHub reports a
+            # timed-out job as cancelled, so a cancelled one counts too.
             unsealed = self.mode == "seed" and any(
-                job.get("runner_name") not in sealed for job in jobs if job.get("labels") == [self.label]
-                and (job["status"] == "in_progress" or job.get("conclusion") == "success"))
+                job["runner_name"] not in sealed for job in jobs if job.get("labels") == [self.label]
+                and job.get("runner_name") and job.get("conclusion") != "failure")
             demand = queued(jobs, self.label)
             exhausted = self.stop_launches.is_set() or self.failures >= MAX_LAUNCH_FAILURES
             if superseded or time.monotonic() >= deadline or (exhausted and not self.runners):

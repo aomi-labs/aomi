@@ -501,11 +501,11 @@ class Launch(unittest.TestCase):
         box.delete.assert_called_once_with(timeout=60)
         self.assertNotIn(self.runner.name, self.p.runners)
 
-    def test_successful_or_unfinished_seed_without_a_seal_fails(self):
+    def test_seed_that_ran_without_failing_or_a_seal_fails(self):
         self.p.retire = Mock()
         self.runner.retiring = True  # never sealed: its sandbox is being deleted
         for status, conclusion, expected in [("completed", "success", 1), ("in_progress", None, 1),
-                                             ("completed", "failure", 0), ("completed", "cancelled", 0)]:
+                                             ("completed", "cancelled", 1), ("completed", "failure", 0)]:
             with self.subTest(status=status, conclusion=conclusion):
                 self.assertEqual(self.serve_seed(status, conclusion), expected)
 
