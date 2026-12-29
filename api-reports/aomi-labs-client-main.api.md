@@ -213,8 +213,6 @@ export class AccountGraphTransport {
         chainId: string;
     }): Promise<AccountNonce>;
     // (undocumented)
-    protected readonly transport: RequestResponse$3;
-    // (undocumented)
     unlinkIdentity(identityId: string): Promise<unknown>;
     // (undocumented)
     unlinkWallet(walletId: string): Promise<unknown>;
@@ -370,64 +368,10 @@ export class AccountTransport extends AccountGraphTransport {
     readonly connections: AccountConnectionsTransport;
     // (undocumented)
     readonly credits: AccountCreditsTransport;
-    // (undocumented)
-    deleteScheduled(id: string): Promise<{
-        deleted: boolean;
-    }>;
-    // (undocumented)
-    getScheduled(id: string, signal?: AbortSignal): Promise<ScheduledThreadView>;
-    // (undocumented)
-    getWorkflowRun(id: string, signal?: AbortSignal): Promise<{
-        run: WorkflowRun | null;
-    }>;
     readonly keys: AccountKeysTransport;
     readonly link: AccountLinkTransport;
-    // (undocumented)
-    listScheduled(signal?: AbortSignal): Promise<{
-        scheduled_threads: ScheduledThreadView[];
-    }>;
-    // (undocumented)
-    listScheduledRuns(id: string, signal?: AbortSignal): Promise<{
-        runs: ScheduledRun[];
-    }>;
-    // (undocumented)
-    listWorkflows(signal?: AbortSignal): Promise<{
-        workflows: Workflow[];
-        runs: WorkflowRun[];
-    }>;
-    // (undocumented)
-    pauseScheduled(id: string, paused: boolean): Promise<{
-        paused: boolean;
-    }>;
     readonly policy: AccountPolicyTransport;
-    // (undocumented)
-    prepareWorkflowRun(threadId: string): Promise<{
-        id: string;
-    }>;
-    // (undocumented)
-    removeWorkflow(id: string, version: number): Promise<{
-        removed: true;
-    }>;
-    // (undocumented)
-    runWorkflow(id: string, binding: WorkflowBinding & {
-        test?: boolean;
-    }): Promise<{
-        id: string;
-    }>;
-    // (undocumented)
-    saveWorkflow(draft: WorkflowDraft): Promise<Workflow>;
-    // (undocumented)
-    scheduleWorkflow(id: string, schedule: WorkflowSchedule): Promise<{
-        id: string;
-    }>;
-    // (undocumented)
-    streamWorkflowRun(threadId: string, signal: AbortSignal, onStep: (step: WorkflowRun["steps"][number]) => void): Promise<void>;
     readonly wallets: AccountWalletsTransport;
-    // (undocumented)
-    workflowBalance(wallet: string, asset: string, signal?: AbortSignal): Promise<{
-        balance: string;
-        decimals: number;
-    }>;
 }
 
 // @public (undocumented)
@@ -524,13 +468,13 @@ export type ActionHandlerEvents = {
 };
 
 // @public (undocumented)
-export type ActionRequest = Schemas$3["ActionRequest"];
+export type ActionRequest = Schemas$2["ActionRequest"];
 
 // @public (undocumented)
 export type ActionResponder = (action: SessionAction, result: ActionResult, idempotencyKey: string) => Promise<SessionAction>;
 
 // @public (undocumented)
-export type ActionResult = Schemas$3["ActionResult"];
+export type ActionResult = Schemas$2["ActionResult"];
 
 // @public (undocumented)
 export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Extract<ActionResult, {
@@ -634,7 +578,7 @@ export interface AgentRunResult extends SendResult {
 }
 
 // @public (undocumented)
-export type AgentSession = Schemas$3["Session"];
+export type AgentSession = Schemas$2["Session"];
 
 // @public
 export type AgentTarget = {
@@ -686,9 +630,8 @@ export class Aomi {
     readonly agent: AomiAgent;
     // (undocumented)
     readonly auth: AomiAuthController;
-    readonly builder: {
-        credits: AccountCreditsTransport;
-    };
+    // (undocumented)
+    readonly builder: AomiBuilder;
     // (undocumented)
     readonly builds: CodeMode["builds"];
     // (undocumented)
@@ -698,6 +641,8 @@ export class Aomi {
     // (undocumented)
     readonly chat: (text: string, options?: Omit<AgentRunOptions, "sessionId">) => Turn;
     readonly commits: AomiCommits;
+    // (undocumented)
+    readonly portfolio: AomiPortfolio;
     // (undocumented)
     readonly raw: AomiClient;
     // (undocumented)
@@ -723,6 +668,8 @@ export class Aomi {
         }) => Promise<RunResult<T>>;
         tx: (input: TxInput, options?: RunOptions) => Promise<RunResult<unknown>>;
     }>;
+    // (undocumented)
+    readonly workflows: AomiWorkflows;
 }
 
 // @public
@@ -1143,6 +1090,16 @@ export type AomiBrowserOAuthOptions = CommonOAuthOptions & {
 };
 
 // @public
+export class AomiBuilder {
+    constructor(request: RequestResponse$3, fetch: CookieFetch);
+    readonly credits: AccountCreditsTransport;
+    // (undocumented)
+    readonly drafts: AomiPackageDrafts;
+    // (undocumented)
+    readonly projects: AomiProjects;
+}
+
+// @public
 export interface AomiBuiltWith {
     // (undocumented)
     build_core: string;
@@ -1188,18 +1145,6 @@ export class AomiClient {
         signal?: AbortSignal;
         apiKey?: string;
     }): Promise<string[]>;
-    getPortfolio(query: PortfolioQuery, options?: {
-        signal?: AbortSignal;
-    }): Promise<PortfolioResponse>;
-    getPortfolioPosition(key: string, options?: {
-        signal?: AbortSignal;
-    }): Promise<PortfolioPositionResponse>;
-    getPortfolioTokens(query: PortfolioInventoryQuery, options?: {
-        signal?: AbortSignal;
-    }): Promise<PortfolioInventory>;
-    getPriceHistory(query: PriceHistoryQuery, options?: {
-        signal?: AbortSignal;
-    }): Promise<PriceHistoryResponse>;
     getPublicCatalog<T = unknown>(kind: "models" | "packages" | "onboarding", options?: {
         signal?: AbortSignal;
     }): Promise<T>;
@@ -1212,9 +1157,6 @@ export class AomiClient {
     listSecrets(sessionId: string, clientId?: string): Promise<AomiListSecretsResponse>;
     // (undocumented)
     readonly pipeline: PipelineTransport;
-    pollPortfolio(wallets: readonly string[], revision: string, options?: {
-        signal?: AbortSignal;
-    }): Promise<PortfolioUpdate>;
     prepareGuestSession(): Promise<void>;
     prepareUserState(sessionId: string, state: UserState): Promise<UserState>;
     request<T = unknown>(method: AomiHttpMethod, path: string, options?: AomiRequestOptions): Promise<T>;
@@ -1239,7 +1181,6 @@ export class AomiClient {
         baml: string;
         created: boolean;
     }>;
-    setPortfolioTokenChoice(chain: string, address: string, choice: PortfolioTokenChoice): Promise<void>;
     simulateBatch(sessionId: string, transactions: Array<{
         to: string;
         value?: string;
@@ -1539,6 +1480,7 @@ export type AomiOAuthTokenRequest = {
     resource: AomiOAuthResource;
     scopes: readonly string[];
     forceRefresh?: boolean;
+    optional?: true;
 };
 
 // @public (undocumented)
@@ -1747,6 +1689,23 @@ export interface AomiPackageCredential {
     } | {
         reveal: boolean;
     };
+}
+
+// @public
+export class AomiPackageDrafts {
+    constructor(fetch: CookieFetch);
+    bundle(draft: PackageDraft, options?: {
+        account?: string;
+    }): Promise<Blob>;
+    // (undocumented)
+    list(input?: {
+        thread?: string;
+        account?: string;
+        signal?: AbortSignal;
+    }): Promise<PackageDraft[]>;
+    remove(draft: Pick<PackageDraft, "id" | "revision">, options: {
+        account: string;
+    }): Promise<void>;
 }
 
 // @public
@@ -2092,6 +2051,53 @@ export type AomiPolicyWindow = {
     value: number;
 };
 
+// @public
+export class AomiPortfolio {
+    constructor(transport: RequestResponse$3);
+    chooseToken(chain: string, address: string, choice: PortfolioTokenChoice): Promise<void>;
+    freshPosition(key: string, options?: Opts$1): Promise<FreshPortfolioPosition>;
+    get(query: PortfolioQuery, options?: Opts$1): Promise<PortfolioResponse>;
+    poll(wallets: readonly string[], revision: string, options?: Opts$1): Promise<PortfolioUpdate>;
+    position(key: string, options?: Opts$1): Promise<PortfolioPosition>;
+    priceHistory(input: PriceHistoryQuery, options?: Opts$1): Promise<PriceHistoryResponse>;
+    refresh(wallets: readonly string[], input?: Opts$1 & {
+        confirmed?: boolean;
+    }): AsyncGenerator<PortfolioResponse>;
+    tokens(query: PortfolioInventoryQuery, options?: Opts$1): Promise<PortfolioInventory>;
+}
+
+// @public
+export type AomiProject = {
+    id: string;
+    name: string;
+    daily_microusd: string;
+    created_at: string;
+    revoked_at: string | null;
+};
+
+// @public
+export type AomiProjectKey = {
+    project: AomiProject;
+    key: string;
+};
+
+// @public
+export class AomiProjects {
+    constructor(fetch: CookieFetch);
+    // (undocumented)
+    create(input: {
+        name: string;
+        daily_microusd: string;
+    }): Promise<AomiProjectKey>;
+    // (undocumented)
+    list(options?: {
+        signal?: AbortSignal;
+    }): Promise<AomiProject[]>;
+    // (undocumented)
+    revoke(id: string): Promise<AomiProject>;
+    rotate(id: string): Promise<AomiProjectKey>;
+}
+
 // @public (undocumented)
 export type AomiProviderBinding = {
     provider: "swig";
@@ -2298,6 +2304,69 @@ export type AomiWalletStrategy = {
     readonly signer: SvmWallet;
     readonly cluster: SvmCluster;
 });
+
+// @public
+export class AomiWorkflowRuns {
+    constructor(transport: RequestResponse$3);
+    follow(id: string, input?: Opts & {
+        launched?: boolean;
+    }): AsyncGenerator<WorkflowRun>;
+    // (undocumented)
+    get(id: string, options?: Opts): Promise<WorkflowRun | null>;
+    prepare(threadId: string): Promise<{
+        id: string;
+    }>;
+}
+
+// @public
+export class AomiWorkflows {
+    constructor(transport: RequestResponse$3);
+    balance(wallet: string, asset: string, options?: Opts): Promise<{
+        balance: string;
+        decimals: number;
+    }>;
+    // (undocumented)
+    list(options?: Opts): Promise<{
+        workflows: Workflow[];
+        runs: WorkflowRun[];
+    }>;
+    // (undocumented)
+    remove(id: string, version: number): Promise<{
+        removed: true;
+    }>;
+    run(id: string, binding: WorkflowBinding & {
+        test?: boolean;
+    }): Promise<{
+        id: string;
+    }>;
+    // (undocumented)
+    readonly runs: AomiWorkflowRuns;
+    save(draft: WorkflowDraft): Promise<Workflow>;
+    // (undocumented)
+    readonly schedules: AomiWorkflowSchedules;
+}
+
+// @public
+export class AomiWorkflowSchedules {
+    constructor(transport: RequestResponse$3);
+    create(workflowId: string, schedule: WorkflowSchedule): Promise<{
+        id: string;
+    }>;
+    // (undocumented)
+    get(id: string, options?: Opts): Promise<ScheduledThreadView>;
+    // (undocumented)
+    list(options?: Opts): Promise<ScheduledThreadView[]>;
+    // (undocumented)
+    pause(id: string): Promise<void>;
+    // (undocumented)
+    remove(id: string): Promise<{
+        deleted: boolean;
+    }>;
+    // (undocumented)
+    resume(id: string): Promise<void>;
+    // (undocumented)
+    runs(id: string, options?: Opts): Promise<ScheduledRun[]>;
+}
 
 // @public (undocumented)
 export type ApiErrorFields = {
@@ -2766,7 +2835,7 @@ export const COMMIT_REF_ERROR_CODES: {
 export type CommitAction = NonNullable<CommitView["action"]>;
 
 // @public (undocumented)
-export type CommitAdmittedEvent = Schemas$3["CommitAdmittedEvent"];
+export type CommitAdmittedEvent = Schemas$2["CommitAdmittedEvent"];
 
 // @public
 export class CommitApprovalForbiddenError extends AomiApiError {
@@ -3017,10 +3086,13 @@ export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttempt
 export function conciseSkillDescription(description: string): string;
 
 // @public (undocumented)
-export type ContextCompactedEvent = Schemas$3["ContextCompactedEvent"];
+export type ContextCompactedEvent = Schemas$2["ContextCompactedEvent"];
 
 // @public (undocumented)
-export type ContextCompactingEvent = Schemas$3["ContextCompactingEvent"];
+export type ContextCompactingEvent = Schemas$2["ContextCompactingEvent"];
+
+// @public
+export type CookieFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
 // @public
 export function createAccountBearerProvider(input: AccountBearerProviderOptions): AccountBearerProvider;
@@ -3148,10 +3220,10 @@ export function discoverAomiAuthorizationServer(input: {
 }): Promise<AomiAuthorizationServerMetadata>;
 
 // @public
-export type Display = Schemas$3["Display"];
+export type Display = Schemas$2["Display"];
 
 // @public (undocumented)
-export type DisplayChip = Schemas$3["DisplayChip"];
+export type DisplayChip = Schemas$2["DisplayChip"];
 
 // @public
 export const enforcementKey: (entry: Pick<AomiPolicyEnforcement, "provider" | "network" | "rule">) => string;
@@ -3163,15 +3235,15 @@ export function ensureSvmWalletBound(client: AomiClient, wallet: string, signMes
 export function ensureSvmWalletBoundVia(post: AuthorizationPoster, wallet: string, signMessage: (message: Uint8Array) => Promise<Uint8Array>): Promise<AomiEnsureBoundResult>;
 
 // @public (undocumented)
-type ErrorEvent_2 = Schemas$3["ErrorEvent"];
+type ErrorEvent_2 = Schemas$2["ErrorEvent"];
 export { ErrorEvent_2 as ErrorEvent }
 
 // @public (undocumented)
-type Event_2 = Schemas$3["ConcreteEvent"] | SpawnedThreadCompletedEvent;
+type Event_2 = Schemas$2["ConcreteEvent"] | SpawnedThreadCompletedEvent;
 export { Event_2 as Event }
 
 // @public (undocumented)
-export type EventPage = Omit<Schemas$3["EventPage"], "events"> & {
+export type EventPage = Omit<Schemas$2["EventPage"], "events"> & {
     events: Event_2[];
 };
 
@@ -3342,6 +3414,20 @@ export function extractBatchTransactionHashes(batchResult: unknown): string[];
 export function extractCapabilityHints(text: string): CapabilityHint[];
 
 // @public
+export type FreshPortfolioPosition = {
+    position: PortfolioPosition | null;
+    balances: {
+        asset: string;
+        symbol: string | null;
+        decimals: number | null;
+        raw: string;
+        amount: number | null;
+    }[];
+    block: number | null;
+    read_at: number;
+};
+
+// @public
 export function fromBaseUnits(amount: string, decimals: number): string;
 
 // @public (undocumented)
@@ -3383,7 +3469,7 @@ export function handlePaymentChallenges(request: Request, initialResponse: Respo
 export const hasPolicies: (rules: AomiPolicySet) => boolean;
 
 // @public (undocumented)
-export type InterruptIntent = Schemas$3["InterruptIntent"];
+export type InterruptIntent = Schemas$2["InterruptIntent"];
 
 // @public
 export function isAgentSlug(value: string): boolean;
@@ -3583,7 +3669,7 @@ export type MessageCommitReview = SignCommitReview & {
 };
 
 // @public (undocumented)
-type MessageEvent_2 = Schemas$3["MessageEvent"];
+type MessageEvent_2 = Schemas$2["MessageEvent"];
 export { MessageEvent_2 as MessageEvent }
 
 // @public
@@ -3791,6 +3877,28 @@ export function packageChainKey(chain: string): string;
 // @public
 export function packageChainLabel(chain: string): string;
 
+// @public (undocumented)
+export type PackageDraft = {
+    id: string;
+    revision: number;
+    thread_id?: string;
+    draft: {
+        publisher?: string;
+        name: string;
+        version?: string;
+        description?: string;
+        skill?: string;
+        rust?: string;
+        fixture?: unknown;
+    };
+    check_result?: {
+        status: "unchecked" | "passed" | "failed";
+        digest?: string;
+        tests?: number;
+        error?: string;
+    };
+};
+
 // @public
 export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
 
@@ -3954,6 +4062,9 @@ export type PortfolioChain = {
 export type PortfolioCoverage = "full" | "partial" | "unread" | "failed";
 
 // @public
+export const portfolioFresh: (response: PortfolioResponse) => boolean;
+
+// @public
 export type PortfolioHealth = {
     debt: boolean;
     debt_to_supply: number | null;
@@ -4054,11 +4165,6 @@ export type PortfolioPosition = {
     updated_at: number;
 };
 
-// @public (undocumented)
-export type PortfolioPositionResponse = {
-    position: PortfolioPosition;
-};
-
 // @public
 export type PortfolioPrice = {
     usd: number;
@@ -4119,6 +4225,9 @@ export type PortfolioServiceHolding = {
     amount: string;
     available: string | null;
 };
+
+// @public
+export const portfolioSettled: (response: PortfolioResponse) => boolean;
 
 // @public
 export type PortfolioStage = "known" | "first_page" | "rest" | "done";
@@ -4285,7 +4394,7 @@ export type ResolvedAccountLink = {
 };
 
 // @public (undocumented)
-export type RespondToActionIntent = Schemas$3["RespondToActionIntent"];
+export type RespondToActionIntent = Schemas$2["RespondToActionIntent"];
 
 // @public
 export function reviewEligibility(request: ActionRequest | undefined): {
@@ -4349,6 +4458,9 @@ export const robinhood: {
     verifyHash?: ((client: viem.Client, parameters: viem.VerifyHashActionParameters) => Promise<viem.VerifyHashActionReturnType>) | undefined;
 };
 
+// @public
+export const runActive: (input: Pick<ScheduledRun, "status">) => boolean;
+
 // @public (undocumented)
 export type RunInput = RunOptions & {
     code: string;
@@ -4365,6 +4477,9 @@ export type RunInput = RunOptions & {
     evidence?: Record<string, unknown>;
     build?: BuildHandle;
 });
+
+// @public
+export const runNeedsDecision: (input: Pick<ScheduledRun, "status">) => boolean;
 
 // @public (undocumented)
 export type RunOptions = RequestOptions & {
@@ -4510,7 +4625,7 @@ export class Session {
 }
 
 // @public (undocumented)
-export type SessionAction = Schemas$3["Action"];
+export type SessionAction = Schemas$2["Action"];
 
 // @public
 export type SessionApprovalFields = {
@@ -4535,7 +4650,7 @@ export type SessionOptions = {
 };
 
 // @public (undocumented)
-export type SessionPage = Schemas$3["SessionPage"];
+export type SessionPage = Schemas$2["SessionPage"];
 
 // @public (undocumented)
 export type SessionRuntimeOptions = {
@@ -4725,7 +4840,7 @@ export function skillLabel(skill: {
 }): string;
 
 // @public (undocumented)
-export type SpawnedThreadCompletedEvent = Schemas$3["EventMeta"] & {
+export type SpawnedThreadCompletedEvent = Schemas$2["EventMeta"] & {
     type: "spawned_thread_completed";
     child_thread_id: string;
     origin_thread_id: string;
@@ -4742,7 +4857,7 @@ export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {
 };
 
 // @public (undocumented)
-export type StartTurnIntent = Schemas$3["StartTurnIntent"];
+export type StartTurnIntent = Schemas$2["StartTurnIntent"];
 
 // @public
 export type StorageScope = {
@@ -4900,16 +5015,16 @@ export interface SvmWallet {
 }
 
 // @public (undocumented)
-export type TaskActivityEvent = Schemas$3["TaskActivityEvent"];
+export type TaskActivityEvent = Schemas$2["TaskActivityEvent"];
 
 // @public (undocumented)
-export type TaskCompletedEvent = Schemas$3["TaskCompletedEvent"];
+export type TaskCompletedEvent = Schemas$2["TaskCompletedEvent"];
 
 // @public (undocumented)
-export type TaskPhaseEvent = Schemas$3["TaskPhaseEvent"];
+export type TaskPhaseEvent = Schemas$2["TaskPhaseEvent"];
 
 // @public (undocumented)
-export type TaskStartedEvent = Schemas$3["TaskStartedEvent"];
+export type TaskStartedEvent = Schemas$2["TaskStartedEvent"];
 
 // @public
 export type TelegramLinkIdentity = {
@@ -4982,7 +5097,7 @@ export type ThreadOrigin = Schemas["ThreadOrigin"];
 export type ThreadSummary = AgentSession;
 
 // @public (undocumented)
-export type TitleEvent = Schemas$3["TitleEvent"];
+export type TitleEvent = Schemas$2["TitleEvent"];
 
 // @public (undocumented)
 export function toAAWalletCall(payload: WalletTxPayload, defaultChainId?: number): AAWalletCall;
@@ -5000,10 +5115,10 @@ export function tokenChainLabel(chain: string): string;
 export type Tool = Wire["CatalogTool"];
 
 // @public (undocumented)
-export type ToolCompleteEvent = Schemas$3["ToolCompleteEvent"];
+export type ToolCompleteEvent = Schemas$2["ToolCompleteEvent"];
 
 // @public (undocumented)
-export type ToolOutputTrimmedEvent = Schemas$3["ToolOutputTrimmedEvent"];
+export type ToolOutputTrimmedEvent = Schemas$2["ToolOutputTrimmedEvent"];
 
 // @public
 export type ToolStep = {
@@ -5015,7 +5130,7 @@ export type ToolStep = {
 };
 
 // @public (undocumented)
-export type ToolUpdateEvent = Schemas$3["ToolUpdateEvent"];
+export type ToolUpdateEvent = Schemas$2["ToolUpdateEvent"];
 
 // @public
 export function toViemSignMessageArgs(payload: WalletEip712Payload): ViemSignMessageArgs | null;
@@ -5030,22 +5145,22 @@ export const TRANSACTION_SAFETY_NAMES: Record<TransactionSafetyMode, {
 }>;
 
 // @public (undocumented)
-export type TransactionSafetyAssessment = Schemas$2["GuardAssessment"];
+export type TransactionSafetyAssessment = Schemas$1["GuardAssessment"];
 
 // @public (undocumented)
-export type TransactionSafetyDecision = Schemas$2["TransactionSafetyDecision"];
+export type TransactionSafetyDecision = Schemas$1["TransactionSafetyDecision"];
 
 // @public (undocumented)
-export type TransactionSafetyMode = Schemas$2["TransactionSafetyMode"];
+export type TransactionSafetyMode = Schemas$1["TransactionSafetyMode"];
 
 // @public (undocumented)
-export type TransactionSafetyPolicy = Schemas$2["TransactionSafetyPolicy"];
+export type TransactionSafetyPolicy = Schemas$1["TransactionSafetyPolicy"];
 
 // @public (undocumented)
 export function transactionSafetyPolicy(value: unknown): TransactionSafetyPolicy;
 
 // @public (undocumented)
-export type TransactionSafetyProjection = Schemas$2["TransactionSafetyProjection"];
+export type TransactionSafetyProjection = Schemas$1["TransactionSafetyProjection"];
 
 // @public
 export class TransactionSafetyTransport {
@@ -5092,7 +5207,7 @@ export type TurnResult = {
 export type TurnState = TurnStateChangedEvent["state"];
 
 // @public (undocumented)
-export type TurnStateChangedEvent = Schemas$3["TurnStateChangedEvent"];
+export type TurnStateChangedEvent = Schemas$2["TurnStateChangedEvent"];
 
 // @public (undocumented)
 export type TxInput = {
@@ -5137,16 +5252,16 @@ export type UserInputActionRequest = Extract<ActionRequest, {
 }>;
 
 // @public (undocumented)
-export type UserInputField = Schemas$3["UserInputField"];
+export type UserInputField = Schemas$2["UserInputField"];
 
 // @public (undocumented)
-export type UserInputOption = Schemas$3["UserInputOption"];
+export type UserInputOption = Schemas$2["UserInputOption"];
 
 // @public (undocumented)
-export type UserInputRequest = Schemas$3["UserInputRequest"];
+export type UserInputRequest = Schemas$2["UserInputRequest"];
 
 // @public (undocumented)
-export type UserState = Schemas$4["UserState"];
+export type UserState = Schemas$3["UserState"];
 
 // @public (undocumented)
 export namespace UserState {
