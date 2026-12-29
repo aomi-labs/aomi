@@ -257,11 +257,24 @@ export function createOAuthAuthRuntime(input: {
     ),
   });
 
-  const tokenProvider: AomiOAuthTokenProvider = async (request) =>
-    (await manager()).tokenProvider({
+  /** Whether a sign-in was started or saved. */
+  const known = async () => {
+    if (managerPromise) return true;
+    if (configured.flow === "browser") return false;
+    const saved = configured.initial?.length
+      ? configured.initial
+      : await configured.store?.load();
+    return Boolean(saved?.length);
+  };
+
+  const tokenProvider: AomiOAuthTokenProvider = async (request) => {
+    // The manager may register a client, which a public read never needs.
+    if (request.optional && !(await known())) return null;
+    return (await manager()).tokenProvider({
       ...request,
       scopes: [...new Set([...request.scopes, "offline_access"])],
     });
+  };
 
   return {
     tokenProvider,

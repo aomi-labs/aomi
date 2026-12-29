@@ -199,11 +199,18 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       input.buildApi ? new URL(absoluteBase(input.baseUrl)).origin : url.origin,
     );
     if (!policy && input.buildApi) throw new AomiError("unknown_build_route");
-    if (!policy) return input.fetch(requestInput, init);
     const baseHeaders = new Headers(init?.headers ?? request?.headers);
+    // A public read is no reason to create a guest, and a guest never replaces
+    // the account session a request already carries.
+    if (
+      !policy ||
+      (!input.oauth && (policy.open || baseHeaders.has("authorization")))
+    )
+      return input.fetch(requestInput, init);
     const startingChat =
       policy.method === "POST" && url.pathname === "/v1/agent/chat";
     let widgetGuest: string | null | undefined;
+    let anonymous = false;
     const attempt = async (forceRefresh: boolean, dpopNonce?: string) => {
       const headers = new Headers(baseHeaders);
       if (input.oauth) {
@@ -211,7 +218,10 @@ export function wrapFetchWithPublicApiAuthorization(input: {
           resource: policy.resource,
           scopes: policy.scopes,
           forceRefresh,
+          ...(policy.open && { optional: true as const }),
         });
+        anonymous = !token && Boolean(policy.open);
+        if (anonymous) return input.fetch(requestInput, init);
         if (!token)
           throw new AomiError(
             "insufficient_scope",
@@ -272,6 +282,7 @@ export function wrapFetchWithPublicApiAuthorization(input: {
     const response = await attempt(false);
     if (response.ok && widgetGuest) acceptedWidgetGuest = widgetGuest;
     if (response.status !== 401 && response.status !== 403) return response;
+    if (anonymous) return response;
     if (input.guest && response.status === 403) return response;
     // Agent access failures concern the Agent, not this credential. Refreshing
     // would mint a new guest identity (orphaning its threads) for nothing.
@@ -321,6 +332,7 @@ function publicApiPolicy(
     resource: `${origin}${route.resource}` as AomiOAuthResource,
     scopes: [...route.methods[upper]!.split(" "), ...payment],
     method: upper,
+    open: upper === "GET" && route.open,
   };
 }
 
