@@ -160,7 +160,7 @@ describe("position sheet", () => {
     expect(sheet.getByText("Position equity")).toBeVisible();
     expect(sheet.getByText("$100.00")).toBeVisible();
     expect(sheet.queryByText("$102.00")).toBeNull();
-    expect(sheet.queryByText("Held on")).toBeNull();
+    expect(sheet.queryByText("By network")).toBeNull();
     expect(sheet.queryByRole("button", { name: "Margin" })).toBeNull();
     expect(sheet.getByText("15.7% above mark")).toBeVisible();
     expect(sheet.getByText("(−10.00%)")).toBeVisible();
@@ -300,33 +300,15 @@ describe("position sheet", () => {
     expect(screen.getByText("partial")).toBeVisible();
   });
 
-  it("renders service holdings without requiring a market or a chain", () => {
-    const sheet = openPosition({
-      chain: undefined,
+  it("names an exchange once, since it is both the protocol and the chain", () => {
+    openPosition({
+      chain: "service:aomi:hyperliquid:testnet",
       contract: undefined,
-      location: { package: "example/earn", name: "Earn", network: "mainnet" },
-      package: "example/earn",
-      kind: "staked",
-      usd: null,
-      known_usd: 0,
-      legs: [
-        {
-          ...aave.position.legs[0]!,
-          role: "staked",
-          asset: "eth",
-          symbol: "ETH",
-          icon: "token:eth",
-          raw: "1.25",
-          amount: 1.25,
-          sign: 0,
-          usd: null,
-        },
-      ],
+      package: "aomi/hyperliquid",
+      kind: "perp",
     });
-    expect(sheet.getAllByText("1.25 ETH")[0]).toBeVisible();
-    expect(sheet.getByText("In the position")).toBeVisible();
-    expect(sheet.queryByText("Unrealized P&L")).toBeNull();
-    expect(sheet.queryByText("Chain")).toBeNull();
+    expect(screen.getAllByText("Hyperliquid Testnet")[0]).toBeVisible();
+    expect(screen.queryByText(/^Hyperliquid ·/)).toBeNull();
   });
 
   it("names the market on the tile, keeping the bridged token in Details", () => {
@@ -389,7 +371,7 @@ describe("position sheet", () => {
     );
     const sheet = screen.getByTestId("portfolio-position-sheet");
     expect(within(sheet).getByText("$5,980.85")).toBeTruthy();
-    expect(within(sheet).getByText("Held on")).toBeVisible();
+    expect(within(sheet).getByText("By network")).toBeVisible();
     expect(within(sheet).getByText("Ethereum")).toBeVisible();
     expect(within(sheet).getByText("100%")).toBeVisible();
     expect(within(sheet).getByText("Health 1.62").className).toContain(

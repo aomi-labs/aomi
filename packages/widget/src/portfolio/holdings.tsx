@@ -69,7 +69,7 @@ export function Distribution({
     <section aria-label="Holdings" className="pt-2">
       {heading}
       {total !== null && total > 0 && (
-        <div aria-hidden className="mb-2 mt-1 flex gap-[3px]">
+        <div aria-hidden className="mt-1 mb-2 flex gap-[3px]">
           {items.map(
             ({ key, usd }, i) =>
               usd !== null &&
@@ -88,7 +88,8 @@ export function Distribution({
       )}
       <div className="divide-aomi-border-soft divide-y">
         {items.map(({ key, name, subtitle, usd, select }) => {
-          const percentage = total && usd !== null ? formatPercent(usd / total) : null;
+          const percentage =
+            total && usd !== null ? formatPercent(usd / total) : null;
           if (!select && !subtitle)
             return (
               <div
@@ -196,7 +197,9 @@ export function ChainDistribution({
 }) {
   return (
     <Distribution
-      heading={<WalletFact holder={holder} onBack={onBack} label="By network" />}
+      heading={
+        <WalletFact holder={holder} onBack={onBack} label="By network" />
+      }
       items={chains.map(({ chain, usd, subtitle }) => {
         const Mark = traceIcon(`chain:${chain}`);
         return {

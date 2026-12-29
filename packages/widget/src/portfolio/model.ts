@@ -8,9 +8,6 @@ import {
   formatUsd,
 } from "@aomi-labs/client/trace";
 import {
-  type AomiServiceLocation,
-  type PortfolioService,
-  type PortfolioServiceAccount,
   type PortfolioChain,
   type PortfolioKind,
   type PortfolioLeg,
@@ -21,9 +18,10 @@ import {
   type PortfolioToken,
   type PortfolioTokenChoice,
   type PortfolioWallet,
+  chainService,
+  isTestnetService,
   tokenChainLabel,
 } from "@aomi-labs/client";
-import { networkName } from "@/icons/service-mark";
 import { formatAmount, shortAddress } from "@/lib/format";
 
 /**
@@ -37,7 +35,6 @@ export function hasHoldings(data: PortfolioResponse): boolean {
   return data.wallets.some(
     (wallet) =>
       wallet.tokens.valued.length > 0 ||
-      wallet.services?.some((service) => service.accounts.length > 0) ||
       wallet.packages.some((pkg) => pkg.positions.length > 0),
   );
 }
@@ -88,7 +85,6 @@ export const changeTone = (percent: number): Tone =>
 export type PositionRow = {
   chainRead?: PortfolioChain;
   position: PortfolioPosition;
-  accountLabel?: string;
   wallet: PortfolioWalletInfo;
   address: string;
 };
@@ -134,21 +130,6 @@ export function positionSource(source: string) {
       : "Unknown source";
 }
 
-/** An opaque filter value. It is never passed to a chain API. */
-export const serviceKey = (location: AomiServiceLocation) =>
-  `service:${location.package}@${location.network}`;
-
-export function positionNetwork(position: PortfolioPosition) {
-  return position.location
-    ? serviceKey(position.location)
-    : (position.chain ?? "");
-}
-
-export const positionPlace = (position: PortfolioPosition) =>
-  position.location
-    ? networkName(position.location.network)
-    : tokenChainLabel(position.chain ?? "");
-
 export function perpMarket(position: PortfolioPosition) {
   if (position.kind !== "perp") return null;
   const leg = position.legs.find(
@@ -162,21 +143,14 @@ export function perpMarket(position: PortfolioPosition) {
       : null;
   return {
     leg,
-    symbol: position.location
-      ? legSymbol(leg)
-      : (perpMarkets.get(leg.asset) ?? legSymbol(leg)),
-    amount: leg.amount,
-    location: position.location,
+    symbol: perpMarkets.get(leg.asset) ?? legSymbol(leg),
     leverage,
   };
 }
 
-export const activeLeg = (position: PortfolioPosition, leg: PortfolioLeg) =>
+export const activeLeg = (leg: PortfolioLeg) =>
   leg.raw !== "0" &&
-  (!!position.location ||
-    leg.sign !== 0 ||
-    leg.role === "long" ||
-    leg.role === "short");
+  (leg.sign !== 0 || leg.role === "long" || leg.role === "short");
 
 /** The legs counted in a position's value, fees included. */
 export const valueLegs = (position: PortfolioPosition) =>
@@ -316,7 +290,7 @@ export function rangeState(
 export function positionState(
   position: PortfolioPosition,
 ): { text: string; tone: Tone } | null {
-  if (position.usd === null && !position.location)
+  if (position.usd === null)
     return {
       text: missingDebtPrice(position) ? "Debt unpriced" : "Not priced",
       tone: "warning",
@@ -371,16 +345,8 @@ const missingDebtPrice = (position: PortfolioPosition) =>
     (leg) => leg.sign < 0 && leg.raw !== "0" && leg.usd === null,
   );
 
-export function positionAmount(position: PortfolioPosition) {
-  if (position.location) {
-    if (position.perp)
-      return formatUsd(position.perp.collateral_usd) + " margin";
-    const [leg] = position.legs;
-    if (position.legs.length === 1 && leg?.amount != null)
-      return formatAmount(leg.amount) + " " + legSymbol(leg);
-  }
-  return position.usd === null ? "–" : formatUsd(position.usd);
-}
+export const positionAmount = (position: PortfolioPosition) =>
+  position.usd === null ? "–" : formatUsd(position.usd);
 
 /** A leg that can be claimed now: a reward, fees, or a claim marked ready
  * (a claimable leg without a state is ready, as `positionState` reads it). */
@@ -516,7 +482,7 @@ export function verbPhrase(
 export type PortfolioFilter = {
   /** A wallet id, or "all". */
   wallet: string;
-  /** A CAIP-2 chain, a service filter value, or "all". */
+  /** A chain as the API names it, or "all". */
   chain: string;
 };
 
@@ -530,33 +496,6 @@ export type Holding = {
 };
 
 export type ChainHolding = Holding & { chain: string };
-
-export type ServiceRow = Omit<ServiceAccountRow, "coverage"> & {
-  token: Pick<
-    PortfolioToken,
-    "symbol" | "name" | "amount" | "usd" | "group" | "icon" | "updated_at"
-  >;
-  available: string | null;
-};
-
-export type ServiceAccountRow = Pick<TokenRow, "wallet" | "address"> & {
-  location: AomiServiceLocation;
-  account: PortfolioServiceAccount;
-  coverage: PortfolioService["coverage"];
-};
-
-/** A ticker alone never joins a service asset to a verified token.
- * Test balances are separate even when their icon matches a live asset. */
-export function serviceGroup(
-  location: AomiServiceLocation,
-  asset: string | null,
-  id: string,
-) {
-  if (!asset) return serviceKey(location) + "/" + id;
-  return location.network === "mainnet"
-    ? asset
-    : location.network + ":" + asset;
-}
 
 export type WalletHolding = Holding & {
   wallet: PortfolioWalletInfo;
@@ -582,8 +521,6 @@ export type TokenGroup = {
   price: PortfolioPrice | null;
   /** Every balance, largest first, dust included. */
   rows: TokenRow[];
-  /** Read-only balances are never exposed as chain deployments. */
-  serviceRows: ServiceRow[];
   /** Where it is held, largest first; balances under a cent are left out. */
   chains: ChainHolding[];
   wallets: WalletHolding[];
@@ -591,8 +528,14 @@ export type TokenGroup = {
   dust: number;
 };
 
-/** The group a token joins; a read without one joins nothing. */
-const groupOf = (token: PortfolioToken) => token.group || deploymentKey(token);
+/** The group a token joins; a read without one joins nothing, and a test
+ * balance never joins real money. */
+const groupOf = (token: PortfolioToken) =>
+  !token.group
+    ? deploymentKey(token)
+    : isTestnetService(token.chain)
+      ? `${token.chain}/${token.group}`
+      : token.group;
 
 const addAmount = (a: number | null, b: number | null) =>
   a === null || b === null ? null : a + b;
@@ -700,13 +643,10 @@ export function positionTotals(rows: PositionRow[]) {
   return { supplied, borrowed, claimable };
 }
 
-function holdings<
-  T extends Holding,
-  R extends TokenRow | ServiceRow = TokenRow,
->(
-  rows: readonly R[],
-  key: (row: R) => string,
-  make: (row: R) => Omit<T, keyof Holding>,
+function holdings<T extends Holding>(
+  rows: readonly TokenRow[],
+  key: (row: TokenRow) => string,
+  make: (row: TokenRow) => Omit<T, keyof Holding>,
 ): T[] {
   const by = new Map<string, T>();
   for (const row of rows) {
@@ -727,26 +667,15 @@ function holdings<
 
 /** Valued balances joined into one group per asset, largest first, an
  * unpriced group last. */
-export function tokenGroups(
-  rows: readonly TokenRow[],
-  services: readonly ServiceRow[] = [],
-): TokenGroup[] {
-  const by = groupRows([...rows, ...services], (row) =>
-    "location" in row ? row.token.group : groupOf(row.token),
-  );
+export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
+  const by = groupRows(rows, ({ token }) => groupOf(token));
   const groups = by.map(([group, sorted]): TokenGroup => {
     sorted.sort((a, b) => (b.token.usd ?? 0) - (a.token.usd ?? 0));
     const listed = sorted.filter(
       ({ token }) => token.usd === null || token.usd >= DUST_USD,
     );
     const shown = listed.length ? listed : sorted;
-    const deployments = sorted.filter(
-      (row): row is TokenRow => !("location" in row),
-    );
-    const serviceRows = sorted.filter(
-      (row): row is ServiceRow => "location" in row,
-    );
-    const first = (pick: (token: ServiceRow["token"]) => string | null) =>
+    const first = (pick: (token: PortfolioToken) => string | null) =>
       sorted.map(({ token }) => pick(token)).find(Boolean) ?? null;
     const priced = sorted.every(({ token }) => token.usd !== null);
     return {
@@ -761,15 +690,14 @@ export function tokenGroups(
       usd: priced
         ? sorted.reduce((sum, { token }) => sum + (token.usd ?? 0), 0)
         : null,
-      price: deployments.find(({ token }) => token.price)?.token.price ?? null,
-      rows: deployments,
-      serviceRows,
+      price: sorted.find(({ token }) => token.price)?.token.price ?? null,
+      rows: sorted,
       chains: holdings<ChainHolding>(
-        shown.filter((row): row is TokenRow => !("location" in row)),
+        shown,
         ({ token }) => token.chain,
         ({ token }) => ({ chain: token.chain }),
       ),
-      wallets: holdings<WalletHolding, TokenRow | ServiceRow>(
+      wallets: holdings<WalletHolding>(
         shown,
         ({ wallet }) => wallet.id,
         ({ wallet, address }) => ({ wallet, address }),
@@ -779,6 +707,18 @@ export function tokenGroups(
   });
   return groups.sort(pricedFirst);
 }
+
+/** A group without what an exchange holds, which only its package can move. */
+export function walletGroup(group: TokenGroup): TokenGroup | undefined {
+  const rows = group.rows.filter(({ token }) => !chainService(token.chain));
+  return rows.length === group.rows.length ? group : tokenGroups(rows)[0];
+}
+
+/** Whether a holding is on a test network: shown, and in no total. */
+export const onTestnet = (item: TokenGroup | PositionGroup) =>
+  isTestnetService(
+    "legs" in item ? item.wallets[0].position.chain : item.rows[0]!.token.chain,
+  );
 
 /** A group's deployments as the composer tags a token: `<chain>/<address>`. */
 export const groupDeployments = (group: TokenGroup) => [
@@ -799,8 +739,8 @@ export type PortfolioView = {
   debt: number;
   /** The API's totals: valued tokens plus fully priced positions. */
   net: number;
-  accounts: ServiceAccountRow[];
-  failedServices: AomiServiceLocation[];
+  /** Something listed sits on a test network and is in none of the sums. */
+  testnet: boolean;
   hasPricedToken: boolean;
   hasPricedPosition: boolean;
   tokensTotal: number;
@@ -835,8 +775,7 @@ export function portfolioView(
     assets: 0,
     debt: 0,
     net: 0,
-    accounts: [],
-    failedServices: [],
+    testnet: false,
     hasPricedToken: false,
     hasPricedPosition: false,
     tokensTotal: 0,
@@ -855,7 +794,6 @@ export function portfolioView(
   const inChain = (chain: string) =>
     filter.chain === "all" || chain === filter.chain;
   const valued: TokenRow[] = [];
-  const balances: ServiceRow[] = [];
   for (const read of response.wallets) {
     const wallet = walletOf(read.wallet, wallets);
     if (filter.wallet !== "all" && wallet.id !== filter.wallet) continue;
@@ -881,77 +819,39 @@ export function portfolioView(
       if (readBalances.has(token.chain))
         view.balancesAt = oldest([view.balancesAt, token.updated_at]);
       view.updatedAt = oldest([view.updatedAt, token.updated_at]);
+      valued.push({ token, ...row });
+      if (isTestnetService(token.chain)) {
+        view.testnet = true;
+        continue;
+      }
       view.quotedAt = oldest([view.quotedAt, token.price?.observed_at]);
       if (token.usd !== null) {
         view.hasPricedToken = true;
         view.tokensTotal += token.usd;
       }
-      valued.push({ token, ...row });
-    }
-    for (const service of read.services ?? []) {
-      const { location, coverage, updated_at } = service;
-      if (!inChain(serviceKey(location))) continue;
-      if (coverage === "failed") view.failedServices.push(location);
-      if (service.accounts.length) {
-        if (coverage === "full")
-          view.balancesAt = oldest([view.balancesAt, updated_at]);
-        view.updatedAt = oldest([view.updatedAt, updated_at]);
-      }
-      for (const account of service.accounts) {
-        view.accounts.push({ ...row, account, location, coverage });
-        if (location.network === "mainnet") {
-          view.net += account.usd ?? 0;
-          view.assets += Math.max(account.usd ?? 0, 0);
-          view.debt += Math.max(-(account.usd ?? 0), 0);
-          view.unpriced += Math.max(
-            account.unpriced,
-            Number(account.usd === null),
-          );
-        }
-        for (const h of account.holdings) {
-          balances.push({
-            ...row,
-            location,
-            account,
-            available: h.available,
-            token: {
-              symbol: h.symbol,
-              name: null,
-              updated_at,
-              group: serviceGroup(location, h.asset, h.id),
-              icon: h.icon ?? null,
-              amount: Number(h.amount),
-              usd: null,
-            },
-          });
-        }
-      }
     }
     for (const group of read.packages)
       for (const position of group.positions) {
-        if (!inChain(positionNetwork(position))) continue;
+        if (!inChain(position.chain)) continue;
         view.updatedAt = oldest([view.updatedAt, position.updated_at]);
-        const summary = addPosition(view.breakdown, position);
-        view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
+        const testnet = isTestnetService(position.chain);
+        const summary = addPosition(
+          testnet ? new Map() : view.breakdown,
+          position,
+        );
         const list = summary.dust ? view.dustPositions : view.positions;
-        const accountLabel = position.location
-          ? read.services
-              ?.find(
-                (service) =>
-                  serviceKey(service.location) === positionNetwork(position),
-              )
-              ?.accounts.find((account) => account.id === position.account)
-              ?.label
-          : null;
         list.push({
           position,
           ...row,
-          accountLabel: accountLabel ?? undefined,
           chainRead: read.chains.find(
             (chain) => chain.chain === position.chain,
           ),
         });
-        if (position.location) continue;
+        if (testnet) {
+          view.testnet = true;
+          continue;
+        }
+        view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
         if (position.usd === null) {
           view.unpriced += 1;
           if (missingDebtPrice(position)) view.unpricedDebt += 1;
@@ -964,8 +864,8 @@ export function portfolioView(
       }
   }
   // Dust and "not priced" count per asset, after the join.
-  for (const group of tokenGroups(valued, balances)) {
-    if (group.rows.some(({ token }) => token.usd == null)) view.unpriced += 1;
+  for (const group of tokenGroups(valued)) {
+    if (group.usd === null && !onTestnet(group)) view.unpriced += 1;
     if (group.usd !== null && group.usd < DUST_USD) view.dustTokens.push(group);
     else view.tokens.push(group);
   }
@@ -974,7 +874,7 @@ export function portfolioView(
     byValue(positionValue(a.position), positionValue(b.position)),
   );
   view.assets += view.tokensTotal;
-  view.net += view.tokensTotal + view.positionsTotal;
+  view.net = view.tokensTotal + view.positionsTotal;
   return view;
 }
 
@@ -1021,11 +921,7 @@ export function inventoryCounts(
   return counts;
 }
 
-export type ChainValue = {
-  chain: string;
-  usd: number;
-  location?: AomiServiceLocation;
-};
+export type ChainValue = { chain: string; usd: number };
 
 /** The chain filter's rows: each chain holding value in the wallet filter
  * (priced tokens and positions, a cent or more), largest first. */
@@ -1035,7 +931,6 @@ export function chainValues(
   wallet: string,
 ): ChainValue[] {
   const values = new Map<string, number>();
-  const locations = new Map<string, AomiServiceLocation>();
   const inventory = new Set<string>();
   const add = (chain: string, usd: number | null) => {
     if (usd !== null) values.set(chain, (values.get(chain) ?? 0) + usd);
@@ -1054,25 +949,12 @@ export function chainValues(
       }
     }
     for (const token of read.tokens.valued) add(token.chain, token.usd);
-    for (const service of read.services ?? []) {
-      if (!service.accounts.length) continue;
-      const key = serviceKey(service.location);
-      locations.set(key, service.location);
-      inventory.add(key);
-      add(
-        key,
-        service.accounts.reduce((sum, account) => sum + (account.usd ?? 0), 0),
-      );
-    }
     for (const group of read.packages)
-      for (const position of group.positions) {
-        const network = positionNetwork(position);
-        if (!position.location) add(network, position.usd);
-      }
+      for (const position of group.positions) add(position.chain, position.usd);
   }
   return [...values]
     .filter(([chain, usd]) => Math.abs(usd) >= DUST_USD || inventory.has(chain))
-    .map(([chain, usd]) => ({ chain, usd, location: locations.get(chain) }))
+    .map(([chain, usd]) => ({ chain, usd }))
     .sort((a, b) => b.usd - a.usd);
 }
 
@@ -1087,9 +969,6 @@ export function walletTotals(
     if (
       read.total_usd === 0 &&
       (read.unpriced > 0 ||
-        read.services?.some(
-          (s) => s.accounts.length > 0 || s.coverage === "failed",
-        ) ||
         read.chains.some((chain) => chain.coverage !== "full")) &&
       !read.tokens.valued.some((token) => token.usd !== null) &&
       !read.packages.some((pkg) =>
@@ -1121,10 +1000,8 @@ export function responseWallets(
 
 /** What a wallet holds on some chains, split off from the rest. */
 function onChains(wallet: PortfolioWallet, chains: ReadonlySet<string>) {
-  const on = <T extends { chain?: string }>(
-    rows: readonly T[],
-    keep: boolean,
-  ) => rows.filter((row) => chains.has(row.chain ?? "") === keep);
+  const on = <T extends { chain: string }>(rows: readonly T[], keep: boolean) =>
+    rows.filter((row) => chains.has(row.chain) === keep);
   const part = (keep: boolean) => {
     const valued = on(wallet.tokens.valued, keep);
     const packages = wallet.packages
@@ -1137,12 +1014,11 @@ function onChains(wallet: PortfolioWallet, chains: ReadonlySet<string>) {
         suspected_spam: on(wallet.tokens.suspected_spam, keep),
       },
       packages,
-      // As the API totals: valued tokens plus fully priced positions.
-      usd:
-        valued.reduce((sum, token) => sum + (token.usd ?? 0), 0) +
-        packages
-          .flatMap((pkg) => pkg.positions)
-          .reduce((sum, position) => sum + (position.usd ?? 0), 0),
+      // As the API totals: valued tokens plus fully priced positions, off
+      // test networks.
+      usd: [...valued, ...packages.flatMap((pkg) => pkg.positions)]
+        .filter((row) => !isTestnetService(row.chain))
+        .reduce((sum, row) => sum + (row.usd ?? 0), 0),
     };
   };
   return { on: part(true), off: part(false) };
@@ -1427,8 +1303,7 @@ export function pickerPositions(
       position.id,
       packageName(position.package, names),
       kindLabel(position.kind),
-      positionPlace(position),
-      position.location?.name,
+      tokenChainLabel(position.chain),
       ...legs.map((leg) => leg.symbol ?? ""),
     ]
       .join(" ")
@@ -1446,9 +1321,7 @@ export function pickerTokens(
 ): TokenGroup[] {
   const needle = query.trim().toLowerCase();
   const held = groups
-    .flatMap((group) =>
-      group.serviceRows.length ? tokenGroups(group.rows) : [group],
-    )
+    .flatMap((group) => walletGroup(group) ?? [])
     .filter((group) => group.usd !== null && group.usd >= DUST_USD)
     .sort((a, b) => byValue(a.usd!, b.usd!));
   if (!needle) return held.slice(0, 4);
