@@ -339,7 +339,7 @@ describe("a message", () => {
       );
     const { whole, text } = card("complete");
     expect(whole).toBe(true);
-    expect(text).toContain(`Slots testnet for ${THEM}, account 7`);
+    expect(text).toContain(`Slots Testnet for ${THEM}, account 7`);
     expect(text).toContain("Reserve slot 4: Costs up to 3 units");
     expect(text).toContain("+0.5 SLOT Long 2×");
     expect(text).not.toContain("allow");

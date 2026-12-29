@@ -38,7 +38,7 @@ import packageJson from "../../package.json";
 import type { ChatFlags } from "../commands/chat";
 import { guardMode } from "../commands/guard";
 import * as packages from "../commands/packages";
-import { act } from "../commands/tx";
+import { act, follow, outcome } from "../commands/tx";
 import { signIn } from "../commands/account";
 import { signsWith } from "../commands/wallets";
 import {
@@ -53,7 +53,7 @@ import {
   turnOptions,
   type ShowCode,
 } from "../context";
-import { Card } from "../review";
+import { answered, Card } from "../review";
 import { loadState, updateState } from "../state";
 import { paint, plain, plainText } from "../trace";
 import { timeline, type TurnView } from "./timeline";
@@ -556,13 +556,13 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       }
       if (follows) return;
       following.add(leader);
-      const last = await leader.settled({ signal: closing.signal });
+      await leader.settled({ signal: closing.signal });
+      const last = await follow(leader, closing.signal);
+      const answer = answered(last)?.state ?? "applied";
       show(
-        paint.green(
-          last.signature
-            ? `✓ Signed · ${plain(last.signature)}`
-            : `✓ Confirmed · ${plain(last.transaction_url ?? last.transaction_id ?? "")}`,
-        ),
+        answer === "applied"
+          ? paint.green(`✓ ${plain(outcome(last))}`)
+          : paint.yellow(plain(outcome(last))),
       );
       if (own === revision) void followUp(await said, source, own);
     } catch (error) {

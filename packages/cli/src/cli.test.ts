@@ -1389,6 +1389,108 @@ describe("aomi tx", () => {
     },
   );
 
+  describe("an exchange order", () => {
+    const order = {
+      ...parked,
+      chain_family: "evm",
+      chain_ref: "1337",
+      signer: ME,
+      review: {
+        digest: "d",
+        request: {
+          type: "sign",
+          requestId: "r",
+          chainFamily: "evm",
+          executionKind: "evm_message",
+          description: "Open ETH long",
+          signer: ME,
+          payloads: [{ kind: "evm_typed_data", typed_data: {} }],
+          messageReview: {
+            kind: "generic",
+            rows: [
+              {
+                kind: "action",
+                location: {
+                  package: "example/perps",
+                  name: "Perps",
+                  network: "testnet",
+                },
+                owner: ME,
+                signer: "delegate",
+                title: "Open ETH long",
+                action: "Buy 0.5 ETH",
+                terms: "At most $1,500 per ETH",
+                effects: [],
+              },
+            ],
+          },
+          transactionSafety: {
+            assessment: {
+              version: 1,
+              candidateDigest: "c",
+              assessmentDigest: "a",
+              registryVersion: "1",
+              state: "complete",
+              coverage: "supported",
+              supportedOperationCount: 1,
+              totalOperationCount: 1,
+              checks: [
+                {
+                  guardId: "managed_action",
+                  state: "complete",
+                  ruleVersion: "1",
+                  operationIds: ["0"],
+                  evidenceIds: ["a"],
+                },
+              ],
+              findings: [],
+              limitations: [],
+            },
+            decision: {
+              mode: "strict",
+              policyRevision: 1,
+              assessmentDigest: "a",
+              eligibility: "eligible",
+              reasonCode: "eligible",
+              bypassedFindingIds: [],
+              bypassedRequirements: [],
+            },
+            authority: { eligibility: "eligible", reasonCode: "ok" },
+            simulationStatus: "unavailable",
+          },
+        },
+      },
+    };
+    it.each([
+      [
+        {
+          outcome: "applied",
+          presentation: { label: "Filled", detail: "0.5 ETH at $1,450" },
+        },
+        "Filled · 0.5 ETH at $1,450\n",
+        0,
+      ],
+      [{ outcome: "rejected" }, "Rejected by Perps\n", 1],
+    ])("waits for the exchange's answer: %j", async (receipt, says, exit) => {
+      const signed = { ...order, version: 2, state: "confirmed" };
+      let reads = 0;
+      routes[`GET /v1/commits/${ref}`] = () =>
+        requests.some((r) => r.key.endsWith("/approve"))
+          ? {
+              ...signed,
+              ...(reads++ && {
+                service_receipt: { request_id: ref, ...receipt },
+              }),
+            }
+          : order;
+      routes[`POST /v1/commits/${ref}/approve`] = signed;
+      const { code, stdout, stderr } = await tx("approve", ...yes);
+      expect(stderr).toContain(`Perps Testnet for ${ME}`);
+      expect(stdout).toBe(says);
+      expect(code).toBe(exit);
+    });
+  });
+
   it("rejects the version it showed", async () => {
     routes[`GET /v1/commits/${ref}`] = { ...parked, version: 4 };
     routes[`POST /v1/commits/${ref}/reject`] = {
@@ -1417,6 +1519,37 @@ describe("aomi tx", () => {
     expect(code).toBe(1);
     expect(stderr).toContain(`error: ${says}\n`);
   });
+});
+
+it("lists trading keys after the wallets, with who may use them", async () => {
+  routes["GET /v1/account/wallets"] = { wallets: [] };
+  routes["GET /v1/account/agent-wallets"] = {
+    pause_all: false,
+    wallets: [
+      {
+        id: "k1",
+        name: "Perps",
+        addresses: [],
+        connections: [{ key: "cli", label: "CLI", ask_mode: "instant" }],
+        delegation: {
+          package: "example/perps",
+          name: "Perps",
+          network: "testnet",
+          owner: "0xowner",
+          key_address: "0xkey",
+          status: "active",
+          expires_at_ms: Date.UTC(2027, 0, 20),
+          ask_only: false,
+        },
+      },
+    ],
+  };
+  const { stdout } = await cli("wallets", "--private-key", KEY);
+  expect(stdout).toMatch(
+    /k1 +Perps Testnet +trading key +0xowner +signs at once until 2027-01-20/,
+  );
+  delete routes["GET /v1/account/wallets"];
+  delete routes["GET /v1/account/agent-wallets"];
 });
 
 it("names a wallet signed in by message, not its protocol", () => {

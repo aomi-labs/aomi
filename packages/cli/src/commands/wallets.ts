@@ -1,4 +1,8 @@
-import type { AomiAccountWallet } from "@aomi-labs/client";
+import {
+  serviceName,
+  type AomiAccountWallet,
+  type AomiAgentWallet,
+} from "@aomi-labs/client";
 import { privateKeyToAccount } from "viem/accounts";
 import {
   connect,
@@ -23,18 +27,46 @@ export function signsWith(wallet: AomiAccountWallet): string {
     const app = wallet.browser_app ?? wallet.provider ?? wallet.label;
     return `you sign in ${app.charAt(0).toUpperCase()}${app.slice(1)}`;
   }
-  if (wallet.ask_mode === "instant") return "signs at once";
-  return wallet.ask_mode === "ask_client"
-    ? "you approve here"
-    : "you approve on Aomi";
+  return MODES[wallet.ask_mode ?? "ask_aomi"];
 }
 
-/** `aomi wallets`: the account's wallets, agent wallets first. */
+const MODES = {
+  instant: "signs at once",
+  ask_client: "you approve here",
+  ask_aomi: "you approve on Aomi",
+};
+
+/** A key that trades for an owner's account on an exchange. */
+function tradingKey(wallet: AomiAgentWallet): string[] {
+  const { delegation: key, connections, paused, id } = wallet;
+  if (!key) return [];
+  const mode = connections.find((entry) => entry.key === "cli")?.ask_mode;
+  const until = new Date(key.expires_at_ms).toISOString().slice(0, 10);
+  return [
+    id,
+    serviceName(key),
+    "trading key",
+    key.owner,
+    paused
+      ? "paused"
+      : key.status === "active"
+        ? `${MODES[mode ?? "ask_aomi"]} until ${until}`
+        : key.status,
+  ];
+}
+
+/** `aomi wallets`: the account's wallets, agent wallets first, then trading keys. */
 export async function list(flags: Flags): Promise<void> {
   const aomi = await connect(flags);
-  const wallets: AomiAccountWallet[] = await aomi.account.wallets.list();
-  if (flags.json) return wallets.forEach((item) => json(item));
-  if (!wallets.length) return out("No wallets yet");
+  const [wallets, agent] = await Promise.all([
+    aomi.account.wallets.list(),
+    aomi.auth.mode === "guest"
+      ? { wallets: [] }
+      : aomi.account.wallets.agentWallets({ includeDelegations: true }),
+  ]);
+  const keys = agent.wallets.filter((wallet) => wallet.delegation);
+  if (flags.json) return [...wallets, ...keys].forEach((item) => json(item));
+  if (!wallets.length && !keys.length) return out("No wallets yet");
   table([
     ["ID", "NAME", "FAMILY", "ADDRESS", "SIGNS"],
     ...wallets.map((wallet) => [
@@ -44,6 +76,7 @@ export async function list(flags: Flags): Promise<void> {
       wallet.address,
       signsWith(wallet),
     ]),
+    ...keys.map(tradingKey),
   ]).forEach((line) => out(line));
 }
 
