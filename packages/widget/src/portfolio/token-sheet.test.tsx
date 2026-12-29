@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fireEvent,
   render,
@@ -10,7 +10,6 @@ import type { PriceHistoryResponse } from "@aomi-labs/client";
 import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, tokenGroups } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
-import { CappedList } from "./capped-list";
 import { PositionTile, TokenTile } from "./parts";
 import { TokenSheet } from "./token-sheet";
 import ServiceDetail from "./service-detail";
@@ -269,38 +268,52 @@ describe("the wallet shows once", () => {
   });
 });
 
-describe("capped list", () => {
-  const rows = (n: number) =>
-    Array.from({ length: n }, (_, i) => <div key={i}>Row {i + 1}</div>);
-
-  it("caps past three rows with an always-present more line", () => {
-    render(
-      <CappedList label="Chains holding ETH" noun="chains">
-        {rows(5)}
-      </CappedList>,
-    );
-    expect(
-      screen.getByRole("region", {
-        name: "Chains holding ETH: 5, 3 shown at a time",
-      }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: /\+2 more chains/ }),
-    ).toBeTruthy();
-  });
-
-  it("is a plain list at three rows or fewer", () => {
-    render(
-      <CappedList label="Wallets" noun="wallets">
-        {rows(3)}
-      </CappedList>,
-    );
-    expect(screen.queryByRole("region")).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-});
+/** A window wide enough for two columns. */
+function widen() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(min-width: 768px)",
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+afterEach(() => vi.unstubAllGlobals());
 
 describe("token sheet", () => {
+  it("shows price, holdings and details together on a wide screen, once each", async () => {
+    widen();
+    const load = vi.fn(async () => history);
+    render(
+      <TokenSheet
+        group={eth}
+        balancesAt={view.updatedAt}
+        history={load}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    const sheet = within(screen.getByTestId("portfolio-token-sheet"));
+    expect(await sheet.findByTestId("token-chart")).toHaveClass(
+      "min-h-[220px]",
+    );
+    expect(sheet.queryByRole("group", { name: "Token" })).toBeNull();
+    expect(sheet.getAllByRole("region", { name: "Holdings" })).toHaveLength(1);
+    expect(sheet.getByText("24h change").parentElement).toHaveTextContent(
+      "−1.02%",
+    );
+    expect(sheet.getByText("Price source")).toBeVisible();
+    expect(sheet.getByText("0x1111…1111")).toBeVisible();
+    // A wallet and back again keeps the chart that was there.
+    fireEvent.click(sheet.getByRole("radio", { name: "7d" }));
+    fireEvent.click(sheet.getByRole("button", { name: /^Safe/ }));
+    expect(sheet.getByRole("radio", { name: "7d" })).toBeChecked();
+    fireEvent.click(sheet.getByRole("button", { name: "Back to holdings" }));
+    expect(sheet.getByRole("button", { name: /^Safe/ })).toHaveFocus();
+    expect(load.mock.calls).toEqual([
+      ["eip155:8453/native", "30d"],
+      ["eip155:8453/native", "7d"],
+    ]);
+  });
+
   it("shows where it is held and who holds it; each button asks", async () => {
     const onAsk = vi.fn();
     const load = vi.fn(async () => history);

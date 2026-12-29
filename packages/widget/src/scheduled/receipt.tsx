@@ -263,6 +263,11 @@ export function Receipt({
       actions={
         waiting ? undefined : main ? (
           <>
+            {again && (
+              <AomiButton onClick={again}>
+                {run.source === "schedule" ? "Run manually" : "Run again"}
+              </AomiButton>
+            )}
             <AomiButton
               variant={run.status === "review" ? "ghost" : "primary"}
               onClick={() =>
@@ -276,11 +281,7 @@ export function Receipt({
               <ChatCircleIcon size={16} />{" "}
               {partial ? "Ask about remaining steps" : "Ask Aomi"}
             </AomiButton>
-            {again ? (
-              <AomiButton onClick={again}>
-                {run.source === "schedule" ? "Run manually" : "Run again"}
-              </AomiButton>
-            ) : run.status === "review" ? (
+            {!again && run.status === "review" ? (
               <AomiButton variant="primary" busy={opening} onClick={prepare}>
                 Prepare transactions
               </AomiButton>
@@ -292,7 +293,7 @@ export function Receipt({
           </AomiButton>
         ) : (
           <>
-            <span className="type-row text-aomi-muted">
+            <span className="type-row text-aomi-muted flex-1">
               You can return to this run later.
             </span>
             <AomiButton onClick={close}>View runs</AomiButton>
