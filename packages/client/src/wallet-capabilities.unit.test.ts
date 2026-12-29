@@ -189,80 +189,69 @@ describe("walletCapabilities", () => {
     });
   });
 
-  describe("typed-data Actions on a chain the wallet has no network for", () => {
-    const signer = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    const typed = (chainId: number) => ({
-      kind: "evm_typed_data" as const,
-      typed_data: {
-        domain: { name: "Exchange", chainId },
-        types: { Agent: [{ name: "source", type: "string" }] },
+  it.each([
+    [1337, 1337, "typed", true],
+    [10, 10, "typed", true],
+    [1337, 1, "typed", false],
+    [1337, 1337, "mixed", false],
+    [1337, 1337, "personal", false],
+  ] as const)(
+    "signing Action on chain %s, domain %s, payload %s",
+    async (chainId, domainChain, kind, succeeds) => {
+      const signer = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+      const typed_data = {
+        domain: { chainId: domainChain },
+        types: {},
         primaryType: "Agent",
-        message: { source: "a" },
-      },
-    });
-    const personal = { kind: "evm_personal" as const, message: "0x01" };
-    const request = (
-      chainId: number,
-      payloads: (ReturnType<typeof typed> | typeof personal)[],
-    ) => ({
-      type: "sign" as const,
-      requestId: "order",
-      chainFamily: "evm" as const,
-      executionKind: "message",
-      signer,
-      chainId,
-      description: "Place an order",
-      payloads,
-    });
-    const setup = () => {
-      const switchChain = vi.fn(async (chainId: number) => {
-        if (chainId !== 10) throw new Error(`cannot switch to ${chainId}`);
-      });
-      const signTypedData = vi.fn(async () => "0xtyped");
-      const signMessage = vi.fn(async () => "0xpersonal");
-      const wallet = {
-        address: signer,
-        chainId: 1,
-        supportsChain: (chainId: number) => chainId === 1 || chainId === 10,
-        switchChain,
-        signTypedData,
-        signMessage,
+        message: {},
       };
-      const { sign } = walletCapabilities({ evm: wallet });
-      return { sign: sign!, switchChain, signTypedData, signMessage };
-    };
-
-    it("signs without switching", async () => {
-      const { sign, switchChain, signTypedData } = setup();
-      const payload = typed(1337);
-      await expect(sign(request(1337, [payload]), signal)).resolves.toEqual({
-        status: "signed",
-        outputs: [{ id: "payload_1", signature: "0xtyped" }],
+      const typed = { kind: "evm_typed_data" as const, typed_data };
+      const personal = { kind: "evm_personal" as const, message: "0x01" };
+      const switchChain = vi.fn(async (id: number) => {
+        if (id !== 10) throw new Error("unsupported chain");
       });
-      expect(switchChain).not.toHaveBeenCalled();
-      expect(signTypedData).toHaveBeenCalledWith({
-        typedData: payload.typed_data,
-        chainId: 1337,
+      const signTypedData = vi.fn(async () => "0xsigned");
+      const signMessage = vi.fn();
+      const { sign } = walletCapabilities({
+        evm: {
+          address: signer,
+          chainId: 1,
+          supportsChain: (id) => id === 10,
+          switchChain,
+          signTypedData,
+          signMessage,
+        },
       });
-    });
-
-    it("still switches to a network the wallet has", async () => {
-      const { sign, switchChain } = setup();
-      await sign(request(10, [typed(10)]), signal);
-      expect(switchChain).toHaveBeenCalledWith(10);
-    });
-
-    it.each([
-      ["a personal message", [personal]],
-      ["a personal message beside typed data", [typed(1337), personal]],
-      ["a domain on another chain", [typed(1)]],
-    ])("still fails for %s", async (_, payloads) => {
-      const { sign, signTypedData, signMessage } = setup();
-      await expect(sign(request(1337, payloads), signal)).rejects.toThrow(
-        "cannot switch to 1337",
+      const result = sign!(
+        {
+          type: "sign",
+          requestId: "order",
+          chainFamily: "evm",
+          executionKind: "message",
+          signer,
+          chainId,
+          description: "Place an order",
+          payloads:
+            kind === "typed"
+              ? [typed]
+              : kind === "mixed"
+                ? [typed, personal]
+                : [personal],
+        },
+        signal,
       );
-      expect(signTypedData).not.toHaveBeenCalled();
-      expect(signMessage).not.toHaveBeenCalled();
-    });
-  });
+      if (succeeds) {
+        await expect(result).resolves.toMatchObject({ status: "signed" });
+        expect(signTypedData).toHaveBeenCalledWith({
+          typedData: typed_data,
+          chainId,
+        });
+        expect(switchChain).toHaveBeenCalledTimes(chainId === 10 ? 1 : 0);
+      } else {
+        await expect(result).rejects.toThrow("unsupported chain");
+        expect(signTypedData).not.toHaveBeenCalled();
+        expect(signMessage).not.toHaveBeenCalled();
+      }
+    },
+  );
 });

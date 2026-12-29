@@ -364,51 +364,39 @@ describe("buildEvmExecutionRuntime", () => {
       expect(signTypedDataAsync).not.toHaveBeenCalled();
     });
 
-    describe("on a domain chain with no configured network", () => {
-      const domainOnly = (chainId: number) => ({
+    it("checks the owner and domain when signing without switching", async () => {
+      const { connector, switchChainAsync, signTypedDataAsync, sign } = setup();
+      const order = {
         ...payload,
         chain_id: 1337,
         message: {
           ...payload.message,
-          typed_data: { ...payload.message.typed_data, domain: { chainId } },
-        },
-      });
-
-      it("asks the wallet to sign without a switch, after checking the owner", async () => {
-        const { connector, switchChainAsync, signTypedDataAsync, sign } =
-          setup();
-        await expect(sign(domainOnly(1337))).resolves.toBe("0xsignature");
-        expect(switchChainAsync).not.toHaveBeenCalled();
-        expect(connector.getAccounts).toHaveBeenCalledOnce();
-        expect(signTypedDataAsync).toHaveBeenCalledWith(
-          expect.objectContaining({
-            account: signer,
-            connector,
+          typed_data: {
+            ...payload.message.typed_data,
             domain: { chainId: 1337 },
-          }),
-        );
-      });
-
-      it("reports the wallet's own refusal and can be asked again", async () => {
-        const { signTypedDataAsync, sign } = setup();
-        signTypedDataAsync.mockRejectedValueOnce(
-          new Error(
-            'Provided chainId "1337" must match the active chainId "42161"',
-          ),
-        );
-        await expect(sign(domainOnly(1337))).rejects.toThrow(
-          'Wallet signature request failed: Provided chainId "1337" must match the active chainId "42161"',
-        );
-        await expect(sign(domainOnly(1337))).resolves.toBe("0xsignature");
-      });
-
-      it("won't prompt when the domain names a different chain", async () => {
-        const { signTypedDataAsync, sign } = setup();
-        await expect(sign(domainOnly(arbitrum.id))).rejects.toThrow(
-          "Switch your wallet",
-        );
-        expect(signTypedDataAsync).not.toHaveBeenCalled();
-      });
+          },
+        },
+      };
+      signTypedDataAsync.mockRejectedValueOnce(
+        new Error("wallet refused the domain"),
+      );
+      await expect(sign(order)).rejects.toThrow(
+        "Wallet signature request failed: wallet refused the domain",
+      );
+      await expect(sign(order)).resolves.toBe("0xsignature");
+      expect(switchChainAsync).not.toHaveBeenCalled();
+      expect(connector.getAccounts.mock.invocationCallOrder[0]).toBeLessThan(
+        signTypedDataAsync.mock.invocationCallOrder[0],
+      );
+      expect(signTypedDataAsync).toHaveBeenLastCalledWith(
+        expect.objectContaining({ account: signer, connector, domain: { chainId: 1337 } }),
+      );
+      await expect(sign({ ...payload, chain_id: 1337 })).rejects.toThrow(
+        "Switch your wallet",
+      );
+      connector.getAccounts.mockResolvedValue(["0xother"]);
+      await expect(sign(order)).rejects.toThrow("selected account");
+      expect(signTypedDataAsync).toHaveBeenCalledTimes(2);
     });
 
     it("leaves personal signing independent of the active chain", async () => {
