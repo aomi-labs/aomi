@@ -13,7 +13,6 @@ import {
   ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
 import {
-  serviceChain,
   serviceName,
   shortAddress,
   type AomiAgentWallet,
@@ -38,7 +37,6 @@ import {
   sameAccount,
   walletName,
 } from "@/account/account-management/wallet-model";
-import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { PoliciesRow } from "@/account/policies/policies-row";
 import { explorerUrl } from "@/thread/explorer-links";
@@ -50,7 +48,7 @@ import {
   walletCapabilities,
 } from "./agent-wallet-model";
 import { useRenameWallet, type AgentWalletActions } from "./agent-wallet-row";
-import { ago, plural } from "@/lib/format";
+import { ago } from "@/lib/format";
 import { CopyButton } from "@/ui/aomi/copy-button";
 
 /**
@@ -91,23 +89,15 @@ export function AgentWalletManage({
   // An ask mode made Instant on a wallet-admin wallet files a rule change instead.
   const [filed, setFiled] = useState<AomiWalletPolicies | null>(null);
   const { confirm, dialog } = useConfirmDialog();
-  const portfolio = useOptionalPortfolio();
   const { delegation } = wallet;
   const can = walletCapabilities(wallet);
   const archived = wallet.archived_at !== null;
   const disconnect = async () => {
     if (!delegation || !can.disconnect || pending) return;
-    const count = (portfolio?.positions ?? []).filter(
-      ({ address, position }) =>
-        position.chain === serviceChain(delegation) &&
-        sameAccount(address, delegation.owner),
-    ).length;
     if (
       await confirm({
         title: `Disconnect ${delegation.name}?`,
-        description: `Aomi stops signing. The key keeps its access until you revoke it on ${delegation.name}. Your ${
-          count ? `${plural(count, "open position")} and orders` : "orders"
-        } stay as they are.`,
+        description: `Aomi stops signing. The key keeps its access until you revoke it on ${delegation.name}. Your positions and orders stay as they are.`,
         children: <ManageAccess delegation={delegation} />,
         confirmLabel: "Disconnect",
         tone: "danger",
