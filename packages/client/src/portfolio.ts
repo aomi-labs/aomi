@@ -243,7 +243,7 @@ export type PortfolioWallet = {
     state: "fresh" | "partial" | "stale" | "unsupported" | "confirmed_zero";
     observed_at: number | null;
     fresh_until: number | null;
-  };
+  } | null;
   /** The address read. */
   wallet: string;
   /** `evm` or `svm`. */
