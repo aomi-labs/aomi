@@ -1,6 +1,6 @@
 {
   "name": "@aomi-labs/cli",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "description": "Aomi terminal client",
   "repository": {
     "type": "git",
@@ -13,6 +13,7 @@
   },
   "files": [
     "dist",
+    "skills",
     "README.md"
   ],
   "scripts": {

@@ -21,8 +21,7 @@ import {
 } from "./provider";
 import { requestCapabilityMention, type PickerItem } from "./model";
 import { AgentIndicator } from "@/controls/agent-indicator";
-import { AppWindowIcon } from "@/icons/ui-icons";
-import { hasIcon } from "@/test/icon-glyph";
+import { PuzzlePieceIcon } from "@/icons/ui-icons";
 
 const fixture = await vi.hoisted(async () => ({
   // The frame's display cache client: restored token marks query through it.
@@ -558,7 +557,7 @@ it("pastes a copied wallet into the selection and sends its real hint without st
     id: "w_12",
     key: "wallet:w_12",
     label: "Rabby · 0x2858…7a7d",
-    Icon: AppWindowIcon,
+    Icon: PuzzlePieceIcon,
     searchText: "Rabby",
   };
   fixture.items = [wallet];
@@ -1093,7 +1092,9 @@ describe("selected agent context", () => {
     render(<Harness />);
     const indicator = screen.getByLabelText("Selected agent: Aave");
     expect(indicator).toHaveTextContent(/^Aave$/);
-    expect(hasIcon(indicator.querySelector("svg"), AppWindowIcon)).toBe(true);
+    expect(
+      indicator.querySelector("[data-identity=agent]"),
+    ).toBeInTheDocument();
     expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
   });
 

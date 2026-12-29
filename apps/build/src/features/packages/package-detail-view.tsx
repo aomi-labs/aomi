@@ -42,6 +42,7 @@ import {
 } from "@/components/control-plane/page";
 import { UrlLink as Link } from "@/components/url-link";
 
+import { ArchiveButton, ArchivedNotice } from "./archive";
 import { Chains } from "./chains";
 import { releaseLabel, shortName, type Package } from "./client";
 import { publishCommand } from "./commands";
@@ -56,6 +57,8 @@ import {
 } from "./hooks";
 import { IconCard } from "./icon-card";
 import { ReleaseHistory } from "./release-history";
+import { TokensCard } from "./tokens-card";
+import { TryPackage } from "@/features/try/try-chat";
 import {
   AgentMark,
   Card,
@@ -172,6 +175,7 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
 
 const TABS = [
   "Overview",
+  "Try it",
   "Skills",
   "Tools",
   "Guards",
@@ -409,9 +413,16 @@ const HostsCard = ({ live }: { live: Live }) => (
   </Card>
 );
 
-const GuardsCards = ({ live }: { live: Live }) => (
+const GuardsCards = ({ live, verified }: { live: Live; verified: boolean }) => (
   <>
-    <Card title="Guards">
+    <Card
+      title="Guards"
+      footer={
+        live.guards && !verified
+          ? "Your rules block bad calls now. They count as approval once Aomi verifies the package."
+          : undefined
+      }
+    >
       <Field label="Its own checks on transactions">
         {live.guards ? "Declared" : "None"}
       </Field>
@@ -447,6 +458,21 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
     </Card>
   );
 }
+
+/** What a live release does before Aomi has verified it, and after. */
+const UnverifiedCard = ({ live }: { live: Live }) => (
+  <Card
+    title="Until Aomi verifies it"
+    footer={
+      live.guards
+        ? "Once verified, its rules also count as approval."
+        : undefined
+    }
+  >
+    <Field label="Turning it on">Shows a warning first</Field>
+    {live.guards ? <Field label="Its rules">Block bad calls</Field> : null}
+  </Card>
+);
 
 /** What each secret is, on the package's first page. */
 const SecretsSummary = ({
@@ -597,6 +623,9 @@ export function PackageDetailView({ name }: { name: string }) {
           </>
         }
       />
+      {data.package.active ? null : (
+        <ArchivedNotice kind="package" name={name} />
+      )}
       {promote.error ? <Notice>{promote.error.message}</Notice> : null}
       {live ? (
         <LiveCard data={data} live={live} />
@@ -618,7 +647,11 @@ export function PackageDetailView({ name }: { name: string }) {
         tabs={
           <SectionTabs
             label="Package sections"
-            items={TABS}
+            items={
+              data.package.active
+                ? TABS
+                : TABS.filter((item) => item !== "Try it")
+            }
             value={tab}
             onChange={setTab}
             counts={
@@ -647,6 +680,7 @@ export function PackageDetailView({ name }: { name: string }) {
             live ? (
               <>
                 <CallsCard calls={data.calls} />
+                <TokensCard data={data} name={name} />
                 <SkillsCard live={live} />
                 <ToolsCard live={live} />
               </>
@@ -657,6 +691,7 @@ export function PackageDetailView({ name }: { name: string }) {
           side={
             <>
               <LibraryCard data={data} name={name} />
+              {live && !data.verified ? <UnverifiedCard live={live} /> : null}
               {live && data.slots.length ? (
                 <SecretsSummary
                   slots={data.slots}
@@ -668,15 +703,33 @@ export function PackageDetailView({ name }: { name: string }) {
                 id={data.package.id}
                 iconUrl={data.package.icon_url}
               />
+              {data.package.active ? (
+                <ArchiveButton
+                  kind="package"
+                  name={name}
+                  title={data.package.display_name}
+                />
+              ) : null}
             </>
           }
         />
       ) : null}
-      {!live && (tab === "Skills" || tab === "Tools" || tab === "Guards") ? (
+      {tab === "Try it" && live && data.package.active ? (
+        <TryPackage
+          id={data.package.id}
+          name={data.package.display_name}
+          iconUrl={data.package.icon_url}
+        />
+      ) : null}
+      {!live && (tab === "Try it" || tab === "Skills" || tab === "Tools" || tab === "Guards") ? (
         <Card title={tab}>
           <EmptyState
             compact
-            title={`Promote a release to see its ${tab.toLowerCase()}`}
+            title={
+              tab === "Try it"
+                ? "Promote a release to try it"
+                : `Promote a release to see its ${tab.toLowerCase()}`
+            }
             action={
               <AomiButton size="sm" onClick={() => setTab("Releases")}>
                 View releases
@@ -687,7 +740,7 @@ export function PackageDetailView({ name }: { name: string }) {
       ) : null}
       {tab === "Skills" && live ? <SkillsCard live={live} /> : null}
       {tab === "Tools" && live ? <ToolsCard live={live} /> : null}
-      {tab === "Guards" && live ? <GuardsCards live={live} /> : null}
+      {tab === "Guards" && live ? <GuardsCards live={live} verified={data.verified} /> : null}
       {tab === "Secrets" ? <SecretsCard data={data} name={name} /> : null}
       {tab === "Releases" ? <ReleaseHistory kind="package" name={name} /> : null}
     </div>

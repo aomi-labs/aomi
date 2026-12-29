@@ -33,6 +33,7 @@ import { useAomiRuntime } from "@aomi-labs/react";
 import { OverlayPortal } from "@/components/shell/overlay-portal";
 import {
   ChatUrl,
+  useAgentPage,
   useGoToPage,
   useOnStart,
   usePortalPage,
@@ -41,10 +42,7 @@ import {
 } from "@/components/shell/portal-navigation";
 import { useSearchParams, useRouter } from "@/lib/navigation";
 
-import {
-  usePortalClientOptions,
-  useRequestedAgentConfig,
-} from "@/lib/portal-client-options";
+import { usePortalClientOptions } from "@/lib/portal-client-options";
 import { SvmWalletBindingGate } from "@aomi-labs/widget/host-composition";
 
 const SETTINGS_TABS: readonly SettingsTab[] = [
@@ -60,8 +58,8 @@ const MAIN_ROUTING: AomiRoutingConfig = {};
 
 /**
  * Portal chats talk to aomi/main; users tag agents with the composer's + picker.
- * An unlocked `?agent=` link pre-tags its agent the same way; only a locked
- * project link routes every chat to its agent, silently.
+ * A `?agent=` link pre-tags its agent the same way; on an agent's own page
+ * (`/agent/<publisher>/<name>`) every chat goes to that agent.
  */
 function PortalComposer({
   lockedAgent,
@@ -238,10 +236,11 @@ export function PortalAomiFrame() {
     clearThreadUrl: false,
     adopting: undefined as string | undefined,
   }));
-  const requestedAgent = useRequestedAgentConfig();
+  const lockedAgent = useAgentPage();
   const page = usePortalPage();
   const params = useSearchParams();
   const router = useRouter();
+  const taggedAgent = lockedAgent ? null : params.get("agent")?.trim() || null;
   const identity: Identity =
     accountStatus === "error"
       ? { kind: "error" }
@@ -256,31 +255,26 @@ export function PortalAomiFrame() {
   const eligible = identity.kind === "visitor" || identity.kind === "guest";
   const guided =
     page.name === "chat" &&
-    !requestedAgent.agent &&
-    !requestedAgent.locked &&
+    !lockedAgent &&
+    !taggedAgent &&
     (start || (!!page.thread && params.get("onboarding") === "1")) &&
     (eligible || identity.kind === "resolving" || forced);
   const onboarding = usePortalOnboarding(
     guided && identity.kind !== "resolving",
     identity.kind === "user",
   );
-  const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
   const lockedTarget = useMemo(
     () => (lockedAgent ? { agent: lockedAgent } : undefined),
     [lockedAgent],
   );
   const agentTag = useMemo(
-    () =>
-      requestedAgent.agent && !requestedAgent.locked
-        ? {
-            agent: requestedAgent.agent,
-          }
-        : undefined,
-    [requestedAgent.agent, requestedAgent.locked],
+    () => (taggedAgent ? { agent: taggedAgent } : undefined),
+    [taggedAgent],
   );
   const clientOptions = usePortalClientOptions();
   const backendUrl = getBackendUrl();
   const go = useGoToPage();
+  const goInAgent = useGoToPage(lockedAgent);
   const setSearch = useSetSearch();
   // Settings and the Library are popups over any page. `?settings=<tab>` and
   // `?library` keep them open across a reload.
@@ -408,8 +402,9 @@ export function PortalAomiFrame() {
     if (signedInAtStart) go({ name: "chat" }, true);
   }, [signedInAtStart, go]);
   const leaveLinkedChat = useEffectEvent(() => {
-    if (eligible) void router.replace("/");
-    else if (page.name === "chat" && page.thread) go({ name: "chat" }, true);
+    if (eligible && !lockedAgent) void router.replace("/");
+    else if (page.name === "chat" && page.thread)
+      goInAgent({ name: "chat" }, true);
   });
   useLayoutEffect(() => {
     // Account teardown already closed these chats. Do not restore their URL
@@ -468,7 +463,10 @@ export function PortalAomiFrame() {
                 method: "POST",
                 keepalive: true,
               }).catch(() => {});
-            go(next);
+            // A new chat stays with the page's agent. A saved one may belong to
+            // another, which its own thread remembers.
+            if (next.name === "chat" && !next.thread) goInAgent(next);
+            else go(next);
           }}
           apiKeyPersistence="session"
           width="100%"

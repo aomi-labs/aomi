@@ -43,6 +43,7 @@ beforeEach(() => {
     "GET /api/build/packages/trade/releases": {
       body: { package: "arixoneth/trade", ...packageReleasesFixture },
     },
+    "GET /api/build/packages/trade/tokens": { body: { tokens: [] } },
     "GET /api/build/agents/dottie": { body: needsRebuildAgentFixture },
     "GET /api/build/agents/dottie/releases": {
       body: {
@@ -533,6 +534,51 @@ it("lists and unlists a package, then shows an operator removal reason", async (
   expect(list).toBeDisabled();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "package_delisted: Withdrawn",
+  );
+});
+
+it("previews the tokens of an unverified release to its publisher", async () => {
+  routes["GET /api/build/packages/trade"] = {
+    body: { ...packageFixture, verified: false },
+  };
+  routes["GET /api/build/packages/trade/tokens"] = {
+    body: {
+      tokens: [
+        {
+          label: "receipt",
+          addresses: { base: "0x4e65fe4dba92790696d040ac24aa414708f5c0ab" },
+          symbol: "lUSDC",
+          name: "Lend USDC",
+          icon: null,
+          underlying: null,
+        },
+      ],
+    },
+  };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText("lUSDC")).toBeVisible();
+  expect(screen.getByText(/Only you see these names and logos/)).toBeVisible();
+});
+
+it("archives an agent only after asking, and offers to restore it", async () => {
+  const path = "/api/build/agents/dottie";
+  const active = { ...agentFixture };
+  routes[`GET ${path}`] = { body: active };
+  routes[`PUT ${path}/archive`] = { body: { status: "inactive" } };
+  renderWithQueries(<AgentDetailView name="dottie" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Archive agent" }));
+  expect(fetchMock).not.toHaveBeenCalledWith(
+    `${path}/archive`,
+    expect.anything(),
+  );
+  routes[`GET ${path}`] = {
+    body: { ...active, agent: { ...active.agent, status: "inactive" } },
+  };
+  fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  expect(await screen.findByRole("button", { name: "Restore" })).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledWith(
+    `${path}/archive`,
+    expect.objectContaining({ method: "PUT", body: '{"archived":true}' }),
   );
 });
 

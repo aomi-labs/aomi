@@ -379,6 +379,19 @@ export async function init(
   );
 }
 
+/**
+ * `aomi build guide`: the guide an AI agent follows to build a package, as it
+ * shipped with this CLI, so its commands and fields always match.
+ */
+export async function guide(): Promise<void> {
+  // The package's `skills/`, from the bundled bin or from source.
+  const file = ["../", "../../"]
+    .map((up) => new URL(`${up}skills/aomi-build/SKILL.md`, import.meta.url))
+    .find((url) => existsSync(url));
+  if (!file) throw new CliError("This install has no build guide. Reinstall the CLI.");
+  out(readFileSync(file, "utf8").trimEnd());
+}
+
 /** `aomi build new package|agent <name>`. */
 export function create(kind: "package" | "agent") {
   return async (flags: { root?: string; json?: boolean }, name: string) =>
@@ -398,7 +411,11 @@ export async function addTool(
 
 /** `aomi build gen`: `generated/` from the package's `contracts`. */
 export async function gen(flags: PackageFlags): Promise<void> {
-  show(flags, core(["gen", packageFolder(flags)]));
+  const answer = core(["gen", packageFolder(flags)]);
+  if (flags.json) return json(answer);
+  const { files = [], untyped = [] } = answer as Record<string, string[]>;
+  for (const file of files) out(file);
+  for (const note of untyped) out(`note: ${note}`);
 }
 
 type ContractFlags = ConnectFlags &

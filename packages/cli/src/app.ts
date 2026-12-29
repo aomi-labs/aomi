@@ -727,6 +727,12 @@ const commands = {
     { default: "ops" },
   ),
   build: routes(BRIEFS.build, {
+    guide: command(
+      "Print the guide an AI agent follows to build a package",
+      {},
+      [],
+      build.guide,
+    ),
     init: command(
       "Start a project and its first package",
       {
@@ -876,6 +882,24 @@ const commands = {
       builder,
       [arg("Package name", "package")],
       (flags, name) => release.setListing(flags, name, false),
+    ),
+    archive: command(
+      "Stop a package or agent; its name and releases stay yours",
+      builder,
+      [arg("package or agent", "kind"), arg("Name", "name")],
+      (flags, kind, name) => release.setArchived(flags, kind, name, true),
+    ),
+    restore: command(
+      "Bring back an archived package or agent",
+      builder,
+      [arg("package or agent", "kind"), arg("Name", "name")],
+      (flags, kind, name) => release.setArchived(flags, kind, name, false),
+    ),
+    sites: command(
+      "Show or replace the extra sites that may embed an agent",
+      { ...builder, clear: yes("Remove every extra site") },
+      { rest: arg("Agent name, then the sites' origins", "agent|site") },
+      release.sites,
     ),
     promote: command(
       "Promote a package version or release, or an agent config",

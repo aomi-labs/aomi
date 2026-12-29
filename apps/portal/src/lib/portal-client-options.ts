@@ -2,37 +2,17 @@
  * The portal's runtime fetch stack, extracted from the frame shell so the
  * component file stays presentational.
  *
- * The routed fetch handles debug logging and locked-agent query scoping. The
- * x402 signer is passed separately so the shared client owns payment retries.
+ * The routed fetch handles debug logging. The x402 signer is passed separately
+ * so the shared client owns payment retries.
  * Requests are same-origin: the Edge attaches the account credential.
  */
 
 import { type AomiClientOptions } from "@aomi-labs/client";
 import { useMemo } from "react";
-import { useLocation } from "@tanstack/react-router";
 import {
   createWidgetX402Client,
   useAomiWalletKit,
 } from "@aomi-labs/widget/host-composition";
-
-export type RequestedAgentConfig = {
-  agent: string | null;
-  locked: boolean;
-};
-
-export function getRequestedAgentConfig(search: string): RequestedAgentConfig {
-  const params = new URLSearchParams(search);
-  const agent = params.get("agent")?.trim() || null;
-  return {
-    agent,
-    locked: params.get("lock_agent") === "1",
-  };
-}
-
-export function useRequestedAgentConfig(): RequestedAgentConfig {
-  const search = useLocation({ select: (location) => location.searchStr });
-  return useMemo(() => getRequestedAgentConfig(search), [search]);
-}
 
 export function withDebugLogging(
   fetchName: string,

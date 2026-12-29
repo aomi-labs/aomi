@@ -4,7 +4,6 @@
 
 ```ts
 
-import { AppWindowIcon } from '@phosphor-icons/react/dist/icons/AppWindow';
 import { ArchiveIcon } from '@phosphor-icons/react/dist/icons/Archive';
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/icons/ArrowClockwise';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/icons/ArrowCounterClockwise';
@@ -169,8 +168,6 @@ import { WavesIcon } from '@phosphor-icons/react/dist/icons/Waves';
 import { WrenchIcon } from '@phosphor-icons/react/dist/icons/Wrench';
 import { XCircleIcon } from '@phosphor-icons/react/dist/icons/XCircle';
 import { XIcon } from '@phosphor-icons/react/dist/icons/X';
-
-export { AppWindowIcon }
 
 export { ArchiveIcon }
 
