@@ -1,12 +1,9 @@
-import type {LandingMetadata as Metadata} from "@/lib/metadata";
 import {Link} from "@tanstack/react-router";
 
 import { Children, isValidElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  getResearchPost,
-  postHref,
   type ResearchPost,
 } from "@/lib/research";
 import styles from "@/features/marketing/longform.module.css";
@@ -127,35 +124,6 @@ function AomiBenchSourceData() {
 }
 
 
-
-export function getPageMetadata(slug: string): Metadata {
-  const post = getResearchPost(slug);
-
-  if (post === null) {
-    return {
-      title: "Not Found",
-    };
-  }
-
-  const title = `${post.title} | ${post.research ? "Aomi Labs Research" : "Aomi Blog"}`;
-
-  return {
-    title,
-    description: post.subtitle,
-    openGraph: {
-      title,
-      description: post.subtitle,
-      type: "article",
-      publishedTime: post.isoDate,
-      url: postHref(post),
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description: post.subtitle,
-    },
-  };
-}
 
 export default function ResearchPostPage({post}: {post: ResearchPost & {body: string}}) {
   if (post.format === "execution-harnesses") {
