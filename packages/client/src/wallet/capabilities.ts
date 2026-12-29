@@ -1,4 +1,5 @@
 import type { ActionResult } from "../agent/types";
+import { isDomainOnlyChain } from "./signing-domain";
 import { normalizeEvmWalletTarget } from "./target";
 import type { ActionCapabilities } from "../actions";
 import type { ActionRequest } from "../agent/types";
@@ -94,13 +95,20 @@ function sign(wallets: Wallets) {
       if (wallet.address.toLowerCase() !== request.signer.toLowerCase()) {
         throw new Error("The active EVM wallet is not the requested signer");
       }
-      if (request.chainId && chainId(wallet) !== request.chainId) {
+      const target = request.chainId;
+      if (
+        target &&
+        chainId(wallet) !== target &&
+        !request.payloads.every(
+          (payload) =>
+            payload.kind === "evm_typed_data" &&
+            isDomainOnlyChain(wallet, payload.typed_data, target),
+        )
+      ) {
         if (!wallet.switchChain) {
-          throw new Error(
-            `EVM wallet cannot switch to chain ${request.chainId}`,
-          );
+          throw new Error(`EVM wallet cannot switch to chain ${target}`);
         }
-        await wallet.switchChain(request.chainId);
+        await wallet.switchChain(target);
       }
       for (const [index, payload] of request.payloads.entries()) {
         assertActive(signal);

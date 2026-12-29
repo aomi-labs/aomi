@@ -88,6 +88,10 @@ export interface EvmWallet {
     typedData: Record<string, unknown>;
     chainId?: number;
   }) => Promise<string | { signature: string }>;
+  /** False when the wallet has no network for the chain, so it cannot switch
+   * there. Typed data for such a chain is signed without a switch. Leave it
+   * unset when unknown: every request then switches first. */
+  supportsChain?: (chainId: number) => boolean;
   switchChain?: (chainId: number) => Promise<unknown>;
 }
 

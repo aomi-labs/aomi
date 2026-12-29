@@ -4,8 +4,8 @@ import unittest
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
-from provision import (BOOT_SECONDS, LABEL, MAX_LAUNCH_FAILURES, SEED_DISK_PERCENT, SEED_GENERATIONS, SEED_LABEL,
-                       Provisioner, Runner, admit, queued, seed_parent, settled, submission_key)
+from provision import (BOOT_SECONDS, LABEL, MAX_LAUNCH_FAILURES, SEED_DISK_PERCENT, Provisioner,
+                       Runner, admit, queued, run_label, settled, submission_key)
 
 REPO = "aomi-labs/product-mono"
 SEED = ".github/workflows/ci-daytona-seed.yml"
@@ -20,6 +20,7 @@ def job(label, status="queued"):
     return {"labels": [label], "status": status}
 
 
+SEED_1 = run_label("seed", 1)
 B8 = "blacksmith-8vcpu-ubuntu-2404"
 
 
@@ -47,30 +48,10 @@ class Admission(unittest.TestCase):
 
 class Demand(unittest.TestCase):
     def test_counts_queued_jobs_with_exactly_this_label(self):
-        jobs = [job(LABEL), job(LABEL), job(B8), job(LABEL, "in_progress"), job(SEED_LABEL),
+        jobs = [job(LABEL), job(LABEL), job(B8), job(LABEL, "in_progress"), job(SEED_1), job(run_label("seed", 2)),
                 {"labels": [LABEL, "gpu"], "status": "queued"}]
         self.assertEqual(queued(jobs, LABEL), 2)
-        self.assertEqual(queued(jobs, SEED_LABEL), 1)
-
-
-def seed(generation=0, disk=30):
-    return SimpleNamespace(labels={"generation": str(generation), "disk": str(disk)})
-
-
-class SeedChoice(unittest.TestCase):
-    def test_jobs_fork_the_newest_seed_or_boot_the_base_image(self):
-        newest, older = seed(), seed()
-        self.assertIs(seed_parent([newest, older], "jobs"), newest)
-        self.assertIsNone(seed_parent([], "jobs"))
-
-    def test_a_refresh_forks_the_previous_seed(self):
-        newest = seed(generation=SEED_GENERATIONS - 2)
-        self.assertIs(seed_parent([newest], "seed"), newest)
-
-    def test_a_refresh_starts_cold_after_its_generations_or_a_full_disk(self):
-        self.assertIsNone(seed_parent([seed(generation=SEED_GENERATIONS - 1)], "seed"))
-        self.assertIsNone(seed_parent([seed(disk=SEED_DISK_PERCENT)], "seed"))
-        self.assertIsNotNone(seed_parent([seed(generation=SEED_GENERATIONS - 1)], "jobs"))
+        self.assertEqual(queued(jobs, SEED_1), 1)
 
 
 class Settling(unittest.TestCase):
@@ -175,7 +156,7 @@ class Launch(unittest.TestCase):
         return box
 
     def parent(self, name="seed"):
-        return Mock(id=name, labels={"generation": "1", "disk": "20"})
+        return Mock(id=name, labels={"disk": "20"})
 
     def jit_calls(self):
         return [c for c in self.github.call.call_args_list if c.args and c.args[0] == "POST"]
@@ -469,20 +450,78 @@ class Launch(unittest.TestCase):
         self.assertEqual(self.p.active_sandboxes(), 2)
         self.assertIn("queued", self.daytona.search.call_args.kwargs["states"])
 
-    def test_completed_seed_still_seals_successful_runner(self):
-        self.p.mode = "seed"
-        self.p.label = SEED_LABEL
-        self.runner.launching = False
-        self.runner.sandbox = self.sandbox("started")
-        self.github.runners.return_value = {self.runner.name: {"status": "online", "busy": False}}
-        self.github.call.side_effect = [run(path=SEED, event="push", branch="main", status="completed"),
-                                        {"jobs": [job(SEED_LABEL, "completed") | {
-                                            "runner_name": self.runner.name, "conclusion": "success"}]}]
-        with patch("provision.time.monotonic", side_effect=[0, 3600, 3600]), \
-                patch.object(self.p, "seal", return_value=True) as seal:
-            self.assertEqual(self.p.serve(), 0)
-        seal.assert_called_once_with(self.runner)
-        self.assertNotIn(self.runner.name, self.p.runners)
+    def serve_seed(self, disk=SEED_DISK_PERCENT - 1, status="completed", conclusion="success",
+                   claimed=True, launching=False, listed=True):
+        """serve() and finish() a seed run with one job and runner: the exit code and the sandbox."""
+        self.p.mode, self.p.label = "seed", SEED_1
+        box = self.sandbox("started")
+        box.process.run.return_value = SimpleNamespace(exit_code=0, stderr="", stdout=str(disk))
+        self.p.runners[self.runner.name] = Runner(self.runner.name, runner_id=7, launching=launching, sandbox=box)
+        self.github.runners.return_value = {
+            self.runner.name: {"id": 7, "status": "online", "busy": status == "in_progress"}} if listed else {}
+        current = run(path=SEED, event="push", branch="main", status=status)
+        jobs = {"jobs": [job(SEED_1, status) | {"runner_name": self.runner.name if claimed else None,
+                                                "conclusion": conclusion}]}
+        self.github.call.side_effect = lambda method, path, **_: jobs if "/jobs?" in path else current
+        self.clock = 0.0
+        with patch("provision.time.sleep", lambda seconds: setattr(self, "clock", self.clock + seconds)), \
+                patch("provision.time.monotonic", lambda: self.clock):
+            code = self.p.serve()
+        self.p.finish()
+        return code, box
+
+    def test_seed_boots_the_base_image_even_when_a_seed_exists(self):
+        self.p.mode, parent = "seed", self.parent()
+        self.p.seeds.return_value = [parent]
+        self.daytona.create.return_value = self.sandbox()
+        self.p.launch(self.runner)
+        parent.fork.assert_not_called()
+        self.assertEqual(self.daytona.create.call_args.args, ("fixture-image",))
+        self.assertEqual(len(self.jit_calls()), 1)
+
+    def test_jobs_fork_the_newest_seed(self):
+        newest, older = self.parent("newest"), self.parent("older")
+        self.p.seeds.return_value = [newest, older]
+        newest.fork.return_value = self.sandbox()
+        self.p.launch(self.runner)
+        newest.fork.assert_called_once()
+        older.fork.assert_not_called()
+        self.daytona.create.assert_not_called()
+
+    def test_successful_seed_below_the_disk_limit_is_sealed(self):
+        code, box = self.serve_seed()
+        self.assertEqual(code, 0)
+        self.assertEqual(box.set_labels.call_args.args[0]["aomi-ci"], "seed")
+        box.delete.assert_not_called()
+
+    def test_run_that_seals_no_seed_fails_and_labels_nothing(self):
+        for case, deleted in [({"disk": SEED_DISK_PERCENT}, True), ({"conclusion": "cancelled"}, True),
+                              ({"conclusion": "failure"}, True), ({"status": "in_progress"}, False)]:
+            with self.subTest(case):
+                code, box = self.serve_seed(**case)
+                self.assertEqual(code, 1)
+                box.set_labels.assert_not_called()
+                self.assertEqual(box.delete.called, deleted)
+
+    def test_cancelled_seed_run_drops_its_runner_and_leaves_no_label_for_the_next_run(self):
+        self.assertNotEqual(run_label("seed", 1), run_label("seed", 2))
+        # Its runner idles, or took the job and left while its launch had not returned.
+        for case in ({"claimed": False}, {"launching": True, "listed": False}):
+            with self.subTest(case):
+                code, box = self.serve_seed(conclusion="cancelled", **case)
+                self.assertEqual(code, 1)
+                self.assertLess(self.clock, 60)
+                box.delete.assert_called_once_with(timeout=60)
+
+    def test_failed_deletion_of_an_old_seed_keeps_the_new_one_and_the_sweep_going(self):
+        newest, kept, stuck, old, orphan = (Mock(id=name, labels={}) for name in ("new", "kept", "stuck", "old", "orphan"))
+        stuck.delete.side_effect = InternalServerError()
+        self.p.seeds.return_value = [newest, kept, stuck, old]
+        self.daytona.search.return_value = SimpleNamespace(items=[orphan], total=0)
+        code, box = self.serve_seed()
+        self.assertEqual(code, 0)
+        for sandbox, deleted in [(box, False), (newest, False), (kept, False), (stuck, True), (old, True), (orphan, True)]:
+            self.assertEqual(sandbox.delete.called, deleted, sandbox.id)
 
     def test_overdue_offline_runner_is_retired_only_after_launch_returns(self):
         self.runner.created = time.monotonic() - 1000

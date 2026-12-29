@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { sheetBody, SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
-import { type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SheetPage } from "@/ui/aomi/sheet-stack";
 import { Disclosure as FoldLine } from "@/ui/aomi/fold";
 
@@ -41,6 +41,46 @@ export function Statement({
         {children}
       </div>
       {detail && <p className="text-aomi-muted mt-0.5">{detail}</p>}
+    </>
+  );
+}
+
+/** Text cut to three lines, with a button for the rest when there is more. */
+export function ClampedText({ children }: { children: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    // Opened, nothing is cut. The button stays, to close it again.
+    if (!el || open) return;
+    const measure = () => setCut(el.scrollHeight > el.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [children, open]);
+  return (
+    <>
+      <p
+        ref={ref}
+        className={cn(
+          "font-normal whitespace-pre-wrap",
+          !open && "line-clamp-3",
+        )}
+      >
+        {children}
+      </p>
+      {cut && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="type-meta text-aomi-accent-strong focus-visible:ring-aomi-ring rounded-control mt-2 font-medium outline-none focus-visible:ring-2"
+        >
+          {open ? "Show less" : "Show all"}
+        </button>
+      )}
     </>
   );
 }
@@ -119,7 +159,7 @@ export function Disclosure({
 
 export function ConditionProgram({ program }: { program: string }) {
   return (
-    <pre className="bg-aomi-surface-2 type-meta rounded-control max-h-52 overflow-auto p-3 font-mono break-words whitespace-pre-wrap">
+    <pre className="bg-aomi-surface-2 type-meta rounded-control p-3 font-mono break-words whitespace-pre-wrap">
       {program}
     </pre>
   );

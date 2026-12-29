@@ -3240,6 +3240,7 @@ export interface EvmWallet {
         signature: string;
     }>;
     supportsAtomicBatch?: (chainId: number) => boolean;
+    supportsChain?: (chainId: number) => boolean;
     // (undocumented)
     switchChain?: (chainId: number) => Promise<unknown>;
     waitForReceipt?: (input: {
@@ -4025,11 +4026,15 @@ export type PortfolioPackageCoverage = {
 
 // @public
 export type PortfolioPerp = {
-    size_usd: number;
-    collateral_usd: number;
-    equity_usd: number;
-    entry_usd: number;
-    mark_usd: number;
+    market: string | null;
+    side: "long" | "short";
+    size: number | null;
+    size_usd: number | null;
+    collateral_usd: number | null;
+    equity_usd?: number;
+    unrealized_pnl_usd?: number;
+    entry_usd: number | null;
+    mark_usd: number | null;
     liquidation_usd: number | null;
 };
 
@@ -4136,7 +4141,7 @@ export type PortfolioWallet = {
         state: "fresh" | "partial" | "stale" | "unsupported" | "confirmed_zero";
         observed_at: number | null;
         fresh_until: number | null;
-    };
+    } | null;
     wallet: string;
     family: string;
     chains: PortfolioChain[];
@@ -4385,8 +4390,9 @@ export type ScheduledThreadView = {
     inline_text?: string | null;
     workflow_id?: string | null;
     workflow_version?: number | null;
+    workflow_run?: string | null;
     inputs?: Record<string, string>;
-    permission?: string;
+    permission?: WorkflowPermission;
     manual?: boolean;
     id: string;
     user_id: string;
@@ -4405,7 +4411,6 @@ export type ScheduledThreadView = {
     kind: "cron" | "condition";
     condition_summary?: string | null;
     condition_program?: string | null;
-    condition_packages?: string[];
     condition_recurring?: boolean | null;
     last_checked_at?: number | null;
     last_observed?: string | null;
@@ -5376,29 +5381,40 @@ export type Workflow = {
     version: number;
     name: string;
     description: string;
-    kind: "instructions" | "script";
-    intent?: "report" | "transaction";
-    body: string;
-    inputs: WorkflowInput[];
-    packages?: string[];
-    digests?: Record<string, string>;
+    files: WorkflowFile[];
+    runs: WorkflowEntry[];
     updated_at: number;
 };
 
 // @public (undocumented)
 export type WorkflowBinding = {
     version: number;
+    run?: string | null;
     inputs: Record<string, string>;
-    wallet?: string;
-    permission: "ask" | "automatic" | "read";
     request_id?: string;
 };
 
 // @public (undocumented)
-export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at" | "digests"> & ({
+export type WorkflowDraft = Pick<Workflow, "name" | "description" | "files" | "runs"> & ({
     id?: never;
     version?: never;
 } | Pick<Workflow, "id" | "version">);
+
+// @public
+export type WorkflowEntry = {
+    name: string;
+    file: string;
+    about: string;
+    inputs: WorkflowInput[];
+    packages: string[];
+    can_trade: boolean;
+};
+
+// @public
+export type WorkflowFile = {
+    path: string;
+    text: string;
+};
 
 // @public (undocumented)
 export type WorkflowInput = {
@@ -5420,9 +5436,12 @@ export type WorkflowInput = {
 };
 
 // @public (undocumented)
+export type WorkflowPermission = "read" | "ask" | "prepare" | "automatic";
+
+// @public (undocumented)
 export type WorkflowRun = ScheduledRun & {
     job_id: string;
-    kind?: Workflow["kind"] | "notify" | null;
+    kind?: "instructions" | "script" | "notify" | null;
     can_prepare_again?: boolean;
     transactions?: {
         ref: string;
@@ -5449,9 +5468,10 @@ export type WorkflowRun = ScheduledRun & {
     } | null;
     workflow_id?: string | null;
     workflow_version?: number | null;
+    workflow_run?: string | null;
     name: string;
     inputs: Record<string, string>;
-    permission?: string | null;
+    permission?: WorkflowPermission | null;
     source: "chat" | "manual" | "schedule";
     steps: {
         index?: number;
@@ -5467,7 +5487,9 @@ export type WorkflowRun = ScheduledRun & {
 };
 
 // @public (undocumented)
-export type WorkflowSchedule = WorkflowBinding & ({
+export type WorkflowSchedule = WorkflowBinding & {
+    automatic_signer?: string;
+} & ({
     trigger_at: number;
     recurrence_seconds?: number;
     tz?: string;
@@ -5476,7 +5498,6 @@ export type WorkflowSchedule = WorkflowBinding & ({
     condition: {
         program: string;
         summary: string;
-        packages?: string[];
         recurring?: boolean;
     };
     trigger_at?: never;

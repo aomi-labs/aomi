@@ -14,7 +14,8 @@ import {
   pickerPositions,
   portfolioView,
   positionGroups,
-  perpMarket,
+  perpLeverage,
+  perpSize,
   groupDeployments,
   pickerTokens,
   walletGroup,
@@ -367,9 +368,13 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
         usd: 25,
         known_usd: 25,
         perp: {
+          market: "ETH",
+          side: "short" as const,
+          size: 2.5,
           size_usd: 100,
           collateral_usd: 20,
           equity_usd: 25,
+          unrealized_pnl_usd: 5,
           entry_usd: 119,
           mark_usd: 120,
           liquidation_usd: null,
@@ -394,6 +399,9 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
           },
         ],
       };
+      expect(perpSize(trade.perp)).toBe("2.5 ETH");
+      expect(perpLeverage(trade.perp)).toBe(5);
+      expect(positionTitle(trade)).toBe("ETH short");
       const before = portfolioView({ wallets: [wallet] }, FIXTURE_WALLETS, all);
       const counted = network === "mainnet" ? 105 : 0;
       const total = portfolioView(data, FIXTURE_WALLETS, all);
@@ -437,6 +445,9 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
           },
         ],
         perp: {
+          market: "BTC",
+          side: "short" as const,
+          size: 2,
           size_usd: 100,
           collateral_usd: 20,
           equity_usd: usd,
@@ -453,6 +464,32 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
       expect([...totals]).toEqual([["in perps", { usd, partial: false }]]);
     },
   );
+
+  it("reads a perp with only a collateral leg, claiming nothing unknown", () => {
+    const trade = {
+      ...lending,
+      kind: "perp",
+      name: "XAU/USD short",
+      usd: null,
+      known_usd: 20,
+      legs: [{ ...lending.legs[0], role: "collateral", usd: 20 }],
+      perp: {
+        market: "XAU/USD",
+        side: "short" as const,
+        size: 0.05,
+        size_usd: null,
+        collateral_usd: 20,
+        entry_usd: null,
+        mark_usd: null,
+        liquidation_usd: null,
+      },
+    };
+    expect(positionTitle(trade)).toBe("XAU/USD short");
+    expect(perpSize(trade.perp)).toBe("0.05 XAU");
+    expect(perpSize({ ...trade.perp, size: null })).toBeNull();
+    expect(perpLeverage(trade.perp)).toBeNull();
+    expect(positionAmount(trade)).toBe("–");
+  });
 
   it("titles by the API's name, never with the chain", () => {
     expect(positionTitle({ ...lending, name: "Aave V3 Pool" })).toBe(

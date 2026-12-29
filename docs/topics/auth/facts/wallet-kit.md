@@ -99,6 +99,12 @@ connector's live network and verifies any switch. For MetaMask it also
 checks that the selected account is still accessible. Personal messages
 do not trigger a network switch.
 
+A domain chain that the app lists no network for is only a signing domain.
+The browser asks for that signature without a switch or a live network check.
+MetaMask and Rabby refuse typed data for a chain other than their active one;
+their refusal is shown and the request stays open to retry. Transactions on an
+unlisted chain are refused.
+
 ## Widget library 3.0
 
 In `@aomi-labs/widget` 3.0, `AomiWalletKit.identity.address` and

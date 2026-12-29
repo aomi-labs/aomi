@@ -8,12 +8,12 @@ import {
   type PortfolioInventory,
 } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
+import { focusRing } from "@/sidebar/activity/presentation";
 import { EyeSlashIcon, WarningOctagonIcon } from "@/icons/ui-icons";
 import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
 import { SearchField } from "@/library/navigation";
-import { CappedList } from "./capped-list";
 import {
   deploymentKey,
   positionTitle,
@@ -48,32 +48,27 @@ type InventorySource = Pick<
   counts: InventoryCounts;
 };
 
-const TABS: { value: HiddenTab; label: string; noun: string; why?: string }[] =
-  [
-    {
-      value: "unverified",
-      label: "Unverified",
-      noun: "unverified",
-      why: "No trusted price. Not in the total.",
-    },
-    {
-      value: "spam",
-      label: "Spam",
-      noun: "suspected spam",
-      why: "Hidden from the page. Names show as plain text, never as links.",
-    },
-    {
-      value: "hidden",
-      label: "Hidden",
-      noun: "hidden",
-    },
-    {
-      value: "dust",
-      label: "Dust",
-      noun: "under $0.01",
-      why: "Worth under $0.01 each. Counted in the total, not listed.",
-    },
-  ];
+const TABS: { value: HiddenTab; label: string; why?: string }[] = [
+  {
+    value: "unverified",
+    label: "Unverified",
+    why: "No trusted price. Not in the total.",
+  },
+  {
+    value: "spam",
+    label: "Spam",
+    why: "Hidden from the page. Names show as plain text, never as links.",
+  },
+  {
+    value: "hidden",
+    label: "Hidden",
+  },
+  {
+    value: "dust",
+    label: "Dust",
+    why: "Worth under $0.01 each. Counted in the total, not listed.",
+  },
+];
 
 /** Rows drawn at first and per step as the list scrolls; the counts cover
  * every row. */
@@ -391,9 +386,11 @@ export function HiddenTokensSheet({
   ];
   const listed =
     tab === "dust" ? dustRows.length : (remote?.total ?? rows.length);
+  const drawn = tab === "dust" ? dustRows.slice(0, limit) : rows.map(tokenRow);
+  const more = remote?.more ?? (() => setLimit((shown) => shown + STEP));
 
   return (
-    <AomiSheet fullMobile onClose={onClose}>
+    <AomiSheet size="medium" onClose={onClose}>
       <SheetHeader
         onClose={onClose}
         mark={<EyeSlashIcon aria-hidden className="size-5" />}
@@ -409,7 +406,19 @@ export function HiddenTokensSheet({
       />
       <div
         data-testid="portfolio-hidden-sheet"
-        className={cn(sheetBody, "flex-1")}
+        role="region"
+        // Scrollable, so it takes focus: arrow keys scroll it.
+        tabIndex={0}
+        aria-label={`${current.label}: ${formatCount(listed)}`}
+        onScroll={({ currentTarget: el }) => {
+          if (
+            drawn.length < listed &&
+            el.scrollTop > 0 &&
+            el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight
+          )
+            more();
+        }}
+        className={cn(sheetBody, focusRing, "flex-1")}
       >
         <Segmented
           label="Hidden tokens"
@@ -427,7 +436,7 @@ export function HiddenTokensSheet({
           ).map(({ value, label }) => ({
             value,
             label: (
-              <span className="flex min-w-0 flex-col items-center gap-0.5">
+              <span className="flex min-w-0 items-center gap-x-1.5 gap-y-0.5 max-sm:flex-col">
                 {label}
                 <span className="font-normal tabular-nums opacity-70">
                   {formatCount(counts[value])}
@@ -482,21 +491,9 @@ export function HiddenTokensSheet({
           </p>
         ) : null}
         {listed > 0 ? (
-          <CappedList
-            key={`${tab}:${q}`}
-            max={7}
-            label={current.label}
-            noun={q ? "matches" : current.noun}
-            total={listed}
-            onMore={remote?.more ?? (() => setLimit((shown) => shown + STEP))}
-            className={cn(
-              "border-aomi-border bg-aomi-raised rounded-card shrink-0 border",
-              listed <= 7 && "overflow-hidden",
-            )}
-            rowsClassName="divide-aomi-border divide-y"
-          >
-            {tab === "dust" ? dustRows.slice(0, limit) : rows.map(tokenRow)}
-          </CappedList>
+          <div className="border-aomi-border divide-aomi-border rounded-card shrink-0 divide-y overflow-hidden border">
+            {drawn}
+          </div>
         ) : remote?.error || remote?.loading ? null : (
           <p className="type-meta text-aomi-muted py-6 text-center">
             {q ? "No hidden token matches." : "No tokens here."}

@@ -135,8 +135,10 @@ Wallet, chain and provider logos come from the brand maps.
   `FoldCaret` in place. A row's own buttons come after it.
 - `ModalShell` windows on a phone: Settings shows its sections as a list, then
   one section with a back arrow and its title.
-- `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter`: every popup. Footer
-  buttons are 40 px, Cancel left, the main action fills the row. `ConfirmDialog` for a
+- `AomiSheet`, `SheetHeader`, `sheetBody`, `SheetFooter`: every popup. `size` is
+  small (422 px, the default), medium (600 px: Workflows, Hidden tokens) or large (800 px:
+  Token, Position); medium and large fill a phone. Never set a width or height at the call site.
+  Footer buttons are 40 px, the main action last. It fills the row in a small popup; wider ones align right. `ConfirmDialog` for a
   yes/no question.
 - `FormField` + `fieldClass`: a grey label over a 40 px grey field, with its
   hint or error below. `Check`: every checkbox and radio.

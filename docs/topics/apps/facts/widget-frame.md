@@ -77,7 +77,8 @@ React chat widget and for first-party host composition.
   and Scheduled. Runs lists waiting items first, then groups the rest by
   day. Scheduled groups active, paused and done schedules. Sorting by
   status removes the grouping. Saved shows the latest non-test result in
-  the recent run history. The row shortcut opens the usual launch form.
+  the recent run history. The row shortcut opens the usual launch form. A
+  workflow with several runs has no shortcut; its page lists them.
 - Portfolio filters can search individual positions, protocols, wallets,
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
@@ -86,14 +87,17 @@ React chat widget and for first-party host composition.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the
-  end. A workflow popup leads with its description, never its instructions.
+  end. A workflow popup leads with its description, never its instructions. A
+  menu switches between the files of a workflow that has several.
 - A wallet's logo keeps its brand colour when it stands alone in a row and
   takes the text colour inside a sentence. Token, chain and package marks
   always take the text colour.
 - A confirm opened from a popup slides up inside that popup's card
   (`SheetCardContext`). Elsewhere it is its own dialog.
-- A schedule popup states when it starts (the cadence, or the condition's
-  plain summary) and what it does, then its last and next check. An older
+- A schedule popup is titled with the schedule's name. The cadence sits beside
+  the status; a condition states its plain summary first. Then it says what the
+  schedule does, a prompt cut to three lines with Show all, and its last and
+  next check. An older
   condition without a summary reads “When its saved condition is met”.
   Condition code sits behind View code. A failed refresh keeps the data on
   screen.
@@ -107,7 +111,7 @@ React chat widget and for first-party host composition.
   wallet names.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules
-  require a separate signing wallet with Instant access for Portal.
+  name an `automatic_signer`, a wallet with Instant access for Portal.
 - Chat runs show the workflow icon from the first progress event. Activity
   groups them under Workflows, with a separate Subagents group for ordinary
   tasks. Both groups keep their own count and running status. Inline programs
@@ -168,8 +172,10 @@ React chat widget and for first-party host composition.
   it a value. The dust tab uses the priced rows already loaded.
 - Portfolio also labels networks from the package catalog, including Gnosis
   and Unichain. A portfolio network does not imply wallet signing support.
-- Token and position sheets default to Holdings except for ranges and
-  quoted perpetual trades. For multiple wallets, the
+- From 768px token and position sheets show two columns and no tabs, except
+  Overview and What if on a perpetual. The price chart fills its column, and
+  a position's technical facts sit behind More details. Below that they use tabs and default to
+  Holdings except for ranges and quoted perpetual trades. For multiple wallets, the
   first view shows each wallet's share. A selected or sole wallet shows
   the split under By network. Shares use listed dollar values and are omitted
   for missing prices, negative balances or a zero total.
@@ -203,9 +209,11 @@ React chat widget and for first-party host composition.
   even when one side has a zero balance. A tick gives an approximate price.
 - Vault Holdings shows shares and the amount per share for a single
   underlying asset. Only the underlying contributes to the total.
-- A quoted perpetual trade opens on Overview. The direction badge shows
-  size divided by collateral. The API sets the position value to the quoted
-  equity and excludes the individual legs from net worth. Net
+- A perpetual trade's market, side and size come from the API, not from its
+  legs. One with a dollar size or collateral opens on Overview. A missing
+  price or amount shows a dash, and nothing is derived from it. The direction
+  badge shows size divided by collateral. The API sets the position value to
+  the quoted equity and excludes the individual legs from net worth. Net
   P&L is equity less posted collateral, with the percentage relative to
   collateral. Liquidation distance is measured from the mark price.
   The underlying token symbol remains in Details alongside the read source,
@@ -286,6 +294,11 @@ React chat widget and for first-party host composition.
   current picker. Other apps receive the readable text.
 
 ## Layout Behavior
+
+`AomiSheet` has three sizes: small (422px, the default), medium (600px, every
+Workflows popup and Hidden tokens) and large (800px, Token and Position).
+Height follows the content up to a cap. Medium and large fill a phone's screen.
+Popup titles stop at two lines and show the rest on hover.
 
 `AomiSheet` blurs the page on the first frame. The dimming color and card
 animate separately so the shared container stays opaque. Reduced motion

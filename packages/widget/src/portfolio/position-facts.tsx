@@ -3,70 +3,80 @@ import type {
   PortfolioPerp,
   PortfolioRange,
 } from "@aomi-labs/client";
-import { formatUsd } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
 import { ArrowRightIcon } from "@/icons/ui-icons";
 import { formatChange, formatPercent, formatPrice } from "@/lib/format";
 import { LegMark } from "./parts";
 import { Distribution } from "./holdings";
-import { detailAmount, legSymbol, type perpMarket, rangeState } from "./model";
+import {
+  detailAmount,
+  legSymbol,
+  perpLeverage,
+  perpSize,
+  rangeState,
+  usdOrDash,
+} from "./model";
 
-export function PerpOverview({
-  quote,
-  market,
-}: {
-  quote: PortfolioPerp;
-  market: NonNullable<ReturnType<typeof perpMarket>>;
-}) {
-  const { leg, symbol } = market;
+export function PerpOverview({ quote }: { quote: PortfolioPerp }) {
+  const size = perpSize(quote);
+  const leverage = perpLeverage(quote);
   const {
     mark_usd: mark,
     entry_usd: entry,
     liquidation_usd: liquidation,
   } = quote;
   const move =
-    liquidation != null && mark > 0 ? (liquidation / mark - 1) * 100 : null;
+    liquidation !== null && mark !== null && mark > 0
+      ? (liquidation / mark - 1) * 100
+      : null;
   return (
     <div className="type-meta flex flex-col gap-5 pt-4 tabular-nums">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
-          <div className="text-aomi-muted">Position size</div>
-          <div className="type-section-page mt-1">
-            {formatUsd(quote.size_usd)}
+          <div className="text-aomi-muted">
+            Position size
           </div>
-          {leg.amount != null && (
-            <div className="text-aomi-muted mt-0.5">
-              {detailAmount(leg.amount)} {symbol}
-            </div>
+          <div className="type-section-page mt-1">
+            {usdOrDash(quote.size_usd)}
+          </div>
+          {size && (
+            <div className="text-aomi-muted mt-0.5">{size}</div>
           )}
         </div>
         <div className="text-right">
-          <div className="text-aomi-muted">Collateral</div>
-          <div className="type-section-page mt-1">
-            {formatUsd(quote.collateral_usd)}
+          <div className="text-aomi-muted">
+            Collateral
           </div>
-          {market.leverage != null && (
-            <div className="text-aomi-muted mt-0.5">
-              {market.leverage}× leverage
-            </div>
+          <div className="type-section-page mt-1">
+            {usdOrDash(quote.collateral_usd)}
+          </div>
+          {leverage !== null && (
+            <div className="text-aomi-muted mt-0.5">{leverage}× leverage</div>
           )}
         </div>
       </div>
       <div className="bg-aomi-surface-2 rounded-card flex items-center justify-between gap-2 p-4">
         <div>
           <div className="text-aomi-muted">Entry price</div>
-          <div className="type-section mt-1">{formatPrice(entry)}</div>
+          <div className="type-section mt-1">
+            {entry === null ? "–" : formatPrice(entry)}
+          </div>
         </div>
         <div className="text-aomi-muted type-label flex flex-col items-center gap-1">
-          {entry > 0 && formatChange((mark / entry - 1) * 100)}
+          {entry !== null &&
+            entry > 0 &&
+            mark !== null &&
+            formatChange((mark / entry - 1) * 100)}
           <ArrowRightIcon className="size-4" aria-hidden />
         </div>
         <div className="text-right">
           <div className="text-aomi-muted">Mark price</div>
-          <div className="type-section mt-1">{formatPrice(mark)}</div>
+          <div className="type-section mt-1">
+            {mark === null ? "–" : formatPrice(mark)}
+          </div>
         </div>
       </div>
-      {liquidation != null && (
+      {liquidation !== null && (
         <section>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="type-row">Est. liquidation price</h3>

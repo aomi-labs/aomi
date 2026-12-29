@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 
-from provision import LABEL, SEED_LABEL, admit, log, queued
+from provision import admit, log, queued, run_label
 
 
 def recover(repository: str, run_id: int, attempt: int) -> None:
@@ -16,7 +16,7 @@ def recover(repository: str, run_id: int, attempt: int) -> None:
     mode = admit(run, repository, "main")
     if not mode or run["run_attempt"] != attempt or run["status"] == "completed":
         return
-    label = SEED_LABEL if mode == "seed" else LABEL
+    label = run_label(mode, run_id)
     if any(queued(page["jobs"], label) for page in pages):
         subprocess.run(["gh", "api", "-X", "POST", f"{path}/cancel"], check=True)
         log("cancellation_requested", run=run_id, attempt=attempt, label=label)

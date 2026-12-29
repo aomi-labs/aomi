@@ -69,9 +69,8 @@ import {
   kindLabel,
   legSymbol,
   inventoryCounts,
-  detailAmount,
-  perpMarket,
   onTestnet,
+  perpSize,
   portfolioView,
   positionState,
   positionTitle,
@@ -1352,7 +1351,8 @@ function Ledger({
           shown.map((item) => {
             const isPosition = "legs" in item;
             const position = isPosition ? item.wallets[0].position : null;
-            const market = position?.perp && perpMarket(position);
+            const perp = position?.perp;
+            const size = perp && perpSize(perp);
             const chains = isPosition
               ? [item.wallets[0].position.chain]
               : item.chains.map(({ chain }) => chain);
@@ -1360,8 +1360,8 @@ function Ledger({
               position && item.wallets.length === 1
                 ? positionState(position)
                 : null;
-            const status = position?.perp ? (
-              <PerpPnl quote={position.perp} />
+            const status = perp ? (
+              <PerpPnl quote={perp} />
             ) : isPosition ? (
               state && (
                 <span className={toneText[state.tone]}>{state.text}</span>
@@ -1406,14 +1406,17 @@ function Ledger({
                         )}
                       </span>
                     </span>
-                    {market && position?.perp ? (
+                    {perp ? (
                       <span className="flex flex-wrap gap-x-1 tabular-nums">
-                        {market.leg.amount != null && (
+                        {size && (
                           <span>
-                            {detailAmount(market.leg.amount)} {market.symbol} ·
+                            {size}
+                            {perp.size_usd !== null && " ·"}
                           </span>
                         )}
-                        <span>{formatUsd(position.perp.size_usd)} size</span>
+                        {perp.size_usd !== null && (
+                          <span>{formatUsd(perp.size_usd)} size</span>
+                        )}
                       </span>
                     ) : isPosition ? (
                       <span className="inline-flex items-center gap-1">
