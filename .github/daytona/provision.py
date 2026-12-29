@@ -8,7 +8,7 @@ wrapper then deletes the sandbox with a token that can delete only that
 sandbox. A hard sandbox lifetime bounds everything else.
 
 A seed is a stopped, persistent sandbox holding main's warm caches. A run of
-the seed workflow on main refreshes a fork of the previous seed; when its job
+the seed workflow on main always starts from the base image; when its job
 succeeds that sandbox is sanitized, stopped and sealed as the newest seed.
 
 This process holds no state outside one run attempt. It exits once no
@@ -43,10 +43,8 @@ SEED_KEEP = 2
 # SEED_MAX_AGE_SECONDS and boot the base image cold; the next seal deletes it.
 SEED_LIFETIME_SECONDS = 86400
 SEED_MAX_AGE_SECONDS = 7 * 86400
-# A seed refresh forks the previous seed until this many refreshes have piled
-# up old dependency versions and BuildKit layers, or its disk is this full;
-# then it starts cold from the base image.
-SEED_GENERATIONS = 7
+# A seed this full is not sealed: a PR job's fork needs the rest of the disk,
+# about 45 of 150 GiB, for what it compiles.
 SEED_DISK_PERCENT = 70
 SEED_WORKFLOW = ".github/workflows/ci-daytona-seed.yml"
 MAIN_EVENTS = {"push", "schedule", "workflow_dispatch"}
@@ -107,8 +105,8 @@ exit "$status"
 # systemd-resolved the sandbox does not run. A seed's fork already has the
 # builder, with main's BuildKit state. Garbage collection is off so that the
 # seed keeps every image's Cargo cache mounts: by default BuildKit keeps about
-# a tenth of the disk. A seed's growth is bounded by SEED_GENERATIONS and
-# SEED_DISK_PERCENT instead, and job sandboxes are discarded.
+# a tenth of the disk. No sandbox accumulates state across runs: every seed
+# starts from the base image, and job sandboxes are discarded.
 DOCKER_PREFLIGHT = """set -eu
 install -d -o ci-runner -g ci-runner /home/runner
 chgrp docker /var/run/docker.sock
@@ -205,7 +203,6 @@ class Runner:
     name: str
     sandbox: object = None
     runner_id: int | None = None
-    generation: int = 0  # of the seed this sandbox would become
     seen: bool = False  # GitHub has listed the registration at least once
     busy_since: float | None = None
     created: float = field(default_factory=time.monotonic)
@@ -234,19 +231,6 @@ def admit(run: dict, repository: str, main: str) -> str | None:
 def queued(jobs: list[dict], label: str) -> int:
     """Queued jobs whose only label is label."""
     return sum(1 for job in jobs if job.get("labels") == [label] and job["status"] == "queued")
-
-
-def seed_parent(seeds: list, mode: str):
-    """The sealed seed a new sandbox forks, or None to boot the base image.
-
-    seeds: the repository's sealed seeds of the base image, newest first."""
-    if not seeds:
-        return None
-    newest = seeds[0]
-    if mode == "seed" and (int(newest.labels["generation"]) + 1 >= SEED_GENERATIONS
-                           or int(newest.labels["disk"]) >= SEED_DISK_PERCENT):
-        return None
-    return newest
 
 
 def settled(run: dict, jobs: list[dict], label: str) -> bool:
@@ -375,16 +359,22 @@ class Provisioner:
                 continue
 
     def fork(self, runner: Runner):
-        """Fork the newest seed, or return None when there is none to fork."""
+        """Fork the newest seed for a job, or return None to boot the base image.
+
+        A seed never forks a seed: Cargo keeps the artifacts of replaced
+        dependencies, so each generation would be fuller than the last."""
+        if self.mode == "seed":
+            return None
         from daytona.v2.errors import NotFoundError
 
         deadline = time.monotonic() + 120
         with self.fork_lock:
             while True:
                 self.remaining(runner)
-                parent = seed_parent(self.seeds(self.args.image), self.mode)
-                if parent is None:
+                seeds = self.seeds(self.args.image)
+                if not seeds:
                     return None
+                parent = seeds[0]
                 runner.fork_parent = parent.id
                 try:
                     # The same parent and key on every repeat: one fork at most.
@@ -402,7 +392,6 @@ class Provisioner:
                     log("fork_retry", runner=runner.name, seed=parent.id, error=type(error).__name__)
                     self.stop_launches.wait(min(2, self.remaining(runner)))
             self.wait_ready(runner, sandbox, "stopped", 120)
-        runner.generation = int(parent.labels["generation"]) + 1
         if sandbox.state != "stopped":
             raise RuntimeError(f"fork rests {sandbox.state}")
         log("sandbox_forked", runner=runner.name, sandbox=sandbox.id, seed=parent.id)
@@ -607,17 +596,21 @@ class Provisioner:
                 log("seed_rejected", runner=runner.name, error=cleanup.stderr.strip()[:200])
                 return False
             disk = int(cleanup.stdout.strip().splitlines()[-1])
+            if disk >= SEED_DISK_PERCENT:
+                log("seed_rejected", runner=runner.name, disk_percent=disk,
+                    error=f"disk is {disk}% full; a seed must be below {SEED_DISK_PERCENT}%")
+                return False
             started = time.monotonic()
             sandbox.update_lifecycle_policy(timeout_seconds=SEED_LIFETIME_SECONDS, on_timeout="stop")
             sandbox.stop(timeout=600)
             # The seed label comes last: jobs fork only stopped, labelled seeds.
             sandbox.set_labels({"aomi-ci": "seed", "repo": self.repository.split("/")[1], "base": self.args.image,
-                                "sealed": str(int(time.time())), "generation": str(runner.generation),
-                                "disk": str(disk), "run": str(self.args.run_id), "attempt": str(self.args.attempt)})
+                                "sealed": str(int(time.time())), "disk": str(disk),
+                                "run": str(self.args.run_id), "attempt": str(self.args.attempt)})
         except Exception as error:
             log("seed_rejected", runner=runner.name, error=f"{type(error).__name__}: {str(error)[:300]}")
             return False
-        log("seed_sealed", runner=runner.name, sandbox=sandbox.id, generation=runner.generation, disk_percent=disk,
+        log("seed_sealed", runner=runner.name, sandbox=sandbox.id, disk_percent=disk,
             seal_s=round(time.monotonic() - started, 1))
         # A search may not list the seed just labelled yet. A fork outlives
         # its deleted seed, and a fork in progress retries on the next seed.
@@ -636,13 +629,12 @@ class Provisioner:
         deadline = time.monotonic() + 55 * 60
         self.deadline = deadline
         settled_since = None
-        sealed = set()
+        handled, sealed = set(), set()
         while True:
             run = self.github.call("GET", f"repos/{self.repository}/actions/runs/{self.args.run_id}")
-            if run["run_attempt"] != self.args.attempt:
-                return 0
-            # A completed seed run still needs its successful sandbox sealed.
-            if run["status"] == "completed" and self.mode != "seed":
+            superseded = run["run_attempt"] != self.args.attempt
+            # A finished or superseded seed attempt still needs its sandbox sealed.
+            if self.mode != "seed" and (superseded or run["status"] == "completed"):
                 return 0
             jobs = self.github.call("GET", f"repos/{self.repository}/actions/runs/{self.args.run_id}"
                                     f"/attempts/{self.args.attempt}/jobs?per_page=100")["jobs"]
@@ -691,24 +683,30 @@ class Provisioner:
                 for job in jobs:
                     runner = self.runners.get(job.get("runner_name") or "")
                     if (job["status"] == "completed" and runner and not runner.launching
-                            and not runner.retiring and runner.name not in sealed):
-                        sealed.add(runner.name)
+                            and not runner.retiring and runner.name not in handled):
+                        handled.add(runner.name)
                         if job["conclusion"] == "success" and self.seal(runner):
+                            sealed.add(runner.name)
                             self.runners.pop(runner.name)
                         else:
                             self.retire(runner)
                 for runner in list(self.runners.values()):
                     if (not runner.launching and not runner.retiring and runner.seen
-                            and runner.name not in registered and runner.name not in sealed
+                            and runner.name not in registered and runner.name not in handled
                             and runner.name not in assigned):
                         # It ran some other run's job; nothing to seal.
-                        sealed.add(runner.name)
+                        handled.add(runner.name)
                         self.retire(runner)
+            # A seed job that succeeded, or outlives this process, without a
+            # seal leaves jobs on an older seed: fail so that it is seen.
+            unsealed = self.mode == "seed" and any(
+                job.get("runner_name") not in sealed for job in jobs if job.get("labels") == [self.label]
+                and (job["status"] == "in_progress" or job.get("conclusion") == "success"))
             demand = queued(jobs, self.label)
             exhausted = self.stop_launches.is_set() or self.failures >= MAX_LAUNCH_FAILURES
-            if time.monotonic() >= deadline or (exhausted and not self.runners):
-                log("launches_stopped", failures=self.failures, queued=demand)
-                return int(demand > 0 and run["status"] != "completed")
+            if superseded or time.monotonic() >= deadline or (exhausted and not self.runners):
+                log("launches_stopped", failures=self.failures, queued=demand, unsealed=unsealed)
+                return int(unsealed or (demand > 0 and run["status"] != "completed"))
             for _ in range(demand - available):
                 if (run["status"] == "completed" or self.stop_launches.is_set()
                         or self.failures >= MAX_LAUNCH_FAILURES):
@@ -717,14 +715,13 @@ class Provisioner:
                     log("capacity_reached", limit=MAX_SANDBOXES)
                     break
                 self.reserve()
-            if settled(run, jobs, self.label) and not (self.mode == "seed" and set(self.runners) - sealed):
+            if settled(run, jobs, self.label) and not (self.mode == "seed" and set(self.runners) - handled):
                 settled_since = settled_since or time.monotonic()
                 if time.monotonic() - settled_since >= SETTLE_SECONDS:
-                    break
+                    return int(unsealed)
             else:
                 settled_since = None
             time.sleep(POLL_SECONDS)
-        return 0
 
     def finish(self) -> None:
         """Retire runners nobody took, then forget runners and sandboxes of finished runs."""
