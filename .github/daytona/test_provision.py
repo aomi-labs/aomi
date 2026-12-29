@@ -4,7 +4,7 @@ import unittest
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
-from provision import (LABEL, MAX_LAUNCH_FAILURES, SEED_DISK_PERCENT, SEED_GENERATIONS, SEED_LABEL,
+from provision import (BOOT_SECONDS, LABEL, MAX_LAUNCH_FAILURES, SEED_DISK_PERCENT, SEED_GENERATIONS, SEED_LABEL,
                        Provisioner, Runner, admit, queued, seed_parent, settled, submission_key)
 
 REPO = "aomi-labs/product-mono"
@@ -246,6 +246,60 @@ class Launch(unittest.TestCase):
         self.daytona.create.assert_not_called()
         self.assertTrue(self.runner.uncertain)
         self.assertTrue(self.p.stop_launches.is_set())
+
+    def test_fork_already_in_progress_clears_and_replays_same_parent_and_key(self):
+        box, parent = self.sandbox(), self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.side_effect = [ConflictError("conflict: a fork of this sandbox is already in progress"), box]
+        self.p.launch(self.runner)
+        a, b = parent.fork.call_args_list
+        self.assertEqual(a, b)
+        self.assertEqual(a.kwargs["idempotency_key"], submission_key("dt-1-1-1", "fork", "seed"))
+        self.p.seeds.assert_called_once()
+        self.p.stop_launches.wait.assert_called_once_with(2)
+        self.daytona.create.assert_not_called()
+        self.assertIs(self.runner.sandbox, box)
+        self.assertFalse(self.runner.uncertain)
+        self.assertEqual(self.p.failures, 0)
+        self.assertEqual(len(self.jit_calls()), 1)
+
+    def test_start_of_pending_fork_clears_and_starts_the_same_sandbox(self):
+        box, parent = self.sandbox(), self.parent()
+        self.p.seeds.return_value = [parent]
+        parent.fork.return_value = box
+        calls = []
+
+        def start(**kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                raise ConflictError("conflict: sandbox is pending, not startable (must be stopped or paused)")
+            box.state = "started"
+
+        box.start.side_effect = start
+        self.p.launch(self.runner)
+        self.assertEqual(len(calls), 2)
+        parent.fork.assert_called_once()
+        box.delete.assert_not_called()
+        self.assertEqual(self.p.failures, 0)
+        self.assertEqual(len(self.jit_calls()), 1)
+
+    def test_settling_conflict_that_never_clears_ends_within_the_budget(self):
+        parent = self.parent()
+        self.p.seeds.return_value = [parent]
+        conflict = ConflictError("conflict: a fork of this sandbox is already in progress")
+        parent.fork.side_effect = conflict
+        clock = [0.0]
+        self.runner.created = 0.0
+        self.p.stop_launches.wait.side_effect = lambda seconds: clock.__setitem__(0, clock[0] + seconds)
+        with patch("provision.time.monotonic", lambda: clock[0]):
+            self.p.launch(self.runner)
+        self.assertLessEqual(clock[0], BOOT_SECONDS)
+        self.assertGreater(parent.fork.call_count, 1)
+        self.assertEqual(len({c.kwargs["idempotency_key"] for c in parent.fork.call_args_list}), 1)
+        self.p.seeds.assert_called_once()
+        self.daytona.create.assert_not_called()
+        self.assertEqual(self.p.failures, 1)
+        self.assertEqual(self.jit_calls(), [])
 
     def test_submission_keys_are_stable_bounded_and_distinct(self):
         create = submission_key(self.runner.name, "create")
