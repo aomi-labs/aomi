@@ -672,11 +672,12 @@ describe("stored portfolio", () => {
         inspectService,
       };
       expect(data.wallets[0].total_usd).toBe(0);
+      const perp = data.wallets[0].packages[0].positions[0].perp!;
+      // Recorded before a perp named its market.
+      Object.assign(perp, { market: "ETH", side: "long", size: 1 });
       // A loss on the venue, with size and margin only from `perp`.
       const pnl = state === "service" ? "+$1.00" : "-$16.43";
-      if (state !== "service")
-        data.wallets[0].packages[0].positions[0].perp!.unrealized_pnl_usd =
-          -16.43;
+      if (state !== "service") perp.unrealized_pnl_usd = -16.43;
       render(<PortfolioPage />);
       expect(screen.queryByTestId("portfolio-total")).toBeNull();
       const balances = within(

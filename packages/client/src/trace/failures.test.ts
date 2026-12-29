@@ -207,7 +207,7 @@ describe("something that was to be saved", () => {
 
   it("still leads when what was saved later is another workflow", () => {
     const save = (done: string, name: string, label?: string) => {
-      const made = step("glyph:workflow", "save_workflow", done, label);
+      const made = step("glyph:workflow", "edit_workflow", done, label);
       made.view.display.chips.push({
         kind: "text",
         icon: "glyph:workflow",

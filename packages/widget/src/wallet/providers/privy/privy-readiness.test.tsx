@@ -542,15 +542,19 @@ describe("Privy signer readiness", () => {
     await expect(
       execution.evm.signTypedData!({
         signer: EOA,
+        chainId: 1337,
         typed_data: {
-          domain: {},
+          domain: { chainId: 1337 },
           types: { Grant: [{ name: "salt", type: "uint256" }] },
           primaryType: "Grant",
           message: { salt: BigInt("123456789012345678901234567890") },
         },
       }),
     ).resolves.toEqual({ signature: "0xsignature" });
-    const [{ params }] = fixture.providerRequest.mock.calls[0]!;
+    const [{ method, params }] = fixture.providerRequest.mock.calls[0]!;
+    expect(method).toBe("eth_signTypedData_v4");
+    expect(params[0]).toBe(EOA);
+    expect(JSON.parse(params[1]).domain.chainId).toBe(1337);
     expect(JSON.parse(params[1]).message.salt).toBe(
       "123456789012345678901234567890",
     );

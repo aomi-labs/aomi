@@ -1,4 +1,5 @@
-import { AomiClient, Session } from "@aomi-labs/client";
+import { AomiClient, Session, type CommitView } from "@aomi-labs/client";
+import { base, mainnet } from "viem/chains";
 import { PublicKey } from "@solana/web3.js";
 import { renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -57,6 +58,7 @@ function setup(sign: () => Promise<Uint8Array[]>) {
     sendTransaction: vi.fn(),
   };
   Object.assign(kit, {
+    identity: { svmAddress: "payer" },
     supportedNetworks: { solana: [network] },
     selectedSolanaNetwork: network,
     ...buildSvmTransactionMethods(wallet as unknown as SafeSvmWalletState, {
@@ -188,6 +190,72 @@ it.each([
       expect(wallet.sendTransaction).not.toHaveBeenCalled();
     } finally {
       session.close();
+    }
+  },
+);
+
+it.each([1337, base.id])(
+  "only switches to a listed signing domain (%s)",
+  async (chainId) => {
+    const signer = "0x1111111111111111111111111111111111111111";
+    const switchChain = vi.fn(async () => undefined);
+    const signTypedData = vi.fn(async () => ({ signature: "0xsigned" }));
+    const signEvmTransaction = vi.fn();
+    Object.assign(kit, {
+      identity: { address: signer, chainId: mainnet.id },
+      supportedNetworks: { evm: [mainnet, base], solana: [] },
+      switchChain,
+      signTypedData,
+      signEvmTransaction,
+    });
+    const { result } = renderHook(useCommitCapabilities);
+    const sign = result.current.sign!;
+    const view = {
+      chain_family: "evm",
+      chain_ref: String(chainId),
+      signer,
+    } as CommitView;
+    const typed_data = {
+      domain: { name: "Exchange", chainId },
+      types: { Agent: [{ name: "source", type: "string" }] },
+      primaryType: "Agent",
+      message: { source: "a" },
+    };
+    await expect(
+      sign(view, {
+        kind: "evm_message",
+        chain_id: chainId,
+        signer,
+        digest: "0xdigest",
+        message: { format: "typed_data", typed_data },
+      }),
+    ).resolves.toEqual(["0xsigned"]);
+    expect(signTypedData).toHaveBeenCalledWith({ typed_data, signer, chainId });
+    if (chainId === base.id) {
+      expect(switchChain).toHaveBeenCalledWith(chainId);
+      expect(switchChain.mock.invocationCallOrder[0]).toBeLessThan(
+        signTypedData.mock.invocationCallOrder[0]!,
+      );
+    } else {
+      expect(switchChain).not.toHaveBeenCalled();
+      await expect(
+        sign(view, {
+          kind: "evm_transaction",
+          chain_id: chainId,
+          signer,
+          nonce: 0,
+          transaction: {
+            to: signer,
+            value: "0",
+            data: "0x",
+            gas_limit: 21_000,
+            max_fee_per_gas: "2",
+            max_priority_fee_per_gas: "1",
+          },
+        }),
+      ).rejects.toThrow("The active wallet cannot switch to network 1337");
+      expect(switchChain).not.toHaveBeenCalled();
+      expect(signEvmTransaction).not.toHaveBeenCalled();
     }
   },
 );

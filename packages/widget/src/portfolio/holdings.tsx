@@ -1,13 +1,13 @@
 "use client";
 
 import { formatUsd } from "@aomi-labs/client/trace";
-import { tokenChainLabel } from "@aomi-labs/client";
+import { shortAddress, tokenChainLabel } from "@aomi-labs/client";
 import type { ReactNode } from "react";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { traceIcon } from "@/thread/trace-icons";
 import { Fact } from "@/ui/aomi/fact";
-import { BackToHoldings } from "./detail-sheet";
+import { BackToHoldings, useTwoColumns } from "./detail-sheet";
 import {
   detailAmount,
   serviceKey,
@@ -155,6 +155,8 @@ export function WalletDistribution({
   onSelect: (key: string, walletId: string) => void;
   returnKey?: string;
 }) {
+  // A column is too narrow for a name, its address and a value on one line.
+  const wide = useTwoColumns();
   return (
     <Distribution
       heading={
@@ -179,11 +181,25 @@ export function WalletDistribution({
           key,
           name: (
             <span className="flex min-w-0 [&>span]:gap-2">
-              <WalletLabel wallet={wallet} address={address} mark={16} />
+              <WalletLabel
+                wallet={wallet}
+                address={wide && wallet.name ? undefined : address}
+                mark={16}
+              />
             </span>
           ),
           usd: "position" in held ? held.position.usd : held.usd,
-          subtitle: description,
+          subtitle:
+            wide && wallet.name ? (
+              <>
+                {description && <>{description} · </>}
+                <span className="type-address whitespace-nowrap">
+                  {shortAddress(address)}
+                </span>
+              </>
+            ) : (
+              description
+            ),
           value:
             "serviceRows" in group && group.serviceRows.length ? "" : undefined,
           select: () => onSelect(key, wallet.id),
