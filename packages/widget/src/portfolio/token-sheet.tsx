@@ -570,7 +570,9 @@ export function TokenSheet({
       {price && (
         <>
           <Fact label="Price source">{sourceName(price.source)}</Fact>
-          <Fact label="Price updated">{ago(price.observed_at)}</Fact>
+          {price.observed_at != null && (
+            <Fact label="Price updated">{ago(price.observed_at)}</Fact>
+          )}
         </>
       )}
       {observed != null && (

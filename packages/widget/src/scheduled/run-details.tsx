@@ -121,7 +121,7 @@ export function RunFields({
       input?.type === "amount" &&
       deployment(input, fields as Record<string, string>);
     const selected =
-      typeof input?.asset === "object"
+      input?.asset && typeof input.asset === "object"
         ? tokens?.[input.asset.input]
         : undefined;
     const renderAmount = (token?: ChosenToken) => {

@@ -278,6 +278,7 @@ export function usePortfolioReads({
     setData(
       (last) =>
         last && {
+          ...last,
           wallets: last.wallets.filter(
             (wallet) => addressKey(wallet.wallet) !== addressKey(address),
           ),

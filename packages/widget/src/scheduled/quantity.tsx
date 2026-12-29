@@ -33,7 +33,9 @@ type Props = {
 export function deployment(input: WorkflowInput, values: Values) {
   return typeof input.asset === "string"
     ? input.asset
-    : input.asset && values[input.asset.input];
+    : input.asset
+      ? values[input.asset.input]
+      : undefined;
 }
 
 export function RegistryAsset({

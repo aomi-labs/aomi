@@ -73,11 +73,14 @@ const states: Record<ScheduledRun["status"], StateLabel> = {
   interrupted: STATES.failed,
 };
 
-export function runState(r: ScheduledRun) {
+export function runState(r: Pick<ScheduledRun, "status">) {
   return states[r.status];
 }
 
-export function duration(run: ScheduledRun) {
+export function duration(
+  run: Pick<ScheduledRun, "status" | "started_at" | "last_active_at"> &
+    Partial<Pick<WorkflowRun, "preparing_at">>,
+) {
   return runActive(run) ||
     runNeedsDecision(run) ||
     run.status === "review" ||

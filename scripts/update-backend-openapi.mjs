@@ -24,6 +24,7 @@ const managerFixturePath = join(
   repoRoot,
   "packages/client/src/test-fixtures/manager-openapi.json",
 );
+const typesPath = join(repoRoot, "packages/client/src/generated/backend.ts");
 const backendTmpPath = join(repoRoot, ".tmp/backend-openapi.json");
 const managerTmpPath = join(repoRoot, ".tmp/manager-openapi.json");
 
@@ -41,12 +42,43 @@ const openApi = mergeOpenApi(backendOpenApi, managerOpenApi);
 writeFileSync(fixturePath, `${JSON.stringify(openApi, null, 2)}\n`);
 writeFileSync(managerFixturePath, `${JSON.stringify(managerOpenApi, null, 2)}\n`);
 writeFileSync(routesPath, routeSourceFromOpenApi(openApi));
+generateTypes(openApi.components.schemas);
 rmSync(backendTmpPath, { force: true });
 rmSync(managerTmpPath, { force: true });
 
 console.log(`Updated ${fixturePath}`);
 console.log(`Updated ${managerFixturePath}`);
 console.log(`Updated ${routesPath}`);
+console.log(`Updated ${typesPath}`);
+
+/** The body types of the routes the backend describes. */
+function generateTypes(schemas) {
+  const input = join(dirname(backendTmpPath), "backend-schemas.json");
+  const document = {
+    openapi: "3.1.0",
+    info: { title: "Aomi", version: "1" },
+    paths: {},
+    components: { schemas },
+  };
+  writeFileSync(input, JSON.stringify(document));
+  const run = (args) => {
+    const { status } = spawnSync("npx", args, {
+      cwd: repoRoot,
+      stdio: "inherit",
+    });
+    if (status !== 0) process.exit(status ?? 1);
+  };
+  run([
+    "--yes",
+    "openapi-typescript@7.13.0",
+    input,
+    "--default-non-nullable=false",
+    "-o",
+    typesPath,
+  ]);
+  run(["prettier", "--write", typesPath]);
+  rmSync(input);
+}
 
 function resolveOpenApiUrl() {
   if (process.env.AOMI_BACKEND_OPENAPI_URL) {

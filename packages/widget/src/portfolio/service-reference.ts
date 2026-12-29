@@ -38,8 +38,8 @@ type AccountTarget = {
 function matches(
   target: AccountTarget,
   owner: string,
-  location: Pick<AccountTarget, "package" | "network"> | undefined,
-  account?: string,
+  location: Pick<AccountTarget, "package" | "network"> | null | undefined,
+  account?: string | null,
 ) {
   return (
     location?.package === target.package &&

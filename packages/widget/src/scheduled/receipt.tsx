@@ -55,7 +55,7 @@ export function Report({
           reply
           replyTools={(run.steps ?? []).map((step, i) => ({
             type: "tool-call",
-            toolName: step.tool,
+            toolName: step.tool ?? "",
             toolCallId: step.tool_call_id ?? String(step.index ?? i),
             display: step.display ?? undefined,
           }))}
@@ -90,7 +90,7 @@ export function RunRow({
   current = false,
   select,
 }: {
-  run: ScheduledRun;
+  run: ScheduledRun | WorkflowRun;
   /** Which of the workflow's runs it was. */
   name?: string;
   current?: boolean;

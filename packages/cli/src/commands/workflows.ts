@@ -268,9 +268,9 @@ const toolStep = (step: WorkflowRun["steps"][number]): ToolStep => ({
     : undefined,
 });
 
-const stepRow = (step: ToolStep, tool: string) => ({
+const stepRow = (step: ToolStep, tool?: string | null) => ({
   type: "step",
-  tool,
+  tool: tool ?? null,
   status: statusOf(step),
   icon: iconOf(step),
   title: titleOf(step),
