@@ -80,10 +80,9 @@ revocation is unconfirmed, the owner can still inspect the grant and follow
 the package's access link to revoke it. An unfinished authorization that
 requires recovery stays visible with setup guidance and no signing controls.
 
-Portfolio reads public service accounts for linked and watched owners.
-The service and network come from the verified package location. The reader
-supplies exact position keys for the composer. The widget never infers
-balances, permissions or markets from those keys. A new settlement or a
+Portfolio reads public exchange accounts for linked and watched owners.
+The reader supplies exact position keys for the composer. The widget never
+infers balances, permissions or markets from those keys. A new settlement or a
 changed receipt refreshes Portfolio, including an Instant action that
 arrives already signed. Replaying a receipt leaves the current scan in place.
 
