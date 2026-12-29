@@ -77,7 +77,8 @@ React chat widget and for first-party host composition.
   and Scheduled. Runs lists waiting items first, then groups the rest by
   day. Scheduled groups active, paused and done schedules. Sorting by
   status removes the grouping. Saved shows the latest non-test result in
-  the recent run history. The row shortcut opens the usual launch form.
+  the recent run history. The row shortcut opens the usual launch form. A
+  workflow with several runs has no shortcut; its page lists them.
 - Portfolio filters can search individual positions, protocols, wallets,
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
@@ -86,7 +87,8 @@ React chat widget and for first-party host composition.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the
-  end. A workflow popup leads with its description, never its instructions.
+  end. A workflow popup leads with its description, never its instructions. A
+  menu switches between the files of a workflow that has several.
 - A wallet's logo keeps its brand colour when it stands alone in a row and
   takes the text colour inside a sentence. Token, chain and package marks
   always take the text colour.
@@ -109,7 +111,7 @@ React chat widget and for first-party host composition.
   wallet names.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules
-  require a separate signing wallet with Instant access for Portal.
+  name an `automatic_signer`, a wallet with Instant access for Portal.
 - Chat runs show the workflow icon from the first progress event. Activity
   groups them under Workflows, with a separate Subagents group for ordinary
   tasks. Both groups keep their own count and running status. Inline programs
@@ -208,9 +210,11 @@ React chat widget and for first-party host composition.
   even when one side has a zero balance. A tick gives an approximate price.
 - Vault Holdings shows shares and the amount per share for a single
   underlying asset. Only the underlying contributes to the total.
-- A quoted perpetual trade opens on Overview. The direction badge shows
-  size divided by collateral. The API sets the position value to the quoted
-  equity and excludes the individual legs from net worth. Net
+- A perpetual trade's market, side and size come from the API, not from its
+  legs. One with a dollar size or collateral opens on Overview. A missing
+  price or amount shows a dash, and nothing is derived from it. The direction
+  badge shows size divided by collateral. The API sets the position value to
+  the quoted equity and excludes the individual legs from net worth. Net
   P&L is equity less posted collateral, with the percentage relative to
   collateral. Liquidation distance is measured from the mark price.
   The underlying token symbol remains in Details alongside the read source,

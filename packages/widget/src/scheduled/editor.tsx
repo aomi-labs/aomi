@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import {
   type Workflow,
   type WorkflowDraft,
+  type WorkflowEntry,
   type WorkflowInput,
 } from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
@@ -24,6 +25,7 @@ import {
 } from "./field-options";
 import { InputIcon, inputLabel, instructionParts } from "./inputs";
 import { Mark } from "./mark";
+import { runName, runText } from "./model";
 
 const inputTypes: WorkflowInput["type"][] = [
   "wallet",
@@ -42,16 +44,19 @@ export function Write({
   close,
   done,
 }: {
-  initial?: Workflow;
+  /** The instructions run to edit. Everything else in its workflow stays. */
+  initial?: { item: Workflow; run: WorkflowEntry };
   back: () => void;
   close: () => void;
   done: (workflow: Workflow) => void;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
+  const [name, setName] = useState(initial?.item.name ?? "");
   const editor = useRef<HTMLTextAreaElement>(null);
   const [insertAt, setInsertAt] = useState<number>();
-  const [body, setBody] = useState(initial?.body ?? "");
-  const [inputs, setInputs] = useState(initial?.inputs ?? []);
+  const [body, setBody] = useState(
+    initial ? runText(initial.item, initial.run) : "",
+  );
+  const [inputs, setInputs] = useState(initial?.run.inputs ?? []);
   const editing = useRef<{ inputs: WorkflowInput[]; body: string }>(undefined);
   function rename(index: number, name: string) {
     // Resolve against the original text so intermediate edits, including an
@@ -87,9 +92,7 @@ export function Write({
     setInputs(inputs.filter((_, i) => i !== index));
     setInsertAt(undefined);
   }
-  const [intent, setIntent] = useState<"report" | "transaction">(
-    initial?.intent ?? "report",
-  );
+  const [trades, setTrades] = useState(initial?.run.can_trade ?? false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const { account } = useAomiRuntime();
@@ -128,27 +131,35 @@ export function Write({
     }
     setBusy(true);
     setError("");
-    const fields: Omit<WorkflowDraft, "id" | "version"> = {
-      name: name.trim(),
-      body: body.trim(),
-      description:
-        initial?.description || body.trim().split("\n")[0]!.slice(0, 100),
-      kind: "instructions",
-      intent,
+    const text = body.trim();
+    const run = {
+      ...(initial?.run ?? {
+        name: "main",
+        file: "main.md",
+        about: "",
+        packages: [],
+      }),
+      can_trade: trades,
       inputs: inputs.map((i) =>
         i.options ? { ...i, options: i.options.map((o) => o.trim()) } : i,
       ),
     };
-    const draft: WorkflowDraft = initial
-      ? {
-          ...fields,
-          id: initial.id,
-          version: initial.version,
-          packages: initial.packages,
-        }
-      : fields;
+    const file = { path: run.file, text };
+    const { item } = initial ?? {};
+    const draft: WorkflowDraft = {
+      name: name.trim(),
+      description: item?.description || text.split("\n")[0]!.slice(0, 100),
+      files: item
+        ? item.files.map((f) => (f.path === file.path ? file : f))
+        : [file],
+      runs: (item?.runs ?? [run]).map((r) => (r.name === run.name ? run : r)),
+    };
     try {
-      done(await account.saveWorkflow(draft));
+      done(
+        await account.saveWorkflow(
+          item ? { ...draft, id: item.id, version: item.version } : draft,
+        ),
+      );
     } catch (e) {
       setError(workflowError(e));
     } finally {
@@ -159,7 +170,10 @@ export function Write({
     <Dialog
       depth={initial ? 1 : 0}
       title={initial ? "Edit workflow" : "New workflow"}
-      description="Instructions · Private"
+      description={
+        ((initial && runName(initial.run.name, initial.item)) ??
+          "Instructions") + " · Private"
+      }
       leading={<Mark kind="instructions" />}
       close={close}
       actions={
@@ -187,8 +201,8 @@ export function Write({
       </Field>
       <Segmented
         label="Workflow purpose"
-        value={intent}
-        onChange={setIntent}
+        value={trades ? "transaction" : "report"}
+        onChange={(value) => setTrades(value === "transaction")}
         fullWidth
         options={[
           { value: "report", label: "Report" },

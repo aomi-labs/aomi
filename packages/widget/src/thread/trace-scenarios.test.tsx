@@ -760,7 +760,7 @@ describe("review scenarios, rendered", () => {
     );
   });
 
-  it.each(["save_schedule", "save_workflow", "custom_action"])(
+  it.each(["save_schedule", "edit_workflow", "custom_action"])(
     "keeps a failed %s ahead of a successful lookup regardless of tier",
     (toolName) => {
       const action = step("Saved", "alert", {
@@ -802,7 +802,10 @@ describe("review scenarios, rendered", () => {
         chips: [status("failed", "Failed")],
         tier: 1,
       }),
-      { toolName: "save_workflow", result: { error: { code: "save_failed" } } },
+      {
+        toolName: "create_workflow",
+        result: { error: { code: "save_failed" } },
+      },
     );
     const ui = renderParts([price], true);
     const first = ui.container.querySelector(".aui-working-step");

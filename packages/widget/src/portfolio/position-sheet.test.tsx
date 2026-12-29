@@ -249,6 +249,9 @@ describe("position sheet", () => {
       kind: "perp",
       usd: 18,
       perp: {
+        market: "SOL",
+        side: "short",
+        size: 2,
         size_usd: 100,
         collateral_usd: 20,
         equity_usd: 18,
@@ -278,6 +281,51 @@ describe("position sheet", () => {
     expect(sheet.getByText("$51.00")).toBeVisible();
   });
 
+  it("shows a venue's own market without a long or short leg or a mark", () => {
+    const sheet = openPosition({
+      kind: "perp",
+      name: "XAU/USD short",
+      icon: null,
+      usd: null,
+      known_usd: 20,
+      perp: {
+        market: "XAU/USD",
+        side: "short",
+        size: 0.05,
+        size_usd: 200,
+        collateral_usd: 20,
+        entry_usd: 4000,
+        mark_usd: null,
+        liquidation_usd: 4300,
+      },
+      legs: [
+        {
+          ...aave.position.legs[0]!,
+          role: "collateral",
+          symbol: "USDC",
+          sign: 1,
+          amount: 20,
+          raw: "20000000",
+          usd: 20,
+        },
+      ],
+    });
+    expect(screen.getByText("XAU/USD")).toBeVisible();
+    expect(screen.getByText("Short")).toBeVisible();
+    expect(sheet.getByText("0.05 XAU")).toBeVisible();
+    expect(sheet.getByText("10× leverage")).toBeVisible();
+    expect(sheet.getByText("Mark price").parentElement).toHaveTextContent(
+      "Mark price–",
+    );
+    expect(sheet.getByText("$4,300.00")).toBeVisible();
+    expect(sheet.queryByText("Distance to liquidation")).toBeNull();
+    expect(
+      screen.getByTestId("portfolio-position-sheet").textContent,
+    ).not.toMatch(/NaN|\$0\.00|−100/);
+    fireEvent.click(sheet.getByRole("button", { name: "What if" }));
+    expect(sheet.queryByRole("slider")).toBeNull();
+  });
+
   function solShort() {
     return {
       ...aave,
@@ -291,6 +339,9 @@ describe("position sheet", () => {
         usd: 240,
         known_usd: 240,
         perp: {
+          market: "SOL",
+          side: "short" as "long" | "short",
+          size: 10,
           size_usd: 1500,
           collateral_usd: 300,
           equity_usd: 240,
@@ -350,7 +401,7 @@ describe("position sheet", () => {
 
   it("reverses the price sensitivity for a long", () => {
     const { position } = solShort();
-    position.legs[0].role = "long";
+    position.perp.side = "long";
     const sheet = openPosition(position);
     fireEvent.click(sheet.getByRole("button", { name: "What if" }));
     fireEvent.change(sheet.getByRole("slider"), { target: { value: "10" } });
@@ -358,10 +409,14 @@ describe("position sheet", () => {
   });
 
   it.each<[string, Partial<typeof aave.position>, RegExp]>([
-    ["missing mark", { perp: undefined }, /known quantity/],
+    [
+      "missing mark",
+      { perp: { ...solShort().position.perp, mark_usd: null } },
+      /known quantity/,
+    ],
     [
       "missing quantity",
-      { legs: [{ ...solShort().position.legs[0], amount: null }] },
+      { perp: { ...solShort().position.perp, size: null } },
       /known quantity/,
     ],
     ["stale", { updated_at: 1 }, /data is stale/],
@@ -445,6 +500,9 @@ describe("position sheet", () => {
       name: "ETH.portal long",
       usd: 25,
       perp: {
+        market: "ETH",
+        side: "long" as const,
+        size: 0.12345,
         size_usd: 100,
         collateral_usd: 20,
         equity_usd: 25,
@@ -599,6 +657,16 @@ describe("position sheet", () => {
         name: "WETH perpetual",
         usd: null,
         known_usd: 100,
+        perp: {
+          market: "WETH",
+          side: "short" as const,
+          size: 1,
+          size_usd: null,
+          collateral_usd: null,
+          entry_usd: null,
+          mark_usd: null,
+          liquidation_usd: null,
+        },
         legs: [
           {
             ...aave.position.legs[0]!,
