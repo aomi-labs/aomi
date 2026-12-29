@@ -286,9 +286,24 @@ export type PortfolioInventory = {
   }[];
   total: number;
 };
-export type PortfolioPositionResponse = { position: PortfolioPosition };
+/** A position read again at one new block, for an action. */
+export type FreshPortfolioPosition = {
+  /** Null when its reader no longer returns it. */
+  position: PortfolioPosition | null;
+  /** What the wallet can spend of the position's assets at that block. */
+  balances: {
+    asset: string;
+    symbol: string | null;
+    decimals: number | null;
+    raw: string;
+    amount: number | null;
+  }[];
+  block: number | null;
+  /** Unix seconds. */
+  read_at: number;
+};
 
-/** What `getPortfolio` takes: any number of wallet ids or addresses. */
+/** What `aomi.portfolio.get` takes: any number of wallet ids or addresses. */
 export type PortfolioQuery = {
   wallets: readonly string[];
   /** Wait for every stage of a fresh read. Otherwise known holdings may
