@@ -1,7 +1,12 @@
 "use client";
 import { Notice } from "@/ui/aomi/notice";
 import { lazy, Suspense, useEffect, useState } from "react";
-import type { ScheduledRun, Workflow, WorkflowRun } from "@aomi-labs/client";
+import {
+  runNeedsDecision,
+  type ScheduledRun,
+  type Workflow,
+  type WorkflowRun,
+} from "@aomi-labs/client";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
 import { useExpiry } from "@/commit/use-expiry";
@@ -18,7 +23,6 @@ import { ReviewLoading, RunDetails } from "./run-details";
 import { State } from "./ledger";
 import {
   fullTime,
-  requiresDecision,
   runName,
   runOf,
   runState,
@@ -228,7 +232,7 @@ export function Receipt({
     );
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
-  const waiting = review && requiresDecision(run);
+  const waiting = review && runNeedsDecision(run);
   // A new launch always rechecks balances, dependencies and the simulation.
   // Never replay a batch with a leg that may already have moved funds.
   const interrupted =

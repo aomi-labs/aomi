@@ -137,8 +137,9 @@ React chat widget and for first-party host composition.
   holdings. Cached tokens or positions appear immediately with the filters
   and total, even if a chain is partial. An empty cache can also reveal the
   first holdings from a poll before the fresh request finishes. During
-  discovery the page polls the stored revision every 1.5 seconds while open, keeping
-  known holdings until the replacement arrives. Manual refresh has a 30-second
+  discovery `aomi.portfolio.refresh` polls the stored revision every 1.5 seconds until
+  every chain is done, also after the page closes. Known holdings stay until the
+  replacement arrives. Manual refresh has a 30-second
   cooldown. A confirmed transaction triggers a fresh read even during cooldown.
   Signed-in users keep watched addresses in account-scoped widget storage.
 - When the API supplies a wallet observation, Balance details names the stale,

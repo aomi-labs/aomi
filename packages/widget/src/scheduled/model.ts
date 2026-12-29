@@ -1,10 +1,12 @@
 import { normalizeWalletAddress } from "@/wallet/wallet-utils";
-import type {
-  ScheduledRun,
-  ScheduledThreadView,
-  Workflow,
-  WorkflowEntry,
-  WorkflowRun,
+import {
+  runActive,
+  runNeedsDecision,
+  type ScheduledRun,
+  type ScheduledThreadView,
+  type Workflow,
+  type WorkflowEntry,
+  type WorkflowRun,
 } from "@aomi-labs/client";
 import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { formatDate, formatDuration, formatTime } from "@/lib/format";
@@ -46,22 +48,9 @@ export function matchesWalletAddress(address: string, value: string) {
   );
 }
 
-export function requiresDecision(run: ScheduledRun) {
-  return run.status === "needs_signature" || run.status === "awaiting_approval";
-}
-
 /** The run stops here until the person acts. */
 export const needsYou = (run: WorkflowRun) =>
-  !run.test && (requiresDecision(run) || run.status === "review");
-
-/** Work is moving on its own. A run that waits for the person is not. */
-export function running(run: ScheduledRun) {
-  return (
-    run.status === "processing" ||
-    run.status === "pending" ||
-    run.status === "confirming"
-  );
-}
+  !run.test && (runNeedsDecision(run) || run.status === "review");
 
 /** The host stopped the schedule because a package it was saved with changed. */
 export const packageChanged = (task: ScheduledThreadView) =>
@@ -89,8 +78,8 @@ export function runState(r: ScheduledRun) {
 }
 
 export function duration(run: ScheduledRun) {
-  return running(run) ||
-    requiresDecision(run) ||
+  return runActive(run) ||
+    runNeedsDecision(run) ||
     run.status === "review" ||
     run.status === "superseded"
     ? "–"

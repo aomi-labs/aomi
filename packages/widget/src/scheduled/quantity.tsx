@@ -7,7 +7,8 @@ import {
   type WorkflowInput,
 } from "@aomi-labs/client";
 import { amountDraft } from "@aomi-labs/client/viem";
-import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
+import { useDisplayQuery } from "@aomi-labs/react";
+import { useAomi } from "@/account/transport";
 import { QuestionField } from "@/composer/question/field";
 import {
   deploymentKey,
@@ -108,14 +109,14 @@ function AmountEntry({
   asset?: string;
   token?: ChosenToken;
 }) {
-  const { account } = useAomiRuntime();
+  const { workflows } = useAomi();
   const bounded = !!input.max && !scheduled;
   const balance = useDisplayQuery({
     resource: "scheduled",
     parameters: ["balance", wallet, asset],
     enabled: bounded && !!wallet && !!asset,
     staleTime: 0,
-    fetcher: (signal) => account.workflowBalance(wallet!, asset!, signal),
+    fetcher: (signal) => workflows.balance(wallet!, asset!, { signal }),
   });
   // Never apply a cached or failed wallet lookup to a new amount.
   const limit =

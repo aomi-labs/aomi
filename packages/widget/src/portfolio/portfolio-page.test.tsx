@@ -11,9 +11,8 @@ import {
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { AomiClient, type PortfolioResponse } from "@aomi-labs/client";
+import { Aomi, type PortfolioResponse } from "@aomi-labs/client";
 import { portfolioView } from "./model";
-import { apiLoader } from "./source";
 import { holdings as response } from "@/test/holdings";
 import { emptyFixtureWallet, FIXTURE_WALLETS } from "@/test/portfolio";
 import type { PortfolioContextValue } from "./portfolio-context";
@@ -44,7 +43,7 @@ afterEach(() => {
   api = {};
 });
 let data = response;
-let busy = { refreshing: false, updating: false };
+let busy = { updating: false };
 vi.mock("./portfolio-context", () => ({
   usePortfolio: (): Partial<PortfolioContextValue> => ({
     data,
@@ -639,7 +638,7 @@ describe("stored portfolio", () => {
       ),
       "utf8",
     );
-    const client = new AomiClient({
+    const { portfolio } = new Aomi({
       baseUrl: "https://offline.invalid",
       guest: false,
       fetch: async (input) => {
@@ -654,9 +653,7 @@ describe("stored portfolio", () => {
         });
       },
     });
-    const result = await apiLoader(client)(wallets, { stored: true });
-    if ("unchanged" in result) throw Error("missing snapshot");
-    data = result;
+    data = await portfolio.get({ wallets, stored: true });
     expect(data.wallets.map((w) => w.wallet)).toEqual(wallets);
     expect(data.revision).toBeTruthy();
   }
@@ -1220,7 +1217,7 @@ const staged = (
 
 describe("a fresh read landing in stages", () => {
   beforeEach(() => {
-    busy = { refreshing: false, updating: false };
+    busy = { updating: false };
   });
 
   it("reveals controls with the first holdings and keeps them during discovery", () => {
@@ -1241,7 +1238,7 @@ describe("a fresh read landing in stages", () => {
     expectSkeleton();
     api = {};
     for (const stage of ["known", "first_page", "rest"] as const) {
-      busy = { refreshing: stage === "known", updating: true };
+      busy = { updating: true };
       data = staged(stage);
       page.rerender(<PortfolioPage />);
       expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
@@ -1254,7 +1251,7 @@ describe("a fresh read landing in stages", () => {
   });
 
   it("shows cached positions even without tokens while a refresh is pending", () => {
-    busy = { refreshing: true, updating: true };
+    busy = { updating: true };
     data = {
       wallets: response.wallets.map((wallet) => ({
         ...emptyFixtureWallet(wallet),
@@ -1277,7 +1274,7 @@ describe("a fresh read landing in stages", () => {
   });
 
   it("shows skeletons for a new wallet until its read settles", () => {
-    busy = { refreshing: true, updating: true };
+    busy = { updating: true };
     data = staged("known", undefined, true);
     render(<PortfolioPage />);
     expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
@@ -1293,7 +1290,7 @@ describe("a fresh read landing in stages", () => {
     expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
     cleanup();
     // Stages done, nothing held: the empty state, no skeleton.
-    busy = { refreshing: false, updating: false };
+    busy = { updating: false };
     render(<PortfolioPage />);
     expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
   });
@@ -1301,7 +1298,7 @@ describe("a fresh read landing in stages", () => {
   it("keeps the total with Updating… and counts the tokens still checked", () => {
     data = response;
     const page = render(<PortfolioPage />);
-    busy = { refreshing: false, updating: true };
+    busy = { updating: true };
     data = staged("rest", 3);
     page.rerender(<PortfolioPage />);
     expect(screen.queryByTestId("portfolio-freshness")).toBeNull();
