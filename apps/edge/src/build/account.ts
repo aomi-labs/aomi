@@ -24,7 +24,7 @@ const CHAT: readonly RegExp[] = [
   /^\/api\/tokens\/search$/,
 ];
 /** The account itself, read only here. */
-const READS = /^\/v1\/(?:account(?:\/(?:wallets|agent-wallets|credits(?:\/methods)?))?|portfolio(?:\/(?:position|tokens))?|prices\/history)$/;
+const READS = /^\/(?:api\/account(?:\/scheduled-intents)?|v1\/(?:account(?:\/(?:wallets|agent-wallets|connections|credits(?:\/methods)?))?|portfolio(?:\/(?:position|tokens))?|prices\/history))$/;
 
 /** The account surfaces a Build page's chat uses; the Build control plane remains separate. */
 export function isBuildAccountPath(path: string): boolean {

@@ -582,6 +582,16 @@ it("archives an agent only after asking, and offers to restore it", async () => 
   );
 });
 
+it("tries a live agent on its page and links to its own chat page", async () => {
+  routes["GET /api/build/agents/dottie"] = { body: agentFixture };
+  renderWithQueries(<AgentDetailView name="dottie" />);
+  expect(await screen.findByRole("button", { name: "Try it" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open chat" })).toHaveAttribute(
+    "href",
+    `${process.env.NEXT_PUBLIC_CHAT_URL ?? ""}/agent/${agentFixture.agent.id}`,
+  );
+});
+
 it("offers no chat with a partner's agent, which would not admit its builder", async () => {
   const { live } = agentFixture;
   routes["GET /api/build/agents/dottie"] = {
@@ -593,7 +603,7 @@ it("offers no chat with a partner's agent, which would not admit its builder", a
   renderWithQueries(<AgentDetailView name="dottie" />);
   await screen.findByRole("button", { name: "Archive agent" });
   expect(screen.queryByRole("link", { name: "Open chat" })).toBeNull();
-  expect(screen.queryByRole("tab", { name: "Try it" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try it" })).toBeNull();
 });
 
 it("archives an agent that never went live", async () => {
@@ -622,7 +632,7 @@ it("shows an archived package as archived, with nothing to promote or try", asyn
   expect(screen.getByRole("button", { name: "Restore" })).toBeVisible();
   expect(screen.queryByText("Live")).toBeNull();
   expect(screen.queryByRole("button", { name: /^Promote/ })).toBeNull();
-  expect(screen.queryByRole("tab", { name: "Try it" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try it" })).toBeNull();
 });
 
 it("names no source when the live release was published without one", async () => {

@@ -122,7 +122,7 @@ function TryPanel({ subject, href }: { subject: Subject; href: string }) {
   return (
     <section
       aria-label={`Try ${subject.name}`}
-      className="border-aomi-border bg-aomi-bg rounded-card flex h-[min(76vh,780px)] min-h-[480px] flex-col overflow-hidden border"
+      className="border-aomi-border bg-aomi-bg rounded-card overflow-hidden border"
     >
       {loading ? (
         <LoadingRows
@@ -131,7 +131,7 @@ function TryPanel({ subject, href }: { subject: Subject; href: string }) {
           className="p-6"
         />
       ) : !owner ? (
-        <WidgetScope className="flex min-h-0 flex-1 flex-col">
+        <WidgetScope>
           <WalletPickerProvider>
             <SignIn subject={subject} />
           </WalletPickerProvider>
@@ -176,7 +176,7 @@ function Start({
   children: ReactNode;
 }) {
   return (
-    <div className="m-auto flex max-w-[400px] flex-col items-center gap-4 p-6 text-center">
+    <div className="mx-auto flex max-w-[400px] flex-col items-center gap-4 px-6 py-16 text-center">
       {subject.mark}
       <div className="flex flex-col gap-1">
         <h2 className="type-section-page">Try {subject.name}</h2>
@@ -300,7 +300,7 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
     [subject.agent, subject.tag],
   );
   return (
-    <>
+    <div className="flex h-[calc(100dvh-16.5rem)] min-h-[480px] flex-col">
       <header className="border-aomi-border flex h-12 shrink-0 items-center justify-between gap-3 border-b pr-2 pl-4">
         <Dim>{subject.cost}</Dim>
         <div className="flex items-center gap-1">
@@ -346,7 +346,7 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
           />
         </AomiFrame.Root>
       </div>
-    </>
+    </div>
   );
 }
 

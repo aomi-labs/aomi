@@ -126,6 +126,8 @@ argument that decides who is paid or what is spent, say what it must be:
 - `$<label>`: that contract on the same chain. A list means any one of them.
 - `$nonzero`, an exact value, or a range `min..=max`.
 - `spender: [usdc]`: the only tokens this contract may be approved to take.
+  It is the whole rule for an approval: never write rules for `approve` or
+  `transfer` of a token Aomi lists, publishing refuses them.
 - `payable: [fn]`: functions that take the chain's own coin.
 - `warn`: the same rules, but a mismatch only warns.
 - `same_as: <label>`: take another contract's rules, for contracts that work

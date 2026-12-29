@@ -635,9 +635,7 @@ export function PackageDetailView({ name }: { name: string }) {
       />
       {active ? null : <ArchivedNotice kind="package" name={name} />}
       {promote.error ? <Notice>{promote.error.message}</Notice> : null}
-      {live ? (
-        <LiveCard data={data} live={live} />
-      ) : active ? (
+      {!live && active ? (
         <Notice tone="neutral">
           {next ? (
             "Nothing is live yet. Promote a release to turn it on."
@@ -678,6 +676,7 @@ export function PackageDetailView({ name }: { name: string }) {
           </button>
         ) : null}
       </PageBar>
+      {tab === "Overview" && live ? <LiveCard data={data} live={live} /> : null}
       {tab === "Overview" ? (
         <Columns
           main={
