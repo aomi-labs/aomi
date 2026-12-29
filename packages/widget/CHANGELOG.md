@@ -1,5 +1,10 @@
 # @aomi-labs/widget
 
+## 6.0.63
+
+- Open the Library in another chat at once: the packages already loaded for the account show while that chat's own list refreshes. The extra package read at startup is gone, since the open chat already makes its own.
+- Give the Library a loading state in the shape of the loaded page, with the networks and the details panel in place, so nothing moves when the packages arrive.
+
 ## 6.0.62
 
 - Show token logos in the "$" list again. They had lost their size there and stayed invisible.
