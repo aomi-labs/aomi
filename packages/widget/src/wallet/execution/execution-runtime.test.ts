@@ -364,6 +364,41 @@ describe("buildEvmExecutionRuntime", () => {
       expect(signTypedDataAsync).not.toHaveBeenCalled();
     });
 
+    it("checks the owner and domain when signing without switching", async () => {
+      const { connector, switchChainAsync, signTypedDataAsync, sign } = setup();
+      const order = {
+        ...payload,
+        chain_id: 1337,
+        message: {
+          ...payload.message,
+          typed_data: {
+            ...payload.message.typed_data,
+            domain: { chainId: 1337 },
+          },
+        },
+      };
+      signTypedDataAsync.mockRejectedValueOnce(
+        new Error("wallet refused the domain"),
+      );
+      await expect(sign(order)).rejects.toThrow(
+        "Wallet signature request failed: wallet refused the domain",
+      );
+      await expect(sign(order)).resolves.toBe("0xsignature");
+      expect(switchChainAsync).not.toHaveBeenCalled();
+      expect(connector.getAccounts.mock.invocationCallOrder[0]).toBeLessThan(
+        signTypedDataAsync.mock.invocationCallOrder[0],
+      );
+      expect(signTypedDataAsync).toHaveBeenLastCalledWith(
+        expect.objectContaining({ account: signer, connector, domain: { chainId: 1337 } }),
+      );
+      await expect(sign({ ...payload, chain_id: 1337 })).rejects.toThrow(
+        "Switch your wallet",
+      );
+      connector.getAccounts.mockResolvedValue(["0xother"]);
+      await expect(sign(order)).rejects.toThrow("selected account");
+      expect(signTypedDataAsync).toHaveBeenCalledTimes(2);
+    });
+
     it("leaves personal signing independent of the active chain", async () => {
       const { connector, switchChainAsync, sign } = setup(1);
       await expect(

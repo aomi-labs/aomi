@@ -3233,6 +3233,7 @@ export interface EvmWallet {
         signature: string;
     }>;
     supportsAtomicBatch?: (chainId: number) => boolean;
+    supportsChain?: (chainId: number) => boolean;
     // (undocumented)
     switchChain?: (chainId: number) => Promise<unknown>;
     waitForReceipt?: (input: {
