@@ -6,6 +6,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 const host = vi.hoisted(() => ({
   user: undefined as { id: string } | undefined,
   mention: vi.fn(),
+  addWallet: vi.fn(),
+  signOut: vi.fn(async () => {}),
   frame: { name: "frame" },
 }));
 
@@ -28,10 +30,13 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
   const { createContext, useContext, useState } = await import("react");
   const Picker = createContext({ open: false, openPicker: () => {} });
   return {
+    accountDisplayName: () => "0x1234…abcd",
     aomiButton: () => "",
     PackageNotice: () => null,
     PackageTile: () => null,
     requestCapabilityMention: host.mention,
+    requestWalletPickerOpen: host.addWallet,
+    signOutAndDisconnect: host.signOut,
     useAomiWalletKit: () => ({ isReady: true, accountUser: host.user }),
     useWalletPicker: () => useContext(Picker),
     WalletPicker: () =>
@@ -117,4 +122,19 @@ it("tags the package in its own chat, in each new one and for each package", asy
   await vi.waitFor(() =>
     expect(host.mention.mock.calls.at(-1)).toEqual(tag("alice/swap")),
   );
+});
+
+it("names the account a chat runs on, adds a wallet to it and signs it out", async () => {
+  host.user = { id: "user-1" };
+  show(<TryAgent id="alice/helper" name="Helper" />);
+  const account = screen.getByRole("button", { name: /0x1234…abcd/ });
+  fireEvent.click(account);
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Add a wallet" }),
+  );
+  expect(host.addWallet).toHaveBeenCalledOnce();
+  fireEvent.click(account);
+  host.signOut.mockRejectedValueOnce(new Error("offline"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+  expect(await screen.findByText("Sign out failed. Try again.")).toBeVisible();
 });

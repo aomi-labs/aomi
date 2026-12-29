@@ -208,6 +208,7 @@ beforeEach(() => {
   fixture.text = "";
   fixture.items = [];
   fixture.wallets = [];
+  fixture.account = "acct-1";
   localStorage.clear();
   fixture.threadId = "thread-a";
   fixture.agents = ["aomi/main"];
@@ -827,6 +828,41 @@ describe("the Library's Use in chat", () => {
       capabilities: [{ kind: "package", id }],
     });
     expect(fixture.sent).toHaveLength(0);
+  });
+
+  it("keeps a waiting tag when the chat replaces its composer", async () => {
+    const thread = fixture.threadId;
+    fixture.items = [];
+    const view = render(<Harness key="starting" />);
+    await act(async () =>
+      requestCapabilityMention(
+        { kind: "package", id: aave.id, thread },
+        fixture.frame,
+      ),
+    );
+    await act(async () => view.rerender(<Harness key="started" />));
+    expect(tags()).toHaveLength(0);
+    fixture.items = [aave];
+    await act(async () => view.rerender(<Harness key="started" />));
+    expect(tags()).toHaveLength(1);
+    await act(async () => view.rerender(<Harness key="later" />));
+    expect(tags()).toHaveLength(0);
+  });
+
+  it("never gives a waiting tag to another account", async () => {
+    const thread = fixture.threadId;
+    fixture.items = [];
+    const view = render(<Harness key="starting" />);
+    await act(async () =>
+      requestCapabilityMention(
+        { kind: "package", id: aave.id, thread },
+        fixture.frame,
+      ),
+    );
+    fixture.account = "acct-2";
+    fixture.items = [aave];
+    await act(async () => view.rerender(<Harness key="started" />));
+    expect(tags()).toHaveLength(0);
   });
 
   it("keeps the original position key when the wallet list changes", async () => {

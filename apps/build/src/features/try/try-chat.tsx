@@ -4,20 +4,30 @@ import { Aomi, type AomiPackage } from "@aomi-labs/client";
 import { useAomiDisplayCache, useAomiRuntime } from "@aomi-labs/react";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import {
+  accountDisplayName,
   aomiButton,
   PackageNotice,
   PackageTile,
   requestCapabilityMention,
+  requestWalletPickerOpen,
+  signOutAndDisconnect,
   useAomiWalletKit,
   useWalletPicker,
   WalletPicker,
   WalletPickerProvider,
   WidgetScope,
 } from "@aomi-labs/widget/host-composition";
-import { AomiButton, LoadingRows, Notice } from "@aomi-labs/widget/controls";
+import {
+  AomiButton,
+  LoadingRows,
+  Menu,
+  Notice,
+} from "@aomi-labs/widget/controls";
 import {
   ArrowSquareOutIcon,
   PencilSimpleLineIcon,
+  SignOutIcon,
+  WalletIcon,
 } from "@aomi-labs/widget/icons";
 
 import { AomiAccount } from "@/components/aomi-account";
@@ -290,7 +300,7 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
     () => ({
       hideApiKey: true,
       hideNetwork: true,
-      hideWallet: false,
+      hideWallet: true,
       routing: subject.tag ? {} : { defaultAgent: subject.agent },
     }),
     [subject.agent, subject.tag],
@@ -301,8 +311,13 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
   );
   return (
     <div className="flex h-[calc(100dvh-16.5rem)] min-h-[480px] flex-col">
-      <header className="border-aomi-border flex h-12 shrink-0 items-center justify-between gap-3 border-b pr-2 pl-4">
-        <Dim>{subject.cost}</Dim>
+      <header className="border-aomi-border flex h-12 shrink-0 items-center justify-between gap-3 border-b px-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <AccountMenu />
+          <span className="truncate max-md:hidden">
+            <Dim>{subject.cost}</Dim>
+          </span>
+        </div>
         <div className="flex items-center gap-1">
           <AomiButton
             size="sm"
@@ -310,7 +325,7 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
             onClick={() => setChat((last) => last + 1)}
           >
             <PencilSimpleLineIcon />
-            New chat
+            <span className="max-md:sr-only">New chat</span>
           </AomiButton>
           <a
             href={href}
@@ -319,7 +334,7 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
             className={aomiButton({ size: "sm", variant: "ghost" })}
           >
             <ArrowSquareOutIcon />
-            Open in Chat
+            <span className="max-md:sr-only">Open in Chat</span>
           </a>
         </div>
       </header>
@@ -347,6 +362,37 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
         </AomiFrame.Root>
       </div>
     </div>
+  );
+}
+
+/** Whose Aomi account this chat runs on. */
+function AccountMenu() {
+  const wallet = useAomiWalletKit();
+  const [failed, setFailed] = useState(false);
+  const name = accountDisplayName(wallet.accountUser);
+  return (
+    <Menu
+      look="ghost"
+      label={`Aomi account ${name}`}
+      trigger={failed ? "Sign out failed. Try again." : name}
+      options={[
+        {
+          id: "wallet",
+          label: "Add a wallet",
+          leading: <WalletIcon />,
+          onSelect: () => requestWalletPickerOpen(),
+        },
+        {
+          id: "sign-out",
+          label: "Sign out",
+          leading: <SignOutIcon />,
+          onSelect: () => {
+            setFailed(false);
+            signOutAndDisconnect(wallet).catch(() => setFailed(true));
+          },
+        },
+      ]}
+    />
   );
 }
 

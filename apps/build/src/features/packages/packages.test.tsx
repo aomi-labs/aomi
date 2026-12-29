@@ -582,6 +582,20 @@ it("archives an agent only after asking, and offers to restore it", async () => 
   );
 });
 
+it("says in words why a package in use cannot be archived", async () => {
+  routes["GET /api/build/packages/trade"] = { body: packageFixture };
+  routes["PUT /api/build/packages/trade/archive"] = {
+    status: 409,
+    body: { code: "package_in_use", message: "It is used by alice/saver" },
+  };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Archive package" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  expect(await screen.findByText("It is used by alice/saver")).toBeVisible();
+});
+
 it("tries a live agent on its page and links to its own chat page", async () => {
   routes["GET /api/build/agents/dottie"] = { body: agentFixture };
   renderWithQueries(<AgentDetailView name="dottie" />);

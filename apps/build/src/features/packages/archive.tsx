@@ -5,6 +5,8 @@ import {
 } from "@aomi-labs/widget/controls";
 import { ArchiveIcon } from "@aomi-labs/widget/icons";
 
+import { HttpRequestError } from "@/lib/request-retry";
+
 import type { ReleaseKind } from "./client";
 import { useArchive } from "./hooks";
 
@@ -14,6 +16,12 @@ const WHAT = {
   package:
     "It leaves the Library and stops working in chats that added it. Its name, releases and history stay, and you can restore it here.",
 } satisfies Record<ReleaseKind, string>;
+
+/** A refusal says why in a sentence of its own; its code is for tools. */
+const said = (error: Error) =>
+  (error instanceof HttpRequestError &&
+    (error.body as { message?: string } | null)?.message) ||
+  error.message;
 
 /** The way to retire an agent or package without losing it. */
 export function ArchiveButton({
@@ -48,7 +56,7 @@ export function ArchiveButton({
         <ArchiveIcon />
         Archive {kind}
       </AomiButton>
-      {archive.error ? <Notice>{archive.error.message}</Notice> : null}
+      {archive.error ? <Notice>{said(archive.error)}</Notice> : null}
       {dialog}
     </div>
   );
@@ -76,10 +84,11 @@ export function ArchivedNotice({
         </AomiButton>
       }
     >
-      {archive.error?.message ??
-        (kind === "agent"
+      {archive.error
+        ? said(archive.error)
+        : kind === "agent"
           ? "Archived. No one can chat with this agent."
-          : "Archived. No one can use this package.")}
+          : "Archived. No one can use this package."}
     </Notice>
   );
 }
