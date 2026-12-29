@@ -19,6 +19,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { workflowError, type Ask } from "./ask";
 import {
+  ClampedText,
   ConditionProgram,
   Dialog,
   Disclosure,
@@ -159,13 +160,19 @@ export function ScheduleDetail({
     latest &&
     latest.status !== "review" &&
     !requiresDecision(latest) &&
+    latest.summary &&
     latest.summary !== task.inline_text &&
     (runs.find((run) => run.thread_id === latest.thread_id) ?? latest);
   return (
     <Dialog
       depth={1}
       title={title || "Schedule"}
-      description={<State {...scheduleStatus(task)} />}
+      description={
+        <span className="flex flex-wrap items-center gap-x-2">
+          <State {...scheduleStatus(task)} />
+          {!condition && (cadence(task) ?? "Once")}
+        </span>
+      }
       leading={<Mark workflow={workflow} kind={task.action_kind} />}
       close={close}
       menu={
@@ -213,13 +220,13 @@ export function ScheduleDetail({
       {reason && <Notice tone="warning">{reason.text}</Notice>}
       {error && <Notice>{error}</Notice>}
       <Plan>
-        <PlanStep label="Starts" icon={<TriggerIcon kind={task.kind} />}>
-          <Statement detail={condition && repeats(task.condition_recurring)}>
-            {condition
-              ? whenCondition(task.condition_summary)
-              : (cadence(task) ?? "Once")}
-          </Statement>
-        </PlanStep>
+        {condition && (
+          <PlanStep label="Starts" icon={<TriggerIcon kind={task.kind} />}>
+            <Statement detail={repeats(task.condition_recurring)}>
+              {whenCondition(task.condition_summary)}
+            </Statement>
+          </PlanStep>
+        )}
         <PlanStep
           icon={<KindIcon kind={task.action_kind} size={16} />}
           label={
@@ -237,9 +244,7 @@ export function ScheduleDetail({
             }
           >
             {!task.workflow_id ? (
-              <p className="max-h-40 overflow-y-auto whitespace-pre-wrap">
-                {task.inline_text ?? task.intent}
-              </p>
+              <ClampedText>{task.inline_text ?? task.intent}</ClampedText>
             ) : workflow ? (
               <button
                 type="button"

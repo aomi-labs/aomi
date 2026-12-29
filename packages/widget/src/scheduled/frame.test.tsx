@@ -2072,3 +2072,36 @@ it("names a schedule's run only when its workflow has several", async () => {
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(await screen.findByText("Treasury")).toBeVisible();
 });
+
+it("names the schedule once and opens a long prompt with Show all", async () => {
+  // jsdom has no layout: a clamped paragraph is 60px of 200.
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(60);
+  try {
+    const prompt =
+      "Check every stablecoin position and report the best market.";
+    runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
+    openWorkflows(workflow, [
+      {
+        ...job,
+        last_run: null,
+        inline_text: prompt,
+        recurrence_seconds: 300,
+        trigger_at: 10,
+      },
+    ]);
+    fireEvent.click(await screen.findByText("Scheduled"));
+    fireEvent.click(await screen.findByText("Track price"));
+    const dialog = within(screen.getByRole("dialog", { name: "Track price" }));
+    expect(dialog.getByText("Every 5 minutes")).toBeVisible();
+    expect(dialog.queryByText("Starts")).toBeNull();
+    const text = dialog.getByText(prompt);
+    expect(text).toHaveClass("line-clamp-3", "font-normal");
+    fireEvent.click(dialog.getByRole("button", { name: "Show all" }));
+    expect(text).not.toHaveClass("line-clamp-3");
+    fireEvent.click(dialog.getByRole("button", { name: "Show less" }));
+    expect(text).toHaveClass("line-clamp-3");
+  } finally {
+    vi.restoreAllMocks();
+  }
+});

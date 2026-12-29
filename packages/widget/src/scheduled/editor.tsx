@@ -211,7 +211,7 @@ export function Write({
       />
       <Field label="Instructions">
         <textarea
-          className={cn(fieldClass, "min-h-32 resize-y")}
+          className={cn(fieldClass, "field-sizing-content min-h-60 resize-y")}
           ref={editor}
           value={body}
           maxLength={8000}
