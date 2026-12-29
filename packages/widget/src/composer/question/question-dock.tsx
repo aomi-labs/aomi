@@ -24,6 +24,10 @@ export type QuestionReply = {
   placeholder: string;
   setText: (text: string) => void;
   isDisabled: boolean;
+  /** The composer is the only way to answer: it takes the cursor, and its one
+   * round button sends as soon as there is something to send. */
+  typed: boolean;
+  canSubmit: boolean;
   submit: () => void;
 };
 
@@ -122,6 +126,17 @@ function Question({
           q.decimals,
         )
       : null;
+  const last = step === fields.length - 1;
+  const busy =
+    sending ||
+    Boolean(runtime.isStopping) ||
+    runtime.actionAttempts.get(action.id)?.state === "responding";
+  const invalid =
+    answers[step] === undefined &&
+    (field.required || Boolean(String(drafts[step] ?? "").trim()));
+  // A typed answer is sent from the composer, so its question has no buttons
+  // of its own between the words and the input.
+  const typed = written && textField;
   const reply = written
     ? {
         value: textField ? String(drafts[step] ?? "") : (replies[step] ?? ""),
@@ -132,17 +147,14 @@ function Question({
             : "Or write your own answer…",
         setText: (value: string) =>
           textField ? update(value) : setReplies({ ...replies, [step]: value }),
+        typed,
+        // An optional step of several can be passed with nothing written.
+        canSubmit: typed
+          ? current !== undefined || (fields.length > 1 && !field.required)
+          : Boolean(replies[step]?.trim()),
         submit: () => void send(false),
       }
     : undefined;
-  const invalid =
-    answers[step] === undefined &&
-    (field.required || Boolean(String(drafts[step] ?? "").trim()));
-  const last = step === fields.length - 1;
-  const busy =
-    sending ||
-    Boolean(runtime.isStopping) ||
-    runtime.actionAttempts.get(action.id)?.state === "responding";
 
   async function send(skip: boolean) {
     if (!present || busy || (!skip && invalid)) return;
@@ -169,6 +181,18 @@ function Question({
       setSending(false);
     }
   }
+
+  const skip = (
+    <AomiButton
+      variant="ghost"
+      size="sm"
+      className={cn(typed && "text-aomi-muted -my-1")}
+      disabled={busy}
+      onClick={() => void send(true)}
+    >
+      {fields.length > 1 ? "Skip all" : "Skip"}
+    </AomiButton>
+  );
 
   return (
     <>
@@ -221,8 +245,21 @@ function Question({
                   {step + 1} of {fields.length}
                 </span>
               )}
-              <FoldCaret open={!collapsed} className="size-4" />
+              {!typed && <FoldCaret open={!collapsed} className="size-4" />}
             </button>
+            {typed && (
+              <>
+                {skip}
+                {/* The title is the control; this is the same press. */}
+                <span
+                  aria-hidden
+                  className="cursor-pointer"
+                  onClick={() => fold(!collapsed)}
+                >
+                  <FoldCaret open={!collapsed} className="size-4" />
+                </span>
+              </>
+            )}
           </div>
           <Fold open={!collapsed} keep clip="-mx-3.5 px-3.5">
             {/* Rows reach past the text on both sides, so their words share the
@@ -254,13 +291,18 @@ function Question({
                 className={cn(
                   "min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain pb-1 [scrollbar-width:none]",
                   field.description && !scope ? "mt-1" : "mt-3.5",
+                  typed &&
+                    !field.description &&
+                    !field.options?.length &&
+                    "hidden",
                 )}
               >
                 <div className="px-3.5">
                   {field.description && (
                     <p
                       className={cn(
-                        "type-meta text-aomi-muted mb-3",
+                        "type-meta text-aomi-muted",
+                        (!typed || field.options?.length) && "mb-3",
                         // Under the title, which the back button moves over.
                         step > 0 && "pl-9",
                       )}
@@ -278,44 +320,39 @@ function Question({
                 </div>
               </m.fieldset>
               {error && <Notice className="mx-3.5 mt-2">{error}</Notice>}
-              <div className="mt-3 flex items-center gap-1 px-3.5">
-                <span className="type-meta text-aomi-muted mr-auto min-w-0 [overflow-wrap:anywhere]">
-                  {reply?.value.trim() && current === undefined ? (
-                    "Message only"
-                  ) : remaining && q ? (
-                    <span
-                      className="flex items-center gap-1"
-                      title={remaining + " " + q.token}
-                    >
-                      <WalletIcon className="size-3.5 shrink-0" />
-                      {shownAmount(remaining)} {q.token} left
-                    </span>
-                  ) : !field.required ? (
-                    "Optional"
-                  ) : field.field_type === "multi_select" ? (
-                    "Select one or more"
-                  ) : field.field_type === "split" ? (
-                    "Choose a split"
-                  ) : null}
-                </span>
-                <AomiButton
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void send(true)}
-                >
-                  {fields.length > 1 ? "Skip all" : "Skip"}
-                </AomiButton>
-                <AomiButton
-                  variant="primary"
-                  size="sm"
-                  busy={busy}
-                  disabled={invalid}
-                  onClick={() => void send(false)}
-                >
-                  {last ? "Continue" : "Next"}
-                </AomiButton>
-              </div>
+              {!typed && (
+                <div className="mt-3 flex items-center gap-1 px-3.5">
+                  <span className="type-meta text-aomi-muted mr-auto min-w-0 [overflow-wrap:anywhere]">
+                    {reply?.value.trim() && current === undefined ? (
+                      "Message only"
+                    ) : remaining && q ? (
+                      <span
+                        className="flex items-center gap-1"
+                        title={remaining + " " + q.token}
+                      >
+                        <WalletIcon className="size-3.5 shrink-0" />
+                        {shownAmount(remaining)} {q.token} left
+                      </span>
+                    ) : !field.required ? (
+                      "Optional"
+                    ) : field.field_type === "multi_select" ? (
+                      "Select one or more"
+                    ) : field.field_type === "split" ? (
+                      "Choose a split"
+                    ) : null}
+                  </span>
+                  {skip}
+                  <AomiButton
+                    variant="primary"
+                    size="sm"
+                    busy={busy}
+                    disabled={invalid}
+                    onClick={() => void send(false)}
+                  >
+                    {last ? "Continue" : "Next"}
+                  </AomiButton>
+                </div>
+              )}
             </div>
           </Fold>
         </div>

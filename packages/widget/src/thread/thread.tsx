@@ -45,7 +45,10 @@ import { ReportCard } from "@/scheduled/cards";
 import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { workLimitNotice } from "./notice-codes";
 import { expandPositions } from "@/composer/capability-composer/positions";
-import { QuestionDock } from "@/composer/question/question-dock";
+import {
+  QuestionDock,
+  type QuestionReply,
+} from "@/composer/question/question-dock";
 import { TooltipIconButton } from "./tooltip-icon-button";
 
 import {
@@ -942,13 +945,14 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
             <ComposerInput
               reply={reply}
               placeholder={reply?.placeholder ?? placeholder}
+              autoFocus={reply?.typed}
               className={cn(
                 "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",
                 // On the question's left edge while it answers one.
                 reply ? "px-5" : "px-4",
               )}
             />
-            <ComposerAction answering={reply && Boolean(reply.value.trim())} />
+            <ComposerAction reply={reply} />
             <ComposerSafetyStatus />
           </ComposerPrimitive.Root>
         )}
@@ -1052,7 +1056,8 @@ const CapabilityPickerButton: FC = () => {
   );
 };
 
-const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
+const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
+  const answering = reply?.canSubmit;
   const composerControl = useComposerControl();
   const onboarding = useOnboarding();
   const aomiRuntime = useOptionalAomiRuntime();
@@ -1076,7 +1081,9 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
     hasText &&
     aomiRuntime?.turnState === "processing" &&
     !aomiRuntime.isSubmitting;
-  const stop = running && !followUp;
+  // A question answered by typing has one button: Stop turns into Send.
+  const answer = reply?.typed && answering;
+  const stop = running && !followUp && !answer;
 
   return (
     <div className="aui-composer-action-wrapper relative mx-1 mt-2 mb-3 flex min-h-[38px] items-center gap-1">
@@ -1096,18 +1103,21 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
       {(!composerControl.enabled || onboarding) && <div className="flex-1" />}
 
       <div className="flex shrink-0 items-center">
-        {(answering === undefined || running) && (
+        {(answering === undefined || running || answer) && (
           <SendButton
             stop={stop}
             stopping={Boolean(aomiRuntime?.isStopping)}
             disabled={
               stop
                 ? false
-                : !canSend ||
-                  Boolean(hostError) ||
-                  committingSafety ||
-                  Boolean(composerControl.sendDisabled)
+                : answer
+                  ? reply.isDisabled
+                  : !canSend ||
+                    Boolean(hostError) ||
+                    committingSafety ||
+                    Boolean(composerControl.sendDisabled)
             }
+            {...(answer && { "aria-label": "Submit answer" })}
             title={stop ? undefined : (hostError ?? undefined)}
             onClick={
               stop
@@ -1119,7 +1129,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
             }
           />
         )}
-        {answering && (
+        {answering && !answer && (
           <SendButton
             aria-label="Submit answer"
             disabled={Boolean(aomiRuntime?.isStopping)}

@@ -365,7 +365,7 @@ describe("thread rendering under live runtime updates", () => {
     },
   );
 
-  it("keeps Stop available for unanswered questions even with a draft reply", () => {
+  it("turns Stop into Send while a typed answer is written", () => {
     const cancelGeneration = vi.fn();
     const respondToAction = vi.fn();
     const view = render(
@@ -405,10 +405,13 @@ describe("thread rendering under live runtime updates", () => {
     );
     const stop = () => view.getByRole("button", { name: "Stop generating" });
     expect(stop()).toBeEnabled();
-    fireEvent.change(view.getByLabelText("Reply"), {
-      target: { value: "Wait" },
-    });
+    const write = (value: string) =>
+      fireEvent.change(view.getByLabelText("Reply"), { target: { value } });
+    write("Wait");
     expect(view.getByRole("button", { name: "Submit answer" })).toBeEnabled();
+    expect(view.queryByRole("button", { name: "Stop generating" })).toBeNull();
+    write("");
+    expect(view.queryByRole("button", { name: "Submit answer" })).toBeNull();
     fireEvent.click(stop());
     expect(cancelGeneration).toHaveBeenCalledTimes(1);
     expect(respondToAction).not.toHaveBeenCalled();
