@@ -1,5 +1,10 @@
 # @aomi-labs/widget
 
+## 6.0.62
+
+- Show token logos in the "$" list again. They had lost their size there and stayed invisible.
+- Show logos sooner when tagging with "$" or "@". Common tokens load when the composer is focused and package logos when "@" opens. A logo still on its way shows a faint disc instead of an empty space, and a bare "$" lists its tokens without a pause.
+
 ## 6.0.61
 
 - Show a vault position's deposit once. The rows that repeated it as vault shares and a share price are gone; for a vault token we have no name for, they showed a raw address.
