@@ -188,12 +188,14 @@ describe("expired guest sessions", () => {
       let runtime!: ReturnType<typeof useRuntimeOrchestrator>;
       let threads!: ThreadContext;
       const rotated = vi.fn();
+      const restore = vi.fn();
       function Capture() {
         threads = useThreadContext();
         runtime = useRuntimeOrchestrator(client, {
           getUserState: () => ({}),
           getTarget: () => ({ mode: "auto" }),
           onGuestExpired: rotated,
+          onGuestRetryFailed: restore,
         });
         return null;
       }
@@ -220,7 +222,7 @@ describe("expired guest sessions", () => {
         await act(async () => {
           await expect(
             runtime.sendMessage("renewed anonymous prompt", "old-chat"),
-          ).rejects.toMatchObject({ code: "guest_identity_changed" });
+          ).rejects.toMatchObject({ code: "guest_chat_denied" });
         });
       else
         await act(() =>
@@ -244,6 +246,9 @@ describe("expired guest sessions", () => {
       expect(threads.allThreadsMetadata.size).toBe(1);
       expect(threads.getThreadMetadata(newId)?.control).toEqual(control);
       expect(rotated).toHaveBeenCalledOnce();
+      if (rejectFresh)
+        expect(restore).toHaveBeenCalledWith(newId, "renewed anonymous prompt");
+      else expect(restore).not.toHaveBeenCalled();
       expect(runtime.sessionManager.get("old-chat")).toBeUndefined();
       if (!rejectFresh)
         expect(JSON.stringify(runtime.snapshot.events)).toContain(
@@ -252,7 +257,7 @@ describe("expired guest sessions", () => {
       expect(JSON.stringify(runtime.snapshot.events)).not.toContain(
         "original anonymous conversation",
       );
-      expect(subject).toBe(rejectFresh ? 3 : 2);
+      expect(subject).toBe(2);
       view.unmount();
     },
   );

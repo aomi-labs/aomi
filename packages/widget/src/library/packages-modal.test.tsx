@@ -75,6 +75,7 @@ function installBackend(
   let account = "acct-1";
   const calls: Call[] = [];
   const listQueries: string[] = [];
+  let listGate = Promise.resolve();
   const choiceQueries: string[] = [];
   const update = (id: number, change: Partial<AomiPackage>) => {
     rows = rows.map((row) =>
@@ -111,6 +112,7 @@ function installBackend(
         return Response.json({ error: "account_changed" }, { status: 409 });
       if (url.pathname === "/api/account/packages") {
         listQueries.push(url.search);
+        await listGate;
         return Response.json(catalog(rows));
       }
       if (url.pathname === "/api/account/packages/activate") {
@@ -178,6 +180,12 @@ function installBackend(
     writes: () => calls.filter((call) => call.method !== "GET"),
     reads: () =>
       calls.filter((call) => call.path === "/api/account/packages").length,
+    /** Holds the next list answers until the returned function is called. */
+    holdList: () => {
+      let release = () => {};
+      listGate = new Promise((resolve) => (release = resolve));
+      return release;
+    },
     setRows: (next: AomiPackage[]) => {
       rows = next;
     },
@@ -1310,6 +1318,69 @@ describe("packages modal", () => {
     expect(backend.choiceQueries).toEqual([
       "?thread_id=saved-chat&account=acct-1",
     ]);
+  });
+
+  describe("opened in a second chat, before that chat's own rows arrive", () => {
+    const inChat = (id: string) => {
+      host.runtime = { currentThreadId: id, isRemoteThread: () => true };
+    };
+    const library = (open: boolean) =>
+      open ? <PackagesModal onClose={() => undefined} /> : null;
+    const skeleton = () =>
+      screen.queryByRole("status", { name: "Loading library" });
+
+    /** Reads the Library in chat "one", then opens it in chat "two". */
+    async function openSecond(backend: ReturnType<typeof installBackend>) {
+      inChat("one");
+      const view = render(library(true), { wrapper: AccountOverviewFixture });
+      await screen.findByLabelText("Open Jupiter details");
+      view.rerender(library(false));
+      const release = backend.holdList();
+      inChat("two");
+      view.rerender(library(true));
+      return { view, release };
+    }
+
+    it("shows the rows already read, then its own", async () => {
+      const backend = installBackend([VERIFIED]);
+      const { release } = await openSecond(backend);
+      expect(skeleton()).toBeNull();
+      expect(screen.getByLabelText("Open Jupiter details")).toBeTruthy();
+      expect(backend.listQueries).toEqual(["?thread_id=one", "?thread_id=two"]);
+
+      backend.setRows([PRIVATE_ON]);
+      await act(async () => release());
+      expect(
+        await screen.findByLabelText("Open Secret Tool details"),
+      ).toBeTruthy();
+      expect(screen.queryByLabelText("Open Jupiter details")).toBeNull();
+    });
+
+    it("sends a change made meanwhile to that chat", async () => {
+      const backend = installBackend([VERIFIED]);
+      const { release } = await openSecond(backend);
+      actOn("Jupiter", "Turn off");
+      await waitFor(() =>
+        expect(backend.choiceQueries).toEqual([
+          "?thread_id=two&account=acct-1",
+        ]),
+      );
+      await act(async () => release());
+      await footerAction("Jupiter", "Turn on");
+    });
+
+    it("never shows them to another account", async () => {
+      const backend = installBackend([VERIFIED]);
+      const { view, release } = await openSecond(backend);
+      backend.signIn("acct-2");
+      await act(async () =>
+        seedAccountOverview({ user: { user_id: "acct-2" } }),
+      );
+      view.rerender(library(true));
+      expect(skeleton()).toBeTruthy();
+      expect(screen.queryByLabelText("Open Jupiter details")).toBeNull();
+      await act(async () => release());
+    });
   });
 
   it("offers a guest Retry when the public read fails", async () => {

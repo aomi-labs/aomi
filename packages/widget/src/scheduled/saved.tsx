@@ -30,7 +30,7 @@ import { Menu } from "@/ui/aomi/menu";
 import type { Ask } from "./ask";
 import { LedgerRow, State } from "./ledger";
 import { Mark } from "./mark";
-import { cadence, runState } from "./model";
+import { cadence, mainRun, runKind, runState, runText } from "./model";
 import { When } from "./when";
 
 const templates = [
@@ -184,7 +184,8 @@ export function Saved({
                 (t) => t.workflow_id === w.id && !t.retired && !t.paused,
               ),
             );
-            const script = w.kind === "script";
+            const main = mainRun(w);
+            const script = runKind(main) === "script";
             const Kind = script ? CodeIcon : FileTextIcon;
             return (
               <LedgerRow
@@ -199,7 +200,7 @@ export function Saved({
                     </span>
                     <span className="truncate">
                       {w.description?.trim() ||
-                        (script ? "Runs without an agent" : w.body)}
+                        (script ? "Runs without an agent" : runText(w, main))}
                     </span>
                   </>
                 }
@@ -226,11 +227,16 @@ export function Saved({
                     )}
                   </>
                 }
-                action={{
-                  label: "Run " + w.name,
-                  icon: <PlayIcon />,
-                  run: () => launch(w),
-                }}
+                action={
+                  // Several runs are chosen from on the workflow's own page.
+                  w.runs.length === 1
+                    ? {
+                        label: "Run " + w.name,
+                        icon: <PlayIcon />,
+                        run: () => launch(w),
+                      }
+                    : undefined
+                }
                 open={() => view(w)}
               />
             );

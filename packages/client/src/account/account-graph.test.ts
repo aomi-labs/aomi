@@ -96,14 +96,23 @@ it("posts reviewed workflows, read conditions and pause changes through the acco
   });
   const draft = {
     name: "Brief",
-    kind: "instructions" as const,
-    body: "Check my holdings",
-    inputs: [],
     description: "Daily summary",
+    files: [{ path: "main.md", text: "Check my holdings" }],
+    runs: [
+      {
+        name: "main",
+        file: "main.md",
+        about: "",
+        inputs: [],
+        packages: [],
+        can_trade: false,
+      },
+    ],
   };
-  const binding = { version: 2, inputs: {}, permission: "read" as const };
+  const binding = { version: 2, run: "main", inputs: {} };
   const watch = {
     ...binding,
+    automatic_signer: "0xabc",
     condition: {
       program: "return balance > 0",
       summary: "Balance is above zero",

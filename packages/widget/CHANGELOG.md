@@ -1,5 +1,25 @@
 # @aomi-labs/widget
 
+## 6.0.65
+
+- Give popups three sizes. Token and position details use two columns on a computer, with a taller price chart and nothing behind tabs. On a phone they keep their tabs. Workflows and Hidden tokens are wider and fill a phone's screen.
+- Show a schedule's timing beside its status and its prompt once, cut to three lines with Show all. Scripts open in full, and the instructions box starts taller and grows as you type.
+- Cut long popup titles to two lines. Wider popups put their buttons at the right.
+
+## 6.0.64
+
+- Open the Library in another chat at once: the packages already loaded for the account show while that chat's own list refreshes. The extra package read at startup is gone, since the open chat already makes its own.
+- Give the Library a loading state in the shape of the loaded page, with the networks and the details panel in place, so nothing moves when the packages arrive.
+
+## 6.0.63
+
+- Show token logos in the "$" list again. They had lost their size there and stayed invisible.
+- Show logos sooner when tagging with "$" or "@". Common tokens load when the composer is focused and package logos when "@" opens. A logo still on its way shows a faint disc instead of an empty space, and a bare "$" lists its tokens without a pause.
+
+## 6.0.62
+
+- Show a vault position's deposit once. The rows that repeated it as vault shares and a share price are gone; for a vault token we have no name for, they showed a raw address.
+
 ## 6.0.60
 
 - Answer a typed question straight from the composer: the cursor is already in it, Stop turns into Send as you write, and Skip sits beside the title. The Skip and Continue row between the question and the input is gone. Questions with choices, amounts or splits keep their buttons.

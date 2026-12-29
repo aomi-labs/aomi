@@ -19,6 +19,8 @@ const RowMark = createContext<((state: MarkState) => void) | undefined>(
 export function useRowMark(state: MarkState) {
   const show = useContext(RowMark);
   useEffect(() => show?.(state), [show, state]);
+  // A quick reply can lose its trace in the same render that completes it.
+  useEffect(() => () => show?.("idle"), [show]);
 }
 
 /** Reserve the avatar gutter only while a mobile reader pulls a turn right. */

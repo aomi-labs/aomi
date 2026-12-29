@@ -60,7 +60,7 @@ describe("hidden tokens sheet", () => {
     expect(
       within(body).getAllByRole("button", { expanded: false }),
     ).toHaveLength(60);
-    expect(within(body).getByText("+11,993 more unverified")).toBeTruthy();
+    expect(body).toHaveAccessibleName("Unverified: 12,000");
   });
 
   it("pages only the selected wallet and searches beyond the loaded rows, with undo", async () => {
@@ -103,7 +103,9 @@ describe("hidden tokens sheet", () => {
       limit: 60,
     });
     expect(within(body).queryByText("U60")).toBeNull();
-    const region = within(body).getByRole("region");
+    // The popup's own body scrolls. The list has no scroller inside it.
+    const region = body;
+    expect(within(body).queryByRole("region")).toBeNull();
     Object.defineProperty(region, "clientHeight", {
       value: 1000,
       configurable: true,
@@ -169,6 +171,31 @@ describe("hidden tokens sheet", () => {
     fireEvent.click(restore);
     await within(body).findByRole("button", { name: "Undo" });
     expect(chooseToken).toHaveBeenCalledWith(item.token, null);
+  });
+
+  it("draws more dust as the popup scrolls", () => {
+    const dust = tokenGroups(
+      Array.from({ length: 70 }, (_, i) => ({
+        ...base,
+        token: {
+          ...base.token,
+          address: `0x${i}`,
+          group: `d${i}`,
+          symbol: `D${i}`,
+          usd: 0.001,
+          amount: 1,
+        },
+      })),
+    );
+    sheet({ initialTab: "dust", dustTokens: dust });
+    const body = screen.getByTestId("portfolio-hidden-sheet");
+    expect(within(body).getAllByText(/^D\d+$/)).toHaveLength(60);
+    Object.defineProperty(body, "clientHeight", { value: 300 });
+    Object.defineProperty(body, "scrollHeight", { value: 1000 });
+    fireEvent.scroll(body, { target: { scrollTop: 200 } });
+    expect(within(body).getAllByText(/^D\d+$/)).toHaveLength(60);
+    fireEvent.scroll(body, { target: { scrollTop: 640 } });
+    expect(within(body).getAllByText(/^D\d+$/)).toHaveLength(70);
   });
 
   it("lists dust with its value and no search", () => {

@@ -4,7 +4,8 @@ import { useAomiDisplayCache } from "@aomi-labs/react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { normalizeSolanaCluster, type CapabilityHint } from "@aomi-labs/client";
 import { useAomi } from "@/account/transport";
-import { useHostAsset } from "@/lib/widget-storage";
+import { useHostAsset, useHostOrigin } from "@/lib/widget-storage";
+import { markUrl, usePreloadMarks } from "@/icons/package-mark";
 import { TokenIcon } from "@/icons/token-icon";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";
@@ -220,6 +221,8 @@ export function useTokenResults(
       return;
     }
     const controller = new AbortController();
+    // Nothing typed yet: nothing to wait for.
+    const pause = q ? debounceMs : 0;
     const timer = setTimeout(() => {
       search({ q, chain, limit: TOKEN_SEARCH_LIMIT }, controller.signal).then(
         (results) => {
@@ -238,7 +241,7 @@ export function useTokenResults(
             setAnswer({ key, items: [], failed: true });
         },
       );
-    }, debounceMs);
+    }, pause);
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -251,18 +254,53 @@ export function useTokenResults(
   return { items: answer.items, status: answer.failed ? "failed" : "ready" };
 }
 
+/** What a bare "$" lists: the registry's most used tokens, asked for once. */
+function useCommonTokens() {
+  const aomi = useAomi();
+  const client = useAomiDisplayCache()?.client ?? standalone;
+  const origin = useHostOrigin();
+  return useCallback(
+    () =>
+      client.fetchQuery({
+        queryKey: ["common-tokens", origin],
+        queryFn: () =>
+          aomi.raw
+            .searchTokens({ q: "", limit: TOKEN_SEARCH_LIMIT })
+            .then(parseTokenSearch),
+        staleTime: 5 * 60_000,
+      }),
+    [aomi, client, origin],
+  );
+}
+
+/** Gets a bare "$" and its marks ready while the person starts typing. */
+export function usePrepareTokens() {
+  const common = useCommonTokens();
+  const preload = usePreloadMarks();
+  return useCallback(() => {
+    common().then(
+      (rows) => preload(rows.map(({ icon }) => markUrl(icon ?? undefined))),
+      // Opening "$" asks again and shows its own failure.
+      () => {},
+    );
+  }, [common, preload]);
+}
+
 /** `useTokenResults` against the backend's token search. */
 export function useTokenSearch(
   query: string | null,
   chain: string | undefined,
 ): TokenSearchState {
   const aomi = useAomi();
+  const common = useCommonTokens();
   const search = useCallback<TokenSearch>(
     ({ q, chain, limit }, signal) =>
-      aomi.raw
-        .searchTokens({ q, chain, limit }, { signal })
-        .then(parseTokenSearch),
-    [aomi],
+      q || chain
+        ? aomi.raw
+            .searchTokens({ q, chain, limit }, { signal })
+            .then(parseTokenSearch)
+        : common(),
+    [aomi, common],
   );
   return useTokenResults(query, chain, search);
 }

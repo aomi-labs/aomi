@@ -193,6 +193,7 @@ export function AomiSheet(input: {
     children: ReactNode;
     onClose?: () => void;
     backdrop?: boolean;
+    size?: SheetSize;
     fullMobile?: boolean;
     className?: string;
 }): JSX.Element;

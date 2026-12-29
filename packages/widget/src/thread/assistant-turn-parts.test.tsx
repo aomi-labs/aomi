@@ -117,6 +117,7 @@ vi.mock("./working-trace-rows", async (importOriginal) => ({
   prefersReducedMotion: () => true,
 }));
 
+import { AssistantMessageRow } from "./assistant-message-row";
 import { AssistantTurnParts, turnParts } from "./assistant-turn-parts";
 
 afterEach(cleanup);
@@ -967,4 +968,28 @@ it("keeps earlier work under one child when it resumes, without folding across a
       ],
     }).traceItems.map((x) => x.kind),
   ).toEqual(["agent", "note", "agent"]);
+});
+
+it("rests the mark when a quick reply gets its id and its answer at once", () => {
+  state.includeTool = false;
+  state.messageId = "placeholder";
+  const row = () => (
+    <AssistantMessageRow showMark>
+      <AssistantTurnParts />
+    </AssistantMessageRow>
+  );
+  const view = render(row());
+  const mark = () =>
+    view.container
+      .querySelector(".aui-assistant-message-row > .aui-living-mark")!
+      .getAttribute("data-state");
+  expect(mark()).toBe("work");
+  Object.assign(state, {
+    messageId: "turn:turn-1",
+    running: false,
+    turnState: "complete",
+    answerText: "Hey!",
+  });
+  view.rerender(row());
+  expect(mark()).toBe("idle");
 });

@@ -1,3 +1,5 @@
+import postcss from "postcss";
+
 /** Scope the compiled Tailwind output, including reset, tokens and animation names. */
 export function scopePackageCss(root) {
   const names = new Map();
@@ -69,6 +71,23 @@ export function scopePackageCss(root) {
     rule.params = rule.params.replace(/--tw-/g, "--aomi-tw-");
   });
   // Unlayered host element rules must not outrank our scoped reset and utilities.
+  // Without layers only source order is left, so first put each layer's blocks
+  // together, in the declared order: a later `base` block stays below utilities.
+  const layers = new Map();
+  let start;
+  root.each((node) => {
+    if (node.type !== "atrule" || node.name !== "layer") return;
+    for (const name of postcss.list.comma(node.params))
+      if (!layers.has(name)) layers.set(name, []);
+    if (!node.nodes) return;
+    start ??= node;
+    layers.get(node.params).push(node);
+  });
+  if (start) {
+    const anchor = postcss.comment({ text: "layers" });
+    start.before(anchor);
+    anchor.replaceWith(...[...layers.values()].flat());
+  }
   root.walkAtRules("layer", (rule) => {
     if (rule.nodes) rule.replaceWith(...rule.nodes);
     else rule.remove();

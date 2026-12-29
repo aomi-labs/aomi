@@ -30,3 +30,34 @@ Recover saved wallet reports after a lost response so confirmed transactions don
 Request a fresh signature on manual retry after the server rejects a changed message.
 
 `AomiFrame.Root` takes `page` and `onPageChange`, so a host can put the open page in its URL. They replace `usePortfolioNavigation` from `@aomi-labs/widget/host-composition`.
+
+**Breaking (client).** A `Workflow` is a folder: `files` and the `runs` that start them replace `kind`, `intent`, `body`, `inputs`, `packages` and `digests`. `WorkflowBinding` takes the `run` to start instead of `permission`, and a schedule signs without asking only with an `automatic_signer`, which replaces `wallet`. `condition_packages` and a condition's `packages` are gone.
+
+```ts
+// before
+await account.saveWorkflow({
+  name,
+  description,
+  kind: "instructions",
+  body,
+  inputs: [],
+});
+await account.runWorkflow(id, { version, inputs: {}, permission: "read" });
+// after
+await account.saveWorkflow({
+  name,
+  description,
+  files: [{ path: "main.md", text: body }],
+  runs: [
+    {
+      name: "main",
+      file: "main.md",
+      about: "",
+      inputs: [],
+      packages: [],
+      can_trade: false,
+    },
+  ],
+});
+await account.runWorkflow(id, { version, run: "main", inputs: {} });
+```

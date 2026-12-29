@@ -135,6 +135,35 @@ describe("interactive guest preparation", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps a rejected widget guest on the first send and the next attempt", async () => {
+    vi.stubGlobal("location", { origin: "https://vendor.example" });
+    const fetch = vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith("/api/auth/guest")
+        ? Response.json({
+            access_token: "aomi_wst_guest",
+            user: { id: "guest" },
+          })
+        : Response.json({ error: { code: "invalid_token" } }, { status: 401 }),
+    );
+    const guest = createGuestSessionProvider({ baseUrl: origin, fetch });
+    await guest.prepare!();
+    const authorized = wrapFetchWithPublicApiAuthorization({
+      baseUrl: origin,
+      fetch,
+      guest,
+    });
+    for (let send = 0; send < 2; send++)
+      await expect(
+        authorized(origin + "/v1/agent/chat", {
+          method: "POST",
+          headers: { "x-session-id": "chat" },
+        }),
+      ).rejects.toMatchObject({ code: "guest_chat_denied", retryable: false });
+    expect(
+      fetch.mock.calls.map(([url]) => new URL(String(url)).pathname),
+    ).toEqual(["/api/auth/guest", "/v1/agent/chat", "/v1/agent/chat"]);
+  });
+
   it("refuses to resend a chat request under a renewed guest", async () => {
     vi.stubGlobal("location", { origin: "https://vendor.example" });
     let subject = 0;
