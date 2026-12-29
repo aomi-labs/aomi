@@ -108,7 +108,7 @@ export function DetailBody({
   if (!aside) return body;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,20rem)] gap-8">
-      <div>{body}</div>
+      <div className="flex flex-col">{body}</div>
       <div className="border-aomi-border flex flex-col gap-5 border-l pl-8">
         {aside}
       </div>

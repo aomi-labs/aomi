@@ -1,6 +1,6 @@
 # @aomi-labs/widget
 
-## 6.0.61
+## 6.0.62
 
 - Give popups three sizes. Token and position details use two columns on a computer, with a taller price chart and nothing behind tabs. On a phone they keep their tabs. Workflows and Hidden tokens are wider and fill a phone's screen.
 - Show a schedule's timing beside its status and its prompt once, cut to three lines with Show all. Scripts open in full, and the instructions box starts taller and grows as you type.

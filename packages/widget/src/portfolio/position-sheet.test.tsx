@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, positionTitle } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
@@ -55,6 +62,35 @@ describe("position sheet", () => {
     expect(sheet.getByText("1.62")).toBeVisible();
     expect(sheet.getByText("aEthWETH")).toBeVisible();
     expect(sheet.getAllByText("MetaMask")).toHaveLength(1);
+  });
+
+  it("folds technical facts on a wide screen and lists them all on a phone", () => {
+    const technical = ["Position ID", "Source", "Block", "Oldest quote"];
+    const position = {
+      id: "0xabc",
+      block: 123,
+      legs: aave.position.legs.map((leg) => ({
+        ...leg,
+        price: {
+          usd: 1,
+          source: "defillama",
+          observed_at: 10,
+          change_24h: null,
+        },
+      })),
+    };
+    const phone = openPosition(position);
+    fireEvent.click(phone.getByRole("button", { name: "Details" }));
+    expect(phone.queryByRole("button", { name: "More details" })).toBeNull();
+    for (const name of technical) expect(phone.getByText(name)).toBeVisible();
+    cleanup();
+    widen();
+    const sheet = openPosition(position);
+    for (const name of ["Network", "Protocol", "Held as", "Updated"])
+      expect(sheet.getByText(name)).toBeVisible();
+    for (const name of technical) expect(sheet.queryByText(name)).toBeNull();
+    fireEvent.click(sheet.getByRole("button", { name: "More details" }));
+    for (const name of technical) expect(sheet.getByText(name)).toBeVisible();
   });
 
   it("shows a range with its assets and fees on a wide screen", () => {

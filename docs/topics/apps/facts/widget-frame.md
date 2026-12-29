@@ -172,7 +172,8 @@ React chat widget and for first-party host composition.
 - Portfolio also labels networks from the package catalog, including Gnosis
   and Unichain. A portfolio network does not imply wallet signing support.
 - From 768px token and position sheets show two columns and no tabs, except
-  Overview and What if on a perpetual. Below that they use tabs and default to
+  Overview and What if on a perpetual. The price chart fills its column, and
+  a position's technical facts sit behind More details. Below that they use tabs and default to
   Holdings except for ranges and quoted perpetual trades. For multiple wallets, the
   first view shows each wallet's share. A selected or sole wallet shows
   the split under Held on. Shares use listed dollar values and are omitted

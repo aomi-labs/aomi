@@ -72,6 +72,11 @@ const pointDate = (unix: number, span: PriceHistorySpan) =>
 const W = 360;
 const H = 88;
 
+/** The two-column plot fills what its column has left. Its own size is always
+ * the minimum, so it never makes the popup taller; the maximum keeps a long
+ * wallet list from stretching it. */
+const WIDE_PLOT = "min-h-[220px] max-h-[420px] flex-1";
+
 /**
  * The token's price, its 24h change, then the price over 7d, 30d or 1y from
  * the history endpoint. Moving the pointer (or a finger) across the chart
@@ -187,9 +192,10 @@ export function PriceBlock({
     </div>
   );
 
-  if (!asset) return compact && !price ? null : head;
+  if (!asset) return (compact || wide) && !price ? null : head;
   if (compact && !shown) return price ? head : null;
-  if (!shown && !failed.has(span))
+  const loading = !shown && !failed.has(span);
+  if (loading && !wide)
     return (
       <div className="flex flex-col gap-4">
         {head}
@@ -198,12 +204,7 @@ export function PriceBlock({
           aria-label="Loading price history"
           className={loadingIn}
         >
-          <LoadingLine
-            className={cn(
-              "rounded-control block w-full",
-              wide ? "h-[245px]" : "h-[148px]",
-            )}
-          />
+          <LoadingLine className="rounded-control block h-[148px] w-full" />
         </div>
       </div>
     );
@@ -219,6 +220,37 @@ export function PriceBlock({
       options={SPANS}
     />
   );
+  // The same rows as the drawn chart, so nothing moves when one arrives.
+  if (wide && (!current || !chart))
+    return (
+      <div className="flex flex-1 flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          {head}
+          {tabs}
+        </div>
+        {loading ? (
+          <div
+            role="status"
+            aria-label="Loading price history"
+            className={cn("flex", WIDE_PLOT, loadingIn)}
+          >
+            <LoadingLine className="rounded-control block h-auto w-full" />
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "bg-aomi-surface rounded-control text-aomi-muted type-meta flex items-center justify-center",
+              WIDE_PLOT,
+            )}
+          >
+            No price history for {words(span)}
+          </div>
+        )}
+        <div aria-hidden className="type-label">
+          &nbsp;
+        </div>
+      </div>
+    );
   if (!current || !chart)
     return (
       <div className="flex flex-col gap-4">
@@ -237,7 +269,13 @@ export function PriceBlock({
       1) *
     100;
   return (
-    <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-4"}>
+    <div
+      className={cn(
+        "flex flex-col",
+        compact ? "gap-2" : "gap-4",
+        wide && "flex-1",
+      )}
+    >
       {compact ? (
         <div className="flex items-center justify-between gap-1">
           <div className="flex flex-wrap items-baseline gap-x-1.5">
@@ -272,7 +310,7 @@ export function PriceBlock({
       ) : wide ? null : (
         head
       )}
-      <div className="flex flex-col gap-2">
+      <div className={cn("flex flex-col gap-2", wide && "flex-1")}>
         {!compact && (
           <div className="flex items-center justify-between gap-3">
             <div
@@ -309,7 +347,7 @@ export function PriceBlock({
             compact
               ? "h-[44px] [@media(max-height:480px)]:h-9"
               : wide
-                ? "h-[220px]"
+                ? WIDE_PLOT
                 : "h-[88px]",
           )}
         >
@@ -317,7 +355,7 @@ export function PriceBlock({
             viewBox={`0 0 ${W} ${H}`}
             preserveAspectRatio="none"
             aria-hidden
-            className="pointer-events-none block size-full overflow-visible"
+            className="pointer-events-none absolute inset-0 block size-full overflow-visible"
           >
             <path
               className="aui-draw-fill"
@@ -599,7 +637,9 @@ export function TokenSheet({
         }
       >
         {wide ? (
-          group.rows.length > 0 && <div className="pt-2">{chart}</div>
+          group.rows.length > 0 && (
+            <div className="flex flex-1 flex-col pt-2">{chart}</div>
+          )
         ) : (
           <>
             <div className="border-aomi-border border-b">

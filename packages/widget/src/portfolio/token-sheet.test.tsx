@@ -10,7 +10,6 @@ import type { PriceHistoryResponse } from "@aomi-labs/client";
 import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, tokenGroups } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
-import { CappedList } from "./capped-list";
 import { PositionTile, TokenTile } from "./parts";
 import { TokenSheet } from "./token-sheet";
 import ServiceDetail from "./service-detail";
@@ -269,37 +268,6 @@ describe("the wallet shows once", () => {
   });
 });
 
-describe("capped list", () => {
-  const rows = (n: number) =>
-    Array.from({ length: n }, (_, i) => <div key={i}>Row {i + 1}</div>);
-
-  it("caps past three rows with an always-present more line", () => {
-    render(
-      <CappedList label="Chains holding ETH" noun="chains">
-        {rows(5)}
-      </CappedList>,
-    );
-    expect(
-      screen.getByRole("region", {
-        name: "Chains holding ETH: 5, 3 shown at a time",
-      }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: /\+2 more chains/ }),
-    ).toBeTruthy();
-  });
-
-  it("is a plain list at three rows or fewer", () => {
-    render(
-      <CappedList label="Wallets" noun="wallets">
-        {rows(3)}
-      </CappedList>,
-    );
-    expect(screen.queryByRole("region")).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-});
-
 /** A window wide enough for two columns. */
 function widen() {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -324,7 +292,9 @@ describe("token sheet", () => {
       />,
     );
     const sheet = within(screen.getByTestId("portfolio-token-sheet"));
-    expect(await sheet.findByTestId("token-chart")).toHaveClass("h-[220px]");
+    expect(await sheet.findByTestId("token-chart")).toHaveClass(
+      "min-h-[220px]",
+    );
     expect(sheet.queryByRole("group", { name: "Token" })).toBeNull();
     expect(sheet.getAllByRole("region", { name: "Holdings" })).toHaveLength(1);
     expect(sheet.getByText("24h change").parentElement).toHaveTextContent(

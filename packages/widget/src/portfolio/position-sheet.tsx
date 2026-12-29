@@ -20,6 +20,7 @@ import {
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
+import { Disclosure } from "@/ui/aomi/fold";
 import {
   DetailBody,
   DetailSection,
@@ -525,6 +526,31 @@ function PositionSection({
   const market = perpMarket(position);
   const held = heldAs(position);
   const quote = oldest(position.legs.map((leg) => leg.price?.observed_at));
+  const id = position.id && (
+    <Fact label="Position ID">
+      <span className="type-address">{shortAddress(position.id)}</span>
+      <CopyButton
+        value={position.id}
+        label="Copy position ID"
+        className="-my-1 -mr-1.5"
+      />
+    </Fact>
+  );
+  const read = (
+    <>
+      <Fact label="Source">
+        {positionSource(position.source)}
+        {position.basis === "market" ? " · market prices" : ""}
+      </Fact>
+      {position.block != null && <Fact label="Block">{position.block}</Fact>}
+      {row.chainRead && (
+        <Fact label="Chain coverage">{row.chainRead.coverage}</Fact>
+      )}
+    </>
+  );
+  const quoted = quote != null && (
+    <Fact label="Oldest quote">{ago(quote)}</Fact>
+  );
   return (
     <>
       {active === "Holdings" && (
@@ -578,16 +604,7 @@ function PositionSection({
           {held && position.legs.some((leg) => leg.role === "held") && (
             <Fact label="Held as">{held}</Fact>
           )}
-          {position.id && (
-            <Fact label="Position ID">
-              <span className="type-address">{shortAddress(position.id)}</span>
-              <CopyButton
-                value={position.id}
-                label="Copy position ID"
-                className="-my-1 -mr-1.5"
-              />
-            </Fact>
-          )}
+          {!wide && id}
           {location && position.account ? (
             <Fact label="Account">{row.accountLabel ?? position.account}</Fact>
           ) : (
@@ -604,20 +621,24 @@ function PositionSection({
               </Fact>
             )
           )}
-          <Fact label="Source">
-            {positionSource(position.source)}
-            {position.basis === "market" ? " · market prices" : ""}
-          </Fact>
-          {position.block != null && (
-            <Fact label="Block">{position.block}</Fact>
-          )}
-          {row.chainRead && (
-            <Fact label="Chain coverage">{row.chainRead.coverage}</Fact>
-          )}
+          {!wide && read}
           <Fact label="Updated">
             {position.updated_at > 0 ? ago(position.updated_at) : "Unknown"}
           </Fact>
-          {quote != null && <Fact label="Oldest quote">{ago(quote)}</Fact>}
+          {wide ? (
+            <Disclosure
+              title="More details"
+              className="type-meta text-aomi-muted hover:text-aomi-fg min-h-8 justify-between"
+            >
+              <div className="divide-aomi-border-soft border-aomi-border-soft divide-y border-t">
+                {id}
+                {read}
+                {quoted}
+              </div>
+            </Disclosure>
+          ) : (
+            quoted
+          )}
         </div>
       )}
     </>
