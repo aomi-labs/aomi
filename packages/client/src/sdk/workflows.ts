@@ -70,7 +70,7 @@ export class AomiWorkflowRuns {
     return run;
   }
 
-  /** Start a `review` run, or prepare its expired transactions again. */
+  /** Prepare the transactions of a run in `review` again. */
   prepare(threadId: string): Promise<{ id: string }> {
     return accountRequest(
       this.transport,
