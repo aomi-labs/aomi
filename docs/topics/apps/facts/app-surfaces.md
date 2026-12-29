@@ -36,6 +36,17 @@ A package's page in Build previews its live release's token names and icons to i
 
 Build has two shared layouts. Every list that can grow sits in `ListPanel` (`apps/build/src/components/control-plane/list-panel.tsx`): a search, an optional filter, and rows in a scroll area of fixed maximum height, so a page does not grow with its row count. Label and value rows (Chains, Wallet rules, Reach, Voice) use the widget's `DetailRow`, the row of Chat's Settings, with the value at the row end. A section's longer explanation sits behind its header's (?) as in Chat.
 
+## Public discovery
+
+Landing's public homepage serves its description and canonical URL in the
+initial HTML. Published articles declare the canonical path from their catalog.
+The Landing sitemap lists published article URLs, public guide and example paths;
+it excludes noindexed blog/research/contact index pages and redirects from
+example/playground index routes. It omits unverified last-modified dates.
+The Portal is an application rather than a search landing surface: its root
+metadata declares `noindex, nofollow` for rendered Portal pages. This is a crawler directive, not access control; authorization and
+per-visitor cache behavior remain unchanged.
+
 ## Agent transaction guide
 
 Landing serves the HTTP transaction guide at `/skill.md` and `/skill`.

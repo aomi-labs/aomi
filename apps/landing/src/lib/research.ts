@@ -1,3 +1,5 @@
+import type { LandingMetadata } from "./metadata";
+
 export type ResearchPost = {
   slug: string;
   title: string;
@@ -126,3 +128,32 @@ export function getResearchPost(slug: string) {
   return posts.find((post) => post.slug === slug) ?? null;
 }
 
+export function getResearchMetadata(slug: string): LandingMetadata {
+  const post = getResearchPost(slug);
+
+  if (post === null) {
+    return {
+      title: "Not Found",
+    };
+  }
+
+  const title = `${post.title} | ${post.research ? "Aomi Labs Research" : "Aomi Blog"}`;
+
+  return {
+    title,
+    description: post.subtitle,
+    alternates: { canonical: postHref(post) },
+    openGraph: {
+      title,
+      description: post.subtitle,
+      type: "article",
+      publishedTime: post.isoDate,
+      url: postHref(post),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: post.subtitle,
+    },
+  };
+}
