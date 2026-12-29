@@ -376,6 +376,19 @@ export const CapabilityMentionInput: FC<{
     value,
   ]);
 
+  // An empty input has no text to restore above, so it takes the cursor here.
+  // Not on touch, where it would open the keyboard, nor from another field.
+  useEffect(() => {
+    if (
+      autoFocus &&
+      !window.matchMedia?.("(pointer: coarse)").matches &&
+      !document.activeElement?.matches(
+        "input, textarea, select, [contenteditable=true]",
+      )
+    )
+      editorRef.current?.focus();
+  }, [autoFocus]);
+
   useEffect(() => {
     if (capabilityPickerRequest === 0 || !hintsEnabled || isDisabled) return;
     const editor = editorRef.current;

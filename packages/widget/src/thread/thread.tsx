@@ -45,7 +45,10 @@ import { ReportCard } from "@/scheduled/cards";
 import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { workLimitNotice } from "./notice-codes";
 import { expandPositions } from "@/composer/capability-composer/positions";
-import { QuestionDock } from "@/composer/question/question-dock";
+import {
+  QuestionDock,
+  type QuestionReply,
+} from "@/composer/question/question-dock";
 import { TooltipIconButton } from "./tooltip-icon-button";
 
 import {
@@ -680,7 +683,7 @@ const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
   const thread = useThreadRuntime();
   const { hostError } = useCapabilityComposer();
-  const { sendDisabled } = useComposerControl();
+  const { sendDisabled, suggestions } = useComposerControl();
   const safety = useThreadSafety();
   const onboarding = useOnboarding();
   const spine = useOnboardingSpine();
@@ -769,7 +772,8 @@ const ThreadSuggestions: FC = () => {
         </div>
       </div>
     );
-  const suggestionRows = [
+  if (suggestions?.length === 0) return null;
+  const defaults = [
     {
       id: "primary",
       actions: [
@@ -832,6 +836,19 @@ const ThreadSuggestions: FC = () => {
     },
   ];
 
+  const suggestionRows = suggestions
+    ? [
+        {
+          id: "custom",
+          actions: [...new Set(suggestions)].map((action) => ({
+            label: action,
+            action,
+            icon: null,
+          })),
+        },
+      ]
+    : defaults;
+
   return (
     <div className="aui-thread-welcome-suggestions w-full overflow-visible pb-4">
       {suggestionRows.map((row, rowIndex) => (
@@ -879,7 +896,9 @@ const ThreadSuggestions: FC = () => {
                       className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control @max-md:type-meta flex h-[34px] items-center gap-2 rounded-full px-[11px] whitespace-nowrap transition-colors @max-md:gap-1 @max-md:px-2"
                       aria-label={suggestedAction.action}
                     >
-                      <suggestedAction.icon className="size-4 shrink-0" />
+                      {suggestedAction.icon && (
+                        <suggestedAction.icon className="size-4 shrink-0" />
+                      )}
                       {suggestedAction.label}
                     </button>
                   </ThreadPrimitive.Suggestion>
@@ -900,7 +919,7 @@ const ThreadSuggestions: FC = () => {
  */
 const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
   const { prepareSubmit, mentions } = useCapabilityComposer();
-  const { sendDisabled } = useComposerControl();
+  const { sendDisabled, placeholder: hostPlaceholder } = useComposerControl();
   const safety = useThreadSafety();
   const committing = useRef(false);
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -941,14 +960,15 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
           >
             <ComposerInput
               reply={reply}
-              placeholder={reply?.placeholder ?? placeholder}
+              placeholder={reply?.placeholder ?? hostPlaceholder ?? placeholder}
+              autoFocus={reply?.typed}
               className={cn(
                 "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",
                 // On the question's left edge while it answers one.
                 reply ? "px-5" : "px-4",
               )}
             />
-            <ComposerAction answering={reply && Boolean(reply.value.trim())} />
+            <ComposerAction reply={reply} />
             <ComposerSafetyStatus />
           </ComposerPrimitive.Root>
         )}
@@ -1052,7 +1072,8 @@ const CapabilityPickerButton: FC = () => {
   );
 };
 
-const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
+const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
+  const answering = reply?.canSubmit;
   const composerControl = useComposerControl();
   const onboarding = useOnboarding();
   const aomiRuntime = useOptionalAomiRuntime();
@@ -1076,7 +1097,9 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
     hasText &&
     aomiRuntime?.turnState === "processing" &&
     !aomiRuntime.isSubmitting;
-  const stop = running && !followUp;
+  // A question answered by typing has one button: Stop turns into Send.
+  const answer = reply?.typed && answering;
+  const stop = running && !followUp && !answer;
 
   return (
     <div className="aui-composer-action-wrapper relative mx-1 mt-2 mb-3 flex min-h-[38px] items-center gap-1">
@@ -1096,18 +1119,21 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
       {(!composerControl.enabled || onboarding) && <div className="flex-1" />}
 
       <div className="flex shrink-0 items-center">
-        {(answering === undefined || running) && (
+        {(answering === undefined || running || answer) && (
           <SendButton
             stop={stop}
             stopping={Boolean(aomiRuntime?.isStopping)}
             disabled={
               stop
                 ? false
-                : !canSend ||
-                  Boolean(hostError) ||
-                  committingSafety ||
-                  Boolean(composerControl.sendDisabled)
+                : answer
+                  ? reply.isDisabled
+                  : !canSend ||
+                    Boolean(hostError) ||
+                    committingSafety ||
+                    Boolean(composerControl.sendDisabled)
             }
+            {...(answer && { "aria-label": "Submit answer" })}
             title={stop ? undefined : (hostError ?? undefined)}
             onClick={
               stop
@@ -1119,7 +1145,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
             }
           />
         )}
-        {answering && (
+        {answering && !answer && (
           <SendButton
             aria-label="Submit answer"
             disabled={Boolean(aomiRuntime?.isStopping)}

@@ -202,6 +202,8 @@ export function wrapFetchWithPublicApiAuthorization(input: {
   buildApi?: URL;
 }): typeof fetch {
   if (!input.oauth && !input.guest) return input.fetch;
+  // Only a guest that has actually started a chat can have lost chat access.
+  let acceptedWidgetGuest: string | undefined;
   return async (requestInput, init) => {
     const request = requestInput instanceof Request ? requestInput : undefined;
     const url = new URL(
@@ -228,6 +230,9 @@ export function wrapFetchWithPublicApiAuthorization(input: {
     if (!policy && input.buildApi) throw new AomiError("unknown_build_route");
     if (!policy) return input.fetch(requestInput, init);
     const baseHeaders = new Headers(init?.headers ?? request?.headers);
+    const startingChat =
+      policy.method === "POST" && url.pathname === "/v1/agent/chat";
+    let widgetGuest: string | null | undefined;
     const attempt = async (forceRefresh: boolean, dpopNonce?: string) => {
       const headers = new Headers(baseHeaders);
       if (input.oauth) {
@@ -269,13 +274,10 @@ export function wrapFetchWithPublicApiAuthorization(input: {
           );
         }
       } else if (input.guest) {
-        if (
-          !forceRefresh &&
-          policy.method === "POST" &&
-          url.pathname === "/v1/agent/chat"
-        )
-          await input.guest.prepare?.();
+        if (!forceRefresh && startingChat) await input.guest.prepare?.();
         const credential = await input.guest({ forceRefresh });
+        if (startingChat && credential?.startsWith("aomi_wst_"))
+          widgetGuest = input.guest.getIdentity?.() ?? null;
         // A renewed guest is a different person to the backend. A chat the
         // old guest started must not continue under the new one; the caller
         // starts a fresh chat instead.
@@ -297,6 +299,7 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       });
     };
     const response = await attempt(false);
+    if (response.ok && widgetGuest) acceptedWidgetGuest = widgetGuest;
     if (response.status !== 401 && response.status !== 403) return response;
     if (input.guest && response.status === 403) return response;
     // Agent access failures concern the Agent, not this credential. Refreshing
@@ -312,6 +315,15 @@ export function wrapFetchWithPublicApiAuthorization(input: {
     if (AgentApiError.AGENT_ACCESS_CODES.some((code) => code === failureCode)) {
       return response;
     }
+    // Rotating a never-accepted widget session loses the draft and spends
+    // another guest sign-in on the same refusal. Preserve specific gate errors above.
+    if (widgetGuest !== undefined && widgetGuest !== acceptedWidgetGuest)
+      throw new AgentApiError(
+        401,
+        "guest_chat_denied",
+        "Sign in to chat with this agent",
+        false,
+      );
     const dpopNonce = response.headers.get("dpop-nonce") ?? undefined;
     return attempt(!dpopNonce, dpopNonce);
   };

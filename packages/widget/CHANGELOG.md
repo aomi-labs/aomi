@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.60
+
+- Answer a typed question straight from the composer: the cursor is already in it, Stop turns into Send as you write, and Skip sits beside the title. The Skip and Continue row between the question and the input is gone. Questions with choices, amounts or splits keep their buttons.
+
 ## 6.0.59
 
 - List sign-in wallets by network: EVM networks, then Solana, each under its networks' logos. A wallet with both, such as Phantom, is in both lists and connects straight from there; the screen that asked for a network is gone.
