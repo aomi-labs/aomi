@@ -37,6 +37,7 @@ export const Route = createRootRoute({
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { title: "Execution Portal | Aomi Labs" },
+      { name: "robots", content: "noindex, nofollow" },
       {
         name: "description",
         content:
