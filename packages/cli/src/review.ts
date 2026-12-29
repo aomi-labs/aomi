@@ -163,6 +163,7 @@ export class Card {
     if (!isMessageReview(review) || !review.payloads.length) this.missing();
     const row = (entry: MessageReviewRow): string => {
       if (entry.kind === "text") return entry.text;
+      if (entry.kind === "action") return this.missing();
       if (entry.kind === "sign_in")
         return `Sign in to ${entry.domain}${entry.statement ? `: ${entry.statement}` : ""}`;
       const token = Object.entries(message?.tokens ?? {}).find(

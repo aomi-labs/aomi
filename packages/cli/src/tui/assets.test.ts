@@ -27,13 +27,17 @@ function setup() {
         wallet,
         total_usd: 6,
         updated_at: 1710519240,
+        chains: [],
         packages: [{ package: "aomi/fluid", positions: [position] }],
         tokens: { valued: [token], unverified: [{ ...token, symbol: "SCAM" }] },
       },
     ],
   }));
   const assets = new Assets(
-    { raw: { getPortfolio, searchTokens } } as unknown as Aomi,
+    {
+      portfolio: { get: getPortfolio },
+      raw: { searchTokens },
+    } as unknown as Aomi,
     () => [{ id: "w_1", address: wallet, label: "Rabby" } as AomiAccountWallet],
   );
   const status = vi.fn();
@@ -54,6 +58,7 @@ it("shows a negative net balance with the sign before the currency symbol", asyn
         wallet,
         total_usd: -12.25,
         updated_at: 1710519240,
+        chains: [],
         packages: [],
         tokens: { valued: [], unverified: [] },
       },
@@ -111,4 +116,37 @@ it("ignores currency amounts and cancelled searches", async () => {
   controller.abort();
   expect(await result).toBeNull();
   expect(searchTokens).not.toHaveBeenCalled();
+});
+it("shows and suggests a position an exchange holds, with its balance", async () => {
+  const { assets, getPortfolio } = setup();
+  const location = {
+    package: "aomi/hyperliquid",
+    name: "Hyperliquid",
+    network: "mainnet",
+  };
+  const row = {
+    wallet,
+    total_usd: 40,
+    updated_at: 1710519240,
+    chains: [],
+    packages: [
+      {
+        package: "aomi/hyperliquid",
+        positions: [{ key: "hl_1", name: "BTC long", location, usd: null }],
+      },
+    ],
+    tokens: { valued: [], unverified: [] },
+    services: [
+      {
+        location,
+        coverage: "full",
+        accounts: [{ label: "Perps", usd: 40, equity_usd: "40", holdings: [] }],
+      },
+    ],
+  };
+  getPortfolio.mockResolvedValueOnce({ wallets: [row] } as never);
+  expect(await assets.portfolio()).toContain("Perps  $40.00");
+  const signal = new AbortController().signal;
+  const found = await assets.search("", signal, []);
+  expect(found[0]?.description).toContain("Hyperliquid");
 });
