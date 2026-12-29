@@ -28,7 +28,7 @@ import {
   useTwoColumns,
 } from "./detail-sheet";
 import { PerpScenario } from "./perp-scenario";
-import { PerpOverview, PoolRange, Shares } from "./position-facts";
+import { PerpOverview, PoolRange } from "./position-facts";
 import {
   detailAmount,
   healthTone,
@@ -564,7 +564,6 @@ function PositionSection({
           )}
           <div className={cn(!wide && "border-aomi-border-soft border-t")}>
             <Assets kind={kind} legs={position.legs} size={perp?.size_usd} />
-            {kind === "vault" && <Shares legs={position.legs} />}
           </div>
         </>
       )}

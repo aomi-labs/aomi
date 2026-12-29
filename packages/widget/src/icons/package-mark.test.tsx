@@ -1,22 +1,74 @@
-import { act, render } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PackageMark, PackageTile } from "./package-mark";
+import { PackageMark, PackageTile, usePreloadMarks } from "./package-mark";
+import { TokenIcon } from "./token-icon";
 import { FlowArrowIcon, PackageIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { WidgetStorageProvider } from "@/lib/widget-storage";
 
 const URL = "/api/packages/aomi%2Fdefillama/icon";
 
+type Probe = {
+  src: string;
+  crossOrigin: string | null;
+  onload: () => void;
+  onerror: () => void;
+};
+
+/** Downloads the test answers by hand. */
+function stubImages() {
+  const probes: Probe[] = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      constructor() {
+        probes.push(this as unknown as Probe);
+      }
+    },
+  );
+  return probes;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
 describe("PackageMark", () => {
-  it("draws icon_url as a mask in currentColor, never as an image", () => {
+  it("draws icon_url as a mask in currentColor, never as an image", async () => {
+    const probes = stubImages();
     const { container } = render(<PackageMark iconUrl={URL} />);
     const mark = container.querySelector<HTMLElement>("[data-package-icon]")!;
     expect(mark.dataset.packageIcon).toBe(URL);
     // A mask has no size of its own: without one it is invisible.
     expect(mark).toHaveClass("bg-current", "size-4");
-    expect(mark.getAttribute("style")).toContain(`url("${URL}")`);
+    // A file still on its way would paint nothing, so a disc stands in.
+    expect(mark.style.maskImage).toContain("data:image/svg+xml");
+    await act(async () => probes[0]!.onload());
+    expect(mark.style.maskImage).toContain(URL);
     expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("gives a token's mark a size of its own, as a menu row sets none", () => {
+    const { container } = render(<TokenIcon symbol="USDC" />);
+    expect(container.firstElementChild).toHaveClass("size-4");
+    const { container: chip } = render(
+      <TokenIcon symbol="USDC" className="size-3" />,
+    );
+    expect(chip.firstElementChild).toHaveClass("size-3");
+    expect(chip.firstElementChild).not.toHaveClass("size-4");
+  });
+
+  it("draws a preloaded mark at once and downloads it only once", async () => {
+    const probes = stubImages();
+    const url = "/api/packages/aomi%2Fpreloaded/icon";
+    const { result } = renderHook(() => usePreloadMarks());
+    result.current([url, url, null]);
+    expect(probes).toHaveLength(1);
+    await act(async () => probes[0]!.onload());
+    const { container } = render(<PackageMark iconUrl={url} />);
+    const mark = container.querySelector<HTMLElement>("[data-package-icon]")!;
+    expect(mark.style.maskImage).toContain(url);
+    expect(mark.dataset.markLoading).toBeUndefined();
+    expect(probes).toHaveLength(1);
   });
 
   it("uses the sidebar glyph even when Workflows has a hosted icon", () => {
@@ -45,41 +97,25 @@ describe("PackageMark", () => {
   });
 
   describe("in a widget embedded on another origin", () => {
-    afterEach(() => vi.unstubAllGlobals());
-
-    it("retries a transient error on remount and ignores stale errors", () => {
-      const probes: { onerror: null | (() => void) }[] = [];
-      vi.stubGlobal(
-        "Image",
-        class {
-          onerror = null;
-          constructor() {
-            probes.push(this);
-          }
-        },
-      );
-      const first = render(<PackageMark iconUrl={URL} />);
-      act(() => probes[0]!.onerror!());
+    it("retries a transient error on remount and ignores stale errors", async () => {
+      const probes = stubImages();
+      const url = "/flaky.svg";
+      const first = render(<PackageMark iconUrl={url} />);
+      await act(async () => probes[0]!.onerror());
       expect(first.container.querySelector("[data-package-icon]")).toBeNull();
       first.unmount();
-      const retry = render(<PackageMark iconUrl={URL} />);
-      expect(retry.container.querySelector("[data-package-icon]")).toBeTruthy();
+      const retry = render(<PackageMark iconUrl={url} />);
+      expect(probes).toHaveLength(2);
       retry.rerender(<PackageMark iconUrl="/new.svg" />);
-      expect(probes[1]!.onerror).toBeNull();
+      await act(async () => probes[1]!.onerror());
+      expect(
+        retry.container.querySelector<HTMLElement>("[data-package-icon]")!
+          .dataset.packageIcon,
+      ).toBe("/new.svg");
     });
 
     it("loads a host icon path from the configured Aomi origin, in CORS mode", () => {
-      const probes: { src: string; crossOrigin: string | null }[] = [];
-      vi.stubGlobal(
-        "Image",
-        class {
-          crossOrigin: string | null = null;
-          onerror: (() => void) | null = null;
-          set src(value: string) {
-            probes.push({ src: value, crossOrigin: this.crossOrigin });
-          }
-        },
-      );
+      const probes = stubImages();
       const { container } = render(
         <WidgetStorageProvider scope={{ backendUrl: "https://api.aomi.test" }}>
           <PackageMark iconUrl={URL} />
@@ -90,16 +126,15 @@ describe("PackageMark", () => {
         "[data-package-icon]",
       );
       expect(mark!.dataset.packageIcon).toBe(`https://api.aomi.test${URL}`);
-      expect(mark!.getAttribute("style")).toContain(
-        `url("https://api.aomi.test${URL}")`,
-      );
       // An absolute icon_url is used as given.
       expect(tile!.dataset.packageIcon).toBe("https://cdn.example/icon.svg");
       // The probe loads as the mask does, so a host without CORS falls back.
-      expect(probes).toContainEqual({
-        src: `https://api.aomi.test${URL}`,
-        crossOrigin: "anonymous",
-      });
+      expect(probes).toContainEqual(
+        expect.objectContaining({
+          src: `https://api.aomi.test${URL}`,
+          crossOrigin: "anonymous",
+        }),
+      );
     });
   });
 });

@@ -74,6 +74,7 @@ describe("position sheet", () => {
         price: {
           usd: 1,
           source: "defillama",
+          basis: "market",
           observed_at: 10,
           change_24h: null,
         },
@@ -213,7 +214,7 @@ describe("position sheet", () => {
     expect(sheet.queryByText(/ per /)).toBeNull();
   });
 
-  it("shows underlying value alongside the shares and exchange rate", () => {
+  it("shows a vault's deposit without repeating it as shares", () => {
     const leg = {
       ...aave.position.legs[0]!,
       symbol: "USDC",
@@ -239,9 +240,8 @@ describe("position sheet", () => {
         },
       ],
     });
-    expect(sheet.getByText("10 jlUSDC")).toBeVisible();
-    expect(sheet.getByText("1.1 USDC")).toBeVisible();
     expect(sheet.getByText("11 USDC")).toBeVisible();
+    expect(sheet.queryByText(/jlUSDC/)).toBeNull();
   });
 
   it("distinguishes venue size, equity and estimated liquidation on a short", () => {
