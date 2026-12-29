@@ -130,8 +130,9 @@ it("lists every route an OAuth login cannot call, with the reason", () => {
         : [],
     ),
   );
+  // A line stands for the first row that serves its path, not for one behind it.
   const matches = ({ method, route }: (typeof closed)[number], [verb, operation, path]: [string, string, string]) =>
-    method === verb && route.operation === operation && route.path.test(path);
+    method === verb && route.operation === operation && route === ROUTES.find((row) => row.path.test(path) && method in row.methods);
   expect(closed.filter((entry) => !listed.some((row) => matches(entry, row))).map(({ method, route }) => `${method} ${route.path}`), "give it an oauthScope or a line in NO_OAUTH").toEqual([]);
   expect(listed.filter((row) => !closed.some((entry) => matches(entry, row))), "stale NO_OAUTH lines").toEqual([]);
 });

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AomiOAuthGrant } from "../authorization";
 import { Aomi } from "./aomi";
 import { oauth } from "./auth";
+import { wrapFetchWithPublicApiAuthorization } from "../client";
 
 const ORIGIN = "https://aomi.chat";
 const issuer = `${ORIGIN}/api/auth`;
@@ -15,7 +16,11 @@ const grant = (...scopes: string[]): AomiOAuthGrant => ({
 });
 
 /** The portal. A device approval is asked for by the first call that needs it. */
-function portal(initial?: AomiOAuthGrant[], clientId?: string) {
+function portal(
+  initial?: AomiOAuthGrant[],
+  clientId?: string,
+  refusal?: () => Response,
+) {
   const calls: [string, string | null][] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input));
@@ -32,6 +37,7 @@ function portal(initial?: AomiOAuthGrant[], clientId?: string) {
     if (pathname.startsWith("/api/auth/"))
       throw new Error(`login started: ${pathname}`);
     calls.push([pathname, new Headers(init?.headers).get("authorization")]);
+    if (refusal) return refusal();
     return Response.json({ wallets: [], workflows: [], points: [], ok: true });
   });
   const aomi = new Aomi({
@@ -105,4 +111,50 @@ it("creates no guest for a portfolio read, and answers a refusal once", async ()
     "/v1/portfolio",
     "/v1/portfolio",
   ]);
+});
+
+it("never answers an expired login with an anonymous read", async () => {
+  const { aomi, calls } = portal([grant("aomi:read")], "cli", () =>
+    Response.json({ error: "invalid_token" }, { status: 401 }),
+  );
+  await expect(
+    aomi.portfolio.get({ wallets: ["w_1"], stored: true }),
+  ).rejects.toMatchObject({ code: "insufficient_scope" });
+  expect(calls).toEqual([["/v1/portfolio", "Bearer token"]]);
+});
+
+it("passes on that only the Portal may do it, without a retry", async () => {
+  const { aomi, calls } = portal([grant("aomi:act")], "cli", () =>
+    Response.json({ error: "portal_required" }, { status: 403 }),
+  );
+  await expect(aomi.workflows.schedules.resume("s")).rejects.toMatchObject({
+    status: 403,
+    code: "portal_required",
+  });
+  expect(calls).toHaveLength(1);
+});
+
+it("starts no login for a public read when only another resource is signed in", async () => {
+  const { aomi, calls } = portal([
+    { ...grant("aomi:read"), resource: `${ORIGIN}/v1/mcp` },
+  ]);
+  await aomi.portfolio.get({ wallets: ["0x1"], stored: true });
+  expect(calls).toEqual([["/v1/portfolio", null]]);
+});
+
+it("keeps a guest's thread the guest's, and an account's workflows the account's", async () => {
+  const sent: (string | null)[] = [];
+  const fetch = async (_: unknown, init?: RequestInit) => {
+    sent.push(new Headers(init?.headers).get("authorization"));
+    return Response.json({});
+  };
+  const send = wrapFetchWithPublicApiAuthorization({
+    baseUrl: ORIGIN,
+    fetch,
+    guest: async () => "guest",
+  });
+  const headers = { authorization: "Bearer account" };
+  await send(`${ORIGIN}/api/thread/model`, { method: "POST", headers });
+  await send(`${ORIGIN}/v1/account/workflows`, { headers });
+  expect(sent).toEqual(["Bearer guest", "Bearer account"]);
 });

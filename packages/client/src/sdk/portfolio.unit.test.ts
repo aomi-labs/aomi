@@ -365,6 +365,13 @@ describe("refresh", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("sends nothing when the signal is already aborted", async () => {
+    const { portfolio, urls } = api();
+    const signal = AbortSignal.abort();
+    await collect(portfolio.refresh(["w"], { signal })).done;
+    expect(urls).toEqual([]);
+  });
+
   it("stops every request and timer when the caller breaks out or aborts", async () => {
     const broken = api();
     broken.stored.push(answer(snapshot("known", "a")));

@@ -145,6 +145,7 @@ export class AomiPortfolio {
     wallets: readonly string[],
     { signal, confirmed }: Opts & { confirmed?: boolean } = {},
   ): AsyncGenerator<PortfolioResponse> {
+    if (signal?.aborted) return;
     const stop = new AbortController();
     const ended = AbortSignal.any([stop.signal, ...(signal ? [signal] : [])]);
     let current: PortfolioResponse | undefined;

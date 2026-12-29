@@ -30,6 +30,8 @@ type ReadSession = {
   key: string | null;
   confirmed: boolean;
   request?: AbortController;
+  /** A token choice newer than the snapshot a running refresh has asked for. */
+  chosen?: boolean;
 };
 
 export function usePortfolioReads({
@@ -98,7 +100,14 @@ export function usePortfolioReads({
     setLastRead(Date.now());
     try {
       const options = { signal, confirmed };
-      for await (const next of portfolio.refresh(addresses, options)) {
+      for await (let next of portfolio.refresh(addresses, options)) {
+        if (session.chosen) {
+          session.chosen = false;
+          next = await portfolio.get(
+            { wallets: addresses, stored: true },
+            { signal },
+          );
+        }
         if (signal.aborted) return;
         publish(next, true);
         setRefreshFailed(false);
@@ -248,6 +257,7 @@ export function usePortfolioReads({
       const session = active.current;
       await portfolio.chooseToken(token.chain, token.address, choice);
       if (session !== active.current) return;
+      session.chosen = !!session.request;
       // Refresh counts without cancelling a fresh read or losing Undo on error.
       try {
         const snapshot = await portfolio.get({

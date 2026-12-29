@@ -104,11 +104,14 @@ function walletLines(
 ): string[] {
   const address = shortAddress(wallet.wallet);
   const label = ownerOf(wallet, accounts)?.label;
+  const name = label && label !== address ? `${label} (${address})` : address;
+  if (!wallet.updated_at)
+    return [plain(`${name}  not read yet · aomi portfolio --refresh`)];
   const failed = wallet.chains
     .filter((chain) => chain.coverage === "failed")
     .map((chain) => tokenChainLabel(chain.chain));
   return [
-    `${label && label !== address ? `${label} (${address})` : address}  ${usd(wallet.total_usd)} · updated ${ago(wallet.updated_at)}`,
+    `${name}  ${usd(wallet.total_usd)} · updated ${ago(wallet.updated_at)}`,
     ...(wallet.tokens.valued.length
       ? ["  Tokens", ...wallet.tokens.valued.map(tokenLine)]
       : []),
@@ -156,7 +159,7 @@ export async function portfolio(
     return own?.address ?? id;
   });
   const wallets = [...new Set(asked ?? accounts.map((item) => item.address))];
-  if (!wallets.length) return out("No wallets yet");
+  if (!wallets.length) return flags.json ? undefined : out("No wallets yet");
   let read: PortfolioResponse | undefined;
   if (flags.refresh) {
     err("Reading balances…");

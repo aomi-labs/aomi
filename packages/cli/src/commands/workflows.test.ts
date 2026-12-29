@@ -193,6 +193,18 @@ describe("pull and save", () => {
     expect(calls.save.mock.calls[0]![0]).not.toHaveProperty("id");
   });
 
+  it("names the new id when the folder cannot take it", async () => {
+    writeFileSync(join(dir, "report.md"), "Report.");
+    writeFileSync(
+      join(dir, "workflow.json"),
+      JSON.stringify({ name: "New", runs: [workflow.runs[1]] }),
+      { mode: 0o444 },
+    );
+    const { code, stderr } = await cli("save", dir);
+    expect(code).toBe(1);
+    expect(stderr).toContain("Saved as wf_new v1");
+  });
+
   it("does not overwrite a changed file without a yes", async () => {
     await cli("pull", "wf_1", dir);
     expect((await cli("pull", "wf_1", dir)).code).toBe(0);
@@ -287,6 +299,42 @@ describe("run", () => {
       "job",
       expect.objectContaining({ launched: true }),
     );
+  });
+
+  it("knows a step by its id when the receipt lists earlier ones", async () => {
+    const [a, b] = ["Read price", "Staged swap"].map((label, i) => ({
+      ...step(label, "ok"),
+      tool_call_id: `call_${i}`,
+    }));
+    snapshots = [
+      receipt({ steps: [b!] }),
+      receipt({ status: "complete", steps: [a!, b!] }),
+    ];
+    const { stderr } = await start();
+    expect(stderr.match(/Read price/g)).toHaveLength(1);
+    expect(stderr.match(/Staged swap/g)).toHaveLength(1);
+  });
+
+  it("drops the pre-signing summary once it no longer holds", async () => {
+    snapshots = [
+      receipt({ status: "superseded", summary: "Ready to review." }),
+    ];
+    expect((await cli("runs", "job")).stdout).toBe("");
+    snapshots = [
+      receipt({
+        status: "partial",
+        summary: "Ready to review.",
+        transactions: [{ state: "confirmed" }, { state: "failed" }] as never,
+      }),
+    ];
+    expect((await cli("runs", "job")).stdout).toBe(
+      "1 of 2 transactions confirmed\n",
+    );
+  });
+
+  it("exits 4 for a run that is still moving", async () => {
+    snapshots = [receipt({ status: "confirming" })];
+    expect((await cli("runs", "job", "--no-follow")).code).toBe(4);
   });
 
   it("stops at a decision with one tx command per batch", async () => {

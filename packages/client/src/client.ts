@@ -201,10 +201,14 @@ export function wrapFetchWithPublicApiAuthorization(input: {
     if (!policy && input.buildApi) throw new AomiError("unknown_build_route");
     const baseHeaders = new Headers(init?.headers ?? request?.headers);
     // A public read is no reason to create a guest, and a guest never replaces
-    // the account session a request already carries.
+    // the account session a request already carries. A thread belongs to whoever
+    // chats in it, so its routes keep the guest.
     if (
       !policy ||
-      (!input.oauth && (policy.open || baseHeaders.has("authorization")))
+      (!input.oauth &&
+        (policy.open ||
+          (baseHeaders.has("authorization") &&
+            !url.pathname.startsWith("/api/thread/"))))
     )
       return input.fetch(requestInput, init);
     const startingChat =
@@ -218,9 +222,10 @@ export function wrapFetchWithPublicApiAuthorization(input: {
           resource: policy.resource,
           scopes: policy.scopes,
           forceRefresh,
-          ...(policy.open && { optional: true as const }),
+          // A login that stopped working is an error, not an anonymous read.
+          ...(policy.open && !forceRefresh && { optional: true as const }),
         });
-        anonymous = !token && Boolean(policy.open);
+        anonymous = !token && Boolean(policy.open) && !forceRefresh;
         if (anonymous) return input.fetch(requestInput, init);
         if (!token)
           throw new AomiError(
@@ -294,7 +299,11 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       typeof failure?.error === "object" && failure.error !== null
         ? (failure.error as { code?: unknown }).code
         : failure?.error;
-    if (AgentApiError.AGENT_ACCESS_CODES.some((code) => code === failureCode)) {
+    // No token opens what only the Portal may do.
+    if (
+      failureCode === "portal_required" ||
+      AgentApiError.AGENT_ACCESS_CODES.some((code) => code === failureCode)
+    ) {
       return response;
     }
     // Rotating a never-accepted widget session loses the draft and spends

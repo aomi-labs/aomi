@@ -394,6 +394,26 @@ describe("portfolio reads across wallet changes", () => {
     ]);
   });
 
+  it("does not bring a hidden token back from a refresh already under way", async () => {
+    owner = "choice-race";
+    mount();
+    act(() => ctx.watch(A));
+    act(() => go("portfolio"));
+    await settle(calls[0], answer([A], "full", 86_400));
+    const fresh = calls[1]!;
+    let done!: Promise<void>;
+    await act(async () => {
+      done = ctx.chooseToken!(base.tokens.unverified[0]!, "hidden");
+    });
+    const chosen = { ...answer([A], "full"), revision: "chosen" };
+    await settle(calls.at(-1), chosen);
+    await done;
+    await settle(fresh, { ...answer([A], "full"), revision: "before" });
+    expect(ctx.data?.revision).toBe("chosen");
+    await settle(calls.at(-1), { ...chosen, revision: "after" });
+    expect(ctx.data?.revision).toBe("after");
+  });
+
   it("keeps a recent complete inventory when only position readers are absent", async () => {
     mount();
     act(() => ctx.watch(A));

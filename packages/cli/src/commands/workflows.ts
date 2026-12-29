@@ -14,7 +14,6 @@ import {
   type ToolStep,
   type Workflow,
   type WorkflowDraft,
-  type WorkflowEntry,
   type WorkflowInput,
   type WorkflowRun,
   type WorkflowSchedule,
@@ -215,11 +214,15 @@ export async function save(flags: Flags, dir = "."): Promise<void> {
         `It is at v${version} now and this folder at v${draft.version}; pull it into another folder and merge`,
       );
   }
-  const workflow = await explained(aomi.workflows.save(draft), {
-    invalid_workflow_or_binding:
-      "Aomi refused this workflow: check that each script compiles, that every run has its own file and that input names are unique",
-  });
-  writeFileSync(inFolder(dir, MANIFEST), manifestOf(workflow));
+  const workflow = await explained(aomi.workflows.save(draft));
+  try {
+    writeFileSync(inFolder(dir, MANIFEST), manifestOf(workflow));
+  } catch (error) {
+    // Without its id the next save would create a second workflow.
+    throw new CliError(
+      `Saved as ${workflow.id} v${workflow.version}, but ${MANIFEST} could not be written (${messageOf(error)}). Set that id and version in it before saving again`,
+    );
+  }
   if (flags.json) return json(workflow);
   out(`Saved ${plain(workflow.name)} · ${workflow.id} v${workflow.version}`);
 }
@@ -252,12 +255,8 @@ function binding(flags: Starting, workflow: Workflow) {
   const known = new Set(run.inputs.map((input) => input.name));
   const unknown = Object.keys(inputs).filter((key) => !known.has(key));
   if (unknown.length) throw usage(`${name} has no input ${unknown.join(", ")}`);
-  return { run, bound: { version: workflow.version, run: name, inputs } };
+  return { version: workflow.version, run: name, inputs };
 }
-
-const badBinding = (run: WorkflowEntry, more = "") => ({
-  invalid_workflow_or_binding: `Aomi refused it: check ${[...run.inputs.map(inputText), more].filter(Boolean).join(", ") || "that its packages are on"}`,
-});
 
 /** A run's step as the chat trace draws one. */
 const toolStep = (step: WorkflowRun["steps"][number]): ToolStep => ({
@@ -280,8 +279,10 @@ const stepRow = (step: ToolStep, tool: string) => ({
 
 /** What the run came to, and what the person does next. */
 function finish(flags: Flags, run: WorkflowRun): void {
-  if (runActive(run))
+  if (runActive(run)) {
+    process.exitCode = 4;
     return flags.json ? json({ type: "run", ...run }) : out(statusText(run));
+  }
   const tested = run.test_result?.outcome;
   const waits = !run.test && (run.status === "review" || runNeedsDecision(run));
   const fine =
@@ -295,7 +296,14 @@ function finish(flags: Flags, run: WorkflowRun): void {
       `${run.name} · ${tested ? `test: ${tested.replaceAll("_", " ")}` : statusText(run)}`,
     ),
   );
-  if (run.summary) out(run.summary);
+  // Written before signing, so it is no longer true once these ended.
+  const stale = ["superseded", "rejected", "expired", "partial"];
+  if (run.summary && !stale.includes(run.status)) out(run.summary);
+  const sent = run.transactions ?? [];
+  if (run.status === "partial")
+    out(
+      `${sent.filter(({ state }) => state === "confirmed").length} of ${sent.length} transactions confirmed`,
+    );
   if (run.data != null) json(run.data, 2);
   if (run.status === "review")
     return err(
@@ -322,7 +330,7 @@ export async function follow(
   const stop = () => watching.abort();
   process.once("SIGINT", stop);
   let run: WorkflowRun | undefined;
-  let printed = 0;
+  const printed = new Set<string | number>();
   try {
     for await (const next of aomi.workflows.runs.follow(id, {
       signal: watching.signal,
@@ -330,9 +338,11 @@ export async function follow(
     })) {
       run = next;
       const over = !runActive(next);
-      for (const row of next.steps.slice(printed)) {
+      for (const [at, row] of next.steps.entries()) {
+        const key = row.tool_call_id ?? row.index ?? at;
+        if (printed.has(key)) continue;
         if (row.status === "running" && !over) break;
-        printed += 1;
+        printed.add(key);
         const step = toolStep(row);
         if (flags.json) json(stepRow(step, row.tool));
         else err(stepLine(step, Boolean(process.stderr.isTTY)));
@@ -343,14 +353,14 @@ export async function follow(
     process.off("SIGINT", stop);
   }
   if (run && !runActive(run)) return finish(flags, run);
-  err(`Stopped following; it runs on: aomi workflows runs ${id}`);
+  err(`Stopped following; it runs on: aomi workflows runs ${plain(id)}`);
   process.exitCode = 4;
 }
 
 const started = (flags: Following, id: string) => {
   if (flags.json) json({ type: "started", id });
   else if (flags.follow === false) out(id);
-  else err(`Started ${id}`);
+  else err(`Started ${plain(id)}`);
 };
 
 export async function run(
@@ -358,10 +368,9 @@ export async function run(
   id: string,
 ): Promise<void> {
   const aomi = await connect(flags);
-  const { run, bound } = binding(flags, await saved(aomi, id));
+  const bound = binding(flags, await saved(aomi, id));
   const job = await explained(
     aomi.workflows.run(id, { ...bound, test: flags.test }),
-    badBinding(run),
   );
   started(flags, job.id);
   if (flags.follow !== false) await follow(aomi, flags, job.id, true);
@@ -526,12 +535,12 @@ export async function schedule(
 ): Promise<void> {
   const when = parseSchedule(flags);
   const aomi = await connect(flags);
-  const { run, bound } = binding(flags, await saved(aomi, id));
+  const bound = binding(flags, await saved(aomi, id));
   const body: WorkflowSchedule = { ...bound, ...when };
-  const made = await explained(aomi.workflows.schedules.create(id, body), {
-    ...refusals(flags),
-    ...badBinding(run, when.condition ? "that --when compiles" : "the time"),
-  });
+  const made = await explained(
+    aomi.workflows.schedules.create(id, body),
+    refusals(flags),
+  );
   if (flags.json) return json(made);
   out(
     `Scheduled ${made.id} · ${

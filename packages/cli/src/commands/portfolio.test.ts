@@ -185,3 +185,11 @@ it("explains why a wallet can't change", async () => {
   expect(denied.code).toBe(3);
   expect(denied.stderr).toContain("aomi login");
 });
+
+it("says a wallet was not read yet instead of showing zero", async () => {
+  const unread = { ...read, updated_at: 0, total_usd: 0 };
+  get.mockResolvedValueOnce({ wallets: [unread] });
+  const { stdout } = await cli("portfolio");
+  expect(stdout).toContain("not read yet");
+  expect(stdout).not.toContain("$0.00");
+});

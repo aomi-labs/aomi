@@ -157,13 +157,13 @@ export class AomiWorkflowRuns {
         }
         const next = Date.now() + delay;
         while (!ended.aborted) {
+          const left = next - Date.now();
+          if (left <= 0) break;
           if (changed && latest) {
             changed = false;
             yield withSteps(latest, steps);
             continue;
           }
-          const left = next - Date.now();
-          if (left <= 0) break;
           let timer: ReturnType<typeof setTimeout>;
           await new Promise<void>((resolve) => {
             wake = resolve;
@@ -191,12 +191,14 @@ export class AomiWorkflowRuns {
           `${at(`${WORKFLOWS}/runs`, threadId)}/activity`,
           { headers: { accept: "text/event-stream" }, signal },
         );
-        if (!response.ok)
+        if (!response.ok) {
+          await response.body?.cancel();
           throw new AccountGraphApiError(
             response.status,
             undefined,
             "Activity unavailable",
           );
+        }
         await readEventStream(response, signal, (event, data) => {
           const index = (data as Step | null)?.index;
           if (event === "step" && Number.isSafeInteger(index))
