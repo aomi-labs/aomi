@@ -1,16 +1,16 @@
 # @aomi-labs/widget
 
-## 6.0.63
+## 6.0.64
 
 - Open the Library in another chat at once: the packages already loaded for the account show while that chat's own list refreshes. The extra package read at startup is gone, since the open chat already makes its own.
 - Give the Library a loading state in the shape of the loaded page, with the networks and the details panel in place, so nothing moves when the packages arrive.
 
-## 6.0.62
+## 6.0.63
 
 - Show token logos in the "$" list again. They had lost their size there and stayed invisible.
 - Show logos sooner when tagging with "$" or "@". Common tokens load when the composer is focused and package logos when "@" opens. A logo still on its way shows a faint disc instead of an empty space, and a bare "$" lists its tokens without a pause.
 
-## 6.0.61
+## 6.0.62
 
 - Show a vault position's deposit once. The rows that repeated it as vault shares and a share price are gone; for a vault token we have no name for, they showed a raw address.
 
