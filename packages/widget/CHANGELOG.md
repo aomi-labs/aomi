@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.66
+
+- Make the star on a finished answer's logo smaller, so it sits closer to the size of the small ring it grows from.
+
 ## 6.0.65
 
 - Give popups three sizes. Token and position details use two columns on a computer, with a taller price chart and nothing behind tabs. On a phone they keep their tabs. Workflows and Hidden tokens are wider and fill a phone's screen.
