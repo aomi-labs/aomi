@@ -3,6 +3,7 @@ import { parseChainId } from "./wallet-utils";
 import type { AomiServiceLocation } from "./service-location";
 import type { AomiClient } from "./client";
 import { isAomiError } from "./api-error";
+import { isDomainOnlyChain } from "./wallet/signing-domain";
 import { normalizeEvmWalletTarget } from "./wallet/target";
 import type { EvmWallet, Wallets } from "./wallet/types";
 import type { components } from "./generated/agent-v1/types";
@@ -701,7 +702,14 @@ export function commitCapabilities(
           )
             throw new Error("Connect the expected signing wallet");
           // Wallets bind typed data to their active chain (`domain.chainId`).
-          if (payload.message.format === "typed_data")
+          if (
+            payload.message.format === "typed_data" &&
+            !isDomainOnlyChain(
+              wallets.evm!,
+              payload.message.typed_data,
+              payload.chain_id,
+            )
+          )
             await wallets.evm!.switchChain?.(payload.chain_id);
           return [await sign()];
         }
