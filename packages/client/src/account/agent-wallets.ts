@@ -89,6 +89,8 @@ export type AomiAgentWallet = {
  */
 export type AomiAgentWallets = {
   pause_all: boolean;
+  /** This client's own `key` in each wallet's `connections`. */
+  connection?: string;
   wallets: AomiAgentWallet[];
 };
 
@@ -171,6 +173,9 @@ export function parseAgentWallets(
   if (!record) throw invalid("agent wallets must be an object");
   return {
     pause_all: record.pause_all === true,
+    ...(typeof record.connection === "string" && {
+      connection: record.connection,
+    }),
     wallets: list(record.wallets, "wallets").flatMap(
       (wallet) => readWallet(wallet, includeDelegations) ?? [],
     ),

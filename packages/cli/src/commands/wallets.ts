@@ -37,17 +37,22 @@ const MODES = {
 };
 
 /** A key that trades for an owner's account on an exchange. */
-function tradingKey(wallet: AomiAgentWallet): string[] {
+function tradingKey(
+  wallet: AomiAgentWallet,
+  own: { connection?: string; pause_all?: boolean },
+): string[] {
   const { delegation: key, connections, paused, id } = wallet;
   if (!key) return [];
-  const mode = connections.find((entry) => entry.key === "cli")?.ask_mode;
+  const mode = connections.find(
+    (entry) => entry.key === own.connection,
+  )?.ask_mode;
   const until = new Date(key.expires_at_ms).toISOString().slice(0, 10);
   return [
     id,
     serviceName(key),
     "trading key",
     key.owner,
-    paused
+    paused || own.pause_all
       ? "paused"
       : key.status === "active"
         ? `${MODES[mode ?? "ask_aomi"]} until ${until}`
@@ -61,7 +66,7 @@ export async function list(flags: Flags): Promise<void> {
   const [wallets, agent] = await Promise.all([
     aomi.account.wallets.list(),
     aomi.auth.mode === "guest"
-      ? { wallets: [] }
+      ? { pause_all: false, wallets: [] }
       : aomi.account.wallets.agentWallets({ includeDelegations: true }),
   ]);
   const keys = agent.wallets.filter((wallet) => wallet.delegation);
@@ -76,7 +81,7 @@ export async function list(flags: Flags): Promise<void> {
       wallet.address,
       signsWith(wallet),
     ]),
-    ...keys.map(tradingKey),
+    ...keys.map((wallet) => tradingKey(wallet, agent)),
   ]).forEach((line) => out(line));
 }
 

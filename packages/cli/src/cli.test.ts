@@ -1525,12 +1525,16 @@ it("lists trading keys after the wallets, with who may use them", async () => {
   routes["GET /v1/account/wallets"] = { wallets: [] };
   routes["GET /v1/account/agent-wallets"] = {
     pause_all: false,
+    connection: "oauth:device",
     wallets: [
       {
         id: "k1",
         name: "Perps",
         addresses: [],
-        connections: [{ key: "cli", label: "CLI", ask_mode: "instant" }],
+        connections: [
+          { key: "cli", label: "CLI", ask_mode: "ask_aomi" },
+          { key: "oauth:device", label: "CLI", ask_mode: "instant" },
+        ],
         delegation: {
           package: "example/perps",
           name: "Perps",

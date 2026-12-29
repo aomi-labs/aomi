@@ -51,10 +51,16 @@ export function serviceAnswer(view: CommitView): ServiceAnswer {
     typeof value === "string" && value.trim() && value.length <= most
       ? value.trim()
       : undefined;
+  const filled = shown?.quantity as Record<string, unknown> | undefined;
+  const amount = words(filled?.amount, 40);
+  const symbol = words(filled?.symbol, 16);
   return {
     state: "applied",
     label: words(shown?.label, 32),
-    detail: words(shown?.detail, 80),
+    detail:
+      [amount && symbol && `${amount} ${symbol}`, words(shown?.detail, 80)]
+        .filter(Boolean)
+        .join(" · ") || undefined,
   };
 }
 

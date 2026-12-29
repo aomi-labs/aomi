@@ -58,6 +58,14 @@ it("reads only this commit's own answer from a service", () => {
   expect(answer({ status: "not_dispatched" }).state).toBe("not_sent");
   expect(answer({ outcome: "unknown" }).state).toBe("unknown");
   expect(answer(filled)).toEqual({ state: "applied", label: "Filled" });
+  const partial = {
+    label: "Partly filled, rest cancelled",
+    quantity: { amount: "0.4", symbol: "ETH" },
+    detail: "$1,450.10 average",
+  };
+  expect(answer({ outcome: "applied", presentation: partial }).detail).toBe(
+    "0.4 ETH · $1,450.10 average",
+  );
 });
 
 describe("service action review", () => {

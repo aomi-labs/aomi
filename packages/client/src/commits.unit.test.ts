@@ -144,6 +144,24 @@ describe("Commit view surfaces", () => {
     expect(controller.all()[0].service_receipt).toEqual(applied);
     controller.close();
   });
+  it("keeps asking about an uncertain service answer, less and less often", async () => {
+    vi.useFakeTimers();
+    const view: CommitView = {
+      ...submitted,
+      state: "confirmed",
+      service_receipt: { request_id: submitted.commit_id, outcome: "unknown" },
+    };
+    const controller = new CommitController({} as AomiClient, "thread");
+    const refresh = vi.spyOn(controller, "refresh").mockResolvedValue(view);
+    controller.ingest(view);
+    await vi.advanceTimersByTimeAsync(20_000);
+    const early = refresh.mock.calls.length;
+    expect(early).toBeGreaterThan(1);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(refresh.mock.calls.length - early).toBeLessThan(20);
+    controller.close();
+    vi.useRealTimers();
+  });
   it("merges newer callback delivery without changing equal-version chain or review data", () => {
     const controller = new CommitController({} as AomiClient, "thread");
     const pending: CommitView = {
