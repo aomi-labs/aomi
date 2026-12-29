@@ -102,7 +102,12 @@ export function SheetPage({
     };
   }, [last, depth]);
   return (
-    <div ref={ref} tabIndex={-1} className="flex min-h-0 flex-col outline-none">
+    <div
+      ref={ref}
+      tabIndex={-1}
+      // On a phone a full-height card keeps its footer at the bottom.
+      className="flex min-h-0 flex-col outline-none max-sm:grow"
+    >
       {children}
     </div>
   );

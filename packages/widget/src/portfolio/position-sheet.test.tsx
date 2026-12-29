@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, positionTitle } from "./model";
@@ -19,6 +19,16 @@ const aave = view.positions.find(
 )!;
 const names = new Map<string, string>();
 
+/** A window wide enough for two columns. */
+function widen() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(min-width: 768px)",
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+afterEach(() => vi.unstubAllGlobals());
+
 describe("position sheet", () => {
   function openPosition(overrides: Partial<typeof aave.position>) {
     const row = {
@@ -35,6 +45,69 @@ describe("position sheet", () => {
     );
     return within(screen.getByTestId("portfolio-position-sheet"));
   }
+
+  it("shows assets, health and details together on a wide screen", () => {
+    widen();
+    const sheet = openPosition({ health: aave.position.health });
+    expect(sheet.queryByRole("group", { name: "Position" })).toBeNull();
+    for (const name of ["Supplied", "Borrowed", "Health", "Details"])
+      expect(sheet.getByRole("heading", { name })).toBeVisible();
+    expect(sheet.getByText("1.62")).toBeVisible();
+    expect(sheet.getByText("aEthWETH")).toBeVisible();
+    expect(sheet.getAllByText("MetaMask")).toHaveLength(1);
+  });
+
+  it("shows a range with its assets and fees on a wide screen", () => {
+    widen();
+    const leg = { ...aave.position.legs[0]!, role: "underlying", decimals: 6 };
+    const sheet = openPosition({
+      kind: "concentrated",
+      range: { lower: -10, upper: 10, current: 0, liquidity: "5" },
+      legs: [
+        leg,
+        { ...leg, asset: "USDC", symbol: "USDC" },
+        { ...leg, role: "fees" },
+      ],
+    });
+    expect(sheet.getByText("Token mix")).toBeVisible();
+    expect(sheet.getByRole("heading", { name: /^Claimable/ })).toBeVisible();
+    expect(sheet.getByText("Protocol")).toBeVisible();
+    expect(sheet.getByText("In range")).toBeVisible();
+  });
+
+  it("switches only the left column of a wide perpetual to What if", () => {
+    widen();
+    const sheet = openPosition(solShort().position);
+    expect(sheet.getByText("Est. liquidation price")).toBeVisible();
+    expect(sheet.queryByRole("button", { name: "Details" })).toBeNull();
+    fireEvent.click(sheet.getByRole("button", { name: "What if" }));
+    expect(sheet.getByRole("slider")).toBeVisible();
+    expect(sheet.queryByText("Est. liquidation price")).toBeNull();
+    expect(sheet.getByText("Protocol")).toBeVisible();
+  });
+
+  it("opens one wallet of a wide group and goes back with focus", () => {
+    widen();
+    const other = {
+      ...aave,
+      wallet: FIXTURE_WALLETS[1]!,
+      address: FIXTURE_WALLETS[1]!.addresses[0]!,
+      position: { ...aave.position, key: "other" },
+    };
+    render(
+      <MarketSheet
+        group={positionGroups([aave, other])[0]!}
+        names={names}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Supplied" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^Safe/ }));
+    expect(screen.getByRole("heading", { name: "Health" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Back to holdings" }));
+    expect(screen.getByRole("button", { name: /^Safe/ })).toHaveFocus();
+  });
 
   it("keeps the empty side of a one-sided range in pool price order", () => {
     const base = {

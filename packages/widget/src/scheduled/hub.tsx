@@ -370,10 +370,7 @@ export function Hub({
         />
       )}
       {sheet && (
-        <SheetStack
-          onClose={close}
-          className="max-h-[min(820px,94dvh)] max-w-[480px]"
-        >
+        <SheetStack size="medium" onClose={close}>
           {sheet}
           {chatFailure}
         </SheetStack>
