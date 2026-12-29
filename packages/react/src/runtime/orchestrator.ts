@@ -41,6 +41,7 @@ type OrchestratorOptions = {
   onTurnEnded?: (threadId: string) => void;
   /** All chats were closed because the guest behind them expired. */
   onGuestExpired?: () => void;
+  onGuestRetryFailed?: (threadId: string, draft: string) => void;
   onSendError?: (threadId: string, error: unknown) => Promise<void> | void;
   /** A chat the server already has; its history must load before a Send. */
   isSavedThread?: (threadId: string) => boolean;
@@ -347,6 +348,12 @@ export function useRuntimeOrchestrator(
       try {
         await sendOnce(text, freshThreadId);
       } catch (error) {
+        // The original composer's restore belongs to a discarded generation.
+        if (retriedIn === generation.current)
+          optionsRef.current.onGuestRetryFailed?.(
+            freshThreadId,
+            stripCapabilityHints(text),
+          );
         await reportFailure(freshThreadId, error, retriedIn);
       }
     },

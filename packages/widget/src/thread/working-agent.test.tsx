@@ -1096,7 +1096,10 @@ it("keeps a single child answer when completion repeats a truncated table", () =
   ).toEqual(steps);
 });
 
-it("keeps the saved name on a workflow with a nested task result", () => {
+it.each([
+  ["main", "Brief"],
+  ["take-profit", "Brief · Take profit"],
+])("keeps the saved name on a workflow's %s run", (name, label) => {
   const result = {
     workflow_name: "Brief",
     status: "completed",
@@ -1106,12 +1109,12 @@ it("keeps the saved name on a workflow with a nested task result", () => {
     type: "tool-call",
     toolName: "run_workflow",
     toolCallId: "workflow-1",
-    args: {},
+    args: { run: name },
     argsText: "{}",
     result,
   });
   expect(restored).toMatchObject({
-    label: "Brief",
+    label,
     agent: "workflow",
     status: "completed",
   });

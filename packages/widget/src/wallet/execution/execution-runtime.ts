@@ -400,7 +400,12 @@ export function buildEvmExecutionRuntime(
               throw new Error("Message commit has nothing to sign");
             if (activeConnector && signTypedDataAsync && signMessageAsync) {
               if (typed?.domain?.chainId !== undefined) {
-                await checkSigningChain(payload);
+                // A domain chain with no configured network is not one the
+                // wallet can be on. Its own refusal, if any, is reported.
+                const domainOnly =
+                  typed.domain.chainId === payload.chain_id &&
+                  !runtime.chainsById[payload.chain_id];
+                if (!domainOnly) await checkSigningChain(payload);
                 await checkConnectorAccess(payload.signer);
               }
               return (

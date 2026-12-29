@@ -14,6 +14,7 @@ import {
   type PortfolioChain,
   type PortfolioKind,
   type PortfolioLeg,
+  type PortfolioPerp,
   type PortfolioPosition,
   type PortfolioPrice,
   type PortfolioRange,
@@ -118,14 +119,6 @@ export function oldest(
 export const legSymbol = (leg: PortfolioLeg) =>
   leg.symbol || shortAddress(leg.asset);
 
-// Perps track the market, even when the venue uses a bridged token as its index.
-// Match the mint, never rewrite a wallet balance or an unrelated token's ticker.
-const perpMarkets = new Map([
-  ["So11111111111111111111111111111111111111112", "SOL"],
-  ["7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "ETH"],
-  ["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "BTC"],
-]);
-
 export function positionSource(source: string) {
   return source === "api"
     ? "Protocol API"
@@ -149,27 +142,19 @@ export const positionPlace = (position: PortfolioPosition) =>
     ? networkName(position.location.network)
     : tokenChainLabel(position.chain ?? "");
 
-export function perpMarket(position: PortfolioPosition) {
-  if (position.kind !== "perp") return null;
-  const leg = position.legs.find(
-    (l) => l.role === "long" || l.role === "short",
-  );
-  if (!leg) return null;
-  const quote = position.perp;
-  const leverage =
-    quote && quote.collateral_usd > 0
-      ? Number((quote.size_usd / quote.collateral_usd).toFixed(2))
-      : null;
-  return {
-    leg,
-    symbol: position.location
-      ? legSymbol(leg)
-      : (perpMarkets.get(leg.asset) ?? legSymbol(leg)),
-    amount: leg.amount,
-    location: position.location,
-    leverage,
-  };
-}
+/** "0.5 XAU": a perp's size, in the base asset of its market. */
+export const perpSize = ({ market, size }: PortfolioPerp) =>
+  market && size !== null
+    ? `${detailAmount(size)} ${market.split("/")[0]}`
+    : null;
+
+export const perpLeverage = ({ size_usd, collateral_usd }: PortfolioPerp) =>
+  size_usd !== null && collateral_usd !== null && collateral_usd > 0
+    ? Number((size_usd / collateral_usd).toFixed(2))
+    : null;
+
+export const usdOrDash = (usd: number | null) =>
+  usd === null ? "–" : formatUsd(usd);
 
 export const activeLeg = (position: PortfolioPosition, leg: PortfolioLeg) =>
   leg.raw !== "0" &&
@@ -206,9 +191,8 @@ export function positionTitle(
   position: PortfolioPosition,
   names?: ReadonlyMap<string, string>,
 ): string {
-  const market = perpMarket(position);
-  if (market && (position.perp || !position.name))
-    return `${market.symbol} ${market.leg.role}`;
+  if (position.perp?.market)
+    return `${position.perp.market} ${position.perp.side}`;
   if (position.name) return position.name;
   const assets = distinctSymbols(
     position.legs.filter((leg) =>
@@ -339,14 +323,9 @@ export function positionState(
   }
   if (position.kind === "concentrated" && position.range)
     return rangeState(position.range);
-  if (position.kind === "perp" && position.perp) {
-    const { size_usd, collateral_usd } = position.perp;
-    if (collateral_usd > 0)
-      return {
-        text: `${(size_usd / collateral_usd).toFixed(2)}× leverage`,
-        tone: "neutral",
-      };
-  }
+  const leverage = position.perp && perpLeverage(position.perp);
+  if (leverage != null)
+    return { text: `${leverage.toFixed(2)}× leverage`, tone: "neutral" };
   if (position.kind === "claim") {
     const ready = position.legs.filter(
       (leg) => (leg.state ?? (leg.role === "claimable" && "ready")) === "ready",
@@ -374,12 +353,12 @@ const missingDebtPrice = (position: PortfolioPosition) =>
 export function positionAmount(position: PortfolioPosition) {
   if (position.location) {
     if (position.perp)
-      return formatUsd(position.perp.collateral_usd) + " margin";
+      return usdOrDash(position.perp.collateral_usd) + " margin";
     const [leg] = position.legs;
     if (position.legs.length === 1 && leg?.amount != null)
       return formatAmount(leg.amount) + " " + legSymbol(leg);
   }
-  return position.usd === null ? "–" : formatUsd(position.usd);
+  return usdOrDash(position.usd);
 }
 
 /** A leg that can be claimed now: a reward, fees, or a claim marked ready

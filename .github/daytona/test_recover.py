@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from provision import LABEL, SEED_LABEL
+from provision import LABEL, run_label
 from recover import recover
 from test_provision import REPO, SEED, job, run
 
@@ -18,7 +18,7 @@ class Recovery(unittest.TestCase):
     def test_only_the_triggering_run_is_cancelled(self):
         for repo, current, label in [
             (REPO, run(), LABEL),
-            (REPO, run(SEED, "push", "main"), SEED_LABEL),
+            (REPO, run(SEED, "push", "main"), run_label("seed", 42)),
             ("aomi-labs/aomi", run(".github/workflows/ci.yml", repo="aomi-labs/aomi"), LABEL),
         ]:
             with self.subTest(repo=repo, label=label):
@@ -31,4 +31,4 @@ class Recovery(unittest.TestCase):
             self.cancel(current, [job(LABEL)]).assert_not_called()
 
     def test_leave_claimed_jobs_and_other_queues_alone(self):
-        self.cancel(run(), [job(LABEL, "in_progress"), job(SEED_LABEL), job("ubuntu-latest")]).assert_not_called()
+        self.cancel(run(), [job(LABEL, "in_progress"), job(run_label("seed", 42)), job("ubuntu-latest")]).assert_not_called()

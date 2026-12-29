@@ -683,7 +683,7 @@ const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
   const thread = useThreadRuntime();
   const { hostError } = useCapabilityComposer();
-  const { sendDisabled } = useComposerControl();
+  const { sendDisabled, suggestions } = useComposerControl();
   const safety = useThreadSafety();
   const onboarding = useOnboarding();
   const spine = useOnboardingSpine();
@@ -772,7 +772,8 @@ const ThreadSuggestions: FC = () => {
         </div>
       </div>
     );
-  const suggestionRows = [
+  if (suggestions?.length === 0) return null;
+  const defaults = [
     {
       id: "primary",
       actions: [
@@ -835,6 +836,19 @@ const ThreadSuggestions: FC = () => {
     },
   ];
 
+  const suggestionRows = suggestions
+    ? [
+        {
+          id: "custom",
+          actions: [...new Set(suggestions)].map((action) => ({
+            label: action,
+            action,
+            icon: null,
+          })),
+        },
+      ]
+    : defaults;
+
   return (
     <div className="aui-thread-welcome-suggestions w-full overflow-visible pb-4">
       {suggestionRows.map((row, rowIndex) => (
@@ -882,7 +896,9 @@ const ThreadSuggestions: FC = () => {
                       className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control @max-md:type-meta flex h-[34px] items-center gap-2 rounded-full px-[11px] whitespace-nowrap transition-colors @max-md:gap-1 @max-md:px-2"
                       aria-label={suggestedAction.action}
                     >
-                      <suggestedAction.icon className="size-4 shrink-0" />
+                      {suggestedAction.icon && (
+                        <suggestedAction.icon className="size-4 shrink-0" />
+                      )}
                       {suggestedAction.label}
                     </button>
                   </ThreadPrimitive.Suggestion>
@@ -903,7 +919,7 @@ const ThreadSuggestions: FC = () => {
  */
 const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
   const { prepareSubmit, mentions } = useCapabilityComposer();
-  const { sendDisabled } = useComposerControl();
+  const { sendDisabled, placeholder: hostPlaceholder } = useComposerControl();
   const safety = useThreadSafety();
   const committing = useRef(false);
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -944,7 +960,7 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
           >
             <ComposerInput
               reply={reply}
-              placeholder={reply?.placeholder ?? placeholder}
+              placeholder={reply?.placeholder ?? hostPlaceholder ?? placeholder}
               autoFocus={reply?.typed}
               className={cn(
                 "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",

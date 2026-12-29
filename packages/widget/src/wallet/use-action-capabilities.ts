@@ -197,6 +197,7 @@ function evmWallet(wallet: ReturnType<typeof useAomiWalletKit>): EvmWallet {
       }).sendRawTransaction({ serializedTransaction: bytes as `0x${string}` });
     },
     chainId: () => wallet.identity.chainId,
+    supportsChain: (chainId) => listsEvmChain(wallet, chainId) !== false,
     switchChain: (chainId) => switchEvm(wallet, chainId),
     sendCalls,
     signMessage: wallet.signMessage
@@ -305,15 +306,22 @@ function svmWallet(
   };
 }
 
+/** Whether the kit lists the chain; undefined when it lists no networks. */
+function listsEvmChain(
+  wallet: ReturnType<typeof useAomiWalletKit>,
+  chainId: number,
+): boolean | undefined {
+  return wallet.supportedNetworks?.evm?.some(
+    (network) => parseChainId(network.id) === chainId,
+  );
+}
+
 async function switchEvm(
   wallet: ReturnType<typeof useAomiWalletKit>,
   chainId: number,
 ): Promise<void> {
   if (chainId === wallet.identity.chainId) return;
-  const supported = wallet.supportedNetworks?.evm?.some(
-    (network) => parseChainId(network.id) === chainId,
-  );
-  if (supported === false || !wallet.switchChain) {
+  if (listsEvmChain(wallet, chainId) === false || !wallet.switchChain) {
     throw new Error(`The active wallet cannot switch to network ${chainId}`);
   }
   await wallet.switchChain(chainId);

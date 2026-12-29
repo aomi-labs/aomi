@@ -216,10 +216,18 @@ Signed-in viewers open Workflows and Portfolio below New chat. Guests see
 neither entry. Workflows has Saved, Scheduled and Runs tabs. Signed-in viewers
 can write private instructions or ask Aomi in a new chat to create instructions
 or a script. The account transport uses `/api/account/workflows` for saved
-definitions and run receipts. A report runs with read-only tools. A transaction
-run prepares a wallet review. Older definitions without a purpose ask the
-viewer to choose before launching. Script tests simulate in isolation and
-discard drafts. Retrying a launch reuses its request ID.
+definitions and run receipts. Script tests simulate in isolation and discard
+drafts. Retrying a launch reuses its request ID.
+
+A workflow is a flat folder of files with one version. A `.ts` file is a
+script and a `.md` file holds instructions. Its `runs` name what can be
+started, each with its own inputs and whether it can trade. Files that no run
+names hold shared code. A run that cannot trade has read-only tools and shows
+no signing choice. One that can prepares a wallet review. The `main` run is
+the default, and its name shows only beside other runs. A workflow with several
+runs lists them on its page, each with Run and Schedule, and its schedules,
+receipts and trace rows name the run. The editor changes one instructions run
+and saves the workflow's other files and runs as they were.
 
 Amounts may name a token directly or reference a token input. A balance limit
 also names a wallet input. Only a verified balance for that exact wallet and
@@ -261,7 +269,8 @@ Schedules pin the reviewed binding and run at a time or when a read-only
 condition first evaluates to true. A recurring condition re-arms after a false
 observation. Aomi composes the condition in chat. The schedule shows a
 plain summary, the last observed value and the program behind View code. It can
-be reused with a new binding for the same workflow version.
+be reused for the same run and workflow version while the inputs its program
+reads keep their values.
 A review-each-run script runs when the schedule fires and leaves a simulated
 transaction to sign. Review-each-run instructions wait until the viewer starts
 the run. Only eligible agent wallets can opt into automatic runs.

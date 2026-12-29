@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { AssistantMessageRow } from "./assistant-message-row";
+import { AssistantMessageRow, useRowMark } from "./assistant-message-row";
 
 afterEach(cleanup);
 function setup(desktop = false) {
@@ -41,4 +41,20 @@ it("leaves vertical scrolling and desktop gestures alone", () => {
     touches: [{ clientX: 180, clientY: 100 }],
   });
   expect(desktop.content.style.transform).toBe("");
+});
+
+function Working() {
+  useRowMark("work");
+  return null;
+}
+it("rests the mark when what was working leaves without a last word", () => {
+  const state = () =>
+    document.querySelector(".aui-living-mark")!.getAttribute("data-state");
+  const row = (working: boolean) => (
+    <AssistantMessageRow showMark>{working && <Working />}</AssistantMessageRow>
+  );
+  const { rerender } = render(row(true));
+  expect(state()).toBe("work");
+  rerender(row(false));
+  expect(state()).toBe("idle");
 });

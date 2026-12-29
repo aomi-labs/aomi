@@ -162,14 +162,19 @@ export type PortfolioService = {
   accounts: PortfolioServiceAccount[];
 };
 
-/** A USD-settled trade. Service P&L is already reflected in the account. */
+/** What is known of a trade. Service P&L is already reflected in the account. */
 export type PortfolioPerp = {
-  size_usd: number;
-  collateral_usd: number;
+  /** The venue's name for it ("XAU/USD", "SOL"). */
+  market: string | null;
+  side: "long" | "short";
+  /** In the market's base asset. */
+  size: number | null;
+  size_usd: number | null;
+  collateral_usd: number | null;
   equity_usd?: number;
   unrealized_pnl_usd?: number;
-  entry_usd: number;
-  mark_usd: number;
+  entry_usd: number | null;
+  mark_usd: number | null;
   liquidation_usd: number | null;
 };
 
@@ -238,7 +243,7 @@ export type PortfolioWallet = {
     state: "fresh" | "partial" | "stale" | "unsupported" | "confirmed_zero";
     observed_at: number | null;
     fresh_until: number | null;
-  };
+  } | null;
   /** The address read. */
   wallet: string;
   /** `evm` or `svm`. */

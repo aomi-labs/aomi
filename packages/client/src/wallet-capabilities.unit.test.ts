@@ -188,4 +188,70 @@ describe("walletCapabilities", () => {
       ],
     });
   });
+
+  it.each([
+    [1337, 1337, "typed", true],
+    [10, 10, "typed", true],
+    [1337, 1, "typed", false],
+    [1337, 1337, "mixed", false],
+    [1337, 1337, "personal", false],
+  ] as const)(
+    "signing Action on chain %s, domain %s, payload %s",
+    async (chainId, domainChain, kind, succeeds) => {
+      const signer = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+      const typed_data = {
+        domain: { chainId: domainChain },
+        types: {},
+        primaryType: "Agent",
+        message: {},
+      };
+      const typed = { kind: "evm_typed_data" as const, typed_data };
+      const personal = { kind: "evm_personal" as const, message: "0x01" };
+      const switchChain = vi.fn(async (id: number) => {
+        if (id !== 10) throw new Error("unsupported chain");
+      });
+      const signTypedData = vi.fn(async () => "0xsigned");
+      const signMessage = vi.fn();
+      const { sign } = walletCapabilities({
+        evm: {
+          address: signer,
+          chainId: 1,
+          supportsChain: (id) => id === 10,
+          switchChain,
+          signTypedData,
+          signMessage,
+        },
+      });
+      const result = sign!(
+        {
+          type: "sign",
+          requestId: "order",
+          chainFamily: "evm",
+          executionKind: "message",
+          signer,
+          chainId,
+          description: "Place an order",
+          payloads:
+            kind === "typed"
+              ? [typed]
+              : kind === "mixed"
+                ? [typed, personal]
+                : [personal],
+        },
+        signal,
+      );
+      if (succeeds) {
+        await expect(result).resolves.toMatchObject({ status: "signed" });
+        expect(signTypedData).toHaveBeenCalledWith({
+          typedData: typed_data,
+          chainId,
+        });
+        expect(switchChain).toHaveBeenCalledTimes(chainId === 10 ? 1 : 0);
+      } else {
+        await expect(result).rejects.toThrow("unsupported chain");
+        expect(signTypedData).not.toHaveBeenCalled();
+        expect(signMessage).not.toHaveBeenCalled();
+      }
+    },
+  );
 });

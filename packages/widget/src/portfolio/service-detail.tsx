@@ -218,7 +218,7 @@ export default function ServiceDetail({
                       {p.legs[0]?.amount != null &&
                         detailAmount(p.legs[0].amount)}{" "}
                       {p.legs[0]?.symbol}
-                      {p.perp && (
+                      {p.perp?.collateral_usd != null && (
                         <span className="text-aomi-muted block">
                           {formatUsd(p.perp.collateral_usd)} margin
                         </span>
