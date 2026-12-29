@@ -48,12 +48,12 @@ Tools in Rust also need Rust 1.98 or later from rustup, and
 Start with text. The agent can already stage contract calls, read contracts and
 look up tokens, so a skill plus contracts covers most protocols.
 
-| It needs | Add |
-| --- | --- |
-| Steps and advice | a skill |
-| Calls to known contracts | `contracts`, `tokens`, `calls` |
-| An HTTP API, or maths the model gets wrong | a Rust tool |
-| Deposits, debts or stakes that are not plain token balances | a portfolio reader |
+| It needs                                                    | Add                            |
+| ----------------------------------------------------------- | ------------------------------ |
+| Steps and advice                                            | a skill                        |
+| Calls to known contracts                                    | `contracts`, `tokens`, `calls` |
+| An HTTP API, or maths the model gets wrong                  | a Rust tool                    |
+| Deposits, debts or stakes that are not plain token balances | a portfolio reader             |
 
 ## 3. Contracts
 
@@ -68,8 +68,8 @@ The first form reads the ABI from Aomi's registry. Then edit
 ```yaml
 package:
   name: lend
-  display_name: Example Lend
-  description: Supply and withdraw USDC on Example Lend, on Base.
+  display_name: Lend on Base
+  description: Supply USDC to Aave V3 on Base and withdraw it.
   version: 0.1.0
   engine: ^2.0
   icon: icon.svg
@@ -77,27 +77,31 @@ package:
   skills:
     - id: lend
       path: skills/lend.md
-      description: Use when someone wants to supply to or withdraw from Example Lend.
+      description: Use when someone wants to supply USDC to Aave on Base or withdraw it.
 contracts:
   pool:
-    name: Lend pool
+    name: Aave V3 pool
     abi: abi/pool.json
     addresses: { base: "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5" }
   usdc:
     addresses: { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" }
   receipt:
-    abi: abi/receipt.json
     addresses: { base: "0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB" }
 tokens:
   usdc: aomi/tokens
-  receipt: { symbol: lUSDC, name: Lend USDC, decimals: 6, underlying: usdc }
+  receipt:
+    { symbol: aBasUSDC, name: Aave Base USDC, decimals: 6, underlying: usdc }
 calls:
   pool:
     spender: [usdc]
     functions:
-      supply: { asset: $usdc, onBehalfOf: $wallet, amount: $nonzero }
-      withdraw: { asset: $usdc, to: $wallet }
+      "supply(address,uint256,address,uint16)":
+        { asset: $usdc, onBehalfOf: $wallet, amount: $nonzero }
+      "withdraw(address,uint256,address)": { asset: $usdc, to: $wallet }
 ```
+
+This pool's ABI has more than one `supply` and `withdraw`, so they are written
+with their types. A function with one version needs only its name: `deposit`.
 
 Quote every address. YAML anchors and aliases are refused.
 
@@ -105,7 +109,7 @@ Quote every address. YAML anchors and aliases are refused.
 `currentColor`, up to 32 KB. Use the protocol's real mark. Without one, people
 see a drawn placeholder.
 
-**Contract names.** What a person would call it ("Lend pool"), 1 to 32
+**Contract names.** What a person would call it ("Aave V3 pool"), 1 to 32
 characters. Without one, a review shows the label or an address.
 
 **Tokens.** List every token the package touches, under its contract's label.
@@ -181,12 +185,13 @@ Record one from a live call instead of writing it by hand:
 
 ```sh
 aomi build record position-live --package <package> --tool position \
-  --evm-wallet 0x… --rpc base=https://… --secret API_KEY=MY_API_KEY
+  --evm-wallet 0x… --rpc base=https://…
 ```
 
-`--secret` names an environment variable, and the file gets a made-up value in
-its place. Read the file before you commit it. A call that changes on each run
-(a new time, a signature) is refused: write that one by hand.
+For a tool with a secret slot, add `--secret <slot>=<environment variable>`; the
+file gets a made-up value in its place. Read the file before you commit it. A
+call that changes on each run (a new time, a signature) is refused: write that
+one by hand.
 
 ## 7. Publish and try it
 

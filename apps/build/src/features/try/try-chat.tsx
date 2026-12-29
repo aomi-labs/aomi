@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Aomi, type AomiPackage } from "@aomi-labs/client";
-import { useAomiDisplayCache } from "@aomi-labs/react";
+import { useAomiDisplayCache, useAomiRuntime } from "@aomi-labs/react";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import {
   aomiButton,
   PackageNotice,
   PackageTile,
   requestCapabilityMention,
-  requestWalletPickerOpen,
   useAomiWalletKit,
+  useWalletPicker,
+  WalletPicker,
+  WalletPickerProvider,
+  WidgetScope,
 } from "@aomi-labs/widget/host-composition";
 import { AomiButton, LoadingRows, Notice } from "@aomi-labs/widget/controls";
 import {
@@ -18,7 +21,11 @@ import {
 } from "@aomi-labs/widget/icons";
 
 import { AomiAccount } from "@/components/aomi-account";
-import { issueCode, shortName } from "@/features/packages/client";
+import {
+  issueCode,
+  shortName,
+  type ModelCost,
+} from "@/features/packages/client";
 import { AgentMark, Dim } from "@/features/packages/ui";
 
 const CHAT = process.env.NEXT_PUBLIC_CHAT_URL ?? "";
@@ -38,10 +45,22 @@ type Subject = {
   tag?: string;
   /** Said before anyone signs in. */
   intro: string;
+  /** Who the turns are charged to. */
+  cost: string;
 };
 
+const OWN_COST = "Turns use your own Aomi account.";
+
 /** Chat with an agent on its own Build page, as people get it. */
-export function TryAgent({ id, name }: { id: string; name: string }) {
+export function TryAgent({
+  id,
+  name,
+  modelCost,
+}: {
+  id: string;
+  name: string;
+  modelCost?: ModelCost;
+}) {
   return (
     <AomiAccount agent={id}>
       <TryPanel
@@ -50,7 +69,11 @@ export function TryAgent({ id, name }: { id: string; name: string }) {
           name,
           mark: <AgentMark id={id} size={48} />,
           agent: id,
-          intro: `Chat with ${name} exactly as people get it. Turns use your own Aomi credits.`,
+          intro: `Chat with ${name} exactly as people get it.`,
+          cost:
+            modelCost === "builder"
+              ? "You pay for this agent’s turns, here and for everyone."
+              : OWN_COST,
         }}
         href={agentPageUrl(id)}
       />
@@ -80,7 +103,8 @@ export function TryPackage({
           mark: <PackageTile id={id} iconUrl={iconUrl} size="detail" />,
           agent: MAIN,
           tag: id,
-          intro: `Use ${name} in a chat with Aomi’s main agent. Turns use your own Aomi credits.`,
+          intro: `Use ${name} in a chat with Aomi’s main agent.`,
+          cost: OWN_COST,
         }}
         href={CHAT}
       />
@@ -91,6 +115,8 @@ export function TryPackage({
 function TryPanel({ subject, href }: { subject: Subject; href: string }) {
   const wallet = useAomiWalletKit();
   const owner = wallet.accountGuest ? undefined : wallet.accountUser?.id;
+  // Another agent or package is another chat, as another account is.
+  const key = `${owner} ${subject.id}`;
   const loading =
     wallet.isReady === false || wallet.accountStatus === "loading";
   return (
@@ -99,21 +125,45 @@ function TryPanel({ subject, href }: { subject: Subject; href: string }) {
       className="border-aomi-border bg-aomi-bg rounded-card flex h-[min(76vh,780px)] min-h-[480px] flex-col overflow-hidden border"
     >
       {loading ? (
-        <LoadingRows label="Loading your Aomi account" rows={3} className="p-6" />
+        <LoadingRows
+          label="Loading your Aomi account"
+          rows={3}
+          className="p-6"
+        />
       ) : !owner ? (
-        <Start subject={subject}>
-          <AomiButton variant="primary" size="lg" onClick={requestWalletPickerOpen}>
-            Sign in to Aomi
-          </AomiButton>
-        </Start>
+        <WidgetScope className="flex min-h-0 flex-1 flex-col">
+          <WalletPickerProvider>
+            <SignIn subject={subject} />
+          </WalletPickerProvider>
+        </WidgetScope>
       ) : subject.tag ? (
-        <PackageGate key={owner} subject={subject} owner={owner} tag={subject.tag}>
-          <TryFrame key={owner} subject={subject} href={href} />
+        <PackageGate
+          key={key}
+          subject={subject}
+          owner={owner}
+          tag={subject.tag}
+        >
+          <TryFrame key={key} subject={subject} href={href} />
         </PackageGate>
       ) : (
-        <TryFrame key={owner} subject={subject} href={href} />
+        <TryFrame key={key} subject={subject} href={href} />
       )}
     </section>
+  );
+}
+
+/** The chat's frame has its own sign-in sheet; before it, this one does. */
+function SignIn({ subject }: { subject: Subject }) {
+  const { openPicker } = useWalletPicker();
+  return (
+    <>
+      <Start subject={subject}>
+        <AomiButton variant="primary" size="lg" onClick={() => openPicker()}>
+          Sign in to Aomi
+        </AomiButton>
+      </Start>
+      <WalletPicker />
+    </>
   );
 }
 
@@ -131,7 +181,7 @@ function Start({
       <div className="flex flex-col gap-1">
         <h2 className="type-section-page">Try {subject.name}</h2>
         <p className="type-row text-aomi-muted font-normal text-balance">
-          {subject.intro}
+          {subject.intro} {subject.cost}
         </p>
       </div>
       {children}
@@ -196,7 +246,9 @@ function PackageGate({
     });
 
   if (library.isPending)
-    return <LoadingRows label="Loading your Library" rows={3} className="p-6" />;
+    return (
+      <LoadingRows label="Loading your Library" rows={3} className="p-6" />
+    );
   if (library.error)
     return (
       <Notice className="m-4" onRetry={() => void library.refetch()}>
@@ -250,7 +302,7 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
   return (
     <>
       <header className="border-aomi-border flex h-12 shrink-0 items-center justify-between gap-3 border-b pr-2 pl-4">
-        <Dim>Uses your own Aomi credits</Dim>
+        <Dim>{subject.cost}</Dim>
         <div className="flex items-center gap-1">
           <AomiButton
             size="sm"
@@ -298,14 +350,16 @@ function TryFrame({ subject, href }: { subject: Subject; href: string }) {
   );
 }
 
-/** Tags the package in a new chat's message box, once. */
+/** Tags the package in a new chat's message box, once. The request names the
+ * chat, so it waits for that chat's composer, which mounts after this. */
 function TagPackage({ id }: { id: string }) {
   const frame = useAomiDisplayCache()?.client;
+  const thread = useAomiRuntime().currentThreadId;
   const tagged = useRef(false);
   useEffect(() => {
     if (!frame || tagged.current) return;
     tagged.current = true;
-    requestCapabilityMention({ kind: "package", id }, frame);
-  }, [frame, id]);
+    requestCapabilityMention({ kind: "package", id, thread }, frame);
+  }, [frame, id, thread]);
   return null;
 }

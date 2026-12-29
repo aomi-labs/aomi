@@ -289,7 +289,10 @@ function CallsCard({ calls }: { calls: Package["calls"] }) {
   const numbers = [
     [calls.calls.toLocaleString("en-US"), "calls"],
     [calls.errors.toLocaleString("en-US"), "failed"],
-    [formatMs(calls.p95_ms), `95% are faster, ${plural(calls.p95_days, "day")}`],
+    [
+      formatMs(calls.p95_ms),
+      `95% are faster, ${plural(calls.p95_days, "day")}`,
+    ],
   ];
   const caller = (place: (typeof calls.where)[number]) => {
     if (!place.agent)
@@ -394,17 +397,20 @@ const ToolsCard = ({ live }: { live: Live }) => (
 
 /** The hosts the package's code can call. Anything else is blocked. */
 const HostsCard = ({ live }: { live: Live }) => (
-  <Card
-    title="Talks to"
-    help="The package’s code can call only these hosts."
-  >
+  <Card title="Talks to" help="The package’s code can call only these hosts.">
     {live.envelope.hosts.length === 0 ? (
       <EmptyState compact title="No hosts" />
     ) : (
       <ul className="flex flex-col gap-2.5 p-4">
         {live.envelope.hosts.map((host) => (
-          <li key={host} className="type-control flex min-w-0 items-center gap-2">
-            <GlobeIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
+          <li
+            key={host}
+            className="type-control flex min-w-0 items-center gap-2"
+          >
+            <GlobeIcon
+              className="text-aomi-muted size-4 shrink-0"
+              aria-hidden
+            />
             <span className="min-w-0 break-all">{host}</span>
           </li>
         ))}
@@ -545,7 +551,7 @@ export function PackageDetailView({ name }: { name: string }) {
   const catalog = usePackageCatalog();
   const releases = useReleases("package", name).data;
   const promote = usePromote("package", name);
-  const [tab, setTab] = useState<Tab>("Overview");
+  const [picked, setTab] = useState<Tab>("Overview");
   if (isPending) return <LoadingPage label="Loading package" />;
   if (error)
     return (
@@ -554,6 +560,8 @@ export function PackageDetailView({ name }: { name: string }) {
       </div>
     );
   const { live } = data;
+  const { active } = data.package;
+  const tab = !active && picked === "Try it" ? "Overview" : picked;
   const chains = live?.chains ?? catalog.data?.get(data.package.id)?.chains;
   const missing = data.slots.filter((slot) => slot.status === "missing").length;
   // A newer upload that is not live yet.
@@ -576,7 +584,9 @@ export function PackageDetailView({ name }: { name: string }) {
             {data.verified || live ? (
               <VerificationMark verified={data.verified} />
             ) : null}
-            {live ? (
+            {!active ? (
+              <StatusPill>Archived</StatusPill>
+            ) : live ? (
               <StatusPill tone="success" dot>
                 Live
               </StatusPill>
@@ -605,7 +615,7 @@ export function PackageDetailView({ name }: { name: string }) {
                 Repo
               </a>
             ) : null}
-            {next && "size" in next ? (
+            {next && "size" in next && active ? (
               <AomiButton
                 variant="primary"
                 busy={promote.isPending}
@@ -623,13 +633,11 @@ export function PackageDetailView({ name }: { name: string }) {
           </>
         }
       />
-      {data.package.active ? null : (
-        <ArchivedNotice kind="package" name={name} />
-      )}
+      {active ? null : <ArchivedNotice kind="package" name={name} />}
       {promote.error ? <Notice>{promote.error.message}</Notice> : null}
       {live ? (
         <LiveCard data={data} live={live} />
-      ) : (
+      ) : active ? (
         <Notice tone="neutral">
           {next ? (
             "Nothing is live yet. Promote a release to turn it on."
@@ -642,16 +650,12 @@ export function PackageDetailView({ name }: { name: string }) {
             </>
           )}
         </Notice>
-      )}
+      ) : null}
       <PageBar
         tabs={
           <SectionTabs
             label="Package sections"
-            items={
-              data.package.active
-                ? TABS
-                : TABS.filter((item) => item !== "Try it")
-            }
+            items={active ? TABS : TABS.filter((item) => item !== "Try it")}
             value={tab}
             onChange={setTab}
             counts={
@@ -699,11 +703,8 @@ export function PackageDetailView({ name }: { name: string }) {
                 />
               ) : null}
               {live ? <HostsCard live={live} /> : null}
-              <IconCard
-                id={data.package.id}
-                iconUrl={data.package.icon_url}
-              />
-              {data.package.active ? (
+              <IconCard id={data.package.id} iconUrl={data.package.icon_url} />
+              {active ? (
                 <ArchiveButton
                   kind="package"
                   name={name}
@@ -714,14 +715,18 @@ export function PackageDetailView({ name }: { name: string }) {
           }
         />
       ) : null}
-      {tab === "Try it" && live && data.package.active ? (
+      {tab === "Try it" && live && active ? (
         <TryPackage
           id={data.package.id}
           name={data.package.display_name}
           iconUrl={data.package.icon_url}
         />
       ) : null}
-      {!live && (tab === "Try it" || tab === "Skills" || tab === "Tools" || tab === "Guards") ? (
+      {!live &&
+      (tab === "Try it" ||
+        tab === "Skills" ||
+        tab === "Tools" ||
+        tab === "Guards") ? (
         <Card title={tab}>
           <EmptyState
             compact
@@ -740,9 +745,13 @@ export function PackageDetailView({ name }: { name: string }) {
       ) : null}
       {tab === "Skills" && live ? <SkillsCard live={live} /> : null}
       {tab === "Tools" && live ? <ToolsCard live={live} /> : null}
-      {tab === "Guards" && live ? <GuardsCards live={live} verified={data.verified} /> : null}
+      {tab === "Guards" && live ? (
+        <GuardsCards live={live} verified={data.verified} />
+      ) : null}
       {tab === "Secrets" ? <SecretsCard data={data} name={name} /> : null}
-      {tab === "Releases" ? <ReleaseHistory kind="package" name={name} /> : null}
+      {tab === "Releases" ? (
+        <ReleaseHistory kind="package" name={name} />
+      ) : null}
     </div>
   );
 }

@@ -8,7 +8,13 @@
 // AOMI_CLI is the CLI to check (default: this checkout's build). It publishes
 // nothing: the agent gets no builder key.
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
@@ -20,7 +26,7 @@ if (!agent) {
 
 const TASK = `Run \`aomi build guide\`, read all of it and follow it to build an Aomi package in this empty folder, up to and including its step "Check". Do not publish: you have no builder key.
 
-The package, for publisher "example", is for the Spark USDC Vault on Base (0x7BfA7C4f149E7415b73bdeDfe609237e29CBF34A), an ERC-4626 vault whose share is sUSDC and whose asset is USDC. People should be able to deposit and withdraw, and to ask a Rust tool for the share price. Stop when the skill's finish line is met.`;
+The package, for publisher "example", is for the Spark USDC Vault on Base (0x7BfA7C4f149E7415b73bdeDfe609237e29CBF34A), an ERC-4626 vault whose share is sparkUSDC and whose asset is USDC. People should be able to deposit and withdraw, and to ask a Rust tool for the share price. Stop when the skill's finish line is met.`;
 
 const work = mkdtempSync(join(tmpdir(), "aomi-skill-"));
 const bin = join(work, "bin");
@@ -38,11 +44,16 @@ const run = (command, rest, cwd, stdio) =>
 
 console.log(`Working in ${project}`);
 const made = run(agent, [...args, TASK], project, "inherit");
-if (made.error) throw made.error;
+if (made.error || made.status !== 0)
+  throw made.error ?? new Error(`The agent stopped with ${made.status}`);
 
 const aomi = (...rest) => run("aomi", ["build", ...rest], root);
 /** The project is this folder or the one `init` made in it. */
-const find = run("find", [project, "-maxdepth", "2", "-name", "aomi.schema.json"], work);
+const find = run(
+  "find",
+  [project, "-maxdepth", "2", "-name", "aomi.schema.json"],
+  work,
+);
 const root = resolve(find.stdout.split("\n")[0] || project, "..");
 
 const failures = [];
@@ -62,10 +73,30 @@ expect(
   "test passes with at least one case",
   test.stdout + test.stderr,
 );
-const manifest = run("grep", ["-rhE", "^( *)(display_name|icon|underlying|functions):|underlying:", root, "--include=aomi.yaml"], root).stdout;
+const text = (name) =>
+  run(
+    "find",
+    [root, "-name", "target", "-prune", "-o", "-name", name, "-print"],
+    root,
+  )
+    .stdout.split("\n")
+    .filter(Boolean)
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+const manifest = text("aomi.yaml");
 for (const key of ["display_name", "icon", "functions", "underlying"])
   expect(manifest.includes(`${key}:`), `aomi.yaml sets ${key}`);
-expect(!manifest.includes("TODO"), "no placeholder text is left");
+for (const call of ["deposit", "redeem|withdraw"])
+  expect(
+    new RegExp(`\\b(${call})\\b[\\s\\S]{0,200}?\\$wallet`).test(manifest),
+    `calls guards ${call}`,
+  );
+const tools = text("*.rs").match(/impl Tool for/g)?.length ?? 0;
+const cases = new Set(
+  [...text("*.json").matchAll(/"tool":\s*"([^"]+)"/g)].map(([, tool]) => tool),
+);
+expect(tools > 0 && cases.size >= tools, "each Rust tool has a test case");
+expect(!/TODO/.test(manifest + text("*.md")), "no placeholder text is left");
 
 if (failures.length) {
   console.error(`\n${failures.join("\n\n")}\n\nLeft in ${project}`);

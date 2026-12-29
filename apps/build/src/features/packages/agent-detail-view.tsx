@@ -58,18 +58,39 @@ import {
 
 type Config = NonNullable<Agent["live"]>["manifest"];
 
-function StatusNotice({ agent, name, missing, dependencyNote }: { agent: Agent; name: string; missing: string[]; dependencyNote?: string }) {
+function StatusNotice({
+  agent,
+  name,
+  missing,
+  dependencyNote,
+}: {
+  agent: Agent;
+  name: string;
+  missing: string[];
+  dependencyNote?: string;
+}) {
   const { status } = agent.agent;
   if (status === "needs_rebuild")
     return (
       <Notice tone="neutral">
         Needs a rebuild: this agent was carried over from an earlier deployment
-        and cannot answer yet. Check package releases first. Promote existing uploads or publish missing packages from their repositories.
+        and cannot answer yet. Check package releases first. Promote existing
+        uploads or publish missing packages from their repositories.
         {dependencyNote && <p role="status">{dependencyNote}</p>}
         <ol className="mt-1.5 list-decimal pl-5">
-          {missing.map(pkg => <li key={pkg}><code className="font-mono break-all">{publishCommand("package", pkg, true)}</code></li>)}
-          <li>Once dependencies are live, publish and promote the agent from its repository.
-            <code className="block font-mono break-all">{publishCommand("agent", name, true)}</code>
+          {missing.map((pkg) => (
+            <li key={pkg}>
+              <code className="font-mono break-all">
+                {publishCommand("package", pkg, true)}
+              </code>
+            </li>
+          ))}
+          <li>
+            Once dependencies are live, publish and promote the agent from its
+            repository.
+            <code className="block font-mono break-all">
+              {publishCommand("agent", name, true)}
+            </code>
           </li>
         </ol>
       </Notice>
@@ -84,9 +105,12 @@ function StatusNotice({ agent, name, missing, dependencyNote }: { agent: Agent; 
   if (!agent.live)
     return (
       <Notice tone="neutral">
-        Check Releases for an existing configuration to promote. If none exists, publish with{" "}
-        <code className="font-mono break-all">{publishCommand("agent", name)}</code>,
-        then promote it below.
+        Check Releases for an existing configuration to promote. If none exists,
+        publish with{" "}
+        <code className="font-mono break-all">
+          {publishCommand("agent", name)}
+        </code>
+        , then promote it below.
       </Notice>
     );
   return null;
@@ -132,9 +156,7 @@ function Day({ id }: { id: string }) {
               : people == null
                 ? "24 hours"
                 : plural(people, "person", "people"),
-          chart: (
-            <HourlyChart values={hourly?.chats} noun="chat" height={30} />
-          ),
+          chart: <HourlyChart values={hourly?.chats} noun="chat" height={30} />,
         },
         {
           label: "Tool calls",
@@ -243,7 +265,15 @@ function Shortcuts({ config }: { config: Config }) {
   );
 }
 
-function Reach({ agent, name, config }: { agent: Agent; name: string; config: Config }) {
+function Reach({
+  agent,
+  name,
+  config,
+}: {
+  agent: Agent;
+  name: string;
+  config: Config;
+}) {
   const { group } = config.telegram;
   return (
     <Card title="Reach and cost">
@@ -330,6 +360,8 @@ export function AgentDetailView({ name }: { name: string }) {
   const { live } = data;
   const manifest = live?.manifest;
   const ids = agentPackageIds(manifest);
+  // A partner's agent takes only the people its partner sends.
+  const open = data.agent.ready && manifest?.audience !== "partner";
   return (
     <div className={pageFrame}>
       <PageHeader
@@ -372,7 +404,7 @@ export function AgentDetailView({ name }: { name: string }) {
                 Edit in GitHub
               </a>
             ) : null}
-            {data.agent.ready ? (
+            {open ? (
               <a
                 href={agentPageUrl(data.agent.id)}
                 target="_blank"
@@ -401,7 +433,7 @@ export function AgentDetailView({ name }: { name: string }) {
           .map((pkg) => shortName(pkg.id))}
       />
       <BaseNotice agent={data} name={name} />
-      {data.agent.ready ? (
+      {open ? (
         <PageBar
           tabs={
             <SectionTabs
@@ -413,8 +445,12 @@ export function AgentDetailView({ name }: { name: string }) {
           }
         />
       ) : null}
-      {tab === "Try it" && data.agent.ready ? (
-        <TryAgent id={data.agent.id} name={data.agent.display_name} />
+      {tab === "Try it" && open ? (
+        <TryAgent
+          id={data.agent.id}
+          name={data.agent.display_name}
+          modelCost={manifest?.model_cost}
+        />
       ) : (
         <>
           {live ? <Day id={data.agent.id} /> : null}
@@ -443,10 +479,14 @@ export function AgentDetailView({ name }: { name: string }) {
               </>
             }
             side={
-              manifest ? (
+              manifest || data.agent.status === "active" ? (
                 <>
-                  <Reach agent={data} name={name} config={manifest} />
-                  <Money config={manifest} />
+                  {manifest ? (
+                    <>
+                      <Reach agent={data} name={name} config={manifest} />
+                      <Money config={manifest} />
+                    </>
+                  ) : null}
                   {data.agent.status === "active" ? (
                     <ArchiveButton
                       kind="agent"
