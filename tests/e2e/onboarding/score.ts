@@ -2,6 +2,7 @@ import { guidedResult } from "../../../packages/widget/src/frame/guided-result";
 import { replyFacts } from "../../../packages/client/src/references";
 import { parseChart } from "../../../packages/client/src/trace/chart";
 import { plainReplyLabels } from "../../../packages/client/src/trace/labels";
+import { replyPrompts } from "../../../packages/client/src/trace/prompts";
 
 export type Evidence = {
   tool: string;
@@ -94,6 +95,36 @@ export const brokenCharts = (reply: string): string[] =>
     )
     .map(([, , language]) => language!);
 
+/** Collect candidate follow-ups from trailing paragraphs only. HTTP cannot
+ * prove the widget displayed them or that clicking one fulfilled its promise. */
+function closingActions(text: string) {
+  const paragraphs = text.trimEnd().split(/\r?\n[ \t]*\r?\n/);
+  const lines: string[] = [];
+  let offeredSignIn = false;
+  while (paragraphs.length) {
+    const group = paragraphs
+      .at(-1)!
+      .split(/\r?\n/)
+      .map((s) => s.trim());
+    const offer =
+      !lines.length &&
+      !offeredSignIn &&
+      /^\{\{offer_sign_in(?::[^{}|<>]{1,40})?\}\}$/.test(group.at(-1)!);
+    if (offer) group.pop();
+    if (!group.every((line) => /^\{\{prompt:[^{}]*\}\}$/.test(line))) break;
+    paragraphs.pop();
+    offeredSignIn ||= offer;
+    lines.unshift(...group);
+  }
+  const prompts = replyPrompts(lines)
+    .slice(0, offeredSignIn ? 2 : 3)
+    .map((line) => {
+      const [label, message = label] = line.split("|");
+      return { label, message };
+    });
+  return { body: paragraphs.join("\n\n"), offeredSignIn, prompts };
+}
+
 /** Keep source lines intact. A number match alone cannot establish the asset,
  * sign, venue, time or unit. Review these alongside the actual answers and
  * tool results, including the original display for unresolved references. */
@@ -104,24 +135,60 @@ export function reviewReply(reply: string, evidence: readonly Evidence[]) {
   const facts = replyFacts(
     [...calls.values()].map((display) => ({ type: "tool-call", display })),
   );
-  const text = plainReplyLabels(reply, facts);
-  const offer =
-    /(?:^|\n\s*\n)(?:\{\{prompt:[^{}]*\}\}\s*\n\s*)*\{\{offer_sign_in(?::[^{}|<>\n]{1,40})?\}\}\s*$/.exec(
-      text,
-    );
+  const actions = closingActions(reply);
+  const body = plainReplyLabels(actions.body, facts);
   // Preserve the actual copy, even when it fails to name a benefit.
-  const body = offer ? text.slice(0, offer.index) : text;
   return {
     guidedStatus: guidedResult(reply)?.status,
     hasAnswer: !!body.trim(),
-    offeredSignIn: !!offer,
-    invitationContext: offer
+    prompts: actions.prompts,
+    offeredSignIn: actions.offeredSignIn,
+    invitationContext: actions.offeredSignIn
       ? body
           .trim()
           .split(/\n\s*\n/)
           .at(-1)
       : undefined,
     figures: body.split("\n").filter((line) => /\d|\bout:/.test(line)),
+  };
+}
+
+export type Rubric = { evidence: string; answer: string; nextStep: string };
+
+/** Keep the three judgments independent. In particular a helpful answer can
+ * explain a failed lookup, and a valid prompt can still suggest a write. */
+export function assess(
+  rubric: Rubric,
+  evidence: readonly Evidence[],
+  review: ReturnType<typeof reviewReply>,
+  complete: boolean,
+) {
+  return {
+    evidence: {
+      criterion: rubric.evidence,
+      records: evidence.length,
+      truncatedPreviews: evidence.filter((e) => e.task?.truncated).length,
+      verdict: "unjudged",
+    },
+    answer: {
+      criterion: rubric.answer,
+      reportedOutcome: review.guidedStatus,
+      verdict: !complete
+        ? "not run"
+        : review.hasAnswer && review.guidedStatus
+          ? "unjudged"
+          : "fail",
+    },
+    nextStep: {
+      criterion: rubric.nextStep,
+      prompts: review.prompts,
+      click: "not run",
+      verdict: !complete
+        ? "not run"
+        : review.prompts.length
+          ? "unjudged"
+          : "fail",
+    },
   };
 }
 

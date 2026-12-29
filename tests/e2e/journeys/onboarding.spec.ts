@@ -173,6 +173,26 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
   expect(agent.sessions()).toHaveLength(1);
 });
 
+test("business topics only fill the composer and leave the guest in control", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  await button(page, "Explore by topic").click();
+  for (const topic of [
+    "Can I try a small perp?",
+    "Check a prediction market",
+    "Compare lending rates",
+    "Get a spot quote",
+  ]) {
+    await button(page, topic).click();
+    await expect(widget.input).toHaveText(topic);
+  }
+  await button(page, "Back to stories").click();
+  await expect(widget.input).toHaveText("Get a spot quote");
+  expect(agent.starts()).toHaveLength(0);
+});
+
 test("interactive price chart, allocation and route use the chat renderers", async ({
   widget,
   agent,
@@ -613,6 +633,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await resume.click();
   await expect.poll(() => agent.starts().length).toBe(2);
   expect(agent.starts()[1]?.message).toContain("Read only:");
+  expect(agent.starts()[1]?.userState?.ext?.onboardingContinue).toBe(true);
   expect(agent.starts()[1]?.message).not.toContain("Connect my wallet");
   await hold(page);
   expect(agent.sessions()).toHaveLength(1);

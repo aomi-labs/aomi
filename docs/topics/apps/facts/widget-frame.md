@@ -342,13 +342,20 @@ turns an hour old. While one is researched, or for up to five minutes after
 one fails, others get 503 with `retry-after`. The page asks again every 20
 seconds for that long.
 `OPENING_LIMIT` bounds starts. No idea is shown when none qualifies. New ideas
-rotates the batch by three. A card links to its story. Tapping it
-sends the question, headline, link, figure, source and time it shows as a normal
-message (`ideaMessage`). Edge can also return two to four candidate intent and
+rotates the batch by three. A card links to its story. “Explore by topic” shows editable starters for
+perpetuals, prediction markets, lending and spot. They are also available while
+stories load. Selecting one fills the composer without sending a request.
+
+On an empty guided thread, a story with a link, the generated invitation and
+both bullish and bearish hints asks for the visitor's view locally. Back
+sends nothing. Choosing a view, asking for Help or skipping sends one visible
+message with the question, story, figure and response, omitting the generated
+invitation. Free text remains independent. Other cards send their question,
+headline, link, figure, source and time directly (`ideaMessage`). Edge can also return two to four candidate intent and
 action pairs for that asset. The visible question then invites the agent to ask
 for the visitor's view first. If this would exceed 140 characters, Edge keeps the
 original question without hints. The pairs travel outside the visitor's words, in
-`userState.ext.candidateActions` on the card tap alone. Legacy cards omit them.
+`userState.ext.candidateActions` on the story submission alone. Legacy cards omit them.
 These are possibilities for research. Only the visitor chooses a direction and
 amount. The agent asks for missing details as needed. Quoting a trade still
 requires a fresh read from its venue.
@@ -364,6 +371,8 @@ dismisses it for the current thread.
 Signing in sends nothing. The same reply can then show “Continue” alongside
 the full text of a fixed read-only request (`CONTINUE_REQUEST` in
 `frame/onboarding.tsx`). A click sends that request without adding agent text.
+The client sets `userState.ext.onboardingContinue` for that submission alone.
+It cannot steer a running turn or fall back to a normal composer send on failure.
 A guest's `select` question gets
 "Help me decide" from the question dock when the agent left it out.
 A later choice replaces the dock’s Help request. A typed answer replaces

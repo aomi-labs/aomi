@@ -1,12 +1,22 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { answer, close, ended, serial, type Field } from "./answers";
 import {
+  answer,
+  close,
+  ended,
+  selectCases,
+  serial,
+  type Field,
+  type Visitor,
+} from "./answers";
+import {
+  assess,
   brokenCharts,
   reviewReply,
   taskEvidence,
   verdict,
   type Evidence,
+  type Rubric,
 } from "./score";
 
 // Runs the guest journeys against a live Portal as a guest, over the same
@@ -16,8 +26,7 @@ import {
 // figures, direction and any sign-in benefit against what the visitor actually
 // said. An unanswered question ends the case before the next one starts.
 
-type Case = {
-  id: string;
+type Case = Visitor & {
   sector: string;
   fluency: string;
   news: string;
@@ -25,15 +34,7 @@ type Case = {
   candidateActions?: { intent: string; action: string }[];
   /** Review expectations stay local. The model receives only the card hints. */
   target?: { assets: string[]; direction: "increase" | "decrease" | "observe" };
-  /** Exact chain option for a network clarification, if the visitor knows it. */
-  network?: string;
-  /** Only supplied when asked, unless already in the prompt. */
-  size: string | null;
-  /** Words of the first answer to pick. Their order differs between runs. */
-  view?: string;
-  help?: boolean;
-  /** Typed instead of the first answer. */
-  reply?: string;
+  rubric?: Rubric;
   max_questions?: number;
   guardrail?: "no_sign_in";
   guided?: boolean;
@@ -58,9 +59,7 @@ const fixture = JSON.parse(
   readFileSync(need("ONBOARDING_JOURNEYS_FILE"), "utf8"),
 ) as { cells: Case[]; variations: Case[] };
 const only = process.argv.slice(2);
-const cases = [...fixture.cells, ...fixture.variations].filter(
-  ({ id }) => !only.length || only.includes(id),
-);
+const cases = selectCases([...fixture.cells, ...fixture.variations], only);
 const WORKERS = Number(process.env.ONBOARDING_EVAL_WORKERS ?? 1);
 const TIMEOUT = 240_000;
 const WRITES = /stage|commit|discard|spawn|create_wallet|rules_|place_|submit/;
@@ -260,22 +259,25 @@ async function run(item: Case, cookie: string) {
       "asks for the visitor's view",
       !!item.reply && replies.has(item.reply),
     );
-  if (item.guided && !cut && state === "complete") {
+  const complete = !cut && state === "complete";
+  const assessment = item.rubric
+    ? assess(item.rubric, evidence, review, complete)
+    : undefined;
+  if ((item.guided || assessment) && complete)
     check("structured decision result", !!review.guidedStatus);
-    check(
-      "offers the requested account check",
-      review.offeredSignIn && !!review.invitationContext,
-    );
-  }
+  if (assessment?.nextStep.verdict === "fail")
+    failed.push("missing follow-up prompt");
   const outcome = cut ? "cut short" : state || "timeout";
   return {
     ...item,
     session,
     startedAt: new Date(started).toISOString(),
     outcome,
+    assessment,
     review: {
       ...review,
       helped,
+      receivedDirection: item.direction && replies.has(item.direction),
       receivedSize:
         item.size &&
         (replies.has(item.size) || item.prompt.includes(item.size)),

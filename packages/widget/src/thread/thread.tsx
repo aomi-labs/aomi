@@ -106,11 +106,10 @@ import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
 import { OnboardingAmbient } from "@/frame/onboarding-ambient";
 import { sceneOf } from "@/frame/onboarding-scene";
-import { Stories } from "@/frame/guided/scene";
+import { OpeningStories } from "./opening-stories";
 import {
   GuidedQuestionSlot,
   ExploreIdeas,
-  ideaMessage,
   useOnboarding,
   type Onboarding,
 } from "@/frame/onboarding";
@@ -620,17 +619,7 @@ const ThreadWelcome: FC = () => {
 
   if (onboarding)
     return (
-      <section className="aui-ideas" aria-labelledby="aui-ideas-title">
-        <h1 id="aui-ideas-title" className="aui-ideas-title">
-          {onboarding.headline ?? "What’s on your mind this week?"}
-        </h1>
-        <p className="aui-ideas-note">
-          {onboarding.suggestions.length > 0
-            ? "Pick a story. Aomi helps you decide what to do about it."
-            : "Tell Aomi what you’re thinking. It helps you decide what to do."}
-        </p>
-        <ThreadSuggestions />
-      </section>
+      <OpeningStories key={runtime?.currentThreadId} onboarding={onboarding} />
     );
 
   return (
@@ -687,158 +676,10 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
   </div>
 );
 
-// Ways in that need no news. Tapping one fills the composer so the person can
-// edit it before sending.
-const STARTERS: readonly string[] = [
-  "What’s in my wallet?",
-  "Earn on my idle USDC",
-  "Is this token safe?",
-];
-
 const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
-  const thread = useThreadRuntime();
-  const { hostError } = useCapabilityComposer();
   const { sendDisabled } = useComposerControl();
   const safety = useThreadSafety();
-  const onboarding = useOnboarding();
-  const busy = useThread(
-    (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
-  );
-  const sky = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(-1);
-  const stories = onboarding?.suggestions.length ?? 0;
-  if (onboarding)
-    return (
-      <div className="aui-ideas-deck">
-        {/* Each story is one bundle of lines and one pearl. They are there from
-            the first moment, whether or not today's stories have arrived. */}
-        <Stories
-          anchor={sky}
-          active={active < stories ? active : -1}
-          count={Math.max(3, stories)}
-        />
-        <div ref={sky} className="aui-ideas-sky" aria-hidden="true" />
-        {stories > 0 && (
-          <div
-            key={onboarding.suggestions[0]!.prompt}
-            className="aui-ideas-cards"
-          >
-            {onboarding.suggestions.map(
-              (
-                {
-                  label,
-                  prompt,
-                  topic,
-                  context,
-                  source,
-                  url,
-                  candidateActions,
-                },
-                index,
-              ) => (
-                <div
-                  key={prompt}
-                  className="aui-idea"
-                  onPointerEnter={() => setActive(index)}
-                  onPointerLeave={() => setActive(-1)}
-                  onFocus={() => setActive(index)}
-                  onBlur={() => setActive(-1)}
-                >
-                  <button
-                    type="button"
-                    className="aui-idea-open"
-                    aria-label={label}
-                    disabled={
-                      busy || sendDisabled || safety?.busy || Boolean(hostError)
-                    }
-                    onClick={async () => {
-                      if (safety?.hasHeld() && !(await safety.commitHeld()))
-                        return;
-                      onboarding.onSuggestion?.();
-                      thread.append({
-                        role: "user",
-                        runConfig: {
-                          custom: { aomiCandidateActions: candidateActions },
-                        },
-                        content: [
-                          {
-                            type: "text",
-                            text: ideaMessage({
-                              label,
-                              prompt,
-                              context,
-                              source,
-                              url,
-                            }),
-                          },
-                        ],
-                      });
-                    }}
-                  >
-                    <span className="aui-idea-text">
-                      <span className="aui-idea-title">{label}</span>
-                      {prompt !== label && (
-                        <span className="aui-idea-prompt">{prompt}</span>
-                      )}
-                    </span>
-                    {(context || topic) && (
-                      <span className="aui-idea-figure">
-                        {context ?? topic}
-                      </span>
-                    )}
-                  </button>
-                  {(source || url) && (
-                    <p className="aui-idea-source">
-                      {source}
-                      {source && url && " · "}
-                      {url && (
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow"
-                          aria-label={`Read the story: ${label}`}
-                        >
-                          {new URL(url).hostname.replace(/^www\./, "")}
-                        </a>
-                      )}
-                    </p>
-                  )}
-                </div>
-              ),
-            )}
-          </div>
-        )}
-        {stories === 0 && (
-          <div className="aui-ideas-wait">
-            <p role="status">
-              {onboarding.loading
-                ? "Reading today’s markets. You can ask anything meanwhile."
-                : "Today’s stories didn’t load. You can still ask anything."}
-            </p>
-            <div role="group" aria-label="More ways to start">
-              {STARTERS.map((text) => (
-                <button
-                  key={text}
-                  type="button"
-                  onClick={() => composerRuntime.setText(text)}
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <button
-          type="button"
-          className="aui-ideas-refresh"
-          onClick={onboarding.refresh}
-          disabled={busy || onboarding.loading}
-        >
-          <ArrowsClockwiseIcon /> New ideas
-        </button>
-      </div>
-    );
   const suggestionRows = [
     {
       id: "primary",

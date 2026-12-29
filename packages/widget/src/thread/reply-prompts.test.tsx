@@ -236,6 +236,9 @@ it.each([
       expect(onNew).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           content: [{ type: "text", text: CONTINUE_REQUEST }],
+          runConfig: expect.objectContaining({
+            custom: { aomiOnboardingContinue: true },
+          }),
         }),
       ),
     );
@@ -329,6 +332,52 @@ it("rejects a hidden direction change in a named sign-in action", async () => {
   await screen.findByText("Done.");
   expect(screen.queryByRole("button", { name: /Review/ })).toBeNull();
 });
+
+it.each([
+  ["partial", "Check the size limit"],
+  ["partial", "Check the settlement rules"],
+  ["found", "Compare withdrawal risks"],
+  ["found", "Refresh the quote"],
+])(
+  "keeps a %s follow-up clickable without login (%s)",
+  async (status, follow) => {
+    state.account = { kind: "guest", id: "g" };
+    const onboarding = {
+      suggestions: [],
+      refresh: vi.fn(),
+      onAdvance: vi.fn(),
+      onInvite: vi.fn(),
+    };
+    const source = [
+      "<!-- outcome:" + status + " -->",
+      "## Review your options",
+      "- This is an estimate.",
+      "- Costs can change.",
+      "",
+      "Source and time.",
+      "",
+      "{{prompt:" + follow + "}}",
+    ].join("\n");
+    render(
+      <OnboardingContext.Provider value={onboarding}>
+        <Fixture source={source} />
+      </OnboardingContext.Provider>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Review your options" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Sign in to continue" }),
+    ).toBeNull();
+    expect(onNew).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: follow }));
+    await waitFor(() =>
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ content: [{ type: "text", text: follow }] }),
+      ),
+    );
+  },
+);
 
 const resultSource = (status: string) =>
   [

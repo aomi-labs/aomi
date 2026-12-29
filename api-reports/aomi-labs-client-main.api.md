@@ -4362,6 +4362,7 @@ export function secretNamesFrom(response: AomiListSecretsResponse): string[];
 
 // @public
 export type SendOptions = {
+    onboardingContinue?: true;
     candidateActions?: readonly {
         intent: string;
         action: string;

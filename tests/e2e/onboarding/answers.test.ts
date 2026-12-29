@@ -1,7 +1,7 @@
 import fed from "./fed-actions.json";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answer, close, serial, type Field } from "./answers";
+import { answer, close, selectCases, serial, type Field } from "./answers";
 
 const text: Field = {
   name: "contract",
@@ -13,6 +13,54 @@ const select = (label: string, ...ids: string[]): Field => ({
   label,
   field_type: "select",
   options: ids.map((id) => ({ id, label: id })),
+});
+
+test("business groups compose with legacy IDs without duplicate runs", () => {
+  const cases = [
+    { id: "legacy", size: null },
+    { id: "one", baseline: "primary" as const, size: null },
+    { id: "two", baseline: "supplemental" as const, size: null },
+  ];
+  assert.deepEqual(selectCases(cases, []), cases);
+  assert.deepEqual(selectCases(cases, ["business", "one"]), cases.slice(1));
+  assert.deepEqual(
+    selectCases(cases, ["primary", "legacy"]),
+    cases.slice(0, 2),
+  );
+  assert.deepEqual(selectCases(cases, ["supplemental"]), cases.slice(2));
+  assert.throws(() => selectCases(cases, ["one", "typo"]), /typo/);
+});
+
+test("business visitors only supply missing facts once, in either order", () => {
+  const item = {
+    id: "one",
+    baseline: "primary" as const,
+    size: "$10 notional, no leverage.",
+    direction: "I think it will go up.",
+  };
+  const view = select("Your view?", "bearish", "bullish");
+  const size = select("What notional?", "$20", "$30");
+  for (const [field, reply] of [
+    [view, item.direction],
+    [size, item.size],
+  ] as const) {
+    for (const turn of [0, 1])
+      assert.deepEqual(answer(item, field, turn, false), { reply });
+    assert.equal(answer(item, field, 1, false, new Set([reply])), undefined);
+    assert.equal(
+      answer({ ...item, prompt: reply }, field, 0, false),
+      undefined,
+    );
+  }
+  for (const field of [text, select("Proceed?", "yes", "no")])
+    assert.equal(answer(item, field, 0, false), undefined);
+  const unsure = { ...item, identity: "I only know the name." };
+  assert.deepEqual(
+    answer(unsure, select("Which token?", "token:a"), 0, false),
+    {
+      reply: unsure.identity,
+    },
+  );
 });
 
 test("a free-text question gets only the case's own words", () => {

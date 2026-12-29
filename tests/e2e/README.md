@@ -95,18 +95,33 @@ matches its source, asset, unit and time, and whether an invitation offered
 a real account benefit. An answer can be complete without a trade, an amount
 or a sign-in invitation. For trades, verify the guest's direction and exact
 amount against the venue read, including network, fees and limits.
-Use each case's `expectation` as a review guide. The two guided journeys
-`guided-usdc` and `guided-xrp` additionally check the same summary format
-as the widget and an invitation to continue with an account check. Review
-the actual benefit and limits against the reads.
-It never signs in or answers an approval. Name case IDs to run a few.
+Use each case's `expectation` or `rubric` as a review guide. The guided
+journeys `guided-usdc` and `guided-xrp` check the widget's summary format.
+The runner never signs in or answers an approval.
 A question the case has no words for ends the case, and the runner interrupts
-that turn. It stops when a turn stays open or a guest limit is reached; it does
-not wait or switch guests.
+that turn. It stops when a turn stays open or a guest limit is reached.
+
+Pass individual IDs or groups in any combination. Omit selectors to run the
+whole fixture. The `business` group includes both of these groups.
+
+| Group | Case IDs |
+| --- | --- |
+| `primary` | `business-sol`, `business-xrp`, `business-usdc`, `business-spot` |
+| `supplemental` | `business-holdings`, `business-nvdax`, `business-pepe` |
+
+Business cases submit only the visitor's prompt and scripted clarifications.
+The ledger's `assessment` separates tool evidence, the answer and the next step.
+For completed cases, the runner checks the summary format and requires a
+trailing follow-up prompt. Review each axis independently. A failed lookup
+can support a useful explanation of what is missing. Count neither a tool
+record nor a reported outcome as proof. Verify the prompt is read-only and
+click it separately in the browser to check fulfillment. The HTTP run leaves
+clicks untested and semantic judgments open. The dated XRP case checks a
+known contract. Score market discovery separately.
 
 ```bash
 ONBOARDING_PORTAL_URL=<origin> ONBOARDING_JOURNEYS_FILE=<absolute path> \
-  aomi-dev exec --repo frontend -- pnpm exec tsx tests/e2e/onboarding/eval.ts spot-new
+  aomi-dev exec --repo frontend -- pnpm exec tsx tests/e2e/onboarding/eval.ts business
 ```
 
 Each run writes a dated directory under `output/playwright/onboarding-local`

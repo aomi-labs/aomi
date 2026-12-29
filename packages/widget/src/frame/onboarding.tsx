@@ -58,7 +58,7 @@ export function ideaMessage({
     .join("\n\n");
 }
 
-// The server independently checks guest status. This hint only selects copy.
+// The host checks guest status before applying the guided turn restrictions.
 export function OnboardingHint() {
   const { addExtValue, removeExtValue } = useUser();
   useEffect(() => {
@@ -89,7 +89,7 @@ export function SignInOffer({ others = "" }: { others?: string }) {
         <AomiButton
           variant="primary"
           className="h-10 px-5"
-          onClick={() => send(CONTINUE_REQUEST)}
+          onClick={() => send(CONTINUE_REQUEST, "onboardingContinue")}
         >
           Continue
         </AomiButton>

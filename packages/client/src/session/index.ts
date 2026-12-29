@@ -48,6 +48,7 @@ function sameTurn(a: SendOptions, b: SendOptions): boolean {
   return (
     a.regenerate === b.regenerate &&
     a.edit === b.edit &&
+    a.onboardingContinue === b.onboardingContinue &&
     (a.candidateActions?.length ?? 0) === (b.candidateActions?.length ?? 0) &&
     (a.candidateActions ?? []).every(
       ({ intent, action }, i) =>
@@ -609,6 +610,7 @@ export class ClientSession {
             edit: options.edit,
             packages: options.packages,
             candidateActions: options.candidateActions,
+            onboardingContinue: options.onboardingContinue,
             apiKey: options.apiKey,
             idempotencyKey: `idem_${crypto.randomUUID().replaceAll("-", "")}`,
             sinceSequence: this.events.at(-1)?.sequence ?? 0,
@@ -636,7 +638,11 @@ export class ClientSession {
       if (!operation.intent) {
         // Sent as selected. The backend applies the account's signing route
         // (`UserState.route`) itself, so a Send needs no profile read first.
-        const state = structuredClone(this.getUserState?.());
+        let state = structuredClone(this.getUserState?.());
+        if (operation.onboardingContinue) {
+          state ??= {};
+          (state.ext ??= {}).onboardingContinue = true;
+        }
         if (
           state?.ext?.onboarding === true &&
           operation.candidateActions?.length

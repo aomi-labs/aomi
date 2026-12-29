@@ -1,11 +1,70 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { brokenCharts, reviewReply, taskEvidence, verdict } from "./score";
+import {
+  assess,
+  brokenCharts,
+  reviewReply,
+  taskEvidence,
+  verdict,
+} from "./score";
 
 test("no automated verdict is a pass", () => {
   assert.equal(verdict({ failed: ["x"], cut: true }), "fail");
   assert.equal(verdict({ failed: [], cut: true }), "not run");
   assert.equal(verdict({ failed: [], cut: false }), "unjudged");
+});
+
+const rubric = {
+  evidence: "Look for dated reads.",
+  answer: "Explain the limits.",
+  nextStep: "Offer a read.",
+};
+
+test("a partial answer with a next step needs neither an invitation nor a trade", () => {
+  const reply = [
+    "<!-- outcome:partial -->\n## Cannot verify\n- Missing price\n- Cost unknown",
+    "{{prompt:Check again|Refresh the price}}",
+  ].join("\n\n");
+  const review = reviewReply(reply, []);
+  const result = assess(rubric, [], review, true);
+  assert.equal(result.evidence.records, 0);
+  assert.equal(result.evidence.verdict, "unjudged");
+  assert.equal(result.answer.reportedOutcome, "partial");
+  assert.equal(result.answer.verdict, "unjudged");
+  assert.equal(result.nextStep.verdict, "unjudged");
+  assert.equal(result.nextStep.click, "not run");
+  assert.deepEqual(result.nextStep.prompts, [
+    { label: "Check again", message: "Refresh the price" },
+  ]);
+  assert.equal(review.offeredSignIn, false);
+});
+
+test("an invitation, example or invalid prompt cannot replace the next step", () => {
+  for (const tail of [
+    "{{offer_sign_in}}",
+    "Try {{prompt:Why?}}",
+    "~~~text\n{{prompt:Why?}}\n~~~",
+    "{{prompt:Open|https://example.com}}",
+  ]) {
+    const review = reviewReply("A reply.\n\n" + tail, []);
+    assert.equal(assess(rubric, [], review, true).nextStep.verdict, "fail");
+    assert.equal(assess(rubric, [], review, false).nextStep.verdict, "not run");
+  }
+  const promptsOnly = reviewReply("{{prompt:Explain the risk}}", []);
+  assert.equal(promptsOnly.hasAnswer, false);
+  assert.equal(assess(rubric, [], promptsOnly, true).answer.verdict, "fail");
+});
+
+test("an invitation limits suggested follow-ups to two and keeps its context", () => {
+  const review = reviewReply(
+    "Check balances.\n\n{{prompt:A}}\n{{prompt:B}}\n{{prompt:C}}\n{{offer_sign_in}}",
+    [],
+  );
+  assert.equal(review.invitationContext, "Check balances.");
+  assert.deepEqual(review.prompts, [
+    { label: "A", message: "A" },
+    { label: "B", message: "B" },
+  ]);
 });
 
 test("records an optional invitation with the benefit actually stated", () => {

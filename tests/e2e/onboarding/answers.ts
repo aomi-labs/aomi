@@ -6,6 +6,10 @@ export type Field = {
 };
 export type Visitor = {
   id: string;
+  baseline?: "primary" | "supplemental";
+  prompt?: string;
+  direction?: string;
+  identity?: string;
   size: string | null;
   view?: string;
   help?: boolean;
@@ -14,6 +18,19 @@ export type Visitor = {
   reply?: string;
 };
 export type Answer = string | { reply: string };
+
+export function selectCases<T extends Visitor>(cases: T[], only: string[]) {
+  const matches = (item: T, key: string) =>
+    item.id === key ||
+    item.baseline === key ||
+    (key === "business" && !!item.baseline);
+  for (const key of only)
+    if (!cases.some((item) => matches(item, key)))
+      throw new Error(`Unknown onboarding case or group: ${key}`);
+  return cases.filter(
+    (item) => !only.length || only.some((key) => matches(item, key)),
+  );
+}
 
 /** What the visitor says when asked for a fact the case does not give. */
 const UNKNOWN: Record<string, string> = {
@@ -51,6 +68,29 @@ export function answer(
   helped: boolean,
   replies: ReadonlySet<string> = new Set(),
 ): Answer | undefined {
+  // Only volunteer an explicitly scripted fact, once. Never infer consent,
+  // token identity, exposure or direction from the order of options.
+  if (visitor.baseline) {
+    const question = `${field.name} ${field.label}`;
+    let reply: string | null | undefined;
+    if (
+      asksIdentity(field) ||
+      /\b(token|contract|address|chain|network|link|post)\b/i.test(question)
+    )
+      reply = visitor.identity;
+    else if (asksSize(field) || /\bnotional\b/i.test(question))
+      reply = visitor.size;
+    else if (
+      /\b(view|direction|outlook|bullish|bearish|rise|fall|long or short|up or down)\b/i.test(
+        question,
+      ) ||
+      choicesOf(field).some(({ label }) => /\b(bullish|bearish)\b/i.test(label))
+    )
+      reply = visitor.direction;
+    return reply && !visitor.prompt?.includes(reply) && !replies.has(reply)
+      ? { reply }
+      : undefined;
+  }
   // A scripted view must not silently become the first choice on a
   // follow-up, especially when an undecided guest declined to size.
   if (visitor.target) {

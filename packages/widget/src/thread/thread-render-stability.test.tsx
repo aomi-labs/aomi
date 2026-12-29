@@ -123,7 +123,7 @@ vi.mock("@/sidebar/activity/activity-sidebar", () => ({
 }));
 
 const identity = (message: ThreadMessageLike) => message;
-const onNew = async () => {};
+const onNew = vi.fn(async () => {});
 const history: ThreadMessageLike[] = [
   {
     id: "history",
@@ -182,6 +182,7 @@ const originalScrollTo = Object.getOwnPropertyDescriptor(
   "scrollTo",
 );
 beforeEach(() => {
+  onNew.mockClear();
   work.catalog.mockClear();
   work.row.mockClear();
   Object.defineProperty(HTMLElement.prototype, "scrollTo", {
@@ -208,6 +209,137 @@ const pendingResponse = (): ThreadMessageLike[] => [
     status: { type: "running" },
   },
 ];
+
+describe("guest story selection", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+
+  const question = "How will ETH respond to the buyback?";
+  const story = {
+    label: "Whale buys back ETH",
+    prompt: question + " Ask my view first, then help me decide.",
+    url: "https://news.example/eth",
+    context: "ETH $1,533.83",
+    source: "DefiLlama · 2026-12-28 14:37 UTC",
+    candidateActions: [
+      { intent: "bearish", action: "sell" },
+      { intent: "bullish", action: "buy" },
+      { intent: "uncertain", action: "observe" },
+    ],
+  };
+
+  function open(suggestion = story) {
+    const onboarding = {
+      suggestions: [suggestion],
+      refresh: vi.fn(),
+      onAdvance: vi.fn(),
+      onInvite: vi.fn(),
+      onSuggestion: vi.fn(),
+    };
+    const view = render(
+      <OnboardingContext.Provider value={onboarding}>
+        <Fixture api={api({ isSubmitting: false })} messages={[]} />
+      </OnboardingContext.Provider>,
+    );
+    const click = (name: string) =>
+      fireEvent.click(view.getByRole("button", { name }));
+    click(story.label);
+    return { ...view, click, onboarding };
+  }
+
+  it.each([
+    ["Bullish", "My view: Bullish"],
+    ["Skip", "Skip my view. Just show me the facts."],
+    [
+      "Help me decide",
+      "Help me decide. Explain the case for and against with sources, then ask for my view.",
+    ],
+  ])(
+    "waits for %s and sends the story and answer exactly once",
+    async (choice, answer) => {
+      const view = open();
+      expect(view.getByRole("group", { name: question })).toBeVisible();
+      const other = view.getByRole("button", { name: "Bearish" });
+      expect(other).toBeEnabled();
+      expect(view.queryByText(/Ask my view first/)).toBeNull();
+      expect(onNew).not.toHaveBeenCalled();
+      expect(view.onboarding.onSuggestion).not.toHaveBeenCalled();
+      view.click(choice);
+      fireEvent.click(other);
+      await waitFor(() =>
+        expect(onNew).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            role: "user",
+            runConfig: expect.objectContaining({
+              custom: { aomiCandidateActions: story.candidateActions },
+            }),
+            content: [
+              {
+                type: "text",
+                text: [
+                  question,
+                  `Story: “${story.label}” ${story.url}`,
+                  `Figure: ${story.context} · ${story.source}`,
+                  answer,
+                ].join("\n\n"),
+              },
+            ],
+          }),
+        ),
+      );
+      expect(view.onboarding.onSuggestion).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("offers editable topics without starting a turn or changing the news", async () => {
+    const view = open();
+    view.click("Back");
+    view.click("Explore by topic");
+    for (const text of [
+      "Can I try a small perp?",
+      "Check a prediction market",
+      "Compare lending rates",
+      "Get a spot quote",
+    ]) {
+      view.click(text);
+      await waitFor(() => expect(view.getByRole("textbox")).toHaveValue(text));
+    }
+    view.click("Back to stories");
+    expect(view.getByRole("button", { name: story.label })).toBeVisible();
+    expect(view.getByRole("textbox")).toHaveValue("Get a spot quote");
+    expect(onNew).not.toHaveBeenCalled();
+  });
+
+  it("goes back without a turn and leaves free input untouched", async () => {
+    const view = open();
+    view.click("Back");
+    expect(onNew).not.toHaveBeenCalled();
+    view.click(story.label);
+    const draft = "Ask my view first, then help me decide.";
+    fireEvent.change(view.getByRole("textbox"), { target: { value: draft } });
+    fireEvent.submit(view.getByTestId(testIds.composer));
+    await waitFor(() =>
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ content: [{ type: "text", text: draft }] }),
+      ),
+    );
+    expect(view.onboarding.onSuggestion).not.toHaveBeenCalled();
+  });
+
+  it("sends a one-sided story unchanged instead of suggesting a view", async () => {
+    open({ ...story, candidateActions: story.candidateActions.slice(1) });
+    await waitFor(() =>
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          content: [
+            { type: "text", text: expect.stringContaining(story.prompt) },
+          ],
+        }),
+      ),
+    );
+  });
+});
 
 describe("thread rendering under live runtime updates", () => {
   it("renders the first guest exchange while the native message store synchronizes", async () => {
