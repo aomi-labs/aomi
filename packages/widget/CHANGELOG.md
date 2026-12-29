@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.61
+
+- Show a vault position's deposit once. The rows that repeated it as vault shares and a share price are gone; for a vault token we have no name for, they showed a raw address.
+
 ## 6.0.60
 
 - Answer a typed question straight from the composer: the cursor is already in it, Stop turns into Send as you write, and Skip sits beside the title. The Skip and Continue row between the question and the input is gone. Questions with choices, amounts or splits keep their buttons.
