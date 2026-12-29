@@ -192,6 +192,12 @@ export function AomiRuntimeCore({
     getActions: () => actionCapabilities,
     getCommits: () => commitCapabilities,
     onGuestExpired: forgetConversations,
+    onGuestRetryFailed: (threadId, draft) => {
+      if (threadContextRef.current.currentThreadId === threadId)
+        restoreComposerTextRef.current(draft);
+      else if (!chatView.get(threadId)?.draft)
+        chatView.patch(threadId, { draft });
+    },
     onTurnStart: clearWorking,
     onTurnEnded: (threadId) => {
       clearWorking(threadId);

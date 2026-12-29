@@ -43,6 +43,12 @@ export type AomiWidgetProps = {
    * created for it and keeps it. Defaults to `aomi/main`.
    */
   agent?: string;
+  /** Heading above the first message box. */
+  welcomeTitle?: string;
+  /** Prompt for both the first message and replies. */
+  placeholder?: string;
+  /** Welcome prompts. Pass an empty array to hide suggestions. */
+  suggestions?: readonly string[];
   /** Aomi backend origin. Defaults to https://aomi.chat. */
   baseUrl?: string;
   /** Color theme. "system" follows the visitor's OS setting. Defaults to "system". */
@@ -206,6 +212,9 @@ function ConfiguredWidget({
         <WidgetFrame
           baseUrl={baseUrl}
           agent={agent}
+          welcomeTitle={props.welcomeTitle}
+          placeholder={props.placeholder}
+          suggestions={props.suggestions}
           width={props.width}
           height={props.height}
           className={cn(themeClass, props.className)}
@@ -233,6 +242,9 @@ function ConfiguredWidget({
 
 type WidgetFrameProps = Pick<
   AomiWidgetProps,
+  | "welcomeTitle"
+  | "placeholder"
+  | "suggestions"
   | "width"
   | "height"
   | "className"
@@ -256,6 +268,9 @@ type WidgetFrameProps = Pick<
 function WidgetFrame({
   baseUrl,
   agent,
+  welcomeTitle,
+  placeholder,
+  suggestions,
   width = "100%",
   height = "80vh",
   className,
@@ -351,6 +366,9 @@ function WidgetFrame({
           showNetwork={showNetworkInHeader}
         />
         <AomiFrame.Composer
+          welcomeTitle={welcomeTitle}
+          placeholder={placeholder}
+          suggestions={suggestions}
           withControl
           controlBarProps={{
             hideApiKey: true,
