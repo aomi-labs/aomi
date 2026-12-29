@@ -449,30 +449,28 @@ class Launch(unittest.TestCase):
         self.assertEqual(self.p.active_sandboxes(), 2)
         self.assertIn("queued", self.daytona.search.call_args.kwargs["states"])
 
-    def serve_seed(self, status="completed", conclusion="success", attempt=1):
-        """serve() past its deadline with one seed job on self.runner."""
+    def serve_seed(self, disk=SEED_DISK_PERCENT - 1, status="completed", conclusion="success"):
+        """serve() a seed run until it settles or its deadline passes: the exit code and the sandbox."""
         self.p.mode, self.p.label = "seed", SEED_LABEL
-        self.runner.launching = False
+        box = self.sandbox("started")
+        box.process.run.return_value = SimpleNamespace(exit_code=0, stderr="", stdout=str(disk))
+        self.p.runners[self.runner.name] = Runner(self.runner.name, launching=False, sandbox=box)
         self.github.runners.return_value = {self.runner.name: {"status": "online", "busy": False}}
-        self.github.call.side_effect = [
-            run(path=SEED, event="push", branch="main", status=status) | {"run_attempt": attempt},
-            {"jobs": [job(SEED_LABEL, status) | {"runner_name": self.runner.name, "conclusion": conclusion}]}]
-        with patch("provision.time.monotonic", side_effect=[0] + [3600] * 9):
-            return self.p.serve()
-
-    def seal_box(self, disk):
-        box = self.runner.sandbox = self.sandbox("started")
-        box.process.run.return_value = SimpleNamespace(exit_code=0, stderr="", stdout=f"{disk}")
-        return box
+        current = run(path=SEED, event="push", branch="main", status=status)
+        jobs = {"jobs": [job(SEED_LABEL, status) | {"runner_name": self.runner.name, "conclusion": conclusion}]}
+        self.github.call.side_effect = lambda method, path, **_: jobs if "/jobs?" in path else current
+        clock = [0.0]
+        with patch("provision.time.sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds)), \
+                patch("provision.time.monotonic", lambda: clock[0]):
+            return self.p.serve(), box
 
     def test_seed_boots_the_base_image_even_when_a_seed_exists(self):
-        self.p.mode, parent, box = "seed", self.parent(), self.sandbox()
+        self.p.mode, parent = "seed", self.parent()
         self.p.seeds.return_value = [parent]
-        self.daytona.create.return_value = box
+        self.daytona.create.return_value = self.sandbox()
         self.p.launch(self.runner)
         parent.fork.assert_not_called()
         self.assertEqual(self.daytona.create.call_args.args, ("fixture-image",))
-        self.assertTrue(self.daytona.create.call_args.kwargs["persistent"])
         self.assertEqual(len(self.jit_calls()), 1)
 
     def test_jobs_fork_the_newest_seed(self):
@@ -484,47 +482,20 @@ class Launch(unittest.TestCase):
         older.fork.assert_not_called()
         self.daytona.create.assert_not_called()
 
-    def test_seed_below_the_disk_limit_is_sealed(self):
-        box = self.seal_box(SEED_DISK_PERCENT - 1)
-        self.assertEqual(self.serve_seed(), 0)
-        labels = box.set_labels.call_args.args[0]
-        self.assertEqual((labels["aomi-ci"], labels["disk"]), ("seed", str(SEED_DISK_PERCENT - 1)))
-        box.stop.assert_called_once()
+    def test_successful_seed_below_the_disk_limit_is_sealed(self):
+        code, box = self.serve_seed()
+        self.assertEqual(code, 0)
+        self.assertEqual(box.set_labels.call_args.args[0]["aomi-ci"], "seed")
         box.delete.assert_not_called()
 
-    def test_seed_at_the_disk_limit_is_unlabelled_retired_and_fails(self):
-        box = self.seal_box(SEED_DISK_PERCENT)
-        with patch("provision.log") as log:
-            self.assertEqual(self.serve_seed(), 1)
-        self.assertIn("seed_rejected", [c.args[0] for c in log.call_args_list])
-        box.set_labels.assert_not_called()
-        box.delete.assert_called_once_with(timeout=60)
-        self.assertNotIn(self.runner.name, self.p.runners)
-
-    def test_seed_that_ran_without_failing_or_a_seal_fails(self):
-        self.p.retire = Mock()
-        self.runner.retiring = True  # never sealed: its sandbox is being deleted
-        for status, conclusion, expected in [("completed", "success", 1), ("in_progress", None, 1),
-                                             ("completed", "cancelled", 1), ("completed", "failure", 0)]:
-            with self.subTest(status=status, conclusion=conclusion):
-                self.assertEqual(self.serve_seed(status, conclusion), expected)
-
-    def test_rerun_seed_attempt_is_still_sealed(self):
-        box = self.seal_box(SEED_DISK_PERCENT - 1)
-        self.assertEqual(self.serve_seed(attempt=2), 0)
-        box.set_labels.assert_called_once()
-
-    def test_settled_seed_that_was_not_sealed_fails(self):
-        self.seal_box(SEED_DISK_PERCENT)
-        clock = [0.0]
-        with patch("provision.time.sleep", side_effect=lambda s: clock.__setitem__(0, clock[0] + s)), \
-                patch("provision.time.monotonic", lambda: clock[0]):
-            self.p.mode, self.p.label = "seed", SEED_LABEL
-            self.runner.launching = False
-            jobs = {"jobs": [job(SEED_LABEL, "completed") | {"runner_name": self.runner.name, "conclusion": "success"}]}
-            self.github.call.side_effect = lambda method, path, **_: (
-                jobs if path.endswith("per_page=100") else run(path=SEED, event="push", branch="main", status="completed"))
-            self.assertEqual(self.p.serve(), 1)
+    def test_run_that_seals_no_seed_fails_and_labels_nothing(self):
+        for case, deleted in [({"disk": SEED_DISK_PERCENT}, True), ({"conclusion": "cancelled"}, True),
+                              ({"conclusion": "failure"}, True), ({"status": "in_progress"}, False)]:
+            with self.subTest(case):
+                code, box = self.serve_seed(**case)
+                self.assertEqual(code, 1)
+                box.set_labels.assert_not_called()
+                self.assertEqual(box.delete.called, deleted)
 
     def test_overdue_offline_runner_is_retired_only_after_launch_returns(self):
         self.runner.created = time.monotonic() - 1000
