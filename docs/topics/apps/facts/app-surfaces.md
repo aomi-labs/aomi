@@ -30,6 +30,10 @@ Build and the Chat Library show family-wide support with a family icon and “Al
 
 Build lists each live agent’s required packages first, followed by its optional defaults in published order. The pinned config supplies membership, and the publisher inventory and public catalog supply package names and logos. The agent page lists them as Library rows (the widget's shared `PackageSummary`) in a searchable list that scrolls in place, with an All / Always on / Optional filter.
 
+Every live agent has its own page in Chat, `/agent/<publisher>/<name>` (`apps/portal/src/routes/_app.agent.$publisher.$name.{-$thread}.tsx`), and Open chat in Build links there. Build's agent and package pages have a Try it tab (`apps/build/src/features/try`) with the same chat, on Build's own origin and with no iframe: the Edge serves the account and chat routes on Build's host (`apps/edge/src/build/account.ts`), and the person signs in to Aomi and pays for their use as in Chat. An agent is tried itself; a package is tried in `aomi/main`, turned on and tagged in the message box. A chat locked to an agent shows that agent's logo, or the round mark of its id, in the composer.
+
+A package's page in Build previews its live release's token names and icons to its owner before Aomi has verified it. Chats take them from verified releases only. Archiving a package or agent stops it without deleting its releases, and Sites sets the origins that may embed an agent without a release.
+
 Build has two shared layouts. Every list that can grow sits in `ListPanel` (`apps/build/src/components/control-plane/list-panel.tsx`): a search, an optional filter, and rows in a scroll area of fixed maximum height, so a page does not grow with its row count. Label and value rows (Chains, Wallet rules, Reach, Voice) use the widget's `DetailRow`, the row of Chat's Settings, with the value at the row end. A section's longer explanation sits behind its header's (?) as in Chat.
 
 ## Agent transaction guide
