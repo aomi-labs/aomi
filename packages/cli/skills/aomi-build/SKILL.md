@@ -177,6 +177,17 @@ icon, name or token. Fix the warnings too.
 A test case is `fixtures/<case>.json`: one tool call, the HTTP replies and chain
 reads it needs, and the exact answer. Cover a normal case and a refusal.
 
+Record one from a live call instead of writing it by hand:
+
+```sh
+aomi build record position-live --package <package> --tool position \
+  --evm-wallet 0x… --rpc base=https://… --secret API_KEY=MY_API_KEY
+```
+
+`--secret` names an environment variable, and the file gets a made-up value in
+its place. Read the file before you commit it. A call that changes on each run
+(a new time, a signature) is refused: write that one by hand.
+
 ## 7. Publish and try it
 
 ```sh

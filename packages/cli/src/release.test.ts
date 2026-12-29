@@ -1439,6 +1439,47 @@ agents:
     expect((await cli("build", "doctor", root)).code).toBe(2);
   });
 
+  it("record writes one live call as a case", async () => {
+    const file = join(root, "packages/price/fixtures/live.json");
+    write(
+      "canned.json",
+      JSON.stringify({
+        record: {
+          case: "live",
+          file,
+          expect: { data: 1 },
+          exchanges: 2,
+          chain_reads: 1,
+        },
+      }),
+    );
+    const recorded = await cli(
+      "build",
+      "record",
+      "live",
+      "--root",
+      root,
+      "--package",
+      "price",
+      "--tool",
+      "price",
+      "--rpc",
+      "base=http://node",
+      "--secret",
+      "API_KEY=MY_KEY",
+      "--evm-wallet",
+      "0xabc",
+    );
+    expect(recorded.stdout).toBe(
+      `${file}\nHTTP replies: 2, chain reads: 1. Read the file before you commit it.\n`,
+    );
+    expect(log().at(-1)).toEqual([
+      ...["record", join(root, "packages/price"), "live", "--tool", "price"],
+      ...["--evm-wallet", "0xabc", "--rpc", "base=http://node"],
+      ...["--secret", "API_KEY=MY_KEY"],
+    ]);
+  });
+
   it("init, new, tool add and gen hand the folder to aomi-build-core and print its refusal", async () => {
     write(
       "canned.json",

@@ -303,6 +303,44 @@ export async function test(flags: Each & { case?: string[] }): Promise<void> {
   });
 }
 
+/**
+ * `aomi build record <case> --tool <name>`: runs one tool call against live
+ * HTTP and RPC, and writes the case `test` replays.
+ */
+export async function record(
+  flags: PackageFlags & {
+    tool: string;
+    args?: string;
+    rpc?: string[];
+    secret?: string[];
+    evmWallet?: string;
+    svmWallet?: string;
+  },
+  name: string,
+): Promise<void> {
+  const answer = core<{
+    file: string;
+    exchanges: number;
+    chain_reads: number;
+  }>([
+    "record",
+    packageFolder(flags),
+    name,
+    "--tool",
+    flags.tool,
+    ...(flags.args ? ["--args", flags.args] : []),
+    ...(flags.evmWallet ? ["--evm-wallet", flags.evmWallet] : []),
+    ...(flags.svmWallet ? ["--svm-wallet", flags.svmWallet] : []),
+    ...(flags.rpc ?? []).flatMap((value) => ["--rpc", value]),
+    ...(flags.secret ?? []).flatMap((value) => ["--secret", value]),
+  ]);
+  if (flags.json) return json(answer);
+  out(answer.file);
+  out(
+    `HTTP replies: ${answer.exchanges}, chain reads: ${answer.chain_reads}. Read the file before you commit it.`,
+  );
+}
+
 type Finding = { level: string; subject: string; message: string };
 
 /** Run project-wide checks, or check only the named package folders. */
@@ -388,7 +426,8 @@ export async function guide(): Promise<void> {
   const file = ["../", "../../"]
     .map((up) => new URL(`${up}skills/aomi-build/SKILL.md`, import.meta.url))
     .find((url) => existsSync(url));
-  if (!file) throw new CliError("This install has no build guide. Reinstall the CLI.");
+  if (!file)
+    throw new CliError("This install has no build guide. Reinstall the CLI.");
   out(readFileSync(file, "utf8").trimEnd());
 }
 

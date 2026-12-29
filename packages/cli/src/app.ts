@@ -843,7 +843,35 @@ const commands = {
       [],
       build.test,
     ),
-    pack: command(
+    record: command(
+        "Write a test case from one live tool call",
+        {
+          ...json,
+          root: rootFlag,
+          package: packageFlag,
+          tool: text("The tool to call", {
+            optional: false,
+            placeholder: "name",
+          }),
+          args: text("The tool's arguments, as JSON (default {})", {
+            placeholder: "json",
+          }),
+          rpc: many("Where to read a chain (repeatable)", "chain=url"),
+          secret: many(
+            "A secret's value, from an environment variable (repeatable)",
+            "slot=variable",
+          ),
+          evmWallet: text("The EVM wallet the call sees", {
+            placeholder: "address",
+          }),
+          svmWallet: text("The Solana wallet the call sees", {
+            placeholder: "address",
+          }),
+        },
+        [arg("Case name: the file is fixtures/<case>.json", "case")],
+        build.record,
+      ),
+      pack: command(
       "Write each package's checked bundle",
       {
         ...json,
