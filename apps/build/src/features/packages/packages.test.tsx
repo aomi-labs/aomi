@@ -43,6 +43,7 @@ beforeEach(() => {
     "GET /api/build/packages/trade/releases": {
       body: { package: "arixoneth/trade", ...packageReleasesFixture },
     },
+    "GET /api/build/packages/trade/tokens": { body: { tokens: [] } },
     "GET /api/build/agents/dottie": { body: needsRebuildAgentFixture },
     "GET /api/build/agents/dottie/releases": {
       body: {
@@ -534,6 +535,118 @@ it("lists and unlists a package, then shows an operator removal reason", async (
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "package_delisted: Withdrawn",
   );
+});
+
+it("previews the tokens of an unverified release to its publisher", async () => {
+  routes["GET /api/build/packages/trade"] = {
+    body: { ...packageFixture, verified: false },
+  };
+  routes["GET /api/build/packages/trade/tokens"] = {
+    body: {
+      tokens: [
+        {
+          label: "receipt",
+          addresses: { base: "0x4e65fe4dba92790696d040ac24aa414708f5c0ab" },
+          symbol: "lUSDC",
+          name: "Lend USDC",
+          icon: null,
+          underlying: null,
+        },
+      ],
+    },
+  };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText("lUSDC")).toBeVisible();
+  expect(screen.getByText(/Only you see these names and logos/)).toBeVisible();
+});
+
+it("archives an agent only after asking, and offers to restore it", async () => {
+  const path = "/api/build/agents/dottie";
+  const active = { ...agentFixture };
+  routes[`GET ${path}`] = { body: active };
+  routes[`PUT ${path}/archive`] = { body: { status: "inactive" } };
+  renderWithQueries(<AgentDetailView name="dottie" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Archive agent" }));
+  expect(fetchMock).not.toHaveBeenCalledWith(
+    `${path}/archive`,
+    expect.anything(),
+  );
+  routes[`GET ${path}`] = {
+    body: { ...active, agent: { ...active.agent, status: "inactive" } },
+  };
+  fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  expect(await screen.findByRole("button", { name: "Restore" })).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledWith(
+    `${path}/archive`,
+    expect.objectContaining({ method: "PUT", body: '{"archived":true}' }),
+  );
+});
+
+it("says in words why a package in use cannot be archived", async () => {
+  routes["GET /api/build/packages/trade"] = { body: packageFixture };
+  routes["PUT /api/build/packages/trade/archive"] = {
+    status: 409,
+    body: { code: "package_in_use", message: "It is used by alice/saver" },
+  };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Archive package" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  expect(await screen.findByText("It is used by alice/saver")).toBeVisible();
+});
+
+it("tries a live agent on its page and links to its own chat page", async () => {
+  routes["GET /api/build/agents/dottie"] = { body: agentFixture };
+  renderWithQueries(<AgentDetailView name="dottie" />);
+  expect(await screen.findByRole("button", { name: "Try it" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open chat" })).toHaveAttribute(
+    "href",
+    `${process.env.NEXT_PUBLIC_CHAT_URL ?? ""}/agent/${agentFixture.agent.id}`,
+  );
+});
+
+it("offers no chat with a partner's agent, which would not admit its builder", async () => {
+  const { live } = agentFixture;
+  routes["GET /api/build/agents/dottie"] = {
+    body: {
+      ...agentFixture,
+      live: { ...live, manifest: { ...live!.manifest, audience: "partner" } },
+    },
+  };
+  renderWithQueries(<AgentDetailView name="dottie" />);
+  await screen.findByRole("button", { name: "Archive agent" });
+  expect(screen.queryByRole("link", { name: "Open chat" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try it" })).toBeNull();
+});
+
+it("archives an agent that never went live", async () => {
+  routes["GET /api/build/agents/dottie"] = {
+    body: {
+      ...agentFixture,
+      agent: { ...agentFixture.agent, ready: false },
+      live: null,
+    },
+  };
+  renderWithQueries(<AgentDetailView name="dottie" />);
+  expect(
+    await screen.findByRole("button", { name: "Archive agent" }),
+  ).toBeVisible();
+});
+
+it("shows an archived package as archived, with nothing to promote or try", async () => {
+  routes["GET /api/build/packages/trade"] = {
+    body: {
+      ...packageFixture,
+      package: { ...packageFixture.package, active: false, listed: false },
+    },
+  };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText("Archived")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Restore" })).toBeVisible();
+  expect(screen.queryByText("Live")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Promote/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try it" })).toBeNull();
 });
 
 it("names no source when the live release was published without one", async () => {

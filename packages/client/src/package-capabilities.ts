@@ -231,4 +231,4 @@ export const asksConsent = (row: AomiPackage): boolean =>
   !row.verified && row.needs_consent !== false;
 
 export const unverifiedPackageWarning =
-  "Not verified by Aomi. Its own checks don't count until Aomi verifies it, so what it prepares is only partly covered.";
+  "Not verified by Aomi. Its own rules can block a bad call, but they don't count as approval yet, so what it prepares is only partly covered.";

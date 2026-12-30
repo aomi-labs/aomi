@@ -183,18 +183,6 @@ export function preflight(
 const FRAME_ANCESTORS = /(?:^|[;,])\s*frame-ancestors\s/i;
 
 /**
- * Let these hosts (and the page's own origin) embed a page. A page that names
- * its own `frame-ancestors` keeps it.
- */
-export function withFrameAncestors(response: Response, hosts: Iterable<string>): Response {
-  const origins = [...hosts].map((host) => `${isLocalHost(host.replace(/:\d+$/, "")) ? "http" : "https"}://${host}`);
-  if (!origins.length || FRAME_ANCESTORS.test(response.headers.get("content-security-policy") ?? "")) return response;
-  const headers = new Headers(response.headers);
-  headers.append("content-security-policy", `frame-ancestors 'self' ${origins.join(" ")}`);
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-}
-
-/**
  * Set on everything the edge answers. Nothing may be framed unless the
  * response says who may: `frame-ancestors` supersedes X-Frame-Options, which
  * cannot name another origin.

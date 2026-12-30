@@ -56,7 +56,11 @@ import {
   useThreadContext,
   useThreadTaskRuns,
 } from "@aomi-labs/react";
-import { AgentIndicator } from "@/controls/agent-indicator";
+import {
+  AgentIndicator,
+  AgentLogo,
+  useAgentIdentity,
+} from "@/controls/agent-indicator";
 import { useComposerControl } from "@/frame/aomi-frame";
 import {
   copySelection,
@@ -614,8 +618,10 @@ const ThreadScrollToBottom: FC = () => {
 const ThreadWelcome: FC<{ children?: React.ReactNode }> = ({ children }) => {
   const isLoading = useThread((t) => t.isLoading);
   const runtime = useOptionalAomiRuntime();
-  const { welcomeTitle = "What should happen on-chain?", opening } =
-    useComposerControl();
+  const { welcomeTitle, opening } = useComposerControl();
+  // A chat fixed to one agent opens as that agent, not as Aomi.
+  const { selectedAgent, hintsEnabled } = useCapabilityComposer();
+  const agent = useAgentIdentity(hintsEnabled ? null : selectedAgent?.agent);
 
   // A saved chat on its way in shows nothing rather than a new chat.
   if (isLoading || opening) return null;
@@ -628,12 +634,22 @@ const ThreadWelcome: FC<{ children?: React.ReactNode }> = ({ children }) => {
   return (
     <div className="aui-thread-welcome-root mx-auto my-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-center justify-center gap-6 px-4">
       <div className="aui-thread-welcome-message flex flex-col items-center gap-4">
-        <AomiMark size={52} className="text-aomi-fg" />
+        {agent ? (
+          <AgentLogo identity={agent} size={48} />
+        ) : (
+          <AomiMark size={52} className="text-aomi-fg" />
+        )}
         <h1 className="aui-thread-welcome-title text-aomi-fg type-display text-center">
-          {welcomeTitle}
+          {welcomeTitle ?? agent?.displayName ?? "What should happen on-chain?"}
         </h1>
       </div>
-      <ComposerBox placeholder="Ask Aomi to swap, bridge, send, or deploy…" />
+      <ComposerBox
+        placeholder={
+          agent
+            ? `Message ${agent.displayName}…`
+            : "Ask Aomi to swap, bridge, send, or deploy…"
+        }
+      />
       <ThreadSuggestions />
     </div>
   );
@@ -668,9 +684,12 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
 
 const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
+  const { hintsEnabled, selectedAgent } = useCapabilityComposer();
   const { sendDisabled, suggestions } = useComposerControl();
   const safety = useThreadSafety();
-  if (suggestions?.length === 0) return null;
+  // The default prompts are Aomi's own; a chat's fixed agent may do none of them.
+  const fixed = !hintsEnabled && selectedAgent;
+  if (suggestions?.length === 0 || (!suggestions && fixed)) return null;
   const defaults = [
     {
       id: "primary",
@@ -894,11 +913,11 @@ const ComposerControls = memo(function ComposerControls({
 }) {
   return (
     <div className="aui-composer-action-scroll ml-1 flex min-w-0 flex-1 items-center gap-0 overflow-x-auto md:ml-2">
+      <AgentIndicator agent={agent} />
       {!hideNetwork && <NetworkSelect />}
       <CapabilityPickerButton />
       {!hideModel && <ModelSelect />}
       {!hideSafety && <SafetySelect />}
-      <AgentIndicator agent={agent} />
       {!hideWallet && <ConnectButton />}
       {!hideApiKey && <ApiKeyInput />}
     </div>

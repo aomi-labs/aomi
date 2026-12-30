@@ -7,25 +7,15 @@ const FILES = [
 
 const PREAMBLE = `---
 title: Build an Aomi package — for agents
-description: Self-contained guide for an AI agent told "build an Aomi package for our API". Inlines the aomi-build skill, SDK patterns, spec-to-tools rubric, and how to wire up a chat frontend. Read this once and you have everything to scaffold an Aomi SDK crate end-to-end.
+description: Self-contained guide for an AI agent told "build an Aomi package for our API". Holds the aomi-build skill and how to add a chat frontend.
 source: https://aomi.dev/agents/build.md
 ---
 
 # Build an Aomi package
 
-This page is for an AI agent that has been told something like *"build an Aomi package for our REST API at api.acme.com"*. Read it once — it contains the full build procedure, SDK patterns, and how to add a chat frontend on top.
+This page is for an AI agent that has been told something like *"build an Aomi package for our REST API at api.acme.com"*. It holds the full procedure, from an empty folder to a chat, and how to add a chat frontend on top.
 
-> If the agent has access to the canonical \`aomi-build\` skill at [github.com/aomi-labs/skills](https://github.com/aomi-labs/skills/tree/main/aomi-build), prefer that — same content, kept in sync. To install: \`npx skills add aomi-labs/skills\`.
-
-## Quick orientation
-
-An **Aomi package** is a Rust crate built on \`aomi-sdk\` that exposes an external service (REST, GraphQL, JSON-RPC, gRPC, or any callable surface) as a small set of intent-shaped tools the Aomi agent can invoke during a conversation. The standard file split is:
-
-- \`lib.rs\` — manifest, preamble, tool registration
-- \`client.rs\` — HTTP client, auth, typed models, response normalization
-- \`tool.rs\` — \`Tool\` implementations
-
-The procedure below converts a spec or repo into that shape.
+> The procedure ships with the CLI. With \`@aomi-labs/cli\` installed, prefer \`aomi build guide\`: it matches the commands you have.
 
 `;
 

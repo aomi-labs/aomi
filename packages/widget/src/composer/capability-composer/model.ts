@@ -43,6 +43,9 @@ export type CapabilityMentionRequest = Pick<
 > & {
   text?: string;
   thread?: string;
+  /** The account and chat whose composer took it but went away before it
+   * could tag; only theirs may take it again. */
+  scope?: string;
   /** One portfolio selection, inserted as a single draft. */
   tags?: readonly PickerItem[];
   /** A fresh ask: it replaces whatever the chat's draft held (an empty
@@ -69,7 +72,9 @@ export function requestCapabilityMention(
 ): void {
   if (!frame) return;
   const taken = composers.get(frame)?.(request) ?? false;
-  if (request.thread && !taken) held.set(frame, request);
+  // One handed back never replaces a newer one that is waiting.
+  if (request.thread && !taken && !(request.scope && held.has(frame)))
+    held.set(frame, request);
 }
 
 /** Receive `frame`'s requests until the returned function is called; a held

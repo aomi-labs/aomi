@@ -14,10 +14,13 @@ import { AomiAccountProfile } from '@aomi-labs/client';
 import type { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
+import { AomiPackage } from '@aomi-labs/client';
 import { AomiPolicyChange } from '@aomi-labs/client';
 import type { AomiPublicPackage } from '@aomi-labs/client';
 import { AomiWalletPolicies } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
+import { CapabilityHint } from '@aomi-labs/client';
+import { CapabilityKind } from '@aomi-labs/client';
 import type { Chain } from 'viem';
 import { ClassProp } from 'class-variance-authority/types';
 import { CommitHandle } from '@aomi-labs/client';
@@ -34,6 +37,7 @@ import { JSX } from 'react/jsx-runtime';
 import { JSXElementConstructor } from 'react';
 import { PaymentTerms } from '@aomi-labs/client';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
+import { PortfolioPosition } from '@aomi-labs/client';
 import { ProviderCredential } from '@aomi-labs/client';
 import * as React_2 from 'react';
 import { ReactElement } from 'react';
@@ -44,6 +48,7 @@ import type { RuntimeAccount } from '@aomi-labs/react';
 import { SponsorshipPaymasterServiceContext } from '@aomi-labs/client';
 import type { SVGProps } from 'react';
 import { SvmCluster } from '@aomi-labs/client';
+import type { TokenResult } from '@aomi-labs/client/trace';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import type { Transport } from 'viem';
 import { VariantProps } from 'class-variance-authority';
@@ -615,6 +620,13 @@ export function PackageMark(input: {
     className?: string;
 }): JSX.Element;
 
+// @public
+export function PackageNotice(input: {
+    row: AomiPackage | null;
+    onCancel: () => void;
+    onConfirm: (row: AomiPackage) => void;
+}): JSX.Element | null;
+
 // @public (undocumented)
 export function PackagesModal(input: PackagesModalProps): JSX.Element;
 
@@ -684,6 +696,9 @@ export function ProductSwitcher(input: {
 
 // @public
 export const RemovedMark: () => JSX.Element;
+
+// @public
+export function requestCapabilityMention(request: CapabilityMentionRequest, frame: object | undefined): void;
 
 // @public
 export function requestSettingsOpen(tab: SettingsTab): void;
@@ -935,6 +950,14 @@ export const testIds: {
     readonly threadLoadRetry: "aomi-thread-load-retry";
     readonly paygate: "aomi-paygate";
 };
+
+// @public
+export function TokenIcon(input: {
+    iconUrl?: string | null;
+    badgeUrl?: string | null;
+    symbol?: string;
+    className?: string;
+}): JSX.Element;
 
 // @public
 export const UnverifiedAgentMark: () => JSX.Element;

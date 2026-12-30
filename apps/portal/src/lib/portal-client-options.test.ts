@@ -3,10 +3,7 @@
 // mixes undici's Request with its own AbortSignal and the constructor's
 // brand check rejects the cross-realm signal).
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  getRequestedAgentConfig,
-  withDebugLogging,
-} from "./portal-client-options";
+import { withDebugLogging } from "./portal-client-options";
 
 const PAGE_HREF = "http://localhost:3000/";
 
@@ -59,14 +56,5 @@ describe("withDebugLogging", () => {
     ];
     expect(input).toBe(new URL("/api/exec/simulate", PAGE_HREF).toString());
     expect(forwardedInit).toBe(init);
-  });
-});
-
-describe("getRequestedAgentConfig", () => {
-  it("reads the one canonical slug and its lock flag", () => {
-    expect(
-      getRequestedAgentConfig("?agent=publisher%2Fname&lock_agent=1"),
-    ).toEqual({ agent: "publisher/name", locked: true });
-    expect(getRequestedAgentConfig("")).toEqual({ agent: null, locked: false });
   });
 });
