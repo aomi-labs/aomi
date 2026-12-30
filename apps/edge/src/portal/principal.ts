@@ -32,7 +32,7 @@ import {
 import { resolveWidgetSession } from "@aomi-labs/account/widget-auth";
 
 import { getBetterAuthSession, sessionUserSeed } from "../auth/server";
-import { EdgeError } from "../kernel/errors";
+import { EdgeError, logFailure } from "../kernel/errors";
 import { observedOrigin } from "../kernel/cors";
 import { DpopError, DPOP_SIGNING_ALGORITHMS, verifyDpopProof } from "./dpop";
 import { JwksUnavailableError, portalJwks } from "./jwks";
@@ -51,6 +51,8 @@ export class PrincipalError extends EdgeError {
     this.name = "PrincipalError";
   }
 }
+
+const SESSION_RETRY_MS = 250;
 
 /** The signing keys could not be read. */
 const authUnavailable = (cause: unknown) =>
@@ -90,9 +92,17 @@ export async function resolvePrincipal(
     if (!("resource" in need)) throw new PrincipalError(401, "invalid_token");
     return oauthRequestPrincipal(request, need.resource, need.scopes, ctx);
   }
-  if (request.headers.has("authorization"))
-    return sessionPrincipal(request, "session_bearer", ctx);
-  return sessionPrincipal(request, "cookie", ctx);
+  const kind = request.headers.has("authorization") ? "session_bearer" : "cookie";
+  try {
+    return await sessionPrincipal(request, kind, ctx);
+  } catch (error) {
+    if (error instanceof EdgeError) throw error;
+    // The account database failed, not the caller. Nothing has been forwarded
+    // yet, so any request, a signature included, can look up once more.
+    logFailure(error, { surface: "portal", operation: "session_lookup", request });
+    await ctx.wait(SESSION_RETRY_MS);
+    return sessionPrincipal(request, kind, ctx);
+  }
 }
 
 async function widgetPrincipal(request: Request): Promise<Principal> {
