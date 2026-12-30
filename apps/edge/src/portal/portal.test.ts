@@ -2660,6 +2660,139 @@ describe("dedicated agent MCP host", () => {
   });
 });
 
+describe("Pipeline REST scopes", () => {
+  const commit = "/v1/pipeline/evm/commits/00000000-0000-0000-0000-000000000001";
+  const send = async (method: string, path: string, scope: string) =>
+    portal(path, {
+      method,
+      headers: {
+        authorization: `Bearer ${await oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/pipeline` })}`,
+        "content-type": "application/json",
+      },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+
+  it.each([
+    "/v1/pipeline/evm/build",
+    "/v1/pipeline/evm/stage",
+    "/v1/pipeline/evm/simulate",
+    "/v1/pipeline/evm/commit",
+    "/v1/pipeline/svm/build",
+    "/v1/pipeline/svm/stage",
+    "/v1/pipeline/svm/simulate",
+    "/v1/pipeline/svm/commit",
+    "/v1/pipeline/operations/evm_stage_tx",
+    "/v1/pipeline/packages/aomi%2Ferc20/operations/transfer",
+    `${commit}/manual`,
+    `${commit}/wallet-attempts`,
+  ])("mints aomi:execute for POST %s and refuses less", async (path) => {
+    for (const scope of ["offline_access", "aomi:read", "aomi:act"]) {
+      const refused = await send("POST", path, scope);
+      expect(refused.status, scope).toBe(403);
+      expect(refused.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
+    }
+    expect(seen).toHaveLength(0);
+    expect((await send("POST", path, "aomi:execute")).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute");
+  });
+
+  it("forwards a paid retry for a grant holding execute and payments:submit", async () => {
+    const retry = async (scope: string) =>
+      portal("/v1/pipeline/evm/build", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${await oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/pipeline` })}`,
+          "content-type": "application/json",
+          "payment-signature": "sig",
+        },
+        body: "{}",
+      });
+    for (const scope of ["aomi:execute", "aomi:act payments:submit"])
+      expect((await retry(scope)).status, scope).toBe(403);
+    expect(seen).toHaveLength(0);
+    expect((await retry("aomi:execute payments:submit")).status).toBe(200);
+    expect(seen[0].headers["payment-signature"]).toBe("sig");
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute payments:submit");
+  });
+
+  const sessions = {
+    "portal user": { headers: { cookie: "session=user" }, origin: PORTAL },
+    "CLI session": { headers: { authorization: "Bearer user" } },
+    "portal guest": { headers: { cookie: "session=guest" }, origin: PORTAL },
+    "guest bearer": { headers: { authorization: "Bearer guest" } },
+    "widget guest": { headers: { authorization: "Bearer aomi_wst_guest" }, origin: PARTNER },
+    "widget user": { headers: { authorization: "Bearer aomi_wst_user" }, origin: PARTNER },
+  };
+  const sendAs = (name: keyof typeof sessions, method: string, path: string, extra: Record<string, string> = {}) => {
+    const { headers, ...rest } = sessions[name];
+    return portal(path, {
+      ...rest,
+      method,
+      headers: { ...headers, "content-type": "application/json", ...extra },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+  };
+  const steps = ["build", "stage", "simulate", "commit"].map((step) => `/v1/pipeline/evm/${step}`);
+  const posts = [...steps, "/v1/pipeline/operations/evm_stage_tx", `${commit}/manual`];
+
+  it.each(["portal user", "CLI session"] as const)("mints aomi:execute for a signed-in %s", async (name) => {
+    for (const path of posts) {
+      expect((await sendAs(name, "POST", path)).status, path).toBe(200);
+      expect((await upstreamBearer(seen.at(-1)!)).payload).toMatchObject({
+        scope: "aomi:execute",
+        principal_class: "user",
+      });
+    }
+    expect((await sendAs(name, "POST", posts[0], { "payment-signature": "sig" })).status).toBe(200);
+    expect((await upstreamBearer(seen.at(-1)!)).payload.scope).toBe("aomi:execute payments:submit");
+  });
+
+  it.each(["portal guest", "guest bearer", "widget guest", "widget user"] as const)(
+    "refuses every POST from a %s and still serves its reads",
+    async (name) => {
+      for (const path of posts) {
+        const refused = await sendAs(name, "POST", path);
+        expect(refused.status, path).toBe(403);
+        expect(await refused.json()).toMatchObject({ error: { code: "insufficient_scope" } });
+      }
+      expect(seen).toHaveLength(0);
+      for (const path of ["/v1/pipeline", "/v1/pipeline/operations", commit]) {
+        expect((await sendAs(name, "GET", path)).status, path).toBe(200);
+        expect((await upstreamBearer(seen.at(-1)!)).payload.scope).toBe("aomi:read");
+      }
+    },
+  );
+
+  it("refuses a guest OAuth grant, even one naming execute", async () => {
+    for (const scope of ["aomi:act", "aomi:execute"]) {
+      const token = await oauthToken({ sub: "guest", guest: true, scope, aud: `${PORTAL}/v1/pipeline` });
+      const refused = await portal(posts[0], {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(refused.status, scope).toBe(403);
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("answers 401 to an anonymous call, paid or not, and to a project key", async () => {
+    for (const headers of [
+      {},
+      { "payment-signature": "sig" },
+      { authorization: `Bearer aomi_pk_${"1".repeat(64)}` },
+    ] as Record<string, string>[])
+      expect((await portal(posts[0], { method: "POST", headers, body: "{}" })).status).toBe(401);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("reads a commit with aomi:read", async () => {
+    expect((await send("GET", commit, "offline_access")).status).toBe(403);
+    expect((await send("GET", commit, "aomi:read")).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:read");
+  });
+});
+
 describe("Build REST OAuth", () => {
   const build = "/v1/builds/bld_" + "1".repeat(32);
   const budget = { microusd: 5000000, period: "day" };

@@ -12,7 +12,8 @@ export const ROUTE_SCOPES: readonly {
 }[] = [
   { path: /^\/v1\/agent(\/.*)?$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
   { path: /^\/v1\/agent(\/.*)?$/, resource: "/v1/agent", paid: true, methods: { POST: "aomi:act", PATCH: "aomi:act", DELETE: "aomi:act" } },
-  { path: /^\/v1\/pipeline(\/.*)?$/, resource: "/v1/pipeline", paid: true, methods: { GET: "aomi:read", POST: "aomi:act" } },
+  { path: /^\/v1\/pipeline(\/.*)?$/, resource: "/v1/pipeline", paid: true, methods: { GET: "aomi:read" } },
+  { path: /^\/v1\/pipeline(\/.*)?$/, resource: "/v1/pipeline", paid: true, methods: { POST: "aomi:execute" } },
   { path: /^\/v1\/account\/credits(?:\/(?:methods|ledger))?$/, resource: "/v1/account", paid: false, methods: { GET: "account:credits:read" } },
   { path: /^\/v1\/account\/credits\/funding-events(?:\/(?:current|[0-9a-f-]{36}))?$/, resource: "/v1/account", paid: false, methods: { GET: "account:credits:read" } },
   { path: /^\/v1\/account\/credits\/funding-events(?:\/[0-9a-f-]{36}\/cancel)?$/, resource: "/v1/account", paid: true, methods: { POST: "account:credits:fund" } },
@@ -48,7 +49,7 @@ export const ROUTE_SCOPES: readonly {
   { path: /^\/api\/commits\/[0-9a-f-]+$/i, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
   { path: /^\/api\/commits\/[0-9a-f-]+\/(manual|wallet-attempts|wallet-attempts\/[0-9a-f-]+\/report)$/i, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/wallet$/, resource: "/v1/agent", paid: false, methods: { PUT: "aomi:act" } },
-  { path: /^\/v1\/(?:portfolio(?:\/(?:position|tokens))?|prices\/history)$/, resource: "/v1/agent", paid: false, open: true, methods: { GET: "aomi:read" } },
+  { path: /^\/v1\/(?:portfolio(?:\/(?:position(?:\/details)?|tokens))?|prices\/history)$/, resource: "/v1/agent", paid: false, open: true, methods: { GET: "aomi:read" } },
   { path: /^\/v1\/portfolio\/token-choice$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/model$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/sim\/world$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },

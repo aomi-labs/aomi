@@ -60,6 +60,7 @@ function sameTurn(a: SendOptions, b: SendOptions): boolean {
   return (
     a.regenerate === b.regenerate &&
     a.edit === b.edit &&
+    a.onboardingContinue === b.onboardingContinue &&
     (a.packages?.length ?? 0) === (b.packages?.length ?? 0) &&
     (a.packages ?? []).every((id, i) => id === b.packages?.[i])
   );
@@ -667,6 +668,7 @@ export class ClientSession {
             regenerate: options.regenerate,
             edit: options.edit,
             packages: options.packages,
+            onboardingContinue: options.onboardingContinue,
             apiKey: options.apiKey,
             idempotencyKey: `idem_${crypto.randomUUID().replaceAll("-", "")}`,
             sinceSequence: this.latestSequence(),
@@ -694,7 +696,11 @@ export class ClientSession {
       if (!operation.intent) {
         // Sent as selected. The backend applies the account's signing route
         // (`UserState.route`) itself, so a Send needs no profile read first.
-        const state = this.getUserState?.();
+        let state = structuredClone(this.getUserState?.());
+        if (operation.onboardingContinue) {
+          state ??= {};
+          (state.ext ??= {}).onboardingContinue = true;
+        }
         // An uncertain start must replay exactly the same intent and key.
         // Fresh operations refresh policy; the backend still checks permissions when it runs them.
         operation.intent = {
@@ -712,7 +718,7 @@ export class ClientSession {
           ...(this.model ? { model: this.model } : {}),
           ...(state
             ? {
-                userState: structuredClone(state),
+                userState: state,
               }
             : {}),
         };

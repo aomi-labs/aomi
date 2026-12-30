@@ -15,7 +15,7 @@ import { useAomi } from "@/account/transport";
 import { FlaskIcon, LightningIcon, ShieldCheckIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
-import { Fact } from "@/ui/aomi/fact";
+import { Fact, Facts } from "@/ui/aomi/fact";
 import { Segmented } from "@/ui/aomi/segmented";
 import { type Ask, workflowError } from "./ask";
 import {
@@ -27,7 +27,6 @@ import {
   ConditionProgram,
   Dialog,
   Disclosure,
-  Facts,
   Folds,
   Plan,
   PlanStep,

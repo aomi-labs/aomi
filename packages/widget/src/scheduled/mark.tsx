@@ -1,6 +1,10 @@
 "use client";
 
-import type { ScheduledThreadView, Workflow } from "@aomi-labs/client";
+import type {
+  ScheduledThreadView,
+  Workflow,
+  WorkflowEntry,
+} from "@aomi-labs/client";
 import { tokenMark } from "@/composer/capability-composer/tokens";
 import {
   BellIcon,
@@ -30,26 +34,36 @@ export function KindIcon({
   return <Kind size={size} />;
 }
 
-/** The first package's logo, else the workflow's own token, else its kind. */
+/** The icon picked for the workflow, else its first package's logo, its own
+ * token or its kind. With `run`, that run's own. */
 export function Mark({
   workflow,
-  kind = workflow && runKind(mainRun(workflow)),
+  run,
+  kind = workflow && runKind(run ?? mainRun(workflow)),
 }: {
   workflow?: Workflow;
+  run?: WorkflowEntry;
   kind?: ScheduledThreadView["action_kind"];
 }) {
   const { packages: catalog } = useTraceAttribution();
-  const id = workflow?.runs.flatMap((run) => run.packages)[0];
+  const runs = run ? [run] : (workflow?.runs ?? []);
+  const picked = run ? undefined : workflow?.icon;
+  const id = picked?.startsWith("package:")
+    ? picked.slice("package:".length)
+    : runs.flatMap((run) => run.packages)[0];
   const known = !catalog?.length || catalog.some((item) => item.id === id);
-  const asset = workflow?.runs
+  const asset = runs
     .flatMap((run) => run.inputs)
     .find((i) => typeof i.asset === "string")?.asset as string | undefined;
-  const Package = id && known && traceIcon("package:" + id, catalog);
+  const Icon =
+    picked && !picked.startsWith("package:")
+      ? traceIcon("glyph:" + picked)
+      : id && known && traceIcon("package:" + id, catalog);
   const glyph = <KindIcon kind={kind} size={20} />;
   return (
     <span aria-hidden className="grid size-8 shrink-0 place-items-center">
-      {Package ? (
-        <Package className="size-5" />
+      {Icon ? (
+        <Icon className="size-5" />
       ) : asset ? (
         <RegistryAsset asset={asset}>
           {(token) => {

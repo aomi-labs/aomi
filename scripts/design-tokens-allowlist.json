@@ -10,6 +10,8 @@
     { "path": "packages/widget/src/account/usage/credits/credit-checkout-dialog.tsx", "rules": ["hex"], "reason": "Brand marks: the Stripe and USDC logos." },
     { "path": "apps/build/src/features/integrations/how-it-works.tsx", "rules": ["hex"], "reason": "Brand mark: a picture of a Telegram chat, drawn in Telegram's own dark colours." },
     { "path": "packages/widget/src/icons/token-icon.tsx", "rules": ["hex"], "reason": "Mask stop: #000 is the opaque stop of the gap cut into a token mark under its badge; a mask reads only alpha, so it is never a drawn colour." },
+    { "path": "packages/widget/src/frame/guided/palette.css", "rules": ["hex"], "reason": "The guided illustration uses a fixed palette for its sky, pearl and ink in both themes." },
+    { "path": "packages/widget/src/frame/guided/paint.ts", "rules": ["rgb"], "reason": "Canvas paint builds an rgb() colour from the computed channels and opacity for each frame." },
     { "path": "packages/widget/src/account/account-avatar.tsx", "rules": ["hex"], "reason": "Identity hues: ten fixed avatar colours, one per account seed, the same in both themes." },
     { "path": "apps/portal/src/features/errors/global-error.tsx", "rules": ["hex"], "reason": "The last-resort error page renders when the app shell, and maybe its CSS, failed; it styles itself inline." },
     { "path": "apps/portal/src/routes/__root.tsx", "rules": ["hex"], "reason": "The browser's theme-color meta needs literal colours (the page background, light and dark)." },

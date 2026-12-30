@@ -1,8 +1,13 @@
 # @aomi-labs/client
 
-## 5.0.17
+## 5.0.18
 
 - Take funds out of an agent wallet's Swig vault with its owner's wallet (`withdrawVault`) and remove the agent's roles from it (`removeVaultRole`). Agent wallets and their balances list `vaults`.
+
+## 5.0.17
+
+- Type the network fee on a settled commit, a workflow's `icon`, and the transaction counts on scheduled runs.
+- Add `aomi.portfolio.positionDetails()`: a position's yield over time, size, fee, manager and backing. Positions gain rates, pool fees, claim dates, margin mode and funding.
 
 ## 5.0.16
 

@@ -31,7 +31,12 @@ import {
 import { type activityItems, stepView, traceArgs } from "./trace-display";
 import { Arrive, Grow, StepWindow } from "./trace-motion";
 import { Fold } from "@/ui/aomi/fold";
-import { toDetailString, ToolStepRow } from "./working-trace-rows";
+import { useOnboarding } from "@/frame/onboarding";
+import {
+  toDetailString,
+  ToolStepRow,
+  useStepDetail,
+} from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
   Pick<TraceToolPart, "display" | "running" | "codeCallId" | "codeTopic">;
@@ -349,6 +354,17 @@ export const TraceBurst: FC<{
       : view.title;
   const chips = open ? [] : withoutRepeats(view.chips, said);
   const failed = view.outcome === "failed";
+  // A guest never reads a step twice: a single one opens straight to what it
+  // found, and one that has nothing more to say does not open.
+  const guest = Boolean(useOnboarding());
+  const alone = rows.length === 1 && (guest || !live);
+  const only = useStepDetail(rowView(latest));
+  const empty =
+    guest &&
+    alone &&
+    latest.kind === "step" &&
+    !only.view.chips.length &&
+    !only.view.display?.details?.length;
   const line = useHeldLine(
     {
       lineId: key,
@@ -357,7 +373,7 @@ export const TraceBurst: FC<{
       failed,
       chips,
       count: steps.length,
-      running: live && !open && !view.done,
+      running: live && (!open || (guest && alone)) && !view.done,
     },
     live && !open && !failed,
   );
@@ -365,13 +381,14 @@ export const TraceBurst: FC<{
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
       <TraceLine
         {...line}
-        open={open}
+        open={open && !empty}
+        expandable={!empty}
         animate={animate}
         onToggle={() => {
           setOpen((value) => !value);
         }}
       />
-      <Fold keep open={open}>
+      <Fold keep open={open && !empty}>
         <div className="pt-1.5 pb-1">
           <StepWindow
             open={open}
@@ -395,7 +412,7 @@ export const TraceBurst: FC<{
                   row={row}
                   active={live && index === rows.length - 1}
                   live={live}
-                  alone={!live && rows.length === 1}
+                  alone={alone}
                 />
               </Grow>
             ))}

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { tokenChainLabel, type PortfolioResponse } from "@aomi-labs/client";
+import {
+  tokenChainLabel,
+  type PortfolioLeg,
+  type PortfolioResponse,
+  type PortfolioToken,
+} from "@aomi-labs/client";
 import { holdings as response } from "@/test/holdings";
 import {
   chainValues,
@@ -7,6 +12,10 @@ import {
   readProgress,
   chainReading,
   addPosition,
+  dayChange,
+  liquidationPrice,
+  signedUsd,
+  yearlyInterest,
   FIRST_SHOWN,
   inventoryCounts,
   keepKnown,
@@ -18,8 +27,6 @@ import {
   groupDeployments,
   pickerTokens,
   walletGroup,
-  positionAmount,
-  positionTotals,
   positionState,
   positionTitle,
   positionValue,
@@ -172,11 +179,25 @@ describe("positions", () => {
 
   it("offers the kind's buttons with their requests written", () => {
     const aave = byTitle("Aave").position;
-    expect(positionVerbs(aave)).toEqual(["Withdraw", "Repay"]);
+    expect(positionVerbs(aave)).toEqual([
+      "Deposit",
+      "Withdraw",
+      "Borrow",
+      "Repay",
+    ]);
+    expect(verbPhrase("Deposit", aave)).toBe("Deposit WETH into");
+    expect(verbPhrase("Borrow", aave)).toBe("Borrow USDC on");
+    const reward = { ...aave.legs[0]!, role: "reward" };
+    expect(positionVerbs({ ...aave, legs: [aave.legs[0]!, reward] })).toEqual([
+      "Deposit",
+      "Withdraw",
+      "Borrow",
+      "Claim rewards",
+    ]);
     expect(verbPhrase("Withdraw", aave)).toBe("Withdraw WETH from");
     expect(verbPhrase("Repay", aave)).toBe("Repay USDC on");
     const range = byTitle("WETH / USDT #1419047").position;
-    expect(positionVerbs(range)).toEqual(["Withdraw", "Claim fees"]);
+    expect(positionVerbs(range)).toEqual(["Deposit", "Withdraw", "Claim fees"]);
     expect(verbPhrase("Withdraw", range)).toBe("Withdraw from");
     expect(positionVerbs(byTitle("stETH to claim").position)).toEqual([
       "Claim",
@@ -445,7 +466,6 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
     expect(perpSize(trade.perp)).toBe("0.05 XAU");
     expect(perpSize({ ...trade.perp, size: null })).toBeNull();
     expect(perpLeverage(trade.perp)).toBeNull();
-    expect(positionAmount(trade)).toBe("–");
   });
 
   it("titles by the API's name, never with the chain", () => {
@@ -569,11 +589,11 @@ describe("positions across wallets", () => {
     const [market] = positionGroups([aave, second]);
     expect(market!.wallets).toEqual([aave, second]);
     expect(market!.usd).toBe(11961.7);
-    expect(positionTotals(market!.wallets)).toEqual({
-      supplied: 15661.54,
-      borrowed: 3699.84,
-      claimable: 0,
-    });
+    expect(market!.legs.map((leg) => leg.usd)).toEqual([
+      15661.54,
+      3699.84,
+      null,
+    ]);
     expect(market!.legs[0]!.raw).toBe("10770020764522356736");
     expect(aave.position.legs[0]!.raw).toBe("5385010382261178368");
     for (const change of [
@@ -613,10 +633,21 @@ describe("positions across wallets", () => {
     const [market] = positionGroups(rows);
     expect(market!.usd).toBeNull();
     expect(market!.legs.find((leg) => leg.role === "borrowed")!.usd).toBeNull();
-    expect(positionTotals(rows).borrowed).toBeNull();
-    expect(formatUsd(positionTotals(view.positions).claimable!)).toBe(
-      "$1,453.11",
-    );
+  });
+
+  it("weighs the rates of one market's wallets, and drops an unknown one", () => {
+    const rated = (row: typeof aave, usd: number, rate?: number) => ({
+      ...row,
+      position: {
+        ...row.position,
+        legs: [{ ...row.position.legs[0]!, usd, rate }],
+      },
+    });
+    const rate = (a?: number, b?: number) =>
+      positionGroups([rated(aave, 300, a), rated(second, 100, b)])[0]!.legs[0]!
+        .rate;
+    expect(rate(0.01, 0.05)).toBeCloseTo(0.02);
+    expect(rate(0.01)).toBeUndefined();
   });
 });
 
@@ -920,5 +951,98 @@ describe("selected observations", () => {
     const wallet = walletOf(solana.toLowerCase(), FIXTURE_WALLETS);
     expect(wallet).not.toBe(FIXTURE_WALLETS[2]);
     expect(walletOf(solana, FIXTURE_WALLETS)).toBe(FIXTURE_WALLETS[2]);
+  });
+});
+
+describe("what the popups work out", () => {
+  const { position } = byTitle("Aave");
+  const [weth, usdc] = position.legs as [PortfolioLeg, PortfolioLeg];
+  const priced = (leg: PortfolioLeg, usd: number) => ({
+    ...leg,
+    price: {
+      usd,
+      source: "defillama",
+      basis: "market",
+      observed_at: 1,
+      change_24h: null,
+    },
+  });
+
+  it("turns a day's percentage into dollars", () => {
+    expect(dayChange(1767.18, -3.41)).toBeCloseTo(-62.39, 2);
+    expect(dayChange(110, 10)).toBeCloseTo(10);
+    expect(dayChange(1, -100)).toBeNull();
+  });
+
+  it("signs dollars, but not a zero", () => {
+    expect(signedUsd(2)).toBe("+$2.00");
+    expect(signedUsd(-0.46)).toBe("−$0.46");
+    expect(signedUsd(-0.001)).toBe("$0.00");
+  });
+
+  it("liquidates a loan only where one price decides it", () => {
+    const at = (change: Partial<typeof position>) =>
+      liquidationPrice({ ...position, ...change })?.at ?? null;
+    expect(at({})).toBeCloseTo(1454.18 / 1.62, 1);
+    expect(at({ legs: [weth, { ...usdc, role: "held" }] })).toBeNull();
+    // A stablecoin supplied, a volatile debt, a second asset, an unknown price.
+    expect(at({ legs: [priced(weth, 1.02), usdc] })).toBeNull();
+    expect(at({ legs: [weth, priced(usdc, 0.96)] })).toBeNull();
+    expect(at({ legs: [weth, weth, usdc] })).toBeNull();
+    expect(
+      at({ legs: [weth, { ...usdc, usd: null, price: null }] }),
+    ).toBeNull();
+    for (const factor of [null, 0.98])
+      expect(at({ health: { ...position.health!, factor } })).toBeNull();
+  });
+
+  it("adds a year's interest only when every asset states its rate", () => {
+    const legs = [
+      { ...weth, rate: 0.0128403 },
+      { ...usdc, rate: 0.045375 },
+    ];
+    expect(yearlyInterest([...legs, position.legs[2]!])).toBeCloseTo(16.61, 1);
+    expect(yearlyInterest([legs[0]!, usdc])).toBeNull();
+    expect(yearlyInterest([])).toBeNull();
+  });
+
+  it("carries the exchange's free USDC to its trades", () => {
+    const chain = "service:aomi:hyperliquid:mainnet";
+    const [first] = response.wallets;
+    const usdcToken = first!.tokens.valued.find((t) => t.symbol === "USDC")!;
+    const trade = {
+      ...position,
+      chain,
+      kind: "perp",
+      perp: {
+        market: "ETH",
+        side: "long" as const,
+        size: 1,
+        size_usd: 100,
+        collateral_usd: 20,
+        entry_usd: null,
+        mark_usd: null,
+        liquidation_usd: null,
+      },
+    };
+    const read = (tokens: PortfolioToken[]) =>
+      portfolioView(
+        {
+          wallets: [
+            {
+              ...first!,
+              tokens: { ...first!.tokens, valued: tokens },
+              packages: [
+                { package: "p", name: null, positions: [trade, position] },
+              ],
+            },
+          ],
+        },
+        FIXTURE_WALLETS,
+        { wallet: "all", chain: "all" },
+      ).positions.map((row) => row.free);
+    const free = { ...usdcToken, chain };
+    expect(read([usdcToken, free]).filter(Boolean)).toEqual([free]);
+    expect(read([usdcToken]).filter(Boolean)).toEqual([]);
   });
 });

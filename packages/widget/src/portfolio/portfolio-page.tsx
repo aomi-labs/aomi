@@ -67,6 +67,7 @@ import {
   legSymbol,
   inventoryCounts,
   onTestnet,
+  realFirst,
   perpSize,
   portfolioView,
   positionState,
@@ -454,6 +455,7 @@ function PortfolioContents() {
           key={openedGroup.group}
           group={openedGroup}
           balancesAt={view?.updatedAt ?? null}
+          total={portfolio.all?.net ?? null}
           history={portfolio.history}
           onClose={() => setOpenedToken(null)}
           onAsk={(group, text, walletId) => {
@@ -467,6 +469,7 @@ function PortfolioContents() {
           key={openedMarket.group}
           group={openedMarket}
           names={packageNames}
+          details={portfolio.details}
           onClose={() => setOpened(null)}
           onAsk={(rows, text, walletId) => {
             setOpened(null);
@@ -1201,6 +1204,8 @@ function Ledger({
   const items = [...tokens, ...positions].sort((a, b) => {
     const x = holdingUsd(a),
       y = holdingUsd(b);
+    const real = realFirst(a, b);
+    if (real) return real;
     if (x === null || y === null)
       return Number(x === null) - Number(y === null);
     return ascending ? x - y : y - x;
@@ -1345,7 +1350,14 @@ function Ledger({
                 </span>
                 <span className="flex items-center justify-end gap-2">
                   <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                    <span className="text-aomi-fg type-row">{value}</span>
+                    <span
+                      className={cn(
+                        "type-row",
+                        !onTestnet(item) && "text-aomi-fg",
+                      )}
+                    >
+                      {value}
+                    </span>
                     <span className="max-w-32 text-right @[36rem]:hidden">
                       {status}
                     </span>

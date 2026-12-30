@@ -5,7 +5,7 @@ import {
   type CommitRefView,
 } from "@aomi-labs/client";
 import { expect, it } from "vitest";
-import { act } from "./tx";
+import { act, outcome } from "./tx";
 
 const SHOWN = { commit_id: "c1", version: 3 } as CommitRefView;
 
@@ -54,4 +54,18 @@ it("says nothing was signed when an approval expires", async () => {
   await expect(act(expiring({}), SHOWN, "approve")).rejects.toThrow(
     "Expired · nothing was signed",
   );
+});
+
+it("states the network fee only when the wallet paid it", () => {
+  const paid = (payer: "wallet" | "sponsor") =>
+    outcome({
+      ...SHOWN,
+      state: "confirmed",
+      chain_family: "evm",
+      chain_ref: "8453",
+      transaction_id: "0xdone",
+      network_fee: { amount: "0.0000013", payer },
+    } as CommitRefView);
+  expect(paid("wallet")).toBe("Confirmed · 0xdone · network fee 0.0000013 ETH");
+  expect(paid("sponsor")).toBe("Confirmed · 0xdone");
 });

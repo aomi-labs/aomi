@@ -1,8 +1,15 @@
 # @aomi-labs/widget
 
-## 6.0.69
+## 6.0.70
 
 - Show what an agent wallet's Swig vault holds in Policies and Manage. Its owner withdraws it and removes the agent's permissions with their own wallet.
+
+## 6.0.69
+
+- Rework the token and position popups. Each starts with what the holding is worth and what it earns or costs, then shows what matters for its kind: a vault's yield over time and what it lends against, a loan's health and rates, a pool's price range, a claim's dates, a trade's funding. The perp calculator is gone.
+- Rework the workflow, schedule and run popups. A workflow's description sits under its title, with the run that waits for you, its schedules and its last runs below. Runs say what they found or why they failed, and a schedule shows its last and next check and its latest result.
+- Say the outcome first after signing: what was sent and received, the network fee your wallet paid, and that no tokens moved when that is certain.
+- Show the icon Aomi picked for a workflow.
 
 ## 6.0.68
 

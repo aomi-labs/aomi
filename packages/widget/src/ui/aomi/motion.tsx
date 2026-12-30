@@ -12,7 +12,7 @@ import {
 import { cn } from "@/lib/cn";
 
 /** The timings of design-tokens.css, for animations started from script. */
-export const DURATION = { fast: 90, base: 120, slow: 150 } as const;
+export const DURATION = { fast: 90, base: 120, slow: 150, popup: 220 } as const;
 export const EASE = "cubic-bezier(.2,.8,.2,1)";
 
 export const useIsomorphicLayoutEffect =
@@ -94,9 +94,12 @@ export function Marker({ className }: { className?: string }) {
 
 /** How a popup and its backdrop come in. `LiftOut` is the way out. */
 export const liftIn =
-  "animate-in fade-in-0 zoom-in-98 slide-in-from-bottom-2 ease-aomi duration-base motion-reduce:animate-none";
+  "animate-in fade-in-0 zoom-in-96 slide-in-from-bottom-6 ease-aomi duration-popup motion-reduce:animate-none";
+/** On a phone a popup that fills the screen slides up from its lower edge. */
+export const riseIn =
+  "max-sm:fade-in-100 max-sm:zoom-in-100 max-sm:slide-in-from-bottom-full";
 export const dimIn =
-  "animate-in fade-in-0 duration-base ease-linear motion-reduce:animate-none";
+  "animate-in fade-in-0 duration-popup ease-linear motion-reduce:animate-none";
 
 const BACKDROP = '[data-slot="modal-backdrop"]';
 let leaving: HTMLElement[] = [];
@@ -185,11 +188,15 @@ export function LiftOut() {
           const dims = part.matches(BACKDROP);
           if (!dims && !part.matches("[data-lift]")) continue;
           if (dims && taken) part.style.visibility = "hidden";
+          const fills = part.offsetHeight >= window.innerHeight;
           const last = dims
             ? { opacity: 0 }
-            : { opacity: 0, transform: "translateY(4px) scale(.99)" };
+            : fills
+              ? { transform: "translateY(100%)" }
+              : { opacity: 0, transform: "translateY(16px) scale(.97)" };
           const out = part.animate(last, {
-            duration: DURATION.fast,
+            duration: DURATION.slow,
+            easing: "ease-in",
             fill: "forwards",
           });
           out.onfinish = out.oncancel = remove;
@@ -228,6 +235,17 @@ export function FadeNext() {
   }, []);
   return <span ref={ref} hidden />;
 }
+
+/** Content that takes the place of other content slides in from the side it
+ * was reached from: the right going in (1), the left coming back (-1). */
+export const slideIn = (el: HTMLElement, from: 1 | -1) =>
+  el.animate(
+    [
+      { transform: `translateX(${from * 40}px)`, opacity: 0 },
+      { transform: "none", opacity: 1 },
+    ],
+    { duration: DURATION.popup, easing: EASE },
+  );
 
 /** A change of page is a short fade of the content; nothing around it moves. */
 export function usePageFade<T extends HTMLElement>(page: string) {

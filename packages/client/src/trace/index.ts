@@ -61,6 +61,7 @@ export {
   type Row as ChartRow,
   type Resolve as ChartResolve,
 } from "./chart";
+export { plainReplyLabels, type ReplyFacts } from "./labels";
 export { closeFrame, replyFrame } from "./frame";
 export { traceSegments, isSignatureStep, type TraceSegment } from "./segments";
 export {

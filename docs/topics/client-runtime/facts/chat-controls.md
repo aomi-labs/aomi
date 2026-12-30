@@ -239,8 +239,8 @@ rights.
 The run sheet follows a specific execution even if a newer one starts.
 Scripts can return Markdown or a record with a `report` string. Chat Markdown,
 references and charts render above the separate activity and run details.
-The timestamp opens recent runs for that workflow. Search by time, report
-text or status. A Details section holds the inputs and returned data. The
+The timestamp opens recent runs for that workflow. Search by time, result
+or status. A Details section holds the inputs and returned data. The
 transaction panel loads the owned, ordered batch and checks its thread, membership, signer, network and
 revision. In a conversation, wallet actions remain in the activity sidebar.
 Opening the run separately resolves the same request. The wallet decides

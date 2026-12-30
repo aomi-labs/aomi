@@ -22,6 +22,8 @@ export function useScrollEdges<T extends HTMLElement>(
     };
     edges();
     el.addEventListener("scroll", edges, { passive: true });
+    // A fold can open past the content's own box.
+    el.addEventListener("transitionend", edges);
     const resize =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(edges);
     resize?.observe(el);
@@ -29,6 +31,7 @@ export function useScrollEdges<T extends HTMLElement>(
     return () => {
       resize?.disconnect();
       el.removeEventListener("scroll", edges);
+      el.removeEventListener("transitionend", edges);
       el.style.maskImage = "";
     };
   }, [enabled, resetKey]);

@@ -11,10 +11,10 @@ import {
   type AomiWalletPolicies,
 } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import { SheetHeader } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { Notice } from "@/ui/aomi/notice";
 import { useAomiWalletKit } from "@/wallet/context";
 import { signOutAndDisconnect } from "@/wallet/account/sign-out";
@@ -450,7 +450,14 @@ export function PolicyChangePanel({
   }
 
   return (
-    <AomiSheet backdrop={false}>
+    <SheetStack
+      depth={
+        state.step === "ready" && state.change.state !== "awaiting_admin"
+          ? 1
+          : 0
+      }
+      backdrop={false}
+    >
       <SheetHeader
         title={header.title}
         description={header.description}
@@ -465,6 +472,6 @@ export function PolicyChangePanel({
       >
         {body}
       </section>
-    </AomiSheet>
+    </SheetStack>
   );
 }
