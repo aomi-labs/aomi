@@ -3948,6 +3948,7 @@ export type PortfolioChain = {
     chain: string;
     coverage: PortfolioCoverage;
     balances_only?: boolean;
+    unindexed?: boolean;
     note: string | null;
     block: number | null;
     pages: number;
