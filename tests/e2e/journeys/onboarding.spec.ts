@@ -858,6 +858,17 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
   expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
 });
 
+/** A request that a button sent shows the button's words, and only copies. */
+async function expectRequestLabel(widget: WidgetPage, label: string) {
+  const message = widget.userMessages.last();
+  await expect(message).toHaveText(label);
+  await message.hover();
+  await expect(
+    message.getByRole("button", { name: "Copy message" }),
+  ).toBeVisible();
+  await expect(message.getByRole("button", { name: "Edit" })).toHaveCount(0);
+}
+
 async function openAndCancelLoanCheck(
   page: Page,
   widget: WidgetPage,
@@ -952,9 +963,11 @@ test("sign in and check my loans runs exactly one read in this thread", async ({
   expect(read.userState?.ext?.onboardingContinue).toBe(true);
   expect(read.userState?.ext?.onboarding).not.toBe(true);
   expect(agent.sessions().map((session) => session.id)).toEqual([thread]);
+  await expectRequestLabel(widget, "Sign in and check my loans");
   await page.reload();
   await widget.ready();
   await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Sign in and check my loans");
   expect(agent.starts()).toHaveLength(2);
 });
 
@@ -1009,6 +1022,23 @@ test("wallet login returns the same thread to vertical chat without replaying th
   expect(agent.sessions()).toHaveLength(1);
   expect(agent.starts()).toHaveLength(2);
   expect(agent.starts()[1]?.userState?.ext?.onboarding).not.toBe(true);
+  await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Continue");
+  await page.reload();
+  await widget.ready();
+  await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Continue");
+  // Close to our request, but a person wrote it.
+  const own = "Continue from my last question. Read only: check my balances.";
+  agent.replies.set(own, "Checked.");
+  await widget.submit(own);
+  await expect(widget.replies.last()).toContainText("Checked.");
+  await expect(widget.userMessages.last()).toHaveText(own);
+  await widget.userMessages.last().hover();
+  await expect(
+    widget.userMessages.last().getByRole("button", { name: "Edit" }),
+  ).toBeVisible();
+  expect(agent.starts()).toHaveLength(3);
 
   // The account menu is in the desktop sidebar. Watch a second tab without
   // focusing or reloading it, so only a session invalidation can update it.
@@ -1026,7 +1056,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
         await expect(tab).toHaveURL(portal + "/");
         await expect(tab.locator("[data-page][data-pages]")).toHaveCount(0);
       }
-      expect(agent.starts()).toHaveLength(2);
+      expect(agent.starts()).toHaveLength(3);
     } finally {
       await other.close();
     }

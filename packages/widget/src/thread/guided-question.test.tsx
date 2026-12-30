@@ -6,7 +6,7 @@ import {
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CONTINUE_REQUEST,
   ideaMessage,
@@ -45,7 +45,15 @@ function Question() {
   );
 }
 /** A saved chat as it comes back after a reload. */
-function Page({ text, guided = true }: { text: string; guided?: boolean }) {
+function Page({
+  text,
+  guided = true,
+  gate = "guest",
+}: {
+  text: string;
+  guided?: boolean;
+  gate?: "guest" | "sign_in";
+}) {
   const messages: ThreadMessageLike[] = [
     {
       id: "answer",
@@ -59,7 +67,7 @@ function Page({ text, guided = true }: { text: string; guided?: boolean }) {
               headline: "Rates found",
               action: {
                 kind: "lend",
-                gate: "guest",
+                gate,
                 target: "USDC",
                 label: "See the terms",
               },
@@ -89,24 +97,37 @@ function Page({ text, guided = true }: { text: string; guided?: boolean }) {
 }
 const question = () => screen.getByRole("heading");
 
-it.each([
-  // The answer that offered the button gave it its name.
-  [LEND, "See the terms"],
-  [CONTINUE_REQUEST, "Continue"],
-])("shows a guest the button that sent a fixed request", (text, label) => {
-  render(<Page text={text} />);
-  expect(question().textContent).toBe(label);
+const LOANS =
+  "Read only: check my loans relevant to this question in authorized wallets. Explain any missing access. Don’t prepare, stage, sign or submit anything.";
+
+describe.each([
+  ["a guest", true],
+  ["a signed-in person", false],
+])("to %s", (_, guided) => {
+  it.each([
+    // The answer that offered the button gave it its name.
+    [LEND, "See the terms"],
+    [CONTINUE_REQUEST, "Continue"],
+    [LOANS, "Sign in and check my loans"],
+  ])("shows the button that sent a fixed request", (text, label) => {
+    render(<Page guided={guided} text={text} />);
+    expect(question().textContent).toBe(label);
+  });
+
+  it.each([
+    LEND.replace("rates", "fees"),
+    `${LEND} Thanks.`,
+    LEND.slice(0, LEND.indexOf(" Read only")),
+    "Continue",
+  ])("shows what a person wrote: %s", (text) => {
+    render(<Page guided={guided} text={text} />);
+    expect(question().textContent).toBe(text);
+  });
 });
 
-it("shows what a person wrote, even when it is close to a request", () => {
-  const text = LEND.replace("rates", "fees");
-  render(<Page text={text} />);
-  expect(question()).toHaveTextContent(text);
-});
-
-it("shows the request itself in ordinary chat", () => {
-  render(<Page guided={false} text={LEND} />);
-  expect(question()).toHaveTextContent(LEND);
+it("names the button that was there after the sign-in", () => {
+  render(<Page guided={false} gate="sign_in" text={LEND} />);
+  expect(question().textContent).toBe("Continue");
 });
 
 it("puts the story and its figure under the question", () => {

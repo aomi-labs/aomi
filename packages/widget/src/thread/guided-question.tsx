@@ -5,7 +5,6 @@ import {
 } from "@assistant-ui/react";
 import type { GuidedBlock } from "@/frame/guided-evidence";
 import { fixedRequestLabel } from "@/frame/guided-next";
-import { useOnboarding } from "@/frame/onboarding";
 import { CapabilityMessageText } from "./capability-message-text";
 
 type Content = readonly { type: string; text?: string }[] | string;
@@ -15,14 +14,13 @@ const textOf = (content: Content) =>
     : content.map((part) => part.text ?? "").join("");
 
 /** The button behind a message, when that message is one of the fixed requests
- * our own buttons send. A guest reads the button's words, not the request. The
- * message itself stays as it was sent. */
+ * our own buttons send. A guest, and the same person once signed in, reads the
+ * button's words, not the request. The message itself stays as it was sent. */
 export function useRequestLabel() {
-  const guest = useOnboarding() !== undefined;
   const id = useMessage((message) => message.id);
   const text = useMessage((message) => textOf(message.content as Content));
   return useThread(({ messages }) => {
-    if (!guest) return undefined;
+    if (!fixedRequestLabel(text)) return undefined;
     // The answer that offered the button says what it was called.
     const at = messages.findIndex((message) => message.id === id);
     const answer = messages

@@ -492,7 +492,7 @@ failure, a pending question and a reload. Copy and Edit sit behind it and show
 under the pointer or keyboard focus, always on touch. A question sent from a
 story shows the story and its figure as a note.
 When one of our buttons sent a fixed request, a guest reads the button's words
-instead (`fixedRequestLabel` in `frame/guided-next.tsx`). Only the exact request
+instead, also after signing in (`fixedRequestLabel` in `frame/guided-next.tsx`). Only the exact request
 text counts, and the answer that offered the button supplies its name, so it
 works after a reload. The sent and stored text stay the same, and Edit is not
 offered. Ordinary chat shows the text as it was sent.

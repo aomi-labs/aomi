@@ -86,7 +86,9 @@ export function fixedRequestLabel(text: string, answer?: GuidedBlock) {
   const action = answer?.result?.action;
   if (!name || !action || !validNext(action)) return name;
   const { label, request } = readFor(action, answer);
-  return request + READ_ONLY === text.trim() ? label : name;
+  if (request + READ_ONLY !== text.trim()) return name;
+  // A read that waits for a sign-in is sent by the "Continue" that follows it.
+  return action.gate === "sign_in" ? "Continue" : label;
 }
 
 export function GuidedNext({ block }: { block: GuidedBlock }) {
