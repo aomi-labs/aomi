@@ -54,9 +54,11 @@ function tradingKey(
     key.owner,
     paused || own.pause_all
       ? "paused"
-      : key.status === "active"
-        ? `${MODES[mode ?? "ask_aomi"]} until ${until}`
-        : key.status,
+      : key.status === "active" && key.expires_at_ms <= Date.now()
+        ? "expired"
+        : key.status === "active"
+          ? `${MODES[mode ?? "ask_aomi"]} until ${until}`
+          : key.status,
   ];
 }
 

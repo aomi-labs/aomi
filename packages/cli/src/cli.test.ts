@@ -1479,7 +1479,10 @@ describe("aomi tx", () => {
           ? {
               ...signed,
               ...(reads++ && {
-                service_receipt: { request_id: ref, ...receipt },
+                service_receipt: {
+                  request_id: ref,
+                  ...(reads > 2 ? receipt : { outcome: "unknown" }),
+                },
               }),
             }
           : order;
@@ -1522,36 +1525,36 @@ describe("aomi tx", () => {
 });
 
 it("lists trading keys after the wallets, with who may use them", async () => {
+  const key = (id: string, expires_at_ms: number) => ({
+    id,
+    name: "Perps",
+    addresses: [],
+    connections: [
+      { key: "cli", label: "CLI", ask_mode: "ask_aomi" },
+      { key: "oauth:device", label: "CLI", ask_mode: "instant" },
+    ],
+    delegation: {
+      package: "example/perps",
+      name: "Perps",
+      network: "testnet",
+      owner: "0xowner",
+      key_address: "0xkey",
+      status: "active",
+      expires_at_ms,
+      ask_only: false,
+    },
+  });
   routes["GET /v1/account/wallets"] = { wallets: [] };
   routes["GET /v1/account/agent-wallets"] = {
     pause_all: false,
     connection: "oauth:device",
-    wallets: [
-      {
-        id: "k1",
-        name: "Perps",
-        addresses: [],
-        connections: [
-          { key: "cli", label: "CLI", ask_mode: "ask_aomi" },
-          { key: "oauth:device", label: "CLI", ask_mode: "instant" },
-        ],
-        delegation: {
-          package: "example/perps",
-          name: "Perps",
-          network: "testnet",
-          owner: "0xowner",
-          key_address: "0xkey",
-          status: "active",
-          expires_at_ms: Date.UTC(2027, 0, 20),
-          ask_only: false,
-        },
-      },
-    ],
+    wallets: [key("k1", Date.UTC(2099, 0, 20)), key("k2", 1)],
   };
   const { stdout } = await cli("wallets", "--private-key", KEY);
   expect(stdout).toMatch(
-    /k1 +Perps Testnet +trading key +0xowner +signs at once until 2027-01-20/,
+    /k1 +Perps Testnet +trading key +0xowner +signs at once until 2099-01-20/,
   );
+  expect(stdout).toMatch(/k2 +Perps Testnet +trading key +0xowner +expired/);
   delete routes["GET /v1/account/wallets"];
   delete routes["GET /v1/account/agent-wallets"];
 });

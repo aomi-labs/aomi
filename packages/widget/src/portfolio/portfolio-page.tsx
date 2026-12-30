@@ -1265,7 +1265,7 @@ function ViewBar({
 type Holding = PositionGroup | TokenGroup;
 const holdingUsd = (item: Holding) => item.usd;
 /** What a holding adds to a sum. */
-const countedUsd = (item: Holding) => (onTestnet(item) ? 0 : item.usd);
+const countedUsd = (item: Holding) => (onTestnet(item) ? null : item.usd);
 const holdingMark = (item: Holding) =>
   "legs" in item
     ? {
