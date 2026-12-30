@@ -13,6 +13,8 @@ export type PortfolioChain = {
   coverage: PortfolioCoverage;
   /** A complete balance scan without position readers. Combined coverage stays partial. */
   balances_only?: boolean;
+  /** Read as far as possible on a chain no token index serves. Coverage stays partial. */
+  unindexed?: boolean;
   note: string | null;
   block: number | null;
   /** Discovery pages read this time. */

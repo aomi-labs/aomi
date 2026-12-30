@@ -16,11 +16,15 @@ import type {
   PortfolioTokenChoice,
 } from "@aomi-labs/client";
 import { addressKey } from "@aomi-labs/client/trace";
-import { FRESH_ENOUGH_MS, hasHoldings, keepKnown } from "./model";
+import { hasHoldings, keepKnown } from "./model";
 import { apiLoader } from "./source";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */
 const REFRESH_EVERY_MS = 30_000;
+
+/** Opening the page reads again only what is older than this. A confirmed
+ * transaction and the refresh button do not wait for it. */
+export const READ_AGAIN_AFTER_MS = 5 * 60_000;
 
 /** While a fresh read lands in stages, what is stored is re-read this often. */
 export const STAGE_POLL_MS = 1_500;
@@ -31,22 +35,19 @@ const staging = (response: PortfolioResponse | null) =>
     wallet.chains.some((chain) => chain.stage && chain.stage !== "done"),
   );
 
-/** Whether every chain of every wallet was read in full within
- * `FRESH_ENOUGH_MS`. */
+/** Whether every chain of every wallet answered within
+ * `READ_AGAIN_AFTER_MS`. One that answered in part counts: reading it again
+ * at once finds the same gap. One still in stages does not: its read may have
+ * been cut off. */
 const freshEnough = (response: PortfolioResponse | null) =>
   !!response?.wallets.length &&
-  response.wallets.every(
-    (wallet) =>
-      (!wallet.observation ||
-        (["fresh", "confirmed_zero"].includes(wallet.observation.state) &&
-          wallet.observation.fresh_until != null &&
-          Math.floor(Date.now() / 1000) <= wallet.observation.fresh_until)) &&
-      wallet.chains.every(
-        (chain) =>
-          (chain.coverage === "full" ||
-            (chain.coverage === "partial" && chain.balances_only)) &&
-          Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
-      ),
+  !staging(response) &&
+  response.wallets.every((wallet) =>
+    wallet.chains.every(
+      (chain) =>
+        (chain.coverage === "full" || chain.coverage === "partial") &&
+        Date.now() - chain.updated_at * 1000 < READ_AGAIN_AFTER_MS,
+    ),
   );
 
 export type PortfolioStatus = "idle" | "loading" | "ready" | "failed";
@@ -183,7 +184,7 @@ export function usePortfolioReads({
       setRefreshFailed(false);
       setLastRead(0);
       setStatus((current) => (current === "ready" ? current : "loading"));
-      // Show stored data immediately. Only a recent full read avoids a refresh.
+      // Show stored data immediately. Only a recent read avoids a refresh.
       void read("stored").then((stored) => {
         if (
           initial === active.current &&
@@ -196,7 +197,7 @@ export function usePortfolioReads({
     if (
       session.confirmed ||
       (!session.request &&
-        Date.now() - lastRead >= FRESH_ENOUGH_MS &&
+        Date.now() - lastRead >= REFRESH_EVERY_MS &&
         !freshEnough(data))
     )
       void read("fresh");
@@ -268,7 +269,10 @@ export function usePortfolioReads({
           revision,
           signal,
         });
-        if (!signal.aborted && !("unchanged" in next)) publish(next);
+        if (signal.aborted || "unchanged" in next) return;
+        publish(next);
+        // The read went on after its request failed, and has now landed.
+        if (freshEnough(next)) setRefreshFailed(false);
       } catch {
         // A failed poll keeps the last snapshot. Try again after the interval.
       } finally {

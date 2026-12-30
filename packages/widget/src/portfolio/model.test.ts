@@ -3,11 +3,10 @@ import { tokenChainLabel, type PortfolioResponse } from "@aomi-labs/client";
 import { holdings as response } from "@/test/holdings";
 import {
   chainValues,
-  chainProgress,
+  readProblems,
+  readProgress,
   chainReading,
   addPosition,
-  coverageSummary,
-  coverageDetails,
   FIRST_SHOWN,
   inventoryCounts,
   keepKnown,
@@ -25,11 +24,9 @@ import {
   positionTitle,
   positionValue,
   positionVerbs,
-  readingText,
   responseWallets,
   shownSplit,
   tokenGroups,
-  tokensChecking,
   verbPhrase,
   walletTotals,
   type PositionBreakdown,
@@ -215,96 +212,56 @@ describe("positions", () => {
 });
 
 describe("freshness and coverage", () => {
-  it("groups eight wallets by chain and separates missing readers from failed discovery", () => {
-    const base = view.chains[0]!;
-    const rows = Array.from({ length: 8 }, (_, i) => ({
-      ...base,
-      chain: "eip155:1",
-      wallet: { ...base.wallet, id: String(i) },
-      coverage: "partial" as const,
-      stage: "done" as const,
-      packages: [],
-      balances_only: true,
-    }));
-    const failed = rows.map((row) => ({
-      ...row,
-      chain: "eip155:5042",
-      balances_only: false,
+  const base = view.chains[0]!;
+  const row = (
+    chain: string,
+    coverage: typeof base.coverage,
+    more: Partial<typeof base> = {},
+  ) => ({ ...base, chain, coverage, stage: undefined, packages: [], ...more });
+
+  it("counts a network once, however many wallets still read it", () => {
+    const rows = [
+      row("eip155:1", "full"),
+      row("eip155:10", "full"),
+      row("eip155:137", "unread"),
+    ];
+    expect(readProgress(rows)).toEqual({ read: 2, total: 3 });
+    expect(readProgress([...rows, row("eip155:1", "unread")])).toEqual({
+      read: 1,
+      total: 3,
+    });
+  });
+
+  it("reports only what a finished read could not get, worst first per network", () => {
+    const morpho = {
+      package: "aomi/morpho",
+      name: "Morpho",
       coverage: "failed" as const,
-      note: "head: HTTP 403 Forbidden; head: HTTP 403 Forbidden; inventory incomplete, retry on next visit",
-    }));
-    expect(coverageSummary([...rows, ...failed]).text).toBe(
-      "Arc failed · Balances only on Ethereum",
-    );
-    expect(coverageDetails([...rows, ...failed])).toMatchObject([
-      {
-        id: "eip155:1",
-        label: "Balances only",
-        affected: 8,
-        total: 8,
-        notes: ["Not supported here"],
-      },
-      {
-        id: "eip155:5042",
-        label: "Failed",
-        affected: 8,
-        total: 8,
-        notes: ["Balances unavailable"],
-      },
-    ]);
-    const mixed = rows.map((row, i) =>
-      i ? { ...row, coverage: "full" as const, balances_only: false } : row,
-    );
-    expect(coverageDetails(mixed)[0]).toMatchObject({ affected: 1, total: 8 });
+      note: "RPC timeout",
+    };
     expect(
-      coverageDetails([...rows, { ...rows[0]!, balances_only: false }])[0]
-        ?.label,
-    ).toBe("Partial");
-  });
-
-  it("says which chain was read in part", () => {
-    expect(coverageSummary(view.chains)).toEqual({
-      text: "Ethereum partly read",
-      tone: "warning",
-      chains: ["eip155:1"],
-    });
-  });
-
-  it("counts chains while they are read, and names one failed chain only", () => {
-    const base = view.chains[0]!;
-    const at = (chain: string, coverage: typeof base.coverage) => ({
-      ...base,
-      chain,
-      coverage,
-      stage: undefined,
-      packages: [],
-    });
-    const ids = [1, 10, 137, 143, 4663, 5042002, 8453, 42161].map(
-      (id) => `eip155:${id}`,
-    );
-    const reading = ids.map((id, i) =>
-      at(id, i >= 2 && i <= 4 ? "unread" : "full"),
-    );
-    const progress = chainProgress(reading);
-    expect(progress.reading).toEqual([
-      "eip155:137",
-      "eip155:143",
-      "eip155:4663",
+      readProblems([
+        // All these can ever be: nothing to report.
+        row("eip155:1", "full"),
+        row("eip155:10", "partial", { balances_only: true }),
+        row("eip155:9745", "partial", { unindexed: true }),
+        // Still running.
+        row("eip155:56", "partial", { stage: "rest" }),
+        row("eip155:137", "partial"),
+        row("eip155:8453", "full", { packages: [morpho] }),
+        row("eip155:5042", "partial"),
+        row("eip155:5042", "failed", { updated_at: 500 }),
+        row("eip155:5042", "failed", { updated_at: 400 }),
+      ]),
+    ).toEqual([
+      { chain: "eip155:137", since: null, text: "Some tokens may be missing" },
+      {
+        chain: "eip155:8453",
+        since: null,
+        text: "Couldn’t read Morpho",
+      },
+      { chain: "eip155:5042", since: 400, text: "Couldn’t be read" },
     ]);
-    expect(readingText(progress)).toBe("5 of 8 chains read");
-    expect(readingText(chainProgress(ids.map((id) => at(id, "unread"))))).toBe(
-      "Reading 8 chains",
-    );
-    // The same chain read for two wallets counts once; one still reading
-    // keeps it reading.
-    expect(
-      readingText(chainProgress([...reading, at("eip155:1", "unread")])),
-    ).toBe("4 of 8 chains read");
-    const done = ids.map((id, i) => at(id, i === 2 ? "failed" : "full"));
-    expect(readingText(chainProgress(done))).toBeNull();
-    expect(coverageSummary(done).text).toBe("Polygon failed");
-    const twoFailed = ids.map((id, i) => at(id, i < 2 ? "failed" : "full"));
-    expect(coverageSummary(twoFailed).text).toBe("2 networks failed");
   });
 
   it("shifts the fixture so its newest read is as old as asked", () => {
@@ -517,26 +474,6 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
       "warning",
       "danger",
     ]);
-  });
-
-  it("names a failed package in the coverage line", () => {
-    const chain = view.chains[0]!;
-    const summary = coverageSummary([
-      {
-        ...chain,
-        coverage: "full",
-        packages: [
-          {
-            package: "aomi/morpho",
-            name: "Morpho",
-            coverage: "failed",
-            note: "RPC timeout",
-          },
-        ],
-      },
-    ]);
-    expect(summary.text).toBe("Morpho on Ethereum failed");
-    expect(summary.tone).toBe("danger");
   });
 });
 
@@ -901,18 +838,16 @@ describe("stages landing", () => {
       ...chain,
       coverage: "partial" as const,
       stage,
-      checking: stage === "rest" ? 4 : undefined,
     });
     expect(chainReading(at("known"))).toBe(true);
     expect(chainReading(at("first_page"))).toBe(true);
     expect(chainReading(at("rest"))).toBe(false);
     expect(chainReading(at("done"))).toBe(false);
-    expect(tokensChecking([at("rest"), at("rest"), at("done")])).toBe(8);
   });
 });
 
 describe("selected observations", () => {
-  it("keeps the oldest selected position and quote independent of recent scans and other wallets", () => {
+  it("keeps the oldest selected position independent of recent scans and other wallets", () => {
     const position = byTitle("Aave").position;
     const token = view.tokens[0]!.rows[0]!.token;
     const wallet = response.wallets[0]!;
@@ -973,7 +908,6 @@ describe("selected observations", () => {
     );
     expect(selected.updatedAt).toBe(250);
     expect(selected.balancesAt).toBe(400);
-    expect(selected.quotedAt).toBe(100);
     expect(inventoryCounts(selected.chains)).toEqual({
       hidden: 3,
       unverified: 7,
