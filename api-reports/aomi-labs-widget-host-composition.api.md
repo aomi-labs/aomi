@@ -1056,6 +1056,7 @@ export function WalletPicker(input?: {
 // @public
 export function WalletPickerProvider(input: {
     children: ReactNode;
+    thread?: string;
 }): JSX.Element;
 
 // @public

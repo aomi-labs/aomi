@@ -378,7 +378,7 @@ export function placeMoves<S extends {
 // @public
 export function plainReplyLabels(text: string, facts?: ReplyFacts): string;
 
-// @public (undocumented)
+// @public
 export const plural: (count: number, word: string, words?: string) => string;
 
 // @public (undocumented)
