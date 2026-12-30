@@ -22,14 +22,12 @@ import {
   initialAnswer,
 } from "@aomi-labs/client/viem";
 import { QuestionContext, guidedVisual } from "@/frame/guided-evidence";
-import { guidedRates } from "@/frame/guided-rates";
+import { guidedRates, HELP, isHelp } from "@/frame/guided-rates";
 import { GuidedChoice, GuidedAmount } from "@/frame/guided";
 import { GuidedQuestionSlot, useOnboarding } from "@/frame/onboarding";
 import { useChoices } from "./options";
 import { QuestionField } from "./field";
 import { Fold, FoldCaret } from "@/ui/aomi/fold";
-
-const HELP = "Help me decide";
 
 export type QuestionReply = {
   value: string;
@@ -125,11 +123,12 @@ function Question({
   const guided = Boolean(useOnboarding());
   const slot = useContext(GuidedQuestionSlot);
   // A guest can always ask for help with a choice. The agent usually offers it.
+  const helpChoice = field.options?.find(isHelp);
   const help =
     guided &&
     written &&
     (field.field_type === "select" || field.field_type === "radio") &&
-    !field.options?.some(({ id, label }) => id === "help" || label === HELP);
+    !helpChoice;
   const textField = field.field_type === "text";
   const update = (value: (typeof drafts)[number]) =>
     setDrafts(drafts.map((d, i) => (i === step ? value : d)));
@@ -140,7 +139,10 @@ function Question({
     const refs = i === step ? references : tags[i];
     if (!reply || (text && !refs?.length)) return selection;
     // Typed words replace a request for help.
-    const chosen = guided && selection === "help" ? undefined : selection;
+    const chosen =
+      guided && f.options?.some((o) => o.id === selection && isHelp(o))
+        ? undefined
+        : selection;
     return {
       reply,
       ...(!text && chosen !== undefined && { selection: chosen }),
@@ -272,7 +274,7 @@ function Question({
                 visual={visual}
                 question={field.label}
                 choices={choices.flatMap(({ id, label, description }) =>
-                  rates && id === "help"
+                  rates && id === helpChoice?.id
                     ? []
                     : [
                         {
@@ -293,12 +295,12 @@ function Question({
             {field.description && <p>{field.description}</p>}
             {error && <p role="alert">{error}</p>}
             <div className="flex flex-wrap justify-center gap-2">
-              {rates && choices.some((o) => o.id === "help") && (
+              {rates && helpChoice && (
                 <AomiButton
                   variant="ghost"
                   disabled={busy}
-                  aria-pressed={value === "help"}
-                  onClick={() => pick("help")}
+                  aria-pressed={value === helpChoice.id}
+                  onClick={() => pick(helpChoice.id)}
                 >
                   {HELP}
                 </AomiButton>

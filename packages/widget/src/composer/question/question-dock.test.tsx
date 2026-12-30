@@ -865,15 +865,29 @@ describe("Help for a guest's choice", () => {
     await waitFor(() => reply({ token: "Pepe" }));
   });
 
-  it("sends only the typed answer when it follows the agent's help option", async () => {
-    guided(choice("Pepe", "help"));
-    click(/^help/);
-    fireEvent.change(screen.getByLabelText("Reply"), {
-      target: { value: "The one on Base" },
-    });
-    click("Continue");
-    await waitFor(() => reply({ token: { reply: "The one on Base" } }));
-  });
+  it.each<[string, string, string | undefined]>([
+    ["help", "help", undefined],
+    ["help_me_decide", "Help me decide", undefined],
+    ["help_decide", "Help me decide", undefined],
+    ["help_me_decide", "Help me decide on Pepe", "help_me_decide"],
+  ])(
+    "a note replaces only an exact Help choice (%s, %s)",
+    async (id, label, selection) => {
+      const form = choice("Pepe", id);
+      form.fields[0]!.options[1]!.label = label;
+      guided(form);
+      click(new RegExp("^" + label));
+      fireEvent.change(screen.getByLabelText("Reply"), {
+        target: { value: "The one on Base" },
+      });
+      click("Continue");
+      await waitFor(() =>
+        reply({
+          token: { reply: "The one on Base", ...(selection && { selection }) },
+        }),
+      );
+    },
+  );
 
   it("does not repeat the agent's own or show outside guest chat", () => {
     guided(choice("Pepe", "help"));
@@ -953,7 +967,7 @@ describe("Full-page guest controls", () => {
           options: [
             { id: "up", label: "Higher" },
             { id: "down", label: "Lower" },
-            { id: "help", label: "Help me decide" },
+            { id: "help_me_decide", label: "Help me decide" },
           ],
         },
       ],
@@ -962,7 +976,7 @@ describe("Full-page guest controls", () => {
     try {
       click("Help me decide");
       click("Continue");
-      await waitFor(() => reply({ view: "help" }));
+      await waitFor(() => reply({ view: "help_me_decide" }));
       p.next({ ...form, call_id: "follow-up" });
       click("Lower");
       expect(screen.getByRole("button", { name: "Lower" })).toHaveAttribute(

@@ -5,6 +5,7 @@ import {
   answer,
   close,
   ended,
+  helpId,
   selectCases,
   serial,
   type Field,
@@ -202,8 +203,9 @@ async function run(item: Case, cookie: string) {
           const given = answer(item, field, decided, helped, replies);
           if (typeof given === "object") replies.add(given.reply);
           if (given && given === item.network) replies.add(given);
-          if (given !== "help") decided++;
-          if (given === "help") helped = true;
+          if (typeof given === "string" && given === helpId(field))
+            helped = true;
+          else decided++;
           questions.push({
             before: messages.at(-1)?.text ?? "",
             id,

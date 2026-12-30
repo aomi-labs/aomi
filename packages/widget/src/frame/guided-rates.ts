@@ -5,6 +5,10 @@ import {
 } from "@aomi-labs/client";
 import { shiftDecimal } from "@aomi-labs/client/trace";
 
+export const HELP = "Help me decide";
+export const isHelp = ({ id, label }: UserInputOption) =>
+  id === "help" || label === HELP;
+
 // Never infer a rate from the model's label, a dollar value or an unrelated
 // tool payload. If any row is ambiguous, keep the whole list as text.
 export function guidedRates(
@@ -13,7 +17,7 @@ export function guidedRates(
   turn: string | null,
   now: number,
 ) {
-  const subjects = options.filter((o) => o.id !== "help");
+  const subjects = options.filter((o) => !isHelp(o));
   if (!turn || subjects.length < 2 || subjects.length > 4) return;
   const facts = replyFacts(
     events.flatMap((event) => {

@@ -114,6 +114,20 @@ test("listed questions keep their answers", () => {
   assert.equal(answer({ id: "x", size: null }, view, 0, false), "up");
 });
 
+test("Help keeps its own ID and cannot become a size or a default choice", () => {
+  const visitor = { id: "guest", help: true, size: "$7" };
+  for (const id of ["help_me_decide", "help_decide"]) {
+    const field = select("Pick one", "$5", "$10");
+    field.options!.unshift({ id, label: "Help me decide" });
+    assert.equal(answer(visitor, field, 0, false), id);
+    assert.deepEqual(answer(visitor, field, 0, true), { reply: "$7" });
+    assert.equal(answer({ id: "x", size: null }, field, 0, false), "$5");
+  }
+  const view = select("Which view?", "up");
+  view.options!.push({ id: "help_decide", label: "Help me decide on Pepe" });
+  assert.equal(answer(visitor, view, 0, false), "up");
+});
+
 test("a size question gets the case's size wherever it comes", () => {
   const stocks = { id: "stocks_rwa-new", size: "$50" };
   for (const field of [

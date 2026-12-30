@@ -41,8 +41,11 @@ const UNKNOWN: Record<string, string> = {
 const SIZE = /\b(size|amount|how much|spend|invest|budget|margin)\b/i;
 const CONTRACT = /^token:|0x[0-9a-f]{40}|[1-9A-HJ-NP-Za-km-z]{43,44}/i;
 
+const isHelp = ({ id, label }: { id: string; label: string }) =>
+  id === "help" || label === "Help me decide";
+export const helpId = (field: Field) => field.options?.find(isHelp)?.id;
 const choicesOf = (field: Field) =>
-  (field.options ?? []).filter(({ id }) => id !== "help");
+  (field.options ?? []).filter((option) => !isHelp(option));
 
 /** Whether the question asks how much, in words or by offering dollar sizes. */
 export const asksSize = (field: Field) =>
@@ -112,13 +115,10 @@ export function answer(
     return reply && !replies.has(reply) ? { reply } : undefined;
   }
   const unknown = UNKNOWN[visitor.id];
-  if (
-    turn === 0 &&
-    visitor.help &&
-    !helped &&
-    field.options?.some(({ id }) => id === "help")
-  )
-    return "help";
+  if (turn === 0 && visitor.help && !helped) {
+    const id = helpId(field);
+    if (id) return id;
+  }
   if (turn === 0 && visitor.reply) return { reply: visitor.reply };
   if (asksSize(field))
     return visitor.size ? { reply: visitor.size } : choicesOf(field)[0]?.id;

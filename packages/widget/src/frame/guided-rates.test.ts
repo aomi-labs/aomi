@@ -5,7 +5,7 @@ const now = 1800000000000;
 const options = [
   { id: "vault1", label: "One" },
   { id: "vault2", label: "Two" },
-  { id: "help", label: "Help me decide" },
+  { id: "help_decide", label: "Help me decide" },
 ];
 const event = {
   turn_id: "turn",
