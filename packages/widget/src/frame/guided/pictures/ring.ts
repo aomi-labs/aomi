@@ -10,6 +10,7 @@ const START = -Math.PI / 2;
 const ringLayer = (share: number): Layer => ({
   kind: "picture",
   rest: pearlRest,
+  reach: 1.9,
   draw({ context, rem, pearl: { x, y, r } }, _, shown) {
     const line = rem / 16;
     const radius = r * 1.62;

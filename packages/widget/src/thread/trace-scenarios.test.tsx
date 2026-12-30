@@ -933,7 +933,10 @@ describe("review scenarios, rendered", () => {
   });
 
   describe("a signature that never reached the wallet", () => {
-    const asked = (result: unknown, extra: Partial<Display> = {}) =>
+    const asked = (
+      result: unknown,
+      extra: Partial<Omit<Display, "title">> = {},
+    ) =>
       part(
         "sign",
         step("Requested", "Aave USDC withdrawal", {

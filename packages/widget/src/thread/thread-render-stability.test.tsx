@@ -341,21 +341,24 @@ describe("guest story selection", () => {
     expect(onNew).toHaveBeenCalledOnce();
   });
 
-  it("offers editable topics without starting a turn or changing the news", async () => {
-    const view = open();
-    view.click("Back");
-    view.click("Explore by topic");
+  it("offers editable starters and one retry when no story loaded", async () => {
+    const view = guestThread([]);
     for (const text of [
       "Can I try a small perp?",
       "Check a prediction market",
       "Compare lending rates",
       "Get a spot quote",
     ]) {
-      view.click(text);
+      const front = view.container.querySelector(".aomi-guided-act")!;
+      // One beside the headline only turns the dial. The one in front fills.
+      if (front.textContent !== text)
+        fireEvent.click(view.getByText(text, { selector: "em" }));
+      expect(front).toHaveTextContent(text);
+      fireEvent.click(front);
       await waitFor(() => expect(view.getByRole("textbox")).toHaveValue(text));
     }
-    view.click("Back to stories");
-    expect(view.getByRole("button", { name: card })).toBeVisible();
+    fireEvent.click(view.getByRole("button", { name: "Try again" }));
+    expect(view.onboarding.refresh).toHaveBeenCalledOnce();
     expect(view.getByRole("textbox")).toHaveValue("Get a spot quote");
     expect(onNew).not.toHaveBeenCalled();
   });
@@ -363,6 +366,7 @@ describe("guest story selection", () => {
   it("goes back without a turn and leaves free input untouched", async () => {
     const view = open();
     view.click("Back");
+    expect(view.queryByRole("button", { name: "Back" })).toBeNull();
     expect(onNew).not.toHaveBeenCalled();
     view.click(card);
     const draft = "Ask my view first, then help me decide.";

@@ -6,6 +6,7 @@ import { TextMessagePartProvider } from "@assistant-ui/react";
 import { CaretRightIcon, ClockIcon, XIcon } from "@/icons/ui-icons";
 
 import { useChatViewFlag } from "@aomi-labs/react";
+import { useOnboarding } from "@/frame/onboarding";
 import { MarkdownText } from "./markdown-text";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
@@ -116,6 +117,23 @@ const hasDetailOf = (view: StepView, argsText?: string, detailText?: string) =>
   detailText !== undefined ||
   (!view.portfolio &&
     (!!view.display?.details?.length || argsText !== undefined));
+
+/** What a step opens to. A guest only gets what the host decoded, never a raw
+ * request or a tool's raw answer. */
+export function useStepDetail(
+  view: StepView,
+  argsText?: string,
+  detailText?: string,
+) {
+  if (!useOnboarding()) return { view, argsText, detailText };
+  const { display } = view;
+  const details = display?.details?.filter(
+    ({ label }) => label !== "Tool output",
+  );
+  return {
+    view: display ? { ...view, display: { ...display, details } } : view,
+  };
+}
 
 // A failed call can echo a requested time or label as a "Result".
 // The flat row already shows every pill. Keep the last decoded field
@@ -246,16 +264,19 @@ export const ToolStepRow: FC<{
   className?: string;
 }> = ({
   viewKey,
-  view,
-  argsText,
-  detailText,
   members,
   active,
   animate,
   animateUpdates = false,
   alone = false,
   className,
+  ...step
 }) => {
+  const { view, argsText, detailText } = useStepDetail(
+    step.view,
+    step.argsText,
+    step.detailText,
+  );
   const [opened, setOpen] = useChatViewFlag(
     `step:${viewKey ?? view.title + (argsText ?? "")}`,
     false,
@@ -267,7 +288,8 @@ export const ToolStepRow: FC<{
   )?.label;
   const hasDetail =
     members !== undefined || hasDetailOf(view, argsText, detailText);
-  const bare = alone && hasDetail;
+  const guest = Boolean(useOnboarding());
+  const bare = alone && (hasDetail || guest);
   const open = opened || bare;
   const toggle = () => hasDetail && setOpen((o) => !o);
   const { packages } = useTraceAttribution();
@@ -498,7 +520,11 @@ const GroupMemberRow: FC<
 > = ({ member, subject, place, found, warning, empty, icon, arrives }) => {
   const { packages } = useTraceAttribution();
   const [open, setOpen] = useChatViewFlag(`member:${member.key}`, false);
-  const { view, argsText, detailText } = member;
+  const { view, argsText, detailText } = useStepDetail(
+    member.view,
+    member.argsText,
+    member.detailText,
+  );
   const Who =
     (subject && chipGlyph(subject, packages)) ?? traceIcon(icon, packages);
   const Where = place && chipGlyph(place, packages);

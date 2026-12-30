@@ -940,6 +940,33 @@ describe("Full-page guest controls", () => {
     expect(screen.queryByText("Compare to the previous record.")).toBeNull();
   });
 
+  it("puts what helps to choose above the choices, where it can be read", () => {
+    guided(
+      {
+        ...formRequest,
+        fields: [
+          {
+            name: "view",
+            label: "Your view?",
+            description: "One day does not show a trend.",
+            field_type: "select" as const,
+            required: true,
+            options: [
+              { id: "up", label: "Higher" },
+              { id: "down", label: "Lower" },
+            ],
+          },
+        ],
+      },
+      slot,
+    );
+    const hint = screen.getByText("One day does not show a trend.");
+    const choice = screen.getByRole("button", { name: "Higher" });
+    expect(
+      hint.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("replaces a submitted Help question with live choices", async () => {
     const form = {
       ...formRequest,

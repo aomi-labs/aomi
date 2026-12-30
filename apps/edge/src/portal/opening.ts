@@ -14,7 +14,7 @@ const POLL_MS = 1_500;
 /** How long a started or failed batch holds the next one off. A page's retries
  * (`use-onboarding.ts`) outlast it. */
 const HOLD_S = (TURN_MS / 1000) * 1.2;
-/** The dial shows the whole batch. "New ideas" turns it by three. */
+/** The dial shows the whole batch. "Try another idea" turns it by three. */
 const IDEAS = 6;
 
 /** What a visitor with no history would ask. It names no asset, venue or trade. */

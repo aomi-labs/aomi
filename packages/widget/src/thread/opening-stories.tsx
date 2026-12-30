@@ -1,15 +1,12 @@
-import { useState } from "react";
-import {
-  useComposerRuntime,
-  useThread,
-  useThreadRuntime,
-} from "@assistant-ui/react";
+import { useEffect, useState } from "react";
+import { useThread, useThreadRuntime } from "@assistant-ui/react";
+import { useGuestQuestion } from "@/composer/guest-questions";
 import { useCapabilityComposer } from "@/composer/capability-composer/provider";
 import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
 import { GuidedChoice, GuidedStories } from "@/frame/guided";
 import { ideaMessage, type Onboarding } from "@/frame/onboarding";
-import { ArrowsClockwiseIcon } from "@/icons/ui-icons";
+import { HELP_REQUEST } from "./guided-question";
 import { AomiButton } from "@/ui/aomi/button";
 
 // Ways in that need no news. Tapping one fills the composer so the person can
@@ -30,6 +27,39 @@ function viewQuestion({ prompt, url, askView }: Story) {
     return prompt.slice(0, -invitation.length);
 }
 
+export const questionOf = (story: Story) => viewQuestion(story) ?? story.prompt;
+
+/** What the dial holds: today's stories, or the starters until there are any. */
+const starters: readonly Story[] = STARTERS.map((text) => ({
+  label: text,
+  prompt: text,
+}));
+export const onDial = (stories: readonly Story[]) =>
+  stories.length ? stories : starters;
+
+/** A batch that comes or goes waits until nobody is turning the dial. */
+export function useCalmDial(live: Onboarding) {
+  const [shown, show] = useState(live);
+  const [turning, setTurning] = useState<object>();
+  useEffect(() => {
+    if (!turning) return;
+    const rest = setTimeout(() => setTurning(undefined), 1500);
+    return () => clearTimeout(rest);
+  }, [turning]);
+  const same =
+    onDial(live.suggestions) === onDial(shown.suggestions) || !turning;
+  if (same && shown !== live) show(live);
+  return {
+    onboarding: same ? live : shown,
+    turned: () => setTurning({}),
+  };
+}
+
+/** Every question a guest can be offered: today's stories, then the starters. */
+export const guestQuestions = (stories: readonly Story[]) => [
+  ...new Set([...stories.map(questionOf), ...STARTERS]),
+];
+
 export function OpeningStories({
   onboarding,
   index,
@@ -41,9 +71,9 @@ export function OpeningStories({
   index: number;
   onIndex: (index: number) => void;
   selected?: Story;
-  select: (story?: Story) => void;
+  select: (story: Story) => void;
 }) {
-  const composerRuntime = useComposerRuntime();
+  const guest = useGuestQuestion();
   const thread = useThreadRuntime();
   const { hostError } = useCapabilityComposer();
   const { sendDisabled } = useComposerControl();
@@ -52,13 +82,10 @@ export function OpeningStories({
     (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
   );
   const first = useThread((state) => state.messages.length === 0);
-  const [showTopics, setShowTopics] = useState(false);
   const [sent, setSent] = useState(false);
   const disabled = Boolean(
     busy || sendDisabled || safety?.busy || hostError || sent,
   );
-  const stories = onboarding.suggestions.length;
-  const topics = showTopics || !stories;
 
   async function send(story: Story, answer?: string) {
     if (disabled) return;
@@ -108,25 +135,16 @@ export function OpeningStories({
           onPick={(choice) =>
             void send(
               story,
-              choice === "help"
-                ? "Help me decide. Explain the case for and against with sources, then ask for my view."
-                : `My view: ${choice}`,
+              choice === "help" ? HELP_REQUEST : `My view: ${choice}`,
             )
           }
-        />
-        <p>
-          Choose a view to send with this story, or ask your own question below.
-        </p>
+        >
+          <p>
+            Choose a view to send with this story, or ask your own question
+            below.
+          </p>
+        </GuidedChoice>
         <div className="my-3 flex gap-2">
-          <AomiButton
-            disabled={safety?.busy}
-            onClick={() => {
-              setSent(false);
-              select(undefined);
-            }}
-          >
-            Back
-          </AomiButton>
           <AomiButton
             disabled={disabled}
             onClick={() =>
@@ -139,88 +157,60 @@ export function OpeningStories({
       </section>
     );
   }
+  const title = onboarding.headline ?? "What’s on your mind this week?";
+  const news = onboarding.suggestions.length > 0;
+  const stories = onDial(onboarding.suggestions);
   return (
-    <section className="aui-ideas" aria-labelledby="aui-ideas-title">
-      <h1
-        id="aui-ideas-title"
-        className={topics ? "aui-ideas-title" : "sr-only"}
-      >
-        {onboarding.headline ?? "What’s on your mind this week?"}
-      </h1>
-      {topics && (
-        <p className="aui-ideas-note">
-          Pick a question to edit, or ask your own.
-        </p>
-      )}
-      <div className="aui-ideas-deck">
-        {!topics && (
-          <GuidedStories
-            stories={onboarding.suggestions.map((story) => ({
-              ...story,
-              prompt: viewQuestion(story) ?? story.prompt,
-              context: story.context ?? story.topic,
-            }))}
-            index={index}
-            onIndex={onIndex}
-            disabled={disabled}
-            onPick={(at) => {
-              const story = onboarding.suggestions[at];
-              if (!story || disabled) return;
-              onIndex(at);
-              if (first && viewQuestion(story)) select(story);
-              else void send(story);
-            }}
-          />
-        )}
-        {topics && (
-          <div className="aui-ideas-wait">
-            {!stories && (
-              <p role="status">
-                {onboarding.loading
-                  ? "Reading today’s markets."
-                  : "Today’s stories didn’t load."}
-              </p>
-            )}
-            <div role="group" aria-label="More ways to start">
-              {STARTERS.map((text) => (
-                <button
-                  key={text}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => {
-                    setShowTopics(true);
-                    composerRuntime.setText(text);
-                  }}
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="flex flex-wrap justify-center">
-          {stories > 0 && (
-            <button
-              type="button"
-              className="aui-ideas-refresh"
-              onClick={() => setShowTopics(!topics)}
-            >
-              {topics ? "Back to stories" : "Explore by topic"}
-            </button>
-          )}
-          {!showTopics || !stories ? (
-            <button
-              type="button"
-              className="aui-ideas-refresh"
-              onClick={onboarding.refresh}
-              disabled={busy || onboarding.loading}
-            >
-              <ArrowsClockwiseIcon /> New ideas
-            </button>
-          ) : null}
-        </div>
-      </div>
+    <section className="aui-ideas" aria-label={title}>
+      {news && <h1 className="sr-only">{title}</h1>}
+      <GuidedStories
+        title={news ? undefined : title}
+        note={!news && <News onboarding={onboarding} />}
+        stories={stories.map((story) => ({
+          ...story,
+          prompt: questionOf(story),
+          context: story.context ?? story.topic,
+        }))}
+        index={index}
+        onIndex={onIndex}
+        disabled={disabled}
+        onPick={(at) => {
+          const story = stories[at];
+          if (!story || disabled) return;
+          if (!news) return guest?.pick(story.prompt);
+          onIndex(at);
+          if (first && viewQuestion(story)) select(story);
+          else void send(story);
+        }}
+      />
     </section>
+  );
+}
+
+/** Why the dial holds the starters for now. */
+function News({
+  onboarding: { loading, refresh },
+}: {
+  onboarding: Onboarding;
+}) {
+  if (loading) return <span>Reading today’s markets.</span>;
+  return (
+    <>
+      <span>Today’s stories didn’t load.</span>
+      <button
+        type="button"
+        onClick={(event) => {
+          // This button leaves while the stories load. The question stays.
+          event.currentTarget
+            .closest("section")
+            ?.querySelector<HTMLElement>(".aomi-guided-act")
+            ?.focus();
+          refresh();
+        }}
+      >
+        Try again
+      </button>
+    </>
   );
 }
 

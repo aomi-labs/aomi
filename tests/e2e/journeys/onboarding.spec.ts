@@ -135,7 +135,7 @@ test("onboarding opens at /start for a new browser, once", async ({ page }) => {
   await expect(paged).toHaveCount(0);
 });
 
-test("refreshing ideas keeps the same guest, selecting one and following up advance once", async ({
+test("turning the stories keeps the same guest, selecting one and following up advance once", async ({
   widget,
   agent,
   page,
@@ -153,8 +153,6 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
     await pick.press("ArrowRight");
   }
   await expect(headline).toHaveText(suggestions[0]!.label);
-  await button(page, "New ideas").click();
-  await expect(headline).not.toHaveText(suggestions[0]!.label);
   await expect(pick).toBeVisible();
   expect(agent.starts()).toHaveLength(0);
   await hold(page);
@@ -218,7 +216,10 @@ test("business topics only fill the composer and leave the guest in control", as
   agent,
   page,
 }) => {
-  await button(page, "Explore by topic").click();
+  await widget.input.click();
+  await button(page, "More questions").click();
+  await button(page, "More questions").click();
+  await expect(button(page, "More questions")).toHaveCount(0);
   for (const topic of [
     "Can I try a small perp?",
     "Check a prediction market",
@@ -227,8 +228,10 @@ test("business topics only fill the composer and leave the guest in control", as
   ]) {
     await button(page, topic).click();
     await expect(widget.input).toHaveText(topic);
+    // The picked question leaves the list, so one more page shows the rest.
+    await widget.input.click();
+    await button(page, "More questions").click();
   }
-  await button(page, "Back to stories").click();
   await expect(widget.input).toHaveText("Get a spot quote");
   expect(agent.starts()).toHaveLength(0);
 });
@@ -407,10 +410,8 @@ test("guests can go past five turns, revisit history and restore the active thre
     await widget.sendAndSettle(prompt);
     await at(page, i + 1);
   }
-  // Earlier exchanges stay above the newest one, and the keys step through them.
-  await expect(
-    widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
-  ).toBeAttached();
+  // One exchange to a page, and the keys step through them.
+  await expect(widget.replies).toHaveCount(1);
   await widget.input.blur();
   await page.locator("body").press("ArrowLeft");
   await at(page, 5, 7);
@@ -580,6 +581,109 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
   await hold(page);
 });
 
+for (const waiting of [false, true])
+  test(`another question ${waiting ? "leaves the pending one unanswered" : "never joins the running turn"}`, async ({
+    widget,
+    agent,
+    page,
+  }) => {
+    await widget.submit("[wallets] Dip or drop?");
+    await expect(widget.stop).toBeVisible();
+    const thread = agent.sessions()[0]!.id;
+    if (waiting) {
+      agent.appendTurnEvents(
+        thread,
+        question("view", "Which way?", [
+          ["dip", "A dip"],
+          ["drop", "More to fall"],
+        ]),
+      );
+      await expect(button(page, "Skip")).toBeVisible();
+    }
+    await at(page, 1);
+    await widget.input.click();
+    await button(page, "How does staking SOL work?").click();
+    await expect(widget.input).toHaveText("How does staking SOL work?");
+    const mark = agent.mark();
+    await button(page, "Send message").click();
+    await expect(
+      widget.replies.filter({
+        hasText: "Fake reply: How does staking SOL work?",
+      }),
+    ).toBeVisible();
+    await at(page, 2);
+    await expect(button(page, "Skip")).toHaveCount(0);
+    expect(
+      agent
+        .requestsSince(mark)
+        .map(({ route }) => route)
+        .filter((route) => /^chat\.(start|interrupt|action)$/.test(route)),
+    ).toEqual(["chat.interrupt", "chat.start"]);
+    const [first] = agent
+      .events(thread)
+      .flatMap((event) => (event.turn_id ? [event.turn_id] : []));
+    const old = agent.events(thread).filter((e) => e.turn_id === first);
+    expect(
+      old.filter((e) => e.type === "message" && e.sender === "user"),
+    ).toHaveLength(1);
+    expect(old.at(-1)).toMatchObject({ state: "interrupted" });
+    expect(agent.starts()).toHaveLength(2);
+  });
+
+for (const [width, height] of [
+  [1440, 850],
+  [1366, 768],
+  [390, 844],
+] as const)
+  test(`a waiting question fits above the message box at ${width}x${height}`, async ({
+    widget,
+    agent,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await widget.submit("[wallets] Dip or drop?");
+    await expect(widget.stop).toBeVisible();
+    agent.appendTurnEvents(agent.sessions()[0]!.id, [
+      {
+        type: "message",
+        sender: "agent",
+        message_key: "note",
+        content: "I will compare the last week first.",
+      },
+      ...question("view", "Is this a dip, or more to fall?", [
+        ["dip", "A dip", "$2,810 now"],
+        ["drop", "More to fall", "−3.21% today"],
+        ["flat", "It stays where it is", "+0.02% this hour"],
+      ]),
+    ]);
+    const head = widget.trace.getByRole("button", { name: "Working time" });
+    await expect(head).toContainText("Waiting for your input");
+    await expect(head).toHaveAttribute("aria-expanded", "false");
+    const box = await page
+      .getByTestId("aomi-composer")
+      .evaluate((node) => node.getBoundingClientRect().top);
+    for (const name of [
+      /^A dip/,
+      /^More to fall/,
+      /^It stays/,
+      "Help me decide",
+      "Skip",
+      "Continue",
+    ]) {
+      const choice = page.getByRole("button", { name });
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      expect(
+        await choice.evaluate((node) => node.getBoundingClientRect().bottom),
+      ).toBeLessThanOrEqual(box);
+    }
+    await head.click();
+    await expect(head).toHaveAttribute("aria-expanded", "true");
+    await head.click();
+    await page.getByRole("button", { name: /^It stays/ }).click();
+    await button(page, "Continue").click();
+    await expect(button(page, "Skip")).toHaveCount(0);
+  });
+
 const invitation = "Sign in to connect a wallet.\n\n{{offer_sign_in}}";
 
 test("guests can close sign-in, decline and keep exploring", async ({
@@ -711,12 +815,14 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
             return false;
           const x = art.width / box.width;
           const y = art.height / box.height;
-          const pixels = art.getContext("2d")!.getImageData(
-            (area.left - box.left) * x,
-            (area.top - box.top) * y,
-            area.width * x,
-            area.height * y,
-          );
+          const pixels = art
+            .getContext("2d")!
+            .getImageData(
+              (area.left - box.left) * x,
+              (area.top - box.top) * y,
+              area.width * x,
+              area.height * y,
+            );
           return pixels.data.some((v, i) => i % 4 === 3 && v > 0);
         }),
       )
@@ -751,6 +857,17 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
   expect(agent.requestsSince(0, "chat.action")).toHaveLength(0);
   expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
 });
+
+/** A request that a button sent shows the button's words, and only copies. */
+async function expectRequestLabel(widget: WidgetPage, label: string) {
+  const message = widget.userMessages.last();
+  await expect(message).toHaveText(label);
+  await message.hover();
+  await expect(
+    message.getByRole("button", { name: "Copy message" }),
+  ).toBeVisible();
+  await expect(message.getByRole("button", { name: "Edit" })).toHaveCount(0);
+}
 
 async function openAndCancelLoanCheck(
   page: Page,
@@ -846,9 +963,11 @@ test("sign in and check my loans runs exactly one read in this thread", async ({
   expect(read.userState?.ext?.onboardingContinue).toBe(true);
   expect(read.userState?.ext?.onboarding).not.toBe(true);
   expect(agent.sessions().map((session) => session.id)).toEqual([thread]);
+  await expectRequestLabel(widget, "Sign in and check my loans");
   await page.reload();
   await widget.ready();
   await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Sign in and check my loans");
   expect(agent.starts()).toHaveLength(2);
 });
 
@@ -903,6 +1022,23 @@ test("wallet login returns the same thread to vertical chat without replaying th
   expect(agent.sessions()).toHaveLength(1);
   expect(agent.starts()).toHaveLength(2);
   expect(agent.starts()[1]?.userState?.ext?.onboarding).not.toBe(true);
+  await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Continue");
+  await page.reload();
+  await widget.ready();
+  await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Continue");
+  // Close to our request, but a person wrote it.
+  const own = "Continue from my last question. Read only: check my balances.";
+  agent.replies.set(own, "Checked.");
+  await widget.submit(own);
+  await expect(widget.replies.last()).toContainText("Checked.");
+  await expect(widget.userMessages.last()).toHaveText(own);
+  await widget.userMessages.last().hover();
+  await expect(
+    widget.userMessages.last().getByRole("button", { name: "Edit" }),
+  ).toBeVisible();
+  expect(agent.starts()).toHaveLength(3);
 
   // The account menu is in the desktop sidebar. Watch a second tab without
   // focusing or reloading it, so only a session invalidation can update it.
@@ -920,7 +1056,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
         await expect(tab).toHaveURL(portal + "/");
         await expect(tab.locator("[data-page][data-pages]")).toHaveCount(0);
       }
-      expect(agent.starts()).toHaveLength(2);
+      expect(agent.starts()).toHaveLength(3);
     } finally {
       await other.close();
     }
@@ -1139,24 +1275,34 @@ test("the opening scene moves with the guest's motion preference", async ({
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const scene = page.locator(".aomi-guided-canvas canvas").last();
   await expect(scene).toBeVisible();
-  await expect(page.locator(".aomi-guided-act")).toHaveText(suggestions[0]!.prompt);
+  await expect(page.locator(".aomi-guided-act")).toHaveText(
+    suggestions[0]!.prompt,
+  );
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // The dial rests once it is in place. The sky behind it is what moves.
   const frames = () =>
     scene.evaluate(async (canvas: HTMLCanvasElement) => {
       const probe = document.createElement("canvas");
       probe.width = 180;
       probe.height = 80;
       const ctx = probe.getContext("2d")!;
-      const frame = () => {
-        ctx.clearRect(0, 0, probe.width, probe.height);
-        ctx.drawImage(canvas, 0, 0, probe.width, probe.height);
-        return ctx.getImageData(0, 0, probe.width, probe.height).data;
-      };
-      const a = frame();
+      const layers = [...canvas.parentElement!.querySelectorAll("canvas")];
+      // WebGL keeps its picture only until the end of the frame.
+      const frame = (shown: HTMLCanvasElement[]) =>
+        new Promise<Uint8ClampedArray>((resolve) =>
+          requestAnimationFrame(() => {
+            ctx.clearRect(0, 0, probe.width, probe.height);
+            for (const layer of shown)
+              ctx.drawImage(layer, 0, 0, probe.width, probe.height);
+            resolve(ctx.getImageData(0, 0, probe.width, probe.height).data);
+          }),
+        );
+      const art = await frame([canvas]);
+      const a = await frame(layers);
       await new Promise((resolve) => setTimeout(resolve, 600));
-      const b = frame();
+      const b = await frame(layers);
       return {
-        painted: a.some((value, i) => i % 4 === 3 && value > 0),
+        painted: art.some((value, i) => i % 4 === 3 && value > 0),
         moving: a.some((value, i) => value !== b[i]),
       };
     });

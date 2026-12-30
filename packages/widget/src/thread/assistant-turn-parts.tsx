@@ -19,6 +19,8 @@ import {
   buildTraceItems,
   isFinished,
   showToolStep,
+  stepOutcome,
+  type TraceItem,
   type TraceToolPart,
 } from "@aomi-labs/client/trace";
 import {
@@ -26,7 +28,7 @@ import {
   visibleAgentSteps,
   type AgentRun,
 } from "./working-agent";
-import { activityItems, stepView } from "./trace-display";
+import { activityItems } from "./trace-display";
 import type { DisplayToolPart } from "./trace-burst";
 import { ExploreIdeas, useOnboarding } from "@/frame/onboarding";
 import { GuidedOutcome, GuidedWorking, type GuidedStep } from "@/frame/guided";
@@ -404,54 +406,44 @@ export function turnParts({
   };
 }
 
-// Use the same calls, retry grouping and child visibility as WorkingTrace.
-// Prose, model reasoning and raw tool outputs never become progress labels.
-function guidedSteps(items: ReturnType<typeof traceWithRetries>) {
-  const steps: GuidedStep[] = [];
-  function add(id: string, tool: TraceToolPart) {
-    const view = stepView(
-      tool.toolName,
-      tool.display,
-      isFinished(tool),
-      tool.result,
-    );
-    if (view.quiet) return;
-    steps.push({
-      id,
-      label: view.title,
-      state:
-        view.outcome === "failed"
-          ? "failed"
-          : view.done && view.outcome !== "waiting"
-            ? "done"
-            : "running",
-    });
-  }
-  for (const item of items) {
-    if (item.kind === "tool") add(item.key, item.tool);
-    if (item.kind !== "agent") continue;
-    const run = item.run ?? transcriptAgent(item.agentId, item.tool);
-    for (const attempt of [...(item.run?.earlier ?? []), run]) {
-      const prefix = JSON.stringify([attempt.callId, attempt.agentId]);
-      const before = steps.length;
-      for (const child of activityItems(visibleAgentSteps(attempt))) {
-        if (child.kind === "tool") add(prefix + child.key, child.tool);
-      }
-      if (before === steps.length && attempt.label) {
-        steps.push({
-          id: prefix,
-          label: attempt.label,
-          state:
-            attempt.status === "completed"
-              ? "done"
-              : attempt.status === "running"
-                ? "running"
-                : "failed",
-        });
-      }
+/** The steps that are over, one pearl each on the guest's track. They come
+ * from the rows of the trace, down to the steps inside a subtask. */
+function finishedSteps(
+  items: readonly TraceItem<TraceToolPart, AgentRun>[],
+  scope = "",
+): GuidedStep[] {
+  return items.flatMap((item) => {
+    const id = scope + item.key;
+    if (item.kind === "agent") {
+      const run = item.run ?? transcriptAgent(item.agentId, item.tool);
+      return [...(item.run?.earlier ?? []), run].flatMap((attempt, index) => {
+        const steps = finishedSteps(
+          activityItems(visibleAgentSteps(attempt)),
+          `${id}:${index}:`,
+        );
+        return steps.length || attempt.status === "running"
+          ? steps
+          : [{ id: `${id}:${index}`, failed: attempt.status !== "completed" }];
+      });
     }
-  }
-  return steps;
+    if (item.kind !== "tool" && item.kind !== "read") return [];
+    const parts = item.kind === "tool" ? [item.tool] : item.parts;
+    const { display, result } = parts.at(-1)!;
+    const outcome = stepOutcome(display, result);
+    return parts.every(isFinished) && !display?.quiet && outcome !== "waiting"
+      ? [{ id, failed: outcome === "failed" }]
+      : [];
+  });
+}
+
+/** A guided answer opens with a marker for the host. While it is still being
+ * written it is neither a note nor finished, so the trace leaves it out. */
+function withoutAnswer(items: ReturnType<typeof traceWithRetries>) {
+  return items.flatMap((item): typeof items => {
+    if (item.kind !== "note") return [item];
+    const text = item.text.replace(/(^|\n)\s*<(![\s\S]*)?$/, "");
+    return text.trim() ? [{ ...item, text }] : [];
+  });
 }
 
 /** Keep working notes with their tools; only the final answer sits outside. */
@@ -553,48 +545,52 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   const waitingForInput = pending?.some(
     (action) => action.request.type === "user_input",
   );
+  const failure = outcome === "failed" && !pausedAtWorkLimit && (
+    <TurnFailureFallback />
+  );
+  const trace = (hasTrace || waitingForInput || leaving) && (
+    <WorkingTrace
+      key={row.current.id}
+      viewKey={messageId}
+      running={live}
+      outcome={
+        pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
+      }
+      paused={pausedAtWorkLimit}
+      items={guided && live ? withoutAnswer(traceItems) : traceItems}
+      collapseReady={!live}
+      waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
+      asking={waitingForInput}
+      guest={Boolean(guided)}
+      latest={isLast}
+      sending={sending}
+      leaving={leaving}
+      reply={reply}
+      startedAtMs={startedAtMs}
+      phaseEvents={events}
+      phaseTurnIds={traceTurnId ? [traceTurnId, ...continuationTurnIds] : []}
+      phaseBounds={{
+        start: metadata?.aomiTraceStartedAt,
+        end: metadata?.aomiTraceClosedAt,
+      }}
+    />
+  );
   return (
     <>
-      {guided && live && isLast && !waiting ? (
+      {guided && trace ? (
         <GuidedWorking
-          key={traceKey}
-          steps={guidedSteps(traceItems)}
+          key={row.current.id}
+          live={live && isLast && !waiting}
+          steps={finishedSteps(traceItems)}
           startedAt={startedAtMs}
-          onStop={
-            runtime && !runtime.isStopping
-              ? () => runtime.cancelGeneration()
-              : undefined
-          }
-        />
+          stopping={runtime?.isStopping}
+          onStop={runtime ? () => runtime.cancelGeneration() : undefined}
+        >
+          {trace}
+          {failure}
+        </GuidedWorking>
       ) : (
-        (hasTrace || waitingForInput || leaving) && (
-          <WorkingTrace
-            key={row.current.id}
-            viewKey={messageId}
-            running={live}
-            outcome={
-              pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
-            }
-            paused={pausedAtWorkLimit}
-            items={traceItems}
-            collapseReady={!live}
-            waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
-            asking={waitingForInput}
-            latest={isLast}
-            sending={sending}
-            leaving={leaving}
-            reply={reply}
-            startedAtMs={startedAtMs}
-            phaseEvents={events}
-            phaseTurnIds={
-              traceTurnId ? [traceTurnId, ...continuationTurnIds] : []
-            }
-            phaseBounds={{
-              start: metadata?.aomiTraceStartedAt,
-              end: metadata?.aomiTraceClosedAt,
-            }}
-          />
-        )
+        trace
       )}
       {isLast && activity.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
@@ -647,7 +643,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         ) : null,
       )}
       {/* A work-limit pause has its own notice with Continue. */}
-      {outcome === "failed" && !pausedAtWorkLimit && <TurnFailureFallback />}
+      {!(guided && trace) && failure}
     </>
   );
 };

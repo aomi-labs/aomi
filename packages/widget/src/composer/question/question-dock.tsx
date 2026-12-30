@@ -253,6 +253,14 @@ function Question({
       guidedRates(choices, runtime.events ?? [], action.turn_id, Date.now());
     const problem =
       amount && amountDraft(String(drafts[step] ?? ""), amount).hint;
+    const notes = (
+      <>
+        <QuestionContext block={context} />
+        {problem && <p role="alert">{problem}</p>}
+        {field.description && <p>{field.description}</p>}
+        {error && <p role="alert">{error}</p>}
+      </>
+    );
     return (
       <>
         {createPortal(
@@ -295,13 +303,12 @@ function Question({
                 selected={value}
                 disabled={busy}
                 onPick={pick}
-              />
+              >
+                {notes}
+              </GuidedChoice>
             )}
-            <QuestionContext block={context} />
-            {problem && <p role="alert">{problem}</p>}
-            {field.description && <p>{field.description}</p>}
-            {error && <p role="alert">{error}</p>}
-            <div className="flex flex-wrap justify-center gap-2">
+            {amount && notes}
+            <div className="aui-guided-actions flex flex-wrap justify-center gap-2">
               {rates && helpChoice && (
                 <AomiButton
                   variant="ghost"

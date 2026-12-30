@@ -40,6 +40,8 @@ export type Layer = {
   kind: "home" | "wait" | "picture";
   /** Where the large pearl belongs. A radius of 0 hides it. */
   rest: (view: View, room: Box) => Pearl;
+  /** How far the lines round the pearl go, in radii of the pearl. */
+  reach?: number;
   /** shown runs from 0 to 1 as the picture arrives, and back as it leaves. */
   draw: (view: View, room: Box, shown: number) => void;
 };
@@ -49,7 +51,23 @@ type Entry = {
   shown: number;
   /** False once its page has left. It then only fades. */
   mounted: boolean;
+  /** Where the message box begins, under the words that scroll. */
+  floor: number;
 };
+
+/** Between the top of its room and the message box the pearl gets smaller, so
+ * it never goes under the box. Where only a dot would fit, there is none. */
+function keepClear(
+  pearl: Pearl,
+  top: number,
+  floor: number,
+  reach: number,
+): Pearl {
+  if (pearl.y + pearl.r * reach <= floor) return pearl;
+  const fits = Math.min(pearl.r, (floor - top) / 2 / reach);
+  const r = fits < 14 ? 0 : fits;
+  return { ...pearl, r, y: Math.min(pearl.y, floor - r * reach) };
+}
 
 /** The newest picture that is at least half in view, or else the one that
  * shows most. One that covers another gives the page back when it leaves. */
@@ -97,7 +115,13 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
   return {
     /** Shows a picture until the returned function is called. */
     add(host: Element, layer: () => Layer) {
-      const entry: Entry = { host, layer, shown: 0, mounted: true };
+      const entry: Entry = {
+        host,
+        layer,
+        shown: 0,
+        mounted: true,
+        floor: Infinity,
+      };
       entries.add(entry);
       version++;
       return () => {
@@ -140,6 +164,8 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
       let calm = 0;
       let last = 0;
       let drawn = "";
+      /** The active picture's room in the last frame. */
+      let place: Box | undefined;
       let request = 0;
       let seen = true;
       snap = true;
@@ -186,18 +212,42 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         };
 
         const next = newestInView(entries, view);
-        if (next !== active) version++;
+        if (next !== active) {
+          version++;
+          place = undefined;
+        }
         active = next;
         const layer = active?.layer() ?? idle;
         const room = active
           ? view.box(active.host)
           : { x: 0, y: 0, width, height };
-        const rest = layer?.rest(view, room) ?? {
-          ...pearl,
-          x: width / 2,
-          y: height / 2,
-          r: 0,
-        };
+        for (const entry of entries) {
+          const words = entry.host.closest(".aui-thread-viewport");
+          if (!words) continue;
+          const { y, height } = view.box(words);
+          entry.floor = y + height - 8;
+        }
+        const floor =
+          active && layer?.kind !== "home" ? active.floor : Infinity;
+        const reach = layer?.reach ?? 1.35;
+        // The pearl stays on its room when words above it open or close. The
+        // planet under the stories glides to its new height instead.
+        if (place && layer?.kind !== "home") {
+          const clear = pearl.y + pearl.r * reach <= floor;
+          pearl.x += room.x - place.x;
+          pearl.y += room.y - place.y;
+          if (clear)
+            Object.assign(pearl, keepClear(pearl, room.y, floor, reach));
+        }
+        place = active && room;
+        // Without a picture it fades where it is, and later grows in place.
+        const rest = layer
+          ? keepClear(layer.rest(view, room), room.y, floor, reach)
+          : { ...pearl, r: 0 };
+        if (pearl.r < 1) {
+          pearl.x = rest.x;
+          pearl.y = rest.y;
+        }
         const dense = Math.min(2, window.devicePixelRatio || 1);
         if (still) {
           const key = [
@@ -272,6 +322,11 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
             continue;
           }
           context.save();
+          if (own.kind !== "home" && entry.floor < height) {
+            context.beginPath();
+            context.rect(0, 0, width, entry.floor);
+            context.clip();
+          }
           own.draw(view, view.box(entry.host), entry.shown);
           context.restore();
         }

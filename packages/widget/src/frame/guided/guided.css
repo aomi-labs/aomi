@@ -1,5 +1,7 @@
 @import "./palette.css";
 @import "./stage.css";
+@import "./trace.css";
+@import "./composer.css";
 
 /* Guided onboarding: one page at a time, on one blue sky.
    Put .aomi-guided-page on the container that holds the stage. The gradient is
@@ -149,7 +151,11 @@
 /* Choices as keys. scene.tsx draws the caps. These buttons lie on top of them,
    with the same slant, so the whole cap can be pressed. */
 .aomi-guided[data-kind="keys"] .aomi-guided-options {
-  --guided-key: clamp(5.5rem, min(27cqi, 19vh), 12rem);
+  --guided-key: clamp(
+    4.75rem,
+    min(27cqi, 19vh, var(--guided-room, 100vh) / 2.5),
+    12rem
+  );
   position: relative;
   display: block;
   max-width: none;
@@ -159,8 +165,11 @@
 }
 .aomi-guided[data-kind="keys"] .aomi-guided-options[data-wide] {
   --guided-key: clamp(
-    4.75rem,
-    min(24cqi, 56vh / (var(--guided-rows) * 0.8 + 0.7)),
+    4.5rem,
+    min(
+      24cqi,
+      min(56vh, var(--guided-room, 100vh)) / (var(--guided-rows) * 0.8 + 0.7)
+    ),
     10.5rem
   );
   height: calc(var(--guided-key) * (var(--guided-rows) * 0.8 + 0.7));
@@ -278,7 +287,7 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: clamp(14rem, min(74cqi, 44vh), 30rem);
+  width: clamp(10rem, min(74cqi, 44vh, var(--guided-room, 100vh)), 30rem);
   aspect-ratio: 1;
 }
 .aomi-guided-amount-pearl {

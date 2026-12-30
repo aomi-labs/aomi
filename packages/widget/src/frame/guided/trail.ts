@@ -24,6 +24,11 @@ export type Trail = {
   /** Seconds since the question went out. */
   seconds: () => number;
   marks: readonly Mark[];
+  /** The words the pearl stands beside. */
+  beside?: () => Element | null | undefined;
+  /** From 0, close to a few words, to 1, in its own place. It never goes back,
+   * so closing a step does not pull the pearl. */
+  settled: number;
   /** Carried from frame to frame. */
   tip: number;
   grown: Map<string, number>;
@@ -34,24 +39,36 @@ export type Trail = {
  * pearl on the thread, or an empty ring if the step failed. */
 export const waitingTrail = (trail: Trail): Layer => ({
   kind: "wait",
-  rest: ({ width, height }, room) => {
+  rest: ({ width, height, rem, box }, room) => {
     const narrow = width <= 1100;
     const full = narrow
       ? Math.min(room.height * 0.3, height * 0.1, width * 0.17)
       : Math.min(room.height * 0.25, height * 0.17, room.width * 0.24);
     // It grows with every step that is done, not towards a known total.
     const found = trail.marks.filter(({ failed }) => !failed).length;
-    return {
-      x: room.x + room.width / 2,
-      y: room.y + room.height * (narrow ? 0.52 : 0.5),
-      r: full * (0.72 + 0.28 * (1 - Math.exp(-found / 2))),
-      turn: 0,
-    };
+    const r = full * (0.72 + 0.28 * (1 - Math.exp(-found / 2)));
+    let x = room.x + room.width / 2;
+    let y = room.y + room.height / 2;
+    const beside = trail.beside?.();
+    const words = beside && box(beside);
+    // In two columns it starts near the first words and level with them, and
+    // moves to the middle of its room as the trace grows down.
+    if (words && words.x + words.width <= room.x + 1) {
+      trail.settled = Math.max(
+        trail.settled,
+        smooth((words.height / rem - 11) / 13),
+      );
+      const level = words.y + Math.max(words.height / 2, r * 1.1);
+      x = mix(room.x + r * 1.5, x, trail.settled);
+      y = mix(Math.min(level, y), y, trail.settled);
+    }
+    return { x, y, r, turn: 0 };
   },
   draw(view, room, shown) {
     const { context, pearl, ease, still, rem } = view;
     if (pearl.r < 2) return;
-    const size = (6.2 * rem) / 16;
+    // They shrink with the large pearl when it leaves.
+    const size = Math.min((6.2 * rem) / 16, pearl.r * 0.12);
     const marks = spread(
       trail.marks,
       ((2.5 * size) / (pearl.r * 1.25) / TAU) * TURN,

@@ -33,6 +33,7 @@ export function Keyboard({
   useEffect(() => {
     const group = anchor.current;
     const page = group?.closest(".aomi-guided-page");
+    const view = group?.closest(".aui-thread-viewport");
     if (!group || !page) return;
     // The key caps cover the page independently of the stage's evidence layer.
     const canvas = document.createElement("canvas");
@@ -73,6 +74,9 @@ export function Keyboard({
         y: box.y - bounds.y + box.height / 2,
       };
       const boardTop = box.y - bounds.y;
+      const boardLeft = box.x - bounds.x;
+      // Beside the words, not under them.
+      const beside = boardLeft > width / 3;
       for (let i = 0; i < keys.length; i++) {
         const target = +(i === active && !disabled);
         down[i] = mix(down[i] ?? target, target, ease);
@@ -165,29 +169,31 @@ export function Keyboard({
         }
       }
       context.setTransform(base);
-      // The board comes out of the sky below the question.
-      const fade = context.createLinearGradient(
-        0,
-        boardTop - size * 0.7,
-        0,
-        boardTop + size * 0.6,
-      );
-      for (let i = 0; i <= 8; i++) {
-        const f = i / 8;
-        fade.addColorStop(f, css([0, 0, 0], smooth(f)));
-      }
-      context.globalCompositeOperation = "destination-in";
-      context.fillStyle = fade;
-      context.fillRect(0, 0, width, height);
-      context.globalCompositeOperation = "source-over";
+      // The board comes out of the sky where the words end.
+      const comeIn = (...line: [number, number, number, number]) => {
+        const fade = context.createLinearGradient(...line);
+        for (let i = 0; i <= 8; i++) {
+          const f = i / 8;
+          fade.addColorStop(f, css([0, 0, 0], smooth(f)));
+        }
+        context.globalCompositeOperation = "destination-in";
+        context.fillStyle = fade;
+        context.fillRect(0, 0, width, height);
+        context.globalCompositeOperation = "source-over";
+      };
+      comeIn(0, boardTop - size * 0.4, 0, boardTop + size * 0.4);
+      if (beside) comeIn(boardLeft - size * 0.8, 0, boardLeft, 0);
       const hole = keyPlace(gap.i, gap.j);
-      ball(
-        context,
-        paintPearl(),
-        centre.x + hole.x * size,
-        centre.y + hole.y * size - size * 0.22 + Math.sin(time * 0.8) * 4,
-        size * 0.2,
-      );
+      const pearl = {
+        x: Math.min(centre.x + hole.x * size, width - size * 0.25),
+        y: centre.y + hole.y * size - size * 0.13 + Math.sin(time * 0.8) * 4,
+        r: size * 0.18,
+      };
+      // It is gone before it reaches the message box.
+      const end = (view?.getBoundingClientRect().bottom ?? Infinity) - bounds.y;
+      context.globalAlpha = smooth((end - pearl.y - pearl.r - 8) / 24);
+      ball(context, paintPearl(), pearl.x, pearl.y, pearl.r);
+      context.globalAlpha = 1;
     };
     request = requestAnimationFrame(paint);
     return () => {

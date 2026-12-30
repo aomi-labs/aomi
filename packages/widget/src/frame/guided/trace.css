@@ -1,0 +1,110 @@
+/* The working trace on the blue page. It is the ordinary trace in its own
+   words column: only its ink, its wells and its place change here. */
+.aomi-guided[data-kind="trace"] {
+  flex: none;
+}
+@container (min-width: 1040px) {
+  .aomi-guided-page .aui-exchange .aomi-guided[data-kind="outcome"] {
+    padding-top: 2.5rem;
+  }
+}
+/* Beside the pearl a long trace scrolls under its first line, so the question,
+   Stop and the pearl stay where they are. The space comes from working.tsx. */
+@container (min-width: 1040px) {
+  .aomi-guided-trace :has(> .aui-working-trace-body) {
+    max-height: max(12rem, var(--guided-trace-room, 100vh) - 7rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    --above: black;
+    --below: black;
+    mask-image: linear-gradient(
+      var(--above),
+      black 1.25rem,
+      black calc(100% - 1.75rem),
+      var(--below)
+    );
+  }
+  .aomi-guided-trace :has(> .aui-working-trace-body)[data-above] {
+    --above: transparent;
+  }
+  .aomi-guided-trace :has(> .aui-working-trace-body)[data-below] {
+    --below: transparent;
+  }
+}
+
+.aomi-guided-stage .aomi-guided-trace {
+  --aomi-bg: transparent;
+  --aomi-fg: var(--guided-white);
+  --aomi-muted: color-mix(
+    in srgb,
+    var(--guided-white) 65%,
+    var(--guided-on-sky)
+  );
+  --aomi-muted-soft: var(--aomi-muted);
+  --aomi-muted-strong: var(--guided-white);
+  --aomi-danger: var(--guided-white);
+  --aomi-accent: var(--guided-white);
+  --aomi-accent-strong: var(--guided-white);
+  --aomi-ring: var(--guided-white);
+  --aomi-border: color-mix(in srgb, var(--guided-white) 32%, transparent);
+  /* Wells are darker than the sky, so white words on them stay clear. */
+  --aomi-surface: color-mix(in srgb, var(--guided-shade) 34%, transparent);
+  --aomi-surface-2: color-mix(in srgb, var(--guided-shade) 34%, transparent);
+  --aomi-raised: color-mix(in srgb, var(--guided-shade) 45%, transparent);
+  --aomi-hover: color-mix(in srgb, var(--guided-shade) 50%, transparent);
+  --aomi-fill-hover: color-mix(in srgb, var(--guided-shade) 60%, transparent);
+  /* Markdown in a note takes these. */
+  --foreground: var(--guided-white);
+  --primary: var(--guided-white);
+  --muted: color-mix(in srgb, var(--guided-shade) 68%, transparent);
+  --muted-foreground: var(--aomi-muted);
+  --border: var(--aomi-border);
+  color: var(--guided-white);
+}
+/* The logo that works stands in the first line. */
+.aomi-guided-stage .aui-working-trace-header .aui-living-mark {
+  display: block;
+}
+/* There is no paper under the first line to cover rows with. */
+.aomi-guided-stage .aui-working-trace-header {
+  position: relative;
+  top: 0;
+  box-shadow: none;
+}
+/* The ends of a capped list dissolve by themselves, not into paper. */
+.aomi-guided-stage
+  .aomi-guided-trace
+  :is(.aui-working-trace-edge-fade-top, .aui-working-trace-edge-fade-bottom) {
+  display: none;
+}
+.aomi-guided-stage .aomi-guided-trace .aui-working-trace-scroll[role="group"] {
+  mask-image: linear-gradient(
+    transparent,
+    black 0.75rem,
+    black calc(100% - 0.75rem),
+    transparent
+  );
+}
+.aomi-guided-stage
+  .aomi-guided-trace
+  .aui-working-trace-scroll:has(:focus-visible) {
+  mask-image: none;
+}
+.aomi-guided-stage .aomi-guided-trace a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.aomi-guided-stage .aomi-guided-trace :is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--guided-white);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.aomi-guided-trace > .aomi-guided-link {
+  text-decoration-color: currentColor;
+}
+.aomi-guided-trace > .aomi-guided-link:disabled {
+  cursor: default;
+  text-decoration-color: transparent;
+}

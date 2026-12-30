@@ -417,10 +417,13 @@ A batch lasts up to 30 minutes per location and ends before its oldest figure
 turns an hour old. While one is researched, or for up to five minutes after
 one fails, others get 503 with `retry-after`. The page asks again every 20
 seconds for that long.
-`OPENING_LIMIT` bounds starts. The dial shows the whole batch. New ideas
-rotates it by three. A card links to its story. “Explore by topic” shows editable starters for
-perpetuals, prediction markets, lending and spot. They are also available while
-stories load. Selecting one fills the composer without sending a request.
+`OPENING_LIMIT` bounds starts. The dial shows the whole batch. A new
+batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
+dial, and takes the same places. A card links to its story. The panel also lists editable starters for
+perpetuals, prediction markets, lending and spot. While stories load or after they
+fail, the same dial holds the starters under one title, with a short line on how
+the stories are doing and “Try again” once they have failed. Selecting a starter
+fills the composer without sending a request.
 
 For a neutral price direction question the opening agent can request a local
 first question with `askView: true`. Edge appends “Ask my view first, then help me
@@ -451,12 +454,69 @@ A later choice replaces the dock’s Help request. A typed answer replaces
 the agent’s Help option and preserves any ordinary choice as context.
 The marker grants no permissions. The service owns the guest allowance. There is no page-count gate.
 
+The guest composer (`composer/guest-questions.tsx`) is one pill with an arrow and
+no placeholder, except where a pending question has its own. A click or Tab into
+it opens a panel of other questions above it: the loaded stories, then the
+starters. It leaves out the story on the page and questions already asked, and
+“More questions” comes last. It goes away once every question is shown. “Try again”
+is the last row only after stories failed to load. A new batch arrives with the
+panel open and the typed text kept. The
+panel scrolls inside and stays clear of the story above it. Focus moved by the page does not open it. A choice,
+sending, Escape or focus elsewhere closes it. Where the open panel would cut the
+stories beside the headline, they fade until it closes.
+
+A picked question only fills the composer. It stays a new question, edited or
+not, until it is sent or dropped. It never answers a pending question or joins
+running research. Sending it stops an open turn, waits for that turn to end, then
+starts a turn of its own in the same chat. If Stop fails, nothing is sent. The
+person’s earlier words are set aside and the X brings them back. Typed text still
+answers the pending question or follows up on the running turn.
+
+The line under the pill is the copyright notice. Its year comes from the
+visitor’s clock, so server HTML leaves the text out. It is small and
+grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
+
+An arrow named “Back” sits above the words, on their left edge, on every page
+after the first and on an opened story. It goes one page back and sends nothing.
+“Latest” beside it returns to the newest page. On the first page it stands alone.
+
 Guest mode hides the sidebar, regular toolbar and activity panel. The logo,
 sign-in button and composer stay in place as the visitor moves through the
 thread. A horizontal swipe or the left and right arrow keys step through
-history outside text entry and interactive controls. Up to three earlier
-exchanges can appear above the current one. Full-page guided controls hide
-them to keep the current step in focus.
+history outside text entry and interactive controls. One page shows one
+exchange.
+
+The visitor's question is the page's heading, on one left edge with Back, the
+trace and the answer. It keeps its place from the wait to the result, a stop, a
+failure, a pending question and a reload. Copy and Edit sit behind it and show
+under the pointer or keyboard focus, always on touch. A question sent from a
+story shows the story and its figure as a note.
+When one of our buttons sent a fixed request, a guest reads the button's words
+instead, and still does after signing in (`fixedRequestLabel` in
+`frame/guided-next.tsx`). Only the exact request text counts, and the answer that
+offered the button supplies its name, so it works after a reload. A read that
+waited for a sign-in is named “Continue”, like the button that sends it. The sent
+and stored text stay the same, and Edit is not offered. Text a person wrote shows
+as it was sent.
+
+While Aomi works, a guest sees the ordinary `WorkingTrace` in the words column
+of `GuidedWorking` (`frame/guided/working.tsx`), beside a track with one pearl per
+finished step. Beside few words the pearl stands close and level with them, and
+settles in the middle of its room as the trace grows. A long trace scrolls under
+its first line. In one column the pearl gets smaller to stay above the message
+box, and leaves when there is no room (`keepClear` in `frame/guided/canvas.ts`).
+The same trace folds to that line when a guest is asked
+something, and for the answer even while the guest reads a step. Focus inside
+moves to the line, which opens the trace again. For a guest a step opens
+only to fields the host decoded, never to raw arguments or results.
+
+On a wide page a pending question goes on in the words column, with its hint and
+buttons, and the choices stand where an answer has its picture. On a narrow page
+they share one column and `useRoomLeft` (`frame/guided/index.tsx`) sizes the
+choices to the height above the message box. If the smallest still do not fit,
+the page starts scrolled to the choices and buttons. The pearl among the keys
+fades before it reaches the message box, and the copyright line is hidden while
+keys are drawn.
 
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
 across the story dial, waiting screen, questions and results. With reduced

@@ -141,6 +141,9 @@ export const WorkingTrace: FC<{
   waiting?: boolean;
   /** What it waits for is an answer, not a signature. */
   asking?: boolean;
+  /** A guest page has room for one thing at a time: the trace, then the
+   * question it asks, then the answer. */
+  guest?: boolean;
   /** The chat's newest reply, whose mark keeps showing how it ended. */
   latest?: boolean;
   /** The message is still on its way; nothing counts yet. */
@@ -162,20 +165,33 @@ export const WorkingTrace: FC<{
   paused = false,
   waiting = false,
   asking = false,
+  guest = false,
   latest = true,
   sending = false,
   leaving = false,
   reply,
 }) => {
+  const asks = guest && waiting && asking;
   const [open, setOpen] = useChatViewFlag(
     `${viewKey}:open`,
-    running ||
-      waiting ||
-      paused ||
-      outcome === "failed" ||
-      outcome === "interrupted",
+    !asks &&
+      (running ||
+        waiting ||
+        paused ||
+        outcome === "failed" ||
+        outcome === "interrupted"),
   );
   const header = useFlip<HTMLButtonElement>();
+  /** Focus inside moves up to the line that opens the trace again. */
+  const fold = useCallback(() => {
+    const active = document.activeElement;
+    if (
+      active !== header.current &&
+      header.current?.nextElementSibling?.contains(active)
+    )
+      header.current.focus({ preventScroll: true });
+    setOpen(false);
+  }, [header, setOpen]);
   const [pointerInside, setPointerInside] = useState(false);
   const [keyboardInside, setKeyboardInside] = useState(false);
   const observedLiveWork = useRef(false);
@@ -313,8 +329,17 @@ export const WorkingTrace: FC<{
     setElapsed(Math.max(0, delegatedSpanMs) / 1000);
   }, [running, elapsed, delegatedSpanMs]);
 
+  const asked = useRef(asks);
+  useEffect(() => {
+    if (asked.current === asks) return;
+    asked.current = asks;
+    if (asks) fold();
+    else if (running) setOpen(true);
+  }, [asks, running, fold, setOpen]);
+
   // Fold once per completed turn. Inspecting a step only defers the fold
-  // while the reader is there. A deliberate reopen after the answer sticks.
+  // while the reader is there, but a guest's answer always comes into view. A
+  // deliberate reopen after the answer sticks.
   useEffect(() => {
     if (running || waiting) {
       observedLiveWork.current = true;
@@ -325,20 +350,20 @@ export const WorkingTrace: FC<{
       outcome !== "complete" ||
       paused ||
       !collapseReady ||
-      pointerInside ||
-      keyboardInside
+      (!guest && (pointerInside || keyboardInside))
     )
       return;
     observedLiveWork.current = false;
     holdStill(header.current, 420);
-    setOpen(false);
+    fold();
   }, [
+    fold,
+    guest,
     collapseReady,
     outcome,
     paused,
     running,
     waiting,
-    setOpen,
     pointerInside,
     keyboardInside,
   ]);
@@ -526,7 +551,7 @@ export const WorkingTrace: FC<{
                 }
                 onBlurCapture={() => setKeyboardInside(false)}
                 className={cn(
-                  "flex flex-col gap-3",
+                  "aui-working-trace-body flex flex-col gap-3",
                   // Two 28 px rows in a row carry their own air.
                   segments[0]?.kind === "text" ? "pt-3" : "pt-2",
                 )}

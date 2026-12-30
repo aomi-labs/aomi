@@ -3,7 +3,7 @@ import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useReplySend } from "@/thread/reply-prompts";
 import { AomiButton } from "@/ui/aomi/button";
 import { guidedVisual, type GuidedBlock } from "./guided-evidence";
-import { SignInOffer, useOnboarding } from "./onboarding";
+import { CONTINUE_REQUEST, SignInOffer, useOnboarding } from "./onboarding";
 import { useRuntimeAccount } from "./runtime-account";
 
 type Next = NonNullable<GuidedBlock["result"]>["action"];
@@ -23,7 +23,14 @@ const requests = {
   repay: "Check the outstanding loan and ask me how much to consider repaying.",
 } satisfies Record<Next["kind"], string | Record<"low" | "high", string>>;
 
+const READ_ONLY =
+  " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
+
 const checks = new Set(["balances", "positions", "loans"]);
+const checkFor = (target: string) => ({
+  label: `Sign in and check my ${target}`,
+  request: `Read only: check my ${target} relevant to this question in authorized wallets. Explain any missing access. Don’t prepare, stage, sign or submit anything.`,
+});
 
 export function validNext(action: Next) {
   return (
@@ -56,6 +63,34 @@ function readFor(action: Next, block: GuidedBlock) {
   return { label: "Explore alternatives", request: requests.explore };
 }
 
+// The button's name when the answer that offered it can't tell.
+const names = new Map<string, string>([
+  [requests.swap + READ_ONLY, "Recheck the swap route"],
+  [requests.lend + READ_ONLY, "Recheck the lending options"],
+  [requests.inspect + READ_ONLY, "Recheck my question"],
+  [requests.watch.low + READ_ONLY, "Check the range low"],
+  [requests.watch.high + READ_ONLY, "Check the range high"],
+  [requests.explore + READ_ONLY, "Explore alternatives"],
+  [requests.repay + READ_ONLY, "Check the loan"],
+  [CONTINUE_REQUEST, "Continue"],
+  ...[...checks].map((target): [string, string] => {
+    const { request, label } = checkFor(target);
+    return [request, label];
+  }),
+]);
+
+/** The name of the button that sent this text, or undefined when a person wrote
+ * it. Only the whole, exact request counts. */
+export function fixedRequestLabel(text: string, answer?: GuidedBlock) {
+  const name = names.get(text.trim());
+  const action = answer?.result?.action;
+  if (!name || !action || !validNext(action)) return name;
+  const { label, request } = readFor(action, answer);
+  if (request + READ_ONLY !== text.trim()) return name;
+  // A read that waits for a sign-in is sent by the "Continue" that follows it.
+  return action.gate === "sign_in" ? "Continue" : label;
+}
+
 export function GuidedNext({ block }: { block: GuidedBlock }) {
   const guest = useOnboarding();
   const account = useRuntimeAccount();
@@ -67,9 +102,7 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
   if (!send || !block.result) return null;
   const { action } = block.result;
   const { label, request } = readFor(action, block);
-  const text =
-    request +
-    " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
+  const text = request + READ_ONLY;
   if (action.gate === "sign_in") {
     if (action.kind === "swap" || action.kind === "lend")
       return <SignInOffer continueRequest={text} />;
@@ -83,8 +116,7 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
       <SignInOffer
         check={{
           key: JSON.stringify([thread, reply, target]),
-          label: `Sign in and check my ${target}`,
-          request: `Read only: check my ${target} relevant to this question in authorized wallets. Explain any missing access. Don’t prepare, stage, sign or submit anything.`,
+          ...checkFor(target),
           ready:
             runtime?.isRemoteThread?.(thread) === true &&
             !(runtime.threadListRevalidating ?? runtime.threadListLoading) &&
