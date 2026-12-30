@@ -102,7 +102,10 @@ export function commitEvent(commit: CommitHandle) {
 }
 
 /** What a commit waits for, and the command that does it. */
-export function commitHint(commit: CommitHandle, color: boolean): string {
+export function commitHint(
+  commit: Pick<CommitHandle, "ref" | "state"> & { signUrl?: string | null },
+  color: boolean,
+): string {
   const [label, command] =
     commit.state === "awaiting_approval"
       ? ["Waiting for you", `aomi tx approve ${commit.ref}`]

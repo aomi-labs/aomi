@@ -70,7 +70,7 @@ export function resolveReference(
               catalog.filter((item) => item.kind === "package"),
             ),
       label: positionTitle(position),
-      chain: position.chain,
+      chain: position.chain ?? undefined,
       owner: row.address,
       wallet: walletTitle(wallet),
       description: packageName(position.package),
@@ -168,7 +168,7 @@ export function resolveReference(
                   (leg) =>
                     leg.role === "held" &&
                     sameDeployment({
-                      chain: position.chain,
+                      chain: position.chain ?? undefined,
                       address: leg.asset,
                     }),
                 )

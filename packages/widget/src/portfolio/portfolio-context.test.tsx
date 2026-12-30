@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
-import type { PortfolioResponse, PortfolioUpdate } from "@aomi-labs/client";
+import {
+  AomiPortfolio,
+  type PortfolioResponse,
+  type PortfolioUpdate,
+} from "@aomi-labs/client";
 import { holdings } from "@/test/holdings";
 import { emptyFixtureWallet } from "@/test/portfolio";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -9,8 +13,6 @@ import {
   type CapabilityMentionRequest,
 } from "@/composer/capability-composer/model";
 import { tokenGroups } from "./model";
-import type { PortfolioRead } from "./source";
-import { STAGE_POLL_MS } from "./use-portfolio-reads";
 import {
   FrameNavigationProvider,
   useFrameNavigation,
@@ -21,10 +23,17 @@ import {
   type PortfolioContextValue,
 } from "./portfolio-context";
 
-type Call = PortfolioRead & {
-  addresses: string[];
+type Call = {
+  addresses: readonly string[];
+  stored: boolean;
+  confirmed?: boolean;
+  revision?: string;
+  signal?: AbortSignal;
   resolve: (response: PortfolioUpdate) => void;
+  reject: (error: Error) => void;
 };
+/** The SDK polls a running fresh read this often. */
+const STAGE_POLL_MS = 1_500;
 
 let calls: Call[] = [];
 let owner: string | null = null;
@@ -50,20 +59,39 @@ let runtime: {
   commits: [],
 };
 
-vi.mock("./source", async (original) => ({
-  ...(await original<typeof import("./source")>()),
-  apiLoader: () => (addresses: string[], read: PortfolioRead) =>
-    new Promise<PortfolioUpdate>((resolve) =>
-      calls.push({ ...read, addresses, resolve }),
-    ),
-}));
-const aomi = {
-  raw: {
-    getPriceHistory: vi.fn(async () => ({})),
-    getPortfolio: vi.fn<() => Promise<PortfolioResponse>>(),
-    setPortfolioTokenChoice: vi.fn(async () => {}),
-  },
-};
+/** The SDK's own `refresh` over requests the test answers. */
+class TestPortfolio extends AomiPortfolio {
+  constructor() {
+    super(() => Promise.reject(new Error("unexpected request")));
+  }
+  private ask<T extends PortfolioUpdate>(
+    addresses: readonly string[],
+    read: Pick<Call, "stored" | "confirmed" | "revision" | "signal">,
+  ) {
+    // The SDK sends nothing for an empty set of wallets.
+    if (!addresses.length)
+      return Promise.resolve({ wallets: [], revision: "" } as unknown as T);
+    return new Promise<T>((resolve, reject) =>
+      calls.push({
+        ...read,
+        addresses,
+        resolve: resolve as Call["resolve"],
+        reject,
+      }),
+    );
+  }
+  override get: AomiPortfolio["get"] = (query, options) =>
+    this.ask(query.wallets, {
+      ...options,
+      stored: !!query.stored,
+      confirmed: query.confirmed,
+    });
+  override poll: AomiPortfolio["poll"] = (wallets, revision, options) =>
+    this.ask(wallets, { ...options, stored: true, revision });
+  override priceHistory = vi.fn(async () => ({}) as never);
+  override chooseToken = vi.fn(async () => {});
+}
+const aomi = { portfolio: new TestPortfolio() };
 vi.mock("@/account/transport", () => ({ useAomi: () => aomi }));
 const kit = {
   isReady: true,
@@ -175,7 +203,7 @@ describe("portfolio reads across wallet changes", () => {
     expect(fresh).not.toBe(first);
     for (let i = 0; i < 32; i++) await read(String(i));
     expect(read("eth")).not.toBe(fresh);
-    aomi.raw.getPriceHistory.mockRejectedValueOnce(new Error("offline"));
+    aomi.portfolio.priceHistory.mockRejectedValueOnce(new Error("offline"));
     await expect(read("btc")).rejects.toThrow("offline");
     await expect(read("btc")).resolves.toEqual({});
   });
@@ -363,17 +391,45 @@ describe("portfolio reads across wallet changes", () => {
     const snapshot = answer([A], "full");
     await settle(calls[0], snapshot);
     const token = base.tokens.unverified[0]!;
-    aomi.raw.getPortfolio.mockRejectedValueOnce(new Error("offline"));
-    await act(async () => ctx.chooseToken!(token, "hidden"));
+    const choose = async (choice: "hidden" | null) => {
+      let done!: Promise<void>;
+      await act(async () => void (done = ctx.chooseToken!(token, choice)));
+      return { done, counts: calls.at(-1)! };
+    };
+    const hide = await choose("hidden");
+    await act(async () => {
+      hide.counts.reject(new Error("offline"));
+      await hide.done;
+    });
     expect(ctx.refreshFailed).toBe(true);
     expect(ctx.data).toEqual(snapshot);
-    aomi.raw.getPortfolio.mockResolvedValueOnce(snapshot);
-    await act(async () => ctx.chooseToken!(token, null));
+    const undo = await choose(null);
+    await settle(undo.counts, snapshot);
     expect(ctx.refreshFailed).toBe(false);
-    expect(aomi.raw.setPortfolioTokenChoice.mock.calls).toEqual([
+    expect(aomi.portfolio.chooseToken.mock.calls).toEqual([
       [token.chain, token.address, "hidden"],
       [token.chain, token.address, null],
     ]);
+  });
+
+  it("does not bring a hidden token back from a refresh already under way", async () => {
+    owner = "choice-race";
+    mount();
+    act(() => ctx.watch(A));
+    act(() => go("portfolio"));
+    await settle(calls[0], answer([A], "full", 86_400));
+    const fresh = calls[1]!;
+    let done!: Promise<void>;
+    await act(async () => {
+      done = ctx.chooseToken!(base.tokens.unverified[0]!, "hidden");
+    });
+    const chosen = { ...answer([A], "full"), revision: "chosen" };
+    await settle(calls.at(-1), chosen);
+    await done;
+    await settle(fresh, { ...answer([A], "full"), revision: "before" });
+    expect(ctx.data?.revision).toBe("chosen");
+    await settle(calls.at(-1), { ...chosen, revision: "after" });
+    expect(ctx.data?.revision).toBe("after");
   });
 
   it("keeps a recent complete inventory when only position readers are absent", async () => {
@@ -385,7 +441,7 @@ describe("portfolio reads across wallet changes", () => {
       for (const chain of wallet.chains) chain.balances_only = true;
     await settle(calls[0], snapshot);
     expect(calls).toHaveLength(1);
-    expect(ctx.refreshing).toBe(false);
+    expect(ctx.updating).toBe(false);
   });
 
   it("checks the stored revision when a fresh portfolio is reopened", async () => {
@@ -410,19 +466,19 @@ describe("portfolio reads across wallet changes", () => {
     await settle(calls[0], answer([A], "partial"));
     // A's fresh read is running.
     expect(calls[1]).toMatchObject({ addresses: [A], stored: false });
-    expect(ctx.refreshing).toBe(true);
+    expect(ctx.updating).toBe(true);
     act(() => ctx.watch(B));
     expect(calls[2]).toMatchObject({ addresses: [A, B], stored: true });
     // The new set's stored answer is full and fresh: no fresh read.
     const fresh = answer([A, B], "full");
     await settle(calls[2], fresh);
     expect(calls).toHaveLength(3);
-    expect(ctx.refreshing).toBe(false);
+    expect(ctx.updating).toBe(false);
     expect(ctx.data?.wallets.map((w) => w.wallet)).toEqual([A, B]);
     // A's late answer never lands.
     await settle(calls[1], answer([A], "full"));
     expect(ctx.data?.wallets.map((w) => w.wallet)).toEqual([A, B]);
-    expect(ctx.refreshing).toBe(false);
+    expect(ctx.updating).toBe(false);
     let refreshed = false;
     act(() => {
       refreshed = ctx.refresh();
@@ -458,7 +514,7 @@ describe("when the stored answer is enough", () => {
     expect(ctx.status).toBe("loading");
     await settle(calls[0], answer([A], "partial", 120));
     expect(ctx.status).toBe("ready");
-    expect(ctx.refreshing).toBe(true);
+    expect(ctx.updating).toBe(true);
     await settle(calls[1], answer([A], "full"));
     expect(ctx.status).toBe("ready");
   });
@@ -676,7 +732,7 @@ describe("a fresh read landing in stages", () => {
     await tick();
     await settle(calls[2], at(addresses, "first_page", "NEW"));
     expect(ctx.data?.wallets[0]?.tokens.valued[0]?.symbol).toBe("NEW");
-    expect(ctx.refreshing).toBe(true);
+    expect(ctx.updating).toBe(true);
     expect(ctx.status).toBe("ready");
   });
 
@@ -691,7 +747,7 @@ describe("a fresh read landing in stages", () => {
     await tick();
     await settle(calls[2], at([A], "known", "FIRST"));
     expect(ctx.status).toBe("ready");
-    expect(ctx.refreshing).toBe(true);
+    expect(ctx.updating).toBe(true);
     expect(ctx.data?.wallets[0]?.tokens.valued[0]?.symbol).toBe("FIRST");
   });
 
@@ -701,16 +757,35 @@ describe("a fresh read landing in stages", () => {
       ctx.watch(A);
     });
     act(() => go("portfolio"));
-    await settle(calls[0], { ...answer([A], "partial"), revision: "r1" });
+    await settle(calls[0], answer([A], "partial"));
+    await tick();
+    await settle(calls[2], { ...at([A], "known"), revision: "r1" });
     const original = ctx.data;
     await tick();
-    expect(calls[2]).toMatchObject({ stored: true, revision: "r1" });
-    await settle(calls[2], { unchanged: true, revision: "r1" });
+    expect(calls[3]).toMatchObject({ stored: true, revision: "r1" });
+    await settle(calls[3], { unchanged: true, revision: "r1" });
     expect(ctx.data).toBe(original);
     await settle(calls[1], { ...at([A], "rest"), revision: "r2" });
     await tick();
-    expect(calls[3]).toMatchObject({ stored: true, revision: "r2" });
-    await settle(calls[3], { ...at([A], "done"), revision: "r3" });
+    expect(calls[4]).toMatchObject({ stored: true, revision: "r2" });
+    await settle(calls[4], { ...at([A], "done"), revision: "r3" });
+    expect(ctx.updating).toBe(false);
+  });
+
+  it("keeps the last snapshot through a failed poll", async () => {
+    mount();
+    act(() => ctx.watch(A));
+    act(() => go("portfolio"));
+    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[1], at([A], "rest"));
+    const shown = ctx.data;
+    await tick();
+    await act(async () => calls[2]!.reject(new Error("offline")));
+    expect(ctx.data).toBe(shown);
+    expect(ctx.refreshFailed).toBe(false);
+    await tick();
+    await settle(calls[3], at([A], "done", "DONE"));
+    expect(ctx.data?.wallets[0]!.tokens.valued[0]!.symbol).toBe("DONE");
     expect(ctx.updating).toBe(false);
   });
 
@@ -728,7 +803,6 @@ describe("a fresh read landing in stages", () => {
     expect(ctx.data?.wallets[0]!.tokens.valued[0]!.symbol).toBe("STAGE1");
     // The fresh answer lands after stage 2; the background stage goes on.
     await settle(calls[1], at([A], "rest", "STAGE2"));
-    expect(ctx.refreshing).toBe(false);
     expect(ctx.updating).toBe(true);
     await tick();
     expect(calls[3]).toMatchObject({ stored: true });
@@ -753,7 +827,7 @@ describe("a fresh read landing in stages", () => {
     expect(ctx.data?.wallets[0]!.tokens.valued[0]!.symbol).toBe("FRESH");
   });
 
-  it("cancels a pending poll on close and ignores its late answer", async () => {
+  it("finishes a staged read after the page closes", async () => {
     mount();
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
@@ -761,16 +835,11 @@ describe("a fresh read landing in stages", () => {
     await settle(calls[1], at([A], "rest"));
     act(() => go("chat"));
     await tick();
-    expect(calls).toHaveLength(2);
-
     act(() => go("portfolio"));
-    await tick();
-    const snapshot = ctx.data;
-    const pending = calls[2]!;
-    act(() => go("chat"));
-    expect(pending.signal?.aborted).toBe(true);
-    await settle(pending, at([A], "done", "LATE"));
-    expect(ctx.data).toBe(snapshot);
+    // Opening again joins the read that runs.
+    expect(calls).toHaveLength(3);
+    await settle(calls[2], at([A], "done", "DONE"));
+    expect(ctx.data?.wallets[0]!.tokens.valued[0]!.symbol).toBe("DONE");
     await tick();
     expect(calls).toHaveLength(3);
   });

@@ -1,7 +1,11 @@
 "use client";
 
 import { useContext } from "react";
-import type { ScheduledThreadView, Workflow } from "@aomi-labs/client";
+import {
+  runNeedsDecision,
+  type ScheduledThreadView,
+  type Workflow,
+} from "@aomi-labs/client";
 import {
   CalendarBlankIcon,
   CheckCircleIcon,
@@ -14,19 +18,13 @@ import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { WorkflowLedger } from "./ledger";
 import { LoadState } from "./load-state";
 import { Mark } from "./mark";
-import {
-  cadence,
-  requiresDecision,
-  runState,
-  runTitle,
-  shortTime,
-} from "./model";
+import { cadence, runState, runTitle, shortTime } from "./model";
 import { TriggerIcon } from "./plan";
 import { When } from "./when";
 
 export function scheduleStatus(task: ScheduledThreadView): StateLabel {
   const run = task.last_run;
-  if (run && requiresDecision(run)) return runState(run);
+  if (run && runNeedsDecision(run)) return runState(run);
   if (task.paused)
     return { label: "Paused", tone: task.last_error ? "warning" : undefined };
   // The detail page says what broke.

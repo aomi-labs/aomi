@@ -36,15 +36,17 @@ for (const op of operations) {
 }
 
 const resources = resourcesFor("");
-const row = (path: RegExp, resource: string, paid: boolean, methods: string[]) =>
-  `  { path: ${path}, resource: ${JSON.stringify(resource)}, paid: ${paid}, methods: { ${methods.join(", ")} } },`;
+const row = (path: RegExp, resource: string, paid: boolean, methods: string[], open = false) =>
+  `  { path: ${path}, resource: ${JSON.stringify(resource)}, paid: ${paid},${open ? " open: true," : ""} methods: { ${methods.join(", ")} } },`;
 const rows = ROUTES.flatMap((r) => {
   if (!r.on || r.to === "mcp") return [];
   const methods = Object.entries(r.methods).flatMap(([method, need]) => {
     const scope = typeof need === "string" ? need : need.oauthScope;
     return scope && !["public", PORTAL_SESSION, OWNER_SESSION, OPERATION_SCOPE].includes(scope) ? [`${method}: ${JSON.stringify(scope)}`] : [];
   });
-  return methods.length ? [row(r.path, resources[r.on], Boolean(r.paid), methods)] : [];
+  const { GET } = r.methods;
+  const open = typeof GET === "object" && Boolean(GET.anonymous);
+  return methods.length ? [row(r.path, resources[r.on], Boolean(r.paid), methods, open)] : [];
 });
 
 const handoffTools = new Set([
@@ -94,6 +96,8 @@ export const ROUTE_SCOPES: readonly {
   resource: string;
   /** A signed payment also needs \`payments:submit\`. */
   paid: boolean;
+  /** Reading also works without a login. */
+  open?: true;
   methods: Readonly<Partial<Record<string, string>>>;
 }[] = [
 ${rows.join("\n")}

@@ -28,6 +28,8 @@ export type AomiOAuthTokenRequest = {
   resource: AomiOAuthResource;
   scopes: readonly string[];
   forceRefresh?: boolean;
+  /** The call also works without a login: with none, answer null, never ask. */
+  optional?: true;
 };
 
 export type AomiOAuthTokenProvider = (
@@ -154,6 +156,12 @@ export function createAomiOAuthGrantManager(input: {
       await inFlight.catch(() => undefined);
       grant = bestGrant(grants, request);
     }
+    if (
+      !grant &&
+      request.optional &&
+      !grants.some((held) => held.resource === request.resource)
+    )
+      return null;
     if (!grant) {
       // Widen the held sign-in instead of starting another: one approval.
       const held = grants
@@ -290,6 +298,11 @@ export function createOAuthTokenProvider(input: {
     ) {
       return current;
     }
+    if (request.optional && current && !matches)
+      throw new AomiOAuthError(
+        "insufficient_scope",
+        "The OAuth token does not cover this Aomi resource and scope set",
+      );
     if (!current || !matches) return null;
     pending ??= input.refresh(current, request).finally(() => {
       pending = null;

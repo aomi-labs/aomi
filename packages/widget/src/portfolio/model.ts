@@ -31,8 +31,10 @@ import { formatAmount, shortAddress } from "@/lib/format";
  * the page's wallet and chain pickers, totalled the way the API totals.
  */
 
+type PortfolioRead = Pick<PortfolioResponse, "wallets">;
+
 /** A balance or position can be shown before every chain has answered. */
-export function hasHoldings(data: PortfolioResponse): boolean {
+export function hasHoldings(data: PortfolioRead): boolean {
   return data.wallets.some(
     (wallet) =>
       wallet.tokens.valued.length > 0 ||
@@ -747,7 +749,7 @@ export type PortfolioView = {
 const byValue = (a: number, b: number) => b - a;
 
 export function portfolioView(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
   filter: PortfolioFilter,
 ): PortfolioView {
@@ -909,7 +911,7 @@ export type ChainValue = { chain: string; usd: number };
 /** The chain filter's rows: each chain holding value in the wallet filter
  * (priced tokens and positions, a cent or more), largest first. */
 export function chainValues(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
   wallet: string,
 ): ChainValue[] {
@@ -943,7 +945,7 @@ export function chainValues(
 
 /** Each wallet's value for the switcher, as the API totals it. */
 export function walletTotals(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
 ): Map<string, number> {
   const totals = new Map<string, number>();
@@ -967,7 +969,7 @@ export function walletTotals(
 /** The wallets a response covers, in the account's order, then any address
  * read that no wallet lists. */
 export function responseWallets(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
 ): PortfolioWalletInfo[] {
   const seen = new Map<string, PortfolioWalletInfo>();
@@ -1015,7 +1017,7 @@ function onChains(wallet: PortfolioWallet, chains: ReadonlySet<string>) {
  * header still counts it as reading. Nothing known blanks while it is read.
  */
 export function keepKnown(
-  last: PortfolioResponse,
+  last: PortfolioRead,
   next: PortfolioResponse,
 ): PortfolioResponse {
   const before = new Map(

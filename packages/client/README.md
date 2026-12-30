@@ -272,6 +272,45 @@ const added = await aomi.account.packages.activate(code); // on when verified
 await aomi.account.packages.remove(added.package_id); // and its saved secrets
 ```
 
+Saved workflows run now or on a schedule. An `oauth()` login needs `aomi:read`
+to look and `aomi:act` to change or run them. Anything that signs without
+asking (`automatic_signer`) needs the Portal.
+
+```ts
+const { workflows } = await aomi.workflows.list();
+const { id, version } = workflows[0];
+
+const job = await aomi.workflows.run(id, { version, inputs: {} });
+for await (const run of aomi.workflows.runs.follow(job.id, {
+  launched: true,
+})) {
+  console.log(run.status, run.steps.at(-1)?.label);
+  if (runNeedsDecision(run) || run.status === "review") break; // the person's turn
+}
+
+await aomi.workflows.schedules.create(id, {
+  version,
+  inputs: {},
+  trigger_at: Math.floor(Date.now() / 1000) + 3600,
+  recurrence_seconds: 86_400,
+});
+```
+
+Portfolio and price reads need no login for a public address. A login adds the
+account's own wallet ids (`w_...`) and token choices.
+
+```ts
+const stored = await aomi.portfolio.get({ wallets: [address], stored: true });
+let latest = stored;
+if (!portfolioFresh(stored))
+  for await (latest of aomi.portfolio.refresh([address])) render(latest);
+
+const eth = { asset: "eip155:8453/native", span: "30d" } as const;
+const { points } = await aomi.portfolio.priceHistory(eth);
+```
+
+`refresh` yields snapshots as holdings land; the last one is the result.
+
 For event-driven Agent integrations, retain the run object:
 
 ```ts
