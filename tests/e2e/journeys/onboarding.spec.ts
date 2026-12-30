@@ -656,7 +656,8 @@ for (const [width, height] of [
         ["flat", "It stays where it is", "+0.02% this hour"],
       ]),
     ]);
-    const head = widget.trace.getByRole("button", { name: /^Waiting for/ });
+    const head = widget.trace.getByRole("button", { name: "Working time" });
+    await expect(head).toContainText("Waiting for your input");
     await expect(head).toHaveAttribute("aria-expanded", "false");
     const box = await page
       .getByTestId("aomi-composer")
