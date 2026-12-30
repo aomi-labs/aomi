@@ -103,6 +103,7 @@ import { CapabilityMentionInput } from "@/composer/capability-composer/input";
 import {
   GuestComposer,
   GuestQuestionProvider,
+  GuestRights,
   NewQuestionMark,
   ShownQuestion,
   useGuestQuestion,
@@ -990,6 +991,7 @@ const Composer: FC = () => {
       <ComposerBox
         placeholder={empty ? "Tell me in your own words…" : "Reply to Aomi…"}
       />
+      {onboarding && <GuestRights />}
     </div>
   );
 };

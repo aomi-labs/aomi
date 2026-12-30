@@ -3,36 +3,59 @@
 .aui-guest-composer {
   position: relative;
   width: 100%;
+  max-width: 38.75rem;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   color: var(--guided-text);
 }
+/* The corner is half of one line's height: a pill at rest, and the same corner
+   once the words wrap. */
 .aui-guest-composer > .bg-aomi-well {
   border: 0;
-  border-radius: 1.875rem;
+  border-radius: 1.4375rem;
   background: var(--guided-white);
+  box-shadow: none;
+  /* Above the panel's shadow. */
+  z-index: 11;
 }
 .aui-guest-composer > .bg-aomi-well:focus-within {
   outline: 3px solid color-mix(in srgb, var(--guided-white) 55%, transparent);
 }
 .aomi-guided-page .aui-guest-composer .aui-composer-root {
-  min-height: 3.75rem;
+  min-height: 2.875rem;
+  align-items: end;
+  padding-block: 0;
+  border-radius: inherit;
 }
-/* 16px or more, so a phone doesn't zoom in on focus. */
+/* 16px, so a phone doesn't zoom in on focus. */
 .aui-guest-composer .aui-composer-input {
-  padding-inline: 1.5rem 0.5rem;
-  font-size: 1.0625rem;
-  line-height: 1.75rem;
+  padding: 0.6875rem 0.5rem 0.6875rem 1.3125rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.aui-guest-composer .aui-composer-input [role="textbox"] {
+  min-height: 1.5rem;
+}
+.aui-guest-composer .aui-composer-action-wrapper {
+  min-height: 0;
+  margin: 0.375rem;
 }
 .aui-guest-composer .aui-composer-action-wrapper button {
-  width: 2.75rem;
-  height: 2.75rem;
-  margin-right: 0.25rem;
+  width: 2.125rem;
+  height: 2.125rem;
+  margin: 0;
+}
+/* The press area fills the end of the pill. */
+.aui-guest-composer .aui-composer-action-wrapper button::before {
+  content: "";
+  position: absolute;
+  inset: -0.375rem;
 }
 .aui-guest-composer
   .aui-composer-action-wrapper
   button[type="submit"]:disabled {
-  background: color-mix(in srgb, var(--guided-text) 38%, var(--guided-white));
+  background: color-mix(in srgb, var(--guided-text) 34%, var(--guided-white));
   color: var(--guided-white);
 }
 .aui-new-question {
@@ -40,7 +63,7 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  padding-left: 1.5rem;
+  padding: 0.375rem 0.375rem 0 1.3125rem;
   font-size: 0.875rem;
   color: var(--guided-text-warm);
 }
@@ -52,8 +75,8 @@
   max-width: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-block: 0.75rem;
-  border-radius: 1.875rem;
+  padding-block: 0.625rem;
+  border-radius: 1.4375rem;
   background: var(--guided-white);
   box-shadow: 0 0.75rem 2.5rem
     color-mix(in srgb, var(--guided-shade) 22%, transparent);
@@ -74,15 +97,15 @@
 }
 .aui-guest-questions > p {
   margin: 0;
-  padding: 0.5rem 1.5rem;
+  padding: 0.5rem 1.3125rem;
   font-size: 0.9375rem;
   color: var(--guided-text-warm);
 }
 .aui-guest-questions > button {
   flex: none;
   min-height: 2.75rem;
-  padding: 0.5rem 1.5rem;
-  font-size: 1.0625rem;
+  padding: 0.5rem 1.3125rem;
+  font-size: 1rem;
   line-height: 1.4;
   text-align: left;
   overflow-wrap: anywhere;
@@ -108,5 +131,42 @@
   .aui-guest-questions,
   .aui-guest-composer > .bg-aomi-well {
     border: 1px solid;
+  }
+}
+
+/* The small line under the box, on sky of its own where the pearl is behind. */
+.aomi-guided-page .aui-composer-wrapper {
+  gap: 0.5rem;
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}
+.aui-guest-rights {
+  min-height: var(--aomi-text-meta-lh);
+  margin: 0;
+  font-family: var(--font-geist-mono, monospace);
+  text-align: center;
+  color: var(--guided-white);
+  user-select: none;
+}
+.aui-guest-rights::before {
+  content: "";
+  position: absolute;
+  inset: auto auto 0 50%;
+  z-index: -1;
+  width: 100cqw;
+  height: 5rem;
+  translate: -50%;
+  background: linear-gradient(
+    to top,
+    var(--guided-sky) 1.75rem,
+    color-mix(in srgb, var(--guided-sky) 72%, transparent) 2.5rem,
+    color-mix(in srgb, var(--guided-sky) 24%, transparent) 3.75rem,
+    transparent
+  );
+  pointer-events: none;
+}
+/* An open keyboard leaves no room for it. */
+@media (max-height: 34rem) {
+  .aui-guest-rights {
+    display: none;
   }
 }

@@ -16,9 +16,11 @@ import {
 } from "@assistant-ui/react";
 import { AomiRuntimeApiProvider, type AomiRuntimeApi } from "@aomi-labs/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
 import { AomiFrame } from "@/frame/aomi-frame";
 import { OnboardingContext, type Onboarding } from "@/frame/onboarding";
 import { testIds } from "@/test-ids";
+import { GuestRights } from "./guest-questions";
 import type { QuestionReply } from "./question/question-dock";
 
 vi.mock("@/thread/assistant-turn-parts", () => ({
@@ -594,4 +596,20 @@ it("leaves the ordinary composer alone", async () => {
   expect(list()).toBeNull();
   expect(input()).toHaveAttribute("placeholder", "Reply to Aomi…");
   expect(document.querySelector(".aui-guest-composer")).toBeNull();
+});
+
+describe("the line under the box", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("takes its year from today", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 5, 1) });
+    open();
+    expect(
+      screen.getByText("© 2027 Aomi Labs. All rights reserved."),
+    ).toBeVisible();
+  });
+
+  it("is left out by the server, whose year may differ", () => {
+    expect(renderToString(<GuestRights />)).not.toContain("Aomi Labs");
+  });
 });

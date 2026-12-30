@@ -7,6 +7,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -154,6 +155,22 @@ export function NewQuestionMark() {
   );
 }
 
+const never = () => () => {};
+/** The small line under the box. The year is the reader's own, so the server
+ * leaves the line out rather than guess, and its place is kept. */
+export function GuestRights() {
+  const year = useSyncExternalStore(
+    never,
+    () => new Date().getFullYear(),
+    () => undefined,
+  );
+  return (
+    <p className="aui-guest-rights type-meta">
+      {year && `© ${year} Aomi Labs. All rights reserved.`}
+    </p>
+  );
+}
+
 /** The guest composer: the message box, with other questions above it. */
 export function GuestComposer({ children }: { children: ReactNode }) {
   const guest = useGuestQuestion()!;
@@ -195,19 +212,23 @@ export function GuestComposer({ children }: { children: ReactNode }) {
       window.clearTimeout(timer);
     };
   }, []);
-  const [picked, setPicked] = useState(0);
-  // After the picked words are in the input, so the cursor lands behind them.
-  useEffect(() => {
-    const input = picked ? inputIn(root.current) : null;
-    if (!input) return;
-    const frame = requestAnimationFrame(() => {
+  // The editor shows the picked words a moment later, sometimes in a new form.
+  // Then the cursor goes behind them.
+  const settling = useRef<MutationObserver>(undefined);
+  useEffect(() => () => settling.current?.disconnect(), []);
+  const settle = (question: string) => {
+    settling.current?.disconnect();
+    settling.current = new MutationObserver((_, observer) => {
+      const input = inputIn(root.current);
+      if (input?.textContent !== question) return;
+      observer.disconnect();
       input.focus();
       const selection = window.getSelection();
       selection?.selectAllChildren(input);
       selection?.collapseToEnd();
     });
-    return () => cancelAnimationFrame(frame);
-  }, [picked]);
+    settling.current.observe(root.current!, { childList: true, subtree: true });
+  };
 
   const isInput = (target: EventTarget) =>
     Boolean(inputIn(root.current)?.contains(target as Node));
@@ -261,9 +282,11 @@ export function GuestComposer({ children }: { children: ReactNode }) {
         <QuestionList
           root={root}
           onPick={(question) => {
+            settle(question);
             guest.pick(question);
             setOpen(false);
-            setPicked((n) => n + 1);
+            // In the press itself, or a phone keeps its keyboard closed.
+            inputIn(root.current)?.focus();
           }}
         />
       )}
