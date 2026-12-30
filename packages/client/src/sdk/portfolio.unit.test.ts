@@ -219,12 +219,7 @@ it("unwraps a stored position and reads a fresh one on request", async () => {
 });
 
 /** One wallet on one chain, read just now. */
-const snapshot = (
-  stage: string,
-  revision: string,
-  chain: object = {},
-  wallet: object = {},
-) =>
+const snapshot = (stage: string, revision: string, chain: object = {}) =>
   ({
     revision,
     wallets: [
@@ -232,7 +227,6 @@ const snapshot = (
         chains: [
           { stage, coverage: "full", updated_at: Date.now() / 1000, ...chain },
         ],
-        ...wallet,
       },
     ],
   }) as unknown as PortfolioResponse;
@@ -243,18 +237,15 @@ it("judges whether a read is settled and fresh", () => {
   expect(portfolioSettled({ wallets: [] })).toBe(true);
 
   const now = Math.floor(Date.now() / 1000);
-  const fresh = (chain?: object, wallet?: object) =>
-    portfolioFresh(snapshot("done", "1", chain, wallet));
+  const fresh = (chain?: object, stage = "done") =>
+    portfolioFresh(snapshot(stage, "1", chain));
   expect(fresh()).toBe(true);
   expect(portfolioFresh({ wallets: [] })).toBe(false);
-  expect(fresh({ updated_at: now - 61 })).toBe(false);
-  expect(fresh({ coverage: "partial" })).toBe(false);
-  expect(fresh({ coverage: "partial", balances_only: true })).toBe(true);
-  const observed = (state: string, fresh_until: number | null) =>
-    fresh({}, { observation: { state, fresh_until } });
-  expect(observed("confirmed_zero", now + 5)).toBe(true);
-  expect(observed("stale", now + 5)).toBe(false);
-  expect(observed("fresh", now - 5)).toBe(false);
+  expect(fresh({ updated_at: now - 299 })).toBe(true);
+  expect(fresh({ updated_at: now - 301 })).toBe(false);
+  expect(fresh({ coverage: "partial" })).toBe(true);
+  expect(fresh({ coverage: "failed" })).toBe(false);
+  expect(fresh({}, "rest")).toBe(false);
 });
 
 describe("refresh", () => {

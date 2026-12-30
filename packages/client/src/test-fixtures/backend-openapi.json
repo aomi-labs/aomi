@@ -6549,6 +6549,10 @@
             "description": "Inventory completed, but this scan had no position readers.\nCombined coverage stays partial so missing positions never imply zero.",
             "default": false
           },
+          "unindexed": {
+            "type": "boolean",
+            "description": "Everything readable was read, but no token index serves this chain, so\nan unknown token may be missing. Coverage stays partial."
+          },
           "note": {
             "type": [
               "string",

@@ -122,6 +122,9 @@ vi.mock("@aomi-labs/react", () => ({
 
 const base = holdings.wallets[0]!;
 
+/** An age in seconds past which opening the page reads again. */
+const OLD = 5 * 60 + 1;
+
 /** `addresses`' answer: every chain read `ageS` ago with `coverage`. */
 const answer = (
   addresses: string[],
@@ -463,7 +466,7 @@ describe("portfolio reads across wallet changes", () => {
     mount();
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "partial"));
+    await settle(calls[0], answer([A], "partial", OLD));
     // A's fresh read is running.
     expect(calls[1]).toMatchObject({ addresses: [A], stored: false });
     expect(ctx.updating).toBe(true);
@@ -493,7 +496,7 @@ describe("portfolio reads across wallet changes", () => {
     act(() => ctx.watch(B));
     expect(calls.map((c) => c.addresses)).toEqual([[A], [A, B]]);
     // A's stored answer arrives late and partial.
-    await settle(calls[0], answer([A], "partial"));
+    await settle(calls[0], answer([A], "partial", OLD));
     await settle(calls[1], answer([A, B], "full"));
     expect(calls).toHaveLength(2);
   });
@@ -512,39 +515,29 @@ describe("when the stored answer is enough", () => {
     kit.accountStatus = "ready";
     act(() => ctx.watch(A));
     expect(ctx.status).toBe("loading");
-    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[0], answer([A], "partial", OLD));
     expect(ctx.status).toBe("ready");
     expect(ctx.updating).toBe(true);
     await settle(calls[1], answer([A], "full"));
     expect(ctx.status).toBe("ready");
   });
 
-  it.each(["partial", "stale", "fresh"] as const)(
-    "refreshes a %s observation with an expired row despite recent chain reads",
-    async (state) => {
+  it.each([
+    ["answered in part", { coverage: "partial" }, 1],
+    ["failed", { coverage: "failed" }, 2],
+    ["is still in stages", { coverage: "partial", stage: "rest" }, 2],
+  ] as const)(
+    "reads a young answer again only when needed: a chain that %s",
+    async (_, chain, reads) => {
       mount();
       act(() => ctx.watch(A));
       act(() => go("portfolio"));
       const stored = answer([A], "full", 5);
-      const now = Math.floor(Date.now() / 1000);
-      stored.wallets[0]!.observation = {
-        revision: "retained",
-        state,
-        observed_at: now - 61,
-        fresh_until: now - 1,
-      };
+      Object.assign(stored.wallets[0]!.chains[0]!, chain);
       await settle(calls[0], stored);
-      expect(calls[1]).toMatchObject({ stored: false, addresses: [A] });
+      expect(calls).toHaveLength(reads);
     },
   );
-
-  it("reads fresh behind a young but partial stored answer", async () => {
-    mount();
-    act(() => ctx.watch(A));
-    act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "partial", 5));
-    expect(calls[1]).toMatchObject({ stored: false });
-  });
 
   it("rechecks the age when the page opens again", async () => {
     mount();
@@ -556,7 +549,7 @@ describe("when the stored answer is enough", () => {
     act(() => go("portfolio"));
     expect(calls).toHaveLength(1);
     act(() => go("chat"));
-    vi.setSystemTime(Date.now() + 61_000);
+    vi.setSystemTime(Date.now() + OLD * 1000);
     act(() => go("portfolio"));
     expect(calls[1]).toMatchObject({ addresses: [A], stored: false });
   });
@@ -570,7 +563,8 @@ describe("when the stored answer is enough", () => {
         ctx.watch(A);
       });
       act(() => go("portfolio"));
-      if (phase === "fresh") await settle(calls[0], answer([A], "partial"));
+      if (phase === "fresh")
+        await settle(calls[0], answer([A], "partial", OLD));
       const old = calls.at(-1)!;
       runtime = { commits: [{ commit_id: "receipt", state: "confirmed" }] };
       view.rerender(tree());
@@ -723,7 +717,7 @@ describe("a fresh read landing in stages", () => {
     );
     for (const address of addresses) act(() => ctx.watch(address));
     act(() => go("portfolio"));
-    const cached = answer(addresses, "partial", 120);
+    const cached = answer(addresses, "partial", OLD);
     await settle(calls[0], cached);
     expect(calls[1]).toMatchObject({ stored: false, addresses });
     expect(ctx.status).toBe("ready");
@@ -741,7 +735,7 @@ describe("a fresh read landing in stages", () => {
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
     await settle(calls[0], {
-      wallets: answer([A], "partial", 120).wallets.map(emptyFixtureWallet),
+      wallets: answer([A], "partial", OLD).wallets.map(emptyFixtureWallet),
     });
     expect(ctx.status).toBe("loading");
     await tick();
@@ -757,7 +751,7 @@ describe("a fresh read landing in stages", () => {
       ctx.watch(A);
     });
     act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "partial"));
+    await settle(calls[0], answer([A], "partial", OLD));
     await tick();
     await settle(calls[2], { ...at([A], "known"), revision: "r1" });
     const original = ctx.data;
@@ -776,7 +770,7 @@ describe("a fresh read landing in stages", () => {
     mount();
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[0], answer([A], "partial", OLD));
     await settle(calls[1], at([A], "rest"));
     const shown = ctx.data;
     await tick();
@@ -793,7 +787,7 @@ describe("a fresh read landing in stages", () => {
     mount();
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[0], answer([A], "partial", OLD));
     expect(calls[1]).toMatchObject({ stored: false });
     expect(ctx.updating).toBe(true);
     // The fresh request runs: stored is read again every 1.5 s.
@@ -819,7 +813,7 @@ describe("a fresh read landing in stages", () => {
     mount();
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[0], answer([A], "partial", OLD));
     await tick();
     const early = calls[2]!;
     await settle(calls[1], at([A], "rest", "FRESH"));
@@ -831,7 +825,7 @@ describe("a fresh read landing in stages", () => {
     mount();
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[0], answer([A], "partial", OLD));
     await settle(calls[1], at([A], "rest"));
     act(() => go("chat"));
     await tick();
@@ -848,7 +842,7 @@ describe("a fresh read landing in stages", () => {
     mount();
     act(() => ctx.watch(A));
     act(() => go("portfolio"));
-    await settle(calls[0], answer([A], "partial", 120));
+    await settle(calls[0], answer([A], "partial", OLD));
     await settle(calls[1], at([A], "rest"));
     await tick();
     const late = calls[2]!;

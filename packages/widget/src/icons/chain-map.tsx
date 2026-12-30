@@ -13,6 +13,7 @@ import {
   MegaETHIcon,
   MonadIcon,
   OptimismIcon,
+  PlasmaIcon,
   PolygonIcon,
   RobinhoodIcon,
   UnichainIcon,
@@ -38,6 +39,7 @@ const CHAIN_ICONS: Record<number, FC<SVGProps<SVGSVGElement>>> = {
   100: GnosisIcon,
   130: UnichainIcon,
   999: HyperEvmIcon,
+  9745: PlasmaIcon,
   5042: ArcIcon,
   5042002: ArcIcon,
 };

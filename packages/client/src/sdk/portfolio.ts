@@ -20,8 +20,8 @@ type Opts = { signal?: AbortSignal };
 const WALLETS_PER_REQUEST = 10;
 /** While a fresh read lands in stages, what is stored is re-read this often. */
 const STAGE_POLL_MS = 1_500;
-/** How long a full read counts as fresh. */
-const FRESH_MS = 60_000;
+/** How long a finished read counts as fresh. */
+const FRESH_MS = 5 * 60_000;
 
 function walletBatches(wallets: readonly string[]): string[][] {
   const batches: string[][] = [];
@@ -44,21 +44,18 @@ export const portfolioSettled = (response: PortfolioResponse) =>
     wallet.chains.every((chain) => !chain.stage || chain.stage === "done"),
   );
 
-/** Whether every chain of every wallet was read in full within a minute. */
+/** Whether every chain of every wallet answered within five minutes. One that
+ * answered in part counts: reading it again at once finds the same gap. One
+ * still in stages does not: its read may have been cut off. */
 export const portfolioFresh = (response: PortfolioResponse) =>
   response.wallets.length > 0 &&
-  response.wallets.every(
-    (wallet) =>
-      (!wallet.observation ||
-        (["fresh", "confirmed_zero"].includes(wallet.observation.state) &&
-          wallet.observation.fresh_until != null &&
-          Math.floor(Date.now() / 1000) <= wallet.observation.fresh_until)) &&
-      wallet.chains.every(
-        (chain) =>
-          (chain.coverage === "full" ||
-            (chain.coverage === "partial" && chain.balances_only)) &&
-          Date.now() - chain.updated_at * 1000 < FRESH_MS,
-      ),
+  portfolioSettled(response) &&
+  response.wallets.every((wallet) =>
+    wallet.chains.every(
+      (chain) =>
+        (chain.coverage === "full" || chain.coverage === "partial") &&
+        Date.now() - chain.updated_at * 1000 < FRESH_MS,
+    ),
   );
 
 /** `aomi.portfolio`: tokens, positions and prices, by wallet id or address.

@@ -573,6 +573,11 @@ export interface components {
        * @default false
        */
       balances_only: boolean;
+      /**
+       * @description Everything readable was read, but no token index serves this chain, so
+       *     an unknown token may be missing. Coverage stays partial.
+       */
+      unindexed?: boolean;
       note: string | null;
       /** Format: uint64 */
       block: number | null;

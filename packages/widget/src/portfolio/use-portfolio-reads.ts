@@ -17,7 +17,7 @@ import {
   type PortfolioTokenChoice,
 } from "@aomi-labs/client";
 import { addressKey } from "@aomi-labs/client/trace";
-import { FRESH_ENOUGH_MS, hasHoldings, keepKnown } from "./model";
+import { hasHoldings, keepKnown } from "./model";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */
 const REFRESH_EVERY_MS = 30_000;
@@ -127,7 +127,7 @@ export function usePortfolioReads({
   }, [addresses, key, portfolio, publish]);
 
   /** Shows what is stored, or what changed since `revision`, then reads again
-   * unless that is recent and complete. */
+   * unless that is recent. */
   const read = useCallback(
     async (revision?: string) => {
       const session = active.current;
@@ -174,7 +174,7 @@ export function usePortfolioReads({
     if (
       session.confirmed ||
       (!session.request &&
-        Date.now() - lastRead >= FRESH_ENOUGH_MS &&
+        Date.now() - lastRead >= REFRESH_EVERY_MS &&
         !(data && portfolioFresh(data)))
     )
       void follow();
