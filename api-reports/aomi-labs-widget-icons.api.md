@@ -92,6 +92,7 @@ import { LaptopIcon } from '@phosphor-icons/react/dist/icons/Laptop';
 import { LayoutIcon } from '@phosphor-icons/react/dist/icons/Layout';
 import { LightningIcon } from '@phosphor-icons/react/dist/icons/Lightning';
 import { LinkBreakIcon } from '@phosphor-icons/react/dist/icons/LinkBreak';
+import { LinkIcon } from '@phosphor-icons/react/dist/icons/Link';
 import { ListBulletsIcon } from '@phosphor-icons/react/dist/icons/ListBullets';
 import { ListChecksIcon } from '@phosphor-icons/react/dist/icons/ListChecks';
 import { ListDashesIcon } from '@phosphor-icons/react/dist/icons/ListDashes';
@@ -159,6 +160,7 @@ import { TrendUpIcon } from '@phosphor-icons/react/dist/icons/TrendUp';
 import { UserCheckIcon } from '@phosphor-icons/react/dist/icons/UserCheck';
 import { UserCircleIcon } from '@phosphor-icons/react/dist/icons/UserCircle';
 import { UserIcon } from '@phosphor-icons/react/dist/icons/User';
+import { UserMinusIcon } from '@phosphor-icons/react/dist/icons/UserMinus';
 import { VaultIcon } from '@phosphor-icons/react/dist/icons/Vault';
 import { WalletIcon } from '@phosphor-icons/react/dist/icons/Wallet';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/icons/WarningCircle';
@@ -344,6 +346,8 @@ export { LightningIcon }
 
 export { LinkBreakIcon }
 
+export { LinkIcon }
+
 export { ListBulletsIcon }
 
 export { ListChecksIcon }
@@ -475,6 +479,8 @@ export { UserCheckIcon }
 export { UserCircleIcon }
 
 export { UserIcon }
+
+export { UserMinusIcon }
 
 export { VaultIcon }
 
