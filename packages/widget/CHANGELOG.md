@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.68
+
+- Give wallet buttons stable test IDs by network family and provider so changing a label or badge keeps sign-in journeys working.
+
 ## 6.0.67
 
 - List every wallet in Settings › Account the same way, on one line: its name, what it is, whether it is connected or signed in, and its address on EVM and SVM. A green dot marks the address Aomi uses, a grey one the rest. Clicking a wallet opens Manage, which now holds connecting, signing out and removing it; the "…" menu is gone.
