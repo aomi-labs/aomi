@@ -2,12 +2,14 @@
 
 import { Notice } from "@/ui/aomi/notice";
 import { useContext, useState } from "react";
-import type {
-  ScheduledThreadView,
-  Workflow,
-  WorkflowRun,
+import {
+  runNeedsDecision,
+  type ScheduledThreadView,
+  type Workflow,
+  type WorkflowRun,
 } from "@aomi-labs/client";
-import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
+import { useDisplayQuery } from "@aomi-labs/react";
+import { useAomi } from "@/account/transport";
 import {
   CaretRightIcon,
   ChatCircleIcon,
@@ -38,7 +40,6 @@ import {
   cadence,
   packageChanged,
   permissionLabel,
-  requiresDecision,
   runOf,
   runTitle,
 } from "./model";
@@ -77,7 +78,7 @@ export function ScheduleDetail({
   const { refresh } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
   const close = () => open("schedules");
-  const { account } = useAomiRuntime();
+  const { workflows } = useAomi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [all, showAll] = useState(false);
@@ -90,12 +91,11 @@ export function ScheduleDetail({
       task.last_run?.status,
     ],
     staleTime: 0,
-    fetcher: async (signal) =>
-      (await account.listScheduledRuns(task.id, signal)).runs,
+    fetcher: (signal) => workflows.schedules.runs(task.id, { signal }),
   });
   const history = data ?? (task.last_run ? [task.last_run] : undefined);
   const latest = history?.[0];
-  const waiting = history?.find(requiresDecision);
+  const waiting = history?.find(runNeedsDecision);
   const preparing = latest?.status === "review" ? latest : undefined;
   const reason = stopReason(task);
   const title = runTitle(task.intent, task.workflow_run, workflow);
@@ -142,7 +142,7 @@ export function ScheduleDetail({
         busy={busy}
         onClick={() =>
           void act(async () => {
-            await account.prepareWorkflowRun(preparing.thread_id);
+            await workflows.runs.prepare(preparing.thread_id);
             show(preparing);
           })
         }
@@ -159,7 +159,7 @@ export function ScheduleDetail({
   const report =
     latest &&
     latest.status !== "review" &&
-    !requiresDecision(latest) &&
+    !runNeedsDecision(latest) &&
     latest.summary &&
     latest.summary !== task.inline_text &&
     (runs.find((run) => run.thread_id === latest.thread_id) ?? latest);
@@ -186,7 +186,11 @@ export function ScheduleDetail({
                     label: task.paused ? "Resume" : "Pause",
                     icon: task.paused ? PlayIcon : PauseIcon,
                     onSelect: () =>
-                      act(() => account.pauseScheduled(task.id, !task.paused)),
+                      act(() =>
+                        workflows.schedules[task.paused ? "resume" : "pause"](
+                          task.id,
+                        ),
+                      ),
                   },
                 ]
           }
@@ -198,7 +202,7 @@ export function ScheduleDetail({
           }
           remove={async () => {
             try {
-              if (!(await account.deleteScheduled(task.id)).deleted)
+              if (!(await workflows.schedules.remove(task.id)).deleted)
                 throw new Error();
             } catch {
               return "Couldn’t delete this schedule. Try again.";

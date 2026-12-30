@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import type { ScheduledThreadView, ScopedStorage } from "@aomi-labs/client";
+import {
+  runActive,
+  type ScheduledThreadView,
+  type ScopedStorage,
+} from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
 import type { WorkflowsTab } from "@/frame/navigation";
 import { BellIcon, BellSlashIcon } from "@/icons/ui-icons";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { AomiButton } from "@/ui/aomi/button";
-import { packageChanged, runState, running } from "./model";
+import { packageChanged, runState } from "./model";
 
 const change = "aomi:workflow-notifications";
 const enabledKey = (viewer: string) => `scheduled.notify.${viewer}`;
@@ -74,7 +78,7 @@ function alerts(tasks: ScheduledThreadView[]) {
     const run = task.last_run;
     if (
       !run ||
-      running(run) ||
+      runActive(run) ||
       run.status === "superseded" ||
       (run.status === "complete" && run.notify === false)
     )

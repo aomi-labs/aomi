@@ -1,31 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { useAomiRuntime } from "@aomi-labs/react";
-import type { WorkflowRun } from "@aomi-labs/client";
-import { requiresDecision, running } from "./model";
-
-type Step = WorkflowRun["steps"][number];
-
-function mergeStep(steps: Step[], step: Step): Step[] {
-  const match = steps.find((s) =>
-    step.tool_call_id
-      ? s.tool_call_id === step.tool_call_id
-      : s.index === step.index,
-  );
-  if (match && match.status !== "running") return steps;
-  return match
-    ? steps.map((s) => (s === match ? { ...step, index: match.index } : s))
-    : [...steps, step].sort((a, b) => a.index! - b.index!);
-}
-
-const working = (run: WorkflowRun) =>
-  run.status === "processing" && !run.transactions?.length;
+import { AomiError, type WorkflowRun } from "@aomi-labs/client";
+import { useAomi } from "@/account/transport";
 
 /** The job id comes back before the worker starts. Follow the first owned
  * occurrence by thread from then on, including after a reconnect. */
-export function useRun(id: string, initial?: WorkflowRun, launching = false) {
-  const { account } = useAomiRuntime();
+export function useRun(id: string, initial?: WorkflowRun, launched = false) {
+  const { runs } = useAomi().workflows;
   const [snapshot, setSnapshot] = useState<WorkflowRun>();
-  const [steps, setSteps] = useState<Step[]>([]);
   const [failed, setFailed] = useState(false);
   const [missing, setMissing] = useState(false);
   const [attempt, retry] = useState(0);
@@ -40,7 +21,7 @@ export function useRun(id: string, initial?: WorkflowRun, launching = false) {
     setOpening(true);
     setUnavailable(false);
     try {
-      await account.prepareWorkflowRun(run.thread_id);
+      await runs.prepare(run.thread_id);
       setSnapshot({
         ...run,
         status: "processing",
@@ -48,99 +29,41 @@ export function useRun(id: string, initial?: WorkflowRun, launching = false) {
         summary: null,
       });
     } catch {
-      const current = await account
-        .getWorkflowRun(run.thread_id)
-        .catch(() => null);
-      if (current?.run && current.run.status !== "review")
-        setSnapshot(current.run);
+      const current = await runs.get(run.thread_id).catch(() => null);
+      if (current && current.status !== "review") setSnapshot(current);
       else setUnavailable(true);
     } finally {
       setOpening(false);
       retry((v) => v + 1);
     }
   }
-  const live = run ? working(run) : !missing;
-  const thread = run?.thread_id;
-  const streamable =
-    !failed &&
-    live &&
-    (run?.kind === "script" || run?.kind === "instructions") &&
-    run.source !== "chat";
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    let timer: ReturnType<typeof setTimeout>;
-    let failures = 0;
-    const started = Date.now();
-    async function read() {
-      if (signal.aborted) return;
-      let delay = 1200;
+    async function follow() {
       try {
-        const { run: next } = await account.getWorkflowRun(
-          target.current,
-          signal,
-        );
-        if (signal.aborted) return;
-        failures = 0;
-        if (!next) {
-          if (!launching) return setMissing(true);
-          if (Date.now() - started > 45000) return setFailed(true);
-          delay = Date.now() - started > 4000 ? 1500 : 300;
-        } else {
+        const options = { signal, launched };
+        for await (const next of runs.follow(target.current, options)) {
+          if (signal.aborted) return;
           target.current = next.thread_id;
           setSnapshot(next);
-          // A waiting run may be opened in another tab or superseded by a
-          // more recent occurrence while this sheet remains open.
-          // A transaction found late can still settle an expired run.
-          if (next.status === "review" || next.status === "expired")
-            delay = 15000;
-          else if (!running(next) && !requiresDecision(next)) return;
-          else if (!working(next)) delay = 3000;
         }
-      } catch {
+      } catch (error) {
         if (signal.aborted) return;
-        if (++failures >= 4) return setFailed(true);
+        const gone =
+          error instanceof AomiError && error.code === "workflow_run_not_found";
+        if (gone && !launched) setMissing(true);
+        else setFailed(true);
       }
-      timer = setTimeout(read, delay);
     }
-    void read();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [account, attempt, launching]);
-  useEffect(() => {
-    if (!streamable || !thread) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    let timer: ReturnType<typeof setTimeout>;
-    const listen = async () => {
-      try {
-        await account.streamWorkflowRun(thread, signal, (step) => {
-          if (!signal.aborted) setSteps((s) => mergeStep(s, step));
-        });
-      } catch {
-        // The owner-scoped receipt poll keeps working while SSE reconnects.
-      }
-      // A server-side time limit or lag closes the stream normally.
-      if (!signal.aborted) timer = setTimeout(listen, 1500);
-    };
-    void listen();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [account, thread, streamable]);
-  // Commits can appear before the worker flushes its receipt. Keep the
-  // completed activity visible until the durable steps replace the stream.
-  const activity = live
-    ? steps
-    : run?.transactions?.length && !run.steps.length
-      ? steps.filter((step) => step.status !== "running")
-      : [];
+    void follow();
+    return () => controller.abort();
+  }, [runs, attempt, launched]);
   return {
-    run: run && activity.length ? { ...run, steps: activity } : run,
-    live,
+    run,
+    live: run
+      ? run.status === "processing" && !run.transactions?.length
+      : !missing,
     failed,
     missing: missing && !run,
     prepare,
