@@ -6551,8 +6551,7 @@
           },
           "unindexed": {
             "type": "boolean",
-            "description": "Everything readable was read, but no token index serves this chain, so\nan unknown token may be missing. Coverage stays partial.",
-            "default": false
+            "description": "Everything readable was read, but no token index serves this chain, so\nan unknown token may be missing. Coverage stays partial."
           },
           "note": {
             "type": [

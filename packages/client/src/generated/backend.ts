@@ -576,7 +576,6 @@ export interface components {
       /**
        * @description Everything readable was read, but no token index serves this chain, so
        *     an unknown token may be missing. Coverage stays partial.
-       * @default false
        */
       unindexed?: boolean;
       note: string | null;
