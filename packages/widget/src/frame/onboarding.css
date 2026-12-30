@@ -36,120 +36,6 @@
   flex-direction: column;
   align-items: center;
 }
-.aui-ideas-sky {
-  flex: 1 0 clamp(6.5rem, 17.5dvh, 14rem);
-  max-height: 22rem;
-  width: 100%;
-  margin-block: auto;
-}
-.aui-ideas-cards {
-  flex: none;
-  width: 100%;
-  max-width: 43rem;
-  border-radius: 1.5rem;
-  overflow: clip;
-  text-align: left;
-  background: var(--guided-paper);
-  color: #18181b;
-  animation: aui-ideas-in 0.7s both;
-}
-/* Hidden for the first moment, so a tap meant for what was here before cannot
-   land on a story that has just arrived. */
-@keyframes aui-ideas-in {
-  0%,
-  45% {
-    visibility: hidden;
-    opacity: 0;
-  }
-  46% {
-    visibility: visible;
-    opacity: 0;
-  }
-}
-/* One row, two targets: the idea's button covers the row, and the story link
-   sits above it. */
-.aui-idea {
-  position: relative;
-  padding: clamp(0.625rem, 1.5dvh, 1rem) 1.75rem;
-  transition: background-color 0.2s;
-}
-.aui-idea + .aui-idea {
-  border-top: 1px solid #e8e3da;
-}
-.aui-idea-open {
-  width: 100%;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.125rem 1.5rem;
-  text-align: left;
-  outline: none;
-}
-.aui-idea-open::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  cursor: pointer;
-}
-.aui-idea:has(.aui-idea-open:focus-visible) {
-  outline: 3px solid #18181b;
-  outline-offset: -3px;
-  border-radius: 1.5rem;
-}
-.aui-idea:has(.aui-idea-open:enabled):hover {
-  background: #edf2f9;
-}
-.aui-idea:has(.aui-idea-open:disabled) {
-  opacity: 0.65;
-}
-.aui-idea-open:disabled::after {
-  cursor: default;
-}
-.aui-idea-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.aui-idea-title {
-  display: block;
-  font-size: clamp(1rem, 1.25cqi, 1.1875rem);
-  font-weight: 600;
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-.aui-idea-prompt {
-  display: block;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  color: #434a59;
-}
-.aui-idea-figure {
-  flex: none;
-  max-width: 45%;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  color: #343a47;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.aui-idea-source {
-  margin: 0.125rem 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: #565d6d;
-  overflow-wrap: anywhere;
-}
-.aui-idea-source a {
-  position: relative;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.aui-idea-source a:hover {
-  color: #18181b;
-}
-.aui-idea-source a:focus-visible {
-  outline: 2px solid #18181b;
-  outline-offset: 2px;
-}
 
 /* No stories yet, or none today. Clear glass in the same place. */
 .aui-ideas-wait {
@@ -163,9 +49,9 @@
   justify-content: center;
   gap: 1rem;
   padding: 1.25rem;
-  border: 1.5px solid rgb(255 252 246 / 0.55);
+  border: 1.5px solid color-mix(in srgb, var(--guided-paper) 55%, transparent);
   border-radius: 1.5rem;
-  background: rgb(36 68 107 / 0.16);
+  background: color-mix(in srgb, var(--aomi-brand-blue) 16%, transparent);
 }
 .aui-ideas-wait p {
   margin: 0;
@@ -184,13 +70,13 @@
   padding: 0.5rem 1.125rem;
   border-radius: 1.375rem;
   background: var(--guided-paper);
-  color: #18181b;
+  color: var(--aomi-fg);
   font-size: 0.9375rem;
   font-weight: 500;
   cursor: pointer;
 }
 .aui-ideas-wait button:hover {
-  background: #edf2f9;
+  background: var(--aomi-hover);
 }
 .aui-ideas-refresh {
   flex: none;
@@ -206,7 +92,7 @@
   cursor: pointer;
 }
 .aui-ideas-refresh:hover:enabled {
-  background: rgb(255 252 246 / 0.14);
+  background: color-mix(in srgb, var(--guided-paper) 14%, transparent);
 }
 .aui-ideas-refresh:disabled {
   visibility: hidden;
@@ -214,24 +100,6 @@
 :is(.aui-ideas-wait button, .aui-ideas-refresh):focus-visible {
   outline: 3px solid var(--guided-ink);
   outline-offset: 2px;
-}
-@container (max-width: 34rem) {
-  .aui-idea {
-    padding-inline: 1.25rem;
-  }
-  .aui-idea-open {
-    flex-direction: column;
-  }
-  .aui-idea-figure {
-    max-width: none;
-    text-align: left;
-    font-size: 0.875rem;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .aui-ideas-cards {
-    animation: none;
-  }
 }
 
 /* Paged onboarding: the thread so far sits above, the newest exchange stays
@@ -272,19 +140,39 @@
 /* The guided surface always uses dark ink on the pale part of the sky.
    Scope the colours so the ordinary chat and wallet sheets keep their theme. */
 .aui-chat-column.aomi-guided-page {
-  --aomi-fg: #18181b;
-  --aomi-muted: #323c4b;
-  --aomi-bg: #fffcf6;
-  --aomi-raised: #fffcf6;
-  --aomi-well: #fffcf6;
-  --aomi-border: #b7c5d6;
-  --aomi-hover: #edf2f9;
-  --aomi-action-primary: #18181b;
-  --aomi-action-primary-hover: #33333a;
-  --aomi-action-ink: #fffcf6;
-  --aomi-action-tonal: #fffcf6;
-  --aomi-action-tonal-ink: #18181b;
-  --aomi-action-ghost-hover: rgb(255 252 246 / 0.4);
+  --aomi-fg: color-mix(
+    in srgb,
+    var(--aomi-on-band-ink) 90%,
+    var(--guided-paper)
+  );
+  --aomi-muted: color-mix(in srgb, var(--aomi-fg) 82%, var(--aomi-border));
+  --aomi-bg: var(--guided-paper);
+  --aomi-raised: var(--guided-paper);
+  --aomi-well: var(--guided-paper);
+  --aomi-border: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 32%,
+    var(--aomi-on-band)
+  );
+  --aomi-hover: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 8%,
+    var(--aomi-on-band)
+  );
+  --aomi-action-primary: var(--aomi-fg);
+  --aomi-action-primary-hover: color-mix(
+    in srgb,
+    var(--aomi-fg) 88%,
+    var(--guided-paper)
+  );
+  --aomi-action-ink: var(--guided-paper);
+  --aomi-action-tonal: var(--guided-paper);
+  --aomi-action-tonal-ink: var(--aomi-fg);
+  --aomi-action-ghost-hover: color-mix(
+    in srgb,
+    var(--guided-paper) 40%,
+    transparent
+  );
 }
 .aomi-guided-page .aui-paged:has(.aomi-guided) {
   width: min(100%, 76rem);
@@ -312,8 +200,12 @@
   padding: 0.5rem;
 }
 .aui-guided-form .aomi-guided-option[aria-pressed="true"] {
-  background: #d7e7fa;
-  box-shadow: inset 0 0 0 2px #285682;
+  background: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 16%,
+    var(--aomi-on-band)
+  );
+  box-shadow: inset 0 0 0 var(--aomi-ring-width) var(--aomi-brand-blue);
 }
 .aui-guided-details {
   margin-bottom: 0.75rem;
@@ -383,15 +275,15 @@
   color: var(--guided-ink);
 }
 .aomi-guided-page > header button:hover {
-  background: rgb(255 252 246 / 0.16);
+  background: color-mix(in srgb, var(--guided-paper) 16%, transparent);
 }
 .aomi-guided-page .aui-user-message-content,
 .aomi-guided-page .aui-composer-root {
   color: var(--aomi-fg);
-  --aomi-surface: #fffcf6;
+  --aomi-surface: var(--guided-paper);
 }
 .aomi-guided-page .aui-user-message-content {
-  background: #fffcf6;
+  background: var(--guided-paper);
 }
 .aomi-guided-page .aui-composer-root {
   border-radius: 1.875rem;
