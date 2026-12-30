@@ -33,6 +33,12 @@ export const API_PATHS = {
       `${BUILD_API}/packages/${encodeURIComponent(name)}`,
     packageReleases: (name: string) =>
       `${BUILD_API}/packages/${encodeURIComponent(name)}/releases`,
+    packageTokens: (name: string) =>
+      `${BUILD_API}/packages/${encodeURIComponent(name)}/tokens`,
+    archive: (kind: "agent" | "package", name: string) =>
+      `${BUILD_API}/${kind}s/${encodeURIComponent(name)}/archive`,
+    agentSites: (name: string) =>
+      `${BUILD_API}/agents/${encodeURIComponent(name)}/sites`,
     packageListing: (name: string) =>
       `${BUILD_API}/packages/${encodeURIComponent(name)}/listing`,
     packagePromote: (name: string) =>

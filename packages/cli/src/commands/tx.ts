@@ -66,9 +66,12 @@ export async function follow(
   signal?: AbortSignal,
 ): Promise<CommitRefView> {
   const deadline = Date.now() + TIMEOUT_MS;
-  const over = () =>
-    handle.settlement.done &&
-    answered(handle.settlement.last)?.state !== "pending";
+  const over = () => {
+    const answer = answered(handle.settlement.last)?.state;
+    return (
+      handle.settlement.done && answer !== "pending" && answer !== "unknown"
+    );
+  };
   while (!over() && Date.now() < deadline && !signal?.aborted) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     await handle.refresh();

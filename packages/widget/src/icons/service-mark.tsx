@@ -23,6 +23,10 @@ export function ServiceMark({
       className={className}
     />
   ) : (
-    <PackageMark iconUrl={service} className={className} />
+    <PackageMark
+      id={location.package}
+      iconUrl={service}
+      className={className}
+    />
   );
 }

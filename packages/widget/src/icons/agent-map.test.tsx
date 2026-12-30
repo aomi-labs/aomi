@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { getAgentIcon } from "./agent-map";
+import { agentIcon, getAgentIcon } from "./agent-map";
 
 const MARKED = ["main", "default", "auto", "orchestrator", "svm", "world-markets"];
 
@@ -24,5 +24,16 @@ describe("getAgentIcon", () => {
     expect(getAgentIcon("constructor")).toBeUndefined();
     expect(getAgentIcon("toString")).toBeUndefined();
     expect(getAgentIcon("")).toBeUndefined();
+  });
+});
+
+describe("agentIcon", () => {
+  it("draws an agent without a logo from its id, and always as the same component", () => {
+    const Icon = agentIcon("me/payday");
+    expect(
+      renderToStaticMarkup(createElement(Icon, { className: "size-3" })),
+    ).toContain('data-identity="agent"');
+    expect(agentIcon("me/payday")).toBe(Icon);
+    expect(agentIcon("aomi/main", "main")).toBe(getAgentIcon("main"));
   });
 });

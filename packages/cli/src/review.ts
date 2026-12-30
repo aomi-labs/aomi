@@ -84,8 +84,8 @@ const actionLines = (action: MessageActionReview): string[] => [
   `${serviceName(action.location)} for ${action.owner}${action.account ? `, account ${action.account}` : ""}`,
   `${action.action}${action.terms ? `: ${action.terms}` : ""}`,
   ...action.effects.map(
-    ({ amount, symbol, label }) =>
-      `${/^[+-]/.test(amount) ? "" : "+"}${amount} ${symbol} ${label}`,
+    ({ amount, symbol, label, estimated }) =>
+      `${estimated ? "Estimated " : ""}${/^[+-]/.test(amount) ? "" : "+"}${amount} ${symbol} ${label}`,
   ),
 ];
 

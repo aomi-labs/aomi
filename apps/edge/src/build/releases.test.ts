@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { EdgeEnv } from "../env";
 import { resetEdgeServices } from "../identity";
 import { sha256Hex } from "../kernel/crypto";
+import { isManagerPath } from "../kernel/manager";
 import type { FetchLike } from "../kernel/proxy";
 import type { ApiKeyStore } from "./api-keys";
 import { buildContext } from "./context";
+import { RELEASE_ROUTES } from "./releases";
 import { handleBuildRequest } from "./routes";
 
 const BUILD = "https://build.example";
@@ -80,6 +82,20 @@ beforeEach(() => {
 });
 
 describe("release routes", () => {
+  // The manager's path list is a second one: a route it lacks answers 404.
+  it.each(RELEASE_ROUTES.map((route) => [route.operation, route.path.source] as const))(
+    "reaches the manager for %s",
+    (_, source) => {
+      const path = source
+        .replace(/^\^|\$$|\\(?=\/)/g, "")
+        .replaceAll("[^/]+", "x")
+        .replaceAll("\\d+", "1")
+        .replace("/api/build/", "/api/");
+      expect(path).toMatch(/^[a-z0-9/]+$/);
+      expect(isManagerPath(path)).toBe(true);
+    },
+  );
+
   it("forwards a key's tar to the manager unchanged, with the key's builder bearer", async () => {
     const tar = new Uint8Array(4096).map((_, index) => index % 251);
     const response = await build("/api/build/packages/price/releases", {

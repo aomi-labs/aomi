@@ -2,12 +2,16 @@
 
 ## 6.0.67
 
+- Rework the token and position popups. Each starts with what the holding is worth and what it earns or costs, then shows what matters for its kind: a vault's yield over time and what it lends against, a loan's health and rates, a pool's price range, a claim's dates, a trade's funding. The perp calculator is gone.
 - Rework the workflow, schedule and run popups. A workflow's description sits under its title, with the run that waits for you, its schedules and its last runs below. Runs say what they found or why they failed, and a schedule shows its last and next check and its latest result.
 - Say the outcome first after signing: what was sent and received, the network fee your wallet paid, and that no tokens moved when that is certain.
 - Show the icon Aomi picked for a workflow.
 
 ## 6.0.66
 
+- Show the agent a chat is locked to with its own logo or round mark, first in the composer. The generic window icon is gone, in the "@" list and in sent messages too. An empty chat opens with the agent's mark and name and invites a message to it.
+- Show the logo of a private package that only the open chat's agent may use.
+- Keep a tag asked for while a chat is still starting. It was lost when the chat replaced its message box.
 - Make the star on a finished answer's logo smaller, so it sits closer to the size of the small ring it grows from.
 
 ## 6.0.65

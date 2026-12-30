@@ -158,7 +158,9 @@ describe("Commit view surfaces", () => {
     const early = refresh.mock.calls.length;
     expect(early).toBeGreaterThan(1);
     await vi.advanceTimersByTimeAsync(3_600_000);
-    expect(refresh.mock.calls.length - early).toBeLessThan(20);
+    const later = refresh.mock.calls.length - early;
+    expect(later).toBeGreaterThan(0);
+    expect(later).toBeLessThan(20);
     controller.close();
     vi.useRealTimers();
   });

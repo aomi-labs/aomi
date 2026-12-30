@@ -75,7 +75,7 @@ const AGENT_STATUS: Record<
   { label: string; tone: StatusTone }
 > = {
   active: { label: "Live", tone: "success" },
-  inactive: { label: "Inactive", tone: "neutral" },
+  inactive: { label: "Archived", tone: "neutral" },
   needs_rebuild: { label: "Needs a rebuild", tone: "warning" },
   retired: { label: "Retired", tone: "neutral" },
 };

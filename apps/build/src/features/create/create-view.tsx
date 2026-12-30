@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import {
-  AomiWalletKitProvider,
   useAomiWalletKit,
   requestWalletPickerOpen,
 } from "@aomi-labs/widget/host-composition";
+import { AomiAccount } from "@/components/aomi-account";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import { fetchReleases, publishBundle } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
@@ -26,22 +26,9 @@ import {
 
 export function CreateView() {
   return (
-    <AomiWalletKitProvider
-      preset="wallets-only"
-      agent={builder.agent}
-      account={{
-        mode: "aomi-backend",
-        baseUrl: "/",
-        ...(typeof window !== "undefined"
-          ? {
-              authDomain: window.location.host,
-              authUri: window.location.origin,
-            }
-          : {}),
-      }}
-    >
+    <AomiAccount agent={builder.agent}>
       <CreateSession />
-    </AomiWalletKitProvider>
+    </AomiAccount>
   );
 }
 function CreateSession() {

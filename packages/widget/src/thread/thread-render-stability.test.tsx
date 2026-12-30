@@ -58,6 +58,11 @@ vi.mock("@/controls/payment-required-gate", () => ({
   PaymentRequiredGate: () => null,
   CreditNotice: () => <button>Add funds</button>,
 }));
+vi.mock("@/controls/agent-indicator", () => ({
+  AgentIndicator: () => null,
+  AgentLogo: () => null,
+  useAgentIdentity: () => null,
+}));
 vi.mock("@/controls/safety-select", () => ({
   ThreadSafetyProvider: ({ children }: { children: ReactNode }) => children,
   useThreadSafety: () => null,

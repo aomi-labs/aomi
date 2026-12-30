@@ -341,7 +341,7 @@ describe("a message", () => {
     expect(whole).toBe(true);
     expect(text).toContain(`Slots Testnet for ${THEM}, account 7`);
     expect(text).toContain("Reserve slot 4: Costs up to 3 units");
-    expect(text).toContain("+0.5 SLOT Long 2×");
+    expect(text).toContain("Estimated +0.5 SLOT Long 2×");
     expect(text).not.toContain("allow");
     const unchecked = card("unresolved");
     expect(unchecked.whole).toBe(false);

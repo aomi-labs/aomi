@@ -15,9 +15,10 @@ To resync after the skills repo changes, run from the repo root:
 ```bash
 cp /path/to/skills/aomi-transact/SKILL.md            apps/landing/content/agents/skills/aomi-transact/SKILL.md
 cp /path/to/skills/aomi-transact/references/*.md     apps/landing/content/agents/skills/aomi-transact/references/
-cp /path/to/skills/aomi-build/SKILL.md               apps/landing/content/agents/skills/aomi-build/SKILL.md
-cp /path/to/skills/aomi-build/references/*.md        apps/landing/content/agents/skills/aomi-build/references/
 ```
+
+`aomi-build` is not copied: it ships with the CLI, in
+`packages/cli/skills/aomi-build/SKILL.md`, and this site serves that file.
 
 Do not edit the `skills/` files in this repo directly — edit them in the
 canonical repo and re-copy.

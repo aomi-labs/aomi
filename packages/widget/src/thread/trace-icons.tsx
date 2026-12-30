@@ -1,7 +1,6 @@
 import { createContext, useContext, type FC, type SVGProps } from "react";
 import { chainService } from "@aomi-labs/client";
 import {
-  AppWindowIcon,
   ArchiveIcon,
   ArrowDownLeftIcon,
   ArrowsLeftRightIcon,
@@ -49,7 +48,7 @@ import {
   XCircleIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { getAgentIcon } from "@/icons/agent-map";
+import { agentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { PackageMark, markUrl } from "@/icons/package-mark";
@@ -238,7 +237,7 @@ export function traceIcon(
     case "package":
       return packages?.find((item) => item.id === id)?.Icon ?? packageIcon(id);
     case "agent":
-      return getAgentIcon(id) ?? AppWindowIcon;
+      return agentIcon(id);
     case "skill":
       return getSkillIcon(id) ?? PuzzlePieceIcon;
     default:

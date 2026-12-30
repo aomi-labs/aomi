@@ -1,8 +1,13 @@
 # @aomi-labs/client
 
-## 5.0.16
+## 5.0.17
 
 - Type the network fee on a settled commit, a workflow's `icon`, and the transaction counts on scheduled runs.
+- Add `raw.getPortfolioPositionDetails()`: a position's yield over time, size, fee, manager and backing. Positions gain rates, pool fees, claim dates, margin mode and funding.
+
+## 5.0.16
+
+- Say that an unverified package's own rules can already block a bad call, and do not count as approval yet.
 
 ## 5.0.14
 

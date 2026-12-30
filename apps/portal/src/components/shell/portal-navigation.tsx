@@ -19,6 +19,12 @@ export function usePortalPage(): AomiPage {
   }, [route, thread, tab, id]);
 }
 
+/** The agent whose own page this is (`/agent/<publisher>/<name>`), if any. */
+export function useAgentPage(): string | null {
+  const { publisher, name } = useParams({ strict: false });
+  return publisher && name ? `${publisher}/${name}` : null;
+}
+
 /** Whether the URL is `/start`, New chat with guest onboarding. */
 export function useOnStart() {
   return useMatches({
@@ -28,9 +34,10 @@ export function useOnStart() {
 
 /**
  * Goes to a page and keeps the query, such as `?agent=`. Only a chat started
- * in onboarding is `guided`; every other move leaves onboarding.
+ * in onboarding is `guided`; every other move leaves onboarding. With `agent`,
+ * a chat stays on that agent's own page.
  */
-export function useGoToPage() {
+export function useGoToPage(agent?: string | null) {
   const router = useRouter();
   return useCallback(
     (page: AomiPage, replace = false, guided = false) => {
@@ -50,7 +57,14 @@ export function useGoToPage() {
           params: { tab: page.tab, id: page.id },
           ...options,
         });
-      else if (page.thread)
+      else if (agent) {
+        const [publisher, name] = agent.split("/") as [string, string];
+        void router.navigate({
+          to: "/agent/$publisher/$name/{-$thread}",
+          params: { publisher, name, thread: page.thread },
+          ...options,
+        });
+      } else if (page.thread)
         void router.navigate({
           to: "/chat/$thread",
           params: { thread: page.thread },
@@ -58,7 +72,7 @@ export function useGoToPage() {
         });
       else void router.navigate({ to: "/", ...options });
     },
-    [router],
+    [router, agent],
   );
 }
 
@@ -79,7 +93,9 @@ export function useSetSearch() {
 /** The chat a path names, `null` for New chat, `undefined` for another page. */
 function chatIn(path: string) {
   if (path === "/" || path === "/start") return null;
-  const id = /^\/chat\/([^/]+)\/?$/.exec(path)?.[1];
+  const agent = /^\/agent\/[^/]+\/[^/]+(?:\/([^/]+))?\/?$/.exec(path);
+  if (agent && !agent[1]) return null;
+  const id = agent?.[1] ?? /^\/chat\/([^/]+)\/?$/.exec(path)?.[1];
   return id && decodeURIComponent(id);
 }
 
@@ -123,7 +139,7 @@ export function ChatUrl({
     prefetchThread,
   } = useAomiRuntime();
   const router = useRouter();
-  const go = useGoToPage();
+  const go = useGoToPage(useAgentPage());
   const listLoading = threadListRevalidating ?? threadListLoading;
   const thread = page.name === "chat" ? (page.thread ?? null) : undefined;
 
