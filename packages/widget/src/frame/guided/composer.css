@@ -22,11 +22,20 @@
 .aui-guest-composer > .bg-aomi-well:focus-within {
   outline: 3px solid color-mix(in srgb, var(--guided-white) 55%, transparent);
 }
-.aomi-guided-page .aui-guest-composer .aui-composer-root {
-  min-height: 2.875rem;
+.aui-guest-composer .aui-composer-root {
+  --aomi-surface: var(--guided-white);
+  color: var(--aomi-fg);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
+  min-height: 2.875rem;
   padding-block: 0;
   border-radius: inherit;
+}
+.aui-guest-composer
+  .aui-composer-root
+  > :last-child:not(.aui-composer-action-wrapper) {
+  grid-column: 1 / -1;
 }
 /* 16px, so a phone doesn't zoom in on focus. */
 .aui-guest-composer .aui-composer-input {
@@ -214,16 +223,8 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding-inline: max(
-    var(--guided-pad),
-    var(--guided-w) / 2 - var(--guided-rem) * 23.75
-  );
+  padding-inline: var(--guided-side);
   color: var(--guided-ink);
-}
-@container (min-width: 1040px) {
-  .aui-guided-back {
-    padding-inline: var(--guided-side);
-  }
 }
 .aui-guided-back button {
   min-width: 2.75rem;

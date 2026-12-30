@@ -1,7 +1,6 @@
 /* Palette and scales (the only literals): packages/widget/design-tokens.css. */
 @import "../../design-tokens.css";
 @import "@assistant-ui/react-markdown/styles/dot.css";
-@import "../frame/onboarding.css";
 @import "../frame/guided/guided.css";
 
 /* Internal Tailwind source. Consumers import the compiled, scoped

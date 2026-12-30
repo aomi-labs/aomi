@@ -8,7 +8,41 @@
    the same sky without its pearl, and stays when there is no WebGL. */
 .aomi-guided-page {
   --guided-ink: var(--guided-white);
-  --guided-paper: var(--guided-white);
+  /* The message box, the form and the lists keep dark ink on white. Set here,
+     so the ordinary chat and the wallet sheets keep their theme. */
+  --aomi-fg: color-mix(
+    in srgb,
+    var(--aomi-on-band-ink) 90%,
+    var(--guided-white)
+  );
+  --aomi-muted: color-mix(in srgb, var(--aomi-fg) 82%, var(--aomi-border));
+  --aomi-bg: var(--guided-white);
+  --aomi-raised: var(--guided-white);
+  --aomi-well: var(--guided-white);
+  --aomi-border: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 32%,
+    var(--aomi-on-band)
+  );
+  --aomi-hover: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 8%,
+    var(--aomi-on-band)
+  );
+  --aomi-action-primary: var(--aomi-fg);
+  --aomi-action-primary-hover: color-mix(
+    in srgb,
+    var(--aomi-fg) 88%,
+    var(--guided-white)
+  );
+  --aomi-action-ink: var(--guided-white);
+  --aomi-action-tonal: var(--guided-white);
+  --aomi-action-tonal-ink: var(--aomi-fg);
+  --aomi-action-ghost-hover: color-mix(
+    in srgb,
+    var(--guided-white) 40%,
+    transparent
+  );
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -45,14 +79,20 @@
   max-width: 88rem;
   flex: 1 0 auto;
   margin-inline: auto;
-  padding: clamp(2rem, 9vh, 7rem) clamp(1rem, 4vw, 2.5rem) 2rem;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(1.5rem, 5.5vh, 4rem);
+  /* Leaves room for the guest's actions above the message box. */
+  gap: clamp(0.75rem, 2.5dvh, 2rem);
   text-align: center;
   color: var(--guided-ink, currentColor);
   animation: aomi-guided-in 0.5s both;
+}
+@media (max-width: 500px) {
+  .aomi-guided {
+    padding-inline: 0;
+  }
 }
 @keyframes aomi-guided-in {
   from {
@@ -64,7 +104,7 @@
   max-width: 22em;
   font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
   font-weight: 400;
-  font-size: clamp(1.875rem, min(5.4cqi, 8.4vh), 5.25rem);
+  font-size: clamp(1.5rem, min(5cqi, 5dvh), 4.5rem);
   line-height: 1.12;
   letter-spacing: -0.025em;
   text-wrap: balance;
@@ -84,6 +124,115 @@
   box-shadow: 0 0 clamp(1rem, 9vh, 6rem) 0.5vh
     color-mix(in srgb, var(--guided-white) 40%, transparent);
 }
+/* The first page: the question on top, the lines through the middle, the
+   stories and the message box at the bottom. */
+.aui-ideas {
+  flex: 1 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: clamp(0rem, 9dvh - 3.5rem, 4.5rem);
+  text-align: center;
+  color: var(--guided-ink);
+  container-type: inline-size;
+}
+.aui-ideas-note {
+  margin: clamp(0.5rem, 1.6dvh, 1rem) auto 0;
+  max-width: 38rem;
+  font-size: clamp(1rem, 1.35cqi, 1.3125rem);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+/* Paged onboarding: one exchange to a page. */
+.aui-paged {
+  flex: 1 0 auto;
+  min-height: 100%;
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+}
+.aui-paged-spacer {
+  flex: 1 1 0;
+}
+
+.aomi-guided-page .aui-paged:has(.aomi-guided) {
+  width: min(100%, 76rem);
+  --thread-max-width: 76rem;
+}
+
+/* A question: its words, its choices and the buttons under them. */
+.aui-guided-form {
+  text-align: center;
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 1rem;
+}
+.aui-guided-form p {
+  margin: 0;
+  font-size: calc(var(--guided-rem) * 1.0625);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+/* Quiet buttons can lie on the pale keys, so white needs a darker blue. */
+.aui-guided-form button[data-variant="ghost"] {
+  --aomi-action-tonal-ink: var(--guided-white);
+  --aomi-action-ghost-hover: color-mix(
+    in srgb,
+    var(--guided-shade) 62%,
+    transparent
+  );
+  --aomi-action-tonal-hover: color-mix(
+    in srgb,
+    var(--guided-shade) 75%,
+    transparent
+  );
+  background: color-mix(in srgb, var(--guided-shade) 48%, transparent);
+}
+.aui-guided-form button[data-variant="ghost"]:hover {
+  background: var(--aomi-action-ghost-hover);
+}
+.aui-guided-form input {
+  max-width: 13rem;
+  border-radius: 0.5rem;
+  background: var(--aomi-bg);
+  padding: 0.5rem;
+}
+.aui-guided-form .aomi-guided-option[aria-pressed="true"] {
+  background: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 16%,
+    var(--aomi-on-band)
+  );
+  box-shadow: inset 0 0 0 var(--aomi-ring-width) var(--aomi-brand-blue);
+}
+.aui-guided-details {
+  margin-bottom: 0.75rem;
+  text-align: left;
+}
+.aui-guided-details > summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.aui-guided-details[open] {
+  background: var(--aomi-bg);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.aomi-guided-body .aui-md {
+  min-width: 0;
+  width: 100%;
+}
+.aomi-guided-body .aui-md > div[role="group"] {
+  padding-bottom: 0;
+}
+/* Show the other ideas once the guest chooses to keep exploring. */
+.aomi-guided-body:has(.aui-guest-invite) .aui-more-ideas {
+  display: none;
+}
+
 /* Choices */
 .aomi-guided-options {
   width: 100%;

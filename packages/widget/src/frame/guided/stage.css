@@ -113,31 +113,9 @@
   cursor: default;
   opacity: 0.6;
 }
-.aomi-guided-link {
-  appearance: none;
-  min-height: calc(var(--guided-rem) * 3);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: 500 var(--guided-rem) / 1.35 var(--font-geist-sans, sans-serif);
-  text-decoration: underline transparent 1px;
-  text-underline-offset: 0.3em;
-  cursor: pointer;
-}
-.aomi-guided-link:hover {
-  text-decoration-color: currentColor;
-}
-:is(
-  .aomi-guided-act,
-  .aomi-guided-link,
-  .aomi-guided-meta :is(a, button)
-):focus-visible {
+:is(.aomi-guided-act, .aomi-guided-meta :is(a, button)):focus-visible {
   outline: 2px solid var(--guided-ink, currentColor);
   outline-offset: 3px;
-}
-.aomi-guided-link:focus-visible {
-  border-radius: 0.5rem;
 }
 .aomi-guided-in {
   animation: aomi-guided-rise 0.7s 0.1s both;
@@ -147,11 +125,6 @@
     opacity: 0;
     transform: translateY(0.5rem);
   }
-}
-
-/* What follows the dial lies on the pale planet. */
-.aomi-guided-stories + * {
-  color: var(--guided-text);
 }
 
 /* Stories on the dial */
@@ -181,8 +154,7 @@
   font-weight: 500;
   line-height: 1.5;
 }
-.aomi-guided-meta b,
-.aomi-guided-figure {
+.aomi-guided-meta b {
   font-family: var(--font-geist-mono, monospace);
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -568,6 +540,7 @@
 }
 .aomi-guided-stage .aui-exchange {
   position: relative;
+  flex: none;
   width: var(--guided-w);
   margin-inline: calc((100% - var(--guided-w)) / 2);
   padding-block: var(--guided-lead) 1.5rem;

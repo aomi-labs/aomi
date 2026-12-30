@@ -1,5 +1,6 @@
 /* The working trace on the blue page. It is the ordinary trace in its own
-   words column: only its ink, its wells and its place change here. */
+   words column, with the white ink of the page it stands on. Only its wells
+   and its place change here. */
 .aomi-guided[data-kind="trace"] {
   flex: none;
 }
@@ -35,18 +36,13 @@
 
 .aomi-guided-stage .aomi-guided-trace {
   --aomi-bg: transparent;
-  --aomi-fg: var(--guided-white);
   --aomi-muted: color-mix(
     in srgb,
     var(--guided-white) 65%,
     var(--guided-on-sky)
   );
   --aomi-muted-soft: var(--aomi-muted);
-  --aomi-muted-strong: var(--guided-white);
-  --aomi-danger: var(--guided-white);
   --aomi-accent: var(--guided-white);
-  --aomi-accent-strong: var(--guided-white);
-  --aomi-ring: var(--guided-white);
   --aomi-border: color-mix(in srgb, var(--guided-white) 32%, transparent);
   /* Wells are darker than the sky, so white words on them stay clear. */
   --aomi-surface: color-mix(in srgb, var(--guided-shade) 34%, transparent);
@@ -55,12 +51,9 @@
   --aomi-hover: color-mix(in srgb, var(--guided-shade) 50%, transparent);
   --aomi-fill-hover: color-mix(in srgb, var(--guided-shade) 60%, transparent);
   /* Markdown in a note takes these. */
-  --foreground: var(--guided-white);
-  --primary: var(--guided-white);
   --muted: color-mix(in srgb, var(--guided-shade) 68%, transparent);
   --muted-foreground: var(--aomi-muted);
   --border: var(--aomi-border);
-  color: var(--guided-white);
 }
 /* The logo that works stands in the first line. */
 .aomi-guided-stage .aui-working-trace-header .aui-living-mark {
@@ -101,10 +94,23 @@
   outline-offset: 2px;
   box-shadow: none;
 }
-.aomi-guided-trace > .aomi-guided-link {
-  text-decoration-color: currentColor;
+/* Stop */
+.aomi-guided-link {
+  appearance: none;
+  min-height: calc(var(--guided-rem) * 3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 var(--guided-rem) / 1.35 var(--font-geist-sans, sans-serif);
+  text-decoration: underline currentColor 1px;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
 }
-.aomi-guided-trace > .aomi-guided-link:disabled {
+.aomi-guided-link:focus-visible {
+  border-radius: 0.5rem;
+}
+.aomi-guided-link:disabled {
   cursor: default;
   text-decoration-color: transparent;
 }
