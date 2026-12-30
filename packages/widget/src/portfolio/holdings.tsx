@@ -63,14 +63,14 @@ export function Holdings({
   items,
   shared = true,
   label,
-  returnKey,
+  picked,
 }: {
   items: readonly Holding[];
   /** What the rows are, for a list long enough to scroll. */
   label: string;
   shared?: boolean;
-  /** The row that takes focus when the person comes back to the list. */
-  returnKey?: string;
+  /** The row the popup shows now. */
+  picked?: string;
 }) {
   // A share of net value is misleading for incomplete or negative balances.
   const total = items.reduce<number | null>(
@@ -98,12 +98,13 @@ export function Holdings({
             <Row
               key={key}
               type={onSelect ? "button" : undefined}
-              data-page-focus={key === returnKey || undefined}
+              data-picked={key === picked || undefined}
+              aria-pressed={onSelect && key === picked}
               onClick={onSelect}
               className={cn(
                 "group relative isolate flex w-full items-center gap-3 py-2.5 text-left",
                 onSelect &&
-                  "before:rounded-control hover:before:bg-aomi-hover focus-visible:before:ring-aomi-ring outline-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 before:transition-colors focus-visible:before:ring-2",
+                  "before:rounded-control hover:before:bg-aomi-hover data-picked:before:bg-aomi-hover focus-visible:before:ring-aomi-ring outline-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 before:transition-colors focus-visible:before:ring-2",
               )}
             >
               {mark}

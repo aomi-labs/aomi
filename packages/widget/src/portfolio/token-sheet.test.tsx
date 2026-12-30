@@ -208,12 +208,11 @@ describe("token sheet", () => {
     expect(wallets.queryByText(/Arbitrum/)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "7d" }));
     click(/^Safe/);
-    expect(
-      screen.getByRole("button", { name: "Back to holdings" }),
-    ).toHaveFocus();
-    expect(screen.getByRole("radio", { name: "7d" })).toBeChecked();
-    // One wallet on two networks: a row for each.
-    const held = region("Where you hold it");
+    // The list stays; the wallet's networks take the place of the chart.
+    const picked = wallets.getByRole("button", { name: /^Safe/ });
+    expect(picked).toHaveAttribute("aria-pressed", "true");
+    expect(wallets.getAllByRole("button")).toHaveLength(3);
+    const held = region("Networks");
     expect(held.getByText("Base")).toBeVisible();
     expect(held.getByText("Arbitrum")).toBeVisible();
     expect(held.queryByRole("button")).toBeNull();
@@ -226,7 +225,13 @@ describe("token sheet", () => {
       safe.id,
     );
     click("Back to holdings");
-    expect(screen.getByRole("button", { name: /^Safe/ })).toHaveFocus();
+    expect(picked).toHaveFocus();
+    expect(screen.queryByRole("region", { name: "Networks" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "7d" })).toBeChecked();
+    // A second click on the wallet leads back as well.
+    fireEvent.click(picked);
+    fireEvent.click(picked);
+    expect(screen.getByText("Balance")).toBeVisible();
     click("Ask Aomi");
     expect(onAsk).toHaveBeenLastCalledWith(group, undefined, undefined);
   });

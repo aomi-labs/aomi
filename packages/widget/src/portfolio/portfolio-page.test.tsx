@@ -229,13 +229,8 @@ describe("one lending market in two wallets", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByText("50%")).toHaveLength(2);
     click(/^MetaMask/);
-    expect(
-      screen.queryByRole("region", { name: "Where you hold it" }),
-    ).toBeNull();
+    expect(within(dialog).getAllByText("50%")).toHaveLength(2);
     expect(screen.getByRole("dialog")).toBe(dialog);
-    expect(
-      screen.getByRole("button", { name: "Back to holdings" }),
-    ).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
     click("Back to holdings");
     expect(screen.getByRole("dialog")).toBe(dialog);

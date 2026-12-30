@@ -293,7 +293,7 @@ const heldAmount = (amount: number | null, symbol: string) =>
  * each of them. */
 function tokenHoldings(
   { wallets, rows, chains, symbol }: TokenGroup,
-  onPick: (wallet: string) => void,
+  onPick?: (wallet: string) => void,
 ): Holding[] {
   const [only] = wallets;
   if (only && wallets.length === 1) {
@@ -338,7 +338,7 @@ function tokenHoldings(
           <ChainMarks chains={own.chains.map(({ chain }) => chain)} />
         </span>
       ),
-      onSelect: () => onPick(held.wallet.id),
+      onSelect: onPick && (() => onPick(held.wallet.id)),
     };
   });
 }
@@ -359,31 +359,29 @@ export function TokenSheet({
   onAsk: (group: TokenGroup, text?: string, walletId?: string) => void;
   onClose: () => void;
 }) {
-  const [returnTo, setReturnTo] = useState<string>();
   const [picked, setPicked] = useState<string>();
   const selected = picked
     ? tokenGroups(all.rows.filter((row) => row.wallet.id === picked))[0]
     : undefined;
   const group = selected ?? all;
-  const [holder] = group.wallets;
-  const onBack = () => {
-    setReturnTo(picked);
-    setPicked(undefined);
-  };
-  const { symbol, price, usd } = group;
+  const [holder] = selected?.wallets ?? [];
+  // A wallet's networks take the place of the chart, which is the same for all.
+  const networks =
+    selected && selected.chains.length > 1 ? tokenHoldings(selected) : null;
+  const { price, usd } = group;
   const observed =
-    oldest(group.rows.map(({ token }) => token.updated_at)) ?? balancesAt;
+    oldest(all.rows.map(({ token }) => token.updated_at)) ?? balancesAt;
   const onChain = walletGroup(group);
   const linked = onChain?.rows.filter(isAccountHolding) ?? [];
   const target =
     linked.length === group.rows.length ? group : tokenGroups(linked)[0];
-  const priced = onChain?.rows.find(({ token }) => token.price)?.token;
+  const priced = walletGroup(all)?.rows.find(({ token }) => token.price)?.token;
   const asset = priced ? deploymentKey(priced) : null;
   const percent = price?.change_24h;
   const day = usd !== null && percent != null ? dayChange(usd, percent) : null;
   const share =
-    usd !== null && total && total > 0 && !onTestnet(group)
-      ? usd / total
+    all.usd !== null && total && total > 0 && !onTestnet(all)
+      ? all.usd / total
       : null;
   return (
     <DetailSheet
@@ -391,13 +389,13 @@ export function TokenSheet({
       mark={
         <TokenMark
           icon={all.icon}
-          symbol={symbol}
+          symbol={all.symbol}
           className="size-6 shrink-0"
         />
       }
       title={all.symbol}
       description={all.name && all.name !== all.symbol ? all.name : "Token"}
-      picked={!!picked}
+      picked={picked}
       onClose={onClose}
       onAsk={
         picked && !selected ? undefined : () => onAsk(group, undefined, picked)
@@ -416,13 +414,16 @@ export function TokenSheet({
       }
     >
       <DetailColumns
+        picked={picked}
         aside={
           <>
             <DetailSection title="Where you hold it">
               <Holdings
                 label="Where you hold it"
-                items={tokenHoldings(group, setPicked)}
-                returnKey={returnTo}
+                items={tokenHoldings(all, (wallet) =>
+                  setPicked(wallet === picked ? undefined : wallet),
+                )}
+                picked={picked}
               />
             </DetailSection>
             <DetailSection title="Details">
@@ -438,27 +439,30 @@ export function TokenSheet({
                 {observed != null && (
                   <Fact label="Updated">{ago(observed)}</Fact>
                 )}
-                <Contracts group={group} />
+                <Contracts group={all} />
               </div>
             </DetailSection>
           </>
         }
       >
-        {picked && (
-          <BackToHoldings onBack={onBack}>
-            {selected && holder ? (
-              <WalletLabel
-                wallet={holder.wallet}
-                address={holder.address}
-                mark={14}
-              />
-            ) : (
-              "This wallet no longer holds it"
-            )}
-          </BackToHoldings>
-        )}
         <Hero
-          label="Balance"
+          label={
+            picked ? (
+              <BackToHoldings onBack={() => setPicked(undefined)}>
+                {holder ? (
+                  <WalletLabel
+                    wallet={holder.wallet}
+                    address={holder.address}
+                    mark={14}
+                  />
+                ) : (
+                  "This wallet no longer holds it"
+                )}
+              </BackToHoldings>
+            ) : (
+              "Balance"
+            )
+          }
           value={usd === null ? "Not priced" : formatUsd(usd)}
           note={groupAmount(group)}
           sideLabel="Last 24h"
@@ -480,13 +484,21 @@ export function TokenSheet({
             )
           }
         />
+        {networks && (
+          <DetailSection title="Networks">
+            <Holdings label="Networks" items={networks} />
+          </DetailSection>
+        )}
         {asset && (
-          <PriceHistory
-            key={asset}
-            group={group}
-            asset={asset}
-            load={history}
-          />
+          // Kept while it is out of sight, with the span it shows.
+          <div className={networks ? "hidden" : "contents"}>
+            <PriceHistory
+              key={asset}
+              group={all}
+              asset={asset}
+              load={history}
+            />
+          </div>
         )}
       </DetailColumns>
     </DetailSheet>

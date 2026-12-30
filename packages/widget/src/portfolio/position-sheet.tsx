@@ -257,7 +257,6 @@ export function MarketSheet({
     key: string;
     walletId?: string;
   } | null>(wallets.length === 1 ? { key: first.position.key } : null);
-  const [returnKey, setReturnKey] = useState<string>();
   const member = wallets.find((row) => row.position.key === selected?.key);
   const picked = !!selected && (!member || wallets.length > 1);
   const rows = member ? [member] : wallets;
@@ -271,24 +270,20 @@ export function MarketSheet({
       description={
         <PositionDescription position={first.position} names={names} />
       }
-      picked={picked}
+      picked={picked ? selected.key : undefined}
       onAsk={selected && !member ? undefined : () => ask(rows)}
       actions={positionActions(rows, ask)}
       onClose={onClose}
     >
       <PositionBody
-        // A pool, a vault or a loan is one market; its yield is every wallet's.
+        all={group}
         group={member ? positionGroups([member])[0]! : group}
+        picked={picked ? selected.key : undefined}
         names={names}
         details={details}
         back={
           picked && (
-            <BackToHoldings
-              onBack={() => {
-                setReturnKey(selected?.key);
-                setSelected(null);
-              }}
-            >
+            <BackToHoldings onBack={() => setSelected(null)}>
               {member ? (
                 <WalletLabel
                   wallet={member.wallet}
@@ -301,8 +296,9 @@ export function MarketSheet({
             </BackToHoldings>
           )
         }
-        returnKey={returnKey}
-        onPick={(key, walletId) => setSelected({ key, walletId })}
+        onPick={(key, walletId) =>
+          setSelected(picked && key === selected.key ? null : { key, walletId })
+        }
       />
     </DetailSheet>
   );
@@ -328,25 +324,32 @@ function Title({
 }
 
 function PositionBody({
+  all,
   group,
+  picked,
   names,
   details: loadDetails,
   back,
-  returnKey,
   onPick,
 }: {
+  /** The market in every wallet, which the second column describes. */
+  all: PositionGroup;
+  /** What the first column shows: all of it, or one wallet's. */
   group: PositionGroup;
+  picked?: string;
   names: ReadonlyMap<string, string>;
   details: LoadDetails;
   back: ReactNode;
-  returnKey?: string;
   onPick: (key: string, walletId: string) => void;
 }) {
   const { wallets, legs, usd } = group;
   const [row] = wallets;
   const { position } = row;
-  const { key, kind, range } = position;
+  const { kind, range } = position;
+  // A pool, a vault or a loan is one market; its yield is every wallet's.
+  const { key } = all.wallets[0].position;
   const one = wallets.length === 1;
+  const several = all.wallets.length > 1;
 
   const readDetails = useCallback(
     (span: PriceHistorySpan) => loadDetails(key, span),
@@ -372,10 +375,9 @@ function PositionBody({
   const claim = kind === "claim" ? claimLegs(legs) : null;
   const claims = !!claim && claim.ready.length + claim.waiting.length > 0;
 
-  const side = (roles: string[]) =>
-    legs.filter((leg) => roles.includes(leg.role) && leg.raw !== "0");
+  const side = (roles: string[], of = legs) =>
+    of.filter((leg) => roles.includes(leg.role) && leg.raw !== "0");
   const held = side(["underlying", "staked"]);
-  const extra = side(EARNED);
   const assets = (of: readonly PortfolioLeg[]) => (
     <Assets kind={kind} legs={of} />
   );
@@ -384,7 +386,16 @@ function PositionBody({
   const special = charted || !!perp || !!prices || claims;
   // One asset and its amount are named beside the value already.
   const named = charted && held.length === 1 ? held[0] : undefined;
-  const beside = perp || claims ? [] : named ? extra : special ? legs : [];
+  const beside =
+    perp || claims
+      ? []
+      : named
+        ? side(EARNED, all.legs)
+        : special
+          ? all.legs
+          : [];
+  // One wallet's assets take the place of the chart, which is the same for all.
+  const swapped = several && one && charted && !named;
 
   const main = (() => {
     if (claim && claims) {
@@ -393,7 +404,9 @@ function PositionBody({
       const value = claim.ready.length ? now : later;
       return (
         <Hero
-          label={claim.ready.length ? "Ready to claim" : "Still waiting"}
+          label={
+            back || (claim.ready.length ? "Ready to claim" : "Still waiting")
+          }
           value={value === null ? "Not priced" : formatUsd(value)}
           note={shown.length === 1 ? legAmount(shown[0]!) : undefined}
           sideLabel="Still waiting"
@@ -418,11 +431,12 @@ function PositionBody({
     return (
       <Hero
         label={
-          kind === "vault"
+          back ||
+          (kind === "vault"
             ? "Deposited value"
             : position.perp
               ? "Position equity"
-              : "Net position"
+              : "Net position")
         }
         value={usd === null ? "Not priced" : formatUsd(usd)}
         note={
@@ -461,16 +475,29 @@ function PositionBody({
   const fact = (show: string | null | undefined) =>
     read.loading ? <LoadingLine /> : (show ?? null);
   const liquidation = one ? liquidationPrice(position) : null;
+  const safety = factor != null && (
+    <Health factor={factor}>
+      <div className="divide-aomi-border-soft divide-y tabular-nums">
+        {liquidation && <Liquidation {...liquidation} />}
+        {health?.debt_to_supply != null && (
+          <Fact label="Debt / supply">
+            {formatPercent(health.debt_to_supply)}
+          </Fact>
+        )}
+      </div>
+    </Health>
+  );
   return (
     <DetailColumns
+      picked={picked}
       aside={
         <>
-          {!one && (
+          {several && (
             <DetailSection title="Where you hold it">
               <Holdings
                 label="Where you hold it"
-                returnKey={returnKey}
-                items={wallets.map((held) => {
+                picked={picked}
+                items={all.wallets.map((held) => {
                   const state = positionState(held.position);
                   const own = held.position.legs.filter(
                     (leg) => leg.sign !== 0 && leg.raw !== "0",
@@ -491,29 +518,22 @@ function PositionBody({
               />
             </DetailSection>
           )}
-          {factor != null && (
-            <Health factor={factor}>
-              <div className="divide-aomi-border-soft divide-y tabular-nums">
-                {liquidation && <Liquidation {...liquidation} />}
-                {health?.debt_to_supply != null && (
-                  <Fact label="Debt / supply">
-                    {formatPercent(health.debt_to_supply)}
-                  </Fact>
-                )}
-              </div>
-            </Health>
-          )}
+          {!several && safety}
           {beside.length > 0 && assets(beside)}
           {facts?.backing && <Backing backing={facts.backing} />}
           {position.perp && <Funding perp={position.perp} />}
-          <PositionDetails group={group} names={names} facts={facts} />
+          <PositionDetails
+            group={group}
+            listed={several}
+            names={names}
+            facts={facts}
+          />
         </>
       }
     >
-      {back}
       {main}
       {usd === null && one && <Unpriced position={position} />}
-      {charted && (
+      {charted && !swapped && (
         <HistoryBlock
           read={read}
           points={read.shown?.value.yield?.points ?? []}
@@ -532,8 +552,9 @@ function PositionBody({
         <PoolRange range={prices} exact={range?.bin_step_bps != null} />
       )}
       {claims && <Claims legs={legs} />}
-      {!special && assets(legs)}
-      {YIELDING.includes(kind) && (
+      {(!special || swapped) && assets(legs)}
+      {several && safety}
+      {!swapped && YIELDING.includes(kind) && (
         <Figures
           className={charted ? undefined : "mt-0"}
           items={[
@@ -605,10 +626,13 @@ const Address = ({ value, label }: { value: string; label: string }) => (
 
 function PositionDetails({
   group: { wallets, legs, usd },
+  listed,
   names,
   facts,
 }: {
   group: PositionGroup;
+  /** The wallets have a list of their own. */
+  listed: boolean;
   names: ReadonlyMap<string, string>;
   facts: PortfolioDetails | null;
 }) {
@@ -628,7 +652,7 @@ function PositionDetails({
   return (
     <DetailSection title="Details">
       <div className="divide-aomi-border-soft divide-y tabular-nums">
-        {one && <WalletFact holder={row} />}
+        {!listed && <WalletFact holder={row} />}
         {perp && exchange && (
           <Fact label="Exchange">
             <PackageLabel id={position.package} names={names} />

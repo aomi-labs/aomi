@@ -1,7 +1,13 @@
 "use client";
 
 import { SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { cn } from "@/lib/cn";
 import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
@@ -33,6 +39,7 @@ export function DetailSection({
   );
 }
 
+/** Names the wallet the first column shows, and leads back to all of them. */
 export function BackToHoldings({
   onBack,
   children,
@@ -43,11 +50,16 @@ export function BackToHoldings({
   return (
     <button
       type="button"
-      data-page-focus
-      onClick={onBack}
-      title="Back to holdings"
+      onClick={({ currentTarget }) => {
+        // This button goes away; its row in the list takes the focus.
+        currentTarget
+          .closest("[role=dialog]")
+          ?.querySelector<HTMLElement>("[data-picked]")
+          ?.focus();
+        onBack();
+      }}
       aria-label="Back to holdings"
-      className="type-meta text-aomi-muted hover:text-aomi-fg rounded-control group -my-1 flex min-h-8 min-w-0 items-center gap-1 self-start transition-colors"
+      className="hover:text-aomi-fg rounded-control group relative flex min-w-0 items-center gap-1 transition-colors after:absolute after:-inset-2"
     >
       <CaretLeftIcon
         aria-hidden
@@ -66,7 +78,7 @@ export function Hero({
   sideLabel,
   side,
 }: {
-  label: string;
+  label: ReactNode;
   value: string;
   note?: ReactNode;
   sideLabel?: string;
@@ -145,20 +157,48 @@ export function Figures({
   );
 }
 
-/** Two columns from 768px, one below it. */
+/** Two columns from 768px, one below it. With one wallet `picked` the first
+ * column shows that wallet at the height the popup already had. */
 export function DetailColumns({
   children,
   aside,
+  picked,
 }: {
   children: ReactNode;
   aside: ReactNode;
+  picked?: string;
 }) {
+  const main = useScrollEdges<HTMLDivElement>(!!picked, picked);
   const side = useScrollEdges<HTMLDivElement>(true);
+  const columns = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const el = columns.current;
+    if (picked || !el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [picked]);
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-8">
-      <div className="flex min-w-0 flex-col gap-6">{children}</div>
+    <div
+      ref={columns}
+      style={{ "--height": height + "px" } as CSSProperties}
+      className={cn(
+        "grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-8",
+        picked && height && "md:h-(--height) md:grid-rows-[minmax(0,1fr)]",
+      )}
+    >
+      {/* The room at a column's sides keeps focus rings whole. */}
+      <div
+        ref={main}
+        className={cn(
+          "-mx-2 flex min-h-0 min-w-0 flex-col px-2",
+          picked && "md:overflow-y-auto",
+        )}
+      >
+        <div className="flex shrink-0 grow flex-col gap-6">{children}</div>
+      </div>
       <div className="border-aomi-border grid min-w-0 max-md:border-t max-md:pt-5 md:border-l md:pl-6">
-        {/* Its room at the sides keeps focus rings whole. */}
         <div ref={side} className="min-h-0 md:-mr-2 md:overflow-y-auto md:px-2">
           <div className="flex flex-col gap-6">{aside}</div>
         </div>
@@ -216,8 +256,8 @@ export function DetailSheet({
   mark: ReactNode;
   title: ReactNode;
   description: ReactNode;
-  /** One of several wallets is open. */
-  picked: boolean;
+  /** The one of several wallets that is shown. */
+  picked?: string;
   children: ReactNode;
   actions?: ReactNode;
   onAsk?: () => void;
@@ -225,11 +265,9 @@ export function DetailSheet({
 }) {
   const body = useScrollEdges<HTMLDivElement>(true);
   useEffect(() => {
-    // The control that takes focus: "Back" at the top, or the row left from.
-    body.current
-      ?.querySelector("[data-page-focus]")
-      ?.scrollIntoView?.({ block: "nearest" });
-  }, [picked]);
+    // On a phone the list is below what it changes.
+    if (picked) body.current?.scrollTo?.({ top: 0 });
+  }, [picked, body]);
   return (
     <SheetStack size="large" fullMobile onClose={onClose}>
       <SheetHeader
@@ -239,7 +277,7 @@ export function DetailSheet({
         description={description}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-clip">
-        <SheetPage depth={picked ? 1 : 0}>
+        <SheetPage depth={0}>
           <div
             ref={body}
             data-testid={`portfolio-${kind}-sheet`}
