@@ -119,6 +119,25 @@ async function setup(initialState: "complete" | "interrupted" = "complete") {
 }
 
 describe("ClientSession durable conversation intents", () => {
+  it("keeps a continuation read-only for a single submission", async () => {
+    const { session, start } = await setup();
+    const state = { ext: { other: 1 } };
+    session.syncRuntimeOptions({ getUserState: () => state });
+    const pending = deferred<EventPage>();
+    start.mockReturnValue(pending.promise);
+    const continued = session.sendAsync(revisedText, {
+      onboardingContinue: true,
+    });
+    await expect(session.sendAsync(revisedText)).rejects.toThrow("already");
+    pending.resolve(acceptedBranch("edit"));
+    await continued;
+    expect(start.mock.calls[0]![0].userState?.ext).toEqual({
+      other: 1,
+      onboardingContinue: true,
+    });
+    expect(state.ext).toEqual({ other: 1 });
+  });
+
   it("starts a turn for the configured agent", async () => {
     const { session, start } = await setup();
     start.mockResolvedValue(acceptedBranch("edit"));

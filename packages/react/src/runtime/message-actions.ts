@@ -54,6 +54,14 @@ export function messageActions({
   };
   const onNew = async (message: AppendMessage) => {
     const text = textContent(message.content);
+    // A failed read-only continuation must never become unmarked composer text.
+    if (message.runConfig?.custom?.aomiOnboardingContinue === true) {
+      if (text.trim())
+        await submit(text, { onboardingContinue: true }, () =>
+          unavailable("Couldn't continue the read-only check."),
+        );
+      return;
+    }
     if (text.trim())
       await submit(
         appendCapabilityHints(

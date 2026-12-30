@@ -1,3 +1,8 @@
+import { createElement, type ReactNode } from "react";
+import {
+  createSheetChannel,
+  SheetChannelContext,
+} from "../picker/picker-context";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -486,7 +491,7 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(signMessageAsync).not.toHaveBeenCalled();
   });
 
-  it.each(["ready", "delayed", "stale"])(
+  it.each(["ready", "delayed", "stale", "cancelled"])(
     "Privy guest login, token %s",
     async (token) => {
       const credential: AomiAccountCredential = {
@@ -515,6 +520,10 @@ describe("useAomiBackendAccountRuntime", () => {
         return { status: "linked", account: owner };
       });
       let authenticated = false;
+      let modalOpen = false;
+      const channel = createSheetChannel();
+      const confirm = vi.fn();
+      channel.providerLogin = confirm;
       const getCredential = vi.fn().mockResolvedValue(credential);
       if (token === "delayed") getCredential.mockResolvedValueOnce(null);
       if (token === "stale") {
@@ -530,21 +539,40 @@ describe("useAomiBackendAccountRuntime", () => {
           ),
         );
       }
-      const { result, rerender } = renderHook(() =>
-        useAomiBackendAccountRuntime({
-          enabled: true,
-          baseUrl: "http://localhost:3000",
-          auth: {
-            status: authenticated ? "authenticated" : "unauthenticated",
-            provider: "privy",
-            subject: authenticated ? "privy-user" : undefined,
-            getCredential,
-          } as never,
-          evm: { accounts: () => [] } as never,
-        }),
+      const { result, rerender } = renderHook(
+        () =>
+          useAomiBackendAccountRuntime({
+            enabled: true,
+            baseUrl: "http://localhost:3000",
+            auth: {
+              status: authenticated ? "authenticated" : "unauthenticated",
+              provider: "privy",
+              subject: authenticated ? "privy-user" : undefined,
+              getCredential,
+              modalOpen,
+              login: vi.fn(async () => {}),
+            } as never,
+            evm: { accounts: () => [] } as never,
+          }),
+        {
+          wrapper: ({ children }: { children: ReactNode }) =>
+            createElement(
+              SheetChannelContext.Provider,
+              { value: channel },
+              children,
+            ),
+        },
       );
 
       await waitFor(() => expect(result.current.guest).toBe(true));
+      await act(async () => {
+        await result.current.loginProvider?.("social-login:privy");
+      });
+      modalOpen = true;
+      rerender();
+      modalOpen = false;
+      if (token === "cancelled") rerender();
+      expect(confirm).not.toHaveBeenCalled();
       authenticated = true;
       rerender();
 
@@ -558,6 +586,9 @@ describe("useAomiBackendAccountRuntime", () => {
       );
       expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
       await waitFor(() => expect(result.current.user?.id).toBe("real-user"));
+      if (token === "cancelled" || token === "stale")
+        expect(confirm).not.toHaveBeenCalled();
+      else expect(confirm).toHaveBeenCalledExactlyOnceWith("real-user");
       if (token === "delayed")
         expect(client.exchangeProviderCredential).toHaveBeenCalledOnce();
     },

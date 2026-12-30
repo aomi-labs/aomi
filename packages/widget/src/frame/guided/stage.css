@@ -1,0 +1,805 @@
+/* The blue onboarding page: the stage, the dial, the wait and the answer.
+   Sizes come from --guided-rem, which grows a little on large screens, and
+   from the page's own width and height, never from the window's. */
+@property --guided-rem {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+
+.aomi-guided-stage {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  color: var(--guided-ink);
+}
+.aomi-guided-stage,
+.aomi-guided[data-layout="split"] {
+  --guided-w: var(--guided-width, 100vw);
+  --guided-h: var(--guided-height, 100vh);
+  --guided-rem: clamp(
+    16px,
+    min(var(--guided-w) * 0.0071, var(--guided-h) * 0.0142),
+    22px
+  );
+  --guided-pad: clamp(
+    var(--guided-rem) * 1.25,
+    var(--guided-w) * 0.05,
+    var(--guided-rem) * 6
+  );
+  /* The left edge of the bar. A page of the talk has its own, further in. */
+  --guided-side: max(
+    var(--guided-pad),
+    var(--guided-w) / 2 - var(--guided-rem) * 44
+  );
+  --guided-h1: clamp(
+    var(--guided-rem) * 2.5,
+    min(var(--guided-w) * 0.047, var(--guided-h) * 0.092),
+    var(--guided-rem) * 4.45
+  );
+  --guided-body: calc(var(--guided-rem) * 1.125);
+  --guided-small: calc(var(--guided-rem) * 0.9375);
+  --guided-serif: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
+}
+.aomi-guided-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+}
+.aomi-guided-canvas > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.aomi-guided-canvas > canvas[hidden] {
+  display: none;
+}
+/* The bar: see-through, on the same left edge as the words. */
+.aomi-guided-stage > header {
+  padding-inline: var(--guided-side);
+  color: var(--guided-ink);
+}
+@media (max-width: 480px) {
+  .aomi-guided-stage > header {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* Words */
+.aomi-guided-headline {
+  margin: 0;
+  font-family: var(--guided-serif);
+  font-size: var(--guided-h1);
+  font-weight: 400;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.aomi-guided-headline[data-length="long"] {
+  font-size: calc(var(--guided-h1) * 0.8);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+.aomi-guided-headline[data-length="longer"] {
+  font-size: calc(var(--guided-h1) * 0.62);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+.aomi-guided-act {
+  appearance: none;
+  min-height: calc(var(--guided-rem) * 3);
+  padding: calc(var(--guided-rem) * 0.625) calc(var(--guided-rem) * 1.5);
+  border: 0;
+  border-radius: calc(var(--guided-rem) * 1.625);
+  background: var(--guided-white);
+  color: var(--guided-text);
+  font: 500 var(--guided-rem) / 1.35 var(--font-geist-sans, sans-serif);
+  text-wrap: balance;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.aomi-guided-act:hover:enabled {
+  background: var(--aomi-white);
+}
+.aomi-guided-act:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+:is(.aomi-guided-act, .aomi-guided-meta :is(a, button)):focus-visible {
+  outline: 2px solid var(--guided-ink, currentColor);
+  outline-offset: 3px;
+}
+.aomi-guided-in {
+  animation: aomi-guided-rise 0.7s 0.1s both;
+}
+@keyframes aomi-guided-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/* Stories on the dial */
+.aomi-guided-stories {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--guided-w);
+  margin-inline: calc((100% - var(--guided-w)) / 2);
+  color: var(--guided-ink);
+  font-weight: 450;
+}
+.aomi-guided-story {
+  width: min(var(--guided-rem) * 77, 100% - 2 * var(--guided-pad));
+  padding-top: clamp(8px, var(--guided-h) * 0.05, var(--guided-rem) * 5);
+  text-align: center;
+}
+.aomi-guided-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 calc(var(--guided-rem) * 1.125);
+  margin: calc(var(--guided-rem) * 1.25) 0 0;
+  font-size: var(--guided-rem);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.aomi-guided-meta b {
+  font-family: var(--font-geist-mono, monospace);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.aomi-guided-meta b {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* A long line reads as a sentence, so it takes the sentence face. */
+.aomi-guided-meta b[data-length] {
+  max-width: 60ch;
+  font-family: var(--font-geist-sans, sans-serif);
+  letter-spacing: normal;
+}
+.aomi-guided-meta b[data-length="longer"] {
+  font-size: var(--guided-small);
+}
+.aomi-guided-meta a {
+  color: inherit;
+  text-decoration: underline
+    color-mix(in srgb, var(--guided-white) 50%, transparent) 1px;
+  text-underline-offset: 0.22em;
+}
+.aomi-guided-meta a:hover {
+  text-decoration-color: currentColor;
+}
+/* How the news is doing: as tall as a story's line, so nothing moves. */
+.aomi-guided-note {
+  gap: 0 0.75rem;
+  font-size: var(--guided-small);
+  line-height: calc(var(--guided-rem) * 1.5);
+}
+.aomi-guided-note button {
+  position: relative;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+.aomi-guided-note button::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem;
+}
+.aomi-guided-story .aomi-guided-act {
+  margin-top: calc(var(--guided-rem) * 1.5);
+}
+.aomi-guided-dial {
+  position: relative;
+  flex: 1 0 calc(var(--guided-rem) * 14.38);
+  width: 100%;
+}
+/* A story beside the headline: only its words, outside the rings. The empty
+   <i> lies on the pearl that the canvas draws, so that can be pressed too. */
+.aomi-guided-card {
+  appearance: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+}
+.aomi-guided-card[data-side="left"] {
+  text-align: right;
+}
+.aomi-guided-card:disabled {
+  pointer-events: none;
+}
+.aomi-guided-card i {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(var(--guided-rem) * 3.25);
+  height: calc(var(--guided-rem) * 3.25);
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  transition: border-color 0.2s;
+}
+.aomi-guided-card:is(:hover, :focus-visible) i {
+  border-color: currentColor;
+}
+.aomi-guided-card:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 0.375rem;
+  border-radius: 0.5rem;
+}
+.aomi-guided-card span {
+  display: block;
+}
+.aomi-guided-card :is(em, b) {
+  display: block;
+  max-width: min(
+    var(--guided-w) / 2 - var(--guided-rem) * 2,
+    clamp(
+      var(--guided-rem) * 10.5,
+      var(--guided-w) * 0.18,
+      var(--guided-rem) * 18
+    )
+  );
+  overflow-wrap: break-word;
+}
+.aomi-guided-card em {
+  font: 400 calc(var(--guided-rem) * 1.5) / 1.16 var(--guided-serif);
+  letter-spacing: -0.02em;
+  text-decoration: underline transparent 1px;
+  text-underline-offset: 0.2em;
+  text-wrap: balance;
+  transition: text-decoration-color 0.2s;
+}
+.aomi-guided-card:hover em {
+  text-decoration-color: currentColor;
+}
+.aomi-guided-card em[data-length] {
+  font-size: calc(var(--guided-rem) * 1.25);
+  line-height: 1.2;
+}
+.aomi-guided-card b {
+  margin-top: calc(var(--guided-rem) * 0.375);
+  text-wrap: balance;
+  font: 500 var(--guided-small) / 1.4 var(--font-geist-mono, monospace);
+  letter-spacing: -0.02em;
+}
+.aomi-guided-card b[data-length] {
+  font-family: var(--font-geist-sans, sans-serif);
+  letter-spacing: normal;
+}
+/* The wait and the answer: every word on one left edge, the picture on the
+   right. One under the other when there is no room for two. */
+.aomi-guided[data-layout="split"] {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  width: var(--guided-w);
+  max-width: none;
+  margin-inline: calc((100% - var(--guided-w)) / 2);
+  padding: 0;
+  color: var(--guided-ink, currentColor);
+  font-weight: 450;
+  text-align: left;
+  animation: none;
+}
+/* A saved answer in an ordinary chat stays inside its own column. */
+.aomi-guided[data-layout="split"]:not(.aomi-guided-stage *) {
+  width: 100%;
+  margin-inline: 0;
+  --guided-ink: currentColor;
+  --guided-pad: 0px;
+  --guided-h1: clamp(1.75rem, 5.4cqi, 2.75rem);
+}
+.aomi-guided-split {
+  flex: 1;
+  min-width: 0;
+}
+.aomi-guided-words {
+  width: min(var(--guided-rem) * 47.5, 100% - 2 * var(--guided-pad));
+  margin-inline: auto;
+}
+.aomi-guided-split > :is(.aomi-guided-room, .aomi-guided-picture) {
+  height: clamp(16rem, var(--guided-h) * 0.4, 26rem);
+  margin: 1.5rem var(--guided-pad);
+}
+/* Its picture brings its own sky, because every line is white. */
+.aomi-guided-picture:not(.aomi-guided-stage *) {
+  padding: 1rem;
+  border-radius: 1.5rem;
+  background: linear-gradient(
+    155deg,
+    var(--guided-sky-deep),
+    var(--guided-sky)
+  );
+  color: var(--guided-white);
+}
+/* The picture */
+.aomi-guided-picture {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  margin: 0;
+}
+.aomi-guided-room {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+/* A picture outside a stage draws a little past its room, for its shadows. */
+.aomi-guided-room > .aomi-guided-canvas {
+  z-index: 0;
+}
+.aomi-guided-picture figcaption {
+  max-width: 35ch;
+  margin-inline: auto;
+  font-size: var(--guided-small, 0.9375rem);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+.aomi-guided-picture figcaption :is(b, span, time) {
+  display: block;
+}
+.aomi-guided-picture figcaption b {
+  font-family: var(--font-geist-mono, monospace);
+  font-size: calc(var(--guided-rem) * 1.5);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+/* Above a question the picture is one band, and the choices stay below. */
+.aomi-guided:not([data-layout]) > .aomi-guided-picture {
+  width: 100%;
+  max-width: 40rem;
+  height: clamp(9rem, 30vh, 18rem);
+}
+
+/* The answer */
+.aomi-guided-prose {
+  max-width: 48ch;
+  margin: calc(var(--guided-rem) * 1.25) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--guided-body);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.aomi-guided-prose[data-prose] li {
+  display: inline;
+}
+.aomi-guided-prose:not([data-prose]) li + li {
+  margin-top: 0.375rem;
+}
+.aomi-guided-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  max-width: calc(var(--guided-rem) * 33);
+  margin-top: calc(var(--guided-rem) * 1.75);
+  gap: 0.75rem;
+  color: inherit;
+}
+/* What a button does, in one quiet line under it. */
+.aomi-guided-body > p {
+  margin: 0;
+  color: var(--aomi-muted);
+  font-size: calc(var(--guided-rem) * 0.8125);
+  line-height: 1.5;
+}
+/* A button without a fill starts where the words start. */
+.aomi-guided-stage .aui-more-ideas {
+  padding-inline: 0;
+  background: none;
+}
+.aomi-guided-stage .aui-more-ideas:hover:enabled {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.aomi-guided-stage .aui-md + .aui-more-ideas {
+  margin-top: 0.75rem;
+}
+
+/* The talk lies on the blue: every word and sign is white, and wells are a
+   darker blue so white stays clear on them. */
+.aomi-guided-stage .aui-exchange {
+  --aomi-fg: var(--guided-white);
+  --aomi-muted: var(--guided-white);
+  --aomi-muted-strong: var(--guided-white);
+  --aomi-muted-soft: var(--guided-white);
+  --aomi-accent-strong: var(--guided-white);
+  --aomi-success: var(--guided-white);
+  --aomi-danger: var(--guided-white);
+  --aomi-warning-ink: var(--guided-white);
+  --aomi-ring: var(--guided-white);
+  --aomi-border: color-mix(in srgb, var(--guided-white) 25%, transparent);
+  --aomi-hover: color-mix(in srgb, var(--guided-shade) 35%, transparent);
+  --aomi-surface: color-mix(in srgb, var(--guided-shade) 35%, transparent);
+  --aomi-action-primary: var(--guided-white);
+  --aomi-action-primary-hover: var(--aomi-white);
+  --aomi-action-ink: var(--guided-text);
+  --aomi-action-tonal: var(--aomi-surface);
+  --aomi-action-tonal-hover: color-mix(
+    in srgb,
+    var(--guided-shade) 55%,
+    transparent
+  );
+  --aomi-action-tonal-ink: var(--guided-white);
+  --aomi-action-ghost-hover: var(--aomi-hover);
+  /* Markdown takes these. */
+  --foreground: var(--guided-white);
+  --primary: var(--guided-white);
+  --muted: color-mix(in srgb, var(--guided-shade) 70%, transparent);
+  --muted-foreground: var(--guided-white);
+  --border: var(--aomi-border);
+  color: var(--aomi-fg);
+}
+/* What has a paper fill of its own keeps dark ink. */
+.aomi-guided-stage
+  .aui-exchange
+  :is(
+    .aui-edit-composer-root,
+    .aui-composer-root,
+    .aui-guided-details[open],
+    .aui-assistant-notice,
+    .aui-message-error-root,
+    .aui-assistant-action-bar-root[data-floating],
+    .aui-code-header-root,
+    .aui-md-pre,
+    .aui-reply-flow,
+    [data-reply-chart],
+    input,
+    textarea
+  ) {
+  --aomi-fg: var(--guided-text);
+  --aomi-muted: var(--guided-text-muted);
+  --aomi-muted-strong: var(--guided-text-soft);
+  --aomi-muted-soft: var(--guided-text-note);
+  --aomi-accent-strong: var(--guided-text);
+  --aomi-success: var(--guided-success);
+  --aomi-danger: var(--guided-danger);
+  --aomi-warning-ink: var(--guided-text);
+  --aomi-ring: var(--guided-text);
+  --aomi-border: var(--guided-line);
+  --aomi-hover: var(--guided-hover);
+  --aomi-surface: var(--guided-well);
+  --aomi-action-primary: var(--guided-text);
+  --aomi-action-primary-hover: var(--guided-act-hover);
+  --aomi-action-ink: var(--guided-white);
+  --aomi-action-tonal: var(--guided-well);
+  --aomi-action-tonal-hover: var(--guided-line);
+  --aomi-action-tonal-ink: var(--guided-text);
+  --aomi-action-ghost-hover: var(--guided-hover);
+  --foreground: var(--guided-text);
+  --primary: var(--guided-text);
+  --muted: var(--guided-well);
+  --muted-foreground: var(--guided-text-muted);
+  --border: var(--guided-line);
+  color: var(--aomi-fg);
+}
+/* These have a see-through fill, or none. On blue it is paper. */
+.aomi-guided-stage
+  .aui-exchange
+  :is(
+    .aui-edit-composer-root,
+    .aui-assistant-notice,
+    .aui-message-error-root,
+    .aui-code-header-root,
+    .aui-md-pre,
+    .aui-reply-flow,
+    [data-reply-chart]
+  ) {
+  background: var(--guided-white);
+}
+.aomi-guided-stage .aui-exchange :is(.aui-reply-flow, [data-reply-chart]) {
+  padding: 1rem;
+  border-radius: 1rem;
+}
+.aomi-guided-stage .aui-exchange .aui-message-error-root[role="alert"] {
+  color: var(--guided-danger);
+}
+/* One page of the talk. The question, its trace, the answer and Back share one
+   left edge, and the pearl stands close beside them. The page starts at the
+   top, so the question stays where it is while the rest comes and goes. */
+.aomi-guided-stage
+  :is(
+    .aui-guided-back,
+    .aui-exchange,
+    .aui-question-slot,
+    .aomi-guided[data-layout="split"]
+  ) {
+  --guided-column: calc(var(--guided-rem) * 33);
+  --guided-side: max(
+    var(--guided-pad),
+    var(--guided-w) / 2 - var(--guided-rem) * 23.75
+  );
+  --guided-lead: calc(var(--guided-rem) * 0.75);
+}
+.aomi-guided-stage .aui-exchange {
+  position: relative;
+  flex: none;
+  width: var(--guided-w);
+  margin-inline: calc((100% - var(--guided-w)) / 2);
+  padding-block: var(--guided-lead) 1.5rem;
+}
+.aomi-guided-stage .aui-exchange > .aui-user-message-root {
+  margin-bottom: 0.75rem;
+}
+.aomi-guided-stage .aui-exchange > * {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin-block: 0;
+  padding: 0 var(--guided-side);
+}
+.aomi-guided-stage .aui-exchange .aui-assistant-message-row {
+  padding: 0;
+}
+.aomi-guided-stage .aui-exchange .aui-assistant-message-row > svg {
+  display: none;
+}
+.aomi-guided-stage
+  .aui-exchange
+  :is(
+    .aui-working-answer:not(:has(.aomi-guided)),
+    .aui-message-error-root,
+    .aui-edit-composer-root
+  ) {
+  max-width: calc(var(--guided-rem) * 42);
+  margin-left: 0;
+}
+.aomi-guided-stage .aui-exchange .aui-working-answer:not(:has(.aomi-guided)) {
+  margin-top: 0.75rem;
+}
+
+/* The question */
+.aomi-guided-stage .aui-exchange .aui-user-message-content-wrapper {
+  justify-self: start;
+  width: fit-content;
+  max-width: min(var(--guided-column) - 2rem, 100% - 4.25rem);
+}
+.aomi-guided-stage .aui-exchange .aui-user-message-content {
+  max-width: var(--guided-column);
+  max-height: max(8rem, var(--guided-h) * 0.25);
+  padding: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  background: none;
+  font-size: calc(var(--guided-rem) * 1.25);
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.aomi-guided-stage .aui-exchange :has(> .aui-user-message-content) {
+  justify-content: flex-start;
+}
+.aui-question-note {
+  margin: 0.25rem 0 0;
+  font-size: calc(var(--guided-rem) * 0.875);
+  font-weight: 450;
+}
+.aui-question-note a {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+/* Copy and edit stand behind the question for the pointer and the keyboard. */
+.aomi-guided-stage .aui-user-action-bar-wrapper {
+  top: 0;
+  left: 100%;
+  padding: 0 0 0 0.5rem;
+  translate: none;
+}
+.aomi-guided-stage .aui-user-action-bar-root {
+  flex-direction: row;
+}
+@media (hover: hover) and (pointer: fine) {
+  .aomi-guided-stage .aui-user-action-bar-root {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .aomi-guided-stage
+    .aui-user-message-root:is(:hover, :focus-within)
+    .aui-user-action-bar-root {
+    opacity: 1;
+  }
+}
+.aomi-guided-stage .aui-user-action-bar-root button:focus-visible {
+  outline: 2px solid var(--guided-white);
+  outline-offset: -2px;
+}
+
+/* One column: question, trace, pearl, answer. */
+.aomi-guided-stage .aomi-guided[data-layout="split"] {
+  container-type: normal;
+}
+.aomi-guided-stage .aomi-guided-split {
+  display: flex;
+  flex-direction: column;
+}
+.aomi-guided-stage .aomi-guided-split > .aomi-guided-picture {
+  order: -1;
+}
+.aomi-guided-stage
+  .aomi-guided-split
+  > :is(.aomi-guided-room, [data-picture="pearl"]) {
+  height: clamp(11rem, var(--guided-h) * 0.26, 20rem);
+  margin-block: 0.5rem 1rem;
+}
+@container (min-width: 1040px) {
+  .aomi-guided-stage
+    :is(
+      .aui-guided-back,
+      .aui-exchange,
+      .aui-question-slot,
+      .aomi-guided[data-layout="split"]
+    ) {
+    --guided-side: max(
+      var(--guided-pad),
+      var(--guided-w) / 2 - var(--guided-rem) * 32
+    );
+    --guided-lead: clamp(
+      var(--guided-rem) * 1.5,
+      (var(--guided-h) - var(--guided-rem) * 43) / 3,
+      var(--guided-rem) * 12
+    );
+  }
+  .aomi-guided-stage .aomi-guided-split {
+    padding-inline: var(--guided-side);
+  }
+  .aomi-guided-stage .aomi-guided-words {
+    width: var(--guided-column);
+    margin: 0;
+  }
+  /* The pearl's room belongs to the page, not to the trace or the answer. So
+     the pearl stays while one gives way to the other. */
+  .aomi-guided-stage
+    .aui-exchange
+    :is(.aui-assistant-message-root, .aui-assistant-message-row) {
+    position: static;
+  }
+  .aomi-guided-stage
+    .aomi-guided-split
+    > :is(.aomi-guided-room, .aomi-guided-picture) {
+    position: absolute;
+    top: calc(var(--guided-lead) + var(--guided-rem) * 1.25);
+    left: calc(var(--guided-side) + var(--guided-column));
+    right: var(--guided-side);
+    height: clamp(
+      16rem,
+      var(--guided-h) - var(--guided-rem) * 26,
+      var(--guided-rem) * 36
+    );
+    margin: 0;
+  }
+}
+
+/* A question of its own: the words and its buttons go on in the words' column,
+   and the choices stand where an answer has its picture. */
+@container (min-width: 1040px) {
+  .aomi-guided-stage .aui-paged {
+    position: relative;
+  }
+  .aomi-guided-stage .aui-question-slot {
+    width: var(--guided-w);
+    margin-inline: calc((100% - var(--guided-w)) / 2);
+    padding-inline: var(--guided-side);
+  }
+  .aomi-guided-stage .aui-guided-form {
+    justify-items: start;
+    gap: calc(var(--guided-rem) * 1.5);
+    width: calc(var(--guided-column) - var(--guided-rem) * 4);
+    padding-top: calc(var(--guided-rem) * 1.75);
+    text-align: left;
+  }
+  .aomi-guided-stage .aui-guided-form > .aomi-guided {
+    container-type: normal;
+    align-items: start;
+    gap: var(--guided-rem);
+    padding: 0;
+    text-align: left;
+  }
+  .aomi-guided-stage .aui-guided-form .aomi-guided-title {
+    font-size: calc(var(--guided-h1) * 0.62);
+  }
+  .aomi-guided-stage .aui-guided-form .aomi-guided-title[data-length] {
+    font-size: calc(var(--guided-h1) * 0.45);
+  }
+  .aomi-guided-stage .aui-guided-actions {
+    justify-content: flex-start;
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided[data-kind]
+    :is(.aomi-guided-options, .aomi-guided-amount) {
+    --guided-board: calc(
+      var(--guided-w) - 2 * var(--guided-side) - var(--guided-column)
+    );
+    --guided-tall: max(16rem, var(--guided-h) - 16rem);
+    position: absolute;
+    top: 0.75rem;
+    right: calc((100% - var(--guided-w)) / 2 + var(--guided-side));
+    width: var(--guided-board);
+    margin: 0;
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided[data-kind="keys"]
+    .aomi-guided-options {
+    --guided-key: min(var(--guided-board) / 2.8, var(--guided-tall) / 2.5);
+    height: var(--guided-tall);
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided[data-kind="keys"]
+    .aomi-guided-options[data-wide] {
+    --guided-key: min(
+      var(--guided-board) / 3.1,
+      var(--guided-tall) / (var(--guided-rows) * 0.8 + 0.8)
+    );
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided:not([data-kind="keys"])
+    :is(.aomi-guided-options, .aomi-guided-amount) {
+    top: calc(var(--guided-lead) + var(--guided-rem) * 1.25);
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided[data-kind="amount"]
+    .aomi-guided-amount {
+    --guided-round: min(var(--guided-board), var(--guided-tall) * 0.8);
+    width: var(--guided-round);
+    translate: calc((var(--guided-round) - var(--guided-board)) / 2);
+  }
+}
+/* In one column every line counts. */
+@container (max-width: 1039.98px) {
+  .aomi-guided-stage
+    .aui-exchange:has(+ .aui-question-slot > .aui-guided-form) {
+    padding-bottom: 0;
+  }
+  .aomi-guided-stage .aui-guided-form {
+    padding-bottom: 0.25rem;
+  }
+  .aomi-guided-stage .aui-guided-form > .aomi-guided {
+    gap: 0.75rem;
+    padding-block: 0.5rem 0;
+  }
+}
+/* It would lie on the keys. */
+.aomi-guided-page:has(> .aomi-guided-scene) .aui-guest-rights {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aomi-guided-in {
+    animation: none !important;
+  }
+  .aomi-guided-card :is(i, em),
+  .aomi-guided-act {
+    transition: none;
+  }
+}

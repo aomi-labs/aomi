@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useEffect, useRef } from "react";
+import { type FC, useContext, useEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -14,11 +14,32 @@ import {
   walletContinuationPending,
   type TaskRunState,
 } from "@aomi-labs/react";
-import type { Event, TurnState } from "@aomi-labs/client";
-import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
-import { transcriptAgent, type AgentRun } from "./working-agent";
+import type { Event, MessageEvent, TurnState } from "@aomi-labs/client";
+import {
+  buildTraceItems,
+  isFinished,
+  showToolStep,
+  stepOutcome,
+  type TraceItem,
+  type TraceToolPart,
+} from "@aomi-labs/client/trace";
+import {
+  transcriptAgent,
+  visibleAgentSteps,
+  type AgentRun,
+} from "./working-agent";
+import { activityItems } from "./trace-display";
 import type { DisplayToolPart } from "./trace-burst";
-import { ReplyPromptsEnabled } from "./reply-prompts";
+import { ExploreIdeas, useOnboarding } from "@/frame/onboarding";
+import { GuidedOutcome, GuidedWorking, type GuidedStep } from "@/frame/guided";
+import {
+  GuidedEvidence,
+  guidedFacts,
+  guidedVisual,
+  type GuidedBlock,
+} from "@/frame/guided-evidence";
+import { GuidedNext, validNext } from "@/frame/guided-next";
+import { ReplyPromptsEnabled, ReplySendBlocked } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
 import { parseToolResultRecord } from "./tool-result";
 import { questionStep } from "@/composer/question/model";
@@ -33,6 +54,7 @@ import { AomiButton } from "@/ui/aomi/button";
 
 /** What the runtime projects onto an assistant message for its turn. */
 type TurnMetadata = {
+  aomiOnboarding?: MessageEvent["onboarding"];
   aomiTurnId?: string;
   aomiTraceStartedAt?: number;
   aomiTraceClosedAt?: number;
@@ -383,10 +405,41 @@ export function turnParts({
   };
 }
 
+/** The steps that are over, one pearl each on the guest's track. They come
+ * from the rows of the trace, down to the steps inside a subtask. */
+function finishedSteps(
+  items: readonly TraceItem<TraceToolPart, AgentRun>[],
+  scope = "",
+): GuidedStep[] {
+  return items.flatMap((item) => {
+    const id = scope + item.key;
+    if (item.kind === "agent") {
+      const run = item.run ?? transcriptAgent(item.agentId, item.tool);
+      return [...(item.run?.earlier ?? []), run].flatMap((attempt, index) => {
+        const steps = finishedSteps(
+          activityItems(visibleAgentSteps(attempt)),
+          `${id}:${index}:`,
+        );
+        return steps.length || attempt.status === "running"
+          ? steps
+          : [{ id: `${id}:${index}`, failed: attempt.status !== "completed" }];
+      });
+    }
+    if (item.kind !== "tool" && item.kind !== "read") return [];
+    const parts = item.kind === "tool" ? [item.tool] : item.parts;
+    const { display, result } = parts.at(-1)!;
+    const outcome = stepOutcome(display, result);
+    return parts.every(isFinished) && !display?.quiet && outcome !== "waiting"
+      ? [{ id, failed: outcome === "failed" }]
+      : [];
+  });
+}
+
 /** Keep working notes with their tools; only the final answer sits outside. */
 export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   sending = false,
 }) => {
+  const guided = useOnboarding();
   const messageId = useMessage((s) => s.id);
   const metadata = useMessage(
     (s) => s.metadata?.custom as TurnMetadata | undefined,
@@ -481,35 +534,52 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   const waitingForInput = pending?.some(
     (action) => action.request.type === "user_input",
   );
+  const failure = outcome === "failed" && !pausedAtWorkLimit && (
+    <TurnFailureFallback />
+  );
+  const trace = (hasTrace || waitingForInput || leaving) && (
+    <WorkingTrace
+      key={row.current.id}
+      viewKey={messageId}
+      running={live}
+      outcome={
+        pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
+      }
+      paused={pausedAtWorkLimit}
+      items={traceItems}
+      collapseReady={!live}
+      waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
+      asking={waitingForInput}
+      guest={Boolean(guided)}
+      latest={isLast}
+      sending={sending}
+      leaving={leaving}
+      reply={reply}
+      startedAtMs={startedAtMs}
+      phaseEvents={events}
+      phaseTurnIds={traceTurnId ? [traceTurnId, ...continuationTurnIds] : []}
+      phaseBounds={{
+        start: metadata?.aomiTraceStartedAt,
+        end: metadata?.aomiTraceClosedAt,
+      }}
+    />
+  );
   return (
     <>
-      {(hasTrace || waitingForInput || leaving) && (
-        <WorkingTrace
+      {guided && trace ? (
+        <GuidedWorking
           key={row.current.id}
-          viewKey={messageId}
-          running={live}
-          outcome={
-            pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
-          }
-          paused={pausedAtWorkLimit}
-          items={traceItems}
-          collapseReady={!live}
-          waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
-          asking={waitingForInput}
-          latest={isLast}
-          sending={sending}
-          leaving={leaving}
-          reply={reply}
-          startedAtMs={startedAtMs}
-          phaseEvents={events}
-          phaseTurnIds={
-            traceTurnId ? [traceTurnId, ...continuationTurnIds] : []
-          }
-          phaseBounds={{
-            start: metadata?.aomiTraceStartedAt,
-            end: metadata?.aomiTraceClosedAt,
-          }}
-        />
+          live={live && isLast && !waiting}
+          steps={finishedSteps(traceItems)}
+          startedAt={startedAtMs}
+          stopping={runtime?.isStopping}
+          onStop={runtime ? () => runtime.cancelGeneration() : undefined}
+        >
+          {trace}
+          {failure}
+        </GuidedWorking>
+      ) : (
+        trace
       )}
       {isLast && activity.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
@@ -547,13 +617,22 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                 !runtime?.pendingActions?.length
               }
             >
-              <RenderedText text={part.text} shared={reply} />
+              {(guided || metadata?.aomiOnboarding) &&
+              index === answerParts.length - 1 &&
+              outcome === "complete" ? (
+                <GuestAnswer
+                  text={part.text}
+                  block={metadata?.aomiOnboarding}
+                />
+              ) : (
+                <RenderedText text={part.text} shared={reply} />
+              )}
             </ReplyPromptsEnabled.Provider>
           </div>
         ) : null,
       )}
       {/* A work-limit pause has its own notice with Continue. */}
-      {outcome === "failed" && !pausedAtWorkLimit && <TurnFailureFallback />}
+      {!(guided && trace) && failure}
     </>
   );
 };
@@ -563,3 +642,69 @@ const TurnFailureFallback: FC = () => (
     This run failed before it could finish.
   </p>
 );
+
+function summary(text: string, block?: GuidedBlock | null) {
+  if (!block) return;
+  const { result } = block;
+  const facts = guidedFacts(block);
+  if (
+    !result ||
+    !facts ||
+    !validNext(result.action) ||
+    !["found", "partial", "blocked", "failed"].includes(result.status) ||
+    typeof result.headline !== "string" ||
+    !result.headline.trim() ||
+    [...result.headline].length > 100
+  )
+    return;
+  return {
+    ...result,
+    facts,
+    details: text.trim() === result.headline ? "" : text,
+  };
+}
+
+// The model may omit a suggestion or even the summary. Keep a local exit
+// on the last settled turn without guessing an intent or sending anything.
+function GuestAnswer({
+  text,
+  block,
+}: {
+  text: string;
+  block?: GuidedBlock | null;
+}) {
+  const explore = useContext(ExploreIdeas);
+  const enabled = useContext(ReplyPromptsEnabled);
+  const blocked = useContext(ReplySendBlocked);
+  const result = summary(text, block);
+  const exit = enabled && !blocked && explore && (
+    <AomiButton
+      className="aui-more-ideas"
+      variant="ghost"
+      size="sm"
+      onClick={explore}
+    >
+      Try another idea
+    </AomiButton>
+  );
+  if (!block || !result)
+    return (
+      <>
+        <RenderedText text={text} />
+        {exit}
+      </>
+    );
+  return (
+    <GuidedOutcome
+      status={result.status}
+      headline={result.headline}
+      facts={result.facts}
+      visual={guidedVisual(block)}
+    >
+      <GuidedEvidence block={block} />
+      {result.details && <RenderedText text={result.details} foldDetails />}
+      <GuidedNext block={block} />
+      {exit}
+    </GuidedOutcome>
+  );
+}

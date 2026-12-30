@@ -120,22 +120,7 @@ export function ChooseStep({
         onClose={flow.close}
       />
       <div className={sheetBody}>
-        {purpose?.plan?.length ? (
-          <section
-            data-sheet-purpose
-            className="border-aomi-border rounded-card border px-4 py-3"
-          >
-            <h3 className="type-section">{purpose.text}</h3>
-            <dl className="type-row my-2 grid gap-1 font-normal">
-              {purpose.plan.map(({ label, value }) => (
-                <div key={label} className="flex justify-between gap-4">
-                  <dt className="text-aomi-muted">{label}</dt>
-                  <dd className="m-0 font-medium tabular-nums">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ) : purpose && !purpose.title ? (
+        {purpose && !purpose.title ? (
           <p
             data-sheet-purpose
             className="rounded-control bg-aomi-surface-2 type-meta text-aomi-muted flex items-center gap-2 px-2.5 py-1.5 [&_svg]:size-4 [&_svg]:shrink-0"

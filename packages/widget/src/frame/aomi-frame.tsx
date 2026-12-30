@@ -253,7 +253,9 @@ const Root: FC<RootProps> = ({
           {onboarding && <OnboardingHint />}
           <WidgetScope className={className}>
             <CurrentThreadStatus />
-            <WalletPickerProvider>
+            <WalletPickerProvider
+              thread={page?.name === "chat" ? page.thread : undefined}
+            >
               <DisplayPrefetch />
               <ActivityPanelProvider>
                 <FrameNavigationProvider {...{ page, onPageChange }}>

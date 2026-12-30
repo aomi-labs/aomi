@@ -15,9 +15,15 @@ export function useReplySend() {
   const blocked = useThread((s) => s.isDisabled || s.isRunning || s.isLoading);
   const [sent, setSent] = useState(false);
   if (!enabled || sendBlocked || blocked || sent) return null;
-  return (text: string) => {
+  return (text: string, mode?: "onboardingContinue") => {
     setSent(true);
-    thread.append({ role: "user", content: [{ type: "text", text }] });
+    thread.append({
+      role: "user",
+      content: [{ type: "text", text }],
+      ...(mode === "onboardingContinue" && {
+        runConfig: { custom: { aomiOnboardingContinue: true } },
+      }),
+    });
   };
 }
 

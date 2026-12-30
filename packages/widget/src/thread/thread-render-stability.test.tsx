@@ -20,7 +20,7 @@ import {
   type AomiRuntimeApi,
 } from "@aomi-labs/react";
 import { AomiFrame } from "@/frame/aomi-frame";
-import { OnboardingContext } from "@/frame/onboarding";
+import { OnboardingContext, type Onboarding } from "@/frame/onboarding";
 import { testIds } from "@/test-ids";
 
 const work = vi.hoisted(() => ({ catalog: vi.fn(), row: vi.fn() }));
@@ -130,7 +130,7 @@ vi.mock("@/sidebar/activity/activity-sidebar", () => ({
 }));
 
 const identity = (message: ThreadMessageLike) => message;
-const onNew = async () => {};
+const onNew = vi.fn(async () => {});
 const history: ThreadMessageLike[] = [
   {
     id: "history",
@@ -195,6 +195,8 @@ const originalScrollTo = Object.getOwnPropertyDescriptor(
   "scrollTo",
 );
 beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  onNew.mockClear();
   work.catalog.mockClear();
   work.row.mockClear();
   Object.defineProperty(HTMLElement.prototype, "scrollTo", {
@@ -221,6 +223,165 @@ const pendingResponse = (): ThreadMessageLike[] => [
     status: { type: "running" },
   },
 ];
+
+function guestThread(suggestions: Onboarding["suggestions"]) {
+  const onboarding = {
+    suggestions,
+    refresh: vi.fn(),
+    onAdvance: vi.fn(),
+    onInvite: vi.fn(),
+    onSuggestion: vi.fn(),
+  };
+  const page = (messages: ThreadMessageLike[]) => (
+    <OnboardingContext.Provider value={onboarding}>
+      <Fixture api={api({ isSubmitting: false })} messages={messages} />
+    </OnboardingContext.Provider>
+  );
+  const view = render(page([]));
+  return { ...view, onboarding, page };
+}
+
+function expectMessage(text: string) {
+  return waitFor(() =>
+    expect(onNew).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        role: "user",
+        content: [{ type: "text", text }],
+      }),
+    ),
+  );
+}
+
+describe("guest story selection", () => {
+  const question = "How will ETH respond to the buyback?";
+  const story = {
+    label: "Whale buys back ETH",
+    prompt: question + " Ask my view first, then help me decide.",
+    url: "https://news.example/eth",
+    context: "ETH $1,533.83",
+    source: "DefiLlama · 2026-12-28 14:37 UTC",
+    askView: true as const,
+  };
+
+  const card = `${story.label}. ${question}`;
+
+  function open(suggestion: Onboarding["suggestions"][number] = story) {
+    const view = guestThread([suggestion]);
+    const click = (name: string) =>
+      fireEvent.click(view.getByRole("button", { name }));
+    const openStory = view.getByRole("button", { name: card });
+    expect(openStory.closest("[data-scene]")).toHaveAttribute(
+      "data-scene",
+      "home",
+    );
+    expect(openStory).toHaveTextContent(question);
+    expect(openStory).not.toHaveTextContent("Ask my view first");
+    fireEvent.click(openStory);
+    return { ...view, click, openStory };
+  }
+
+  it.each([
+    ["Bullish", "My view: Bullish"],
+    ["Skip", "Skip my view. Just show me the facts."],
+    [
+      "Help me decide",
+      "Help me decide. Explain the case for and against with sources, then ask for my view.",
+    ],
+  ])(
+    "waits for %s and sends the story and answer exactly once",
+    async (choice, answer) => {
+      const view = open();
+      expect(view.getByRole("group", { name: question })).toBeVisible();
+      const other = view.getByRole("button", { name: "Bearish" });
+      expect(other).toBeEnabled();
+      expect(view.queryByText(/Ask my view first/)).toBeNull();
+      expect(onNew).not.toHaveBeenCalled();
+      expect(other.closest("[data-scene]")).toHaveAttribute(
+        "data-scene",
+        "result",
+      );
+      expect(view.onboarding.onSuggestion).not.toHaveBeenCalled();
+      view.click(choice);
+      fireEvent.click(other);
+      await expectMessage(
+        [
+          question,
+          `Story: “${story.label}” ${story.url}`,
+          `Figure: ${story.context} · ${story.source}`,
+          answer,
+        ].join("\n\n"),
+      );
+      expect(view.onboarding.onSuggestion).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("keeps the active story across an exchange, and sends only its context", async () => {
+    const suggestions = Array.from({ length: 5 }, (_, i) => ({
+      label: `Market ${i}`,
+      prompt: `What changed in ${i}?`,
+      url: `https://news.example/${i}`,
+      context: `Price ${i}`,
+      source: "Public source",
+    }));
+    const view = guestThread(suggestions);
+    fireEvent.keyDown(
+      view.getByRole("button", { name: "Market 0. What changed in 0?" }),
+      { key: "ArrowLeft" },
+    );
+    const name = "Market 4. What changed in 4?";
+    const text =
+      "What changed in 4?\n\nStory: “Market 4” https://news.example/4\n\nFigure: Price 4 · Public source";
+    fireEvent.click(view.getByRole("button", { name }));
+    await expectMessage(text);
+    view.rerender(
+      view.page([{ id: "question", role: "user", content: text }, ...history]),
+    );
+    fireEvent.click(await view.findByRole("button", { name: "Back" }));
+    expect(await view.findByRole("button", { name })).toBeVisible();
+    expect(onNew).toHaveBeenCalledOnce();
+  });
+
+  it("offers editable starters and one retry when no story loaded", async () => {
+    const view = guestThread([]);
+    for (const text of [
+      "Can I try a small perp?",
+      "Check a prediction market",
+      "Compare lending rates",
+      "Get a spot quote",
+    ]) {
+      const front = view.container.querySelector(".aomi-guided-act")!;
+      // One beside the headline only turns the dial. The one in front fills.
+      if (front.textContent !== text)
+        fireEvent.click(view.getByText(text, { selector: "em" }));
+      expect(front).toHaveTextContent(text);
+      fireEvent.click(front);
+      await waitFor(() => expect(view.getByRole("textbox")).toHaveValue(text));
+    }
+    fireEvent.click(view.getByRole("button", { name: "Try again" }));
+    expect(view.onboarding.refresh).toHaveBeenCalledOnce();
+    expect(view.getByRole("textbox")).toHaveValue("Get a spot quote");
+    expect(onNew).not.toHaveBeenCalled();
+  });
+
+  it("goes back without a turn and leaves free input untouched", async () => {
+    const view = open();
+    view.click("Back");
+    expect(view.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(onNew).not.toHaveBeenCalled();
+    view.click(card);
+    const draft = "Ask my view first, then help me decide.";
+    fireEvent.change(view.getByRole("textbox"), { target: { value: draft } });
+    fireEvent.submit(view.getByTestId(testIds.composer));
+    await expectMessage(draft);
+    expect(view.onboarding.onSuggestion).not.toHaveBeenCalled();
+  });
+
+  it("sends an ordinary question directly and only once", async () => {
+    const view = open({ ...story, askView: undefined, prompt: question });
+    fireEvent.click(view.openStory);
+    await expectMessage(expect.stringContaining(question));
+  });
+});
 
 describe("thread rendering under live runtime updates", () => {
   it("keeps the defaults and lets hosts replace or hide welcome prompts", () => {
@@ -262,18 +423,8 @@ describe("thread rendering under live runtime updates", () => {
   });
 
   it("renders the first guest exchange while the native message store synchronizes", async () => {
-    const onboarding = {
-      suggestions: [],
-      refresh: vi.fn(),
-      onAdvance: vi.fn(),
-      onInvite: vi.fn(),
-    };
-    const renderThread = (messages: ThreadMessageLike[]) => (
-      <OnboardingContext.Provider value={onboarding}>
-        <Fixture api={api({ isSubmitting: false })} messages={messages} />
-      </OnboardingContext.Provider>
-    );
-    const view = render(renderThread([]));
+    const view = guestThread([]);
+    const { onboarding, page: renderThread } = view;
     const input = view.getByRole("textbox");
     const question: ThreadMessageLike = {
       id: "question",

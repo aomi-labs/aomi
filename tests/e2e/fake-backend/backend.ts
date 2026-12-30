@@ -86,6 +86,8 @@ export function isAgentPath(pathname: string): boolean {
 export class FakeAgentBackend {
   readonly log: LoggedRequest[] = [];
   readonly replies = new Map<string, string>();
+  /** What the turn does once a question is answered, by action ID. */
+  readonly afterAnswer = new Map<string, readonly EventBody[]>();
   private readonly threads = new Map<string, Thread>();
   private readonly subscribers = new Map<
     string,
@@ -115,6 +117,7 @@ export class FakeAgentBackend {
   reset(): void {
     this.log.length = 0;
     this.replies.clear();
+    this.afterAnswer.clear();
     this.threads.clear();
     this.idempotent.clear();
     this.actionResults.clear();
@@ -427,6 +430,21 @@ export class FakeAgentBackend {
           : {}),
       });
     const before = this.sequence;
+    // Like the service, a stop also closes what the turn was waiting for.
+    const waiting = new Map<string, Event>();
+    for (const event of t.events)
+      if (event.type === "action" && event.turn_id === turnId)
+        waiting.set(event.id, event);
+    for (const action of waiting.values())
+      if (action.type === "action" && action.state === "pending")
+        t.events.push(
+          this.envelope(turnId, {
+            ...action,
+            revision: action.revision + 1,
+            state: "rejected",
+            result: { status: "rejected", reason: "turn_interrupted" },
+          } as EventBody),
+        );
     t.events.push(
       this.envelope(turnId, {
         type: "turn_state_changed",
@@ -472,6 +490,16 @@ export class FakeAgentBackend {
       state: rejected ? "rejected" : "submitted",
       result: (body?.result ?? null) as never,
     } as EventBody);
+    const scripted = this.afterAnswer.get(actionId);
+    if (scripted) {
+      t.events.push(updated);
+      t.activeTurn = turnId;
+      this.appendTurnEvents(sessionId, scripted);
+      this.publish(sessionId, { event: "page", data: this.page(t, before) });
+      const response = json(200, { action: updated });
+      if (key) this.actionResults.set(key, response);
+      return response;
+    }
     t.events.push(
       updated,
       this.envelope(turnId, {

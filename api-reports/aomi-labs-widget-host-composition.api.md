@@ -806,10 +806,6 @@ export type SheetPurpose = {
     icon?: ReactNode;
     title?: string;
     text: string;
-    plan?: {
-        label: string;
-        value: string;
-    }[];
 };
 
 // @public (undocumented)
@@ -1083,6 +1079,7 @@ export function WalletPicker(input?: {
 // @public
 export function WalletPickerProvider(input: {
     children: ReactNode;
+    thread?: string;
 }): JSX.Element;
 
 // @public

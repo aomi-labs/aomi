@@ -4384,6 +4384,7 @@ export function secretNamesFrom(response: AomiListSecretsResponse): string[];
 
 // @public
 export type SendOptions = {
+    onboardingContinue?: true;
     packages?: readonly string[];
     regenerate?: string;
     edit?: string;

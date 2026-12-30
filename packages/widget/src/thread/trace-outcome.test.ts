@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Event } from "@aomi-labs/client";
+import type { Display, Event } from "@aomi-labs/client";
 import type { TaskRunState } from "@aomi-labs/react";
 import { buildTraceItems } from "@aomi-labs/client/trace";
+import { step } from "@/test/trace-fixtures";
 import type { DisplayToolPart } from "./trace-burst";
 import { traceSucceeded } from "./trace-outcome";
 
@@ -43,6 +44,35 @@ describe("traceSucceeded", () => {
           items: items(tool, { error: "expired", status: "failed" }),
         }),
       ).toBe(false);
+  });
+
+  it("keeps failed actions prominent after a later lookup", () => {
+    const call = (
+      toolName: string,
+      icon: Display["icon"],
+      ok: boolean,
+    ): DisplayToolPart => ({
+      type: "tool-call" as const,
+      toolCallId: `${toolName}-${ok}`,
+      toolName,
+      args: {},
+      argsText: "{}",
+      display: step("Read", toolName, { icon, quiet: toolName === "ask_user" }),
+      result: ok ? { ok } : { error: "expired", status: "failed" },
+    });
+    const done = (...parts: DisplayToolPart[]) =>
+      traceSucceeded({
+        items: buildTraceItems<DisplayToolPart, TaskRunState>(parts, []),
+      });
+    const failed = call("web_fetch", "glyph:globe", false);
+    const read = call("price_history", "glyph:search", true);
+    expect(done(failed, read)).toBe(true);
+    expect(done(failed)).toBe(false);
+    expect(done(read, failed)).toBe(false);
+    expect(done(call("commit_tx", "glyph:sign", false), read)).toBe(false);
+    // A failed package action can borrow a lookup's icon.
+    expect(done(call("place_order", "glyph:search", false), read)).toBe(false);
+    expect(done(failed, call("ask_user", "glyph:search", true))).toBe(false);
   });
 
   it("waits for the transactions it staged, in their own chain family", () => {
