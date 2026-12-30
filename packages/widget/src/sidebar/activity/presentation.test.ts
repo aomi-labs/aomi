@@ -18,6 +18,12 @@ describe("reviewErrorTitle", () => {
     );
   });
 
+  it("never shows a server failure's raw body", () => {
+    expect(
+      reviewErrorTitle(new Error('HTTP 500: \n{"error":"internal_error"}')),
+    ).toBe("Something went wrong on our side. Please try again.");
+  });
+
   it("keeps the network's reason for a refused send, not its logs", () => {
     const error = new Error(
       'Simulation failed. Message: Transaction simulation failed: Error processing Instruction 6: Computational budget exceeded. Logs: [ "Program L2TE invoke [1]" ]. Catch the `SendTransactionError` and call `getLogs()` on it for full details.',

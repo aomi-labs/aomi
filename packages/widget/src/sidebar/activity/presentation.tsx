@@ -337,6 +337,8 @@ export function reviewErrorTitle(error: unknown): string {
       Object.keys(REFUSED_SIGNED).find((key) => message.includes(key)),
     );
   if (refusal) return refusal;
+  if (/^HTTP 5\d\d\b/.test(message))
+    return "Something went wrong on our side. Please try again.";
   const refused =
     /Transaction simulation failed: (?:Error processing Instruction \d+: )?([^.\n]+)/.exec(
       message,
