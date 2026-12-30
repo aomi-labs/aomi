@@ -11,12 +11,12 @@ import {
   AomiClient,
   AomiCommits,
   commitCapabilities,
-  shortAddress,
   type CommitHandle,
   type CommitRefView,
   type WorkflowRun,
 } from "@aomi-labs/client";
 import { actionReview } from "@/test/message-action";
+import { setDetailLevel } from "@/ui/aomi/detail-level";
 import { reviewState, RunReview } from "@/scheduled/run-review";
 import { confirmedEffects } from "@/scheduled/settlement";
 import { CommitSignPanel } from "./commit-sign-panel";
@@ -183,6 +183,7 @@ beforeEach(() => {
   signTransaction.mockClear();
 });
 afterEach(() => {
+  setDetailLevel("essential");
   vi.unstubAllGlobals();
   handle?.close();
   handle = undefined;
@@ -203,20 +204,17 @@ describe("CommitSignPanel", () => {
       await screen.findByRole("button", { name: "Approve order" }),
     ).toBeEnabled();
     expect(screen.getByText("Open ETH long")).toBeVisible();
-    expect(screen.getByTitle("Example · Testnet")).toBeVisible();
+    expect(screen.getByTitle("Example Testnet")).toBeVisible();
     expect(screen.getAllByTestId("action-effect")).toHaveLength(2);
-    const line = screen
-      .getByLabelText(`Signing wallet Example · ${signer}`)
-      .closest("p")!;
-    expect(line).toHaveTextContent(`ExampleOwner${shortAddress(owner)}`);
+    const line = screen.getByLabelText(`Signing wallet ${owner}`).closest("p")!;
+    expect(line).toHaveTextContent(/MetaMask0xabcd…ef01/i);
     expect(line.querySelector("[data-wallet-brand]")).toHaveAttribute(
       "data-wallet-brand",
       "metamask",
     );
-    expect(line.querySelector("[data-package-icon]")).toHaveAttribute(
-      "data-package-icon",
-      expect.stringContaining("demo%2Fservice"),
-    );
+    act(() => setDetailLevel("pro"));
+    fireEvent.click(screen.getByRole("button", { name: "Order details" }));
+    expect(screen.getByText("Agent key").nextSibling).toHaveTextContent(signer);
     expect(line).not.toHaveTextContent("Aomi");
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
     expect(screen.queryByTitle("Ethereum")).toBeNull();

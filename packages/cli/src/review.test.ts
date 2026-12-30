@@ -297,6 +297,56 @@ describe("a message", () => {
     expect(text).toContain(`"spender": "${THEM}"`);
     expect(text).toContain("Expires 2027-01-15T08:00:00.000Z");
   });
+
+  it("names a service action, and only once its check is complete", () => {
+    const action = {
+      kind: "action",
+      location: { package: "example/slots", name: "Slots", network: "testnet" },
+      owner: THEM,
+      signer: "delegate",
+      title: "Reserve a slot",
+      action: "Reserve slot 4",
+      terms: "Costs up to 3 units",
+      account: "7",
+      effects: [
+        {
+          kind: "position",
+          asset: "",
+          symbol: "SLOT",
+          amount: "0.5",
+          label: "Long 2×",
+          estimated: true,
+        },
+      ],
+    };
+    const card = (state: string) =>
+      open(
+        message(
+          { kind: "evm_typed_data", typed_data: { primaryType: "Agent" } },
+          {
+            messageReview: { kind: "generic", rows: [action] },
+            transactionSafety: {
+              assessment: {
+                coverage: "supported",
+                findings: [],
+                checks: [{ guardId: "managed_action", state }],
+              },
+              authority: { eligibility: "eligible" },
+              decision: { eligibility: "eligible", bypassedFindingIds: [] },
+            },
+          },
+        ),
+      );
+    const { whole, text } = card("complete");
+    expect(whole).toBe(true);
+    expect(text).toContain(`Slots Testnet for ${THEM}, account 7`);
+    expect(text).toContain("Reserve slot 4: Costs up to 3 units");
+    expect(text).toContain("Estimated +0.5 SLOT Long 2×");
+    expect(text).not.toContain("allow");
+    const unchecked = card("unresolved");
+    expect(unchecked.whole).toBe(false);
+    expect(unchecked.text).not.toContain("Slots");
+  });
 });
 
 it("draws nothing a terminal acts on", () => {

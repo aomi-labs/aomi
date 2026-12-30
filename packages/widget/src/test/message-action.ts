@@ -14,7 +14,7 @@ export function actionReview(
     location: { package: "demo/service", name: "Example", network: "testnet" },
     owner: "0x2222222222222222222222222222222222222222",
     signer: "delegate",
-    terms: "Up to $1,504.28 per ETH · Immediate or cancel",
+    terms: "Worst price $1,504.28",
     account: "007",
     effects: [
       {

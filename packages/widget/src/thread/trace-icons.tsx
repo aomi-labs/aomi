@@ -1,4 +1,5 @@
 import { createContext, useContext, type FC, type SVGProps } from "react";
+import { chainService } from "@aomi-labs/client";
 import {
   ArchiveIcon,
   ArrowDownLeftIcon,
@@ -182,9 +183,12 @@ const packageIcon = (id: string) =>
     };
   });
 
-/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; anything
+/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; a package's
+ * own service → the package's; anything
  * else, `solana:unknown` included, → the generic chain mark. */
 const chainIcon = (caip2: string): TraceIconComponent => {
+  const service = chainService(caip2);
+  if (service) return packageIcon(service.package);
   const [namespace, reference] = caip2.split(":");
   if (namespace === "solana" && reference !== "unknown") return SolanaIcon;
   return (

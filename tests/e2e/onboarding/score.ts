@@ -174,7 +174,7 @@ export function blockProblem(
   if (
     !label.trim() ||
     !target.trim() ||
-    (gate === "sign_in") !== (kind === "inspect")
+    (gate === "sign_in" && !["inspect", "swap", "lend"].includes(kind))
   )
     return "invalid primary action";
   if (
@@ -186,7 +186,7 @@ export function blockProblem(
     return "unsupported next step";
   if (
     kind === "inspect" &&
-    !["balances", "positions", "loans"].includes(target)
+    (gate !== "sign_in" || !["balances", "positions", "loans"].includes(target))
   )
     return "unsupported account read";
   if (

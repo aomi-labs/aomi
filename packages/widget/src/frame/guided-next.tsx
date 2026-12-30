@@ -99,7 +99,11 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
   const send = useReplySend();
   if (!send || !block.result) return null;
   const { action } = block.result;
+  const { label, request } = readFor(action, block);
+  const text = request + READ_ONLY;
   if (action.gate === "sign_in") {
+    if (action.kind === "swap" || action.kind === "lend")
+      return <SignInOffer continueRequest={text} />;
     const target =
       action.kind === "inspect" && checks.has(action.target)
         ? action.target
@@ -120,14 +124,13 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
     );
   }
   if (!guest && account?.kind !== "user") return null;
-  const { label, request } = readFor(action, block);
   return (
     <AomiButton
       variant="primary"
       className="h-10 px-5"
       title="Looks things up only. Nothing is bought or sold."
       aria-description="Looks things up only. Nothing is bought or sold."
-      onClick={() => send(request + READ_ONLY, "onboardingContinue")}
+      onClick={() => send(text, "onboardingContinue")}
     >
       {label}
     </AomiButton>

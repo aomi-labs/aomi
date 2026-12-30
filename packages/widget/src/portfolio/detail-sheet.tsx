@@ -107,7 +107,8 @@ export function DetailBody({
   );
   if (!aside) return body;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,20rem)] gap-8">
+    // Tokens and positions open at one height, however little one has to say.
+    <div className="grid min-h-96 grid-cols-[minmax(0,1fr)_minmax(0,20rem)] gap-8">
       <div className="flex flex-col">{body}</div>
       <div className="border-aomi-border flex flex-col gap-5 border-l pl-8">
         {aside}
@@ -127,7 +128,7 @@ export function DetailSheet({
   onAsk,
   onClose,
 }: {
-  kind: "token" | "position" | "account";
+  kind: "token" | "position";
   mark: ReactNode;
   title: ReactNode;
   description: ReactNode;
@@ -139,11 +140,7 @@ export function DetailSheet({
 }) {
   const wide = useTwoColumns();
   return (
-    <SheetStack
-      size={kind === "account" ? "small" : "large"}
-      fullMobile
-      onClose={onClose}
-    >
+    <SheetStack size="large" fullMobile onClose={onClose}>
       <SheetHeader
         onClose={onClose}
         mark={mark}

@@ -315,25 +315,6 @@ it.each([
   },
 );
 
-it("lets a guest continue after signing in without auto-sending", async () => {
-  // A useful answer can invite sign-in without a prior question or amount.
-  const at = (guest: boolean) => (
-    <Fixture guest={guest} source={`Ready.\n\n{{offer_sign_in:${LURE}}}`} />
-  );
-  state.account = { kind: "guest", id: "g" };
-  const { rerender } = render(at(true));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Sign in to continue" }),
-  );
-  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
-  expect(onNew).not.toHaveBeenCalled();
-  state.account = { kind: "user", id: "u" };
-  rerender(at(false));
-  // The request waits for its own tap. Signing in is not that tap.
-  expect(await screen.findByRole("button", { name: "Continue" })).toBeVisible();
-  expect(onNew).not.toHaveBeenCalled();
-});
-
 it("ignores model-provided sign-in labels", async () => {
   state.account = { kind: "guest", id: "g" };
   render(
@@ -545,6 +526,50 @@ const explore =
   "Explore the next step for my original question and explain any limits.";
 const readOnly =
   " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
+
+it.each<["swap" | "lend" | "generic", string]>([
+  [
+    "swap",
+    "Recheck the swap route and ask me for any missing amount before quoting." +
+      readOnly,
+  ],
+  ["lend", "Recheck the lending options, rates and risks." + readOnly],
+  ["generic", CONTINUE_REQUEST],
+])("waits for a click after %s sign-in", async (kind, request) => {
+  const block =
+    kind === "generic"
+      ? undefined
+      : {
+          ...onboarding,
+          result: {
+            ...result,
+            action: { ...result.action, kind, gate: "sign_in" as const },
+          },
+        };
+  const page = (guest: boolean) => (
+    <Fixture
+      guest={guest}
+      source={block ? "More detail." : `Ready.\n\n{{offer_sign_in:${LURE}}}`}
+      onboarding={block}
+    />
+  );
+  state.account = { kind: "guest", id: "g" };
+  const { rerender } = render(page(true));
+  expect(
+    await screen.findByRole("button", { name: "Keep exploring" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to continue" }));
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
+  expect(onNew).not.toHaveBeenCalled();
+  state.account = { kind: "user", id: "u" };
+  rerender(page(false));
+  const button = await screen.findByRole("button", { name: "Continue" });
+  expect(screen.getByText(request)).toBeVisible();
+  expect(takeLogin).not.toHaveBeenCalled();
+  expect(onNew).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  await expectContinuation(request);
+});
 
 it("shows one structured primary action, suppresses the legacy invitation and only sends a fixed read", async () => {
   render(

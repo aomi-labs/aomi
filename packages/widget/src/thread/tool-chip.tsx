@@ -142,15 +142,7 @@ export const ToolChipView: FC<{
   compact?: boolean;
   inControl?: boolean;
 }> = ({ chip, index = 0, animate = false, compact = false, inControl }) => {
-  const { packages, inspectService } = useTraceAttribution();
-  const open =
-    !inControl &&
-    inspectService &&
-    (chip.kind === "account" ||
-      (chip.kind === "asset" && (chip.asset || chip.position)))
-      ? () => inspectService(chip)
-      : undefined;
-  const Element = open ? "button" : "span";
+  const { packages } = useTraceAttribution();
   const Glyph = chipGlyph(chip, packages);
   // A partial scan can't establish absence. Save the zero-match detail
   // for the open step so the action still fits beside the warning.
@@ -165,9 +157,7 @@ export const ToolChipView: FC<{
     chip.kind === "amount" || chip.kind === "unbound" || chip.kind === "count";
   const markClass = cn("text-aomi-fg shrink-0", "size-3.5");
   return (
-    <Element
-      type={open ? "button" : undefined}
-      onClick={open}
+    <span
       title={chipTitle(chip)}
       data-chip={chip.kind}
       className={cn(
@@ -175,8 +165,6 @@ export const ToolChipView: FC<{
           ? "text-aomi-fg type-label inline-flex max-w-full items-baseline gap-1.5 whitespace-nowrap tabular-nums [&>:first-child:not(:last-child)]:self-center"
           : pill(animate),
         quantity ? "shrink-0" : "min-w-0",
-        open &&
-          "hover:bg-aomi-fill-hover focus-visible:ring-aomi-accent focus-visible:ring-2",
       )}
       style={arrival(animate, index)}
     >
@@ -197,7 +185,7 @@ export const ToolChipView: FC<{
             ? STATES.toSign.label
             : label
         }
-        exact={inControl || open ? undefined : chipExact(chip)}
+        exact={inControl ? undefined : chipExact(chip)}
         className={cn(
           "min-w-0 leading-4",
           !quantity && "truncate",
@@ -209,6 +197,6 @@ export const ToolChipView: FC<{
             "aria-pressed:[overflow-wrap:anywhere] aria-pressed:whitespace-normal",
         )}
       />
-    </Element>
+    </span>
   );
 };
