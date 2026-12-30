@@ -84,19 +84,23 @@
   gap: 1rem;
   padding-bottom: 1rem;
 }
-/* Quiet buttons lie on the blue. */
+/* Quiet buttons can lie on the pale keys, so white needs a darker blue. */
 .aui-guided-form button[data-variant="ghost"] {
   --aomi-action-tonal-ink: var(--guided-white);
   --aomi-action-ghost-hover: color-mix(
     in srgb,
-    var(--guided-shade) 35%,
+    var(--guided-shade) 62%,
     transparent
   );
   --aomi-action-tonal-hover: color-mix(
     in srgb,
-    var(--guided-shade) 55%,
+    var(--guided-shade) 75%,
     transparent
   );
+  background: color-mix(in srgb, var(--guided-shade) 48%, transparent);
+}
+.aui-guided-form button[data-variant="ghost"]:hover {
+  background: var(--aomi-action-ghost-hover);
 }
 .aui-guided-form input {
   max-width: 13rem;
