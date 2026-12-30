@@ -90,15 +90,18 @@ function mentions(line: string, name: string) {
   );
 }
 
-// A record may carry both a ticker and a canonical key (e.g. coingecko:bitcoin).
-// Query text, quote currencies and arbitrary strings are not asset identities.
-function identities(row: Fields) {
-  const primary = row.symbol ?? row.coin ?? row.asset;
-  const key = typeof row.key === "string" ? row.key : "";
-  return [
-    primary ?? row.market,
-    key.includes(":") ? key.split(":").at(-1) : undefined,
-  ]
+// A DefiLlama price may carry both a ticker and a CoinGecko ID.
+// Other keys can name a quote asset or a market, not the priced asset.
+function identities(row: Fields, read: Read) {
+  const primary = row.symbol ?? row.coin ?? row.asset ?? row.market;
+  const id =
+    read.tool === "defillama_prices" &&
+    isFields(read.result) &&
+    read.result.source === "defillama" &&
+    typeof row.key === "string"
+      ? /^coingecko:([a-z0-9-]+)$/.exec(row.key)?.[1]
+      : undefined;
+  return [primary, id]
     .filter((name): name is string => typeof name === "string")
     .map((name) => name.toLowerCase());
 }
@@ -242,7 +245,7 @@ function evidence(
     }
     if (!isFields(node)) return;
     const near = [node, ...around];
-    const own = identities(node);
+    const own = identities(node, read);
     const names = own.length ? own : inherited;
     const matches = names.includes(asset.toLowerCase());
     // Host displays belong to the whole result, not a row within it.

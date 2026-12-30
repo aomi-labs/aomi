@@ -230,6 +230,28 @@ it("binds a price to its own record, never the quote asset or a parent symbol", 
   ).toBeUndefined();
 });
 
+it("accepts CoinGecko price IDs but not arbitrary key suffixes", () => {
+  const eth = { symbol: "ETH", key: "market:BTC", price_usd: 3200 };
+  expect(btcCard("price_usd", eth)).toBeUndefined();
+  expect(btcCard("price_usd", prices(eth))).toBeUndefined();
+  const coin = {
+    symbol: "BTC",
+    key: "coingecko:bitcoin",
+    price_usd: 90000,
+    updated_at: copper.updated_at,
+  };
+  const question = {
+    prompt: "What about Bitcoin?",
+    asset: "Bitcoin",
+    metric: "price_usd",
+  };
+  const events = [
+    answered(prices(coin)),
+    news({ title: "Bitcoin outlook today" }),
+  ];
+  expect(cards(question, events)[0]?.card.context).toBe("Bitcoin $90,000.00");
+});
+
 it("does not borrow a printed rate from another asset", () => {
   const btc = { symbol: "BTC", apy: 0.05 };
   expect(btcCard("apy", btc, "ETH APY 5%")).toBeUndefined();
