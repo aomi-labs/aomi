@@ -1,14 +1,9 @@
 import type { Layer } from "./canvas";
 import { css, smooth, WHITE } from "./paint";
 import { blend, clamp, type Colour } from "./pearl";
-import {
-  formatReading,
-  formatTime,
-  type GuidedVisual,
-  type Reading,
-  type Series,
-} from "./series";
 import type { Drawing } from "./drawing";
+import { saySeries } from "./pictures/measure";
+import type { GuidedVisual, Series } from "./series";
 
 type Point = readonly [number, number];
 const BLUE: Colour = [43, 79, 128];
@@ -146,27 +141,12 @@ export const bladesLayer = (series: Series): Layer => {
   };
 };
 
-/** What the blades say, for people who do not see them. */
-function describe({ blades, missing, earlier }: Series, readings: Reading[]) {
-  const first = readings[earlier]!;
-  const latest = readings.at(-1)!;
-  return [
-    `${latest.subject}, ${latest.metric}: ${blades.length} readings from ${formatTime(first.asOf)} to ${formatTime(latest.asOf)}.`,
-    `The latest is ${formatReading(latest)}.`,
-    missing > 0 &&
-      `${missing} ${missing === 1 ? "period has" : "periods have"} no reading.`,
-    earlier > 0 && `${earlier} earlier readings are not drawn.`,
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
 export function blades(series: Series, { rows }: GuidedVisual): Drawing {
   const readings = rows.map(({ value }) => value);
   return {
     name: "blades",
     layer: bladesLayer(series),
-    label: describe(series, readings),
+    label: saySeries(series, readings),
     reading: readings.at(-1),
   };
 }

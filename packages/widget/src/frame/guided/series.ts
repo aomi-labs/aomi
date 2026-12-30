@@ -85,29 +85,3 @@ export function seriesOf(readings: readonly Reading[]): Series | undefined {
     earlier: points.length - shown.length,
   };
 }
-
-/** The picture by name, for callers that only need to know which one. */
-export type Picture =
-  | { kind: "blades"; series: Series; latest: Reading }
-  | { kind: "value"; reading: Reading }
-  | { kind: "pearl" };
-
-/** The relation and the event choose the picture. A picture that is not drawn
- * yet, or data that does not fit one, leaves a single reading or the pearl. */
-export function pictureOf(visual: GuidedVisual | undefined): Picture {
-  if (!visual) return { kind: "pearl" };
-  const { relation, event, rows } = visual;
-  if (relation === "series") {
-    const readings = rows.map(({ value }) => value);
-    const latest = readings.at(-1);
-    if (!latest) return { kind: "pearl" };
-    const series = event === "funding" ? seriesOf(readings) : undefined;
-    return series
-      ? { kind: "blades", series, latest }
-      : { kind: "value", reading: latest };
-  }
-  const single = readingAt(visual, "value");
-  return single && single.unit !== "entity"
-    ? { kind: "value", reading: single }
-    : { kind: "pearl" };
-}
