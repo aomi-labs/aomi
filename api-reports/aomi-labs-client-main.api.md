@@ -912,6 +912,7 @@ export type AomiAgentWallet = {
     last_used_at: number | null;
     created_at: number;
     addresses: AomiAgentWalletAddress[];
+    vaults?: AomiAgentWalletVault[];
     connections: AomiAgentWalletConnection[];
 };
 
@@ -942,6 +943,7 @@ export type AomiAgentWalletAsset = {
 // @public
 export type AomiAgentWalletBalances = {
     networks: AomiAgentWalletNetwork[];
+    vaults?: AomiAgentWalletVaultBalance[];
 };
 
 // @public
@@ -993,6 +995,23 @@ export type AomiAgentWalletUpdate = {
     paused?: boolean;
     archived?: boolean;
     disconnect?: true;
+};
+
+// @public
+export type AomiAgentWalletVault = {
+    family: "svm";
+    address: string;
+    owner: string;
+};
+
+// @public (undocumented)
+export type AomiAgentWalletVaultBalance = AomiAgentWalletVault & {
+    state: "ready" | "absent" | "root_mismatch" | "unverified";
+    networks: AomiAgentWalletNetwork[];
+    roles: {
+        role_id: number;
+        rule: string | null;
+    }[];
 };
 
 // @public (undocumented)
@@ -2240,6 +2259,18 @@ export interface AomiUserAccount {
     // (undocumented)
     provider_managed: boolean;
 }
+
+// @public
+export type AomiVaultSigner = Pick<AomiPolicySigner, "solanaAddress" | "sendSolanaTransaction">;
+
+// @public (undocumented)
+export type AomiVaultWithdraw = {
+    vault: AomiAgentWalletVault;
+    assets: {
+        token: string;
+        amount: string;
+    }[];
+};
 
 // @public
 export class AomiWalletError extends AomiApiError {
