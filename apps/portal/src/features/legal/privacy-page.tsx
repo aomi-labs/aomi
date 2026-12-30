@@ -51,6 +51,13 @@ export function PrivacyPolicy() {
                 device type, the campaign link that brought you here)
               </li>
               <li>
+                If you accept: the country you connect from, as Cloudflare
+                derives it, on those analytics events. We don&apos;t include
+                your IP address, region, city or precise location in these event
+                properties, and we instruct PostHog to disable its own location
+                lookup
+              </li>
+              <li>
                 If you accept: service activity our servers report to PostHog
                 under your account or guest ID: sign-ins, and when a task you
                 ask for on this site starts and finishes and how it went. It
