@@ -1177,96 +1177,80 @@ test("long replies scroll inside the exchange and preserve the composer", async 
   expect(agent.starts()).toHaveLength(1);
 });
 
-for (const example of [
-  {
-    question: "Compare rates for 100 USDC",
-    status: "found",
-    headline: "Compare the variable rates on your network",
-    fact: "The example estimate assumes 100 USDC.",
-    risk: "Rates change and deposits can lose value.",
-    benefit: "Sign in to check which network holds your USDC.",
-    follow: "Compare rates",
-  },
-  {
-    question: "Bearish on XRP, $5 without leverage",
-    status: "partial",
-    headline: "Check your existing XRP exposure",
-    fact: "No matching market was verified for $5.",
-    risk: "The quoted market tracks a different outcome.",
-    benefit: "Sign in to check your holdings.",
-    follow: "See XRP price",
-  },
-]) {
-  test(
-    "guided result and guest exit for " + example.status,
-    async ({ widget, agent, page }, info) => {
-      const { question, status, headline, fact, risk, benefit, follow } =
-        example;
-      agent.replies.set(
-        question,
-        [
-          "<!-- outcome:" + status + " -->",
-          "## " + headline,
-          "- " + fact,
-          "- " + risk,
-          "",
-          "Source and time for this example.",
-          "",
-          benefit,
-          "",
-          "{{prompt:" + follow + "}}",
-          "{{offer_sign_in}}",
-        ].join("\n"),
-      );
-      await widget.submit(question);
-      await at(page, 1);
-      const result = page.locator('[data-guided-result="' + status + '"]');
-      await expect(
-        result.getByRole("heading", { name: headline }),
-      ).toBeVisible();
-      await expect(result.getByText(risk)).toBeVisible();
-      await expect(result.getByText(benefit)).toBeVisible();
-      await expect(button(page, "Sign in to continue")).toBeVisible();
-      await expect(button(page, "Retry")).toHaveCount(0);
-      for (const [width, height] of [
-        [1366, 768],
-        [390, 844],
-      ] as const) {
-        await page.setViewportSize({ width, height });
-        await expect(button(page, "Sign in to continue")).toBeInViewport();
-        await expect
-          .poll(() =>
-            result.evaluate((node) => {
-              // The result spans the stage beyond the inset chat column.
-              const { left, right } = node.getBoundingClientRect();
-              return Math.max(
-                node.scrollWidth - node.clientWidth,
-                -left,
-                right - document.documentElement.clientWidth,
-              );
-            }),
-          )
-          .toBeLessThanOrEqual(1);
-        if (process.env.ONBOARDING_CAPTURE === "1")
-          await page.screenshot({
-            path: info.outputPath(status + "-" + width + ".png"),
-          });
-      }
-      await result.getByText("View details and sources").click();
-      await expect(
-        result.getByText("Source and time for this example."),
-      ).toBeVisible();
-      await button(page, "Keep exploring").click();
-      await expect(button(page, follow)).toBeVisible();
-      await button(page, "Try another idea").click();
-      await at(page, 0, 2);
-      await button(page, "Latest").click();
-      await at(page, 1);
-      await expect(button(page, "Sign in to continue")).toHaveCount(0);
-      expect(agent.starts().map((s) => s.message)).toEqual([question]);
+test("guided result and guest exit", async ({ widget, agent, page }, info) => {
+  const question = "[wallets] Bearish on XRP, $5 without leverage";
+  const headline = "Check your existing XRP exposure";
+  const risk = "The quoted market tracks a different outcome.";
+  const follow = "See XRP price";
+  await widget.submit(question);
+  await expect(widget.stop).toBeVisible();
+  agent.appendTurnEvents(agent.sessions()[0]!.id, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      message_key: "exposure-answer",
+      content: `Source and time for this example.\n\n{{prompt:${follow}}}`,
+      onboarding: {
+        facts: [
+          { text: "No matching market was verified for $5." },
+          { text: risk },
+        ],
+        result: {
+          status: "partial",
+          headline,
+          action: {
+            kind: "inspect",
+            target: "conversation",
+            gate: "sign_in",
+            label: "Sign in to continue",
+          },
+        },
+      },
     },
-  );
-}
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+  await at(page, 1);
+  const result = page.locator('[data-guided-result="partial"]');
+  await expect(result.getByRole("heading", { name: headline })).toBeVisible();
+  await expect(result.getByText(risk)).toBeVisible();
+  await expect(button(page, "Sign in to continue")).toBeVisible();
+  await expect(button(page, "Retry")).toHaveCount(0);
+  for (const [width, height] of [
+    [1366, 768],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(button(page, "Sign in to continue")).toBeInViewport();
+    await expect
+      .poll(() =>
+        result.evaluate((node) => {
+          // The result spans the stage beyond the inset chat column.
+          const { left, right } = node.getBoundingClientRect();
+          return Math.max(
+            node.scrollWidth - node.clientWidth,
+            -left,
+            right - document.documentElement.clientWidth,
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+    if (process.env.ONBOARDING_CAPTURE === "1")
+      await page.screenshot({ path: info.outputPath(`partial-${width}.png`) });
+  }
+  await result.getByText("View details and sources").click();
+  await expect(
+    result.getByText("Source and time for this example."),
+  ).toBeVisible();
+  await button(page, "Keep exploring").click();
+  await expect(button(page, follow)).toBeVisible();
+  await button(page, "Try another idea").click();
+  await at(page, 0, 2);
+  await button(page, "Latest").click();
+  await at(page, 1);
+  await expect(button(page, "Sign in to continue")).toHaveCount(0);
+  expect(agent.starts().map((s) => s.message)).toEqual([question]);
+});
 
 test("the opening scene moves with the guest's motion preference", async ({
   widget,

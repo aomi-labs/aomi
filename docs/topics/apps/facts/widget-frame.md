@@ -383,8 +383,8 @@ the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
 relationship, with single readings or the pearl as fallbacks. Readings keep
 their original units, times and sources in a disclosure. An invalid summary
-leaves the ordinary answer available. Earlier messages without a block keep
-the Markdown summary and invitation behavior.
+leaves the ordinary answer available. Messages without a block keep their
+ordinary Markdown and the `{{offer_sign_in}}` invitation.
 
 A structured result has one primary action. A guest action sends a fixed
 read-only follow-up on click, never the action's label, target or amount.

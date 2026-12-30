@@ -181,28 +181,16 @@ export function remarkReply({
     const prompts = takeReplyPrompts(tree, source);
     visit(tree);
     resolvePlainLabels(tree);
-    // Fold only the explanation. Keep the account benefit (last paragraph)
-    // and all verified top-level actions visible outside the disclosure.
-    if (foldDetails && tree.children?.length) {
-      const body = tree.children;
-      const benefit =
-        !structured && offer && body.at(-1)?.type === "paragraph"
-          ? body.pop()
-          : undefined;
-      tree.children = body.length
-        ? [
-            {
-              type: "guidedDetails",
-              data: {
-                hName: "div",
-                hProperties: { "data-guided-details": "" },
-              },
-              children: body,
-            },
-          ]
-        : [];
-      if (benefit) tree.children.push(benefit);
-    }
+    // Fold only the explanation. Verified top-level actions stay visible
+    // outside the disclosure.
+    if (foldDetails && tree.children?.length)
+      tree.children = [
+        {
+          type: "guidedDetails",
+          data: { hName: "div", hProperties: { "data-guided-details": "" } },
+          children: tree.children,
+        },
+      ];
     if (offer && !running && !structured && !labelsOnly)
       tree.children!.push({
         type: "offerSignIn",

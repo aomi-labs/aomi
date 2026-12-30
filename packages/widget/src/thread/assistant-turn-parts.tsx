@@ -39,7 +39,6 @@ import {
   type GuidedBlock,
 } from "@/frame/guided-evidence";
 import { GuidedNext, validNext } from "@/frame/guided-next";
-import { guidedResult } from "@/frame/guided-result";
 import { ReplyPromptsEnabled, ReplySendBlocked } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
 import { parseToolResultRecord } from "./tool-result";
@@ -436,16 +435,6 @@ function finishedSteps(
   });
 }
 
-/** A guided answer opens with a marker for the host. While it is still being
- * written it is neither a note nor finished, so the trace leaves it out. */
-function withoutAnswer(items: ReturnType<typeof traceWithRetries>) {
-  return items.flatMap((item): typeof items => {
-    if (item.kind !== "note") return [item];
-    const text = item.text.replace(/(^|\n)\s*<(![\s\S]*)?$/, "");
-    return text.trim() ? [{ ...item, text }] : [];
-  });
-}
-
 /** Keep working notes with their tools; only the final answer sits outside. */
 export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   sending = false,
@@ -557,7 +546,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
       }
       paused={pausedAtWorkLimit}
-      items={guided && live ? withoutAnswer(traceItems) : traceItems}
+      items={traceItems}
       collapseReady={!live}
       waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
       asking={waitingForInput}
@@ -655,7 +644,7 @@ const TurnFailureFallback: FC = () => (
 );
 
 function summary(text: string, block?: GuidedBlock | null) {
-  if (!block) return guidedResult(text);
+  if (!block) return;
   const { result } = block;
   const facts = guidedFacts(block);
   if (
@@ -668,11 +657,10 @@ function summary(text: string, block?: GuidedBlock | null) {
     [...result.headline].length > 100
   )
     return;
-  const details = guidedResult(text)?.details ?? text;
   return {
     ...result,
     facts,
-    details: details.trim() === result.headline ? "" : details,
+    details: text.trim() === result.headline ? "" : text,
   };
 }
 
@@ -699,7 +687,7 @@ function GuestAnswer({
       Try another idea
     </AomiButton>
   );
-  if (!result)
+  if (!block || !result)
     return (
       <>
         <RenderedText text={text} />
@@ -711,11 +699,11 @@ function GuestAnswer({
       status={result.status}
       headline={result.headline}
       facts={result.facts}
-      visual={block ? guidedVisual(block) : undefined}
+      visual={guidedVisual(block)}
     >
-      {block && <GuidedEvidence block={block} />}
+      <GuidedEvidence block={block} />
       {result.details && <RenderedText text={result.details} foldDetails />}
-      {block?.result && <GuidedNext block={block} />}
+      <GuidedNext block={block} />
       {exit}
     </GuidedOutcome>
   );

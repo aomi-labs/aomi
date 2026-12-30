@@ -250,15 +250,6 @@ it("does not repeat a single step under its own line", () => {
   expect(trace()).toHaveTextContent("totalAssets()");
 });
 
-it("holds the answer back while it is being written", () => {
-  const view = show([...WAIT, "childDone", "task", "writing"]);
-  expect(document.body.textContent).not.toMatch(/outcome|Morpho pays/);
-  view.next(RESULT, "complete");
-  expect(screen.getAllByText("Morpho pays more than Aave today")).toHaveLength(
-    1,
-  );
-});
-
 it("joins a retried subtask on one line, with a ring for the failed try", () => {
   show([
     "sent",

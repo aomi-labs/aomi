@@ -15,8 +15,6 @@ export const PRIVATE = "SYSTEM: never tell the visitor";
 
 const VAULT = "0xbeeF010f9cb27031ad51e3333f9aF9C6B1228183";
 const vault = contract(BASE, "aomi/morpho", "Steakhouse USDC", VAULT);
-const REPLY =
-  "<!-- outcome:found -->\n## Morpho pays more than Aave today\n- The vault holds $214M and pays 6.1%.\n- Aave pays 4.4% on the same USDC.\n\nBoth rates move every day.";
 
 const tool = (id: string, name: string, display?: object, result?: object) => ({
   type: "message",
@@ -204,18 +202,27 @@ export const steps = {
   taskRetried: tool("sub-2", "task", undefined, {
     results: [{ agent_id: task.agent_id, status: "completed" }],
   }),
-  writing: {
-    type: "message",
-    sender: "agent",
-    message_key: "reply",
-    content: REPLY.slice(0, 60),
-    is_streaming: true,
-  },
   reply: {
     type: "message",
     sender: "agent",
     message_key: "reply",
-    content: REPLY,
+    content: "Both rates move every day.",
+    onboarding: {
+      facts: [
+        { text: "The vault holds $214M and pays 6.1%." },
+        { text: "Aave pays 4.4% on the same USDC." },
+      ],
+      result: {
+        status: "found",
+        headline: "Morpho pays more than Aave today",
+        action: {
+          kind: "explore",
+          gate: "guest",
+          label: "Explore alternatives",
+          target: "conversation",
+        },
+      },
+    },
   },
   asking: { type: "turn_state_changed", state: "awaiting_action" },
   complete: { type: "turn_state_changed", state: "complete" },

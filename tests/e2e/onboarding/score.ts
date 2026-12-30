@@ -5,7 +5,6 @@ import {
   guidedVisual,
   type GuidedBlock,
 } from "../../../packages/widget/src/frame/guided-evidence";
-import { guidedResult } from "../../../packages/widget/src/frame/guided-result";
 import { replyFacts } from "../../../packages/client/src/references";
 import { parseChart } from "../../../packages/client/src/trace/chart";
 import { plainReplyLabels } from "../../../packages/client/src/trace/labels";
@@ -244,7 +243,7 @@ export function reviewReply(
     : actions.offeredSignIn;
   // Preserve the actual copy, even when it fails to name a benefit.
   return {
-    guidedStatus: block ? block.result?.status : guidedResult(reply)?.status,
+    guidedStatus: block?.result?.status,
     action,
     hasAnswer: !!body.trim(),
     prompts: actions.prompts,

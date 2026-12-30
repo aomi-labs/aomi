@@ -365,28 +365,35 @@ it("rejects a hidden direction change in a named sign-in action", async () => {
   expect(screen.queryByRole("button", { name: /Review/ })).toBeNull();
 });
 
-it.each([
-  ["partial", "Check the size limit"],
-  ["partial", "Check the settlement rules"],
-  ["found", "Compare withdrawal risks"],
-  ["found", "Refresh the quote"],
-])(
-  "keeps a %s follow-up clickable without login (%s)",
-  async (status, follow) => {
+const result = {
+  status: "partial",
+  headline: "Check the resolution rules",
+  action: {
+    kind: "explore",
+    gate: "guest",
+    label: "See the terms",
+    target: LURE,
+  },
+} as const;
+const onboarding = {
+  facts: [{ text: "The dates differ." }, { text: "Settlement is uncertain." }],
+  result,
+};
+
+it.each(["found", "partial"] as const)(
+  "keeps a %s follow-up clickable without login",
+  async (status) => {
     state.account = { kind: "guest", id: "g" };
-    const source = [
-      "<!-- outcome:" + status + " -->",
-      "## Review your options",
-      "- This is an estimate.",
-      "- Costs can change.",
-      "",
-      "Source and time.",
-      "",
-      "{{prompt:" + follow + "}}",
-    ].join("\n");
-    render(<Fixture guest source={source} />);
+    const follow = "Check the size limit";
+    render(
+      <Fixture
+        guest
+        source={`Source and time.\n\n{{prompt:${follow}}}`}
+        onboarding={{ ...onboarding, result: { ...result, status } }}
+      />,
+    );
     expect(
-      await screen.findByRole("heading", { name: "Review your options" }),
+      await screen.findByRole("heading", { name: result.headline }),
     ).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Sign in to continue" }),
@@ -401,46 +408,34 @@ it.each([
   },
 );
 
-const resultSource = (status: string) =>
-  [
-    "<!-- outcome:" + status + " -->",
-    "## Check your XRP exposure first",
-    "- Keep the $5 budget unchanged.",
-    "- No matching market was verified.",
-    "",
-    "Market lookup details.",
-    "",
-    "Sign in to check holdings across connected wallets.",
-    "",
-    "{{prompt:See XRP price}}",
-    "{{offer_sign_in}}",
-  ].join("\n");
-
-it.each(["found", "partial", "blocked", "failed"])(
+it.each(["found", "partial", "blocked", "failed"] as const)(
   "keeps a safe next step on a %s result",
   async (status) => {
     state.account = { kind: "guest", id: "g" };
     const explore = vi.fn();
+    const action = {
+      ...result.action,
+      kind: "inspect",
+      gate: "sign_in",
+    } as const;
     const tree = (stale: boolean) => (
       <Fixture
         guest
         explore={explore}
-        source={resultSource(status)}
+        source={"Market lookup details.\n\n{{prompt:See XRP price}}"}
+        onboarding={{ ...onboarding, result: { ...result, status, action } }}
         stale={stale}
       />
     );
     const { rerender } = render(tree(false));
     expect(
-      await screen.findByRole("heading", {
-        name: "Check your XRP exposure first",
-      }),
+      await screen.findByRole("heading", { name: result.headline }),
     ).toBeVisible();
-    expect(screen.getByText("Keep the $5 budget unchanged.")).toBeVisible();
-    expect(screen.getByText("No matching market was verified.")).toBeVisible();
+    for (const { text } of onboarding.facts)
+      expect(screen.getByText(text)).toBeVisible();
     expect(
       screen.getByText("Market lookup details.").closest("details"),
     ).not.toBeNull();
-    expect(screen.getByText(/Sign in to check holdings/)).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Sign in to continue" }),
     ).toBeVisible();
@@ -469,21 +464,6 @@ it("leaves an exit on plain answers without inventing account benefits", async (
     screen.queryByRole("button", { name: "Sign in to continue" }),
   ).toBeNull();
 });
-
-const result = {
-  status: "partial",
-  headline: "Check the resolution rules",
-  action: {
-    kind: "explore",
-    gate: "guest",
-    label: "See the terms",
-    target: LURE,
-  },
-} as const;
-const onboarding = {
-  facts: [{ text: "The dates differ." }, { text: "Settlement is uncertain." }],
-  result,
-};
 
 it("hides private visual hints in a guided answer without a result block", async () => {
   render(

@@ -22,11 +22,23 @@ const rubric = {
 };
 
 test("a partial answer with a next step needs neither an invitation nor a trade", () => {
-  const reply = [
-    "<!-- outcome:partial -->\n## Cannot verify\n- Missing price\n- Cost unknown",
-    "{{prompt:Check again|Refresh the price}}",
-  ].join("\n\n");
-  const review = reviewReply(reply, []);
+  const review = reviewReply(
+    "The price is missing.\n\n{{prompt:Check again|Refresh the price}}",
+    [],
+    {
+      facts: [{ text: "Missing price" }, { text: "Cost unknown" }],
+      result: {
+        status: "partial",
+        headline: "Cannot verify",
+        action: {
+          kind: "explore",
+          target: "conversation",
+          label: "Explore alternatives",
+          gate: "guest",
+        },
+      },
+    },
+  );
   const result = assess(rubric, [], review, true);
   assert.equal(result.evidence.records, 0);
   assert.equal(result.evidence.verdict, "unjudged");
@@ -174,16 +186,6 @@ test("only complete fields from the matching finished child count as evidence", 
     assert.deepEqual(taskEvidence(events), []);
 });
 
-test("reports the status only when the widget can draw the result", () => {
-  const result =
-    "<!-- outcome:partial -->\n## Check exposure\n- $5 budget\n- No match\n\nSign in to check holdings.\n\n{{offer_sign_in}}";
-  assert.equal(reviewReply(result, []).guidedStatus, "partial");
-  assert.equal(
-    reviewReply(result.replace("No match", "{{out:t1/r0}}"), []).guidedStatus,
-    undefined,
-  );
-});
-
 test("typed exits count separately from venue support and verified clicks", () => {
   const action = {
     kind: "explore",
@@ -253,11 +255,17 @@ test("swap and lending offers require the same evidence with either gate", () =>
     const action = { label: "Recheck", gate };
     const swap = {
       facts,
-      result: { ...result, action: { ...action, kind: "swap", target: "USDC" } },
+      result: {
+        ...result,
+        action: { ...action, kind: "swap", target: "USDC" },
+      },
     } as const;
     const lend = {
       facts,
-      result: { ...result, action: { ...action, kind: "lend", target: "pool" } },
+      result: {
+        ...result,
+        action: { ...action, kind: "lend", target: "pool" },
+      },
     } as const;
     assert.equal(blockProblem(swap, "reply"), "missing swap quote");
     assert.equal(blockProblem(swap, "reply", [quote]), undefined);
