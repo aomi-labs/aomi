@@ -273,7 +273,6 @@ describe("agent wallets", () => {
             { ...trading, delegation: { ...delegation, status: "future" } },
             { ...trading, delegation: { ...delegation, key_address: null } },
             { ...trading, delegation: { ...delegation, owner: "" } },
-            { ...trading, trading: delegation },
           ],
         });
       }) as typeof globalThis.fetch,

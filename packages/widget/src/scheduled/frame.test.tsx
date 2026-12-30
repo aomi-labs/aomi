@@ -1300,10 +1300,10 @@ it("offers only an active Instant signer for the package in the script and keeps
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
   fireEvent.click(await screen.findByRole("radio", { name: "Instant" }));
   fireEvent.click(screen.getByRole("button", { name: "Signing wallet" }));
-  expect(screen.queryByText("Other · Testnet")).toBeNull();
-  expect(screen.queryByText("Paused · Testnet")).toBeNull();
-  expect(screen.queryByText("Expired · Testnet")).toBeNull();
-  fireEvent.click(await screen.findByText("Example · Testnet"));
+  expect(screen.queryByText("Other Testnet")).toBeNull();
+  expect(screen.queryByText("Paused Testnet")).toBeNull();
+  expect(screen.queryByText("Expired Testnet")).toBeNull();
+  fireEvent.click(await screen.findByText("Example Testnet"));
   fireEvent.click(screen.getByText("Review"));
   expect(screen.queryByText(/delegation:agent/)).toBeNull();
   fireEvent.click(await screen.findByText("Enable and save"));

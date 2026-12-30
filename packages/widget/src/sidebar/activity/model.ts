@@ -12,6 +12,7 @@ import type {
 import {
   isMessageReview,
   parseChainId,
+  serviceAnswer,
   verifiedMessageAction,
   normalizeSolanaCluster,
   summarizeSimulation,
@@ -160,59 +161,24 @@ export function serviceAssetChip(
   );
 }
 
-/** Approval and external execution can finish at different times. This
- * line only describes effects that the service acknowledged. */
-export function receiptStatus(tx: ActivityTransaction):
-  | (StateLabel & {
-      executed?: {
-        amount: string;
-        asset: NonNullable<ReturnType<typeof serviceAssetChip>>;
-        detail?: string;
-      };
-    })
-  | undefined {
-  const receipt = tx.commit?.service_receipt;
-  if (
-    tx.commit?.state !== "confirmed" ||
-    !receipt ||
-    receipt.request_id !== tx.commit.commit_id ||
-    !tx.location
-  )
-    return;
-  if (receipt.status === "not_dispatched") return STATES.notSent;
-  if (receipt.outcome === "rejected")
-    return { ...STATES.rejected, tone: "danger" as const };
-  if (receipt.outcome === "pending") return { label: "Pending" };
-  if (receipt.outcome !== "applied") return { label: "Unconfirmed" };
-  const shown = record(receipt.presentation);
-  const label = string(shown?.label);
-  const quantity = record(shown?.quantity);
-  const amount = string(quantity?.amount);
-  const detail = string(shown?.detail);
-  const asset = quantity?.asset
-    ? serviceAssetChip(
-        tx.commit.display?.chips,
-        tx.location,
-        quantity.asset,
-        quantity.symbol,
-      )
-    : undefined;
-  return {
-    label: label && label.length <= 32 ? label : "Completed",
-    tone: "success" as const,
-    // A suggested size in the review is never evidence of execution.
-    executed:
-      asset &&
-      amount &&
-      amount.length <= 64 &&
-      /^[+-]?\d+(?:\.\d+)?$/.test(amount)
-        ? {
-            amount,
-            asset,
-            detail: detail && detail.length <= 80 ? detail : undefined,
-          }
-        : undefined,
-  };
+/** How a signed service action reads: by what the service acknowledged. */
+export function receiptStatus(
+  tx: ActivityTransaction,
+): (StateLabel & { detail?: string }) | undefined {
+  if (tx.commit?.state !== "confirmed" || !tx.location) return;
+  const { state, label, detail } = serviceAnswer(tx.commit);
+  switch (state) {
+    case "pending":
+      return STATES.confirming;
+    case "not_sent":
+      return STATES.notSent;
+    case "rejected":
+      return { ...STATES.rejected, tone: "danger" };
+    case "unknown":
+      return { label: "Unconfirmed" };
+    case "applied":
+      return { ...STATES.done, ...(label && { label }), detail };
+  }
 }
 
 /** Shared by the chat sidebar and standalone sign page. */

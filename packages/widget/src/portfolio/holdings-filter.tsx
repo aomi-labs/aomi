@@ -1,9 +1,4 @@
-import {
-  tokenChainLabel,
-  type PortfolioPosition,
-  type PortfolioLeg,
-} from "@aomi-labs/client";
-import { serviceName } from "@/icons/service-mark";
+import { chainService, tokenChainLabel } from "@aomi-labs/client";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -17,8 +12,8 @@ import { MenuCaret, MenuList, MenuRow, menuTriggerClass } from "@/ui/aomi/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   activeLeg,
+  onTestnet,
   positionTitle,
-  serviceGroup,
   positionGroups,
   deploymentKey,
   legSymbol,
@@ -30,13 +25,7 @@ import {
   walletTitle,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
-import {
-  placeMark,
-  placeName,
-  PositionMarkIcon,
-  TokenMark,
-  GroupMark,
-} from "./parts";
+import { chainMark, PositionMarkIcon, TokenMark } from "./parts";
 import { shortAddress } from "@/lib/format";
 
 export const allHoldings = {
@@ -63,26 +52,22 @@ export function holdingOptions(
   const token = new Map<string, Option>();
   const protocol = new Map<string, Option>();
   const deployments = new Map<string, string>();
-  const tokenId = (position: PortfolioPosition, leg: PortfolioLeg) => {
-    if (position.location)
-      return serviceGroup(
-        position.location,
-        leg.icon?.startsWith("token:") ? leg.icon.slice(6) : null,
-        leg.asset,
-      );
-    const key = position.chain + "/" + leg.asset;
-    return deployments.get(key) ?? key;
+  const tokenId = (chain: string, asset: string) => {
+    const key = chain + "/" + asset;
+    // An exchange names a listed asset by the group itself.
+    return deployments.get(key) ?? (token.has(asset) ? asset : key);
   };
   for (const group of view?.tokens ?? []) {
     for (const row of group.rows)
       deployments.set(deploymentKey(row.token), group.group);
     token.set(group.group, {
       label: group.symbol,
-      mark: <GroupMark group={group} className="size-4" />,
-      detail:
-        group.serviceRows[0] && !group.rows.length
-          ? serviceName(group.serviceRows[0].location)
-          : (group.name ?? undefined),
+      mark: (
+        <TokenMark icon={group.icon} symbol={group.symbol} className="size-4" />
+      ),
+      detail: onTestnet(group)
+        ? tokenChainLabel(group.rows[0]!.token.chain)
+        : (group.name ?? undefined),
     });
   }
   for (const row of view?.positions ?? []) {
@@ -93,8 +78,8 @@ export function holdingOptions(
         mark: <PositionMarkIcon row={row} className="size-4" />,
       });
     for (const leg of p.legs) {
-      if (!activeLeg(p, leg)) continue;
-      const id = tokenId(p, leg);
+      if (!activeLeg(leg)) continue;
+      const id = tokenId(p.chain, leg.asset);
       if (!token.has(id))
         token.set(id, {
           label: legSymbol(leg),
@@ -102,11 +87,10 @@ export function holdingOptions(
           mark: (
             <TokenMark icon={leg.icon} symbol={leg.symbol} className="size-4" />
           ),
-          detail: p.location
-            ? serviceName(p.location)
-            : leg.symbol
-              ? tokenChainLabel(p.chain ?? "") + " · " + shortAddress(leg.asset)
-              : tokenChainLabel(p.chain ?? ""),
+          detail:
+            leg.symbol && !chainService(p.chain)
+              ? tokenChainLabel(p.chain) + " · " + shortAddress(leg.asset)
+              : tokenChainLabel(p.chain),
         });
     }
   }
@@ -123,11 +107,10 @@ export function holdingOptions(
     const row = wallets[0];
     position.set(group, {
       label: positionTitle(row.position, names),
-      detail: row.position.location
-        ? serviceName(row.position.location)
-        : packageName(row.position.package, names) +
-          " · " +
-          tokenChainLabel(row.position.chain ?? ""),
+      detail:
+        packageName(row.position.package, names) +
+        " · " +
+        tokenChainLabel(row.position.chain),
       mark: <PositionMarkIcon row={row} className="size-4" />,
     });
   }
@@ -144,7 +127,7 @@ const fields = [
   ["position", "Position", PulseIcon],
   ["protocol", "Protocol", BankIcon],
   ["wallet", "Wallet", WalletIcon],
-  ["chain", "Held on", StackIcon],
+  ["chain", "Network", StackIcon],
 ] as const;
 
 export function HoldingsFilter({
@@ -178,20 +161,14 @@ export function HoldingsFilter({
       ]),
     ),
     chain: new Map(
-      chains.map((place) => [
-        place.chain,
-        { label: placeName(place), mark: placeMark(place) },
+      chains.map(({ chain }) => [
+        chain,
+        { label: tokenChainLabel(chain), mark: chainMark(chain) },
       ]),
     ),
   };
   const entries = (key: keyof Filters): [string, Option][] => [
-    [
-      "all",
-      {
-        label: key === "chain" ? "All locations" : "All " + key + "s",
-        mark: null,
-      },
-    ],
+    ["all", { label: "All " + key + "s", mark: null }],
     ...choices[key],
   ];
   return (
@@ -240,7 +217,7 @@ export function HoldingsFilter({
                     className="border-aomi-border ml-3 border-l pl-1"
                   >
                     <MenuList
-                      search={key === "chain" ? "locations" : key + "s"}
+                      search={key + "s"}
                       value={value[key]}
                       options={entries(key).map(([id, item]) => ({
                         id,
