@@ -341,21 +341,19 @@ describe("guest story selection", () => {
     expect(onNew).toHaveBeenCalledOnce();
   });
 
-  it("offers editable topics without starting a turn or changing the news", async () => {
-    const view = open();
-    view.click("Back");
-    view.click("Explore by topic");
+  it("offers editable starters and one retry when no story loaded", async () => {
+    const view = guestThread([]);
     for (const text of [
       "Can I try a small perp?",
       "Check a prediction market",
       "Compare lending rates",
       "Get a spot quote",
     ]) {
-      view.click(text);
+      fireEvent.click(view.getByRole("button", { name: text }));
       await waitFor(() => expect(view.getByRole("textbox")).toHaveValue(text));
     }
-    view.click("Back to stories");
-    expect(view.getByRole("button", { name: card })).toBeVisible();
+    fireEvent.click(view.getByRole("button", { name: "Try again" }));
+    expect(view.onboarding.refresh).toHaveBeenCalledOnce();
     expect(view.getByRole("textbox")).toHaveValue("Get a spot quote");
     expect(onNew).not.toHaveBeenCalled();
   });

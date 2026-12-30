@@ -20,12 +20,14 @@ import {
 } from "@assistant-ui/react";
 import { useChatViewFlag, useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useOnboarding } from "@/frame/onboarding";
-import { XIcon } from "@/icons/ui-icons";
+import { CircleNotchIcon, XIcon } from "@/icons/ui-icons";
 import { guestQuestions } from "@/thread/opening-stories";
 import { AomiButton } from "@/ui/aomi/button";
 import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 
 const PAGE = 4;
+/** The least height, in pixels, that is still useful as a list. */
+const LEAST = 160;
 
 type GuestQuestion = {
   /** The composer holds a question picked from a list. It starts its own turn,
@@ -165,7 +167,7 @@ export function GuestRights() {
     () => undefined,
   );
   return (
-    <p className="aui-guest-rights type-meta">
+    <p className="aui-guest-rights">
       {year && `© ${year} Aomi Labs. All rights reserved.`}
     </p>
   );
@@ -174,6 +176,7 @@ export function GuestRights() {
 /** The guest composer: the message box, with other questions above it. */
 export function GuestComposer({ children }: { children: ReactNode }) {
   const guest = useGuestQuestion()!;
+  const loading = useOnboarding()?.loading;
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   // Only a click or Tab opens the list. Focus the page moves does not.
@@ -277,7 +280,10 @@ export function GuestComposer({ children }: { children: ReactNode }) {
       onSubmit={() => setOpen(false)}
     >
       <p role="status" className="sr-only">
-        {open && "Other questions are above the message."}
+        {open &&
+          (loading
+            ? "Loading new ideas."
+            : "Other questions are above the message.")}
       </p>
       {open && (
         <QuestionList
@@ -309,7 +315,6 @@ function QuestionList({
   const written = useComposer((composer) => composer.text.trim());
   const messages = useThread((thread) => thread.messages);
   const [count, setCount] = useState(PAGE);
-  const [tried, setTried] = useState(false);
   const [height, setHeight] = useState<number>();
   const list = useRef<HTMLDivElement>(null);
   const focusAt = useRef<number | undefined>(undefined);
@@ -340,21 +345,28 @@ function QuestionList({
     );
   }, [messages, onboarding.suggestions, shown, written]);
   const stories = onboarding.suggestions.length;
-  // The host only rotates a longer batch, which brings nothing new.
-  const canRefresh = !onboarding.loading && !tried && stories <= 3;
-  const hasMore = questions.length > count || canRefresh;
+  const loading = Boolean(onboarding.loading);
+  const hasMore = !loading && questions.length > count;
 
   useIsomorphicLayoutEffect(() => {
     const measure = () => {
       const box = list.current?.nextElementSibling;
       const page = root.current?.closest(".aomi-guided-page");
       if (!box || !page) return;
+      const end = box.getBoundingClientRect().top - 8;
+      const under = (selector: string) =>
+        page.querySelector(selector)?.getBoundingClientRect().bottom ?? 0;
       const top = Math.max(
         window.visualViewport?.offsetTop ?? 0,
         page.getBoundingClientRect().top,
+        under("header"),
       );
-      const room = box.getBoundingClientRect().top - top - 16;
-      setHeight(Math.max(0, inFlow ? room / 2 : room));
+      const room = end - top - 8;
+      if (inFlow) return setHeight(Math.max(0, room / 2));
+      // The story and its question stay clear, unless a keyboard or a long
+      // headline leaves too little under them for a few questions.
+      const clear = end - under(".aomi-guided-story, .aui-ideas-wait") - 24;
+      setHeight(Math.max(0, clear < LEAST ? room : Math.min(clear, room)));
     };
     measure();
     const viewport = window.visualViewport;
@@ -366,7 +378,7 @@ function QuestionList({
       viewport?.removeEventListener("resize", measure);
       viewport?.removeEventListener("scroll", measure);
     };
-  }, [inFlow, root]);
+  }, [inFlow, root, shown, stories, loading]);
   useEffect(() => {
     if (focusAt.current === undefined) return;
     list.current?.querySelectorAll("button")[focusAt.current]?.focus();
@@ -384,37 +396,46 @@ function QuestionList({
       // Focus stays in the message.
       onMouseDown={(event) => event.preventDefault()}
     >
-      {!stories && (
-        <p role="status">
-          {onboarding.loading
-            ? "Reading today’s markets."
-            : "Today’s stories didn’t load."}
-        </p>
-      )}
-      {questions.slice(0, count).map((question) => (
-        <button key={question} type="button" onClick={() => onPick(question)}>
-          {question}
-        </button>
-      ))}
-      {hasMore && (
+      <div>
+        {!stories && !loading && (
+          <p role="status">Today’s stories didn’t load.</p>
+        )}
+        {questions.slice(0, count).map((question) => (
+          <button key={question} type="button" onClick={() => onPick(question)}>
+            {question}
+          </button>
+        ))}
         <button
           type="button"
           className="aui-guest-questions-more"
+          // It keeps focus while the stories load.
+          aria-disabled={loading || undefined}
           onClick={(event) => {
-            const focused = document.activeElement === event.currentTarget;
-            if (questions.length > count) {
-              if (focused) focusAt.current = count;
+            if (loading) return;
+            if (hasMore) {
+              if (document.activeElement === event.currentTarget)
+                focusAt.current = count;
               return setCount(count + PAGE);
             }
-            if (focused) inputIn(root.current)?.focus();
-            setTried(true);
-            setCount(count + PAGE);
+            // The new stories come first, so start again from the top.
+            setCount(PAGE);
+            list.current?.firstElementChild?.scrollTo({ top: 0 });
             onboarding.refresh();
           }}
         >
-          More questions
+          {loading && (
+            <CircleNotchIcon
+              aria-hidden
+              className="animate-spin motion-reduce:animate-none"
+            />
+          )}
+          {loading
+            ? "Loading new ideas…"
+            : hasMore
+              ? "More questions"
+              : "New ideas"}
         </button>
-      )}
+      </div>
     </div>
   );
 }

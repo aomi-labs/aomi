@@ -153,8 +153,13 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
     await pick.press("ArrowRight");
   }
   await expect(headline).toHaveText(suggestions[0]!.label);
+  await widget.input.click();
+  await button(page, "More questions").click();
+  await button(page, "More questions").click();
   await button(page, "New ideas").click();
   await expect(headline).not.toHaveText(suggestions[0]!.label);
+  await expect(button(page, "More questions")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(pick).toBeVisible();
   expect(agent.starts()).toHaveLength(0);
   await hold(page);
@@ -218,7 +223,9 @@ test("business topics only fill the composer and leave the guest in control", as
   agent,
   page,
 }) => {
-  await button(page, "Explore by topic").click();
+  await widget.input.click();
+  await button(page, "More questions").click();
+  await button(page, "More questions").click();
   for (const topic of [
     "Can I try a small perp?",
     "Check a prediction market",
@@ -227,8 +234,10 @@ test("business topics only fill the composer and leave the guest in control", as
   ]) {
     await button(page, topic).click();
     await expect(widget.input).toHaveText(topic);
+    // The picked question leaves the list, so one more page shows the rest.
+    await widget.input.click();
+    await button(page, "More questions").click();
   }
-  await button(page, "Back to stories").click();
   await expect(widget.input).toHaveText("Get a spot quote");
   expect(agent.starts()).toHaveLength(0);
 });

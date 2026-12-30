@@ -515,8 +515,43 @@ describe("the list", () => {
       "Check a prediction market",
       "Compare lending rates",
       "Get a spot quote",
+      "New ideas",
     ]);
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("turns its last row into New ideas, and stays open with the typed words", async () => {
+    const refresh = vi.fn();
+    const view = open({ onboarding: { refresh } });
+    write("My own words");
+    fireEvent.click(input());
+    click("More questions");
+    click("More questions");
+    const row = screen.getByRole("button", { name: "New ideas" });
+    act(() => row.focus());
+    fireEvent.click(row);
+    expect(refresh).toHaveBeenCalledOnce();
+
+    view.show({ onboarding: { refresh, suggestions: [], loading: true } });
+    await settle();
+    expect(row).toHaveTextContent("Loading new ideas…");
+    expect(row).toHaveFocus();
+    fireEvent.click(row);
+    expect(refresh).toHaveBeenCalledOnce();
+
+    const fresh = [6, 7, 8].map((i) => ({
+      label: `Story ${i}`,
+      prompt: `Question ${i}?`,
+    }));
+    view.show({ onboarding: { refresh, suggestions: fresh } });
+    await settle();
+    expect(listed().slice(0, 2)).toEqual(["Question 7?", "Question 8?"]);
+    expect(listed().at(-1)).toBe("More questions");
+    expect(
+      screen.getByRole("button", { name: "Story 6. Question 6?" }),
+    ).toBeVisible();
+    expect(input()).toHaveValue("My own words");
+    expect(onNew).not.toHaveBeenCalled();
   });
 
   it("says when stories are loading or failed, and can load them again", async () => {
@@ -524,16 +559,13 @@ describe("the list", () => {
     const none = { suggestions: [], refresh };
     const view = open({ onboarding: { ...none, loading: true } });
     fireEvent.click(input());
-    expect(list()).toHaveTextContent("Reading today’s markets.");
-    expect(listed()).toHaveLength(4);
+    expect(listed()).toHaveLength(5);
+    expect(listed().at(-1)).toBe("Loading new ideas…");
     view.show({ onboarding: none });
     await settle();
     expect(list()).toHaveTextContent("Today’s stories didn’t load.");
-    click("More questions");
-    await settle();
+    click("New ideas");
     expect(refresh).toHaveBeenCalledTimes(1);
-    // Nothing new came, so it doesn't offer more.
-    expect(listed()).toHaveLength(4);
     view.show({ onboarding: { suggestions: stories } });
     await settle();
     expect(listed()).toContain("Question 1?");

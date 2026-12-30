@@ -6,7 +6,6 @@ import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
 import { GuidedChoice, GuidedStories } from "@/frame/guided";
 import { ideaMessage, type Onboarding } from "@/frame/onboarding";
-import { ArrowsClockwiseIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 
 // Ways in that need no news. Tapping one fills the composer so the person can
@@ -56,13 +55,11 @@ export function OpeningStories({
     (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
   );
   const first = useThread((state) => state.messages.length === 0);
-  const [showTopics, setShowTopics] = useState(false);
   const [sent, setSent] = useState(false);
   const disabled = Boolean(
     busy || sendDisabled || safety?.busy || hostError || sent,
   );
-  const stories = onboarding.suggestions.length;
-  const topics = showTopics || !stories;
+  const topics = !onboarding.suggestions.length;
 
   async function send(story: Story, answer?: string) {
     if (disabled) return;
@@ -168,13 +165,24 @@ export function OpeningStories({
           />
         )}
         {topics && (
-          <div className="aui-ideas-wait">
-            {!stories && (
-              <p role="status">
-                {onboarding.loading
-                  ? "Reading today’s markets."
-                  : "Today’s stories didn’t load."}
-              </p>
+          <div className="aui-ideas-wait" tabIndex={-1}>
+            <p role="status">
+              {onboarding.loading
+                ? "Reading today’s markets."
+                : "Today’s stories didn’t load."}
+            </p>
+            {!onboarding.loading && (
+              <button
+                type="button"
+                className="aui-ideas-retry"
+                onClick={(event) => {
+                  // The button leaves while the stories load.
+                  event.currentTarget.parentElement?.focus();
+                  onboarding.refresh();
+                }}
+              >
+                Try again
+              </button>
             )}
             <div role="group" aria-label="More ways to start">
               {STARTERS.map((text) => (
@@ -182,10 +190,7 @@ export function OpeningStories({
                   key={text}
                   type="button"
                   disabled={disabled}
-                  onClick={() => {
-                    setShowTopics(true);
-                    guest?.pick(text);
-                  }}
+                  onClick={() => guest?.pick(text)}
                 >
                   {text}
                 </button>
@@ -193,27 +198,6 @@ export function OpeningStories({
             </div>
           </div>
         )}
-        <div className="flex flex-wrap justify-center">
-          {stories > 0 && (
-            <button
-              type="button"
-              className="aui-ideas-refresh"
-              onClick={() => setShowTopics(!topics)}
-            >
-              {topics ? "Back to stories" : "Explore by topic"}
-            </button>
-          )}
-          {!showTopics || !stories ? (
-            <button
-              type="button"
-              className="aui-ideas-refresh"
-              onClick={onboarding.refresh}
-              disabled={busy || onboarding.loading}
-            >
-              <ArrowsClockwiseIcon /> New ideas
-            </button>
-          ) : null}
-        </div>
       </div>
     </section>
   );

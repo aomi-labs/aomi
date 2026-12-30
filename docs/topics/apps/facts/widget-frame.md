@@ -416,10 +416,12 @@ A batch lasts up to 30 minutes per location and ends before its oldest figure
 turns an hour old. While one is researched, or for up to five minutes after
 one fails, others get 503 with `retry-after`. The page asks again every 20
 seconds for that long.
-`OPENING_LIMIT` bounds starts. The dial shows the whole batch. New ideas
-rotates it by three. A card links to its story. “Explore by topic” shows editable starters for
-perpetuals, prediction markets, lending and spot. They are also available while
-stories load. Selecting one fills the composer without sending a request.
+`OPENING_LIMIT` bounds starts. The dial shows the whole batch. “New ideas”
+in the composer’s panel rotates it by three, and loads again when it has three or
+fewer. A card links to its story. The panel also lists editable starters for
+perpetuals, prediction markets, lending and spot. While stories load or after they
+fail, the page shows the starters too, with “Try again” once they have failed.
+Selecting one fills the composer without sending a request.
 
 For a neutral price direction question the opening agent can request a local
 first question with `askView: true`. Edge appends “Ask my view first, then help me
@@ -454,7 +456,9 @@ The guest composer (`composer/guest-questions.tsx`) is one pill with an arrow an
 no placeholder, except where a pending question has its own. A click or Tab into
 it opens a panel of other questions above it: the loaded stories, then the
 starters. It leaves out the story on the page and questions already asked, and
-“More questions” comes last. Focus moved by the page does not open it. A choice,
+“More questions” comes last. Once every question is shown, that row becomes “New
+ideas”, which loads new stories with the panel open and the typed text kept. The
+panel scrolls inside and stays clear of the story above it. Focus moved by the page does not open it. A choice,
 sending, Escape or focus elsewhere closes it. Where the open panel would cut the
 stories beside the headline, they fade until it closes.
 
@@ -466,8 +470,8 @@ person’s earlier words are set aside and the X brings them back. Typed text st
 answers the pending question or follows up on the running turn.
 
 The line under the pill is the copyright notice. Its year comes from the
-visitor’s clock, so server HTML leaves the text out. It is dark on the first
-page’s pearl and white on the blue pages, and hides on screens under 34rem high.
+visitor’s clock, so server HTML leaves the text out. It is small and
+grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
 
 An arrow named “Back” sits above the words, on their left edge, on every page
 after the first and on an opened story. It goes one page back and sends nothing.

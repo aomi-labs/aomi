@@ -73,14 +73,22 @@
   display: flex;
   flex-direction: column;
   max-width: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-block: 0.625rem;
+  overflow: clip;
   border-radius: 1.4375rem;
   background: var(--guided-white);
   box-shadow: 0 0.75rem 2.5rem
     color-mix(in srgb, var(--guided-shade) 22%, transparent);
   animation: aomi-guided-in 0.2s both;
+}
+/* Clear, and inside the white box: Chromium can leave out the sky behind a box
+   that scrolls and has a fill of its own. */
+.aui-guest-questions > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 0.625rem;
 }
 .aui-guest-questions:not([data-in-flow]) {
   position: absolute;
@@ -95,13 +103,13 @@
   .aui-guest-questions {
   display: none;
 }
-.aui-guest-questions > p {
+.aui-guest-questions p {
   margin: 0;
   padding: 0.5rem 1.3125rem;
   font-size: 0.9375rem;
   color: var(--guided-text-warm);
 }
-.aui-guest-questions > button {
+.aui-guest-questions button {
   flex: none;
   min-height: 2.75rem;
   padding: 0.5rem 1.3125rem;
@@ -111,16 +119,35 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.aui-guest-questions > button:hover {
+.aui-guest-questions button:hover {
   background: var(--guided-hover);
 }
-.aui-guest-questions > button:focus-visible {
+.aui-guest-questions button:focus-visible {
   outline: 3px solid var(--guided-text);
   outline-offset: -3px;
   border-radius: 1rem;
 }
-.aui-guest-questions > .aui-guest-questions-more {
+.aui-guest-questions .aui-guest-questions-more {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--guided-text-warm);
+}
+.aui-guest-questions-more[aria-disabled] {
+  cursor: default;
+}
+
+/* The one way to load the stories again, under the words that say they failed. */
+.aui-ideas-wait .aui-ideas-retry {
+  padding-block: 0;
+  margin-block: -0.75rem -0.25rem;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.aui-ideas-wait:focus {
+  outline: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .aui-guest-questions {
@@ -152,23 +179,24 @@
   transition: opacity 0.2s;
 }
 
-/* The small line under the box: dark on the first page's pearl, white on the
-   blue after it. */
+/* The small line under the box: grey on the first page's pearl, pale on the
+   blue after it. Quiet on purpose. */
 .aomi-guided-page .aui-composer-wrapper {
   gap: 0.5rem;
   padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
 }
 .aui-guest-rights {
-  min-height: var(--aomi-text-meta-lh);
   margin: 0;
+  font-size: 0.65625rem;
+  line-height: 1rem;
   font-family: var(--font-geist-mono, monospace);
   letter-spacing: -0.02em;
   text-align: center;
-  color: var(--guided-white);
+  color: color-mix(in srgb, var(--guided-white) 68%, transparent);
   user-select: none;
 }
 .aomi-guided-stage[data-scene="home"] .aui-guest-rights {
-  color: var(--guided-text);
+  color: color-mix(in srgb, var(--guided-text) 62%, transparent);
 }
 /* An open keyboard leaves no room for it. */
 @media (max-height: 34rem) {
