@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGuidedCanvas, type Layer } from "./canvas";
 
+// The fake canvas has no pixels to paint a pearl with.
+vi.mock("./pearl", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./pearl")>()),
+  paintPearl: () => document.createElement("canvas"),
+}));
+
 /** Runs the next animation frames, 16 ms apart unless the computer is slow. */
 let frames: (count?: number, apart?: number) => void;
 let reduced: boolean;
@@ -166,5 +172,72 @@ describe("a picture that leaves", () => {
     answer.leave();
     show("home", "home");
     expect(after(1)).toEqual({ home: 1 });
+  });
+});
+
+describe("the large pearl", () => {
+  /** A page whose one picture keeps the pearl in the middle of its room. */
+  function pearlPage() {
+    const canvas = createGuidedCanvas({ sky: false });
+    const root = document.createElement("div");
+    vi.spyOn(root, "prepend").mockImplementation((holder) =>
+      root.append(boxed(holder as Element)),
+    );
+    document.body.append(root);
+    canvas.attach(root);
+    const pearl = { x: 0, y: 0, r: 0 };
+    const show = (y: number) => {
+      const host = boxed(document.createElement("div"), y, 400);
+      root.append(host);
+      const leave = canvas.add(host, () => ({
+        kind: "wait",
+        rest: (_view, room) => ({
+          x: room.x + room.width / 4,
+          y: room.y + room.height / 2,
+          r: 80,
+          turn: 0,
+        }),
+        draw: (view) => void Object.assign(pearl, view.pearl),
+      }));
+      return {
+        moveTo: (top: number) => boxed(host, top, 400),
+        leave: () => {
+          host.remove();
+          leave();
+        },
+      };
+    };
+    return { pearl, show };
+  }
+
+  it("moves with its room in the same frame", () => {
+    const { pearl, show } = pearlPage();
+    const wait = show(100);
+    frames(200);
+    expect(pearl.y).toBeCloseTo(300);
+    wait.moveTo(340);
+    frames();
+    expect(pearl.y).toBeCloseTo(540);
+  });
+
+  it("fades where it is when nothing follows it", () => {
+    const { pearl, show } = pearlPage();
+    const wait = show(100);
+    frames(200);
+    wait.leave();
+    frames(10);
+    expect(pearl.r).toBeLessThan(60);
+    expect(pearl.x).toBeCloseTo(250);
+    expect(pearl.y).toBeCloseTo(300);
+  });
+
+  it("grows in its new place after a page without one", () => {
+    const { pearl, show } = pearlPage();
+    show(100).leave();
+    frames(300);
+    show(300);
+    frames(2);
+    expect(pearl.r).toBeLessThan(20);
+    expect(pearl.y).toBeCloseTo(500);
   });
 });

@@ -140,6 +140,8 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
       let calm = 0;
       let last = 0;
       let drawn = "";
+      /** The active picture's room in the last frame. */
+      let place: Box | undefined;
       let request = 0;
       let seen = true;
       snap = true;
@@ -186,18 +188,27 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         };
 
         const next = newestInView(entries, view);
-        if (next !== active) version++;
+        if (next !== active) {
+          version++;
+          place = undefined;
+        }
         active = next;
         const layer = active?.layer() ?? idle;
         const room = active
           ? view.box(active.host)
           : { x: 0, y: 0, width, height };
-        const rest = layer?.rest(view, room) ?? {
-          ...pearl,
-          x: width / 2,
-          y: height / 2,
-          r: 0,
-        };
+        // The pearl stays on its room when words above it open or close.
+        if (place) {
+          pearl.x += room.x - place.x;
+          pearl.y += room.y - place.y;
+        }
+        place = active && room;
+        // Without a picture it fades where it is, and later grows in place.
+        const rest = layer?.rest(view, room) ?? { ...pearl, r: 0 };
+        if (pearl.r < 1) {
+          pearl.x = rest.x;
+          pearl.y = rest.y;
+        }
         const dense = Math.min(2, window.devicePixelRatio || 1);
         if (still) {
           const key = [
