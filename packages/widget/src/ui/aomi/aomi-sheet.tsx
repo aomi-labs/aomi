@@ -183,7 +183,7 @@ export function SheetHeader({
         ) : null}
       </div>
       {actions}
-      <ModalCloseButton label="Close" onClick={onClose} className="-mr-1" />
+      <ModalCloseButton label="Close" onClick={onClose} className="-mr-2.5" />
     </header>
   );
 }

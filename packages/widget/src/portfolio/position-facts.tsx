@@ -218,7 +218,12 @@ export function Health({
     <section aria-label="Health">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="type-row">Health</h3>
-        <span className={cn("type-section-page tabular-nums", toneText[tone])}>
+        <span
+          className={cn(
+            "type-section-page leading-5 tabular-nums",
+            toneText[tone],
+          )}
+        >
           {factor.toFixed(2)}
         </span>
       </div>

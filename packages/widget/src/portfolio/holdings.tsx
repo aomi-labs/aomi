@@ -122,7 +122,7 @@ export function Holdings({
               {onSelect && (
                 <CaretRightIcon
                   aria-hidden
-                  className="text-aomi-muted group-hover:text-aomi-fg -ml-1 size-3.5 shrink-0 transition-colors"
+                  className="text-aomi-muted group-hover:text-aomi-fg -mr-1 -ml-1 size-3.5 shrink-0 transition-colors"
                 />
               )}
             </Row>

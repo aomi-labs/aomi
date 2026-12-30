@@ -73,7 +73,8 @@ export function Hero({
   side?: ReactNode;
 }) {
   return (
-    <div className="flex items-end justify-between gap-3">
+    // Its label stands on one line with the other column's first heading.
+    <div className="flex items-end justify-between gap-3 md:first:pt-[3px]">
       <div className="min-w-0">
         <div className="text-aomi-muted type-meta">{label}</div>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
