@@ -1195,22 +1195,30 @@ test("the opening scene moves with the guest's motion preference", async ({
     suggestions[0]!.prompt,
   );
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // The dial rests once it is in place. The sky behind it is what moves.
   const frames = () =>
     scene.evaluate(async (canvas: HTMLCanvasElement) => {
       const probe = document.createElement("canvas");
       probe.width = 180;
       probe.height = 80;
       const ctx = probe.getContext("2d")!;
-      const frame = () => {
-        ctx.clearRect(0, 0, probe.width, probe.height);
-        ctx.drawImage(canvas, 0, 0, probe.width, probe.height);
-        return ctx.getImageData(0, 0, probe.width, probe.height).data;
-      };
-      const a = frame();
+      const layers = [...canvas.parentElement!.querySelectorAll("canvas")];
+      // WebGL keeps its picture only until the end of the frame.
+      const frame = (shown: HTMLCanvasElement[]) =>
+        new Promise<Uint8ClampedArray>((resolve) =>
+          requestAnimationFrame(() => {
+            ctx.clearRect(0, 0, probe.width, probe.height);
+            for (const layer of shown)
+              ctx.drawImage(layer, 0, 0, probe.width, probe.height);
+            resolve(ctx.getImageData(0, 0, probe.width, probe.height).data);
+          }),
+        );
+      const art = await frame([canvas]);
+      const a = await frame(layers);
       await new Promise((resolve) => setTimeout(resolve, 600));
-      const b = frame();
+      const b = await frame(layers);
       return {
-        painted: a.some((value, i) => i % 4 === 3 && value > 0),
+        painted: art.some((value, i) => i % 4 === 3 && value > 0),
         moving: a.some((value, i) => value !== b[i]),
       };
     });
