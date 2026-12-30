@@ -45,7 +45,7 @@ export function OpeningStories({
   index: number;
   onIndex: (index: number) => void;
   selected?: Story;
-  select: (story?: Story) => void;
+  select: (story: Story) => void;
 }) {
   const guest = useGuestQuestion();
   const thread = useThreadRuntime();
@@ -122,15 +122,6 @@ export function OpeningStories({
           Choose a view to send with this story, or ask your own question below.
         </p>
         <div className="my-3 flex gap-2">
-          <AomiButton
-            disabled={safety?.busy}
-            onClick={() => {
-              setSent(false);
-              select(undefined);
-            }}
-          >
-            Back
-          </AomiButton>
           <AomiButton
             disabled={disabled}
             onClick={() =>

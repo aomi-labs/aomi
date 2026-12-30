@@ -363,6 +363,7 @@ describe("guest story selection", () => {
   it("goes back without a turn and leaves free input untouched", async () => {
     const view = open();
     view.click("Back");
+    expect(view.queryByRole("button", { name: "Back" })).toBeNull();
     expect(onNew).not.toHaveBeenCalled();
     view.click(card);
     const draft = "Ask my view first, then help me decide.";

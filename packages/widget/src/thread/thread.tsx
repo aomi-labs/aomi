@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 import {
   ArrowDownIcon,
+  ArrowLeftIcon,
   ArrowsClockwiseIcon,
   ArrowsLeftRightIcon,
   BankIcon,
@@ -281,6 +282,7 @@ function PagedTranscript({
   const runtime = useOptionalAomiRuntime();
   const messages = useThread((state) => state.messages);
   const loading = useThread((state) => state.isLoading);
+  const safety = useThreadSafety();
   const pages = useMemo(
     () => conversationPages(messages, runtime?.events ?? []),
     [messages, runtime?.events],
@@ -378,31 +380,12 @@ function PagedTranscript({
   const scene = index === 0 && !preview ? "home" : waiting ? "wait" : "result";
   return (
     <GuidedStage scene={scene}>
-      <header className="relative flex shrink-0 items-center gap-1 px-5 py-3 md:px-9 md:py-5">
-        <div className="mr-auto flex items-center gap-2">
-          <AomiLogo className="type-title md:type-title-page" />
-          {index > 0 && (
-            <AomiButton
-              variant="ghost"
-              size="sm"
-              onClick={() => select(index - 1)}
-            >
-              Back
-            </AomiButton>
-          )}
-          {index < latest && (
-            <AomiButton
-              variant="ghost"
-              size="sm"
-              onClick={() => select(latest)}
-            >
-              Latest
-            </AomiButton>
-          )}
-        </div>
+      <header className="relative flex shrink-0 items-center gap-2 px-5 py-3 md:px-9 md:py-5">
+        <AomiLogo className="type-title md:type-title-page mr-auto" />
         <ThreadListPrimitive.New asChild>
           <AomiButton
-            variant="ghost"
+            variant="on-band"
+            size="lg"
             data-testid={testIds.newChat}
             onClick={() => goToPage({ name: "chat" })}
           >
@@ -410,8 +393,8 @@ function PagedTranscript({
           </AomiButton>
         </ThreadListPrimitive.New>
         <AomiButton
-          variant="ghost"
-          className="h-10 px-4"
+          variant="primary"
+          size="lg"
           onClick={() => {
             onboarding.onInvite("started");
             requestWalletPickerOpen();
@@ -420,6 +403,23 @@ function PagedTranscript({
           Sign in
         </AomiButton>
       </header>
+      {(index > 0 || preview) && (
+        <nav className="aui-guided-back" aria-label="Pages">
+          <button
+            type="button"
+            aria-label="Back"
+            disabled={!index && safety?.busy}
+            onClick={() => (index ? select(index - 1) : setPreview(undefined))}
+          >
+            <ArrowLeftIcon />
+          </button>
+          {index < latest && (
+            <button type="button" onClick={() => select(latest)}>
+              Latest
+            </button>
+          )}
+        </nav>
+      )}
       <ThreadPrimitive.Viewport
         {...viewportProps}
         data-testid={testIds.messageList}
@@ -454,7 +454,7 @@ function PagedTranscript({
         {index === 0 && (
           <ThreadWelcome>
             <OpeningStories
-              key={runtime?.currentThreadId}
+              key={`${runtime?.currentThreadId}:${Boolean(preview)}`}
               onboarding={onboarding}
               index={story < onboarding.suggestions.length ? story : 0}
               onIndex={setStory}

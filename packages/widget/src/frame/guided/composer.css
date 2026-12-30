@@ -170,3 +170,64 @@
     display: none;
   }
 }
+
+/* The two buttons at the top are one pair: white, then black. */
+.aomi-guided-stage > header > button[data-variant="on-band"] {
+  background: var(--guided-white);
+  color: var(--guided-text);
+}
+.aomi-guided-stage > header > button[data-variant="on-band"]:hover {
+  background: var(--guided-hover);
+}
+.aomi-guided-stage > header > button[data-variant="primary"] {
+  background: var(--guided-text);
+  color: var(--guided-white);
+}
+.aomi-guided-stage > header > button[data-variant="primary"]:hover {
+  background: var(--guided-act-hover);
+}
+.aomi-guided-stage > header > button:focus-visible,
+.aui-guided-back button:focus-visible {
+  outline: 3px solid var(--guided-ink);
+  outline-offset: 2px;
+}
+
+/* The way back, on the left edge the words share. */
+.aui-guided-back {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: max(
+    var(--guided-pad),
+    var(--guided-w) / 2 - var(--guided-rem) * 23.75
+  );
+  color: var(--guided-ink);
+}
+@container (min-width: 1040px) {
+  .aui-guided-back {
+    padding-inline: var(--guided-side);
+  }
+}
+.aui-guided-back button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.aui-guided-back button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+/* The drawing starts at the edge, and the press area reaches past it. */
+.aui-guided-back button:first-child {
+  display: grid;
+  place-items: center;
+  margin-left: -0.75rem;
+}
+.aui-guided-back svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
