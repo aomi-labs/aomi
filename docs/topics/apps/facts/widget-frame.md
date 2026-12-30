@@ -457,6 +457,11 @@ history outside text entry and interactive controls. Up to three earlier
 exchanges can appear above the current one. Full-page guided controls hide
 them to keep the current step in focus.
 
+While Aomi works, a guest sees the ordinary `WorkingTrace` in the words column
+of `GuidedWorking` (`frame/guided/working.tsx`), beside a track with one pearl per
+finished step. The same trace folds above the answer. For a guest a step opens
+only to fields the host decoded, never to raw arguments or results.
+
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
 across the story dial, waiting screen, questions and results. With reduced
 motion, the canvas switches scenes in one frame. Guided illustrations use

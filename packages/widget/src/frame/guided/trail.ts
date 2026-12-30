@@ -51,7 +51,8 @@ export const waitingTrail = (trail: Trail): Layer => ({
   draw(view, room, shown) {
     const { context, pearl, ease, still, rem } = view;
     if (pearl.r < 2) return;
-    const size = (6.2 * rem) / 16;
+    // They shrink with the large pearl when it leaves.
+    const size = Math.min((6.2 * rem) / 16, pearl.r * 0.12);
     const marks = spread(
       trail.marks,
       ((2.5 * size) / (pearl.r * 1.25) / TAU) * TURN,

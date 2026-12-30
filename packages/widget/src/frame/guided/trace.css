@@ -1,0 +1,92 @@
+/* The working trace on the blue page. It is the ordinary trace in its own
+   words column: only its ink, its wells and its place change here. */
+.aomi-guided[data-kind="trace"] {
+  flex: none;
+}
+/* The first line starts where the result needs it, and new steps grow down. */
+.aomi-guided-words.aomi-guided-trace {
+  grid-area: 1 / 1 / -1 / 2;
+  align-self: start;
+}
+/* The room the folded first line takes above the answer, so the page is as
+   tall before it as after it. */
+.aomi-guided:has(
+  > .aomi-guided-split > .aomi-guided-trace + .aomi-guided-room
+) {
+  margin-bottom: 2.5rem;
+}
+/* Without an answer below, the place Stop had stays free too. */
+[data-kind="trace"] .aomi-guided-trace:has(+ .aomi-guided-room) {
+  padding-bottom: calc(var(--guided-rem) * 3);
+}
+/* A long trace scrolls. The track stays in view beside it. */
+@container (min-width: 1040px) {
+  .aomi-guided-trace + .aomi-guided-room {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: min(
+      var(--guided-rem) * 44,
+      max(16rem, var(--guided-h) - var(--guided-rem) * 20)
+    );
+    min-height: 0;
+  }
+}
+
+.aomi-guided-stage .aomi-guided-trace {
+  --aomi-fg: var(--guided-white);
+  --aomi-muted: color-mix(
+    in srgb,
+    var(--guided-white) 65%,
+    var(--guided-on-sky)
+  );
+  --aomi-muted-soft: var(--aomi-muted);
+  --aomi-muted-strong: var(--guided-white);
+  --aomi-danger: var(--guided-white);
+  --aomi-accent: var(--guided-white);
+  --aomi-accent-strong: var(--guided-white);
+  --aomi-ring: var(--guided-white);
+  --aomi-border: color-mix(in srgb, var(--guided-white) 32%, transparent);
+  /* Wells are darker than the sky, so white words on them stay clear. */
+  --aomi-surface: color-mix(in srgb, var(--guided-shade) 34%, transparent);
+  --aomi-surface-2: color-mix(in srgb, var(--guided-shade) 34%, transparent);
+  --aomi-raised: color-mix(in srgb, var(--guided-shade) 45%, transparent);
+  --aomi-hover: color-mix(in srgb, var(--guided-shade) 50%, transparent);
+  --aomi-fill-hover: color-mix(in srgb, var(--guided-shade) 60%, transparent);
+  color: var(--guided-white);
+}
+/* The logo that works stands in the first line. */
+.aomi-guided-stage .aui-working-trace-header .aui-living-mark {
+  display: block;
+}
+/* The ends of a capped list dissolve by themselves, not into paper. */
+.aomi-guided-stage
+  .aomi-guided-trace
+  :is(.aui-working-trace-edge-fade-top, .aui-working-trace-edge-fade-bottom) {
+  display: none;
+}
+.aomi-guided-stage .aomi-guided-trace .aui-working-trace-scroll[role="group"] {
+  mask-image: linear-gradient(
+    transparent,
+    black 0.75rem,
+    black calc(100% - 0.75rem),
+    transparent
+  );
+}
+.aomi-guided-stage
+  .aomi-guided-trace
+  .aui-working-trace-scroll:has(:focus-visible) {
+  mask-image: none;
+}
+.aomi-guided-stage .aomi-guided-trace :is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--guided-white);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.aomi-guided-trace > .aomi-guided-link {
+  text-decoration-color: currentColor;
+}
+.aomi-guided-trace > .aomi-guided-link:disabled {
+  cursor: default;
+  text-decoration-color: transparent;
+}

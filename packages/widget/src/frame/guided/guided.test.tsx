@@ -108,25 +108,30 @@ it("goes the short way round, and seats two stories on one side each", () => {
   expect([placeOf(1, 0, 2), placeOf(0, 1, 2)]).toEqual([1, -1]);
 });
 
-it("names each step's state, and offers Stop only while it can stop", () => {
+it("offers Stop and the track only while it works, and keeps its trace", () => {
   const onStop = vi.fn();
-  const { rerender } = render(<GuidedWorking steps={[]} onStop={onStop} />);
-  expect(screen.getByRole("status")).toHaveTextContent("Looking it up");
+  const page = (live: boolean, stopping = false) => (
+    <GuidedWorking
+      live={live}
+      steps={[{ id: "a", failed: false }]}
+      stopping={stopping}
+      onStop={onStop}
+    >
+      <p>Trace</p>
+    </GuidedWorking>
+  );
+  const { container, rerender } = render(page(true));
+  const trace = screen.getByText("Trace");
+  expect(screen.getByRole("status")).toHaveTextContent("Aomi is working");
+  expect(container.querySelector(".aomi-guided-room")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Stop" }));
   expect(onStop).toHaveBeenCalledOnce();
-  rerender(
-    <GuidedWorking
-      steps={[
-        { id: "a", label: "Funding", state: "done" },
-        { id: "b", label: "Price", state: "failed" },
-        { id: "c", label: "Orders", state: "running" },
-      ]}
-    />,
-  );
-  expect(screen.getByRole("status")).toHaveTextContent("Working");
-  expect(
-    screen.getAllByRole("listitem").map((step) => step.textContent),
-  ).toEqual(["FundingDone", "PriceFailed", "OrdersIn progress"]);
+  rerender(page(true, true));
+  expect(screen.getByRole("button", { name: "Stopping" })).toBeDisabled();
+  rerender(page(false));
+  expect(screen.getByText("Trace")).toBe(trace);
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(container.querySelector(".aomi-guided-room")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
 
