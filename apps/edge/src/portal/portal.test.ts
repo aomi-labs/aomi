@@ -2674,6 +2674,25 @@ describe("Pipeline REST scopes", () => {
     expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute");
   });
 
+  it("forwards a paid retry for a grant holding execute and payments:submit", async () => {
+    const retry = async (scope: string) =>
+      portal("/v1/pipeline/evm/build", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${await oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/pipeline` })}`,
+          "content-type": "application/json",
+          "payment-signature": "sig",
+        },
+        body: "{}",
+      });
+    for (const scope of ["aomi:execute", "aomi:act payments:submit"])
+      expect((await retry(scope)).status, scope).toBe(403);
+    expect(seen).toHaveLength(0);
+    expect((await retry("aomi:execute payments:submit")).status).toBe(200);
+    expect(seen[0].headers["payment-signature"]).toBe("sig");
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute payments:submit");
+  });
+
   it("reads a commit with aomi:read", async () => {
     expect((await send("GET", commit, "offline_access")).status).toBe(403);
     expect((await send("GET", commit, "aomi:read")).status).toBe(200);
