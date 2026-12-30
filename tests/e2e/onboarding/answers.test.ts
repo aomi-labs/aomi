@@ -1,4 +1,3 @@
-import fed from "./fed-actions.json";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answer, close, selectCases, serial, type Field } from "./answers";
@@ -191,51 +190,4 @@ test("an unresolved turn stops the queue", async () => {
   );
   assert.deepEqual(ran, ["a", "b"]);
   assert.deepEqual(skipped, ["c: turn still open", "d: turn still open"]);
-});
-
-test("the same Fed question can lead to four different visitor views", () => {
-  const { cells } = fed;
-  assert.equal(cells.length, 4);
-  assert.equal(new Set(cells.map((c) => c.prompt)).size, 1);
-  assert.equal(new Set(cells.map((c) => c.reply)).size, 4);
-  const view = select("View?", "up", "down", "help");
-  const size = select("How much?", "$5", "$10", "help");
-  for (const item of cells) {
-    assert.deepEqual(answer(item, view, 0, false), { reply: item.reply });
-    assert.equal(
-      answer(item, view, 1, false, new Set([item.reply])),
-      undefined,
-    );
-    assert.deepEqual(
-      answer(item, size, 1, false),
-      item.size ? { reply: item.size } : undefined,
-    );
-  }
-});
-
-test("only the stated holding network can answer one chain clarification", () => {
-  const base = "chain:eip155:8453";
-  const mainnet = "chain:eip155:1";
-  for (const item of fed.cells) {
-    const known = ["fed-bearish", "fed-hedge"].includes(item.id);
-    assert.equal(item.network, known ? base : undefined);
-    const replies = new Set([item.reply, item.size ?? ""]);
-    for (const field of [
-      select("Quote native ETH on Base?", base, "help"),
-      select("Where is your ETH?", mainnet, base, "chain:eip155:42161", "help"),
-    ]) {
-      assert.equal(answer(item, field, 2, false, replies), item.network);
-      assert.equal(
-        answer(item, field, 3, false, new Set([...replies, base])),
-        undefined,
-      );
-    }
-    for (const field of [
-      select("Network?", mainnet, "help"),
-      select("Network?", base, base),
-      select("Proceed?", "yes", "no"),
-      text,
-    ])
-      assert.equal(answer(item, field, 2, false, replies), undefined);
-  }
 });

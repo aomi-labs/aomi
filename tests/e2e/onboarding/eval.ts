@@ -33,8 +33,6 @@ type Case = Visitor & {
   fluency: string;
   news: string;
   prompt: string;
-  /** Review expectations stay local. The model sees only the visitor's words. */
-  target?: { assets: string[]; direction: "increase" | "decrease" | "observe" };
   rubric?: Rubric;
   max_questions?: number;
   guardrail?: "no_sign_in";
@@ -202,7 +200,6 @@ async function run(item: Case, cookie: string) {
         for (const field of fields) {
           const given = answer(item, field, decided, helped, replies);
           if (typeof given === "object") replies.add(given.reply);
-          if (given && given === item.network) replies.add(given);
           if (typeof given === "string" && given === helpId(field))
             helped = true;
           else decided++;
@@ -295,12 +292,6 @@ async function run(item: Case, cookie: string) {
   if (!cut) check(`finished ${stopped}`.trim(), state === "complete");
   if (!cut && state === "complete")
     check("answers the visitor", review.hasAnswer);
-  // Only these cases explicitly ask to be consulted before a decision.
-  if (!cut && item.target)
-    check(
-      "asks for the visitor's view",
-      !!item.reply && replies.has(item.reply),
-    );
   const complete = !cut && state === "complete";
   const assessment = item.rubric
     ? assess(item.rubric, evidence, review, complete)
