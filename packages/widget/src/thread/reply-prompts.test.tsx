@@ -12,7 +12,7 @@ import {
   useExternalStoreRuntime,
 } from "@assistant-ui/react";
 import { projectAssistantMessages } from "@aomi-labs/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 import {
@@ -116,8 +116,14 @@ function Fixture({
   );
 }
 
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   onNew.mockClear();
   takeLogin.mockReset();
   state.account = { kind: "user", id: "u" };
@@ -434,7 +440,6 @@ it.each(["found", "partial", "blocked", "failed"])(
   "keeps a safe next step on a %s result",
   async (status) => {
     state.account = { kind: "guest", id: "g" };
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const explore = vi.fn();
     const context = {
       suggestions: [],
@@ -517,7 +522,6 @@ const onboarding = {
 };
 
 it("shows one structured primary action, suppresses the legacy invitation and only sends a fixed read", async () => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   render(
     <Fixture
       source={
@@ -558,7 +562,6 @@ it.each<[string | undefined, string, string | undefined]>([
 ])(
   "a watch only sends the verified range edge (%s, %s)",
   async (triggerRef, target, edge) => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const price = (value: string) => ({
       value,
       unit: "usd",
@@ -615,7 +618,6 @@ it.each<[string | undefined, string, string | undefined]>([
 );
 
 it("shows history without restoring an old primary action", async () => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   render(<Fixture source="More detail." stale onboarding={onboarding} />);
   expect(await screen.findByText("The dates differ.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "See the terms" })).toBeNull();
@@ -624,7 +626,6 @@ it("shows history without restoring an old primary action", async () => {
 it.each(["positions", "loans"])(
   "continues only the selected %s read after verified login",
   async (target) => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const gated = {
       ...onboarding,
       result: {
@@ -685,7 +686,6 @@ it.each(["positions", "loans"])(
 );
 
 it("doesn't read from a restored result after ordinary sign-in", async () => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   render(
     <Fixture
       source="Details"
@@ -722,7 +722,6 @@ it("keeps the original answer when the target is missing", async () => {
 });
 
 it("does not enable the primary action while sending is blocked", async () => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   state.sendDisabled = true;
   render(<Fixture source="More detail." onboarding={onboarding} />);
   expect(await screen.findByText("The dates differ.")).toBeVisible();
@@ -730,7 +729,6 @@ it("does not enable the primary action while sending is blocked", async () => {
 });
 
 it("shows a card-only headline once without an empty disclosure", async () => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   render(<Fixture source={result.headline} onboarding={onboarding} />);
   expect(await screen.findAllByText(result.headline)).toHaveLength(1);
   expect(screen.queryByText("View details and sources")).toBeNull();
