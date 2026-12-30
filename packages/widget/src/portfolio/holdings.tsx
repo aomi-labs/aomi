@@ -3,6 +3,7 @@
 import { formatUsd } from "@aomi-labs/client/trace";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
+import { CaretRightIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { formatPercent, shortAddress } from "@/lib/format";
 import { Fact } from "@/ui/aomi/fact";
@@ -100,7 +101,7 @@ export function Holdings({
               data-page-focus={key === returnKey || undefined}
               onClick={onSelect}
               className={cn(
-                "relative isolate flex w-full items-center gap-3 py-2.5 text-left",
+                "group relative isolate flex w-full items-center gap-3 py-2.5 text-left",
                 onSelect &&
                   "before:rounded-control hover:before:bg-aomi-hover focus-visible:before:ring-aomi-ring outline-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 before:transition-colors focus-visible:before:ring-2",
               )}
@@ -118,6 +119,12 @@ export function Holdings({
                   {under && <span className="shrink-0">{under}</span>}
                 </span>
               </span>
+              {onSelect && (
+                <CaretRightIcon
+                  aria-hidden
+                  className="text-aomi-muted group-hover:text-aomi-fg -ml-1 size-3.5 shrink-0 transition-colors"
+                />
+              )}
             </Row>
           );
         })}
