@@ -1221,7 +1221,15 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
     [390, 844],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await expect(button(page, "Sign in to continue")).toBeInViewport();
+    const signIn = button(page, "Sign in to continue");
+    // Known: on a phone a structured result with a picture is taller than the
+    // page, so this button starts below the fold. It must be in reach by
+    // scrolling, and clear of the message box.
+    if (width < 500) await signIn.scrollIntoViewIfNeeded();
+    await expect(signIn).toBeInViewport({ ratio: 1 });
+    const box = await page.getByTestId("aomi-composer").boundingBox();
+    const placed = await signIn.boundingBox();
+    expect(placed!.y + placed!.height).toBeLessThanOrEqual(box!.y);
     await expect
       .poll(() =>
         result.evaluate((node) => {
