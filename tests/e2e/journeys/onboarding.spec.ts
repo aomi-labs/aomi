@@ -1,4 +1,5 @@
 import type { UserInputActionRequest } from "../../../packages/client/src/agent/types";
+import type { EventBody } from "../fake-backend/protocol";
 import type { Page } from "@playwright/test";
 import { test as base, expect } from "../journey-fixture";
 import { WidgetPage } from "../pom/widget";
@@ -59,6 +60,23 @@ const test = base.extend({
     expect(errors).toEqual([]);
   },
 });
+
+async function showStory(
+  widget: WidgetPage,
+  card: (typeof suggestions)[number],
+) {
+  const { page } = widget;
+  await page.route("**/api/onboarding*", (route) =>
+    route.fulfill({
+      json: {
+        suggestions: [card],
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      },
+    }),
+  );
+  await page.reload();
+  await widget.ready();
+}
 
 function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
@@ -183,16 +201,7 @@ test("the first view travels only in the guest’s visible message", async ({
     askView: true,
     prompt: story.prompt + " Ask my view first, then help me decide.",
   };
-  await page.route("**/api/onboarding*", (route) =>
-    route.fulfill({
-      json: {
-        suggestions: [card],
-        expiresAt: new Date(Date.now() + 900_000).toISOString(),
-      },
-    }),
-  );
-  await page.reload();
-  await widget.ready();
+  await showStory(widget, card);
   await button(page, story.label + ". " + story.prompt).click();
   await expect(button(page, "Bearish")).toBeVisible();
   expect(agent.starts()).toHaveLength(0);
@@ -345,26 +354,7 @@ test("a tool update and a three-field question advance only when the answer is s
   };
   agent.appendTurnEvents(id, [
     { ...holdingsRead, type: "tool_complete", result: {} },
-    {
-      type: "message",
-      sender: "agent",
-      content: "",
-      tool_call_id: request.call_id,
-      tool_name: "ask_user",
-      tool_arguments: {},
-      tool_result: ["ask_user", JSON.stringify(request)],
-    },
-    {
-      type: "action",
-      id: "ask-preferences",
-      revision: 1,
-      state: "pending",
-      request,
-      result: null,
-      created_at: Math.floor(Date.now() / 1000),
-      expires_at: null,
-    },
-    { type: "turn_state_changed", state: "awaiting_action" },
+    ...ask(request, "ask-preferences"),
   ]);
   await button(page, "Base").click();
   await hold(page);
@@ -441,12 +431,40 @@ test("guests can go past five turns, revisit history and restore the active thre
 });
 
 /** An `ask_user` pause as the backend sends it. */
+function ask(
+  request: UserInputActionRequest,
+  id = request.call_id,
+): EventBody[] {
+  return [
+    {
+      type: "message",
+      sender: "agent",
+      content: "",
+      tool_call_id: request.call_id,
+      tool_name: "ask_user",
+      tool_arguments: {},
+      tool_result: ["ask_user", JSON.stringify(request)],
+    },
+    {
+      type: "action",
+      id,
+      revision: 1,
+      state: "pending",
+      request,
+      result: null,
+      created_at: Math.floor(Date.now() / 1000),
+      expires_at: null,
+    },
+    { type: "turn_state_changed", state: "awaiting_action" },
+  ];
+}
+
 function question(
   id: string,
   label: string,
-  options: readonly [string, string, string?][],
+  options: readonly (readonly [string, string, string?])[],
 ) {
-  const request: UserInputActionRequest = {
+  return ask({
     type: "user_input",
     kind: "form",
     call_id: id,
@@ -464,29 +482,7 @@ function question(
         })),
       },
     ],
-  };
-  return [
-    {
-      type: "message",
-      sender: "agent",
-      content: "",
-      tool_call_id: id,
-      tool_name: "ask_user",
-      tool_arguments: {},
-      tool_result: ["ask_user", JSON.stringify(request)],
-    },
-    {
-      type: "action",
-      id,
-      revision: 1,
-      state: "pending",
-      request,
-      result: null,
-      created_at: Math.floor(Date.now() / 1000),
-      expires_at: null,
-    },
-    { type: "turn_state_changed", state: "awaiting_action" },
-  ] as const;
+  });
 }
 
 test("a guest can explore a card, ask for help and open sign-in from a plain reply", async ({
@@ -500,16 +496,7 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
     url: "https://news.example/eth",
   };
   await page.unroute("**/api/onboarding*");
-  await page.route("**/api/onboarding*", (route) =>
-    route.fulfill({
-      json: {
-        suggestions: [card],
-        expiresAt: new Date(Date.now() + 900_000).toISOString(),
-      },
-    }),
-  );
-  await page.reload();
-  await widget.ready();
+  await showStory(widget, card);
 
   const views = [
     ["dip", "A dip", "$2,810 now"],
@@ -518,15 +505,15 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
   ] as const;
   agent.afterAnswer.set("view", [
     { type: "message", sender: "agent", content: "Both sides, with sources." },
-    ...question("view-again", "Dip or drop?", [...views] as never),
-  ] as never);
+    ...question("view-again", "Dip or drop?", views),
+  ]);
   agent.afterAnswer.set(
     "view-again",
     question("size", "How much?", [
       ["10", "$10"],
       ["25", "$25"],
       ["help", "Help me decide"],
-    ]) as never,
+    ]),
   );
   agent.afterAnswer.set("size", [
     {
@@ -536,7 +523,7 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
         "For a $17.35 sale, fees matter. Sign in to check your balance before deciding.\n\n{{offer_sign_in}}",
     },
     { type: "turn_state_changed", state: "complete" },
-  ] as never);
+  ]);
 
   const story = page.getByRole("link", {
     name: `Read the story: ${card.label}`,
@@ -548,10 +535,7 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
   await expect(widget.stop).toBeVisible();
   expect(agent.starts().map(({ message }) => message)).toEqual([sent(card)]);
   const thread = agent.sessions()[0]!.id;
-  agent.appendTurnEvents(
-    thread,
-    question("view", "Dip or drop?", [...views] as never) as never,
-  );
+  agent.appendTurnEvents(thread, question("view", "Dip or drop?", views));
 
   await button(page, "Help me decide").click();
   await button(page, "Continue").click();

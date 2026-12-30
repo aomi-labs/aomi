@@ -1,5 +1,4 @@
-import type { Box, View } from "../canvas";
-import type { Drawing } from "../drawing";
+import type { Box, View, Layer } from "../canvas";
 import {
   formatReading,
   formatTime,
@@ -9,6 +8,17 @@ import {
   type Reading,
   type Series,
 } from "../series";
+
+export type Drawing = {
+  /** For styles and tests, as data-picture. */
+  name: string;
+  layer: Layer;
+  /** What the picture says, for people who do not see it. */
+  label?: string;
+  /** The reading written under the picture when it has no caption. */
+  reading?: Reading;
+  caption?: string;
+};
 
 /** Turns checked data into a drawing. Undefined when the readings cannot be
  * drawn truthfully. */
@@ -45,10 +55,6 @@ export function shareOf(visual: GuidedVisual) {
   return { share: some / all, part: first, whole: second };
 }
 
-/** Two rates. The first is the one the answer chose. */
-export const pairOf = (visual: GuidedVisual) =>
-  measured(visual, ["chosen", "other"]);
-
 /** A number of any size as a turn or a height from -1 to 1. It is 1 - 1/e of
  * the way at `scale`. */
 export const settle = (value: number, scale: number) =>
@@ -77,6 +83,12 @@ export const saySeries = (
 export const middle = (room: Box) => ({
   x: room.x + room.width / 2,
   y: room.y + room.height / 2,
+});
+
+export const pearlRest = (_: View, room: Box) => ({
+  ...middle(room),
+  r: Math.min(room.height * 0.205, room.width * 0.18),
+  turn: 0,
 });
 
 /** Pictures that need no pearl leave it hidden behind them. */

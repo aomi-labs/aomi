@@ -1,7 +1,7 @@
 import type { Layer } from "../canvas";
 import { ball, circle, smooth, stroke, TAU } from "../paint";
 import { paintBlush } from "../pearl";
-import { middle, say, shareOf, type Draw } from "./measure";
+import { pearlRest, say, shareOf, type Draw } from "./measure";
 
 const START = -Math.PI / 2;
 
@@ -9,11 +9,7 @@ const START = -Math.PI / 2;
  * share does, and a coral bead marks where it ends. */
 const ringLayer = (share: number): Layer => ({
   kind: "picture",
-  rest: (_, room) => ({
-    ...middle(room),
-    r: Math.min(room.height * 0.205, room.width * 0.18),
-    turn: 0,
-  }),
+  rest: pearlRest,
   draw({ context, rem, pearl: { x, y, r } }, _, shown) {
     const line = rem / 16;
     const radius = r * 1.62;

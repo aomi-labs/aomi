@@ -3,7 +3,6 @@ import {
   HOUR,
   cardsFrom,
   readOf,
-  type Card,
   type Read,
   type ToolEvent,
 } from "./opening-cards";
@@ -97,28 +96,6 @@ async function research(ctx: PortalContext, send: Send) {
   }
 }
 
-type Opening = {
-  headline: string;
-  suggestions: Card[];
-  generatedAt: string;
-  expiresAt: string;
-};
-
-async function generate(ctx: PortalContext, send: Send): Promise<Opening> {
-  const { reply, reads } = await research(ctx, send);
-  const now = ctx.now();
-  const ideas = cardsFrom(reply, reads, now);
-  if (!ideas.length) throw new Error("No idea had a current source");
-  // The batch ends before its oldest figure turns an hour old.
-  const oldest = Math.min(...ideas.map(({ observedAt }) => observedAt));
-  return {
-    headline: "What’s on your mind this week?",
-    suggestions: ideas.map(({ card }) => card),
-    generatedAt: new Date(now).toISOString(),
-    expiresAt: new Date(Math.min(now + TTL_MS, oldest + HOUR)).toISOString(),
-  };
-}
-
 /**
  * Today's ideas, researched once by the guest agent and shared by everyone.
  * One visitor's request does the research. Later ones are told to come back, and
@@ -156,15 +133,27 @@ export async function opening(
         headers: { "cache-control": `max-age=${HOLD_S}` },
       }),
     );
-    const body = await generate(ctx, send);
-    const expires = Date.parse(body.expiresAt);
-    const seconds = Math.floor((expires - ctx.now()) / 1000);
-    const response = Response.json(body, {
-      headers: {
-        "cache-control": `public, max-age=${seconds}`,
-        expires: new Date(expires).toUTCString(),
+    const { reply, reads } = await research(ctx, send);
+    const now = ctx.now();
+    const ideas = cardsFrom(reply, reads, now);
+    if (!ideas.length) throw new Error("No idea had a current source");
+    const oldest = Math.min(...ideas.map(({ observedAt }) => observedAt));
+    const expires = new Date(Math.min(now + TTL_MS, oldest + HOUR));
+    const seconds = Math.floor((expires.getTime() - ctx.now()) / 1000);
+    const response = Response.json(
+      {
+        headline: "What’s on your mind this week?",
+        suggestions: ideas.map(({ card }) => card),
+        generatedAt: new Date(now).toISOString(),
+        expiresAt: expires.toISOString(),
       },
-    });
+      {
+        headers: {
+          "cache-control": `public, max-age=${seconds}`,
+          expires: expires.toUTCString(),
+        },
+      },
+    );
     await cache?.put(key, response.clone());
     await cache?.delete(busy);
     return response;

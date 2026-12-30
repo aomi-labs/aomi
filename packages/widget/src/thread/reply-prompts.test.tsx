@@ -47,6 +47,26 @@ vi.mock("@aomi-labs/react", async (original) => ({
 }));
 
 const onNew = vi.fn(async () => {});
+const guided = {
+  suggestions: [],
+  refresh: vi.fn(),
+  onAdvance: vi.fn(),
+  onInvite: vi.fn(),
+};
+
+function expectContinuation(text: string) {
+  return waitFor(() =>
+    expect(onNew).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: [{ type: "text", text }],
+        runConfig: expect.objectContaining({
+          custom: { aomiOnboardingContinue: true },
+        }),
+      }),
+    ),
+  );
+}
+
 function Answer() {
   return (
     <MessagePrimitive.Root>
@@ -58,11 +78,15 @@ const text =
   "Two pools found.\n\n{{prompt:Compare yields}}\n{{prompt:Review approval|Review USDC allowance for Permit2 on Base}}";
 function Fixture({
   source = text,
+  guest = false,
+  explore = null,
   onboarding,
   running = false,
   stale = false,
 }: {
   source?: string;
+  guest?: boolean;
+  explore?: (() => void) | null;
   onboarding?: import("@aomi-labs/client").MessageEvent["onboarding"];
   running?: boolean;
   stale?: boolean;
@@ -104,15 +128,22 @@ function Fixture({
     convertMessage: (message) => message,
   });
   return (
-    <AssistantRuntimeProvider runtime={runtime}>
-      <ThreadPrimitive.Root>
-        <ReplySendBlocked.Provider value={state.sendDisabled}>
-          <ThreadPrimitive.Messages
-            components={{ UserMessage: () => null, AssistantMessage: Answer }}
-          />
-        </ReplySendBlocked.Provider>
-      </ThreadPrimitive.Root>
-    </AssistantRuntimeProvider>
+    <OnboardingContext.Provider value={guest ? guided : undefined}>
+      <ExploreIdeas.Provider value={explore}>
+        <AssistantRuntimeProvider runtime={runtime}>
+          <ThreadPrimitive.Root>
+            <ReplySendBlocked.Provider value={state.sendDisabled}>
+              <ThreadPrimitive.Messages
+                components={{
+                  UserMessage: () => null,
+                  AssistantMessage: Answer,
+                }}
+              />
+            </ReplySendBlocked.Provider>
+          </ThreadPrimitive.Root>
+        </AssistantRuntimeProvider>
+      </ExploreIdeas.Provider>
+    </OnboardingContext.Provider>
   );
 }
 
@@ -128,6 +159,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  openPicker.mockClear();
   onNew.mockClear();
   takeLogin.mockReset();
   state.account = { kind: "user", id: "u" };
@@ -278,61 +310,14 @@ it.each([
     expect(CONTINUE_REQUEST).toMatch(/Don’t prepare, stage, sign or submit/);
     expect(onNew).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await waitFor(() =>
-      expect(onNew).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          content: [{ type: "text", text: CONTINUE_REQUEST }],
-          runConfig: expect.objectContaining({
-            custom: { aomiOnboardingContinue: true },
-          }),
-        }),
-      ),
-    );
+    await expectContinuation(CONTINUE_REQUEST);
   },
 );
 
-it("lets a guest continue after signing in without auto-sending", async () => {
-  openPicker.mockClear();
-  // A useful answer can invite sign-in without a prior question or amount.
-  const guided = {
-    suggestions: [],
-    refresh: vi.fn(),
-    onAdvance: vi.fn(),
-    onInvite: vi.fn(),
-  };
-  const at = (guest: boolean) => (
-    <OnboardingContext.Provider value={guest ? guided : undefined}>
-      <Fixture source={`Ready.\n\n{{offer_sign_in:${LURE}}}`} />
-    </OnboardingContext.Provider>
-  );
-  state.account = { kind: "guest", id: "g" };
-  const { rerender } = render(at(true));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Sign in to continue" }),
-  );
-  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
-  expect(onNew).not.toHaveBeenCalled();
-  state.account = { kind: "user", id: "u" };
-  rerender(at(false));
-  // The request waits for its own tap. Signing in is not that tap.
-  expect(await screen.findByRole("button", { name: "Continue" })).toBeVisible();
-  expect(onNew).not.toHaveBeenCalled();
-});
-
 it("ignores model-provided sign-in labels", async () => {
   state.account = { kind: "guest", id: "g" };
-  openPicker.mockClear();
   render(
-    <OnboardingContext.Provider
-      value={{
-        suggestions: [],
-        refresh: vi.fn(),
-        onAdvance: vi.fn(),
-        onInvite: vi.fn(),
-      }}
-    >
-      <Fixture source={`No wallet yet.\n\n{{offer_sign_in:${LURE}}}`} />
-    </OnboardingContext.Provider>,
+    <Fixture guest source={`No wallet yet.\n\n{{offer_sign_in:${LURE}}}`} />,
   );
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in to continue" }),
@@ -388,12 +373,6 @@ it.each([
   "keeps a %s follow-up clickable without login (%s)",
   async (status, follow) => {
     state.account = { kind: "guest", id: "g" };
-    const onboarding = {
-      suggestions: [],
-      refresh: vi.fn(),
-      onAdvance: vi.fn(),
-      onInvite: vi.fn(),
-    };
     const source = [
       "<!-- outcome:" + status + " -->",
       "## Review your options",
@@ -404,11 +383,7 @@ it.each([
       "",
       "{{prompt:" + follow + "}}",
     ].join("\n");
-    render(
-      <OnboardingContext.Provider value={onboarding}>
-        <Fixture source={source} />
-      </OnboardingContext.Provider>,
-    );
+    render(<Fixture guest source={source} />);
     expect(
       await screen.findByRole("heading", { name: "Review your options" }),
     ).toBeVisible();
@@ -445,18 +420,13 @@ it.each(["found", "partial", "blocked", "failed"])(
   async (status) => {
     state.account = { kind: "guest", id: "g" };
     const explore = vi.fn();
-    const context = {
-      suggestions: [],
-      refresh: vi.fn(),
-      onAdvance: vi.fn(),
-      onInvite: vi.fn(),
-    };
     const tree = (stale: boolean) => (
-      <OnboardingContext.Provider value={context}>
-        <ExploreIdeas.Provider value={explore}>
-          <Fixture source={resultSource(status)} stale={stale} />
-        </ExploreIdeas.Provider>
-      </OnboardingContext.Provider>
+      <Fixture
+        guest
+        explore={explore}
+        source={resultSource(status)}
+        stale={stale}
+      />
     );
     const { rerender } = render(tree(false));
     expect(
@@ -489,18 +459,7 @@ it.each(["found", "partial", "blocked", "failed"])(
 it("leaves an exit on plain answers without inventing account benefits", async () => {
   state.account = { kind: "guest", id: "g" };
   render(
-    <OnboardingContext.Provider
-      value={{
-        suggestions: [],
-        refresh: vi.fn(),
-        onAdvance: vi.fn(),
-        onInvite: vi.fn(),
-      }}
-    >
-      <ExploreIdeas.Provider value={vi.fn()}>
-        <Fixture source="A market was not verified." />
-      </ExploreIdeas.Provider>
-    </OnboardingContext.Provider>,
+    <Fixture guest explore={vi.fn()} source="A market was not verified." />,
   );
   expect(
     await screen.findByRole("button", { name: "Try another idea" }),
@@ -527,16 +486,7 @@ const onboarding = {
 
 it("hides private visual hints in a guided answer without a result block", async () => {
   render(
-    <OnboardingContext.Provider
-      value={{
-        suggestions: [],
-        refresh: vi.fn(),
-        onAdvance: vi.fn(),
-        onInvite: vi.fn(),
-      }}
-    >
-      <Fixture source="Consider the time horizon. [visual t_a52f36056c]" />
-    </OnboardingContext.Provider>,
+    <Fixture guest source="Consider the time horizon. [visual t_a52f36056c]" />,
   );
   expect(await screen.findByText("Consider the time horizon.")).toBeVisible();
   expect(screen.queryByText(/t_a52f36056c/)).toBeNull();
@@ -576,35 +526,48 @@ const explore =
 const readOnly =
   " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
 
-it.each<["swap" | "lend", string]>([
+it.each<["swap" | "lend" | "generic", string]>([
   [
     "swap",
-    "Recheck the swap route and ask me for any missing amount before quoting.",
+    "Recheck the swap route and ask me for any missing amount before quoting." +
+      readOnly,
   ],
-  ["lend", "Recheck the lending options, rates and risks."],
-])("waits for a click after signing in for a %s", async (kind, request) => {
-  const action = { ...result.action, kind, gate: "sign_in" as const };
-  render(
+  ["lend", "Recheck the lending options, rates and risks." + readOnly],
+  ["generic", CONTINUE_REQUEST],
+])("waits for a click after %s sign-in", async (kind, request) => {
+  const block =
+    kind === "generic"
+      ? undefined
+      : {
+          ...onboarding,
+          result: {
+            ...result,
+            action: { ...result.action, kind, gate: "sign_in" as const },
+          },
+        };
+  const page = (guest: boolean) => (
     <Fixture
-      source="More detail."
-      onboarding={{ ...onboarding, result: { ...result, action } }}
-    />,
+      guest={guest}
+      source={block ? "More detail." : `Ready.\n\n{{offer_sign_in:${LURE}}}`}
+      onboarding={block}
+    />
   );
+  state.account = { kind: "guest", id: "g" };
+  const { rerender } = render(page(true));
+  expect(
+    await screen.findByRole("button", { name: "Keep exploring" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to continue" }));
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
+  expect(onNew).not.toHaveBeenCalled();
+  state.account = { kind: "user", id: "u" };
+  rerender(page(false));
   const button = await screen.findByRole("button", { name: "Continue" });
-  expect(screen.getByText(request + readOnly)).toBeVisible();
+  expect(screen.getByText(request)).toBeVisible();
   expect(takeLogin).not.toHaveBeenCalled();
   expect(onNew).not.toHaveBeenCalled();
   fireEvent.click(button);
-  await waitFor(() =>
-    expect(onNew).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        content: [{ type: "text", text: request + readOnly }],
-        runConfig: expect.objectContaining({
-          custom: { aomiOnboardingContinue: true },
-        }),
-      }),
-    ),
-  );
+  await expectContinuation(request);
 });
 
 it("shows one structured primary action, suppresses the legacy invitation and only sends a fixed read", async () => {
@@ -623,21 +586,14 @@ it("shows one structured primary action, suppresses the legacy invitation and on
   expect(screen.getByText("The dates differ.")).toBeVisible();
   expect(screen.getByText("What is settlement?")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
-  expect(primary.title).toBe("Looks things up only. Nothing is bought or sold.");
+  expect(primary.title).toBe(
+    "Looks things up only. Nothing is bought or sold.",
+  );
   expect(primary).toHaveAttribute("aria-description", primary.title);
   expect(screen.queryByText(/Don’t prepare/)).toBeNull();
   expect(onNew).not.toHaveBeenCalled();
   fireEvent.click(primary);
-  await waitFor(() =>
-    expect(onNew).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        content: [{ type: "text", text: explore + readOnly }],
-        runConfig: expect.objectContaining({
-          custom: { aomiOnboardingContinue: true },
-        }),
-      }),
-    ),
-  );
+  await expectContinuation(explore + readOnly);
 });
 
 it.each<[string | undefined, string, string | undefined]>([
@@ -687,16 +643,7 @@ it.each<[string | undefined, string, string | undefined]>([
       ? `Compare the latest reading with the ${edge} of the previous range. Don’t set an alert.`
       : explore;
     fireEvent.click(primary);
-    await waitFor(() =>
-      expect(onNew).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          content: [{ type: "text", text: request + readOnly }],
-          runConfig: expect.objectContaining({
-            custom: { aomiOnboardingContinue: true },
-          }),
-        }),
-      ),
-    );
+    await expectContinuation(request + readOnly);
   },
 );
 
@@ -706,34 +653,27 @@ it("shows history without restoring an old primary action", async () => {
   expect(screen.queryByRole("button", { name: "See the terms" })).toBeNull();
 });
 
+const accountCheck = (target: string) => ({
+  ...onboarding,
+  result: {
+    ...result,
+    action: {
+      ...result.action,
+      kind: "inspect" as const,
+      gate: "sign_in" as const,
+      target,
+    },
+  },
+});
+
 it.each(["positions", "loans"])(
   "continues only the selected %s read after verified login",
   async (target) => {
-    const gated = {
-      ...onboarding,
-      result: {
-        ...result,
-        action: {
-          ...result.action,
-          gate: "sign_in" as const,
-          kind: "inspect" as const,
-          target,
-        },
-      },
-    };
-    const guided = {
-      suggestions: [],
-      refresh: vi.fn(),
-      onAdvance: vi.fn(),
-      onInvite: vi.fn(),
-    };
+    const gated = accountCheck(target);
     const page = (guest: boolean) => (
-      <OnboardingContext.Provider value={guest ? guided : undefined}>
-        <Fixture source="More detail." onboarding={gated} />
-      </OnboardingContext.Provider>
+      <Fixture guest={guest} source="More detail." onboarding={gated} />
     );
     state.account = { kind: "guest", id: "g" };
-    openPicker.mockClear();
     const { rerender } = render(page(true));
     const button = await screen.findByRole("button", {
       name: `Sign in and check my ${target}`,
@@ -752,16 +692,7 @@ it.each(["positions", "loans"])(
     state.sendDisabled = false;
     takeLogin.mockReturnValueOnce(true);
     rerender(page(false));
-    await waitFor(() =>
-      expect(onNew).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          content: [{ type: "text", text: options.purpose.text }],
-          runConfig: expect.objectContaining({
-            custom: { aomiOnboardingContinue: true },
-          }),
-        }),
-      ),
-    );
+    await expectContinuation(options.purpose.text);
     expect(takeLogin).toHaveBeenCalledWith(key, "u");
     rerender(page(false));
     expect(onNew).toHaveBeenCalledOnce();
@@ -769,23 +700,7 @@ it.each(["positions", "loans"])(
 );
 
 it("doesn't read from a restored result after ordinary sign-in", async () => {
-  render(
-    <Fixture
-      source="Details"
-      onboarding={{
-        ...onboarding,
-        result: {
-          ...result,
-          action: {
-            ...result.action,
-            kind: "inspect",
-            gate: "sign_in",
-            target: "balances",
-          },
-        },
-      }}
-    />,
-  );
+  render(<Fixture source="Details" onboarding={accountCheck("balances")} />);
   await screen.findByRole("button", { name: "Check now" });
   expect(onNew).not.toHaveBeenCalled();
 });
