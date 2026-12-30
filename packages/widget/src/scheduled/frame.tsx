@@ -8,11 +8,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { ScheduledThreadView } from "@aomi-labs/client";
+import { runActive, type ScheduledThreadView } from "@aomi-labs/client";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
+import { useAomi } from "@/account/transport";
 import { useFrameNavigation, type WorkflowsTab } from "@/frame/navigation";
 import { useWidgetStorage } from "@/lib/widget-storage";
-import { running } from "./model";
 import { useRunNotifications } from "./notifications";
 
 export const ScheduledContext = createContext<{
@@ -49,6 +49,7 @@ function ScheduledSync({
   onSync: (state: SyncedState) => void;
 }) {
   const runtime = useAomiRuntime();
+  const { workflows } = useAomi();
   const storage = useWidgetStorage();
   const open = useOpenWorkflows();
   const {
@@ -62,8 +63,7 @@ function ScheduledSync({
     resource: "scheduled",
     enabled: true,
     staleTime: 0,
-    fetcher: async (signal) =>
-      (await runtime.account.listScheduled(signal)).scheduled_threads,
+    fetcher: (signal) => workflows.schedules.list({ signal }),
   });
   const reports = useMemo(
     () =>
@@ -113,13 +113,13 @@ function ScheduledSync({
     if (!run) continue;
     if (
       !task.manual &&
-      (running(run) ||
+      (runActive(run) ||
         run.status === "needs_signature" ||
         run.status === "awaiting_approval" ||
         run.status === "review")
     )
       outstanding = true;
-    if (running(run)) {
+    if (runActive(run)) {
       if (active) pollMs = 6_000;
       continue;
     }

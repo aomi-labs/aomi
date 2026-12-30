@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Aomi, type AomiProject } from "@aomi-labs/client";
 import {
   AomiButton,
   fieldClass,
@@ -10,43 +11,19 @@ import {
 export const Route = createFileRoute("/settings/projects")({
   component: Projects,
 });
-type Project = {
-  id: string;
-  name: string;
-  daily_microusd: string;
-  revoked_at: string | null;
-};
-const endpoint = "/api/developer/projects";
-async function request(body?: object) {
-  const response = await fetch(
-    endpoint,
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : { cache: "no-store" },
-  );
-  if (!response.ok)
-    throw new Error(
-      [401, 403].includes(response.status)
-        ? "Sign in again to manage project keys."
-        : "Could not update projects. Refresh before retrying.",
-    );
-  return response.json();
-}
+const { projects } = new Aomi({ baseUrl: "", guest: false }).builder;
 function Projects() {
-  const [items, setItems] = useState<Project[]>([]);
+  const [items, setItems] = useState<AomiProject[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [secret, setSecret] = useState("");
   const { confirm, dialog } = useConfirmDialog();
   useEffect(() => {
     let active = true;
-    request()
-      .then((data) => {
-        if (active) setItems(data.projects);
+    projects
+      .list()
+      .then((items) => {
+        if (active) setItems(items);
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -58,12 +35,14 @@ function Projects() {
       active = false;
     };
   }, []);
-  async function change(body: object) {
+  async function change(
+    request: Promise<{ project: AomiProject; key?: string }>,
+  ) {
     setBusy(true);
     setError("");
     setSecret("");
     try {
-      const { project, key } = await request(body);
+      const { project, key } = await request;
       setItems((rows) => [
         project,
         ...rows.filter((row) => row.id !== project.id),
@@ -115,11 +94,9 @@ function Projects() {
           ).toString();
           if (daily_microusd === "0")
             return setError("Enter a positive daily limit.");
-          void change({
-            action: "create",
-            name: data.get("name"),
-            daily_microusd,
-          });
+          void change(
+            projects.create({ name: String(data.get("name")), daily_microusd }),
+          );
         }}
       >
         <label className="type-row flex-1">
@@ -164,7 +141,7 @@ function Projects() {
           {p.revoked_at ? (
             <span>Revoked</span>
           ) : (
-            ["Rotate", "Revoke"].map((action) => (
+            (["Rotate", "Revoke"] as const).map((action) => (
               <AomiButton
                 key={action}
                 disabled={busy || !!secret}
@@ -178,7 +155,13 @@ function Projects() {
                       tone: "danger",
                     })
                   )
-                    void change({ action: action.toLowerCase(), id: p.id });
+                    void change(
+                      action === "Rotate"
+                        ? projects.rotate(p.id)
+                        : projects
+                            .revoke(p.id)
+                            .then((project) => ({ project })),
+                    );
                 }}
               >
                 {action}

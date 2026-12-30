@@ -44,7 +44,7 @@ await account.saveWorkflow({
 });
 await account.runWorkflow(id, { version, inputs: {}, permission: "read" });
 // after
-await account.saveWorkflow({
+await aomi.workflows.save({
   name,
   description,
   files: [{ path: "main.md", text: body }],
@@ -59,5 +59,5 @@ await account.saveWorkflow({
     },
   ],
 });
-await account.runWorkflow(id, { version, run: "main", inputs: {} });
+await aomi.workflows.run(id, { version, run: "main", inputs: {} });
 ```

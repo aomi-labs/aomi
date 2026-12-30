@@ -98,6 +98,7 @@ function chain(
   return {
     chain,
     coverage: note ? "partial" : "full",
+    balances_only: false,
     note,
     block: null,
     pages: 1,
@@ -161,6 +162,8 @@ function leg(
     price: quote === undefined ? null : price(quote, null),
     sign: role === "held" ? 0 : role === "borrowed" ? -1 : 1,
     icon: null,
+    state: null,
+    request: null,
   };
 }
 
@@ -201,6 +204,12 @@ function wallet(
 ): PortfolioWallet {
   return {
     wallet,
+    observation: {
+      revision: "demo",
+      state: "fresh",
+      observed_at: updated_at,
+      fresh_until: Number.MAX_SAFE_INTEGER,
+    },
     total_usd,
     chains,
     family: wallet.startsWith("0x") ? "evm" : "svm",
@@ -232,6 +241,7 @@ function wallet(
 }
 
 export const holdings: PortfolioResponse = {
+  revision: "demo",
   wallets: [
     wallet(
       "0x1111111111111111111111111111111111111111",
@@ -396,7 +406,7 @@ export const holdings: PortfolioResponse = {
           reader: "obligations",
           kind: "lending",
           contract: "974DiNrLnjS28ZkPVvaKXheN5irg73Amz49atYLQxcyu",
-          health: { debt: true, debt_to_supply: 0.5537 },
+          health: { debt: true, debt_to_supply: 0.5537, factor: null },
           usd: 3224.23,
           legs: [
             leg("supplied", SOL, "120357616088", 7223.86, 60.01996579),

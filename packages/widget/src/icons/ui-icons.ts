@@ -85,6 +85,7 @@ export { KeyIcon } from "@phosphor-icons/react/dist/icons/Key";
 export { LaptopIcon } from "@phosphor-icons/react/dist/icons/Laptop";
 export { LayoutIcon } from "@phosphor-icons/react/dist/icons/Layout";
 export { LightningIcon } from "@phosphor-icons/react/dist/icons/Lightning";
+export { LinkIcon } from "@phosphor-icons/react/dist/icons/Link";
 export { LinkBreakIcon } from "@phosphor-icons/react/dist/icons/LinkBreak";
 export { ListBulletsIcon } from "@phosphor-icons/react/dist/icons/ListBullets";
 export { ListChecksIcon } from "@phosphor-icons/react/dist/icons/ListChecks";
@@ -150,6 +151,7 @@ export { TrayArrowDownIcon } from "@phosphor-icons/react/dist/icons/TrayArrowDow
 export { TrayArrowUpIcon } from "@phosphor-icons/react/dist/icons/TrayArrowUp";
 export { TrendUpIcon } from "@phosphor-icons/react/dist/icons/TrendUp";
 export { UserCheckIcon } from "@phosphor-icons/react/dist/icons/UserCheck";
+export { UserMinusIcon } from "@phosphor-icons/react/dist/icons/UserMinus";
 export { UserCircleIcon } from "@phosphor-icons/react/dist/icons/UserCircle";
 export { UserIcon } from "@phosphor-icons/react/dist/icons/User";
 export { VaultIcon } from "@phosphor-icons/react/dist/icons/Vault";

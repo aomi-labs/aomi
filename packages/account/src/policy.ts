@@ -504,16 +504,29 @@ const payment = (
   ...(paid ? { paid } : {}),
 });
 
-/** Served by the backend under its /api name, on the account resource. */
+/** Served by the backend under its /api name. */
 const renamed =
-  (from: string, to: string) =>
+  (on: ResourceKey, from: string, to: string) =>
   (path: RegExp, methods: Route["methods"]): Route => ({
     ...backend(path, methods),
-    on: "accountRest",
+    on,
     rewrite: [from, to],
   });
 /** The secrets vault: BYOK provider keys and values tools use by handle. */
-const keys = renamed("/v1/account/keys", "/api/secrets");
+const keys = renamed("accountRest", "/v1/account/keys", "/api/secrets");
+const workflows = renamed(
+  "agentRest",
+  "/v1/account/workflows",
+  "/api/account/workflows",
+);
+const schedules = renamed(
+  "agentRest",
+  "/v1/account/schedules",
+  "/api/account/scheduled-intents",
+);
+// The backend sees no OAuth scope on these, so the edge's check is the only one.
+const workflowRead = { ...settings, oauthScope: "aomi:read" } as const;
+const workflowAct = { ...settings, oauthScope: "aomi:act" } as const;
 
 const ID = "[0-9a-f-]+";
 const REF = "[A-Za-z0-9_-]+";
@@ -646,6 +659,29 @@ export const ROUTES: readonly Route[] = [
     DELETE: "account:credentials:write",
   }),
   keys(/^\/v1\/account\/keys\/[^/]+$/, { DELETE: "account:credentials:write" }),
+  workflows(/^\/v1\/account\/workflows$/, {
+    GET: workflowRead,
+    POST: workflowAct,
+  }),
+  workflows(
+    /^\/v1\/account\/workflows\/(?:balance|runs\/[^/]+(?:\/activity)?)$/,
+    { GET: workflowRead },
+  ),
+  workflows(/^\/v1\/account\/workflows\/[^/]+$/, { DELETE: workflowAct }),
+  workflows(
+    /^\/v1\/account\/workflows\/(?:runs\/[^/]+\/prepare|[^/]+\/(?:run|schedule))$/,
+    { POST: workflowAct },
+  ),
+  schedules(/^\/v1\/account\/schedules(?:\/[^/]+\/runs)?$/, {
+    GET: workflowRead,
+  }),
+  schedules(/^\/v1\/account\/schedules\/[^/]+$/, {
+    GET: workflowRead,
+    DELETE: workflowAct,
+  }),
+  schedules(/^\/v1\/account\/schedules\/[^/]+\/pause$/, {
+    POST: workflowAct,
+  }),
   {
     path: /^\/v1\/account\/bearer$/,
     operation: "account.bearer",
@@ -771,24 +807,37 @@ export const ROUTES: readonly Route[] = [
     ...backend(/^\/api\/thread\/wallet$/, { PUT: "aomi:act" }),
     on: "agentRest",
   },
-  // The backend's account record and its routes; transaction safety moved
-  // to /v1/account.
-  backend(/^\/api\/account(?:\/(?!transaction-safety(?:\/|$)).*)?$/, {
-    GET: settings,
-    POST: settings,
-    PATCH: settings,
-    PUT: settings,
-    DELETE: settings,
-  }),
+  // The backend's account record and its routes; the excluded ones moved to
+  // /v1/account.
+  backend(
+    /^\/api\/account(?:\/(?!(?:transaction-safety|workflows|scheduled-intents)(?:\/|$)).*)?$/,
+    {
+      GET: settings,
+      POST: settings,
+      PATCH: settings,
+      PUT: settings,
+      DELETE: settings,
+    },
+  ),
   backend(/^\/api\/integrations\/github-app\/oauth\/start$/, { GET: chat }),
   backend(/^\/api\/agents\/resolve$/, { GET: "public" }),
   // The composer's "$" token picker.
   backend(/^\/api\/tokens\/search$/, { GET: chat }),
   // Portfolio reads are available to chat. Personal choices require an account.
-  backend(/^\/v1\/portfolio(?:\/(?:position|tokens))?$/, { GET: chat }),
-  backend(/^\/v1\/portfolio\/token-choice$/, { POST: signedIn }),
-  // The Portfolio token sheet's price chart: one asset's USD history.
-  backend(/^\/v1\/prices\/history$/, { GET: chat }),
+  // Prices are the token sheet's chart: one asset's USD history.
+  {
+    ...backend(
+      /^\/v1\/(?:portfolio(?:\/(?:position|tokens))?|prices\/history)$/,
+      { GET: { ...chat, oauthScope: "aomi:read" } },
+    ),
+    on: "agentRest",
+  },
+  {
+    ...backend(/^\/v1\/portfolio\/token-choice$/, {
+      POST: { ...signedIn, oauthScope: "aomi:act" },
+    }),
+    on: "agentRest",
+  },
   backend(/^\/api\/thread\/catalog$/, { GET: signedIn }),
   backend(/^\/api\/thread\/models$/, { GET: "public" }),
   {

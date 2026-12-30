@@ -162,7 +162,7 @@ export function InputFields({
               tokens={tokens}
               onInput={onInput}
               onIssue={onIssue}
-              wallet={i.max && walletId(i.max.balanceOf.input)}
+              wallet={i.max ? walletId(i.max.balanceOf.input) : undefined}
             />
           ) : i.type === "split" || i.type === "choice" ? (
             <WorkflowOptions

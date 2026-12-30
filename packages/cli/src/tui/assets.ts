@@ -1,25 +1,15 @@
 import {
   tokenChainLabel,
-  shortAddress,
   type Aomi,
   type AomiAccountWallet,
   type CapabilitySelection,
   type PortfolioWallet,
 } from "@aomi-labs/client";
-import {
-  addressKey,
-  formatUsd,
-  parseTokenSearch,
-} from "@aomi-labs/client/trace";
+import { addressKey, parseTokenSearch } from "@aomi-labs/client/trace";
+import { ownerOf, portfolioText, usd } from "../commands/portfolio";
 import { plain } from "../trace";
 
 type Choice = CapabilitySelection & { label: string; description: string };
-const usd = (amount: number | null) =>
-  amount === null
-    ? "Unpriced"
-    : amount > 0 && amount < 0.01
-      ? "<$0.01"
-      : formatUsd(amount);
 const deployment = (chain: string, address: string) =>
   chain + "/" + addressKey(address);
 
@@ -39,7 +29,7 @@ export class Assets {
     this.controller.abort();
   }
   private async load() {
-    const { wallets: rows } = await this.client.raw.getPortfolio(
+    const { wallets: rows } = await this.client.portfolio.get(
       { wallets: this.accounts().map((w) => w.address), stored: true },
       { signal: this.controller.signal },
     );
@@ -68,49 +58,11 @@ export class Assets {
       });
     return this.cache;
   }
-  private owner(w: PortfolioWallet) {
-    return this.accounts().find(
-      (a) => addressKey(a.address) === addressKey(w.wallet),
-    );
-  }
   async portfolio() {
     const rows = await this.stored(true);
-    if (!rows.length)
-      return "No stored holdings yet. Ask Aomi to check your portfolio.";
-    return rows
-      .map((w) =>
-        [
-          (this.owner(w)?.label ?? shortAddress(w.wallet)) +
-            "  " +
-            usd(w.total_usd) +
-            " · stored " +
-            new Date(w.updated_at * 1000).toLocaleString(),
-          ...w.tokens.valued.map(
-            (t) =>
-              "  " +
-              (t.symbol ?? shortAddress(t.address)) +
-              " · " +
-              tokenChainLabel(t.chain) +
-              "  " +
-              (t.amount ?? "") +
-              "  " +
-              usd(t.usd),
-          ),
-          ...w.packages.flatMap((pkg) =>
-            pkg.positions.map(
-              (p) =>
-                "  " +
-                (p.name || pkg.name || p.kind) +
-                " · " +
-                tokenChainLabel(p.chain) +
-                "  " +
-                usd(p.usd),
-            ),
-          ),
-          ...(w.unpriced ? [w.unpriced + " unpriced"] : []),
-        ].join("\n"),
-      )
-      .join("\n\n");
+    return rows.length
+      ? portfolioText(rows, this.accounts())
+      : "No stored holdings yet. Ask Aomi to check your portfolio.";
   }
   async search(
     query: string,
@@ -143,7 +95,7 @@ export class Assets {
     const choices: Choice[] = [];
     const tokens = new Map<string, Choice>();
     for (const w of held.status === "fulfilled" ? held.value : []) {
-      const owner = this.owner(w);
+      const owner = ownerOf(w, this.accounts());
       if (!owner || (wallets.length && !wallets.includes(owner.id))) continue;
       for (const pkg of w.packages)
         for (const p of pkg.positions) {

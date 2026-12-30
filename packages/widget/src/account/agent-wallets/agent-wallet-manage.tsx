@@ -1,11 +1,13 @@
 "use client";
 
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArchiveIcon,
   ArrowUpRightIcon,
   BoxArrowUpIcon,
+  CheckIcon,
+  CopyIcon,
   LinkBreakIcon,
   PauseIcon,
   PencilSimpleIcon,
@@ -20,11 +22,11 @@ import {
   type AomiWalletPolicies,
 } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
-import { SectionHeader } from "@/ui/aomi/section-header";
+import { TapTooltip } from "@/ui/aomi/section-header";
 import { Segmented } from "@/ui/aomi/segmented";
-import { Chip, StatusPill } from "@/ui/aomi/status-pill";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { Switch } from "@/ui/aomi/switch";
 import { ActionRow } from "@/ui/aomi/action-row";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
@@ -32,16 +34,19 @@ import { Notice } from "@/ui/aomi/notice";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import type { WalletFamily } from "@/wallet/types";
 import { BrandMark } from "@/account/account-management/controls";
+import { SolanaIcon } from "@/icons/chain-icons";
+import { getChainIcon } from "@/icons/chain-map";
 import {
   AGENT_WALLET,
+  rowTitle,
   sameAccount,
   walletName,
 } from "@/account/account-management/wallet-model";
+import { Mono } from "@/account/account-management/labels";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { PoliciesRow } from "@/account/policies/policies-row";
 import { explorerUrl } from "@/thread/explorer-links";
 import { AddressQr } from "./address-qr";
-import { FamilyLabel } from "./family-label";
 import {
   EVM_NETWORKS,
   familyName,
@@ -134,7 +139,7 @@ export function AgentWalletManage({
         mark={
           <BrandMark
             brand={delegation ?? AGENT_WALLET}
-            dot={paused || can.attention ? "off" : "on"}
+            size={20}
             dim={paused || Boolean(can.attention)}
           />
         }
@@ -275,7 +280,7 @@ function DelegationOwner({
 }) {
   const { name, owner, expires_at_ms, status } = delegation;
   const row = rows.find((entry) => sameAccount(entry.address, owner));
-  const wallet = row ? walletName(row) : "Wallet";
+  const brand = row ? walletName(row) : "Wallet";
   const expired = expires_at_ms <= Date.now();
   const help =
     status === "disabled"
@@ -287,11 +292,16 @@ function DelegationOwner({
     <>
       <ListGroup>
         <ListRow
-          leading={<BrandMark brand={wallet} />}
-          title={wallet}
-          description={`${shortAddress(owner)} · ${expired ? "expired" : "until"} ${new Date(
-            expires_at_ms,
-          ).toLocaleDateString(undefined, { dateStyle: "medium" })}`}
+          leading={<BrandMark brand={brand} size={20} />}
+          title={`Trades for ${row ? rowTitle(row).title : "your wallet"}`}
+          description={
+            <>
+              <Mono>{shortAddress(owner)}</Mono>
+              {` · ${expired ? "expired" : "until"} ${new Date(
+                expires_at_ms,
+              ).toLocaleDateString(undefined, { dateStyle: "medium" })}`}
+            </>
+          }
           trailing={<CopyButton value={owner} label="Copy owner address" />}
         />
       </ListGroup>
@@ -368,74 +378,108 @@ export function ReceiveStep({
       <SheetHeader
         onBack={onBack}
         title="Receive"
-        description={`${wallet.name} · send only on the networks listed`}
+        description={`To ${wallet.name}`}
         onClose={onClose}
       />
       <div className={sheetBody}>
         {wallet.addresses.length > 1 ? (
           <Segmented
             label="Address family"
-            className="self-center"
+            fullWidth
             value={family}
             onChange={onFamily}
             options={wallet.addresses.map((entry) => ({
               value: entry.family,
-              label: <FamilyLabel family={entry.family} />,
+              label: familyName(entry.family),
             }))}
           />
         ) : null}
         {address ? (
           <>
-            <div className="flex justify-center">
-              <AddressQr address={address.address} />
-            </div>
             <ListGroup>
-              <ListRow
-                title={`${familyName(family)} address`}
-                description={address.address}
-                descriptionMono
-                trailing={
-                  <>
-                    <CopyButton
-                      value={address.address}
-                      label={`Copy ${familyName(family)} address`}
-                    />
-                    {explorer ? (
-                      <a
-                        href={explorer}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label="View on explorer"
-                        className={aomiButton({
-                          variant: "ghost",
-                          size: "icon-sm",
-                        })}
-                      >
-                        <ArrowSquareOutIcon size={14} />
-                      </a>
-                    ) : null}
-                  </>
-                }
-              />
-            </ListGroup>
-            <section className="flex flex-col gap-2">
-              <SectionHeader
-                title="Same address on"
-                detail={
-                  family === "evm" ? "every network Aomi supports" : undefined
-                }
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {(family === "evm" ? EVM_NETWORKS : ["Solana"]).map((name) => (
-                  <Chip round key={name}>
-                    {name}
-                  </Chip>
-                ))}
+              <div className="flex flex-col items-center gap-3 px-4 py-5">
+                <AddressQr address={address.address} />
+                {/* Whole: it is what you check before you send. */}
+                <p className="type-address text-aomi-fg text-center break-all">
+                  {address.address}
+                </p>
               </div>
-            </section>
+              <div className="flex flex-col items-center gap-2.5 px-4 py-3.5">
+                <p className="type-meta text-aomi-muted">
+                  Only send on{" "}
+                  {family === "evm"
+                    ? `these ${EVM_NETWORKS.length} networks`
+                    : "Solana"}
+                </p>
+                <Networks family={family} />
+              </div>
+            </ListGroup>
+            <div className="flex gap-2">
+              <CopyAddress address={address.address} />
+              {explorer ? (
+                <a
+                  href={explorer}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={aomiButton({ size: "lg" })}
+                >
+                  Explorer
+                  <ArrowSquareOutIcon />
+                </a>
+              ) : null}
+            </div>
           </>
         ) : null}
       </div>
     </>
+  );
+}
+
+/** One row of logos on either family, so the sheet keeps its height. */
+function Networks({ family }: { family: WalletFamily }) {
+  const networks =
+    family === "evm"
+      ? EVM_NETWORKS.map(({ id, name }) => ({ name, Icon: getChainIcon(id) }))
+      : [{ name: "Solana", Icon: SolanaIcon }];
+  return (
+    <div className="flex flex-wrap justify-center gap-1">
+      {networks.map(({ name, Icon }) => (
+        <TapTooltip key={name} text={name}>
+          <button
+            type="button"
+            aria-label={name}
+            className="bg-aomi-surface-2 text-aomi-fg focus-visible:ring-aomi-ring flex size-[22px] items-center justify-center rounded-full outline-none focus-visible:ring-2"
+          >
+            {Icon ? <Icon aria-hidden className="size-3.5" /> : name[0]}
+          </button>
+        </TapTooltip>
+      ))}
+    </div>
+  );
+}
+
+/** The sheet's one main action. */
+function CopyAddress({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <AomiButton
+      variant="primary"
+      size="lg"
+      className="flex-1"
+      onClick={() =>
+        void navigator.clipboard.writeText(address).then(
+          () => setCopied(true),
+          () => undefined,
+        )
+      }
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? "Copied" : "Copy address"}
+    </AomiButton>
   );
 }

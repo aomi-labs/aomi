@@ -69,8 +69,9 @@ at the service. It never appears in the wallet's receive addresses.
 
 The same agent wallet row, Manage sheet and pause switch serve funded wallets
 and delegated keys. Only funded wallets expose actions for sending, receiving
-and managing funds. The server lists each key's authorized connections. The
-Portal connection starts in Ask. Turning on Instant requires confirmation
+and managing funds. Manage lists the account's live connections, with the mode
+each has on this wallet. The wallet response also keeps modes of clients that
+are gone, so it is never the list. The Portal connection starts in Ask. Turning on Instant requires confirmation
 for this wallet. Ask-only keys stay locked.
 
 ![A Lighter testnet wallet with its owner and Ask approval mode](./delegated-wallet.png)
