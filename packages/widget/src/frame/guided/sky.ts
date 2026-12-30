@@ -50,6 +50,7 @@ void main(){
   vec3 c=sky(uv);
   float away=0.;
   if(pearl.z>.002){
+    film=.4; // the whole page, not only the pearl
     vec2 e=(p-pearl.xy)/pearl.z;
     float d=length(e),big=smoothstep(.55,.9,pearl.z),edge=fwidth(d)+1e-5;
     away=max(d-1.,0.);
