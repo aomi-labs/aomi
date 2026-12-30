@@ -117,7 +117,11 @@ export function runResult(run: AnyRun): string | undefined {
     case "processing":
     case "pending":
       return run.steps?.findLast((step) => step.status === "running")?.label;
+    // One transaction can confirm in a run that then failed.
     case "partial":
+      return count
+        ? `${confirmed} of ${plural(count, "transaction")} confirmed`
+        : undefined;
     case "confirming":
       return count > 1
         ? `${confirmed} of ${count} transactions confirmed`
@@ -134,9 +138,12 @@ export function runResult(run: AnyRun): string | undefined {
           ? "Transaction failed"
           : summary;
     case "expired":
-      return run.can_prepare_again
-        ? "Not signed in time"
-        : "Not confirmed in time";
+      // A schedule's own rows do not say which of the two it was.
+      return run.can_prepare_again === undefined
+        ? undefined
+        : run.can_prepare_again
+          ? "Not signed in time"
+          : "Not confirmed in time";
     case "interrupted":
       return run.preparing_at && run.permission !== "read" && !count
         ? "Stopped before wallet review"

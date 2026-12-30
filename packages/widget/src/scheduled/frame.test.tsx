@@ -1052,6 +1052,16 @@ it("opens the transaction a schedule is waiting on", async () => {
   );
 });
 
+it("catches the run list up when another page is opened from a run", async () => {
+  openReceipt({ ...sampleRun, status: "needs_signature" });
+  fireEvent.click(await screen.findByText(workflow.name));
+  await screen.findByRole("dialog");
+  aomi.workflows.list.mockClear();
+  // Not the sheet's own close: the page changes under it, as with Back.
+  fireEvent.click(screen.getByText(/^Tasks/));
+  await waitFor(() => expect(aomi.workflows.list).toHaveBeenCalledOnce());
+});
+
 it.each([
   ["processing", 1],
   ["needs_signature", 0],

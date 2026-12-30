@@ -368,7 +368,10 @@ export function TokenSheet({
   // A wallet's networks take the place of the chart, which is the same for all.
   const networks =
     selected && selected.chains.length > 1 ? tokenHoldings(selected) : null;
-  const { price, usd } = group;
+  // A refresh can take the picked wallet away. The others' money is not its.
+  const gone = !!picked && !selected;
+  const { price } = group;
+  const usd = gone ? 0 : group.usd;
   const observed =
     oldest(all.rows.map(({ token }) => token.updated_at)) ?? balancesAt;
   const onChain = walletGroup(group);
@@ -464,10 +467,11 @@ export function TokenSheet({
             )
           }
           value={usd === null ? "Not priced" : formatUsd(usd)}
-          note={groupAmount(group)}
+          note={gone ? undefined : groupAmount(group)}
           sideLabel="Last 24h"
           side={
-            day !== null && (
+            day !== null &&
+            !gone && (
               <>
                 <span
                   className={cn(

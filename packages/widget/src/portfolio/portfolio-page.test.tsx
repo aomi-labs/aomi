@@ -259,6 +259,7 @@ describe("one lending market in two wallets", () => {
     rerender(<PortfolioPage />);
     expect(screen.queryByTestId("portfolio-sheet-actions")).toBeNull();
     expect(screen.getByText("This wallet no longer holds it")).toBeVisible();
+    expect(screen.getByText("$0.00")).toBeVisible();
     click("Back to holdings");
     expect(screen.getByRole("button", { name: "Withdraw" })).toBeVisible();
   });

@@ -79,6 +79,12 @@ it("says what a run found, or how its transactions ended", () => {
       run({ status: "partial", transaction_count: 2, confirmed_count: 1 }),
     ),
   ).toBe("1 of 2 transactions confirmed");
+  // Its one transaction confirmed and the rest of the run failed.
+  expect(
+    runResult(
+      run({ status: "partial", transaction_count: 1, confirmed_count: 1 }),
+    ),
+  ).toBe("1 of 1 transaction confirmed");
   // Its report was written before anything was signed.
   expect(
     runResult(
@@ -91,7 +97,10 @@ it("says what a run found, or how its transactions ended", () => {
   expect(runResult(run({ status: "failed", transaction_count: 1 }))).toBe(
     "Transaction failed",
   );
-  expect(runResult(run({ status: "expired" }))).toBe("Not confirmed in time");
+  expect(runResult(run({ status: "expired" }))).toBeUndefined();
+  expect(runResult(run({ status: "expired", can_prepare_again: false }))).toBe(
+    "Not confirmed in time",
+  );
   expect(runResult(run({ status: "expired", can_prepare_again: true }))).toBe(
     "Not signed in time",
   );

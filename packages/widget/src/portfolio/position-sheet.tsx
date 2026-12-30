@@ -357,7 +357,10 @@ function PositionBody({
   );
   const read = useSpanRead(YIELDING.includes(kind) ? readDetails : null);
   const facts = read.last;
-  const yields = facts?.yield;
+  // A span can answer without a yield. What another span said still holds.
+  const [known, setKnown] = useState(facts?.yield);
+  if (facts?.yield && facts.yield !== known) setKnown(facts.yield);
+  const yields = facts?.yield ?? known;
   // Only a chart offers another span. One without an answer keeps the picker.
   const charted =
     read.loading || !!yields?.points.length || read.span !== "30d";
@@ -487,12 +490,15 @@ function PositionBody({
       </div>
     </Health>
   );
+  // A refresh can take the picked wallet away. The others' amounts are not its.
+  const gone =
+    !!picked && !all.wallets.some(({ position }) => position.key === picked);
   return (
     <DetailColumns
       picked={picked}
       aside={
         <>
-          {several && (
+          {(several || gone) && (
             <DetailSection title="Where you hold it">
               <Holdings
                 label="Where you hold it"
@@ -531,53 +537,59 @@ function PositionBody({
         </>
       }
     >
-      {main}
-      {usd === null && one && <Unpriced position={position} />}
-      {charted && !swapped && (
-        <HistoryBlock
-          read={read}
-          points={read.shown?.value.yield?.points ?? []}
-          now={yields ? rate(yields.rate) : <LoadingLine />}
-          caption={
-            kind === "vault" ? "yearly yield, after fees" : "yearly yield"
-          }
-          label="Yearly yield"
-          format={rate}
-          pad={0.45}
-          testId="yield-chart"
-        />
-      )}
-      {perp && <PerpFacts perp={perp} />}
-      {prices && (
-        <PoolRange range={prices} exact={range?.bin_step_bps != null} />
-      )}
-      {claims && <Claims legs={legs} />}
-      {(!special || swapped) && assets(legs)}
-      {several && safety}
-      {!swapped && YIELDING.includes(kind) && (
-        <Figures
-          className={charted ? undefined : "mt-0"}
-          items={[
-            ["Yearly yield", !charted && yields ? rate(yields.rate) : null],
-            ["30d average", fact(yields && rate(yields.average))],
-            [
-              kind === "vault" ? "Vault size" : "Pool size",
-              fact(
-                facts?.size_usd != null
-                  ? compactUsd.format(facts.size_usd)
-                  : null,
-              ),
-            ],
-            [
-              "Free to withdraw",
-              fact(
-                facts?.available_usd != null
-                  ? compactUsd.format(facts.available_usd)
-                  : null,
-              ),
-            ],
-          ]}
-        />
+      {gone ? (
+        <Hero label={back} value={formatUsd(0)} />
+      ) : (
+        <>
+          {main}
+          {usd === null && one && <Unpriced position={position} />}
+          {charted && !swapped && (
+            <HistoryBlock
+              read={read}
+              points={read.shown?.value.yield?.points ?? []}
+              now={yields ? rate(yields.rate) : read.loading && <LoadingLine />}
+              caption={
+                kind === "vault" ? "yearly yield, after fees" : "yearly yield"
+              }
+              label="Yearly yield"
+              format={rate}
+              pad={0.45}
+              testId="yield-chart"
+            />
+          )}
+          {perp && <PerpFacts perp={perp} />}
+          {prices && (
+            <PoolRange range={prices} exact={range?.bin_step_bps != null} />
+          )}
+          {claims && <Claims legs={legs} />}
+          {(!special || swapped) && assets(legs)}
+          {several && safety}
+          {!swapped && YIELDING.includes(kind) && (
+            <Figures
+              className={charted ? undefined : "mt-0"}
+              items={[
+                ["Yearly yield", !charted && yields ? rate(yields.rate) : null],
+                ["30d average", fact(yields && rate(yields.average))],
+                [
+                  kind === "vault" ? "Vault size" : "Pool size",
+                  fact(
+                    facts?.size_usd != null
+                      ? compactUsd.format(facts.size_usd)
+                      : null,
+                  ),
+                ],
+                [
+                  "Free to withdraw",
+                  fact(
+                    facts?.available_usd != null
+                      ? compactUsd.format(facts.available_usd)
+                      : null,
+                  ),
+                ],
+              ]}
+            />
+          )}
+        </>
       )}
     </DetailColumns>
   );

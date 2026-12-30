@@ -318,6 +318,11 @@ describe("a position with a yield", () => {
     await screen.findByTestId("yield-chart");
     fireEvent.click(screen.getByRole("radio", { name: "7d" }));
     expect(await screen.findByText("No history for 7 days")).toBeVisible();
+    // What the month said still holds, and nothing is loading.
+    expect(screen.getByText("Earning")).toBeVisible();
+    expect(line("30d average")).toBeVisible();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByTestId("yield-chart-value")).toHaveTextContent("%");
     fireEvent.click(screen.getByRole("radio", { name: "30d" }));
     expect(await screen.findByTestId("yield-chart")).toBeVisible();
   });
