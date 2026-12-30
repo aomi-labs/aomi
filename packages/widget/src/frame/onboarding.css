@@ -184,9 +184,6 @@
 .aui-paged:has(.aomi-guided) .aui-assistant-message-row > svg {
   display: none;
 }
-.aui-paged:has(.aomi-guided) .aui-assistant-message-footer {
-  justify-content: center;
-}
 .aui-guided-form {
   text-align: center;
   display: grid;

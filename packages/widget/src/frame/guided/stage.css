@@ -458,54 +458,137 @@
   line-height: 1.5;
 }
 /* A button without a fill starts where the words start. */
-.aomi-guided-body > .aui-more-ideas {
+.aomi-guided-stage .aui-more-ideas {
   padding-inline: 0;
   background: none;
 }
-.aomi-guided-body > .aui-more-ideas:hover {
+.aomi-guided-stage .aui-more-ideas:hover:enabled {
+  background: none;
   text-decoration: underline;
   text-underline-offset: 0.3em;
 }
-/* On blue, text and see-through buttons are white. Anything with a paper fill
-   of its own keeps dark ink. */
-.aomi-guided-stage .aomi-guided[data-layout="split"] .aomi-guided-body {
+.aomi-guided-stage .aui-md + .aui-more-ideas {
+  margin-top: 0.75rem;
+}
+
+/* The talk lies on the blue: every word and sign is white, and wells are a
+   darker blue so white stays clear on them. */
+.aomi-guided-stage :is(.aui-history, .aui-exchange) {
   --aomi-fg: var(--guided-white);
-  --aomi-muted: var(--guided-on-sky);
+  --aomi-muted: var(--guided-white);
   --aomi-muted-strong: var(--guided-white);
+  --aomi-muted-soft: var(--guided-white);
+  --aomi-accent-strong: var(--guided-white);
+  --aomi-success: var(--guided-white);
+  --aomi-danger: var(--guided-white);
+  --aomi-warning-ink: var(--guided-white);
+  --aomi-ring: var(--guided-white);
   --aomi-border: color-mix(in srgb, var(--guided-white) 25%, transparent);
-  --aomi-hover: color-mix(in srgb, var(--guided-white) 16%, transparent);
-  --aomi-surface: color-mix(in srgb, var(--guided-white) 14%, transparent);
+  --aomi-hover: color-mix(in srgb, var(--guided-shade) 35%, transparent);
+  --aomi-surface: color-mix(in srgb, var(--guided-shade) 35%, transparent);
   --aomi-action-primary: var(--guided-white);
   --aomi-action-primary-hover: var(--aomi-white);
   --aomi-action-ink: var(--guided-text);
-  --aomi-action-tonal: color-mix(in srgb, var(--guided-white) 13%, transparent);
+  --aomi-action-tonal: var(--aomi-surface);
   --aomi-action-tonal-hover: color-mix(
     in srgb,
-    var(--guided-white) 22%,
+    var(--guided-shade) 55%,
     transparent
   );
   --aomi-action-tonal-ink: var(--guided-white);
-  --aomi-action-ghost-hover: color-mix(
-    in srgb,
-    var(--guided-white) 13%,
-    transparent
-  );
+  --aomi-action-ghost-hover: var(--aomi-hover);
+  /* Markdown takes these. */
+  --foreground: var(--guided-white);
+  --primary: var(--guided-white);
+  --muted: color-mix(in srgb, var(--guided-shade) 70%, transparent);
+  --muted-foreground: var(--guided-white);
+  --border: var(--aomi-border);
+  color: var(--aomi-fg);
 }
+/* What has a paper fill of its own keeps dark ink. */
 .aomi-guided-stage
-  .aomi-guided[data-layout="split"]
-  .aomi-guided-body
-  :is(.aui-composer-root, .aui-guided-details[open], input, textarea) {
+  :is(.aui-history, .aui-exchange)
+  :is(
+    .aui-user-message-content,
+    .aui-edit-composer-root,
+    .aui-composer-root,
+    .aui-guided-details[open],
+    .aui-assistant-notice,
+    .aui-message-error-root,
+    .aui-assistant-action-bar-root[data-floating],
+    .aui-code-header-root,
+    .aui-md-pre,
+    .aui-reply-flow,
+    [data-reply-chart],
+    input,
+    textarea
+  ) {
   --aomi-fg: var(--guided-text);
   --aomi-muted: var(--guided-text-muted);
   --aomi-muted-strong: var(--guided-text-soft);
+  --aomi-muted-soft: var(--guided-text-note);
+  --aomi-accent-strong: var(--guided-text);
+  --aomi-success: var(--guided-success);
+  --aomi-danger: var(--guided-danger);
+  --aomi-warning-ink: var(--guided-text);
+  --aomi-ring: var(--guided-text);
   --aomi-border: var(--guided-line);
   --aomi-hover: var(--guided-hover);
   --aomi-surface: var(--guided-well);
   --aomi-action-primary: var(--guided-text);
   --aomi-action-primary-hover: var(--guided-act-hover);
   --aomi-action-ink: var(--guided-white);
+  --aomi-action-tonal: var(--guided-well);
+  --aomi-action-tonal-hover: var(--guided-line);
   --aomi-action-tonal-ink: var(--guided-text);
+  --aomi-action-ghost-hover: var(--guided-hover);
+  --foreground: var(--guided-text);
+  --primary: var(--guided-text);
+  --muted: var(--guided-well);
+  --muted-foreground: var(--guided-text-muted);
+  --border: var(--guided-line);
   color: var(--aomi-fg);
+}
+/* These have a see-through fill, or none. On blue it is paper. */
+.aomi-guided-stage
+  :is(.aui-history, .aui-exchange)
+  :is(
+    .aui-edit-composer-root,
+    .aui-assistant-notice,
+    .aui-message-error-root,
+    .aui-code-header-root,
+    .aui-md-pre,
+    .aui-reply-flow,
+    [data-reply-chart]
+  ) {
+  background: var(--guided-white);
+}
+.aomi-guided-stage
+  :is(.aui-history, .aui-exchange)
+  :is(.aui-reply-flow, [data-reply-chart]) {
+  padding: 1rem;
+  border-radius: 1rem;
+}
+.aomi-guided-stage :is(.aui-history, .aui-exchange) .aui-message-error-root {
+  color: var(--guided-danger);
+}
+/* Copy, run again and the time start where the answer's words start. */
+.aomi-guided-stage
+  .aui-assistant-message-root:has(.aomi-guided)
+  .aui-assistant-message-footer {
+  width: var(--guided-w);
+  margin-inline: calc((100% - var(--guided-w)) / 2);
+  padding-inline: max(
+    var(--guided-pad),
+    var(--guided-w) / 2 - var(--guided-rem) * 23.75
+  );
+}
+@container (min-width: 1040px) {
+  .aomi-guided-stage
+    .aui-assistant-message-root:has(.aomi-guided)
+    .aui-assistant-message-footer {
+    padding-inline: var(--guided-side);
+  }
 }
 
 /* The wait */
