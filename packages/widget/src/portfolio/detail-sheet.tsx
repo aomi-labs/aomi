@@ -251,7 +251,7 @@ export function DetailSheet({
       {onAsk && (
         <SheetFooter
           data-testid="portfolio-sheet-actions"
-          className="max-sm:gap-1.5 max-sm:px-4 max-sm:[&>button]:px-3"
+          className="max-sm:gap-1.5 max-sm:px-4 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-3"
         >
           {actions}
           <AomiButton variant="primary" onClick={() => onAsk()}>

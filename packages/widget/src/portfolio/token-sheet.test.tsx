@@ -133,7 +133,8 @@ describe("token sheet", () => {
     expect(sheet.getByText("(−1.02%)")).toBeVisible();
     const held = region("Where you hold it");
     expect(held.getAllByRole("button")).toHaveLength(3);
-    expect(held.getByText("1.2 ETH · Base")).toBeVisible();
+    expect(held.getByText("1.2 ETH")).toBeVisible();
+    expect(held.getAllByRole("img", { name: "Base" })[0]).toBeVisible();
     expect(held.getByText("91.3%")).toBeVisible();
     expect(line("Share of portfolio")).toHaveTextContent("1.7%");
     expect(line("Price source")).toHaveTextContent("DefiLlama");
@@ -201,7 +202,10 @@ describe("token sheet", () => {
     ])[0]!;
     const { onAsk } = open({ group });
     await screen.findByTestId("token-chart");
-    expect(screen.getByText(/^1\.296 ETH · Base, Arbitrum$/)).toBeVisible();
+    const wallets = region("Where you hold it");
+    expect(wallets.getByText("1.296 ETH")).toBeVisible();
+    expect(wallets.getByRole("img", { name: "Base, Arbitrum" })).toBeVisible();
+    expect(wallets.queryByText(/Arbitrum/)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "7d" }));
     click(/^Safe/);
     expect(

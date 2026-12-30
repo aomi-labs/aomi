@@ -52,7 +52,13 @@ import {
   walletGroup,
   type TokenGroup,
 } from "./model";
-import { ChainLabel, groupAmount, TokenMark, WalletLabel } from "./parts";
+import {
+  ChainLabel,
+  ChainMarks,
+  groupAmount,
+  TokenMark,
+  WalletLabel,
+} from "./parts";
 
 /** The request each button writes before the token's tag. */
 const VERBS = ["Swap", "Send", "Bridge"] as const;
@@ -328,10 +334,12 @@ function tokenHoldings(
       name: holderName(held),
       title: held.address,
       usd: held.usd,
-      subtitle: [
-        heldAmount(held.amount, symbol),
-        own.chains.map(({ chain }) => tokenChainLabel(chain)).join(", "),
-      ].join(" · "),
+      subtitle: (
+        <span className="flex items-center gap-1.5">
+          {heldAmount(held.amount, symbol)}
+          <ChainMarks chains={own.chains.map(({ chain }) => chain)} />
+        </span>
+      ),
       onSelect: () => onPick(held.wallet.id),
     };
   });

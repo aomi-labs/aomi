@@ -47,23 +47,36 @@ export type KindMeta = {
 };
 
 export type Verb =
-  | "Withdraw"
   | "Deposit"
+  | "Withdraw"
+  | "Borrow"
   | "Repay"
+  | "Increase"
+  | "Reduce"
   | "Claim"
   | "Claim fees"
+  | "Claim rewards"
   | "Exit";
 
 /** The nine kinds: a label and the kind's own buttons. */
 export const KINDS: Record<PortfolioKind, KindMeta> = {
-  receipt: { label: "Receipt", verbs: ["Withdraw"] },
-  vault: { label: "Vault", verbs: ["Withdraw", "Deposit"] },
-  "pool-share": { label: "Pool", verbs: ["Withdraw"] },
-  concentrated: { label: "Range", verbs: ["Withdraw", "Claim fees"] },
-  lending: { label: "Lending", verbs: ["Withdraw", "Repay"] },
-  staked: { label: "Staked", verbs: ["Withdraw"] },
+  receipt: { label: "Receipt", verbs: ["Deposit", "Withdraw"] },
+  vault: { label: "Vault", verbs: ["Deposit", "Withdraw", "Claim rewards"] },
+  "pool-share": {
+    label: "Pool",
+    verbs: ["Deposit", "Withdraw", "Claim rewards"],
+  },
+  concentrated: {
+    label: "Range",
+    verbs: ["Deposit", "Withdraw", "Claim fees", "Claim rewards"],
+  },
+  lending: {
+    label: "Lending",
+    verbs: ["Deposit", "Withdraw", "Borrow", "Repay", "Claim rewards"],
+  },
+  staked: { label: "Staked", verbs: ["Deposit", "Withdraw", "Claim rewards"] },
   claim: { label: "Claim", verbs: ["Claim"] },
-  perp: { label: "Perp", verbs: ["Exit"] },
+  perp: { label: "Perp", verbs: ["Increase", "Reduce", "Exit"] },
   contingent: { label: "Contingent", verbs: ["Claim"] },
 };
 
@@ -527,20 +540,21 @@ export function addPosition(
 export const positionValue = (position: PortfolioPosition) =>
   position.usd ?? position.known_usd;
 
-/** The kind's buttons for this position: Repay only with debt, Claim fees
- * only with fees, Claim only when something is ready. */
-export function positionVerbs(position: PortfolioPosition): Verb[] {
-  const verbs = knownKind(position.kind) ? KINDS[position.kind].verbs : [];
+/** What a button needs to find in the position before it is offered. */
+const NEEDS: Partial<Record<Verb, string>> = {
+  Repay: "borrowed",
+  "Claim fees": "fees",
+  "Claim rewards": "reward",
+};
+
+/** The kind's buttons for this position: Repay only with debt, and a claim
+ * only when there is something to claim. */
+export function positionVerbs({ kind, legs }: PortfolioPosition): Verb[] {
+  const verbs = knownKind(kind) ? KINDS[kind].verbs : [];
   return verbs.filter((verb) => {
-    if (verb === "Repay")
-      return position.legs.some(
-        (leg) => leg.role === "borrowed" && leg.raw !== "0",
-      );
-    if (verb === "Claim fees")
-      return position.legs.some((leg) => leg.role === "fees");
-    if (verb === "Claim" && position.kind === "claim")
-      return position.legs.some((leg) => leg.role === "claimable");
-    return true;
+    const role =
+      verb === "Claim" && kind === "claim" ? "claimable" : NEEDS[verb];
+    return !role || legs.some((leg) => leg.role === role && leg.raw !== "0");
   });
 }
 
@@ -565,8 +579,12 @@ export function verbPhrase(
       return leg ? `Withdraw ${legSymbol(leg)} from` : "Withdraw from";
     }
     case "Deposit": {
-      const leg = only(["underlying"]);
+      const leg = only(["supplied", "collateral", "underlying", "staked"]);
       return leg ? `Deposit ${legSymbol(leg)} into` : "Deposit into";
+    }
+    case "Borrow": {
+      const leg = only(["borrowed"]);
+      return leg ? `Borrow ${legSymbol(leg)} on` : "Borrow on";
     }
     case "Repay": {
       const leg = only(["borrowed"]);
@@ -577,9 +595,12 @@ export function verbPhrase(
       return leg ? `Claim ${legSymbol(leg)} from` : "Claim from";
     }
     case "Claim fees":
-      return "Claim fees from";
+    case "Claim rewards":
+      return `${verb} from`;
+    case "Increase":
+    case "Reduce":
     case "Exit":
-      return "Exit";
+      return verb;
   }
 }
 

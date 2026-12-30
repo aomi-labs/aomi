@@ -182,11 +182,25 @@ describe("positions", () => {
 
   it("offers the kind's buttons with their requests written", () => {
     const aave = byTitle("Aave").position;
-    expect(positionVerbs(aave)).toEqual(["Withdraw", "Repay"]);
+    expect(positionVerbs(aave)).toEqual([
+      "Deposit",
+      "Withdraw",
+      "Borrow",
+      "Repay",
+    ]);
+    expect(verbPhrase("Deposit", aave)).toBe("Deposit WETH into");
+    expect(verbPhrase("Borrow", aave)).toBe("Borrow USDC on");
+    const reward = { ...aave.legs[0]!, role: "reward" };
+    expect(positionVerbs({ ...aave, legs: [aave.legs[0]!, reward] })).toEqual([
+      "Deposit",
+      "Withdraw",
+      "Borrow",
+      "Claim rewards",
+    ]);
     expect(verbPhrase("Withdraw", aave)).toBe("Withdraw WETH from");
     expect(verbPhrase("Repay", aave)).toBe("Repay USDC on");
     const range = byTitle("WETH / USDT #1419047").position;
-    expect(positionVerbs(range)).toEqual(["Withdraw", "Claim fees"]);
+    expect(positionVerbs(range)).toEqual(["Deposit", "Withdraw", "Claim fees"]);
     expect(verbPhrase("Withdraw", range)).toBe("Withdraw from");
     expect(positionVerbs(byTitle("stETH to claim").position)).toEqual([
       "Claim",
