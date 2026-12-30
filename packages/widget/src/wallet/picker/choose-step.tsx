@@ -6,6 +6,7 @@ import { GoogleLogoIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
+import { testIds } from "@/test-ids";
 import { useAomiWalletKit } from "@/wallet/context";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { useApprovalAuthority } from "@/commit/approval-authority";
@@ -93,6 +94,7 @@ export function ChooseStep({
           {rows.map((choice) => (
             <ChoiceRow
               key={choice.id}
+              testId={`${testIds.signInChoice}-${family}-${choice.id}`}
               leading={<BrandMark brand={choice.id} iconUrl={choice.iconUrl} />}
               title={choice.label}
               description={choice.description}
