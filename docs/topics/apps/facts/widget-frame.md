@@ -477,7 +477,7 @@ grey on the first page’s pearl and pale on the blue pages, quiet on purpose, a
 
 An arrow named “Back” sits above the words, on their left edge, on every page
 after the first and on an opened story. It goes one page back and sends nothing.
-“Latest” beside it returns to the newest page.
+“Latest” beside it returns to the newest page. On the first page it stands alone.
 
 Guest mode hides the sidebar, regular toolbar and activity panel. The logo,
 sign-in button and composer stay in place as the visitor moves through the
