@@ -338,7 +338,7 @@ export function reviewErrorTitle(error: unknown): string {
     );
   if (refusal) return refusal;
   if (/^HTTP 5\d\d\b/.test(message))
-    return "Something went wrong on our side. Please try again.";
+    return "Something went wrong on our side. Check the status before trying again.";
   const refused =
     /Transaction simulation failed: (?:Error processing Instruction \d+: )?([^.\n]+)/.exec(
       message,
