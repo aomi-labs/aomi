@@ -377,9 +377,7 @@ describe("guest story selection", () => {
     await waitFor(() =>
       expect(onNew).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
-          content: [
-            { type: "text", text: expect.stringContaining(question) },
-          ],
+          content: [{ type: "text", text: expect.stringContaining(question) }],
         }),
       ),
     );
