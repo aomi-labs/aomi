@@ -146,14 +146,18 @@ function FamilySlot({
             className="bg-aomi-success size-1.5 shrink-0 rounded-full"
           />
         ) : (
-          `${pendingVerb(current) ?? "Pick one"} ·`
+          <>
+            <span>{pendingVerb(current) ?? "Pick one"}</span>
+            <span aria-hidden>·</span>
+          </>
         )}
         {tag}
       </span>
     </>
   );
-  // Clicking the slot does that step, like the wallet's row below.
-  if (step && onActivate)
+  // The only wallet there is: clicking the slot does that step. With others to
+  // pick, the list opens instead, and the step is on the wallet's line in it.
+  if (step && onActivate && rows.length === 1)
     return (
       <button
         type="button"
@@ -232,7 +236,11 @@ function FamilySlot({
         className={slotButton}
       >
         {body}
-        <CaretDownIcon className="text-aomi-muted size-3.5 shrink-0" />
+        {current.activating ? (
+          <PendingMark />
+        ) : (
+          <CaretDownIcon className="text-aomi-muted size-3.5 shrink-0" />
+        )}
       </button>
     </Menu>
   );

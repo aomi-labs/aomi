@@ -33,7 +33,7 @@ import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { Notice } from "@/ui/aomi/notice";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import type { WalletFamily } from "@/wallet/types";
-import { BrandMark, copyText } from "@/account/account-management/controls";
+import { BrandMark } from "@/account/account-management/controls";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { getChainIcon } from "@/icons/chain-map";
 import {
@@ -471,7 +471,12 @@ function CopyAddress({ address }: { address: string }) {
       variant="primary"
       size="lg"
       className="flex-1"
-      onClick={() => void copyText(address).then(() => setCopied(true))}
+      onClick={() =>
+        void navigator.clipboard.writeText(address).then(
+          () => setCopied(true),
+          () => undefined,
+        )
+      }
     >
       {copied ? <CheckIcon /> : <CopyIcon />}
       {copied ? "Copied" : "Copy address"}

@@ -309,6 +309,23 @@ describe("Wallets & access", () => {
     expect(onActivate).toHaveBeenCalledWith([privyEvm]);
   });
 
+  it("still picks another wallet when the chosen one is not connected", async () => {
+    const onActivate = vi.fn();
+    const waiting = { ...metamask, chosen: true };
+    renderSettings([waiting, privyEvm], { onActivate });
+    const strip = screen.getByRole("button", { name: "EVM wallet: MetaMask" });
+    expect(strip).toHaveTextContent("Connect");
+    fireEvent.click(strip);
+    fireEvent.click(await screen.findByRole("button", { name: /^Privy 0x13/ }));
+    expect(onActivate).toHaveBeenLastCalledWith([privyEvm]);
+    // Its own step is on its line in the list.
+    fireEvent.click(strip);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^MetaMask 0x4f02/i }),
+    );
+    expect(onActivate).toHaveBeenLastCalledWith([waiting]);
+  });
+
   it("offers sign-out and removal of a login in Manage", async () => {
     const onSignOutProvider = vi.fn();
     const onRemoveLogin = vi.fn();
