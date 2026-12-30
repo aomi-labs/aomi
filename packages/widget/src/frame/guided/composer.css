@@ -238,7 +238,7 @@
   text-underline-offset: 0.3em;
 }
 /* The drawing starts at the edge, and the press area reaches past it. */
-.aui-guided-back button:first-child {
+.aui-guided-back button[aria-label="Back"] {
   display: grid;
   place-items: center;
   margin-left: -0.75rem;

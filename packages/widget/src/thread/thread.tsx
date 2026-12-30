@@ -409,16 +409,20 @@ function PagedTranscript({
           Sign in
         </AomiButton>
       </header>
-      {(index > 0 || preview) && (
+      {(index > 0 || preview || index < latest) && (
         <nav className="aui-guided-back" aria-label="Pages">
-          <button
-            type="button"
-            aria-label="Back"
-            disabled={!index && safety?.busy}
-            onClick={() => (index ? select(index - 1) : setPreview(undefined))}
-          >
-            <ArrowLeftIcon />
-          </button>
+          {(index > 0 || preview) && (
+            <button
+              type="button"
+              aria-label="Back"
+              disabled={!index && safety?.busy}
+              onClick={() =>
+                index ? select(index - 1) : setPreview(undefined)
+              }
+            >
+              <ArrowLeftIcon />
+            </button>
+          )}
           {index < latest && (
             <button type="button" onClick={() => select(latest)}>
               Latest
