@@ -149,6 +149,7 @@ export function Write({
     const draft: WorkflowDraft = {
       name: name.trim(),
       description: item?.description || text.split("\n")[0]!.slice(0, 100),
+      icon: item?.icon,
       files: item
         ? item.files.map((f) => (f.path === file.path ? file : f))
         : [file],

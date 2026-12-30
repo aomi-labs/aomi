@@ -200,6 +200,54 @@
         ]
       }
     },
+    "/v1/portfolio/position/details": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioPositionDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "optional_account"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "span",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "30d",
+                "1y"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "/v1/portfolio/tokens": {
       "get": {
         "responses": {
@@ -4933,6 +4981,13 @@
             "type": "string",
             "default": ""
           },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One of `ICONS` or `package:<publisher/name>`. Without one the clients\nchoose."
+          },
           "files": {
             "type": "array",
             "items": {
@@ -5366,6 +5421,13 @@
           "description": {
             "type": "string",
             "default": ""
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One of `ICONS` or `package:<publisher/name>`. Without one the clients\nchoose."
           },
           "files": {
             "type": "array",
@@ -6340,6 +6402,15 @@
           "notify": {
             "type": "boolean",
             "description": "False when a script finished with nothing to tell. Failures and\ntransactions always notify."
+          },
+          "transaction_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The run's own transactions, and how many of them confirmed."
+          },
+          "confirmed_count": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -6348,7 +6419,9 @@
           "last_active_at",
           "status",
           "summary",
-          "notify"
+          "notify",
+          "transaction_count",
+          "confirmed_count"
         ]
       },
       "ScheduledRuns": {
@@ -7111,6 +7184,23 @@
               "null"
             ],
             "description": "Claim positions: the request id (the position id)."
+          },
+          "since": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Claim positions: when it was asked for, in Unix seconds."
+          },
+          "rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Lending: what the asset earns or costs in a year, as a fraction."
           }
         },
         "required": [
@@ -7190,6 +7280,15 @@
             "minimum": 0,
             "maximum": 65535,
             "description": "Bins have an inclusive upper bound. Ticks are upper-exclusive."
+          },
+          "fee_ppm": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The pool's fee on a trade, in millionths."
           }
         },
         "required": [
@@ -7268,6 +7367,33 @@
               "null"
             ],
             "format": "double"
+          },
+          "margin_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarginMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the collateral backs this trade alone or every trade."
+          },
+          "funding_day_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Funding a day at the current rate. Negative when the holder pays."
+          },
+          "funding_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Funding since the trade opened. Negative when the holder paid."
           }
         },
         "required": [
@@ -7287,6 +7413,13 @@
         "enum": [
           "long",
           "short"
+        ]
+      },
+      "MarginMode": {
+        "type": "string",
+        "enum": [
+          "isolated",
+          "cross"
         ]
       },
       "PortfolioInventory": {
@@ -7463,6 +7596,141 @@
           "amount"
         ],
         "description": "A spendable balance read at the action's block."
+      },
+      "PortfolioPositionDetails": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "span": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "1y"
+            ]
+          },
+          "details": {
+            "$ref": "#/components/schemas/Details"
+          }
+        },
+        "required": [
+          "key",
+          "span",
+          "details"
+        ]
+      },
+      "Details": {
+        "type": "object",
+        "properties": {
+          "yield": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Yield"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "available_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "fee": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "manager": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "backing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Backing"
+            }
+          }
+        }
+      },
+      "Yield": {
+        "type": "object",
+        "properties": {
+          "rate": {
+            "type": "number",
+            "format": "double",
+            "description": "A year at the pace of the last week."
+          },
+          "average": {
+            "type": "number",
+            "format": "double",
+            "description": "A year at the pace of the last 30 days, or since the first share."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "`(unix seconds, yearly rate)`, oldest first."
+          }
+        },
+        "required": [
+          "rate",
+          "average",
+          "points"
+        ]
+      },
+      "Backing": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "share": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "asset",
+          "symbol",
+          "icon",
+          "share"
+        ]
       },
       "PriceHistoryResponse": {
         "type": "object",

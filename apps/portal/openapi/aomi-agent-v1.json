@@ -4993,8 +4993,8 @@
         "operationId": "accountFunding",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
@@ -5059,8 +5059,8 @@
         "operationId": "accountCancelFunding",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
@@ -5125,20 +5125,20 @@
         "operationId": "accountLedger",
         "parameters": [
           {
-            "name": "limit",
             "in": "query",
+            "name": "limit",
             "schema": {
-              "type": "integer",
+              "maximum": 100,
               "minimum": 1,
-              "maximum": 100
+              "type": "integer"
             }
           },
           {
-            "name": "before_id",
             "in": "query",
+            "name": "before_id",
             "schema": {
-              "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "type": "integer"
             }
           }
         ],
@@ -5271,31 +5271,31 @@
         "operationId": "getAccountStatement",
         "parameters": [
           {
-            "name": "limit",
             "in": "query",
+            "name": "limit",
             "schema": {
-              "type": "integer",
+              "maximum": 100,
               "minimum": 1,
-              "maximum": 100
+              "type": "integer"
             }
           },
           {
-            "name": "cursor",
             "in": "query",
+            "name": "cursor",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "from",
             "in": "query",
+            "name": "from",
             "schema": {
               "type": "integer"
             }
           },
           {
-            "name": "to",
             "in": "query",
+            "name": "to",
             "schema": {
               "type": "integer"
             }
@@ -5530,8 +5530,8 @@
         "operationId": "builderFunding",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
@@ -5596,8 +5596,8 @@
         "operationId": "builderCancelFunding",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
@@ -5662,20 +5662,20 @@
         "operationId": "builderLedger",
         "parameters": [
           {
-            "name": "limit",
             "in": "query",
+            "name": "limit",
             "schema": {
-              "type": "integer",
+              "maximum": 100,
               "minimum": 1,
-              "maximum": 100
+              "type": "integer"
             }
           },
           {
-            "name": "before_id",
             "in": "query",
+            "name": "before_id",
             "schema": {
-              "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "type": "integer"
             }
           }
         ],
@@ -5996,7 +5996,7 @@
           "agent": {
             "type": ["string", "null"],
             "pattern": "^[^/ ]+/[^/ ]+$",
-            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A public agent (aomi/main, audience public) admits any browser Origin; for a signed-in or partner agent, a browser Origin other than Aomi's portal that its allowed_origins does not list is 403 origin_not_allowed."
+            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A public agent (aomi/main, audience public) admits any browser Origin; for a signed-in or partner agent, a browser Origin other than Aomi's portal or Build that neither its allowed_origins nor its sites list is 403 origin_not_allowed."
           },
           "model": {
             "type": ["string", "null"]
@@ -6611,6 +6611,19 @@
               "expired"
             ]
           },
+          "effects": {
+            "type": "object",
+            "description": "The signer's effects in a confirmed transaction's receipt: balance_changes, approvals and gas.",
+            "additionalProperties": true
+          },
+          "network_fee": {
+            "$ref": "#/components/schemas/CommitNetworkFee"
+          },
+          "service_receipt": {
+            "type": "object",
+            "description": "The external action result, separate from approval of its message.",
+            "additionalProperties": true
+          },
           "approval": {
             "$ref": "#/components/schemas/CommitApprovalView"
           },
@@ -6736,11 +6749,23 @@
           },
           "display": {
             "$ref": "#/components/schemas/Display"
+          }
+        }
+      },
+      "CommitNetworkFee": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What a confirmed or failed transaction paid the network. Absent when it is unknown or nothing was sent.",
+        "required": ["amount", "payer"],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Decimal units of the chain's native coin."
           },
-          "service_receipt": {
-            "type": "object",
-            "description": "The external action result, separate from approval of its message.",
-            "additionalProperties": true
+          "payer": {
+            "type": "string",
+            "enum": ["wallet", "sponsor"],
+            "description": "sponsor: someone else paid it for the signer."
           }
         }
       },
@@ -6992,6 +7017,10 @@
           "session_id": {
             "type": "string"
           },
+          "stream_epoch": {
+            "type": "string",
+            "description": "Generation of the event cursor. Refresh from the beginning when it changes. Cursors remain opaque."
+          },
           "cursor": {
             "type": "string"
           },
@@ -7035,10 +7064,6 @@
                 "type": "string"
               }
             }
-          },
-          "stream_epoch": {
-            "type": "string",
-            "description": "Generation of the event cursor. Refresh from the beginning when it changes. Cursors remain opaque."
           }
         }
       },
@@ -7066,6 +7091,10 @@
             "type": "integer",
             "minimum": 1
           },
+          "legacy": {
+            "type": "boolean",
+            "description": "A message recorded before the event ledger. These precede its sequence 1 and use a separate ordering."
+          },
           "turn_id": {
             "type": ["string", "null"]
           },
@@ -7079,10 +7108,6 @@
           },
           "type": {
             "type": "string"
-          },
-          "legacy": {
-            "type": "boolean",
-            "description": "A message recorded before the event ledger. These precede its sequence 1 and use a separate ordering."
           }
         }
       },
@@ -7143,6 +7168,7 @@
             "message": "#/components/schemas/MessageEvent",
             "branch": "#/components/schemas/BranchEvent",
             "turn_state_changed": "#/components/schemas/TurnStateChangedEvent",
+            "commit_admitted": "#/components/schemas/CommitAdmittedEvent",
             "tool_update": "#/components/schemas/ToolUpdateEvent",
             "tool_complete": "#/components/schemas/ToolCompleteEvent",
             "task_started": "#/components/schemas/TaskStartedEvent",
@@ -7154,8 +7180,7 @@
             "context_compacted": "#/components/schemas/ContextCompactedEvent",
             "tool_output_trimmed": "#/components/schemas/ToolOutputTrimmedEvent",
             "error": "#/components/schemas/ErrorEvent",
-            "action": "#/components/schemas/Action",
-            "commit_admitted": "#/components/schemas/CommitAdmittedEvent"
+            "action": "#/components/schemas/Action"
           }
         }
       },
@@ -7266,6 +7291,33 @@
           }
         ]
       },
+      "CommitAdmittedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventMeta"
+          },
+          {
+            "type": "object",
+            "description": "The host linked this turn to a commit. Its current status and review come from EventPage.commits.",
+            "required": ["type", "commit_id", "operation_id", "wait"],
+            "properties": {
+              "type": {
+                "const": "commit_admitted"
+              },
+              "commit_id": {
+                "type": "string"
+              },
+              "operation_id": {
+                "type": "string",
+                "description": "The batch id or, for a single request, the commit id."
+              },
+              "wait": {
+                "enum": ["signature", "approval", null]
+              }
+            }
+          }
+        ]
+      },
       "TurnStateChangedEvent": {
         "allOf": [
           {
@@ -7278,6 +7330,10 @@
               "type": {
                 "const": "turn_state_changed"
               },
+              "parent_turn_id": {
+                "type": "string",
+                "description": "Original wallet request owner for a callback that predates commit_admitted."
+              },
               "state": {
                 "enum": [
                   "processing",
@@ -7286,10 +7342,6 @@
                   "interrupted",
                   "failed"
                 ]
-              },
-              "parent_turn_id": {
-                "type": "string",
-                "description": "Original wallet request owner for a callback that predates commit_admitted."
               }
             }
           }
@@ -7534,17 +7586,17 @@
                     "type": "string"
                   },
                   "args": {},
-                  "result_preview": {
-                    "type": "string"
-                  },
-                  "display": {
-                    "$ref": "#/components/schemas/Display"
-                  },
                   "tool_call_id": {
                     "type": "string"
                   },
                   "source_call_id": {
                     "type": "string"
+                  },
+                  "result_preview": {
+                    "type": "string"
+                  },
+                  "display": {
+                    "$ref": "#/components/schemas/Display"
                   }
                 }
               }
@@ -10083,6 +10135,10 @@
           "sender": {
             "type": ["string", "null"]
           },
+          "service": {
+            "type": "string",
+            "description": "The package whose service this Build acts on. Aomi delivers it: commit it, never retrieve it."
+          },
           "signer": {
             "type": "object",
             "required": ["address", "custody"],
@@ -10267,12 +10323,448 @@
             "items": {
               "type": "object"
             }
-          },
-          "service": {
-            "type": "string",
-            "description": "The package whose service this Build acts on. Aomi delivers it: commit it, never retrieve it."
           }
         }
+      },
+      "BuildRunResult": {
+        "type": "object",
+        "required": ["value", "builds", "next"],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {}
+          },
+          "value": {},
+          "error": {
+            "type": "string"
+          },
+          "cap": {
+            "type": "string",
+            "pattern": "^cap_[0-9a-f]{64}$"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "builds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildPreview"
+            }
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "BuildCommit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "family",
+          "status",
+          "digest",
+          "result",
+          "thread_id",
+          "commits",
+          "build"
+        ],
+        "properties": {
+          "family": {
+            "enum": ["evm", "svm"]
+          },
+          "status": {
+            "const": "committed"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "result": {
+            "type": "object",
+            "description": "The commit tool's result: what was committed and where it is signed."
+          },
+          "thread_id": {
+            "type": "string",
+            "description": "The Build's thread, which owns the commits."
+          },
+          "commits": {
+            "type": "array",
+            "description": "Commit Service commits, in order. Sign, approve and follow them through the commit routes.",
+            "items": {
+              "$ref": "#/components/schemas/CommitView"
+            }
+          },
+          "build": {
+            "type": "string",
+            "pattern": "^bld_[0-9a-f]{32}$"
+          },
+          "session": {
+            "type": "string"
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "UnsignedTransaction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "chain_id", "from", "to", "data", "value"],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "chain_id": {
+                "type": "integer"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "data": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "gas": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "ids",
+              "payer",
+              "cluster",
+              "version",
+              "transaction",
+              "recent_blockhash",
+              "last_valid_block_height"
+            ],
+            "properties": {
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "payer": {
+                "type": "string"
+              },
+              "cluster": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "transaction": {
+                "type": "string"
+              },
+              "recent_blockhash": {
+                "type": "string"
+              },
+              "last_valid_block_height": {
+                "type": ["integer", "null"]
+              },
+              "address_lookup_tables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "renewed_lookup_table": {
+                "type": "object",
+                "required": ["from", "to", "slot"],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "slot": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "BuildPurchase": {
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "chain",
+          "txs",
+          "build",
+          "receipt",
+          "next"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^bld_[0-9a-f]{32}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "txs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnsignedTransaction"
+            }
+          },
+          "build": {
+            "$ref": "#/components/schemas/PipelineBuild"
+          },
+          "receipt": {
+            "type": "object",
+            "required": ["purchased_at", "price"],
+            "properties": {
+              "purchased_at": {
+                "type": "integer"
+              },
+              "price": {
+                "type": "object",
+                "required": ["asset", "unit", "rate"],
+                "properties": {
+                  "asset": {
+                    "const": "USDC"
+                  },
+                  "amount_atomic": {
+                    "type": ["string", "null"]
+                  },
+                  "unit": {
+                    "enum": ["gas", "cu"]
+                  },
+                  "quantity": {
+                    "type": ["string", "null"]
+                  },
+                  "rate": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "CatalogTool": {
+        "type": "object",
+        "required": ["name", "description"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "package": {
+            "type": ["string", "null"]
+          },
+          "chain": {
+            "type": ["string", "null"]
+          },
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "CatalogPackage": {
+        "type": "object",
+        "required": ["id", "description"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {}
+          }
+        }
+      },
+      "CatalogTools": {
+        "type": "object",
+        "required": ["tools", "total"],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogTool"
+            }
+          }
+        }
+      },
+      "CatalogPackages": {
+        "type": "object",
+        "required": ["packages", "total"],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogPackage"
+            }
+          }
+        }
+      },
+      "CatalogHelper": {
+        "type": "object",
+        "required": ["id", "description", "signature", "effect"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogSearch": {
+        "type": "object",
+        "required": ["tools", "packages", "helpers"],
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "agent": {
+            "type": ["string", "null"]
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogHelper"
+            }
+          },
+          "tools": {
+            "$ref": "#/components/schemas/CatalogTools"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/CatalogPackages"
+          }
+        }
+      },
+      "CatalogHelpers": {
+        "type": "object",
+        "required": ["helpers"],
+        "not": {
+          "required": ["tools"]
+        },
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogHelper"
+            }
+          }
+        }
+      },
+      "CatalogEntry": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["tool"],
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "tool": {
+                "$ref": "#/components/schemas/CatalogTool"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["package"],
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "package": {
+                "$ref": "#/components/schemas/CatalogPackage"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/CatalogHelper"
+          }
+        ]
       },
       "TransactionSafetyMode": {
         "type": "string",
@@ -11351,6 +11843,19 @@
               "expired"
             ]
           },
+          "effects": {
+            "type": "object",
+            "description": "The signer's effects in a confirmed transaction's receipt: balance_changes, approvals and gas.",
+            "additionalProperties": true
+          },
+          "network_fee": {
+            "$ref": "#/components/schemas/CommitNetworkFee"
+          },
+          "service_receipt": {
+            "type": "object",
+            "description": "The external action result, separate from approval of its message.",
+            "additionalProperties": true
+          },
           "approval": {
             "$ref": "#/components/schemas/CommitApprovalView"
           },
@@ -11519,11 +12024,6 @@
           "can_approve": {
             "type": "boolean",
             "description": "The commit awaits approval and this caller may approve it: the owner's portal session, or the connection the trade came from when its ask mode on the signing wallet is \"Ask in\" that connection or Instant."
-          },
-          "service_receipt": {
-            "type": "object",
-            "description": "The external action result, separate from approval of its message.",
-            "additionalProperties": true
           }
         }
       },
@@ -11656,473 +12156,6 @@
             "description": "An agent wallet's ask mode for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once). Before the rename these were portal, here and instant."
           }
         }
-      },
-      "BuildRunResult": {
-        "type": "object",
-        "required": ["value", "builds", "next"],
-        "properties": {
-          "agent": {
-            "type": "string"
-          },
-          "steps": {
-            "type": "array",
-            "items": {}
-          },
-          "value": {},
-          "error": {
-            "type": "string"
-          },
-          "cap": {
-            "type": "string",
-            "pattern": "^cap_[0-9a-f]{64}$"
-          },
-          "replayed": {
-            "type": "boolean"
-          },
-          "builds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BuildPreview"
-            }
-          },
-          "next": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          }
-        }
-      },
-      "UnsignedTransaction": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": ["id", "chain_id", "from", "to", "data", "value"],
-            "properties": {
-              "id": {
-                "type": "integer"
-              },
-              "chain_id": {
-                "type": "integer"
-              },
-              "from": {
-                "type": "string"
-              },
-              "to": {
-                "type": "string"
-              },
-              "data": {
-                "type": "string"
-              },
-              "value": {
-                "type": "string"
-              },
-              "gas": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
-              "ids",
-              "payer",
-              "cluster",
-              "version",
-              "transaction",
-              "recent_blockhash",
-              "last_valid_block_height"
-            ],
-            "properties": {
-              "ids": {
-                "type": "array",
-                "items": {
-                  "type": "integer"
-                }
-              },
-              "payer": {
-                "type": "string"
-              },
-              "cluster": {
-                "type": "string"
-              },
-              "version": {
-                "type": "string"
-              },
-              "transaction": {
-                "type": "string"
-              },
-              "recent_blockhash": {
-                "type": "string"
-              },
-              "last_valid_block_height": {
-                "type": ["integer", "null"]
-              },
-              "address_lookup_tables": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "renewed_lookup_table": {
-                "type": "object",
-                "required": ["from", "to", "slot"],
-                "properties": {
-                  "from": {
-                    "type": "string"
-                  },
-                  "to": {
-                    "type": "string"
-                  },
-                  "slot": {
-                    "type": "integer"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      },
-      "BuildPurchase": {
-        "type": "object",
-        "required": [
-          "id",
-          "digest",
-          "chain",
-          "txs",
-          "build",
-          "receipt",
-          "next"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^bld_[0-9a-f]{32}$"
-          },
-          "digest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "chain": {
-            "type": "string"
-          },
-          "txs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UnsignedTransaction"
-            }
-          },
-          "build": {
-            "$ref": "#/components/schemas/PipelineBuild"
-          },
-          "receipt": {
-            "type": "object",
-            "required": ["purchased_at", "price"],
-            "properties": {
-              "purchased_at": {
-                "type": "integer"
-              },
-              "price": {
-                "type": "object",
-                "required": ["asset", "unit", "rate"],
-                "properties": {
-                  "asset": {
-                    "const": "USDC"
-                  },
-                  "amount_atomic": {
-                    "type": ["string", "null"]
-                  },
-                  "unit": {
-                    "enum": ["gas", "cu"]
-                  },
-                  "quantity": {
-                    "type": ["string", "null"]
-                  },
-                  "rate": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          },
-          "next": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          }
-        }
-      },
-      "CatalogTool": {
-        "type": "object",
-        "required": ["name", "description"],
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "package": {
-            "type": ["string", "null"]
-          },
-          "chain": {
-            "type": ["string", "null"]
-          },
-          "input_schema": {
-            "type": "object",
-            "additionalProperties": true
-          }
-        }
-      },
-      "CatalogPackage": {
-        "type": "object",
-        "required": ["id", "description"],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "digest": {
-            "type": "string"
-          },
-          "skills": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "tools": {
-            "type": "array",
-            "items": {}
-          }
-        }
-      },
-      "CatalogSearch": {
-        "type": "object",
-        "required": ["tools", "packages", "helpers"],
-        "properties": {
-          "query": {
-            "type": "string"
-          },
-          "agent": {
-            "type": ["string", "null"]
-          },
-          "helpers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CatalogHelper"
-            }
-          },
-          "tools": {
-            "$ref": "#/components/schemas/CatalogTools"
-          },
-          "packages": {
-            "$ref": "#/components/schemas/CatalogPackages"
-          }
-        }
-      },
-      "CatalogEntry": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": ["tool"],
-            "properties": {
-              "agent": {
-                "type": "string"
-              },
-              "tool": {
-                "$ref": "#/components/schemas/CatalogTool"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": ["package"],
-            "properties": {
-              "agent": {
-                "type": "string"
-              },
-              "package": {
-                "$ref": "#/components/schemas/CatalogPackage"
-              }
-            }
-          },
-          {
-            "$ref": "#/components/schemas/CatalogHelper"
-          }
-        ]
-      },
-      "BuildCommit": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "family",
-          "status",
-          "digest",
-          "result",
-          "thread_id",
-          "commits",
-          "build"
-        ],
-        "properties": {
-          "family": {
-            "enum": ["evm", "svm"]
-          },
-          "status": {
-            "const": "committed"
-          },
-          "digest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "result": {
-            "type": "object",
-            "description": "The commit tool's result: what was committed and where it is signed."
-          },
-          "thread_id": {
-            "type": "string",
-            "description": "The Build's thread, which owns the commits."
-          },
-          "commits": {
-            "type": "array",
-            "description": "Commit Service commits, in order. Sign, approve and follow them through the commit routes.",
-            "items": {
-              "$ref": "#/components/schemas/CommitView"
-            }
-          },
-          "build": {
-            "type": "string",
-            "pattern": "^bld_[0-9a-f]{32}$"
-          },
-          "session": {
-            "type": "string"
-          },
-          "next": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          }
-        }
-      },
-      "CatalogTools": {
-        "type": "object",
-        "required": ["tools", "total"],
-        "properties": {
-          "agent": {
-            "type": "string"
-          },
-          "total": {
-            "type": "integer"
-          },
-          "returned": {
-            "type": "integer"
-          },
-          "tools": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CatalogTool"
-            }
-          }
-        }
-      },
-      "CatalogPackages": {
-        "type": "object",
-        "required": ["packages", "total"],
-        "properties": {
-          "agent": {
-            "type": "string"
-          },
-          "total": {
-            "type": "integer"
-          },
-          "returned": {
-            "type": "integer"
-          },
-          "packages": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CatalogPackage"
-            }
-          }
-        }
-      },
-      "CatalogHelper": {
-        "type": "object",
-        "required": ["id", "description", "signature", "effect"],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "signature": {
-            "type": "string"
-          },
-          "effect": {
-            "type": "string"
-          }
-        }
-      },
-      "CatalogHelpers": {
-        "type": "object",
-        "required": ["helpers"],
-        "not": {
-          "required": ["tools"]
-        },
-        "properties": {
-          "query": {
-            "type": "string"
-          },
-          "helpers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CatalogHelper"
-            }
-          }
-        }
-      },
-      "CommitAdmittedEvent": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/EventMeta"
-          },
-          {
-            "type": "object",
-            "description": "The host linked this turn to a commit. Its current status and review come from EventPage.commits.",
-            "required": ["type", "commit_id", "operation_id", "wait"],
-            "properties": {
-              "type": {
-                "const": "commit_admitted"
-              },
-              "commit_id": {
-                "type": "string"
-              },
-              "operation_id": {
-                "type": "string",
-                "description": "The batch id or, for a single request, the commit id."
-              },
-              "wait": {
-                "enum": ["signature", "approval", null]
-              }
-            }
-          }
-        ]
       },
       "Onboarding": {
         "type": "object",
@@ -12480,27 +12513,27 @@
           "action": {
             "oneOf": [
               {
-                "type": "object",
-                "required": ["kind", "client_secret"],
                 "properties": {
+                  "client_secret": {
+                    "description": "Ephemeral confirmation secret; never log",
+                    "type": "string"
+                  },
                   "kind": {
                     "const": "confirm_card"
-                  },
-                  "client_secret": {
-                    "type": "string",
-                    "description": "Ephemeral confirmation secret; never log"
                   }
-                }
+                },
+                "required": ["kind", "client_secret"],
+                "type": "object"
               },
               {
-                "type": "object",
-                "required": ["kind"],
                 "properties": {
                   "kind": {
-                    "type": "string",
-                    "enum": ["wait", "done"]
+                    "enum": ["wait", "done"],
+                    "type": "string"
                   }
-                }
+                },
+                "required": ["kind"],
+                "type": "object"
               }
             ]
           },

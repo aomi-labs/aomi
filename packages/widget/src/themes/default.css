@@ -236,6 +236,10 @@
   --tw-duration: var(--aomi-duration-slow);
   transition-duration: var(--aomi-duration-slow);
 }
+@utility duration-popup {
+  --tw-duration: var(--aomi-duration-popup);
+  transition-duration: var(--aomi-duration-popup);
+}
 
 /* ============================================
    Shared recipes (from Cecilia's design layer)
@@ -1338,7 +1342,8 @@
 
 /* ============================================
    Motion: three speeds (--aomi-duration-fast / -base / -slow: 90 / 120 /
-   150ms), one ease-out curve (--aomi-ease-out), all in design-tokens.css.
+   150ms) and -popup (220ms) for popups and their pages, one ease-out curve
+   (--aomi-ease-out), all in design-tokens.css.
    Menus grow from their trigger, panels slide a short way, content that
    replaces a skeleton fades in place. Nothing bounces.
    ============================================ */

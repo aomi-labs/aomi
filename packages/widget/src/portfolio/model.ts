@@ -48,18 +48,37 @@ export type KindMeta = {
   verbs: readonly Verb[];
 };
 
-export type Verb = "Withdraw" | "Repay" | "Claim" | "Claim fees" | "Exit";
+export type Verb =
+  | "Deposit"
+  | "Withdraw"
+  | "Borrow"
+  | "Repay"
+  | "Increase"
+  | "Reduce"
+  | "Claim"
+  | "Claim fees"
+  | "Claim rewards"
+  | "Exit";
 
 /** The nine kinds: a label and the kind's own buttons. */
 export const KINDS: Record<PortfolioKind, KindMeta> = {
-  receipt: { label: "Receipt", verbs: ["Withdraw"] },
-  vault: { label: "Vault", verbs: ["Withdraw"] },
-  "pool-share": { label: "Pool", verbs: ["Withdraw"] },
-  concentrated: { label: "Range", verbs: ["Withdraw", "Claim fees"] },
-  lending: { label: "Lending", verbs: ["Withdraw", "Repay"] },
-  staked: { label: "Staked", verbs: ["Withdraw"] },
+  receipt: { label: "Receipt", verbs: ["Deposit", "Withdraw"] },
+  vault: { label: "Vault", verbs: ["Deposit", "Withdraw", "Claim rewards"] },
+  "pool-share": {
+    label: "Pool",
+    verbs: ["Deposit", "Withdraw", "Claim rewards"],
+  },
+  concentrated: {
+    label: "Range",
+    verbs: ["Deposit", "Withdraw", "Claim fees", "Claim rewards"],
+  },
+  lending: {
+    label: "Lending",
+    verbs: ["Deposit", "Withdraw", "Borrow", "Repay", "Claim rewards"],
+  },
+  staked: { label: "Staked", verbs: ["Deposit", "Withdraw", "Claim rewards"] },
   claim: { label: "Claim", verbs: ["Claim"] },
-  perp: { label: "Perp", verbs: ["Exit"] },
+  perp: { label: "Perp", verbs: ["Increase", "Reduce", "Exit"] },
   contingent: { label: "Contingent", verbs: ["Claim"] },
 };
 
@@ -78,14 +97,17 @@ export function detailAmount(value: number): string {
   });
 }
 
-/** How old the reads behind a position scenario may be. */
-export const FRESH_ENOUGH_MS = 60_000;
-
 export const changeTone = (percent: number): Tone =>
   Math.abs(percent) < 0.005 ? "neutral" : percent > 0 ? "success" : "danger";
 
+/** The tone of an amount that counts however small it is. */
+export const amountTone = (usd: number): Tone =>
+  usd === 0 ? "neutral" : usd > 0 ? "success" : "danger";
+
 /** A position with the wallet that holds it. */
 export type PositionRow = {
+  /** A trade on an exchange: the wallet's USDC there, outside any trade. */
+  free?: PortfolioToken;
   chainRead?: PortfolioChain;
   position: PortfolioPosition;
   wallet: PortfolioWalletInfo;
@@ -136,8 +158,23 @@ export const perpLeverage = ({ size_usd, collateral_usd }: PortfolioPerp) =>
     ? Number((size_usd / collateral_usd).toFixed(2))
     : null;
 
-export const usdOrDash = (usd: number | null) =>
-  usd === null ? "–" : formatUsd(usd);
+/** Unrealized profit or loss, as the venue states it or from the equity. */
+export const perpPnl = (perp: PortfolioPerp) =>
+  perp.unrealized_pnl_usd ??
+  (perp.equity_usd != null && perp.collateral_usd !== null
+    ? perp.equity_usd - perp.collateral_usd
+    : null);
+
+/** `+$2.00`, `−$0.46`: signed, and neutral at zero. */
+export function signedUsd(usd: number, show = formatUsd) {
+  const text = show(Math.abs(usd));
+  return /[1-9]/.test(text) ? (usd < 0 ? "−" : "+") + text : text;
+}
+
+/** What a balance gained or lost over a day in which its price moved by
+ * `percent`. */
+export const dayChange = (usd: number, percent: number) =>
+  percent > -100 ? usd - usd / (1 + percent / 100) : null;
 
 export const activeLeg = (leg: PortfolioLeg) =>
   leg.raw !== "0" &&
@@ -146,6 +183,92 @@ export const activeLeg = (leg: PortfolioLeg) =>
 /** The legs counted in a position's value, fees included. */
 export const valueLegs = (position: PortfolioPosition) =>
   position.legs.filter((leg) => leg.sign !== 0);
+
+/** Sums the legs' value; null when one has no price. */
+export const legsUsd = (legs: readonly PortfolioLeg[]) =>
+  legs.reduce<number | null>((sum, leg) => addAmount(sum, leg.usd), 0);
+
+/** Under a cent: in the total, not worth a row. */
+export const isCrumb = ({ usd }: PortfolioLeg) =>
+  usd !== null && Math.abs(usd) < DUST_USD;
+
+/** The assets worth a row, unless crumbs are all there is. */
+export function listedLegs(legs: readonly PortfolioLeg[]) {
+  const held = legs.filter((leg) => leg.raw !== "0");
+  const worth = held.filter((leg) => !isCrumb(leg));
+  return worth.length ? worth : held;
+}
+
+/** What a leg earns, or costs when it is a debt, in a year. */
+export const legInterest = ({ usd, rate }: PortfolioLeg) =>
+  usd === null || rate == null ? null : usd * rate;
+
+/** A lending position's interest over a year, debt subtracted. Null unless
+ * every asset states its rate and price. */
+export function yearlyInterest(legs: readonly PortfolioLeg[]) {
+  const counted = legs.filter(
+    (leg) => leg.sign !== 0 && leg.raw !== "0" && !isCrumb(leg),
+  );
+  if (!counted.length) return null;
+  return counted.reduce<number | null>((sum, leg) => {
+    const interest = legInterest(leg);
+    return addAmount(sum, interest === null ? null : interest * leg.sign);
+  }, 0);
+}
+
+const legPrice = ({ price, usd, amount }: PortfolioLeg) =>
+  price?.usd ?? (usd !== null && amount ? usd / amount : null);
+
+/** Priced within 3% of a dollar. */
+export const isStable = (price: number | null) =>
+  price !== null && Math.abs(price - 1) <= 0.03;
+
+/** The price at which a loan is liquidated, when only one price can move it:
+ * one supplied asset that is no stablecoin, and only stablecoins owed. */
+export function liquidationPrice({ kind, legs, health }: PortfolioPosition) {
+  const held = legs.filter((leg) => leg.raw !== "0" && !isCrumb(leg));
+  const supplied = held.filter((leg) =>
+    ["supplied", "collateral"].includes(leg.role),
+  );
+  const debts = held.filter((leg) => leg.role === "borrowed");
+  const factor = health?.factor;
+  const price = supplied.length === 1 ? legPrice(supplied[0]!) : null;
+  if (
+    kind !== "lending" ||
+    !factor ||
+    factor <= 1 ||
+    price === null ||
+    isStable(price) ||
+    !debts.length ||
+    !debts.every((leg) => isStable(legPrice(leg)))
+  )
+    return null;
+  return { leg: supplied[0]!, price, at: price / factor };
+}
+
+/** A pool's price bounds in the second token per first, and what the
+ * position turns into beyond each. Null when the pool does not say enough. */
+export function rangePrices(
+  { lower, upper, current, bin_step_bps: step }: PortfolioRange,
+  legs: readonly PortfolioLeg[],
+) {
+  // Pool order includes the side with zero balance.
+  const [base, quote] = legs.filter((leg) => leg.role === "underlying");
+  if (base?.decimals == null || quote?.decimals == null) return null;
+  const [baseUnit, quoteUnit] = [10 ** base.decimals, 10 ** quote.decimals];
+  const price = (index: number) =>
+    ((1 + (step ?? 1) / 10_000) ** index * baseUnit) / quoteUnit;
+  const [low, high] = [price(lower), price(upper)];
+  if (!(low > 0 && high >= low && Number.isFinite(high))) return null;
+  const now = current == null ? NaN : price(current);
+  return {
+    base,
+    quote,
+    low,
+    high,
+    spot: now > 0 && Number.isFinite(now) ? now : null,
+  };
+}
 
 /** What the wallet holds to have the position ("aEthWETH", "NFT #1419047"). */
 export function heldAs(position: PortfolioPosition): string | null {
@@ -307,13 +430,7 @@ export function positionState(
   if (leverage != null)
     return { text: `${leverage.toFixed(2)}× leverage`, tone: "neutral" };
   if (position.kind === "claim") {
-    const ready = position.legs.filter(
-      (leg) => (leg.state ?? (leg.role === "claimable" && "ready")) === "ready",
-    );
-    const waiting = position.legs.filter(
-      (leg) =>
-        (leg.state ?? (leg.role === "underlying" && "waiting")) === "waiting",
-    );
+    const { ready, waiting } = claimLegs(position.legs);
     if (ready.length > 0 && waiting.length > 0)
       return {
         text: `${ready.length} of ${ready.length + waiting.length} ready`,
@@ -325,13 +442,23 @@ export function positionState(
   return null;
 }
 
+/** A claim's legs that can be claimed now, and those still waiting. */
+export function claimLegs(legs: readonly PortfolioLeg[]) {
+  const held = legs.filter((leg) => leg.raw !== "0");
+  const ready = held.filter((leg) =>
+    leg.state ? leg.state === "ready" : isClaimable(leg),
+  );
+  const waiting = held.filter(
+    (leg) =>
+      (leg.state ?? (leg.role === "underlying" && "waiting")) === "waiting",
+  );
+  return { ready, waiting };
+}
+
 const missingDebtPrice = (position: PortfolioPosition) =>
   position.legs.some(
     (leg) => leg.sign < 0 && leg.raw !== "0" && leg.usd === null,
   );
-
-export const positionAmount = (position: PortfolioPosition) =>
-  usdOrDash(position.usd);
 
 /** A leg that can be claimed now: a reward, fees, or a claim marked ready
  * (a claimable leg without a state is ready, as `positionState` reads it). */
@@ -409,20 +536,21 @@ export function addPosition(
 export const positionValue = (position: PortfolioPosition) =>
   position.usd ?? position.known_usd;
 
-/** The kind's buttons for this position: Repay only with debt, Claim fees
- * only with fees, Claim only when something is ready. */
-export function positionVerbs(position: PortfolioPosition): Verb[] {
-  const verbs = knownKind(position.kind) ? KINDS[position.kind].verbs : [];
+/** What a button needs to find in the position before it is offered. */
+const NEEDS: Partial<Record<Verb, string>> = {
+  Repay: "borrowed",
+  "Claim fees": "fees",
+  "Claim rewards": "reward",
+};
+
+/** The kind's buttons for this position: Repay only with debt, and a claim
+ * only when there is something to claim. */
+export function positionVerbs({ kind, legs }: PortfolioPosition): Verb[] {
+  const verbs = knownKind(kind) ? KINDS[kind].verbs : [];
   return verbs.filter((verb) => {
-    if (verb === "Repay")
-      return position.legs.some(
-        (leg) => leg.role === "borrowed" && leg.raw !== "0",
-      );
-    if (verb === "Claim fees")
-      return position.legs.some((leg) => leg.role === "fees");
-    if (verb === "Claim" && position.kind === "claim")
-      return position.legs.some((leg) => leg.role === "claimable");
-    return true;
+    const role =
+      verb === "Claim" && kind === "claim" ? "claimable" : NEEDS[verb];
+    return !role || legs.some((leg) => leg.role === role && leg.raw !== "0");
   });
 }
 
@@ -446,6 +574,14 @@ export function verbPhrase(
           : only(["supplied", "collateral", "underlying", "staked"]);
       return leg ? `Withdraw ${legSymbol(leg)} from` : "Withdraw from";
     }
+    case "Deposit": {
+      const leg = only(["supplied", "collateral", "underlying", "staked"]);
+      return leg ? `Deposit ${legSymbol(leg)} into` : "Deposit into";
+    }
+    case "Borrow": {
+      const leg = only(["borrowed"]);
+      return leg ? `Borrow ${legSymbol(leg)} on` : "Borrow on";
+    }
     case "Repay": {
       const leg = only(["borrowed"]);
       return leg ? `Repay ${legSymbol(leg)} on` : "Repay on";
@@ -455,9 +591,12 @@ export function verbPhrase(
       return leg ? `Claim ${legSymbol(leg)} from` : "Claim from";
     }
     case "Claim fees":
-      return "Claim fees from";
+    case "Claim rewards":
+      return `${verb} from`;
+    case "Increase":
+    case "Reduce":
     case "Exit":
-      return "Exit";
+      return verb;
   }
 }
 
@@ -566,9 +705,12 @@ function marketLegs(wallets: PositionGroup["wallets"]) {
       const prev = legs.get(key);
       if (!prev) legs.set(key, { ...leg });
       else {
+        const [a, b] = [legInterest(prev), legInterest(leg)];
+        const usd = addAmount(prev.usd, leg.usd);
+        prev.rate = a !== null && b !== null && usd ? (a + b) / usd : undefined;
         prev.raw = (BigInt(prev.raw) + BigInt(leg.raw)).toString();
         prev.amount = addAmount(prev.amount, leg.amount);
-        prev.usd = addAmount(prev.usd, leg.usd);
+        prev.usd = usd;
       }
     }
   }
@@ -592,6 +734,12 @@ function pricedFirst(a: Pick<Holding, "usd">, b: Pick<Holding, "usd">) {
     : b.usd - a.usd;
 }
 
+/** Real money before test balances. */
+export const realFirst = (
+  a: TokenGroup | PositionGroup,
+  b: TokenGroup | PositionGroup,
+) => Number(onTestnet(a)) - Number(onTestnet(b));
+
 export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
   return groupRows(rows, marketKey)
     .map(([group, wallets]) => ({
@@ -603,26 +751,7 @@ export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
       ),
       legs: marketLegs(wallets),
     }))
-    .sort(pricedFirst);
-}
-
-export function positionTotals(rows: PositionRow[]) {
-  let supplied: number | null = 0,
-    borrowed: number | null = 0,
-    claimable: number | null = 0;
-  for (const { position } of rows) {
-    for (const leg of position.legs) {
-      if (leg.raw === "0") continue;
-      if (
-        leg.role === "supplied" ||
-        (position.kind === "lending" && leg.role === "collateral")
-      )
-        supplied = addAmount(supplied, leg.usd);
-      else if (leg.role === "borrowed") borrowed = addAmount(borrowed, leg.usd);
-      else if (isClaimable(leg)) claimable = addAmount(claimable, leg.usd);
-    }
-  }
-  return { supplied, borrowed, claimable };
+    .sort((a, b) => realFirst(a, b) || pricedFirst(a, b));
 }
 
 function holdings<T extends Holding>(
@@ -687,7 +816,7 @@ export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
       dust: sorted.length - shown.length,
     };
   });
-  return groups.sort(pricedFirst);
+  return groups.sort((a, b) => realFirst(a, b) || pricedFirst(a, b));
 }
 
 /** A group without what an exchange holds, which only its package can move. */
@@ -816,6 +945,13 @@ export function portfolioView(
         const list = summary.dust ? view.dustPositions : view.positions;
         list.push({
           position,
+          free:
+            position.perp && chainService(position.chain)
+              ? read.tokens.valued.find(
+                  ({ chain, symbol }) =>
+                    chain === position.chain && symbol === "USDC",
+                )
+              : undefined,
           ...row,
           chainRead: read.chains.find(
             (chain) => chain.chain === position.chain,

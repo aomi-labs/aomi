@@ -1,200 +1,209 @@
 "use client";
-import { SectionTabs } from "@/ui/aomi/section-tabs";
 
-import { useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import {
+  chainService,
   shortAddress,
-  type PortfolioHealth,
+  type PortfolioDetails,
   type PortfolioLeg,
+  type PortfolioPosition,
+  type PriceHistorySpan,
 } from "@aomi-labs/client";
+import { formatUsd, packageName } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
-import {
-  CoinsIcon,
-  HandCoinsIcon,
-  HeartbeatIcon,
-  InfoIcon,
-  TrayArrowDownIcon,
-  TrayArrowUpIcon,
-  type IconComponent,
-} from "@/icons/ui-icons";
-import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
+import { ago, formatAmount, formatPercent } from "@/lib/format";
+import { traceIcon } from "@/thread/trace-icons";
 import { AomiButton } from "@/ui/aomi/button";
+import { CopyButton } from "@/ui/aomi/copy-button";
 import { Fact } from "@/ui/aomi/fact";
-import { Disclosure } from "@/ui/aomi/fold";
+import { LoadingLine } from "@/ui/aomi/loading-pane";
+import { toneText } from "@/ui/aomi/status-pill";
 import {
-  DetailBody,
+  BackToHoldings,
+  DetailColumns,
   DetailSection,
   DetailSheet,
-  useTwoColumns,
+  Figures,
+  Hero,
+  MoreDetails,
 } from "./detail-sheet";
-import { PerpScenario } from "./perp-scenario";
-import { PerpOverview, PoolRange } from "./position-facts";
+import { HistoryBlock, useSpanRead } from "./history-chart";
+import { holderName, Holdings, WalletFact, WalletMark } from "./holdings";
 import {
-  detailAmount,
-  healthTone,
+  changeTone,
+  claimLegs,
   heldAs,
+  isAccountHolding,
+  legInterest,
   legLabel,
+  legsUsd,
+  legSymbol,
+  liquidationPrice,
+  listedLegs,
+  oldest,
+  perpPnl,
+  positionGroups,
   positionSource,
   positionState,
-  positionAmount,
-  isAccountHolding,
-  oldest,
+  positionTitle,
   positionVerbs,
-  verbPhrase,
+  rangePrices,
+  rangeState,
+  signedUsd,
   valueLegs,
-  usdOrDash,
-  type PositionRow,
+  verbPhrase,
+  yearlyInterest,
   type PositionGroup,
+  type PositionRow,
+  type Tone,
 } from "./model";
-import { formatUsd, packageName } from "@aomi-labs/client/trace";
 import {
-  ChainLabel,
-  PositionSummary,
-  PositionHeading,
+  LegMark,
   PerpPnl,
   PositionDescription,
-  LegMark,
+  PositionHeading,
   PositionMarkIcon,
+  TokenMark,
+  WalletLabel,
 } from "./parts";
-import { ago, formatPercent } from "@/lib/format";
-import { CopyButton } from "@/ui/aomi/copy-button";
-import { toneText } from "@/ui/aomi/status-pill";
+import {
+  Backing,
+  Claims,
+  Funding,
+  Health,
+  Lines,
+  Liquidation,
+  PerpFacts,
+  PoolRange,
+} from "./position-facts";
 
-const GROUPS: { title: string; roles: string[]; icon: IconComponent }[] = [
-  {
-    title: "Supplied",
-    roles: ["supplied", "collateral"],
-    icon: TrayArrowDownIcon,
-  },
-  { title: "Borrowed", roles: ["borrowed"], icon: TrayArrowUpIcon },
-  { title: "Ready to claim", roles: ["claimable"], icon: HandCoinsIcon },
+const GROUPS = [
+  { title: "Supplied", roles: ["supplied", "collateral"] },
+  { title: "Borrowed", roles: ["borrowed"] },
+  { title: "Ready to claim", roles: ["claimable"] },
   {
     title: "In the position",
     roles: ["underlying", "staked", "long", "short", "outcome"],
-    icon: CoinsIcon,
   },
-  { title: "Claimable", roles: ["fees"], icon: HandCoinsIcon },
-  { title: "Rewards", roles: ["reward"], icon: HandCoinsIcon },
+  { title: "Fees to claim", roles: ["fees"] },
+  { title: "Rewards", roles: ["reward"] },
 ];
 
-function groupTitle(kind: string, title: string) {
-  if (kind === "perp") {
-    if (title === "Supplied") return "Margin";
-    if (title === "In the position") return "Position size";
-  }
-  if (title !== "In the position") return title;
-  if (kind === "vault") return "Deposited";
-  if (kind === "claim") return "Waiting";
-  return title;
-}
+const EARNED = ["fees", "reward"];
 
-function LegRow({ kind, leg }: { kind: string; leg: PortfolioLeg }) {
-  const symbol = leg.symbol ?? shortAddress(leg.asset);
-  return (
-    <div className="flex items-center gap-2.5 py-2.5 sm:py-2">
-      <LegMark leg={leg} className="size-4 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <div className="type-row truncate">{symbol}</div>
-        <div className="text-aomi-muted type-label mt-0.5 break-words tabular-nums">
-          {leg.amount === null
-            ? "Amount unknown"
-            : `${detailAmount(leg.amount)} ${symbol}`}
-          {(leg.request || kind === "perp") && <> · {legLabel(kind, leg)}</>}
-        </div>
-      </div>
-      <span className="type-row tabular-nums">
-        {leg.usd === null ? "Not priced" : formatUsd(leg.usd)}
-      </span>
-    </div>
-  );
-}
+/** Kinds whose yield can be measured from what one share is worth. */
+const YIELDING = ["vault", "receipt", "staked", "pool-share"];
 
-function Health({ health }: { health: PortfolioHealth }) {
-  const wide = useTwoColumns();
-  const { factor, debt_to_supply: ratio } = health;
-  // A column names the section on the factor's own line.
-  const heading = wide && <h3 className="type-row text-aomi-fg">Health</h3>;
-  const tone = factor != null && toneText[healthTone(factor)];
+const rate = (fraction: number) => (fraction * 100).toFixed(2) + "%";
+const compactUsd = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** A figure beside the main value, coloured by its direction. */
+const Side = ({
+  tone,
+  children,
+  after,
+}: {
+  tone?: Tone;
+  children: ReactNode;
+  after?: string;
+}) => (
+  <>
+    <span className={cn("type-section-page", tone && toneText[tone])}>
+      {children}
+    </span>
+    {after && <span className="text-aomi-muted"> {after}</span>}
+  </>
+);
+
+const legAmount = (leg: PortfolioLeg) =>
+  leg.amount === null
+    ? "Amount unknown"
+    : `${formatAmount(leg.amount)} ${legSymbol(leg)}`;
+
+/** An asset's yearly rate in a loan, and what that comes to. Collateral that is
+ * not lent on never earns; for the rest a missing rate is only unknown. */
+function Interest({ leg }: { leg: PortfolioLeg }) {
+  const known = leg.rate ?? (leg.role === "collateral" ? 0 : null);
+  if (known === null) return "Rate not available";
+  if (Math.abs(known) < 0.00005) return "No interest";
+  const yearly = (legInterest(leg) ?? 0) * leg.sign;
   return (
-    <div className="type-meta flex flex-col gap-3">
-      {factor == null && heading}
-      {factor != null && (
+    <>
+      {rate(known)}
+      {Math.abs(yearly) >= 0.005 && (
         <>
-          <Fact label={heading || "Health factor"}>
-            <span className={cn("type-section-page tabular-nums", tone)}>
-              {factor.toLocaleString("en-US", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 4,
-              })}
-            </span>
-          </Fact>
-          <div aria-hidden="true">
-            <div className="relative mx-1.5 h-1.5">
-              <div className="bg-aomi-surface-2 absolute inset-0 overflow-hidden rounded-full">
-                <div className="bg-aomi-danger h-full w-[40%] opacity-35" />
-              </div>
-              <span className="bg-aomi-danger absolute -inset-y-1 left-[40%] w-px" />
-              <span
-                className={cn(
-                  "ring-aomi-raised absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2",
-                  tone,
-                )}
-                style={{ left: Math.min(100, Math.max(0, factor * 40)) + "%" }}
-              />
-            </div>
-            <div className="text-aomi-muted type-label relative mt-2 flex justify-between">
-              <span>0</span>
-              <span className="absolute left-[40%] -translate-x-1/2">1.00</span>
-              <span>2.50+</span>
-            </div>
-          </div>
-          <p className="text-aomi-muted">
-            This position can be liquidated if its health factor falls below
-            1.00.
-          </p>
+          {" · "}
+          <span className={toneText[changeTone(yearly)]}>
+            {signedUsd(yearly)} a year
+          </span>
         </>
       )}
-      {ratio != null && (
-        <Fact label="Debt / supply">{formatPercent(ratio)}</Fact>
-      )}
-    </div>
+    </>
   );
 }
 
-function Assets({ kind, legs }: { kind: string; legs: PortfolioLeg[] }) {
+function Assets({
+  kind,
+  legs,
+}: {
+  kind: string;
+  legs: readonly PortfolioLeg[];
+}) {
+  const listed = listedLegs(legs);
   const groups = GROUPS.map((group) => ({
     ...group,
-    legs: legs
-      .filter((leg) => group.roles.includes(leg.role) && leg.raw !== "0")
+    legs: listed
+      .filter((leg) => group.roles.includes(leg.role))
       .sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0)),
   })).filter((group) => group.legs.length);
-  return (
-    <div className="flex flex-col gap-4 pt-3">
-      {groups.map(({ title, icon: Icon, legs }) => (
-        <section key={title}>
-          <h3 className="type-row mb-1 flex items-center gap-2.5">
-            <Icon aria-hidden className="text-aomi-muted size-4" />
-            {groupTitle(kind, title)}
-            {legs.length > 1 && legs.every((leg) => leg.usd !== null) && (
-              <span className="type-meta text-aomi-muted ml-auto tabular-nums">
-                {formatUsd(legs.reduce((sum, leg) => sum + (leg.usd ?? 0), 0))}
-              </span>
-            )}
-          </h3>
-          <div className="divide-aomi-border divide-y">
-            {legs.map((leg, index) => (
-              <LegRow key={index} kind={kind} leg={leg} />
-            ))}
-          </div>
-        </section>
-      ))}
-      {!groups.length && (
-        <p className="type-meta text-aomi-muted">
-          No asset breakdown available.
-        </p>
-      )}
-    </div>
-  );
+  if (!groups.length)
+    return (
+      <p className="type-meta text-aomi-muted">No asset breakdown available.</p>
+    );
+  return groups.map(({ title, roles, legs }) => {
+    if (EARNED.includes(roles[0]!))
+      return (
+        <DetailSection key={title} title={title}>
+          <Lines
+            items={legs.map((leg, i) => ({
+              key: String(i),
+              mark: <LegMark leg={leg} className="size-4 shrink-0" />,
+              text: legAmount(leg),
+              value: leg.usd === null ? "Not priced" : formatUsd(leg.usd),
+            }))}
+          />
+        </DetailSection>
+      );
+    const whole = title === "In the position";
+    return (
+      <DetailSection
+        key={title}
+        title={kind === "vault" && whole ? "Deposited" : title}
+        // Rows bring their own room; a bar does not.
+        className={whole ? undefined : "[&>div:last-child]:-mt-1"}
+      >
+        <Holdings
+          shared={whole && kind !== "perp"}
+          label={title}
+          items={legs.map((leg, i) => ({
+            key: String(i),
+            mark: <LegMark leg={leg} className="size-5 shrink-0" />,
+            name: legSymbol(leg),
+            usd: leg.usd,
+            subtitle: [legAmount(leg), kind === "perp" && legLabel(kind, leg)]
+              .filter(Boolean)
+              .join(" · "),
+            note: kind === "lending" ? <Interest leg={leg} /> : undefined,
+          }))}
+        />
+      </DetailSection>
+    );
+  });
 }
 
 type AskPosition = (
@@ -223,14 +232,21 @@ function positionActions(rows: PositionRow[], ask: AskPosition) {
   });
 }
 
+type LoadDetails = (
+  key: string,
+  span: PriceHistorySpan,
+) => Promise<PortfolioDetails>;
+
 export function MarketSheet({
   group,
   names,
+  details,
   onAsk,
   onClose,
 }: {
   group: PositionGroup;
   names: ReadonlyMap<string, string>;
+  details: LoadDetails;
   onAsk: AskPosition;
   onClose: () => void;
 }) {
@@ -241,367 +257,483 @@ export function MarketSheet({
     key: string;
     walletId?: string;
   } | null>(wallets.length === 1 ? { key: first.position.key } : null);
-  const [tab, setTab] = useState<"Holdings" | "Assets">("Holdings");
-  const [returnKey, setReturnKey] = useState<string>();
   const member = wallets.find((row) => row.position.key === selected?.key);
+  const picked = !!selected && (!member || wallets.length > 1);
   const rows = member ? [member] : wallets;
-  const wide = useTwoColumns();
   const ask: AskPosition = (targets, text) =>
     onAsk(targets, text, member ? selected?.walletId : undefined);
-  const holders = (
-    <>
-      {selected !== null && (
-        <p className="type-meta text-aomi-muted pt-4">
-          That holding is no longer available. Choose another wallet.
-        </p>
-      )}
-      <WalletDistribution
-        group={group}
-        returnKey={returnKey}
-        onSelect={(key, walletId) => setSelected({ key, walletId })}
-      />
-    </>
-  );
   return (
     <DetailSheet
       kind="position"
       mark={<PositionMarkIcon row={first} className="size-6 shrink-0" />}
-      title={<PositionHeading position={first.position} names={names} />}
+      title={<Title position={first.position} names={names} />}
       description={
         <PositionDescription position={first.position} names={names} />
       }
-      wallet={!!member}
+      picked={picked ? selected.key : undefined}
       onAsk={selected && !member ? undefined : () => ask(rows)}
       actions={positionActions(rows, ask)}
       onClose={onClose}
     >
-      {member ? (
-        <PositionBody
-          key={member.position.key}
-          row={member}
-          names={names}
-          onBack={
-            wallets.length > 1
-              ? () => {
-                  setReturnKey(member.position.key);
-                  setSelected(null);
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <DetailBody
-          label={
-            first.position.kind === "vault" ? "Deposited value" : "Net position"
-          }
-          value={group.usd === null ? "Not priced" : formatUsd(group.usd)}
-          summary={!wide && <PositionSummary rows={wallets} />}
-          aside={
-            wide && <DetailSection title="Holdings">{holders}</DetailSection>
-          }
-        >
-          {!wide && (
-            <div className="border-aomi-border border-b">
-              <SectionTabs
-                label="Position"
-                items={["Holdings", "Assets"]}
-                value={tab}
-                onChange={setTab}
-              />
-            </div>
-          )}
-          {wide || tab === "Assets" ? (
-            <Assets kind={first.position.kind} legs={group.legs} />
-          ) : (
-            holders
-          )}
-        </DetailBody>
-      )}
+      <PositionBody
+        all={group}
+        group={member ? positionGroups([member])[0]! : group}
+        picked={picked ? selected.key : undefined}
+        names={names}
+        details={details}
+        back={
+          picked && (
+            <BackToHoldings onBack={() => setSelected(null)}>
+              {member ? (
+                <WalletLabel
+                  wallet={member.wallet}
+                  address={member.address}
+                  mark={14}
+                />
+              ) : (
+                "This wallet no longer holds it"
+              )}
+            </BackToHoldings>
+          )
+        }
+        onPick={(key, walletId) =>
+          setSelected(picked && key === selected.key ? null : { key, walletId })
+        }
+      />
     </DetailSheet>
   );
 }
 
-type PositionTab =
-  | "Holdings"
-  | "Health"
-  | "Range"
-  | "Overview"
-  | "What if"
-  | "Details";
-
-function PositionBody({
-  onBack,
-  row,
+/** A position's title, its number quieter than its name. */
+function Title({
+  position,
   names,
 }: {
-  row: PositionRow;
-  onBack?: () => void;
+  position: PortfolioPosition;
   names: ReadonlyMap<string, string>;
 }) {
-  const { position } = row;
-  const { kind, health, range, perp } = position;
-  const wide = useTwoColumns();
-  const [tab, setTab] = useState<PositionTab>(
-    range && kind === "concentrated" ? "Range" : "Holdings",
-  );
-  const facts =
-    kind === "lending" &&
-    health?.debt &&
-    (health.factor != null || health.debt_to_supply != null)
-      ? "Health"
-      : kind === "concentrated" && range
-        ? "Range"
-        : null;
-  // Without a dollar amount the legs say more.
-  const overview =
-    perp && (perp.size_usd ?? perp.collateral_usd) !== null ? perp : null;
-  const main = overview
-    ? "Overview"
-    : wide && facts === "Range"
-      ? "Range"
-      : "Holdings";
-  const active =
-    (!wide && (tab === "Details" || tab === facts)) ||
-    (tab === "What if" && kind === "perp")
-      ? tab
-      : main;
-  const state = overview ? null : positionState(position);
-  const priced = valueLegs(position).filter((leg) => leg.usd !== null);
-  const collateralOnly =
-    kind === "perp" &&
-    priced.length > 0 &&
-    priced.every((leg) => leg.role === "collateral");
-  const section = (name: PositionTab) => (
-    <PositionSection
-      active={name}
-      facts={facts}
-      row={row}
-      names={names}
-      onBack={wide ? undefined : onBack}
-    />
-  );
-
+  const [, name, id] =
+    /^(.+) (#\d+)$/.exec(positionTitle(position, names)) ?? [];
+  if (position.perp || !name)
+    return <PositionHeading position={position} names={names} />;
   return (
-    <DetailBody
-      aside={
-        wide && (
-          <>
-            {facts === "Health" && section("Health")}
-            {facts === "Range" && section("Holdings")}
-            <DetailSection title="Details">{section("Details")}</DetailSection>
-          </>
-        )
-      }
-      summary={!wide && !overview && <PositionSummary rows={[row]} />}
-      label={
-        kind === "vault"
-          ? "Deposited value"
-          : perp
-            ? "Position equity"
-            : "Net position"
-      }
-      value={positionAmount(position)}
-      sideLabel={overview ? "Net P&L" : undefined}
-      side={
-        overview ? (
-          <div className="type-meta ml-auto text-right">
-            <PerpPnl quote={overview} detailed />
-          </div>
-        ) : (
-          state &&
-          // The columns show the health itself.
-          !(wide && facts === "Health") &&
-          (!wide && facts && position.usd !== null ? (
-            <button
-              type="button"
-              onClick={() => setTab(facts)}
-              className={cn(
-                "type-label inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium",
-                toneText[state.tone],
-                state.tone === "danger"
-                  ? "bg-aomi-danger-tint"
-                  : state.tone === "warning"
-                    ? "bg-aomi-warning-tint"
-                    : state.tone === "success"
-                      ? "bg-aomi-success-tint"
-                      : "bg-aomi-surface-2",
-              )}
-            >
-              {facts === "Health" && (
-                <HeartbeatIcon aria-hidden className="size-3.5" />
-              )}
-              {state.text}
-              <InfoIcon aria-hidden className="size-3" />
-            </button>
-          ) : (
-            <span className={cn("type-meta", toneText[state.tone])}>
-              {state.text}
-            </span>
-          ))
-        )
-      }
-    >
-      {position.usd === null && (
-        <p className="text-aomi-muted type-meta mb-2">
-          Excluded from net worth.{" "}
-          {collateralOnly
-            ? `Collateral is ${formatUsd(position.known_usd)}. Profit and loss are unavailable.`
-            : priced.length
-              ? `Priced legs total ${formatUsd(position.known_usd)}.`
-              : "No valuation available."}
-        </p>
-      )}
-      {wide && onBack && (
-        <WalletFact holder={row} onBack={onBack} label="Held on" />
-      )}
-      {(!wide || kind === "perp") && (
-        <div className="border-aomi-border border-b">
-          <SectionTabs
-            label="Position"
-            items={
-              kind === "perp"
-                ? wide
-                  ? [main, "What if"]
-                  : [main, "What if", "Details"]
-                : facts
-                  ? ["Holdings", facts, "Details"]
-                  : ["Holdings", "Details"]
-            }
-            value={active}
-            onChange={setTab}
-          />
-        </div>
-      )}
-      {section(active)}
-    </DetailBody>
+    <>
+      {name} <span className="type-body text-aomi-muted">{id}</span>
+    </>
   );
 }
 
-/** One tab of a position, or one part of its two columns. */
-function PositionSection({
-  active,
-  facts,
-  row,
+function PositionBody({
+  all,
+  group,
+  picked,
   names,
-  onBack,
+  details: loadDetails,
+  back,
+  onPick,
 }: {
-  active: PositionTab;
-  facts: "Health" | "Range" | null;
-  row: PositionRow;
+  /** The market in every wallet, which the second column describes. */
+  all: PositionGroup;
+  /** What the first column shows: all of it, or one wallet's. */
+  group: PositionGroup;
+  picked?: string;
   names: ReadonlyMap<string, string>;
-  onBack?: () => void;
+  details: LoadDetails;
+  back: ReactNode;
+  onPick: (key: string, walletId: string) => void;
 }) {
-  const wide = useTwoColumns();
+  const { wallets, legs, usd } = group;
+  const [row] = wallets;
   const { position } = row;
-  const { kind, health, range, perp } = position;
-  // A venue may give a trade no leg, or track its market with a bridged token.
-  const underlying = position.legs.find(
-    (leg) => leg.role === "long" || leg.role === "short",
+  const { kind, range } = position;
+  // A pool, a vault or a loan is one market; its yield is every wallet's.
+  const { key } = all.wallets[0].position;
+  const one = wallets.length === 1;
+  const several = all.wallets.length > 1;
+
+  const readDetails = useCallback(
+    (span: PriceHistorySpan) => loadDetails(key, span),
+    [key, loadDetails],
   );
-  const held = heldAs(position);
-  const quote = oldest(position.legs.map((leg) => leg.price?.observed_at));
-  const id = position.id && (
-    <Fact label="Position ID">
-      <span className="type-address">{shortAddress(position.id)}</span>
-      <CopyButton
-        value={position.id}
-        label="Copy position ID"
-        className="-my-1 -mr-1.5"
+  const read = useSpanRead(YIELDING.includes(kind) ? readDetails : null);
+  const facts = read.last;
+  // A span can answer without a yield. What another span said still holds.
+  const [known, setKnown] = useState(facts?.yield);
+  if (facts?.yield && facts.yield !== known) setKnown(facts.yield);
+  const yields = facts?.yield ?? known;
+  // Only a chart offers another span. One without an answer keeps the picker.
+  const charted =
+    read.loading || !!yields?.points.length || read.span !== "30d";
+
+  // Without a dollar amount the legs say more.
+  const perp =
+    position.perp &&
+    (position.perp.size_usd ?? position.perp.collateral_usd) !== null
+      ? position.perp
+      : null;
+  const prices =
+    kind === "concentrated" && range ? rangePrices(range, position.legs) : null;
+  const health = one && kind === "lending" ? position.health : null;
+  const factor = health?.debt ? health.factor : null;
+  const claim = kind === "claim" ? claimLegs(legs) : null;
+  const claims = !!claim && claim.ready.length + claim.waiting.length > 0;
+
+  const side = (roles: string[], of = legs) =>
+    of.filter((leg) => roles.includes(leg.role) && leg.raw !== "0");
+  const held = side(["underlying", "staked"]);
+  const assets = (of: readonly PortfolioLeg[]) => (
+    <Assets kind={kind} legs={of} />
+  );
+  // The first column pictures the position; its assets stand beside that, or
+  // in its place when there is no picture.
+  const special = charted || !!perp || !!prices || claims;
+  // One asset and its amount are named beside the value already.
+  const named = charted && held.length === 1 ? held[0] : undefined;
+  const beside =
+    perp || claims
+      ? []
+      : named
+        ? side(EARNED, all.legs)
+        : special
+          ? all.legs
+          : [];
+  // One wallet's assets take the place of the chart, which is the same for all.
+  const swapped = several && one && charted && !named;
+
+  const main = (() => {
+    if (claim && claims) {
+      const [now, later] = [legsUsd(claim.ready), legsUsd(claim.waiting)];
+      const shown = claim.ready.length ? claim.ready : claim.waiting;
+      const value = claim.ready.length ? now : later;
+      return (
+        <Hero
+          label={
+            back || (claim.ready.length ? "Ready to claim" : "Still waiting")
+          }
+          value={value === null ? "Not priced" : formatUsd(value)}
+          note={shown.length === 1 ? legAmount(shown[0]!) : undefined}
+          sideLabel="Still waiting"
+          side={
+            claim.ready.length > 0 &&
+            claim.waiting.length > 0 &&
+            later !== null && <Side>{formatUsd(later)}</Side>
+          }
+        />
+      );
+    }
+    const state = one && range ? rangeState(range) : null;
+    const fees = side(["fees"]);
+    const yearly =
+      kind === "lending"
+        ? yearlyInterest(legs)
+        : yields && usd !== null
+          ? usd * yields.rate
+          : null;
+    const pending =
+      kind === "concentrated" && fees.length ? legsUsd(fees) : null;
+    return (
+      <Hero
+        label={
+          back ||
+          (kind === "vault"
+            ? "Deposited value"
+            : position.perp
+              ? "Position equity"
+              : "Net position")
+        }
+        value={usd === null ? "Not priced" : formatUsd(usd)}
+        note={
+          state ? (
+            <span className={toneText[state.tone]}>{state.text}</span>
+          ) : (
+            named && legAmount(named)
+          )
+        }
+        sideLabel={
+          perp
+            ? "Net P&L"
+            : kind === "lending"
+              ? "After interest"
+              : yearly !== null
+                ? "Earning"
+                : "Fees to claim"
+        }
+        side={
+          perp ? (
+            perpPnl(perp) !== null && <PerpPnl quote={perp} detailed />
+          ) : yearly !== null ? (
+            <Side tone={changeTone(yearly)} after="a year">
+              {signedUsd(yearly, (value) =>
+                formatUsd(value, kind !== "lending" && value >= 100),
+              )}
+            </Side>
+          ) : (
+            pending !== null && <Side tone="success">{formatUsd(pending)}</Side>
+          )
+        }
       />
-    </Fact>
+    );
+  })();
+
+  const fact = (show: string | null | undefined) =>
+    read.loading ? <LoadingLine /> : (show ?? null);
+  const liquidation = one ? liquidationPrice(position) : null;
+  const safety = factor != null && (
+    <Health factor={factor}>
+      <div className="divide-aomi-border-soft divide-y tabular-nums">
+        {liquidation && <Liquidation {...liquidation} />}
+        {health?.debt_to_supply != null && (
+          <Fact label="Debt / supply">
+            {formatPercent(health.debt_to_supply)}
+          </Fact>
+        )}
+      </div>
+    </Health>
   );
-  const read = (
-    <>
-      <Fact label="Source">
-        {positionSource(position.source)}
-        {position.basis === "market" ? " · market prices" : ""}
-      </Fact>
-      {position.block != null && <Fact label="Block">{position.block}</Fact>}
-      {row.chainRead && (
-        <Fact label="Chain coverage">{row.chainRead.coverage}</Fact>
-      )}
-    </>
-  );
-  const quoted = quote != null && (
-    <Fact label="Oldest quote">{ago(quote)}</Fact>
-  );
+  // A refresh can take the picked wallet away. The others' amounts are not its.
+  const gone =
+    !!picked && !all.wallets.some(({ position }) => position.key === picked);
   return (
-    <>
-      {active === "Holdings" && (
+    <DetailColumns
+      picked={picked}
+      aside={
         <>
-          {!wide && (
-            <ChainDistribution
-              holder={row}
-              onBack={onBack}
-              chains={[{ chain: position.chain, usd: position.usd }]}
+          {(several || gone) && (
+            <DetailSection title="Where you hold it">
+              <Holdings
+                label="Where you hold it"
+                picked={picked}
+                items={all.wallets.map((held) => {
+                  const state = positionState(held.position);
+                  const own = held.position.legs.filter(
+                    (leg) => leg.sign !== 0 && leg.raw !== "0",
+                  );
+                  return {
+                    key: held.position.key,
+                    mark: <WalletMark holder={held} />,
+                    name: holderName(held),
+                    usd: held.position.usd,
+                    subtitle: state ? (
+                      <span className={toneText[state.tone]}>{state.text}</span>
+                    ) : own.length === 1 ? (
+                      legAmount(own[0]!)
+                    ) : undefined,
+                    onSelect: () => onPick(held.position.key, held.wallet.id),
+                  };
+                })}
+              />
+            </DetailSection>
+          )}
+          {!several && safety}
+          {beside.length > 0 && assets(beside)}
+          {facts?.backing && <Backing backing={facts.backing} />}
+          {position.perp && <Funding perp={position.perp} />}
+          <PositionDetails
+            group={group}
+            listed={several}
+            names={names}
+            facts={facts}
+          />
+        </>
+      }
+    >
+      {gone ? (
+        <Hero label={back} value={formatUsd(0)} />
+      ) : (
+        <>
+          {main}
+          {usd === null && one && <Unpriced position={position} />}
+          {charted && !swapped && (
+            <HistoryBlock
+              read={read}
+              points={read.shown?.value.yield?.points ?? []}
+              now={yields ? rate(yields.rate) : read.loading && <LoadingLine />}
+              caption={
+                kind === "vault" ? "yearly yield, after fees" : "yearly yield"
+              }
+              label="Yearly yield"
+              format={rate}
+              pad={0.45}
+              testId="yield-chart"
             />
           )}
-          <div className={cn(!wide && "border-aomi-border-soft border-t")}>
-            <Assets kind={kind} legs={position.legs} />
-          </div>
+          {perp && <PerpFacts perp={perp} />}
+          {prices && (
+            <PoolRange range={prices} exact={range?.bin_step_bps != null} />
+          )}
+          {claims && <Claims legs={legs} />}
+          {(!special || swapped) && assets(legs)}
+          {several && safety}
+          {!swapped && YIELDING.includes(kind) && (
+            <Figures
+              className={charted ? undefined : "mt-0"}
+              items={[
+                ["Yearly yield", !charted && yields ? rate(yields.rate) : null],
+                ["30d average", fact(yields && rate(yields.average))],
+                [
+                  kind === "vault" ? "Vault size" : "Pool size",
+                  fact(
+                    facts?.size_usd != null
+                      ? compactUsd.format(facts.size_usd)
+                      : null,
+                  ),
+                ],
+                [
+                  "Free to withdraw",
+                  fact(
+                    facts?.available_usd != null
+                      ? compactUsd.format(facts.available_usd)
+                      : null,
+                  ),
+                ],
+              ]}
+            />
+          )}
         </>
       )}
-      {active === facts && onBack && (
-        <WalletFact holder={row} onBack={onBack} />
-      )}
-      {active === "Health" && health && <Health health={health} />}
-      {active === "Range" && range && (
-        <PoolRange range={range} legs={position.legs} />
-      )}
-      {active === "Overview" && perp && (
-        <PerpOverview quote={perp} />
-      )}
-      {active === "What if" && <PerpScenario row={row} />}
-      {active === "Details" && (
-        <div
-          className={cn("divide-aomi-border-soft divide-y", !wide && "pt-1")}
-        >
-          <WalletFact holder={row} onBack={onBack} />
-          <Fact label="Network">
-            <ChainLabel chain={position.chain} />
-          </Fact>
-          <Fact label="Protocol">{packageName(position.package, names)}</Fact>
-          {underlying && (
-            <Fact label="Underlying token">
-              {underlying.symbol ?? shortAddress(underlying.asset)}
-            </Fact>
-          )}
-          {held && position.legs.some((leg) => leg.role === "held") && (
-            <Fact label="Held as">{held}</Fact>
-          )}
-          {!wide && id}
-          {position.contract && (
-            <Fact label="Contract">
-              <span className="type-address">
-                {shortAddress(position.contract)}
-              </span>
-              <CopyButton
-                value={position.contract}
-                label="Copy contract address"
-                className="-my-1 -mr-1.5"
-              />
-            </Fact>
-          )}
-          {!wide && read}
-          <Fact label="Updated">
-            {position.updated_at > 0 ? ago(position.updated_at) : "Unknown"}
-          </Fact>
-          {wide ? (
-            <Disclosure
-              title="More details"
-              className="type-meta text-aomi-muted hover:text-aomi-fg min-h-8 justify-between"
-            >
-              <div className="divide-aomi-border-soft border-aomi-border-soft divide-y border-t">
-                {id}
-                {read}
-                {quoted}
-              </div>
-            </Disclosure>
-          ) : (
-            quoted
-          )}
-        </div>
-      )}
+    </DetailColumns>
+  );
+}
+
+function Unpriced({ position }: { position: PortfolioPosition }) {
+  const priced = valueLegs(position).filter((leg) => leg.usd !== null);
+  const collateralOnly =
+    position.kind === "perp" &&
+    priced.length > 0 &&
+    priced.every((leg) => leg.role === "collateral");
+  return (
+    <p className="text-aomi-muted type-meta">
+      Excluded from net worth.{" "}
+      {collateralOnly
+        ? `Collateral is ${formatUsd(position.known_usd)}. Profit and loss are unavailable.`
+        : priced.length
+          ? `Priced legs total ${formatUsd(position.known_usd)}.`
+          : "No valuation available."}
+    </p>
+  );
+}
+
+function PackageLabel({
+  id,
+  names,
+}: {
+  id: string;
+  names: ReadonlyMap<string, string>;
+}) {
+  const Mark = traceIcon("package:" + id);
+  return (
+    <>
+      <Mark aria-hidden className="size-3.5 shrink-0" />
+      {packageName(id, names)}
     </>
+  );
+}
+
+const Address = ({ value, label }: { value: string; label: string }) => (
+  <>
+    <span className="type-address text-aomi-muted">{shortAddress(value)}</span>
+    <CopyButton value={value} label={label} className="-my-1 -mr-1.5" />
+  </>
+);
+
+function PositionDetails({
+  group: { wallets, legs, usd },
+  listed,
+  names,
+  facts,
+}: {
+  group: PositionGroup;
+  /** The wallets have a list of their own. */
+  listed: boolean;
+  names: ReadonlyMap<string, string>;
+  facts: PortfolioDetails | null;
+}) {
+  const [row] = wallets;
+  const { position, free, chainRead } = row;
+  const { kind, range, perp } = position;
+  const one = wallets.length === 1;
+  const exchange = chainService(position.chain);
+  const updated = oldest(wallets.map((held) => held.position.updated_at));
+  const quote = oldest(legs.map((leg) => leg.price?.observed_at));
+  const held = legs.some((leg) => leg.role === "held") && heldAs(position);
+  // A venue can track its market with a bridged token.
+  const traded = legs.find(
+    (leg) => leg.role === "long" || leg.role === "short",
+  );
+  const claim = kind === "claim" ? claimLegs(legs) : null;
+  return (
+    <DetailSection title="Details">
+      <div className="divide-aomi-border-soft divide-y tabular-nums">
+        {!listed && <WalletFact holder={row} />}
+        {perp && exchange && (
+          <Fact label="Exchange">
+            <PackageLabel id={position.package} names={names} />
+          </Fact>
+        )}
+        {free?.amount != null && (
+          <Fact label="Free on exchange">
+            <TokenMark
+              icon={free.icon}
+              symbol={free.symbol}
+              className="size-3.5 shrink-0"
+            />
+            {formatAmount(free.amount)} {free.symbol}
+          </Fact>
+        )}
+        {facts?.manager && <Fact label="Run by">{facts.manager}</Fact>}
+        {facts?.fee != null && (
+          <Fact label="Fee">{formatPercent(facts.fee)} of the yield</Fact>
+        )}
+        {range?.fee_ppm != null && (
+          <Fact label="Pool fee">
+            {Number((range.fee_ppm / 10_000).toFixed(4))}%
+          </Fact>
+        )}
+        {claim && claim.ready.length > 0 && claim.waiting.length > 0 && (
+          <Fact label="Total">
+            {usd === null ? "Not priced" : formatUsd(usd)}
+          </Fact>
+        )}
+        {updated !== null && <Fact label="Updated">{ago(updated)}</Fact>}
+        {/* Nothing on an exchange has an address or a block. */}
+        {!exchange && (
+          <MoreDetails>
+            <div className="divide-aomi-border-soft border-aomi-border-soft divide-y border-t">
+              {traded && legSymbol(traded) !== perp?.market && (
+                <Fact label="Underlying token">{legSymbol(traded)}</Fact>
+              )}
+              {held && <Fact label="Held as">{held}</Fact>}
+              {one && position.id && (
+                <Fact label="Position ID">
+                  <Address value={position.id} label="Copy position ID" />
+                </Fact>
+              )}
+              {position.contract && (
+                <Fact label="Contract">
+                  <Address
+                    value={position.contract}
+                    label="Copy contract address"
+                  />
+                </Fact>
+              )}
+              <Fact label="Source">
+                {positionSource(position.source)}
+                {position.basis === "market" ? " · market prices" : ""}
+              </Fact>
+              {one && position.block != null && (
+                <Fact label="Block">{position.block}</Fact>
+              )}
+              {one && chainRead && (
+                <Fact label="Chain coverage">
+                  {chainRead.coverage.charAt(0).toUpperCase() +
+                    chainRead.coverage.slice(1)}
+                </Fact>
+              )}
+              {quote !== null && <Fact label="Oldest quote">{ago(quote)}</Fact>}
+            </div>
+          </MoreDetails>
+        )}
+      </div>
+    </DetailSection>
   );
 }

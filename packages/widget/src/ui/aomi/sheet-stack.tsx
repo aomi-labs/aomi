@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from "react";
 import { AomiSheet } from "./aomi-sheet";
-import { DURATION, EASE } from "./motion";
+import { DURATION, EASE, slideIn, still } from "./motion";
 
 type Snapshot = { depth: number; height: number };
 const Stack = createContext<RefObject<Snapshot | null> | null>(null);
@@ -64,25 +64,8 @@ export function SheetPage({
       (page.querySelector<HTMLElement>("[data-page-focus]") ?? page).focus({
         preventScroll: true,
       });
-      if (
-        page.animate &&
-        !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-      ) {
-        const transition = {
-          duration: DURATION.slow,
-          easing: EASE,
-        };
-        const offset = depth > before.depth ? 24 : -24;
-        // The previous page has unmounted. Keep text visible on the first frame.
-        animations.push(
-          page.animate(
-            [
-              { transform: `translateX(${offset}px)`, opacity: 0.8 },
-              { transform: "translateX(0)", opacity: 1 },
-            ],
-            transition,
-          ),
-        );
+      if (!still()) {
+        animations.push(slideIn(page, depth > before.depth ? 1 : -1));
         if (before.height && next.height && before.height !== next.height) {
           animations.push(
             page.animate(
@@ -90,7 +73,7 @@ export function SheetPage({
                 { height: before.height + "px" },
                 { height: next.height + "px" },
               ],
-              transition,
+              { duration: DURATION.popup, easing: EASE },
             ),
           );
         }

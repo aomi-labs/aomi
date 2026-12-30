@@ -827,7 +827,7 @@ export const ROUTES: readonly Route[] = [
   // Prices are the token sheet's chart: one asset's USD history.
   {
     ...backend(
-      /^\/v1\/(?:portfolio(?:\/(?:position|tokens))?|prices\/history)$/,
+      /^\/v1\/(?:portfolio(?:\/(?:position(?:\/details)?|tokens))?|prices\/history)$/,
       { GET: { ...chat, oauthScope: "aomi:read" } },
     ),
     on: "agentRest",

@@ -6,7 +6,6 @@ import {
   render,
   screen,
   within,
-  waitFor,
 } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -62,6 +61,7 @@ vi.mock("./portfolio-context", () => ({
       source: "defillama",
       fetched_at: 1765411260,
     }),
+    details: async () => ({}),
     inventory: async () => ({
       total: 1,
       rows: [
@@ -152,7 +152,6 @@ describe("one lending market in two wallets", () => {
     click("Open Aave");
     expect(screen.getByRole("button", { name: "Withdraw" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Ask Aomi" })).toBeVisible();
-    click("Assets");
     expect(
       within(screen.getByTestId("portfolio-position-sheet")).getByText(
         "0.2 USDC",
@@ -167,8 +166,10 @@ describe("one lending market in two wallets", () => {
       if (usd === 0) data.wallets[1]!.packages[0]!.positions[0]!.usd = 0;
       render(<PortfolioPage />);
       click("Open Aave");
-      const holdings = screen.getByRole("region", { name: "Holdings" });
-      expect(within(holdings).getByText("By wallet")).toBeVisible();
+      const holdings = screen.getByRole("region", {
+        name: "Where you hold it",
+      });
+      expect(within(holdings).getByText("MetaMask")).toBeVisible();
       expect(within(holdings).queryByText(/%$/)).toBeNull();
     },
   );
@@ -215,7 +216,7 @@ describe("one lending market in two wallets", () => {
     }
   });
 
-  it("targets only the linked wallet picked in Holdings", async () => {
+  it("targets only the linked wallet picked in the popup", async () => {
     const ask = vi.fn();
     api = {
       ask,
@@ -226,19 +227,10 @@ describe("one lending market in two wallets", () => {
     render(<PortfolioPage />);
     click("Open Aave");
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("By wallet")).toBeVisible();
     expect(within(dialog).getAllByText("50%")).toHaveLength(2);
     click(/^MetaMask/);
-    const holdings = screen.getByRole("region", { name: "Holdings" });
-    await waitFor(() =>
-      expect(within(holdings).getByText("By network")).toBeVisible(),
-    );
-    expect(within(holdings).getByText("Base")).toBeVisible();
-    expect(within(holdings).getByText("100%")).toBeVisible();
+    expect(within(dialog).getAllByText("50%")).toHaveLength(2);
     expect(screen.getByRole("dialog")).toBe(dialog);
-    expect(
-      screen.getByRole("button", { name: "Back to holdings" }),
-    ).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
     click("Back to holdings");
     expect(screen.getByRole("dialog")).toBe(dialog);
@@ -266,7 +258,9 @@ describe("one lending market in two wallets", () => {
     data = { wallets: data.wallets.slice(0, 1) };
     rerender(<PortfolioPage />);
     expect(screen.queryByTestId("portfolio-sheet-actions")).toBeNull();
-    click(/^MetaMask/);
+    expect(screen.getByText("This wallet no longer holds it")).toBeVisible();
+    expect(screen.getByText("$0.00")).toBeVisible();
+    click("Back to holdings");
     expect(screen.getByRole("button", { name: "Withdraw" })).toBeVisible();
   });
 });
@@ -691,7 +685,7 @@ describe("stored portfolio", () => {
         "Excluded from net worth. Collateral is $19.96",
       );
       expect(sheet).toHaveTextContent("Trading");
-      expect(sheet).toHaveTextContent("1.6642482");
+      expect(sheet).toHaveTextContent("1.664 0x1C61…0d67 · Short");
       expect(sheet).toHaveTextContent("Short");
       expect(sheet).toHaveTextContent("$96.53");
     },
@@ -836,8 +830,12 @@ describe("an exchange", () => {
     const counted = total();
     const note = "Testnet balances don’t count towards net worth.";
     expect(screen.getAllByText(note)).toHaveLength(1);
-    expect(screen.getByText("Hyperliquid Testnet")).toBeVisible();
-    expect(screen.getByText("$9,985.00")).toBeVisible();
+    // However large, it comes after real money, and its value is quiet.
+    fireEvent.click(showMore("portfolio-tokens"));
+    expect(opens("portfolio-tokens").at(-1)).toHaveTextContent(
+      "Hyperliquid Testnet",
+    );
+    expect(screen.getByText("$9,985.00")).toHaveClass("text-aomi-muted");
     cleanup();
     data = { wallets: [wallet] };
     render(<PortfolioPage />);

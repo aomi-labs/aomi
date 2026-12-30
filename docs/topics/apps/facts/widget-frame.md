@@ -82,30 +82,41 @@ React chat widget and for first-party host composition.
 - Portfolio filters can search individual positions, protocols, wallets,
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
-- Rows and popups carry the logo of the workflow's first package, else of its
+- Rows and popups carry the icon Aomi picked for the workflow (a listed glyph or
+  a package it uses), else the logo of its first package, else of its
   main token, else an icon per kind. Templates follow saved workflows. New workflow offers chat or writing by hand.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the
-  end. A workflow popup leads with its description, never its instructions. A
-  menu switches between the files of a workflow that has several.
+  end. A workflow's description sits under its title. The popup then shows the
+  run that waits for the person, its schedules and its last three runs. All
+  opens the full list. A menu switches between the files of a workflow that
+  has several.
+- A run row says what the run found, or how its transactions ended, with its
+  time and status (`runResult` in `scheduled/model.ts`). A failed run says why.
 - A wallet's logo keeps its brand colour when it stands alone in a row and
   takes the text colour inside a sentence. Token, chain and package marks
   always take the text colour.
 - A confirm opened from a popup slides up inside that popup's card
   (`SheetCardContext`). Elsewhere it is its own dialog.
 - A schedule popup is titled with the schedule's name. The cadence sits beside
-  the status; a condition states its plain summary first. Then it says what the
-  schedule does, a prompt cut to three lines with Show all, and its last and
-  next check. An older
-  condition without a summary reads “When its saved condition is met”.
-  Condition code sits behind View code. A failed refresh keeps the data on
+  the schedule's own status, which is never its last run's. A time schedule
+  shows its next and last run and the latest result. A condition shows its
+  plain summary with its last and next check. What the check read is large only
+  when it is one short number with a unit; other text is a plain line. An older
+  condition without a summary reads “Its saved condition is met”.
+  Condition code sits behind View code, a prompt behind View instructions.
+  Pause and Resume are footer buttons. A failed refresh keeps the data on
   screen.
 - Conditions are prepared in chat and reviewed before saving. The New
   schedule form sets times only. Scheduling sends one `request_id` per
   review, so a retry reuses the first schedule.
 - A run receipt with transactions leads with each transaction, what moved, the
-  wallet, network and fee. The report behind it was written before signing, so
+  wallet, network and fee. The fee is the `network_fee` the wallet itself paid,
+  each transaction once; a sponsored or unreported one shows none. “No tokens
+  moved” appears only when every transaction was reverted, never sent, or only
+  approved something (`noTokensMoved` in `commit/settlement.tsx`). A failed
+  run offers Run again, and says when its schedule starts it again by itself. The report behind it was written before signing, so
   it sits in a closed row named for that. Steps and run details follow. The
   full list is not polled while a receipt is open. Known wallet references display their
   wallet names.
@@ -173,13 +184,11 @@ React chat widget and for first-party host composition.
   it a value. The dust tab uses the priced rows already loaded.
 - Portfolio also labels networks from the package catalog, including Gnosis
   and Unichain. A portfolio network does not imply wallet signing support.
-- From 768px token and position sheets show two columns and no tabs, except
-  Overview and What if on a perpetual. The price chart fills its column, and
-  a position's technical facts sit behind More details. Below that they use tabs and default to
-  Holdings except for ranges and quoted perpetual trades. For multiple wallets, the
-  first view shows each wallet's share. A selected or sole wallet shows
-  the split under By network. Shares use listed dollar values and are omitted
-  for missing prices, negative balances or a zero total.
+- Token and position sheets have no tabs. From 768px they show two columns,
+  below that one column with the same content. A fact the API does not send
+  hides its row, tile or chart. Wallets and chains appear only where the
+  asset is held, with a share bar only for several. Shares use listed dollar
+  values and are omitted for missing prices, negative balances or a zero total.
 - An exchange is one more chain (`service:<publisher>:<package>:<network>`)
   in the same lists, filters and sheets, shown only when a wallet holds
   something there. Its USDC joins the USDC held elsewhere and its trades are
@@ -188,43 +197,39 @@ React chat widget and for first-party host composition.
   total, share or history. One line under the total says so when there are any.
 - Tokens join by the API's asset group across wallets and chains. A wallet
   selection includes all its networks in the current filters. Chain rows
-  show balances and shares. Details lists sources, counts and copyable
-  contract addresses by network. Price requests `GET /v1/prices/history`
-  on first opening.
+  show balances and shares. Contract addresses are copyable by network. Price
+  requests `GET /v1/prices/history` on first opening. The day's change in
+  dollars comes from the value and its percentage. The 30-day low, high and
+  distance below the high always come from the 30-day history.
 - Cards and Ledger combine matching lending markets, vaults, pool shares,
   receipts and stakes across wallets on the same chain. Requests, NFTs and
-  trades stay separate. Assets groups nonzero balances by role. A single
-  position shows its assets directly below its chain in Holdings. Pool fees
-  appear as Claimable rows with each token’s icon, amount and symbol.
-  The position total includes the fees’ dollar value. Lending
-  positions with debt and a reported health factor or debt ratio also have
-  a Health tab. Its health scale marks 1.00 as the liquidation threshold.
-  The marker stops at 2.50+, and the number above it keeps the reported
-  value to two decimal places. Both use the same risk colors as the summary.
-  Debt / supply appears when both sides have prices.
-- Concentrated positions with range data open on Range. Without it, they
-  open on Holdings. Range shows the price band, the move to each bound
-  and the token mix by priced value excluding fees. A reported
+  trades stay separate. Pool fees appear as claimable amounts and count in
+  the position total. Rates join across wallets weighted by value.
+- Lending with debt shows a health scale that marks 1.00 as the liquidation
+  threshold and stops at 3.00+; the number keeps the reported value. Debt /
+  supply appears when both sides have prices. Interest over a year appears
+  only when every asset reports its rate. "Liquidated at" appears only for
+  one supplied asset that is not a stablecoin, debt that is all stablecoins
+  (within 3% of $1) and a health factor above 1: the price divided by it.
+- Vaults, stakes and receipts with a yield read
+  `GET /v1/portfolio/position/details` when opened, once per position and
+  span, for the yield history, fee, curator and lending markets. Shares do
+  not count in the total, only the underlying does.
+- Concentrated positions with range data show the price band, the move to
+  each bound and the token mix by priced value excluding fees. A reported
   current tick or bin enables the marker. The upper tick is exclusive and
-  the upper bin is inclusive. Prices use both decimals and preserve pool order,
-  even when one side has a zero balance. A tick gives an approximate price.
-- Vault Holdings shows shares and the amount per share for a single
-  underlying asset. Only the underlying contributes to the total.
+  the upper bin is inclusive. Prices use both decimals; a tick gives an
+  approximate price. Under each bound stands the one token the position
+  becomes beyond it.
+- Requests list what is ready and what still waits, with the date it was
+  asked for when the API states it.
 - A perpetual trade's market, side and size come from the API, not from its
-  legs. One with a dollar size or collateral opens on Overview. A missing
-  price or amount shows a dash, and nothing is derived from it. The direction
-  badge shows size divided by collateral. The API sets the position value to
-  the quoted equity and excludes the individual legs from net worth. Net
-  P&L is equity less posted collateral, with the percentage relative to
-  collateral. Liquidation distance is measured from the mark price.
-  The underlying token symbol remains in Details alongside the read source,
-  block and chain coverage when available.
-- What if estimates a single perpetual trade’s linear P&L change from its
-  signed underlying quantity times the change in mark price. Quantity already
-  reflects leverage. The slider changes no holdings, equity or drafts. It
-  excludes fees, funding and liquidation. Estimates require a priced position,
-  full chain coverage, no reported reader failure, a valid quantity and mark,
-  and a position update within the portfolio’s one-minute freshness window.
+  legs. The direction badge shows size divided by collateral. The API sets
+  the position value to the quoted equity and excludes the individual legs
+  from net worth. Net P&L is equity less posted collateral, with the
+  percentage relative to collateral. Liquidation distance is measured from
+  the mark price. Positive funding was received, negative was paid. Free on
+  exchange is the USDC the same wallet holds there.
 - All, Tokens and Positions filter both layouts. Filter holdings combines
   token, protocol, wallet and chain choices. Wallet and chain mirror the header.
   Token and protocol narrow the lists and their subtotals. Matching positions
@@ -238,8 +243,8 @@ React chat widget and for first-party host composition.
   tokens. Picking a market adds one position tag for all its holdings.
   A wallet tag narrows the selection to that holder.
 - Token and position actions open editable chat drafts. Select a wallet in
-  Holdings or the wallet filter to tag it with the asset. Inside a sheet, the
-  wallet label returns to the same row in Holdings. Group actions include
+  the sheet's list or the wallet filter to tag it with the asset. The wallet
+  label returns to the whole list. Group actions include
   all eligible linked holdings without adding wallet tags. Linked wallets
   can draft while disconnected. Watched addresses support read-only questions.
   The composer checks linkage again on send. Signing still requires the
@@ -337,7 +342,7 @@ hosts while reusing the same presentation and interaction implementation.
 - [auth/facts/wallet-kit.md](../../auth/facts/wallet-kit.md)
 - [apps/facts/app-surfaces.md](../../apps/facts/app-surfaces.md)
 
-The sign page links broadcast transaction hashes to supported explorers while confirmation is pending and after it is indexed. It shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step.
+The sign page links broadcast transaction hashes to supported explorers while confirmation is pending and after it is indexed. It shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step. Its result names the outcome (“1 of 2 transactions confirmed” for a batch that stopped), then each transaction with its state and explorer link, what moved, the wallet and the network fee once.
 
 When a wallet rule refuses an approval, the parked-commit card shows the rule's message. If the refusal carries `rule.allow`, the card offers **Allow this**, which files that change on the owner's rules route (`aomi.account.policy.change`) and opens Settings, where the owner approves it; otherwise it offers **Open wallet settings**.
 

@@ -18,29 +18,20 @@ import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { WorkflowLedger } from "./ledger";
 import { LoadState } from "./load-state";
 import { Mark } from "./mark";
-import { cadence, runState, runTitle, shortTime } from "./model";
+import { cadence, runTitle, shortTime } from "./model";
 import { TriggerIcon } from "./plan";
 import { When } from "./when";
 
+/** Where the schedule itself stands. Its last run has its own state. */
 export function scheduleStatus(task: ScheduledThreadView): StateLabel {
-  const run = task.last_run;
-  if (run && runNeedsDecision(run)) return runState(run);
-  if (task.paused)
-    return { label: "Paused", tone: task.last_error ? "warning" : undefined };
-  // The detail page says what broke.
-  if (
-    task.retired === "dead_lettered" ||
-    run?.status === "failed" ||
-    task.last_error
-  )
-    return STATES.failed;
+  if (task.retired === "completed") return STATES.done;
   if (task.retired === "expired") return STATES.expired;
-  if (run && run.status !== "complete") return runState(run);
-  if (task.kind === "condition" && !task.retired)
-    return { label: "Watching", tone: "accent" };
-  if (task.next_run_at != null) return { label: "Scheduled", tone: "accent" };
-  if (run || task.retired) return STATES.done;
-  return { label: "Scheduled" };
+  if (task.retired) return STATES.failed;
+  // The detail page says what broke.
+  return {
+    label: task.paused ? "Paused" : "Scheduled",
+    tone: task.last_error ? "warning" : undefined,
+  };
 }
 
 /** What still runs comes first, soonest next. */

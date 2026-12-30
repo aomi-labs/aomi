@@ -18,6 +18,11 @@ export interface components {
       name: string;
       /** @default  */
       description?: string;
+      /**
+       * @description One of `ICONS` or `package:<publisher/name>`. Without one the clients
+       *     choose.
+       */
+      icon?: string | null;
       files: {
         path: string;
         text: string;
@@ -167,6 +172,11 @@ export interface components {
       name: string;
       /** @default  */
       description: string;
+      /**
+       * @description One of `ICONS` or `package:<publisher/name>`. Without one the clients
+       *     choose.
+       */
+      icon?: string | null;
       files: components["schemas"]["WorkflowFile"][];
       runs: components["schemas"]["WorkflowEntry"][];
       /**
@@ -480,6 +490,13 @@ export interface components {
        *     transactions always notify.
        */
       notify: boolean;
+      /**
+       * Format: int64
+       * @description The run's own transactions, and how many of them confirmed.
+       */
+      transaction_count: number;
+      /** Format: int64 */
+      confirmed_count: number;
     };
     ScheduledRuns: {
       runs: components["schemas"]["ScheduledRun"][];
@@ -766,6 +783,16 @@ export interface components {
       state: string | null;
       /** @description Claim positions: the request id (the position id). */
       request: string | null;
+      /**
+       * Format: uint64
+       * @description Claim positions: when it was asked for, in Unix seconds.
+       */
+      since?: number | null;
+      /**
+       * Format: double
+       * @description Lending: what the asset earns or costs in a year, as a fraction.
+       */
+      rate?: number | null;
     };
     /** @description A lending position's health. */
     Health: {
@@ -797,6 +824,11 @@ export interface components {
        * @description Bins have an inclusive upper bound. Ticks are upper-exclusive.
        */
       bin_step_bps?: number | null;
+      /**
+       * Format: uint32
+       * @description The pool's fee on a trade, in millionths.
+       */
+      fee_ppm?: number | null;
     };
     /**
      * @description A perp's market and what is known of the position. Only equity counts
@@ -825,9 +857,23 @@ export interface components {
       mark_usd: number | null;
       /** Format: double */
       liquidation_usd: number | null;
+      /** @description Whether the collateral backs this trade alone or every trade. */
+      margin_mode?: components["schemas"]["MarginMode"] | null;
+      /**
+       * Format: double
+       * @description Funding a day at the current rate. Negative when the holder pays.
+       */
+      funding_day_usd?: number | null;
+      /**
+       * Format: double
+       * @description Funding since the trade opened. Negative when the holder paid.
+       */
+      funding_usd?: number | null;
     };
     /** @enum {string} */
     Side: "long" | "short";
+    /** @enum {string} */
+    MarginMode: "isolated" | "cross";
     PortfolioInventory: {
       rows: components["schemas"]["InventoryRow"][];
       /** Format: uint */
@@ -873,6 +919,44 @@ export interface components {
       raw: string;
       /** Format: double */
       amount: number | null;
+    };
+    PortfolioPositionDetails: {
+      key: string;
+      /** @enum {string} */
+      span: "7d" | "30d" | "1y";
+      details: components["schemas"]["Details"];
+    };
+    Details: {
+      yield?: components["schemas"]["Yield"] | null;
+      /** Format: double */
+      size_usd?: number | null;
+      /** Format: double */
+      available_usd?: number | null;
+      /** Format: double */
+      fee?: number | null;
+      manager?: string | null;
+      backing?: components["schemas"]["Backing"][];
+    };
+    Yield: {
+      /**
+       * Format: double
+       * @description A year at the pace of the last week.
+       */
+      rate: number;
+      /**
+       * Format: double
+       * @description A year at the pace of the last 30 days, or since the first share.
+       */
+      average: number;
+      /** @description `(unix seconds, yearly rate)`, oldest first. */
+      points: number[][];
+    };
+    Backing: {
+      asset: string;
+      symbol: string | null;
+      icon: string | null;
+      /** Format: double */
+      share: number;
     };
     PriceHistoryResponse: {
       asset: string;

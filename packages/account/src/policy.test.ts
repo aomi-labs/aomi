@@ -37,7 +37,13 @@ describe("portfolio inventory", () => {
   const methods = (url: string) => ROUTES.find(({ path }) => path.test(url))?.methods;
   it("allows guest reads and reserves token choices for signed-in accounts", () => {
     const read = { GET: { capability: "chat", anonymous: true, oauthScope: "aomi:read" } };
-    for (const path of ["portfolio", "portfolio/position", "portfolio/tokens", "prices/history"])
+    for (const path of [
+      "portfolio",
+      "portfolio/position",
+      "portfolio/position/details",
+      "portfolio/tokens",
+      "prices/history",
+    ])
       expect(methods(`/v1/${path}`)).toEqual(read);
     expect(methods("/v1/portfolio/token-choice")).toEqual({ POST: { capability: "account", oauthScope: "aomi:act" } });
     expect(methods("/v1/portfolio/tokens/other")).toBeUndefined();

@@ -89,6 +89,7 @@ class TestPortfolio extends AomiPortfolio {
   override poll: AomiPortfolio["poll"] = (wallets, revision, options) =>
     this.ask(wallets, { ...options, stored: true, revision });
   override priceHistory = vi.fn(async () => ({}) as never);
+  override positionDetails = vi.fn(async () => ({ fee: 0.25 }));
   override chooseToken = vi.fn(async () => {});
 }
 const aomi = { portfolio: new TestPortfolio() };
@@ -209,6 +210,18 @@ describe("portfolio reads across wallet changes", () => {
     aomi.portfolio.priceHistory.mockRejectedValueOnce(new Error("offline"));
     await expect(read("btc")).rejects.toThrow("offline");
     await expect(read("btc")).resolves.toEqual({});
+  });
+
+  it("reads a position's details once per key and span", async () => {
+    mount();
+    const first = ctx.details("vault", "30d");
+    expect(ctx.details("vault", "30d")).toBe(first);
+    await expect(first).resolves.toEqual({ fee: 0.25 });
+    await ctx.details("vault", "7d");
+    expect(aomi.portfolio.positionDetails.mock.calls).toEqual([
+      [{ key: "vault", span: "30d" }],
+      [{ key: "vault", span: "7d" }],
+    ]);
   });
 
   it("keeps an offline linked wallet actionable and tags only an unambiguous account", async () => {

@@ -49,7 +49,7 @@ export const ROUTE_SCOPES: readonly {
   { path: /^\/api\/commits\/[0-9a-f-]+$/i, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
   { path: /^\/api\/commits\/[0-9a-f-]+\/(manual|wallet-attempts|wallet-attempts\/[0-9a-f-]+\/report)$/i, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/wallet$/, resource: "/v1/agent", paid: false, methods: { PUT: "aomi:act" } },
-  { path: /^\/v1\/(?:portfolio(?:\/(?:position|tokens))?|prices\/history)$/, resource: "/v1/agent", paid: false, open: true, methods: { GET: "aomi:read" } },
+  { path: /^\/v1\/(?:portfolio(?:\/(?:position(?:\/details)?|tokens))?|prices\/history)$/, resource: "/v1/agent", paid: false, open: true, methods: { GET: "aomi:read" } },
   { path: /^\/v1\/portfolio\/token-choice$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/model$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/sim\/world$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },

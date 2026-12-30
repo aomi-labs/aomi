@@ -231,6 +231,20 @@ const snapshot = (stage: string, revision: string, chain: object = {}) =>
     ],
   }) as unknown as PortfolioResponse;
 
+it("unwraps what a position earned over a span", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(
+      Response.json({ key: "a/b", span: "30d", details: { fee: 0.1 } }),
+    );
+  expect(
+    await client(fetch).positionDetails({ key: "a/b", span: "30d" }),
+  ).toEqual({ fee: 0.1 });
+  expect(String(fetch.mock.calls[0]![0])).toBe(
+    "https://portal.test/v1/portfolio/position/details?key=a%2Fb&span=30d",
+  );
+});
+
 it("judges whether a read is settled and fresh", () => {
   expect(portfolioSettled(snapshot("rest", "1"))).toBe(false);
   expect(portfolioSettled(snapshot("done", "1"))).toBe(true);

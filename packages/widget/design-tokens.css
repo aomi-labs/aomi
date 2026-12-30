@@ -108,11 +108,12 @@
   --aomi-ring-width: 2px;
   --aomi-ring-offset: 2px;
 
-  /* Motion: three speeds, one curve. The working trace may stagger or
+  /* Motion: three speeds, and a slower one for popups, one curve. The working trace may stagger or
      delay its rows, and is still done within 250ms. */
   --aomi-duration-fast: 90ms;
   --aomi-duration-base: 120ms;
   --aomi-duration-slow: 150ms;
+  --aomi-duration-popup: 220ms;
   --aomi-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Loops, all off under prefers-reduced-motion: the running-thread pulse,
      progress bars, the "Working" shimmer, spinners. Stagger: the step between

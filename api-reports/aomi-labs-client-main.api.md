@@ -2060,6 +2060,7 @@ export class AomiPortfolio {
     get(query: PortfolioQuery, options?: Opts$1): Promise<PortfolioResponse>;
     poll(wallets: readonly string[], revision: string, options?: Opts$1): Promise<PortfolioUpdate>;
     position(key: string, options?: Opts$1): Promise<PortfolioPosition>;
+    positionDetails(input: PortfolioDetailsQuery, options?: Opts$1): Promise<PortfolioDetails>;
     priceHistory(input: PriceHistoryQuery, options?: Opts$1): Promise<PriceHistoryResponse>;
     refresh(wallets: readonly string[], input?: Opts$1 & {
         confirmed?: boolean;
@@ -4041,10 +4042,24 @@ export function policyKey(rule: Pick<AomiPolicy, "asset" | "to">): string;
 export function policyOnChain(policies: Held, id: string, provider?: string): AomiPolicyOnChain | null;
 
 // @public
+export type PortfolioBacking = Backend["Backing"];
+
+// @public
 export type PortfolioChain = Backend["ChainView"];
 
 // @public
 export type PortfolioCoverage = Backend["Coverage"];
+
+// @public
+export type PortfolioDetails = Omit<Backend["Details"], "yield"> & {
+    yield?: PortfolioYield | null;
+};
+
+// @public
+export type PortfolioDetailsQuery = {
+    key: string;
+    span: PriceHistorySpan;
+};
 
 // @public
 export const portfolioFresh: (response: PortfolioResponse) => boolean;
@@ -4120,6 +4135,11 @@ export type PortfolioUpdate = Backend["PortfolioUpdate"];
 
 // @public
 export type PortfolioWallet = Backend["WalletView"];
+
+// @public
+export type PortfolioYield = Omit<Backend["Yield"], "points"> & {
+    points: [number, number][];
+};
 
 // @public (undocumented)
 export function posterFromClient(client: AomiClient): AuthorizationPoster;
@@ -5315,7 +5335,7 @@ export type WorkflowBinding = Pick<Backend$1["WorkflowBinding"], "version" | "ru
 };
 
 // @public (undocumented)
-export type WorkflowDraft = Pick<Workflow, "name" | "description" | "files" | "runs"> & ({
+export type WorkflowDraft = Pick<Workflow, "name" | "description" | "icon" | "files" | "runs"> & ({
     id?: never;
     version?: never;
 } | Pick<Workflow, "id" | "version">);

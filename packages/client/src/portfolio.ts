@@ -64,6 +64,25 @@ export type PortfolioInventoryQuery = {
   limit: number;
 };
 
+/** What `aomi.portfolio.positionDetails` takes. */
+export type PortfolioDetailsQuery = {
+  /** The position's key. */
+  key: string;
+  span: PriceHistorySpan;
+};
+/** What a position earns a year, measured from what one share was worth. */
+export type PortfolioYield = Omit<Backend["Yield"], "points"> & {
+  /** `[unix seconds, fraction a year]`, oldest first. */
+  points: [number, number][];
+};
+/** What a vault lent against. Shares are fractions of the whole vault. */
+export type PortfolioBacking = Backend["Backing"];
+/** Slower facts of one position, read when it is opened. A field is absent
+ * when nobody states it. */
+export type PortfolioDetails = Omit<Backend["Details"], "yield"> & {
+  yield?: PortfolioYield | null;
+};
+
 /** What `aomi.portfolio.get` takes: any number of wallet ids or addresses. */
 export type PortfolioQuery = {
   wallets: readonly string[];

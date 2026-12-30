@@ -1,7 +1,7 @@
 "use client";
 
 import { Notice } from "@/ui/aomi/notice";
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   type Workflow,
   type WorkflowEntry,
@@ -118,6 +118,12 @@ export function Hub({
   }>();
   const runId = pending?.job ?? (tab === "runs" ? id : undefined);
   const { data, isError, refetch } = useWorkflows(owner, { active: !runId });
+  // The list rests while a run is open. Leaving it, with Back too, catches up.
+  const left = useRef(runId);
+  useEffect(() => {
+    if (left.current && !runId) void refetch();
+    left.current = runId;
+  }, [runId, refetch]);
   const [panel, setPanel] = useState<Panel>();
   /** The place that shows “Schedule saved.” */
   const [notice, setNotice] = useState("");
@@ -155,7 +161,6 @@ export function Hub({
     setPending(undefined);
     if (pending) open("runs");
     else if (id) open(tab);
-    if (runId) void refetch();
   };
   const view = (item: Workflow) => {
     setPanel(undefined);
@@ -236,6 +241,7 @@ export function Hub({
         }}
         name={pending?.name ?? "Workflow run"}
         runs={runs}
+        tasks={tasks}
         select={(run) => open("runs", run.thread_id)}
         ask={ask}
         close={close}
@@ -252,11 +258,7 @@ export function Hub({
       <Detail
         item={detail}
         runs={runs.filter((r) => r.workflow_id === detail.id && !r.test)}
-        activeRun={waiting.find(
-          (r) =>
-            r.workflow_id === detail.id &&
-            r.workflow_version === detail.version,
-        )}
+        waiting={waiting.find((r) => r.workflow_id === detail.id)}
         tasks={active.filter((t) => !t.retired && t.workflow_id === detail.id)}
         close={close}
         ask={ask}

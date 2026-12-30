@@ -6,6 +6,7 @@ import {
   ArrowsLeftRightIcon,
   ArrowUpRightIcon,
   BankIcon,
+  BellIcon,
   BracketsCurlyIcon,
   ChartLineUpIcon,
   CheckCircleIcon,
@@ -27,6 +28,7 @@ import {
   PercentIcon,
   PlugsIcon,
   ProhibitIcon,
+  PulseIcon,
   PuzzlePieceIcon,
   QuestionIcon,
   ReceiptIcon,
@@ -110,6 +112,9 @@ const GLYPHS: Record<string, TraceIconComponent> = {
   protocol: BankIcon,
   vault: VaultIcon,
   yield: PercentIcon,
+  // With the generic ones above, what a workflow can carry as its icon.
+  bell: BellIcon,
+  pulse: PulseIcon,
 };
 
 const marks = new Map<string, TraceIconComponent>();

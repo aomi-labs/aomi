@@ -2,6 +2,8 @@ import { accountRequest, type RequestResponse } from "../account/graph";
 import { sleep } from "../internal/sleep";
 import type {
   FreshPortfolioPosition,
+  PortfolioDetails,
+  PortfolioDetailsQuery,
   PortfolioInventory,
   PortfolioInventoryQuery,
   PortfolioPosition,
@@ -241,6 +243,19 @@ export class AomiPortfolio {
       { key, fresh: "1" },
     );
     return fresh;
+  }
+
+  /** What one position earned over `span` and who runs it. */
+  async positionDetails(
+    { key, span }: PortfolioDetailsQuery,
+    options: Opts = {},
+  ): Promise<PortfolioDetails> {
+    const { details } = await this.read<{ details: PortfolioDetails }>(
+      "/v1/portfolio/position/details",
+      options,
+      { key, span },
+    );
+    return details;
   }
 
   /** One asset's USD price over `span`; 404 when the asset has no price. */

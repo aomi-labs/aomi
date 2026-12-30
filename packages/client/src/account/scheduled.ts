@@ -25,7 +25,7 @@ export type WorkflowRun = Omit<Backend["WorkflowRun"], "steps"> & {
 // fields go together. These state it.
 export type WorkflowDraft = Pick<
   Workflow,
-  "name" | "description" | "files" | "runs"
+  "name" | "description" | "icon" | "files" | "runs"
 > &
   ({ id?: never; version?: never } | Pick<Workflow, "id" | "version">);
 export type WorkflowBinding = Pick<
