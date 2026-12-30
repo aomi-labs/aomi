@@ -1195,6 +1195,9 @@ export class AomiClient {
     getPortfolioPosition(key: string, options?: {
         signal?: AbortSignal;
     }): Promise<PortfolioPositionResponse>;
+    getPortfolioPositionDetails(query: PortfolioDetailsQuery, options?: {
+        signal?: AbortSignal;
+    }): Promise<PortfolioDetailsResponse>;
     getPortfolioTokens(query: PortfolioInventoryQuery, options?: {
         signal?: AbortSignal;
     }): Promise<PortfolioInventory>;
@@ -3943,6 +3946,14 @@ export function policyKey(rule: Pick<AomiPolicy, "asset" | "to">): string;
 // @public
 export function policyOnChain(policies: Held, id: string, provider?: string): AomiPolicyOnChain | null;
 
+// @public (undocumented)
+export type PortfolioBacking = {
+    asset: string;
+    symbol: string | null;
+    icon: string | null;
+    share: number;
+};
+
 // @public
 export type PortfolioChain = {
     chain: string;
@@ -3963,6 +3974,29 @@ export type PortfolioChain = {
 
 // @public
 export type PortfolioCoverage = "full" | "partial" | "unread" | "failed";
+
+// @public
+export type PortfolioDetails = {
+    yield?: PortfolioYield;
+    size_usd?: number;
+    available_usd?: number;
+    fee?: number;
+    manager?: string;
+    backing?: PortfolioBacking[];
+};
+
+// @public
+export type PortfolioDetailsQuery = {
+    key: string;
+    span: PriceHistorySpan;
+};
+
+// @public (undocumented)
+export type PortfolioDetailsResponse = {
+    key: string;
+    span: PriceHistorySpan;
+    details: PortfolioDetails;
+};
 
 // @public
 export type PortfolioHealth = {
@@ -4008,6 +4042,8 @@ export type PortfolioLeg = {
     sign: number;
     state?: "ready" | "waiting" | null;
     request?: string | null;
+    since?: number;
+    rate?: number;
 };
 
 // @public
@@ -4037,6 +4073,9 @@ export type PortfolioPerp = {
     entry_usd: number | null;
     mark_usd: number | null;
     liquidation_usd: number | null;
+    margin_mode?: "isolated" | "cross";
+    funding_day_usd?: number;
+    funding_usd?: number;
 };
 
 // @public
@@ -4092,6 +4131,7 @@ export type PortfolioRange = {
     liquidity: string;
     current?: number;
     bin_step_bps?: number;
+    fee_ppm?: number;
 };
 
 // @public (undocumented)
@@ -4152,6 +4192,13 @@ export type PortfolioWallet = {
     unpriced: number;
     unpriced_debt?: number;
     updated_at: number;
+};
+
+// @public
+export type PortfolioYield = {
+    rate: number;
+    average: number;
+    points: [number, number][];
 };
 
 // @public (undocumented)
@@ -4383,6 +4430,8 @@ export type ScheduledRun = {
     preparing_at?: number | null;
     summary: string | null;
     notify?: boolean;
+    transaction_count?: number;
+    confirmed_count?: number;
 };
 
 // @public (undocumented)
@@ -5382,6 +5431,7 @@ export type Workflow = {
     version: number;
     name: string;
     description: string;
+    icon?: string;
     files: WorkflowFile[];
     runs: WorkflowEntry[];
     updated_at: number;
@@ -5396,7 +5446,7 @@ export type WorkflowBinding = {
 };
 
 // @public (undocumented)
-export type WorkflowDraft = Pick<Workflow, "name" | "description" | "files" | "runs"> & ({
+export type WorkflowDraft = Pick<Workflow, "name" | "description" | "icon" | "files" | "runs"> & ({
     id?: never;
     version?: never;
 } | Pick<Workflow, "id" | "version">);
