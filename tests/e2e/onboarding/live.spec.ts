@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { WidgetPage } from "../pom/widget";
-import { installHostedWallet } from "../hosted-wallet-fixture";
+import { installHostedWallet, walletChoice } from "../hosted-wallet-fixture";
 
 // Intentionally separate from journey-fixture. These stories must never
 // intercept, stub or replay model, identity or discovery traffic.
@@ -170,7 +170,7 @@ if (evalFile) {
       );
       await page
         .getByRole("dialog", { name: "Sign in to Aomi" })
-        .getByRole("button", { name: /^MetaMask\b/ })
+        .getByTestId(walletChoice.evm)
         .click();
       expect((await verified).status()).toBe(200);
       await expect(widget.messageList).not.toHaveAttribute("data-page", /\d+/);

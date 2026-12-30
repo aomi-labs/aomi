@@ -206,7 +206,7 @@ React chat widget and for first-party host composition.
   trades stay separate. Pool fees appear as claimable amounts and count in
   the position total. Rates join across wallets weighted by value.
 - Lending with debt shows a health scale that marks 1.00 as the liquidation
-  threshold and stops at 2.50+; the number keeps the reported value. Debt /
+  threshold and stops at 3.00+; the number keeps the reported value. Debt /
   supply appears when both sides have prices. Interest over a year appears
   only when every asset reports its rate. "Liquidated at" appears only for
   one supplied asset that is not a stablecoin, debt that is all stablecoins
@@ -219,8 +219,8 @@ React chat widget and for first-party host composition.
   each bound and the token mix by priced value excluding fees. A reported
   current tick or bin enables the marker. The upper tick is exclusive and
   the upper bin is inclusive. Prices use both decimals; a tick gives an
-  approximate price. What the position becomes below and above the range
-  comes from its liquidity, so bins do not show it.
+  approximate price. Under each bound stands the one token the position
+  becomes beyond it.
 - Requests list what is ready and what still waits, with the date it was
   asked for when the API states it.
 - A perpetual trade's market, side and size come from the API, not from its
