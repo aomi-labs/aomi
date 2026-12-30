@@ -144,6 +144,9 @@ export function GuidedStories({
       <div ref={room} className="aomi-guided-dial">
         {stories.map((other, i) => {
           const near = Math.abs(placeOf(i, at, count)) === 1;
+          // The longest headlines leave no room for a second line. It shows
+          // once the story is at the top.
+          const size = lengthOf(other.label, 38, 90);
           return (
             <button
               key={i}
@@ -155,10 +158,8 @@ export function GuidedStories({
             >
               <i />
               <span>
-                <em data-length={lengthOf(other.label, 38, 90)}>
-                  {other.label}
-                </em>{" "}
-                {other.context && (
+                <em data-length={size}>{other.label}</em>{" "}
+                {other.context && size !== "longer" && (
                   <b data-length={lengthOf(other.context, 24, 60)}>
                     {other.context}
                   </b>

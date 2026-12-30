@@ -451,6 +451,22 @@
   gap: 0.75rem;
   color: inherit;
 }
+/* What a button does, in one quiet line under it. */
+.aomi-guided-body > p {
+  margin: 0;
+  color: var(--aomi-muted);
+  font-size: calc(var(--guided-rem) * 0.8125);
+  line-height: 1.5;
+}
+/* A button without a fill starts where the words start. */
+.aomi-guided-body > .aui-more-ideas {
+  padding-inline: 0;
+  background: none;
+}
+.aomi-guided-body > .aui-more-ideas:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
 /* On blue, text and see-through buttons are white. Anything with a paper fill
    of its own keeps dark ink. */
 .aomi-guided-stage .aomi-guided[data-layout="split"] .aomi-guided-body {

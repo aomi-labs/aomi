@@ -20,9 +20,10 @@ vec4 picture(vec2 p){
   float before=step(x,0.),far=exp(-max(x,0.)*.28)*smoothstep(1.10,.50,p.x),edge=smoothstep(-1.12,-.62,p.x);
   float beam=smoothstep(soft,-soft,abs(p.y)-B);
   vec3 white=mix(LIGHT,vec3(1.),.4),coral=mix(ACCENT,WARM,.2);
-  // The haze follows the light. A side with no light has none.
-  float upper=exp(-max(max(p.y-g-B,split+g-p.y),0.)*7.)*step(split,p.y)*smoothstep(0.,.04,value);
-  float lower=exp(-max(max(-B-g-p.y,p.y+g-split),0.)*7.)*step(p.y,split)*smoothstep(0.,.04,1.-value);
+  // The haze follows the light. On a side with no light it fades out.
+  float fade=exp(-max(x,0.)*7.);
+  float upper=exp(-max(max(p.y-g-B,split+g-p.y),0.)*7.)*step(split,p.y)*mix(fade,1.,smoothstep(0.,.04,value));
+  float lower=exp(-max(max(-B-g-p.y,p.y+g-split),0.)*7.)*step(p.y,split)*mix(fade,1.,smoothstep(0.,.04,1.-value));
   float haze=exp(-max(abs(p.y)-B,0.)*7.)*before+(1.-before)*(upper+lower);
   vec4 c=vec4(mix(AIR,LIGHT,.2),haze*.26*edge*smoothstep(1.12,.2,p.x)*smoothstep(.98,.7,abs(p.y)));
   float a=beam*before*.96*edge;c=vec4(mix(c.rgb,white,a),max(c.a,a));
